@@ -1,8 +1,8 @@
-<!-- Translated from README.md at 2033a15074aa01540b230576a5359095765ca1aa. -->
+<!-- Translated from README.md at cec012a148fd4216d166ae68825bdba309a75ed4. -->
 
 <div align="center">
 
-<img src="../../build/banners/tr-21439a0ec9.jpg" alt="Arroxy. Bağlantı yapıştırın ya da gezinin. Oynatma listesindeki bir videonun yapıştırılmış bağlantısı, video ile listenin tamamı arasında seçim, yanında da bir kanalın sayfasında Keşfet" width="1200">
+<img src="../../build/banners/tr-21439a0ec9.jpg" alt="Arroxy. Bağlantı yapıştırın ya da gezinin. Önde yapıştırılmış bir bağlantı, “İndir” düğmesi ve videonun 8K'ya kadar kalite seçenekleri var. Arkada bir kanalın sayfası Keşfet'te açık" width="1200">
 
 # Arroxy
 
@@ -55,6 +55,7 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 ## İçindekiler
 
 - [✨ Neler yapabilirsiniz?](#features)
+- [🧰 Yapabildiği her şey](#everything)
 - [📥 Yükleme](#install)
 - [🚀 Kullanım](#use)
 - [🤖 Yapay zekâ ajanınızdan isteyin](#agent)
@@ -67,91 +68,162 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 
 ## <a id="features"></a>✨ Neler yapabilirsiniz?
 
-- **Bağlantıyı yapıştırın, dosyayı alın.** Arroxy sizin yerinize makul seçimler yapar; gündelik bir indirmede hiçbir şey ayarlamanız gerekmez. İstediğinizde de her seçenek bir tık uzağınızda.
+**Bağlantıyı yapıştırın, dosyayı alın.** Arroxy sizin yerinize makul seçimler yapar; gündelik bir indirmede hiçbir şey ayarlamanız gerekmez. İstediğinizde de her seçenek bir tık uzağınızda.
 
-  <p>
-  <img src="tr/several-dark.webp" alt="Aynı anda yapıştırılmış dört bağlantı: bir kanalın sorgulanıp işaretlenmiş dört videosu, hepsi için tek profil ve “İndir (4)” düğmesi">
-  </p>
+<p>
+<img src="tr/paste-dark.webp" alt="Yapıştırılmış bir bağlantı, “İndir” düğmesi ve profili; yanında videonun 8K'ya kadar kalite seçenekleri, altında süren ve tamamlanan indirmeler">
+</p>
 
-- **Dilediğiniz dosyayı kaydedin.** Doğrudan bir disk görüntüsüne, uygulamaya, arşive veya belgeye giden bir bağlantı yapıştırın; Arroxy dosyayı olduğu gibi ve kendi adıyla kaydeder. Bağlantı indirmenin ortasında çalışmaz olursa Arroxy indirdiği kısmı saklar: Aynı dosya için yeni bir bağlantı verdiğinizde Arroxy indirmeye kaldığı yerden devam eder. Site indirmeyi sürdürmeye izin vermiyorsa yeni bağlantıyla baştan başlar.
-- **Uygulamanın içinde gezinin.** Keşfet, yerleşik bir tarayıcıdır: bir sayfaya gidin ve tek tıkla indirin. İndirmelerinizi sayfanın yanındaki bir panelde görürsünüz.
+<table>
+<tr>
+<td width="50%">
+<h3>Oynatma listeleri ve kanallar</h3>
+<p>Bir oynatma listesinin veya kanalın tamamını ya da yalnızca seçtiğiniz videoları indirin. İsterseniz bazı videolara farklı bir profil atayın.</p>
+<p><a href="#g-lists">Oynatma listeleri</a> →</p>
+</td>
+<td width="50%">
+<img src="tr/tableList-dark.webp" alt="Bazı videoları farklı profille indirilen bir oynatma listesi: ilk ders “4K video”, iki ders “Yalnızca ses”, kalanlar “1080p video”">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>8K'ya kadar her kalite</h3>
+<p>Videonun sunduğu tüm SDR ve HDR kalite seçeneklerini dosya boyutlarıyla birlikte görün. İsterseniz seçimi profilinize bırakın, isterseniz kendiniz yapın.</p>
+<p><a href="#g-quality">Kalite</a> · <a href="#g-sound">Ses</a> →</p>
+</td>
+<td width="50%">
+<img src="tr/tableQuality-dark.webp" alt="Kalitesini soran bir indirme: sitenin sunduğu tüm boyutlar çözünürlüğe ve kodeğe göre, SDR ve HDR olarak; profilinizin seçimi işaretli">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>İstediğiniz ses, istediğiniz altyazı</h3>
+<p>Sesin dilini, ardından Dolby veya standart sesi seçin. İsterseniz yalnızca sesi MP3 olarak kaydedin. Videonun sunduğu tüm altyazı dilleri arasından seçim yapabilirsiniz.</p>
+<p><a href="#g-sound">Ses</a> · <a href="#g-extras">Altyazılar</a> →</p>
+</td>
+<td width="50%">
+<img src="tr/tableSound-dark.webp" alt="Hangi sesin indirileceğini soran bir indirme: yedi dilde ses (orijinali İngilizce), her parçanın bit hızı ve boyutu, ayrıca on iki dilde insanların yazdığı altyazılar">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Uygulamanın içinde gezinin</h3>
+<p>Keşfet, uygulamanın yerleşik tarayıcısıdır. Bir sayfayı açıp içeriğini tek tıkla indirin. İndirmeleriniz sayfanın yanında görünür.</p>
+<p><a href="#g-explore">Keşfet</a> →</p>
+</td>
+<td width="50%">
+<img src="tr/tableExplore-dark.webp" alt="Bir kanalın videolar sayfasında Keşfet, adresin yanında “İndir” düğmesi, sayfanın yanındaki panelde “İndirmeler”">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Videonun bir parçası</h3>
+<p>Zaman çizelgesinde bölümleri seçin veya başlangıç ve bitiş zamanlarını yazın.</p>
+<p><a href="#g-extras">Video parçaları ve altyazılar</a> →</p>
+</td>
+<td width="50%">
+<img src="tr/tablePart-dark.webp" alt="Hangi parçanın indirileceğini soran bir çizim kursu: zaman çizelgesinde ve listede bölümleri, ayrıca başlangıç ve bitiş zamanı alanları">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Profiller</h3>
+<p>Video veya yalnızca ses, kalite, biçim ve klasör gibi indirme tercihlerinizi kaydedin. Ardından her indirme için profil seçin ya da seçimi bağlantıya göre Arroxy yapsın.</p>
+<p><a href="#g-profiles">Profiller</a> →</p>
+</td>
+<td width="50%">
+<img src="tr/tableProfiles-dark.webp" alt="Profiller ekranında “1080p video” profili: ne indirileceği, en yüksek kalite, altyazılar ve klasör üste sabitlenmiş, diğer tüm seçenekler alttaki bölümlerde">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Medya sunucunuza göre düzenlenmiş dosyalar</h3>
+<p>“Müzik” veya “Diziler ve programlar” gibi bir kitaplık türü seçin; her indirme doğru adla doğru klasöre yerleşir.</p>
+<p><a href="#g-files">Dosyaların konumu</a> →</p>
+</td>
+<td width="50%">
+<img src="tr/tableLibrary-dark.webp" alt="Kitaplık türü “Müzik” olduğunda “Yalnızca ses” profili, dosyaları sanatçı klasörünün altında albümün adını taşıyan bir klasöre kaydeder. Dosya adları parça numarasıyla başlar">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>İndirdiğiniz dosyaları değiştirin</h3>
+<p><strong>İndirmeler</strong> ekranında, indirdiğiniz bir videonun <strong>…</strong> menüsünden videoyu kırpabilir, sesini ayıklayabilir veya videoyu dönüştürebilirsiniz.</p>
+<p><a href="#g-finished">Tamamlanan indirmeler</a> →</p>
+</td>
+<td width="50%">
+<img src="tr/fileConvert-dark.webp" alt="İndirmesi tamamlanan bir video için “Dönüştür”: video kodeği olarak H.265 seçili ve kopyanın dosyanın yanına kaydedileceğini, dosyanın ise olduğu gibi kalacağını belirten bir not var">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Her uygulamadan indirin</h3>
+<p>Bir bağlantıyı kopyalayıp Ctrl+Shift+D'ye (Mac'te ⇧⌘D) basın. Arroxy, penceresini açmadan indirir.</p>
+<p><a href="#g-daily">Günlük kullanım</a> →</p>
+</td>
+<td width="50%">
+<img src="tr/tableHotkey-dark.webp" alt="İndirme kısayolu, Windows ve Linux'ta Ctrl+Shift+D, macOS'te Shift+Cmd+D; altında İndirmeler ekranında bu kısayolla başlatılan indirme">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Yapay zekâ ajanınızdan isteyin</h3>
+<p>Ne istediğinizi Claude, Codex veya başka bir ajana kendi sözlerinizle söyleyin: Arroxy ile indirir ve her indirmeyi dosyası hazır olana kadar takip eder.</p>
+<p><a href="#agent">Ajanınızı bir dakikada bağlayın</a> →</p>
+</td>
+<td width="50%">
+<img src="tr/agents-dark.webp" alt="Ajanlar ekranı: Claude Desktop, Grok Build, VS Code, VSCodium, LM Studio ve Kiro için birer düğme, Claude Code ve Codex gibi kodlama ajanları için de “İstemi kopyala” düğmesi">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Görünümü siz belirleyin</h3>
+<p>Aurora'nın kuzey ışıklarından cam efektine uzanan sekiz tema arasından gündüz ve gece için birer tema seçin. Vurgu rengini ve yazı tipini de siz belirleyin.</p>
+<p><a href="#g-settings">Ayarlar</a> →</p>
+</td>
+<td width="50%">
+<img src="tr/themes.webp" alt="İndirmeler ekranı yedi temada: Aurora'nın koyu ve açık hâli ile her birinin yarısı koyu, yarısı açık gösterilen altı tema daha">
+</td>
+</tr>
+</table>
 
-  <p>
-  <img src="tr/explore-dark.webp" alt="Bir kanalın videolar sayfasında Keşfet, adresin yanında “İndir” düğmesi, sayfanın yanındaki panelde “İndirmeler”">
-  </p>
+Dahası da var:
 
 - **Bir kez oturum açın**; özel videolar gibi hesabınızın görebildiği her şeyi indirin. Arroxy oturumu kullandığınız bir tarayıcıdan, bir çerez dosyasından veya Keşfet'ten alabilir. Siteler çok indirme yapan bir hesabı kısıtlayabilir veya yasaklayabilir; bu yüzden yedek bir hesapla oturum açmak daha güvenlidir.
-- **Tercihlerinizi profil olarak kaydedin**: video veya yalnızca ses, kalite, biçim, klasör. Her indirme için bir profil seçin ya da varsayılanlarınızı belirleyin. Profilin altındaki **Bu seferlik** ile bir seçeneği yalnızca o anda ekledikleriniz için değiştirirsiniz; profil olduğu gibi kalır.
+- **Dilediğiniz dosyayı kaydedin.** Doğrudan bir disk görüntüsüne, uygulamaya, arşive veya belgeye giden bir bağlantı yapıştırın; Arroxy dosyayı olduğu gibi ve kendi adıyla kaydeder. Bağlantı indirmenin ortasında çalışmaz olursa Arroxy indirdiği kısmı saklar: Aynı dosya için yeni bir bağlantı verdiğinizde Arroxy indirmeye kaldığı yerden devam eder. Site indirmeyi sürdürmeye izin vermiyorsa yeni bağlantıyla baştan başlar.
+- **Kontrol sizde olsun.** İndirmeleri duraklatın, devam ettirin, yeniden deneyin. Karar vermeniz gerektiğinde Arroxy sorar ve yanıtınızı bekler.
+- **Komut satırından kullanın**: bir betikten veya yapay zekâ ajanının terminalinden, uygulamadakiyle aynı indirmeler ve aynı seçeneklerle.
+
+## <a id="everything"></a>🧰 Yapabildiği her şey
+
+<details open>
+<summary><strong><a id="g-daily"></a>⚡ Günlük kullanım</strong></summary>
+
+- **Her uygulamadan indirin.** Bir bağlantıyı kopyalayıp Ctrl+Shift+D'ye (Mac'te ⇧⌘D) basın: Arroxy, penceresini açmadan indirir. Tuşları değiştirebilirsiniz. Masaüstünüz böyle bir kısayola izin vermiyorsa bağlantıyı Arroxy'ye yapıştırın.
 
   <p>
-  <img src="tr/profiles-dark.webp" alt="Bağlantı eklerken açılan profil seçici: video için, TV'ler için ve yalnızca ses, altyazı veya görseller için olan profiller sütunlar halinde">
+  <img src="tr/hotkey-dark.webp" alt="İndirme kısayolu, Windows ve Linux'ta Ctrl+Shift+D, macOS'te Shift+Cmd+D; yanında İndirmeler ekranında bu kısayolla başlatılan indirme">
   </p>
 
-  <p>
-  <img src="tr/editor-dark.webp" alt="Profiller ekranında “1080p video” profili: ne indirileceği, en yüksek kalite, altyazılar ve klasör üste sabitlenmiş, diğer tüm seçenekler alttaki bölümlerde">
-  </p>
+- **Kopyalanan bağlantılar sizi bekler.** Başka bir uygulamada kopyaladığınız bağlantı, yeni indirme kutusuna sorgulanmaya hazır olarak eklenir; istemezseniz “Geri al” ile kaldırabilirsiniz.
+- **Pencerenin herhangi bir yerine yapıştırın**: Ctrl+V (Mac'te ⌘V) yeter. **Birden çok bağlantı** ekranına herhangi bir metni yapıştırabilir ya da `.txt`, `.csv`, `.html` veya yer işareti dosyası bırakabilirsiniz: bağlantılar siteye göre gruplanır, istemediklerinizin işaretini kaldırırsınız.
+- **Pencere kapalıyken de çalışır**: masaüstünüzde varsa bildirim alanında (Mac'te menü çubuğunda) kalır. İsterseniz oturum açtığınızda da başlar.
+- **Çıkışta veya güncellemede hiçbir şey kaybolmaz**: indirmeler duraklatılır, bir sonraki açılışta devam eder.
+- **Bildirimler**, bir indirme sizi beklediğinde haber verir.
 
-- **Videonun yalnızca bir parçasını indirin** ya da bir oynatma listesinden veya kanaldan hangi videoları alacağınızı seçin.
+</details>
 
-  <p>
-  <img src="tr/part-dark.webp" alt="Hangi parçanın indirileceğini soran bir çizim kursu: zaman çizelgesinde ve listede bölümleri, ayrıca başlangıç ve bitiş zamanı alanları">
-  </p>
+<details open>
+<summary><strong><a id="g-quality"></a>🎞 Kalite ve biçimler</strong></summary>
 
-  <p>
-  <img src="tr/list-dark.webp" alt="Hangi videoların indirileceğini soran bir oynatma listesi: işaretlenmiş beş ders, tümü için tek profil ve “5 videoyu indir” düğmesi">
-  </p>
-
-  <p>
-  <img src="tr/perItem-dark.webp" alt="Aynı oynatma listesi, bazı videolar için farklı profille: ilk ders “4K video”, iki ders “Yalnızca ses”, kalanlar “1080p video”">
-  </p>
-
-- **Kontrol sizde olsun.** İndirmeleri duraklatın, devam ettirin, yeniden deneyin. Kalite gibi bir konuda karar vermeniz gerektiğinde Arroxy sorar ve yanıtınızı bekler.
+- En yüksek kare hızıyla 8K'ya kadar, tercih ederseniz HDR olarak.
+- **Kaliteyi seçin**: videonun sunduğu tüm boyutlar çözünürlüğe ve kodeğe göre, SDR ve HDR olarak listelenir, profilinizin seçimi işaretlenir. **Neden bu seçildi?** ise bu seçimi neyin belirlediğini gösterir.
 
   <p>
   <img src="tr/quality-dark.webp" alt="Kalitesini soran bir indirme: sitenin sunduğu tüm boyutlar çözünürlüğe ve kodeğe göre, SDR ve HDR olarak; profilinizin seçimi işaretli">
   </p>
 
-  <p>
-  <img src="tr/sound-dark.webp" alt="Hangi sesin indirileceğini soran bir indirme: yedi dilde ses (orijinali İngilizce), her parçanın bit hızı ve boyutu, ayrıca on iki dilde insanların yazdığı altyazılar">
-  </p>
-
-  <p>
-  <img src="tr/dolby-dark.webp" alt="Hangi sesin indirileceğini soran bir konser: Opus, AAC, Dolby Digital Plus ve Dolby Digital parçaları">
-  </p>
-
-- **İndirdiğiniz dosyaları sonradan değiştirin.** **İndirmeler** ekranındaki tamamlanmış bir videonun veya şarkının **…** menüsünde **Kırp**, **Sesi ayıkla** ve **Dönüştür** (videoyu H.264, H.265 veya AV1'e) bulunur; bunlar dosyanın yanında bir kopya oluşturur. Aynı menüden ses yüksekliğini eşitleyebilir, dosya türünü değiştirebilir (örneğin MKV'den MP4'e) veya bir YouTube videosundaki sponsorlu kısımları kesip çıkarabilirsiniz. Bu işlemler dosyanın kendisini değiştirir, eskisi de Geri Dönüşüm Kutusu'na veya Çöp Sepeti'ne taşınır.
-
-  Terminalde `arroxy result list` dosyalarınızı listeler; şu komut da bunlardan birinin bir dakikalık kopyasını oluşturur: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
-
-  <p>
-  <img src="tr/fileMenu-dark.webp" alt="İndirmesi tamamlanan bir videonun menüsü: “Kırp”, “Sesi ayıkla” ve “Dönüştür”; “Bu dosyayı değiştir” altında “Ses yüksekliği”, “Dosya türünü değiştir”, “Göm” ve “SponsorBlock”">
-  </p>
-
-  <p>
-  <img src="tr/fileConvert-dark.webp" alt="İndirmesi tamamlanan bir video için “Dönüştür”: video kodeği olarak H.265 seçili ve kopyanın dosyanın yanına kaydedileceğini, dosyanın ise olduğu gibi kalacağını belirten bir not var">
-  </p>
-
-- **Görünümü siz belirleyin.** Sekiz tema var: gündüz için bir tane, gece için bir tane seçin; vurgu rengini, kontrastı, yazı tipini ve metin boyutunu da kendinize göre ayarlayın. Aurora'da koyu modda kuzey ışıkları, açık modda güneşli bir deniz var. Üstelik her temaya cam efekti verebilirsiniz.
-
-  <p>
-  <img src="tr/themes.webp" alt="İndirmeler ekranı yedi temada: Aurora'nın koyu ve açık hâli ile her birinin yarısı koyu, yarısı açık gösterilen altı tema daha">
-  </p>
-
-- **Komut satırından kullanın**: bir betikten veya yapay zekâ ajanının terminalinden, uygulamadakiyle aynı indirmeler ve aynı seçeneklerle.
-- **Yapay zekâ ajanınız da kullansın.** Ne istediğinizi Claude, Codex veya başka bir ajana kendi sözlerinizle söyleyin. Ajanınız bağlantılardaki ve oynatma listelerindeki içerikleri Arroxy ile indirir, dosyalar hazır olana kadar indirmeleri takip eder ve indirmeleri duraklatabilir veya yeniden deneyebilir. Bkz. [Yapay zekâ ajanınızdan isteyin](#agent).
-
-### Yapabildiği her şey
-
-<details open>
-<summary><strong>🆕 Arroxy 0.7'den bu yana yenilikler</strong></summary>
-
-- **Yalnızca video ve ses değil, görseller ve gönderiler de**: yt-dlp'ye gallery-dl eklendi; artık görsel sitelerinden, galerilerden ve sosyal medya gönderilerinden de indirebilirsiniz. Bir indirici bağlantıyı okuyamazsa sıra diğerine geçer.
-- **Medya sunucunuza göre düzenlenmiş dosyalar**: bir kitaplık türü seçin (Müzik, Podcastler, Diziler ve programlar, Filmler, Kurslar, Kanallar ve diğerleri); her indirme, `Artist/Album/03 Title` örneğindeki gibi uygun adlarla kendi klasörüne yerleşir. İsterseniz `.nfo` bilgi dosyaları ve kapaklar da eklenir.
-
-  <p>
-  <img src="tr/library-dark.webp" alt="Kitaplık türü “Müzik” olduğunda “Yalnızca ses” profilinin dosyalarının konumu: sanatçı ve albümden oluşan albüm klasörü, şarkı numarası ve başlıktan oluşan dosya adı ve bir örnek, An artist/An album/03 A track">
-  </p>
-
+- MP4, MKV veya WebM; site o kodeği sunuyorsa dönüştürme yapılmaz.
 - **Sitede olmasa bile istediğiniz kodek**: AV1, VP9, H.264 veya H.265'i seçip **Sitede yoksa dönüştür** seçeneğini açın; Arroxy indirmeden sonra H.264, H.265 veya AV1'e dönüştürür, mümkünse ekran kartınızda. TV'ler ve paylaşım için olan profiller bunu zaten yapar.
 
   **Tek bir video için, “Önce seç” ekranında:** bir kodek seçip dönüştürme kutusunu işaretleyin; sitede o kodekle bulunmayan her boyutta Arroxy'nin hangi kodekten dönüştüreceği yazar.
@@ -176,60 +248,93 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
   </p>
 
   </details>
+- **İstediğiniz en yüksek kare hızı**: bir sitede yalnızca daha yükseği varsa Arroxy bunu sizin seçtiğiniz hıza düşürebilir; hem yeni hem de tamamlanmış indirmelerde.
+- Sade sözcüklerle anlatılan dönüştürme kalitesi ve hızı, işlemcide veya ekran kartında (NVIDIA, Intel, AMD, Apple).
+- Biçimler gerçekte ne iseler öyle işaretlenir: yapay zekâyla çözünürlüğü artırılmış, bit hızı artırılmış, bozuk veya filigranlı. Uygun başka bir biçim varken yapay zekâyla çözünürlüğü artırılmış olanlar atlanır.
+- Oturum açmak daha iyi bir kalite veya orijinal dosyayı sağlayacaksa bunu belirten bir uyarı.
+
+</details>
+
+<details>
+<summary><strong><a id="g-sound"></a>🔊 Ses</strong></summary>
+
+- MP3, M4A, Opus, FLAC veya WAV olarak ya da sitenin sunduğu biçimde **Yalnızca ses**; kalite için “En iyi”, “En küçük dosya” veya “Kayıpsız”.
+- Videoda varsa Dolby ve surround ses parçaları.
+
+  <p>
+  <img src="tr/sound-dark.webp" alt="Hangi sesin indirileceğini soran bir indirme: yedi dilde ses (orijinali İngilizce), her parçanın bit hızı ve boyutu, ayrıca on iki dilde insanların yazdığı altyazılar">
+  </p>
+
+  <p>
+  <img src="tr/dolby-dark.webp" alt="Hangi sesin indirileceğini soran bir konser: Opus, AAC, Dolby Digital Plus ve Dolby Digital parçaları">
+  </p>
 
 - **Tek dosyada birden çok ses dili**, her biri ayrı bir parça olarak; varsayılan olarak sizin diliniz, yoksa orijinali. Yapay zekâ dublajı ve sesli betimleme parçaları, siz istemedikçe atlanır.
+- **Sabit ses seviyesi** (sitenin dengelenmiş sürümü) ve **Eşit ses yüksekliği**.
+- Müzik ve podcast'ler için kare kapaklar.
+- **Oynatıcınıza uygun etiketlenmiş şarkılar**: albümler bir arada kalır, site belirtiyorsa tarih şarkının çıktığı gündür, sanatçının kendi kanalındaki bir müzik videosu da yalnızca şarkının adıyla görünebilir.
+
+</details>
+
+<details>
+<summary><strong><a id="g-extras"></a>📝 Altyazılar ve ekstralar</strong></summary>
+
+- SRT, WebVTT, ASS veya LRC olarak altyazılar: insanların yazdığı veya otomatik, videoda bulunan her dilde ya da tam olarak işaretlediğiniz parçalar.
+- **Altyazılar nereye kaydedilsin**: videonun içine, ayrı dosyalara (videonun yanına veya bir altyazı klasörüne) ya da her ikisine; **Yalnızca Transkriptler ekranına** seçildiğinde Arroxy yalnızca altyazı metnini saklar. Metni **Transkript** sekmesinde okuyabilirsiniz. **Yalnızca altyazı** ise sadece altyazıları indirir.
+- **Altyazılar açık olarak oynat**: çoğu oynatıcı böylece videonun içindeki ilk dili kendiliğinden gösterir.
+- **SponsorBlock**: sponsorlu kısımları, girişleri ve diğer parçaları olduğu gibi bırakın, bölüm olarak işaretleyin veya kesip çıkarın.
+- Videonun bir parçası: zaman çizelgesinde bölümleri seçin veya zamanları yazın; en yakın anahtar kareden veya tam yerinden kesin.
+
+  <p>
+  <img src="tr/part-dark.webp" alt="Hangi parçanın indirileceğini soran bir çizim kursu: zaman çizelgesinde ve listede bölümleri, ayrıca başlangıç ve bitiş zamanı alanları">
+  </p>
+
+- Etiketler, bölümler ve kapak dosyanın içine yazılır; isterseniz küçük resim ve açıklama ayrı dosya olarak kaydedilir.
+- **Şarkı sözleri**: açarsanız şarkılara eklenir. Şarkının kendi sitesinde varsa oradan alınır, yoksa [lrclib.net](https://lrclib.net)'te aranır; şarkının etiketlerine yazılır ve yanına `.lrc` dosyası olarak kaydedilir. Zaten sizde olan bir şarkıya sözlerini **Şarkı sözlerini lrclib.net'ten al** ile ekleyebilirsiniz.
+- Bir listenin indirmelerinin yanında oynatma listesi dosyası (`.m3u`).
+- **Bir videoda söylenenleri okuyun**: tamamlanan video ve ses indirmelerinde bir **Transkript** sekmesi vardır. **Transkripti al** düğmesine basın; Arroxy, sitedeki altyazıların metnini zaman kodlarıyla birlikte, videoyu yeniden indirmeden saklar. Metinde sözcük arayabilir, metni kopyalayabilir, metin veya altyazı olarak kaydedebilirsiniz; yapay zekâ ajanınız da okuyabilir.
+- **İndirmeyi bölümlere ayırın**: her bölüm ayrı, numaralı bir dosya olur; isterseniz dosyanın tamamı da saklanır.
+
+</details>
+
+<details open>
+<summary><strong><a id="g-lists"></a>📋 Oynatma listeleri, kanallar ve listeler</strong></summary>
+
+- Oynatma listeleri, kanallar (Videolar, Shorts, Geçmiş canlı yayınlar, Podcast'ler, Oynatma listeleri), albümler, Mix'ler, beğenilen videolar, Daha sonra izle, arama sonuçları, programlar, akışlar, galeriler ve gönderiler.
+- Bir podcast'in YouTube Music'teki sayfasından veya bir kanalın “Podcast'ler” sekmesinden her program kendi klasörüne indirilir.
+- Bir kanalın oynatma listeleri veya bir sanatçının albümleri gibi liste içindeki listeler de taranır.
 - **Bir listedeki video** için Arroxy, yalnızca o videoyu mu yoksa listenin tamamını mı istediğinizi sorar.
+- Kaç tane, hangilerini ve hangi sırayla indireceğinizi seçin ya da kendiniz işaretleyin ve bazılarına farklı bir profil verin.
+
+  <p>
+  <img src="tr/list-dark.webp" alt="Hangi videoların indirileceğini soran bir oynatma listesi: işaretlenmiş beş ders, tümü için tek profil ve “5 videoyu indir” düğmesi">
+  </p>
+
+  <p>
+  <img src="tr/perItem-dark.webp" alt="Aynı oynatma listesi, bazı videolar için farklı profille: ilk ders “4K video”, iki ders “Yalnızca ses”, kalanlar “1080p video”">
+  </p>
+
 - **Liste filtreleri**: yalnızca belirli bir tarih aralığına, süreye veya dile uyanları alın, canlı yayınları dışarıda bırakın ya da yalnızca onları alın; isterseniz sadece henüz sizde olmayan ilk öğeleri indirin.
 
   <p>
   <img src="tr/filters-dark.webp" alt="Bir oynatma listesi için sorulan soru, liste seçenekleri açık: süre, tarih, görüntülenme, kanal sekmeleri ve saklanacak parçalar">
   </p>
-
-- **Her bağlantı için doğru profil**: müzik ve podcast'ler ses olarak, resimler görsel olarak indirilir; bir site ona verdiğiniz profili, diğer tüm bağlantılar ise her zamanki profilinizi alır. **Ayarlar › Bağlantılar için profiller** bölümünde hangi bağlantının hangi profili aldığını görür ve değiştirebilirsiniz; Arroxy'yi 1.3 sürümünden önce kullandıysanız bunu oradan açın.
-- **Bir videoda söylenenleri okuyun**: tamamlanan video ve ses indirmelerinde bir **Transkript** sekmesi vardır. **Transkripti al** düğmesine basın; Arroxy, sitedeki altyazıların metnini zaman kodlarıyla birlikte, videoyu yeniden indirmeden saklar. Metinde sözcük arayabilir, metni kopyalayabilir, metin veya altyazı olarak kaydedebilirsiniz; yapay zekâ ajanınız da okuyabilir.
-- **Bir siteye ulaşamıyor musunuz?** Site yanıt vermediğinde bilgisayarınızda bir proxy uygulaması çalışıyorsa Arroxy bu proxy'yi indirmede önerir. Tek tıklamayla site bu proxy üzerinden denenir; Arroxy yalnızca site yanıt verirse proxy'ye geçer.
-- **Siteye göre oturum seçimi**: her sitenin oturumunun nereden alınacağını (tarayıcı profili, çerez dosyası veya Keşfet) ve ne zaman kullanılacağını belirleyin: yalnızca gerektiğinde, daha iyi bir dosya için de veya her indirme için.
-
-  <p>
-  <img src="tr/sites-dark.webp" alt="Siteler ekranı ve orada ayarlanmış üç site: oturumu Keşfet'ten alınan ve daha iyi bir dosya için de kullanılan YouTube, “Görseller” profili verilen Instagram ve “Paylaşım için” profili verilen TikTok">
-  </p>
-
-- **Bekleyen ve kendiliğinden devam eden indirmeler**: bağlantı geri geldiğinde veya henüz çıkmamış bir video yayınlandığında.
-- **İndirmeyi bölümlere ayırın**: her bölüm ayrı, numaralı bir dosya olur; isterseniz dosyanın tamamı da saklanır.
-- **Her şey tek listede**: **İndirmeler** ekranında devam edenleri, sizi bekleyenleri ve günlere ayrılmış olarak tamamlananları görürsünüz. Listeyi siteye, türe veya zamana göre filtreleyin ya da geniş bir pencerede tablo olarak görüntüleyin.
-- **Kendi araçlarınız**: Arroxy'nin kurduğu araçlar yerine kendi yt-dlp, gallery-dl veya FFmpeg dosyanızı kullanın.
-
-  <p>
-  <img src="tr/tools-dark.webp" alt="“Arroxy'nin kullandığı araçlar”: her birinde “Kendi dosyamı kullan” düğmesi olan yt-dlp, gallery-dl ve FFmpeg, altında kendi Tumblr anahtarınız için bir kutu">
-  </p>
-
-- **`arroxy` komut satırı**: bkz. [Kullanım](#use).
-- **MCP ile yapay zekâ ajanınız**: Claude, Codex, VS Code, LM Studio veya başka bir ajanı tek bir satırla ya da **Ajanlar** ekranından bağlayın. Ardından ajanınızdan sizin için indirme yapmasını, indirmeleri takip etmesini veya indirme sorunlarını gidermesini isteyin. Bkz. [Yapay zekâ ajanınızdan isteyin](#agent).
-- **Arroxy 0.7'den mi geliyorsunuz?** Arroxy ayarlarınızı, profillerinizi, indirmelerinizi ve Keşfet oturumlarınızı aktarır, nelerin aktarılacağını siz seçersiniz. Tamamlanmamış indirmeler duraklatılmış olarak bekler, bazı sitelerde de yeniden oturum açmanız gerekir. Arroxy eski verileri yalnızca okur, değiştirmez; eski sürüme nasıl döneceğinizi de anlatır.
-
-</details>
-
-<details open>
-<summary><strong>⚡ Günlük kullanım</strong></summary>
-
-- **Her uygulamadan indirin.** Bir bağlantıyı kopyalayıp Ctrl+Shift+D'ye (Mac'te ⇧⌘D) basın: Arroxy, penceresini açmadan indirir. Tuşları değiştirebilirsiniz. Masaüstünüz böyle bir kısayola izin vermiyorsa bağlantıyı Arroxy'ye yapıştırın.
-
-  <p>
-  <img src="tr/hotkey-dark.webp" alt="İndirme kısayolu, Windows ve Linux'ta Ctrl+Shift+D, macOS'te Shift+Cmd+D; yanında İndirmeler ekranında bu kısayolla başlatılan indirme">
-  </p>
-
-- **Kopyalanan bağlantılar sizi bekler.** Başka bir uygulamada kopyaladığınız bağlantı, yeni indirme kutusuna sorgulanmaya hazır olarak eklenir; istemezseniz “Geri al” ile kaldırabilirsiniz.
-- **Pencerenin herhangi bir yerine yapıştırın**: Ctrl+V (Mac'te ⌘V) yeter. **Birden çok bağlantı** ekranına herhangi bir metni yapıştırabilir ya da `.txt`, `.csv`, `.html` veya yer işareti dosyası bırakabilirsiniz: bağlantılar siteye göre gruplanır, istemediklerinizin işaretini kaldırırsınız.
-- **Pencere kapalıyken de çalışır**: masaüstünüzde varsa bildirim alanında (Mac'te menü çubuğunda) kalır. İsterseniz oturum açtığınızda da başlar.
-- **Çıkışta veya güncellemede hiçbir şey kaybolmaz**: indirmeler duraklatılır, bir sonraki açılışta devam eder.
-- **Bildirimler**, bir indirme sizi beklediğinde haber verir.
+- **İndir** düğmesinin yanındaki satır, her videonun hangi kalite ve biçimde ineceğini gösterir: örneğin “en fazla 1080p, MP4”.
+- **YouTube başlıkları sizin dilinizde**: bir oynatma listesinden, kanaldan veya aramadan seçim yaparken, yükleyenlerin Arroxy'yi kullandığınız dilde ya da Ayarlar'da seçtiğiniz başka bir dilde yazdığı başlıkları görürsünüz. Dosyalar özgün başlığı korur.
+- Zaten sizde olanlar yeniden indirilmez.
+- Uzun listeler parça parça gelir; **Daha fazla listele** ve **Tümünü listele** ile devamını getirirsiniz. Çok sayıda indirme başlatmadan önce Arroxy size sorar.
 
 </details>
 
 <details>
-<summary><strong>🧭 Keşfet</strong></summary>
+<summary><strong><a id="g-explore"></a>🧭 Keşfet</strong></summary>
 
 - YouTube'da veya herhangi bir sitede Arroxy'nin içinde gezinin; açık olan videoyu, listeyi veya kanalı profilinizle indirin. **İndir** düğmesinin yanındaki okla başka bir profil seçebilirsiniz.
+
+  <p>
+  <img src="tr/explore-dark.webp" alt="Bir kanalın videolar sayfasında Keşfet, adresin yanında “İndir” düğmesi, sayfanın yanındaki panelde “İndirmeler”">
+  </p>
+
 - İndirmek için sayfadaki bir bağlantıya sağ tıklayın.
 - İndirmeleriniz sayfanın yanındaki bir panelde, sağda veya solda ya da sayfanın üzerinde görünür.
 - Adres çubuğu web adreslerini açar veya seçtiğiniz arama motoruyla arama yapar.
@@ -241,73 +346,40 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 
 </details>
 
-<details>
-<summary><strong>🎞 Kalite ve biçimler</strong></summary>
+<details open>
+<summary><strong>🌐 Siteler</strong></summary>
 
-- En yüksek kare hızıyla 8K'ya kadar, tercih ederseniz HDR olarak.
-- **Kaliteyi seçin**: videonun sunduğu tüm boyutlar çözünürlüğe ve kodeğe göre, SDR ve HDR olarak listelenir, profilinizin seçimi işaretlenir. **Neden bu seçildi?** ise bu seçimi neyin belirlediğini gösterir.
-- MP4, MKV veya WebM; site o kodeği sunuyorsa dönüştürme yapılmaz.
-- **İstediğiniz en yüksek kare hızı**: bir sitede yalnızca daha yükseği varsa Arroxy bunu sizin seçtiğiniz hıza düşürebilir; hem yeni hem de tamamlanmış indirmelerde.
-- Sade sözcüklerle anlatılan dönüştürme kalitesi ve hızı, işlemcide veya ekran kartında (NVIDIA, Intel, AMD, Apple).
-- Biçimler gerçekte ne iseler öyle işaretlenir: yapay zekâyla çözünürlüğü artırılmış, bit hızı artırılmış, bozuk veya filigranlı. Uygun başka bir biçim varken yapay zekâyla çözünürlüğü artırılmış olanlar atlanır.
-- Oturum açmak daha iyi bir kalite veya orijinal dosyayı sağlayacaksa bunu belirten bir uyarı.
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) ve [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) listelerindeki binlerce site; YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo ve X için ayrıca özel destek.
+- **Yalnızca video ve ses değil, görseller ve gönderiler de**: yt-dlp'ye gallery-dl eklendi; artık görsel sitelerinden, galerilerden ve sosyal medya gönderilerinden de indirebilirsiniz. Bir indirici bağlantıyı okuyamazsa sıra diğerine geçer.
+- **Siteye göre oturum seçimi**: her sitenin oturumunun nereden alınacağını (tarayıcı profili, çerez dosyası veya Keşfet) ve ne zaman kullanılacağını belirleyin: yalnızca gerektiğinde, daha iyi bir dosya için de veya her indirme için.
 
-</details>
-
-<details>
-<summary><strong>🔊 Ses</strong></summary>
-
-- MP3, M4A, Opus, FLAC veya WAV olarak ya da sitenin sunduğu biçimde **Yalnızca ses**; kalite için “En iyi”, “En küçük dosya” veya “Kayıpsız”.
-- Videoda varsa Dolby ve surround ses parçaları.
-- **Sabit ses seviyesi** (sitenin dengelenmiş sürümü) ve **Eşit ses yüksekliği**.
-- Müzik ve podcast'ler için kare kapaklar.
-- **Oynatıcınıza uygun etiketlenmiş şarkılar**: albümler bir arada kalır, site belirtiyorsa tarih şarkının çıktığı gündür, sanatçının kendi kanalındaki bir müzik videosu da yalnızca şarkının adıyla görünebilir.
+  <p>
+  <img src="tr/sites-dark.webp" alt="Siteler ekranı ve orada ayarlanmış üç site: oturumu Keşfet'ten alınan ve daha iyi bir dosya için de kullanılan YouTube, “Görseller” profili verilen Instagram ve “Paylaşım için” profili verilen TikTok">
+  </p>
+- **Bir Facebook gönderisinin resimleri**: hepsi ya da bağlantısıyla tek bir fotoğraf. Albümlerin ve profillerin tamamını indirme henüz çalışmıyor.
+- Web sayfasına gömülü video: sayfanın adresini yapıştırın, videoyu alın.
+- Bağlantılardaki izleme parçaları temizlenir.
+- Bir site izin vermediğinde Arroxy nedenini sade sözcüklerle söyler: ülke engeli, kopya koruması, yaş doğrulaması, yalnızca üyelere açık olması, kaldırılmış olması.
 
 </details>
 
 <details>
-<summary><strong>📝 Altyazılar ve ekstralar</strong></summary>
-
-- SRT, WebVTT, ASS veya LRC olarak altyazılar: insanların yazdığı veya otomatik, videoda bulunan her dilde ya da tam olarak işaretlediğiniz parçalar.
-- **Altyazılar nereye kaydedilsin**: videonun içine, ayrı dosyalara (videonun yanına veya bir altyazı klasörüne) ya da her ikisine; **Yalnızca Transkriptler ekranına** seçildiğinde Arroxy yalnızca altyazı metnini saklar. Metni **Transkript** sekmesinde okuyabilirsiniz. **Yalnızca altyazı** ise sadece altyazıları indirir.
-- **Altyazılar açık olarak oynat**: çoğu oynatıcı böylece videonun içindeki ilk dili kendiliğinden gösterir.
-- **SponsorBlock**: sponsorlu kısımları, girişleri ve diğer parçaları olduğu gibi bırakın, bölüm olarak işaretleyin veya kesip çıkarın.
-- Videonun bir parçası: zaman çizelgesinde bölümleri seçin veya zamanları yazın; en yakın anahtar kareden veya tam yerinden kesin.
-- Etiketler, bölümler ve kapak dosyanın içine yazılır; isterseniz küçük resim ve açıklama ayrı dosya olarak kaydedilir.
-- **Şarkı sözleri**: açarsanız şarkılara eklenir. Şarkının kendi sitesinde varsa oradan alınır, yoksa [lrclib.net](https://lrclib.net)'te aranır; şarkının etiketlerine yazılır ve yanına `.lrc` dosyası olarak kaydedilir. Zaten sizde olan bir şarkıya sözlerini **Şarkı sözlerini lrclib.net'ten al** ile ekleyebilirsiniz.
-- Bir listenin indirmelerinin yanında oynatma listesi dosyası (`.m3u`).
-
-</details>
-
-<details>
-<summary><strong>📁 Dosyaların konumu</strong></summary>
-
-- Her indirme türünün kendi klasörü olur ya da hepsi tek klasöre gider.
-- Dosya adları istediğiniz gibi: başlık, yükleyen, tarih, çözünürlük, liste başlığı, listedeki sıra, program, sezon ve bölüm gibi alanlar; ayrıca kanal, albüm veya programa göre klasörler; isterseniz tek bir dosyanın adını **Önce seç** ekranında kendiniz koyun.
-- Ad zaten kullanılıyorsa dosyaya yeni bir ad verilir; uzun adlar sığacak şekilde kısaltılır.
-- Klasörün bulunduğu sürücü bağlı değilse veya doluysa indirmeler başarısız olmaz, bekler.
-
-</details>
-
-<details>
-<summary><strong>📋 Oynatma listeleri, kanallar ve listeler</strong></summary>
-
-- Oynatma listeleri, kanallar (Videolar, Shorts, Geçmiş canlı yayınlar, Podcast'ler, Oynatma listeleri), albümler, Mix'ler, beğenilen videolar, Daha sonra izle, arama sonuçları, programlar, akışlar, galeriler ve gönderiler.
-- Bir podcast'in YouTube Music'teki sayfasından veya bir kanalın “Podcast'ler” sekmesinden her program kendi klasörüne indirilir.
-- Bir kanalın oynatma listeleri veya bir sanatçının albümleri gibi liste içindeki listeler de taranır.
-- Kaç tane, hangilerini ve hangi sırayla indireceğinizi seçin ya da kendiniz işaretleyin ve bazılarına farklı bir profil verin.
-- **İndir** düğmesinin yanındaki satır, her videonun hangi kalite ve biçimde ineceğini gösterir: örneğin “en fazla 1080p, MP4”.
-- **YouTube başlıkları sizin dilinizde**: bir oynatma listesinden, kanaldan veya aramadan seçim yaparken, yükleyenlerin Arroxy'yi kullandığınız dilde ya da Ayarlar'da seçtiğiniz başka bir dilde yazdığı başlıkları görürsünüz. Dosyalar özgün başlığı korur.
-- Zaten sizde olanlar yeniden indirilmez.
-- Uzun listeler parça parça gelir; **Daha fazla listele** ve **Tümünü listele** ile devamını getirirsiniz. Çok sayıda indirme başlatmadan önce Arroxy size sorar.
-
-</details>
-
-<details>
-<summary><strong>🎛 Profiller</strong></summary>
+<summary><strong><a id="g-profiles"></a>🎛 Profiller</strong></summary>
 
 - Yerleşik profiller: video için (en iyi kalite, 4K'dan 480p'ye, daha küçük dosyalar için AV1), TV'ler için, paylaşım için, “Yalnızca ses”, “Yalnızca altyazı”, “Transkript”, “Görseller”, “Belgeler” ve “Her şey”.
+
+  <p>
+  <img src="tr/profiles-dark.webp" alt="Bağlantı eklerken açılan profil seçici: video için, TV'ler için ve yalnızca ses, altyazı veya görseller için olan profiller sütunlar halinde">
+  </p>
+
+- **Her bağlantı için doğru profil**: müzik ve podcast'ler ses olarak, resimler görsel olarak indirilir; bir site ona verdiğiniz profili, diğer tüm bağlantılar ise her zamanki profilinizi alır. **Ayarlar › Bağlantılar için profiller** bölümünde hangi bağlantının hangi profili aldığını görür ve değiştirebilirsiniz; Arroxy'yi 1.3 sürümünden önce kullandıysanız bunu oradan açın.
 - Kendi profillerinizi oluşturun, gruplayın, simge verin; yerleşik profilleri çoğaltın, gizleyin veya sıfırlayın.
+
+  <p>
+  <img src="tr/editor-dark.webp" alt="Profiller ekranında “1080p video” profili: ne indirileceği, en yüksek kalite, altyazılar ve klasör üste sabitlenmiş, diğer tüm seçenekler alttaki bölümlerde">
+  </p>
+
+- Profilin altındaki **Bu seferlik** düğmesiyle bir ayarı yalnızca o anda eklediğiniz indirmeler için değiştirebilirsiniz. Profilin ayarları aynı kalır.
 - **Varsayılanlarınız**, profilin boş bıraktığı seçenekleri doldurur; her seçenek **Her seferinde sor** olarak ayarlanabilir.
 - Sık değiştirdiğiniz birkaç seçenek en başta yer alır; istediğiniz seçenekleri siz de oraya sabitleyebilirsiniz. Gerisini arama bulur, yazım hatası yapsanız bile.
 - Her seçeneğin nereden geldiği görünür: otomatik, varsayılanlarınız, profil veya bu indirme.
@@ -316,11 +388,27 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 
 </details>
 
+<details open>
+<summary><strong><a id="g-files"></a>📁 Dosyaların konumu</strong></summary>
+
+- **Medya sunucunuza göre düzenlenmiş dosyalar**: bir kitaplık türü seçin (Müzik, Podcastler, Diziler ve programlar, Filmler, Kurslar, Kanallar ve diğerleri); her indirme, `Artist/Album/03 Title` örneğindeki gibi uygun adlarla kendi klasörüne yerleşir. İsterseniz `.nfo` bilgi dosyaları ve kapaklar da eklenir.
+
+  <p>
+  <img src="tr/library-dark.webp" alt="Kitaplık türü “Müzik” olduğunda “Yalnızca ses” profilinin dosyalarının konumu: sanatçı klasörünün altında albümün adını taşıyan bir klasör ve parça numarasıyla başlığı içeren dosya adı. Örnek dosya yolu An artist/An album/03 A track">
+  </p>
+- Her indirme türünün kendi klasörü olur ya da hepsi tek klasöre gider.
+- Dosya adları istediğiniz gibi: başlık, yükleyen, tarih, çözünürlük, liste başlığı, listedeki sıra, program, sezon ve bölüm gibi alanlar; ayrıca kanal, albüm veya programa göre klasörler; isterseniz tek bir dosyanın adını **Önce seç** ekranında kendiniz koyun.
+- Ad zaten kullanılıyorsa dosyaya yeni bir ad verilir; uzun adlar sığacak şekilde kısaltılır.
+- Klasörün bulunduğu sürücü bağlı değilse veya doluysa indirmeler başarısız olmaz, bekler.
+
+</details>
+
 <details>
 <summary><strong>⏯ İndirmeler ve kontrol</strong></summary>
 
 - Duraklatın, devam ettirin, şimdi başlatın, sıraya geri alın, yeniden deneyin, iptal edin ya da tüm indirmeleri bir kerede duraklatın.
 - **Aynı anda binlerce bağlantı veya indirme**: hızla yapıştırın, işaretleyin, duraklatın, devam ettirin ve kaldırın; geri kalanlar yüklenirken pencere ilk indirmelerinizi gösterir.
+- **Her şey tek listede.** **İndirmeler** ekranında devam edenleri, sizi bekleyenleri ve tamamlananları görürsünüz. Tamamlanan indirmeler bitiş gününe göre gruplanır.
 - İndirmelerinizde arama yapın; tümünü ya da yalnızca sizi bekleyenleri, devam edenleri, tamamlananları veya iptal edilenleri gösterin; siteye, türe veya bitiş tarihine göre filtreleyin.
 - Kartlar veya geniş bir pencerede tablo: sütunları seçin, taşıyın, genişliklerini değiştirin; indirmeleri ada, duruma, ilerlemeye, boyuta, kaliteye, kanala, siteye, klasöre veya tarihe göre sıralayın.
 - Birkaç indirmeyi seçip birlikte yönetin; örneğin henüz başlamamış olanların klasörünü değiştirin.
@@ -333,6 +421,8 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 - Site bildiriyorsa, daha indirme başlamadan tam boyutu tabloda görürsünüz.
 - Ne kadar süre kaldığını hem her indirme için ayrı ayrı hem de tümü için görürsünüz.
 - Her beklemenin nedeni görünür: aynı anda indirme sınırı, bağlantı, dolu veya bağlı olmayan bir sürücü, yavaşlama isteyen bir site, oturum açma.
+- **Bekleyen ve kendiliğinden devam eden indirmeler**: bağlantı geri geldiğinde veya henüz çıkmamış bir video yayınlandığında.
+- **Bir siteye ulaşamıyor musunuz?** Site yanıt vermediğinde bilgisayarınızda bir proxy uygulaması çalışıyorsa Arroxy bu proxy'yi indirmede önerir. Tek tıklamayla site bu proxy üzerinden denenir; Arroxy yalnızca site yanıt verirse proxy'ye geçer.
 - Kendiliğinden yeniden dener, her seferinde biraz daha uzun bekler; bir indirme bir gün boyunca aynı şekilde başarısız olursa denemeyi bırakır; sitenin diğer indirmeleri başarılı oluyorsa daha erken bırakır. Ne kadar süre deneyeceğini siz seçersiniz.
 - Aynı nedenle takılan indirmeler tek satırda toplanır ve hepsi için tek düğme vardır; başarısız olanları tek tıklamayla yeniden deneyin.
 - Başarısız bir indirmedeki **Sorunu bildir** düğmesi, o indirmenin zaten belirtildiği geri bildirim formunu açar; hesap gerekmez.
@@ -341,12 +431,23 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 </details>
 
 <details>
-<summary><strong>✅ Tamamlanan indirmeler</strong></summary>
+<summary><strong><a id="g-finished"></a>✅ Tamamlanan indirmeler</strong></summary>
 
 - **İndirmeler** ekranında, tamamlandıkları günün altında kalırlar.
 - Bugünün, son 7 günün veya son 30 günün indirmelerini görün; önce en yeni, en eski veya en büyük olanlar gelecek şekilde ya da ada göre sıralayın.
 - Klasörde gösterin, açın, yolunu veya bağlantısını kopyalayın, sitede açın, yeniden indirin ya da dosyalarını Geri Dönüşüm Kutusu'na veya Çöp Sepeti'ne taşıyın.
-- Tamamlanan bir dosyayı **…** menüsünden kırpın, dönüştürün veya değiştirin.
+- **İndirdiğiniz dosyaları sonradan değiştirin.** **İndirmeler** ekranındaki tamamlanmış bir videonun veya şarkının **…** menüsünde **Kırp**, **Sesi ayıkla** ve **Dönüştür** (videoyu H.264, H.265 veya AV1'e) bulunur; bunlar dosyanın yanında bir kopya oluşturur. Aynı menüden ses yüksekliğini eşitleyebilir, dosya türünü değiştirebilir (örneğin MKV'den MP4'e) veya bir YouTube videosundaki sponsorlu kısımları kesip çıkarabilirsiniz. Bu işlemler dosyanın kendisini değiştirir, eskisi de Geri Dönüşüm Kutusu'na veya Çöp Sepeti'ne taşınır.
+
+  Terminalde `arroxy result list` dosyalarınızı listeler; şu komut da bunlardan birinin bir dakikalık kopyasını oluşturur: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
+
+  <p>
+  <img src="tr/fileMenu-dark.webp" alt="İndirmesi tamamlanan bir videonun menüsü: “Kırp”, “Sesi ayıkla” ve “Dönüştür”; “Bu dosyayı değiştir” altında “Ses yüksekliği”, “Dosya türünü değiştir”, “Göm” ve “SponsorBlock”">
+  </p>
+
+  <p>
+  <img src="tr/fileConvert-dark.webp" alt="İndirmesi tamamlanan bir video için “Dönüştür”: video kodeği olarak H.265 seçili ve kopyanın dosyanın yanına kaydedileceğini, dosyanın ise olduğu gibi kalacağını belirten bir not var">
+  </p>
+
 - Tamamlanan indirmeler 5 saniye sonra listeden kalkabilir; dosyaları yerinde kalır.
 
 </details>
@@ -360,31 +461,31 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 
 </details>
 
-<details>
-<summary><strong>🌐 Siteler</strong></summary>
-
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) ve [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) listelerindeki binlerce site; YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo ve X için ayrıca özel destek.
-- **Bir Facebook gönderisinin resimleri**: hepsi ya da bağlantısıyla tek bir fotoğraf. Albümlerin ve profillerin tamamını indirme henüz çalışmıyor.
-- Web sayfasına gömülü video: sayfanın adresini yapıştırın, videoyu alın.
-- Bağlantılardaki izleme parçaları temizlenir.
-- Bir site izin vermediğinde Arroxy nedenini sade sözcüklerle söyler: ülke engeli, kopya koruması, yaş doğrulaması, yalnızca üyelere açık olması, kaldırılmış olması.
-
-</details>
-
-<details>
-<summary><strong>⚙ Ayarlar ve güncellemeler</strong></summary>
+<details open>
+<summary><strong><a id="g-settings"></a>⚙ Ayarlar ve güncellemeler</strong></summary>
 
 - Bu bilgisayardaki gibi, doğrudan veya bir proxy (HTTP, HTTPS veya SOCKS5) üzerinden bağlanın.
+- **Görünümü siz belirleyin.** Sekiz tema var: gündüz için bir tane, gece için bir tane seçin; vurgu rengini, kontrastı, yazı tipini ve metin boyutunu da kendinize göre ayarlayın. Aurora'da koyu modda kuzey ışıkları, açık modda güneşli bir deniz var. Üstelik her temaya cam efekti verebilirsiniz.
 - 16 dil; siz seçmedikçe sisteminizin dili kullanılır. Açık, koyu veya sistemle aynı tema; metin ve denetimler istediğiniz boyutta.
+
+  <p>
+  <img src="tr/themes.webp" alt="İndirmeler ekranı yedi temada: Aurora'nın koyu ve açık hâli ile her birinin yarısı koyu, yarısı açık gösterilen altı tema daha">
+  </p>
+
 - Ayarlarda arama ve bu cihazda Arroxy'nin kendi ayarlarına dönme olanağı.
 - **Arroxy'yi sıfırla** seçeneği işaretlediklerinizi temizler: ayarlarınız, kendi profilleriniz, oturumlarınız veya indirme listesi. İndirilen dosyalar kalır.
 - **Günlükler sayfası**: neyin başarısız olduğunu, Arroxy'nin neyi beklediğini ve hangi araçları kurduğunu gösterir; bir satırını olduğu gibi paylaşabilirsiniz. Sitelerin adları yer alır, başlıklar ve bağlantılar yer almaz.
 - Arroxy her saat ve Ayarlar'da **Güncellemeler ve araçlar** bölümünü açtığınız anda yeni sürüm olup olmadığını denetler.
 - Güncellemeden önce ve sonra, kaçırdığınız sürümler de dahil olmak üzere yenilikler; araçlar yeni bir Arroxy sürümü gerekmeden güncellenir ve Arroxy'nin imzasıyla doğrulanır.
+- **Kendi araçlarınız**: Arroxy'nin kurduğu araçlar yerine kendi yt-dlp, gallery-dl veya FFmpeg dosyanızı kullanın.
+
+  <p>
+  <img src="tr/tools-dark.webp" alt="“Arroxy'nin kullandığı araçlar”: her birinde “Kendi dosyamı kullan” düğmesi olan yt-dlp, gallery-dl ve FFmpeg, altında kendi Tumblr anahtarınız için bir kutu">
+  </p>
 
 </details>
 
-#### 💻 Sıradan bir yt-dlp arayüzü değil
+### 💻 Sıradan bir yt-dlp arayüzü değil
 
 İndirme uygulamalarının çoğu, sizin yerinize bir yt-dlp komutu yazan bir pencereden ibarettir. Arroxy öyle değil. Bir yt-dlp komutu bir kez çalışır ve biter. Arroxy ise tüm indirmeleri, kapatıp açsanız da kaybolmayan tek bir kuyrukta tutar; uygulama, `arroxy` komutu ve yapay zekâ ajanınız bu kuyruğu paylaşır. Sitelerin sizi engelleme olasılığını azaltmak için isteklerin arasını açar, engellendiğinde de bekleyip kendiliğinden yeniden dener. yt-dlp bir bağlantıyı okuyamazsa Arroxy onu gallery-dl'ye verir ve daha önce ne indirdiğinizi bilir. Bir şey başarısız olduğunda sizi bir metin yığınıyla baş başa bırakmaz, nedenini ve nasıl düzelteceğinizi söyler. Sayfalarca parametre öğrenmeden aynı binlerce siteye ulaşırsınız.
 
@@ -418,6 +519,8 @@ Windows ve Linux sürümleri 64 bit Intel ve AMD işlemciler (x64) içindir.
   `curl` yok mu? Yerine `wget -qO-` kullanın.
 
 Yükleyiciyle kurulan sürüm, Mac uygulaması ve AppImage kendini günceller. Kurulumsuz sürüm kendini güncellemez. Kurulu sürüme geçebilir veya yeni dosyayı indirebilirsiniz. `tar.gz`, yeni sürümü nereden alacağınızı söyler; Flatpak ise `flatpak update` ile güncellenir.
+
+**Arroxy 0.7'den mi geliyorsunuz?** Arroxy ayarlarınızı, profillerinizi, indirmelerinizi ve Keşfet oturumlarınızı aktarır, nelerin aktarılacağını siz seçersiniz. Tamamlanmamış indirmeler duraklatılmış olarak bekler, bazı sitelerde de yeniden oturum açmanız gerekir. Arroxy eski verileri yalnızca okur, değiştirmez; eski sürüme nasıl döneceğinizi de anlatır.
 
 <details>
 <summary><strong><a id="windows-first-launch"></a>🪟 Windows'ta ilk açılış</strong></summary>
@@ -527,6 +630,25 @@ Windows yükleyicisi, Linux yükleme betiği ve Homebrew cask'ı `arroxy` komutu
 ## <a id="agent"></a>🤖 Yapay zekâ ajanınızdan isteyin
 
 Ajanınız Arroxy'yi Windows, macOS ve Linux'ta kullanabilir.
+
+<p>
+<kbd><img src="marks/ClaudeCode.svg" alt="" width="16" height="16"> Claude Code</kbd> &nbsp;
+<kbd><img src="marks/Claude.svg" alt="" width="16" height="16"> Claude Desktop</kbd> &nbsp;
+<kbd><img src="marks/Codex.svg" alt="" width="16" height="16"> Codex</kbd> &nbsp;
+<kbd><img src="marks/GeminiCli.svg" alt="" width="16" height="16"> Gemini CLI</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/GitHubCopilot-light.svg"><img src="marks/GitHubCopilot-dark.svg" alt="" width="16" height="16"></picture> GitHub Copilot</kbd> &nbsp;
+<kbd><img src="marks/VSCode.svg" alt="" width="16" height="16"> VS Code</kbd> &nbsp;
+<kbd><img src="marks/VSCodium.svg" alt="" width="16" height="16"> VSCodium</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/LMStudio-light.svg"><img src="marks/LMStudio-dark.svg" alt="" width="16" height="16"></picture> LM Studio</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/Grok-light.svg"><img src="marks/Grok-dark.svg" alt="" width="16" height="16"></picture> Grok Build</kbd> &nbsp;
+<kbd><img src="marks/Devin.svg" alt="" width="16" height="16"> Devin Desktop</kbd> &nbsp;
+<kbd><img src="marks/Zed.svg" alt="" width="16" height="16"> Zed</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/Cline-light.svg"><img src="marks/Cline-dark.svg" alt="" width="16" height="16"></picture> Cline</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/OpenCode-light.svg"><img src="marks/OpenCode-dark.svg" alt="" width="16" height="16"></picture> OpenCode</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/Goose-light.svg"><img src="marks/Goose-dark.svg" alt="" width="16" height="16"></picture> Goose</kbd> &nbsp;
+<kbd><img src="marks/Kiro.svg" alt="" width="16" height="16"> Kiro</kbd> &nbsp;
+<kbd>+ MCP destekleyen her uygulama</kbd>
+</p>
 
 - **Claude Code**, **Codex** veya başka bir kodlama ajanı: bu satırı ajanınıza yapıştırın. Ajanınız Arroxy'yi kendisi ekler ve onu yeniden başlatmanız gerekip gerekmediğini söyler ya da önce Arroxy'yi yüklemenizi veya güncellemenizi ister.
 

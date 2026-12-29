@@ -1,8 +1,8 @@
-<!-- Translated from README.md at 2033a15074aa01540b230576a5359095765ca1aa. -->
+<!-- Translated from README.md at cec012a148fd4216d166ae68825bdba309a75ed4. -->
 
 <div align="center">
 
-<img src="../../build/banners/nl-15fa39b881.jpg" alt="Arroxy. Plak een link of kijk rond. Een geplakte link naar een video uit een afspeellijst, met de keuze tussen de video en de hele afspeellijst, naast Verkennen op de pagina van een kanaal" width="1200">
+<img src="../../build/banners/nl-15fa39b881.jpg" alt="Arroxy. Plak een link of kijk rond. Op de voorgrond staat een geplakte link met de knop Downloaden en opties voor videokwaliteit tot 8K. Daarachter staat een kanaalpagina open in Verkennen" width="1200">
 
 # Arroxy
 
@@ -10,7 +10,7 @@ Gratis opensource-downloader voor YouTube en duizenden andere sites, met een ing
 
 Geen advertenties, geen account, geen betaalde versie en geen gebruikslimieten.
 
-**Plak een link of vraag het je AI-agent:** Claude, Codex, VS Code, LM Studio en andere. [Koppel in een minuut →](#agent)
+**Plak een link of vraag het je AI-agent:** Claude, Codex, VS Code, LM Studio en andere. [Koppel je agent in één minuut →](#agent)
 
 [**↓ Arroxy installeren**](#install) &nbsp;·&nbsp; [**Website**](https://arroxy.com)
 
@@ -55,6 +55,7 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 ## Inhoud
 
 - [✨ Wat je ermee kunt](#features)
+- [🧰 Alles wat het kan](#everything)
 - [📥 Installeren](#install)
 - [🚀 Gebruiken](#use)
 - [🤖 Vraag het je AI-agent](#agent)
@@ -67,91 +68,162 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 
 ## <a id="features"></a>✨ Wat je ermee kunt
 
-- **Plak een link, krijg het bestand.** Arroxy maakt verstandige keuzes voor je, dus voor een gewone download hoef je niets in te stellen. Wil je dat wel, dan is elke keuze één klik weg.
+**Plak een link, krijg het bestand.** Arroxy maakt verstandige keuzes voor je, dus voor een gewone download hoef je niets in te stellen. Wil je dat wel, dan is elke keuze één klik weg.
 
-  <p>
-  <img src="nl/several-dark.webp" alt="Vier links in één keer geplakt: vier video's van een kanaal, opgezocht en aangevinkt, één profiel voor allemaal en de knop “4 downloaden”">
-  </p>
+<p>
+<img src="nl/paste-dark.webp" alt="Een geplakte link met de knop Downloaden en het profiel. Ernaast staan de kwaliteitsopties voor de video tot 8K, eronder de lopende en voltooide downloads">
+</p>
 
-- **Sla elk bestand op.** Plak een link die rechtstreeks naar een schijfkopie, een app, een archief of een document leidt, en Arroxy slaat het bestand ongewijzigd op, onder de oorspronkelijke naam. Werkt de link halverwege niet meer, dan bewaart Arroxy wat het al heeft: geef Arroxy een nieuwe link naar hetzelfde bestand. Daarmee hervat Arroxy de download. Ondersteunt de site hervatten niet, dan begint Arroxy met de nieuwe link opnieuw.
-- **Surf in de app.** Verkennen is een ingebouwde browser: ga naar een pagina en download die met één klik. Je downloads zie je in een paneel naast de pagina.
+<table>
+<tr>
+<td width="50%">
+<h3>Afspeellijsten en kanalen</h3>
+<p>Download een hele afspeellijst of een heel kanaal, of alleen de video's die je kiest, en geef sommige een ander profiel.</p>
+<p><a href="#g-lists">Afspeellijsten</a> →</p>
+</td>
+<td width="50%">
+<img src="nl/tableList-dark.webp" alt="Een afspeellijst met een ander profiel voor sommige video's: de eerste les in 4K-video, twee als Alleen audio en de rest in 1080p-video">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Elke kwaliteit, tot 8K</h3>
+<p>Bekijk elke resolutie die een video biedt, in SDR en HDR, met de bestandsgrootte erbij. Je profiel kiest voor je, of je kiest zelf.</p>
+<p><a href="#g-quality">Kwaliteit</a> · <a href="#g-sound">Audio</a> →</p>
+</td>
+<td width="50%">
+<img src="nl/tableQuality-dark.webp" alt="Een download die vraagt welke kwaliteit je wilt: elk formaat dat de site aanbiedt, geordend op resolutie en codec, in SDR en HDR, met de keuze van je profiel gemarkeerd">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Audio en ondertiteling naar keuze</h3>
+<p>Kies de taal en het geluid: Dolby of gewoon geluid. Je kunt ook alleen de audio als MP3 opslaan. Ondertiteling is er in alle talen waarin die voor de video beschikbaar is.</p>
+<p><a href="#g-sound">Audio</a> · <a href="#g-extras">Ondertiteling</a> →</p>
+</td>
+<td width="50%">
+<img src="nl/tableSound-dark.webp" alt="Een download die vraagt welke audio je wilt, in zeven talen met Engels als origineel, met de bitrate en grootte van elk spoor, en welke ondertiteling, in twaalf talen door mensen gemaakt">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Surf in de app</h3>
+<p>Verkennen is een ingebouwde browser. Open een pagina en download met één klik wat je daar wilt opslaan. Je ziet je downloads naast de pagina.</p>
+<p><a href="#g-explore">Verkennen</a> →</p>
+</td>
+<td width="50%">
+<img src="nl/tableExplore-dark.webp" alt="Verkennen op de pagina Video's van een kanaal, met de knop Downloaden naast het adres en Downloads in een paneel naast de pagina">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Deel van een video</h3>
+<p>Kies hoofdstukken op de tijdlijn of vul zelf de begin- en eindtijd in.</p>
+<p><a href="#g-extras">Fragmenten en ondertiteling</a> →</p>
+</td>
+<td width="50%">
+<img src="nl/tablePart-dark.webp" alt="Een tekencursus waarbij Arroxy vraagt welk deel je wilt: de hoofdstukken op een tijdlijn en in een lijst, of zelf een begin- en eindtijd typen">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Profielen</h3>
+<p>Bewaar je voorkeuren: video of alleen audio, kwaliteit, formaat en map. Kies daarna per download een profiel of laat Arroxy het passende profiel bij de link kiezen.</p>
+<p><a href="#g-profiles">Profielen</a> →</p>
+</td>
+<td width="50%">
+<img src="nl/tableProfiles-dark.webp" alt="Het profiel 1080p-video in Profielen: wat je downloadt, de hoogste kwaliteit, de ondertiteling en de map bovenaan vastgezet, en alle andere keuzes in secties eronder">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Bestanden geordend voor je mediaserver</h3>
+<p>Kies een soort bibliotheek, zoals Muziek of Series, en elke download komt onder de juiste naam in de juiste map.</p>
+<p><a href="#g-files">Waar bestanden terechtkomen</a> →</p>
+</td>
+<td width="50%">
+<img src="nl/tableLibrary-dark.webp" alt="Waar de bestanden van het profiel Alleen audio terechtkomen als de soort bibliotheek Muziek is: in de albummap binnen de map van de artiest. De bestandsnaam begint met het tracknummer">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Pas aan wat je hebt gedownload</h3>
+<p>Knip een gedownloade video bij, haal de audio eruit of converteer de video. Dat kan via het menu <strong>…</strong> van de video bij <strong>Downloads</strong>.</p>
+<p><a href="#g-finished">Voltooide downloads</a> →</p>
+</td>
+<td width="50%">
+<img src="nl/fileConvert-dark.webp" alt="Converteren bij een voltooide video: H.265 gekozen als videocodec, met de opmerking dat de kopie naast het bestand komt en dat het bestand zelf blijft zoals het is">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Download vanuit elke app</h3>
+<p>Kopieer een link en druk op Ctrl+Shift+D (⇧⌘D op een Mac). Arroxy downloadt hem zonder het venster te openen.</p>
+<p><a href="#g-daily">Elke dag</a> →</p>
+</td>
+<td width="50%">
+<img src="nl/tableHotkey-dark.webp" alt="De downloadsneltoets, Ctrl+Shift+D op Windows en Linux en Shift+Cmd+D op macOS, boven de download die ermee is gestart in Downloads">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Vraag het je AI-agent</h3>
+<p>Vertel Claude, Codex of een andere agent in je eigen woorden wat je wilt: hij downloadt het met Arroxy en volgt elke download tot het bestand er is.</p>
+<p><a href="#agent">Koppel je agent in één minuut</a> →</p>
+</td>
+<td width="50%">
+<img src="nl/agents-dark.webp" alt="Agents: aparte knoppen voor Claude Desktop, Grok Build, VS Code, VSCodium, LM Studio en Kiro, en Prompt kopiëren voor codeeragents zoals Claude Code en Codex">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Pas het aan je smaak aan</h3>
+<p>Acht thema's, met het noorderlicht in Aurora en een glaseffect voor elk thema. Kies een thema voor overdag en een voor 's nachts, met je eigen accentkleur en lettertype.</p>
+<p><a href="#g-settings">Instellingen</a> →</p>
+</td>
+<td width="50%">
+<img src="nl/themes.webp" alt="Downloads in zeven van de thema's: Aurora in donkere en lichte modus, en nog zes, elk half donker en half licht">
+</td>
+</tr>
+</table>
 
-  <p>
-  <img src="nl/explore-dark.webp" alt="Verkennen op de pagina Video's van een kanaal, met de knop Downloaden naast het adres en Downloads in een paneel naast de pagina">
-  </p>
+En verder:
 
 - **Meld je één keer aan** om te downloaden wat je account mag zien, zoals privévideo's. Arroxy kan de aanmelding overnemen uit een browser die je gebruikt, uit een cookiebestand of uit Verkennen. Een site kan een account dat veel downloadt beperken of blokkeren, dus je kunt je beter aanmelden met een reserveaccount.
-- **Bewaar je voorkeuren als profiel**: video of alleen audio, kwaliteit, formaat, map. Kies per download een profiel of stel je standaardinstellingen in. Met **Voor deze keer**, onder het profiel, wijzig je een keuze alleen voor wat je nu toevoegt; het profiel blijft zoals het is.
+- **Sla elk bestand op.** Plak een link die rechtstreeks naar een schijfkopie, een app, een archief of een document leidt, en Arroxy slaat het bestand ongewijzigd op, onder de oorspronkelijke naam. Werkt de link halverwege niet meer, dan bewaart Arroxy wat het al heeft: geef Arroxy een nieuwe link naar hetzelfde bestand. Daarmee hervat Arroxy de download. Ondersteunt de site hervatten niet, dan begint Arroxy met de nieuwe link opnieuw.
+- **Houd zelf de regie.** Pauzeer en hervat downloads of probeer ze opnieuw. Moet je iets beslissen, dan vraagt Arroxy om je antwoord en wacht daarop.
+- **Gebruik het vanaf de opdrachtregel**, in een script of in de terminal van een AI-agent, met dezelfde downloads en dezelfde keuzes als in de app.
+
+## <a id="everything"></a>🧰 Alles wat het kan
+
+<details open>
+<summary><strong><a id="g-daily"></a>⚡ Elke dag</strong></summary>
+
+- **Download vanuit elke app.** Kopieer een link en druk op Ctrl+Shift+D (⇧⌘D op een Mac): Arroxy downloadt hem zonder het venster te openen. Je kunt de toetsen wijzigen. Staat je desktop zo'n sneltoets niet toe, plak de link dan in Arroxy.
 
   <p>
-  <img src="nl/profiles-dark.webp" alt="De profielkiezer bij het toevoegen: de profielen in kolommen, voor video, voor tv's en voor alleen audio, ondertiteling of afbeeldingen">
+  <img src="nl/hotkey-dark.webp" alt="De downloadsneltoets, Ctrl+Shift+D op Windows en Linux en Shift+Cmd+D op macOS, naast de download die ermee is gestart in Downloads">
   </p>
 
-  <p>
-  <img src="nl/editor-dark.webp" alt="Het profiel 1080p-video in Profielen: wat je downloadt, de hoogste kwaliteit, de ondertiteling en de map bovenaan vastgezet, en alle andere keuzes in secties eronder">
-  </p>
+- **Gekopieerde links staan voor je klaar.** Een link die je in een andere app kopieert, komt in het vak voor nieuwe downloads te staan, klaar om op te zoeken. Met Ongedaan maken haal je hem weer weg.
+- **Plak waar je wilt** in het venster met Ctrl+V (⌘V op een Mac). Of plak een willekeurige tekst in **Meerdere links**, of sleep er een `.txt`-, `.csv`-, `.html`- of bladwijzerbestand naartoe: de links worden per site gegroepeerd en je vinkt uit wat je niet wilt.
+- **Het gaat door als het venster dicht is**, in het systeemvak (op een Mac in de menubalk), als je desktop dat heeft, en Arroxy kan vanzelf openen wanneer je inlogt.
+- **Je raakt niets kwijt bij afsluiten of bijwerken**: downloads worden gepauzeerd en gaan verder als je Arroxy weer start.
+- **Meldingen** wanneer een download je nodig heeft.
 
-- **Download een deel van een video**, of kies welke video's je van een afspeellijst of kanaal wilt.
+</details>
 
-  <p>
-  <img src="nl/part-dark.webp" alt="Een tekencursus waarbij Arroxy vraagt welk deel je wilt: de hoofdstukken op een tijdlijn en in een lijst, of zelf een begin- en eindtijd typen">
-  </p>
+<details open>
+<summary><strong><a id="g-quality"></a>🎞 Kwaliteit en formaten</strong></summary>
 
-  <p>
-  <img src="nl/list-dark.webp" alt="Een afspeellijst waarbij Arroxy vraagt welke video's je wilt: vijf lessen aangevinkt, één profiel voor allemaal en de knop “5 video's downloaden”">
-  </p>
-
-  <p>
-  <img src="nl/perItem-dark.webp" alt="Dezelfde afspeellijst met een ander profiel voor sommige video's: de eerste les in 4K-video, twee als Alleen audio en de rest in 1080p-video">
-  </p>
-
-- **Houd zelf de regie.** Pauzeer en hervat downloads of probeer ze opnieuw. Heeft een download een beslissing van je nodig, bijvoorbeeld over de kwaliteit, dan vraagt hij erom en wacht hij.
+- Tot 8K, met de hoogste framerate, en HDR als je dat liever hebt.
+- **Kies de kwaliteit**: elk formaat dat een video biedt, geordend op resolutie en codec, in SDR en HDR, met de keuze van je profiel gemarkeerd, en **Waarom deze keuze?** om te zien wat de doorslag gaf.
 
   <p>
   <img src="nl/quality-dark.webp" alt="Een download die vraagt welke kwaliteit je wilt: elk formaat dat de site aanbiedt, geordend op resolutie en codec, in SDR en HDR, met de keuze van je profiel gemarkeerd">
   </p>
 
-  <p>
-  <img src="nl/sound-dark.webp" alt="Een download die vraagt welke audio je wilt, in zeven talen met Engels als origineel, met de bitrate en grootte van elk spoor, en welke ondertiteling, in twaalf talen door mensen gemaakt">
-  </p>
-
-  <p>
-  <img src="nl/dolby-dark.webp" alt="Een concert waarbij Arroxy vraagt welke audio je wilt: sporen in Opus, AAC, Dolby Digital Plus en Dolby Digital">
-  </p>
-
-- **Pas aan wat je al hebt gedownload.** Bij **Downloads** vind je in het menu **…** van een voltooide video of een voltooid nummer **Bijknippen**, **Audio extraheren** en **Converteren** (een video naar H.264, H.265 of AV1), die een kopie naast het bestand maken. Via hetzelfde menu kun je ook de luidheid gelijk maken, de container wijzigen, bijvoorbeeld van MKV naar MP4, of de sponsors uit een YouTube-video knippen. Dan verandert het bestand zelf en gaat het oude naar de prullenbak (op een Mac de prullenmand).
-
-  In een terminal toont `arroxy result list` je bestanden, en deze opdracht maakt van een daarvan een kopie van één minuut: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
-
-  <p>
-  <img src="nl/fileMenu-dark.webp" alt="Het menu van een voltooide video: Bijknippen, Audio extraheren en Converteren, en onder “Dit bestand wijzigen”: Luidheid, Container wijzigen, Insluiten en SponsorBlock">
-  </p>
-
-  <p>
-  <img src="nl/fileConvert-dark.webp" alt="Converteren bij een voltooide video: H.265 gekozen als videocodec, met de opmerking dat de kopie naast het bestand komt en dat het bestand zelf blijft zoals het is">
-  </p>
-
-- **Pas het aan je smaak aan.** Acht thema's: kies er één voor overdag en één voor 's nachts, met je eigen accentkleur, contrast, lettertype en tekstgrootte. Aurora heeft noorderlicht in de donkere modus en een zonnige zee in de lichte, en elk thema kan een glaseffect krijgen.
-
-  <p>
-  <img src="nl/themes.webp" alt="Downloads in zeven van de thema's: Aurora in donkere en lichte modus, en nog zes, elk half donker en half licht">
-  </p>
-
-- **Gebruik het vanaf de opdrachtregel**, in een script of in de terminal van een AI-agent, met dezelfde downloads en dezelfde keuzes als in de app.
-- **Laat je AI-agent ermee werken.** Vertel Claude, Codex of een andere agent in je eigen woorden wat je wilt. Met Arroxy downloadt je agent via links en afspeellijsten. Hij volgt de downloads tot de bestanden er zijn en kan ze pauzeren of opnieuw proberen. Zie [Vraag het je AI-agent](#agent).
-
-### Alles wat het kan
-
-<details open>
-<summary><strong>🆕 Nieuw sinds Arroxy 0.7</strong></summary>
-
-- **Afbeeldingen en posts**, niet alleen video en audio: naast yt-dlp is er nu gallery-dl, dus je kunt ook downloaden van afbeeldingensites, uit galerijen en van sociale media. Kan de ene downloader een link niet lezen, dan is de volgende aan de beurt.
-- **Bestanden geordend voor je mediaserver**: kies een soort bibliotheek (Muziek, Podcasts, Series, Films, Cursussen, Kanalen en meer) en elke download komt in een eigen map met een passende naam, zoals `Artist/Album/03 Title`, desgewenst met `.nfo`-infobestanden en hoezen.
-
-  <p>
-  <img src="nl/library-dark.webp" alt="Waar de bestanden van het profiel Alleen audio terechtkomen als de soort bibliotheek Muziek is: een albummap met artiest en album, een bestandsnaam met tracknummer en titel, en een voorbeeld, An artist/An album/03 A track">
-  </p>
-
+- MP4, MKV of WebM, zonder conversie als de site de codec levert.
 - **De codec die je wilt, ook als de site die niet heeft**: kies AV1, VP9, H.264 of H.265 en zet **Converteren als de site het niet heeft** aan. Arroxy maakt er dan na de download H.264, H.265 of AV1 van, als het kan op je videokaart. De profielen voor tv's en om te delen doen dit al.
 
   **Voor één video, via Eerst kiezen:** kies een codec en vink Converteren aan. Bij elk formaat dat de site niet in die codec heeft, staat dan vanuit welke codec Arroxy het converteert.
@@ -176,60 +248,93 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
   </p>
 
   </details>
+- **De hoogste framerate die je wilt**: heeft een site alleen een hogere, dan kan Arroxy die verlagen naar de jouwe, bij een nieuwe download of een voltooide.
+- Conversiekwaliteit en -snelheid in gewone woorden, op de processor of de videokaart (NVIDIA, Intel, AMD, Apple).
+- Bij formaten staat wat ze echt zijn: AI-opgeschaald, met verhoogde bitrate, beschadigd of met watermerk. AI-opgeschaalde formaten worden overgeslagen zolang er een ander is dat voldoet.
+- Een melding als je met een aanmelding een betere kwaliteit of het originele bestand zou krijgen.
+
+</details>
+
+<details>
+<summary><strong><a id="g-sound"></a>🔊 Audio</strong></summary>
+
+- **Alleen audio** als MP3, M4A, Opus, FLAC of WAV, of zoals de site het levert; Beste, Kleinste bestand of Verliesvrij.
+- Dolby- en surroundsporen als een video die heeft.
+
+  <p>
+  <img src="nl/sound-dark.webp" alt="Een download die vraagt welke audio je wilt, in zeven talen met Engels als origineel, met de bitrate en grootte van elk spoor, en welke ondertiteling, in twaalf talen door mensen gemaakt">
+  </p>
+
+  <p>
+  <img src="nl/dolby-dark.webp" alt="Een concert waarbij Arroxy vraagt welke audio je wilt: sporen in Opus, AAC, Dolby Digital Plus en Dolby Digital">
+  </p>
 
 - **Meerdere audiotalen in één bestand**, elk als eigen spoor; standaard jouw taal en anders het origineel. AI-nagesynchroniseerde sporen en audiodescriptie worden overgeslagen, tenzij je erom vraagt.
+- **Stabiel volume** (de versie die de site zelf gelijkmatiger maakt) en **Gelijke luidheid**.
+- Vierkante hoezen voor muziek en podcasts.
+- **Nummers met de juiste tags voor je speler**: albums blijven bij elkaar. Vermeldt de site de releasedatum van een nummer, dan gebruikt Arroxy die. Een muziekvideo van het eigen kanaal van de artiest kan als titel gewoon de titel van het nummer krijgen.
+
+</details>
+
+<details>
+<summary><strong><a id="g-extras"></a>📝 Ondertiteling en extra's</strong></summary>
+
+- Ondertiteling als SRT, WebVTT, ASS of LRC, door mensen gemaakt of automatisch, in elke taal die de video heeft, of precies de sporen die je aanvinkt.
+- **Waar ondertiteling komt**: in de video, als aparte bestanden (ernaast of in een ondertitelingsmap) of allebei; **Alleen in Transcripten** bewaart alleen de tekst ervan, voor het tabblad **Transcript**. **Alleen ondertiteling** downloadt niets anders.
+- **Afspelen met ondertiteling aan**: de meeste spelers tonen dan vanzelf de eerste taal in de video.
+- **SponsorBlock**: laat sponsorsegmenten, intro's en andere delen staan, markeer ze als hoofdstukken of knip ze weg.
+- Deel van een video: kies hoofdstukken op een tijdlijn of typ de tijden; geknipt bij het dichtstbijzijnde keyframe, of precies.
+
+  <p>
+  <img src="nl/part-dark.webp" alt="Een tekencursus waarbij Arroxy vraagt welk deel je wilt: de hoofdstukken op een tijdlijn en in een lijst, of zelf een begin- en eindtijd typen">
+  </p>
+
+- Tags, hoofdstukken en de hoes worden in het bestand gezet; de miniatuur en beschrijving krijg je desgewenst als losse bestanden.
+- **Songtekst** bij nummers, als je dat aanzet: van de site van het nummer zelf als die de tekst heeft, en anders opgezocht bij [lrclib.net](https://lrclib.net); in de tags van het nummer en als `.lrc`-bestand ernaast. Met **Songtekst ophalen van lrclib.net** voeg je die toe aan een nummer dat je al hebt.
+- Een afspeellijstbestand (`.m3u`) bij de downloads van een lijst.
+- **Lees wat er in een video wordt gezegd**: een voltooide video- of audiodownload heeft een tabblad **Transcript**. Klik op **Het transcript ophalen**. Arroxy bewaart de tekst van de ondertiteling van de site met tijdcodes, zonder de video opnieuw te downloaden. Je kunt er woorden in zoeken, de tekst kopiëren of opslaan als tekst of ondertiteling; ook je AI-agent kan die lezen.
+- **Splits een download in hoofdstukken**, elk als eigen genummerd bestand, en bewaar desgewenst ook het hele bestand.
+
+</details>
+
+<details open>
+<summary><strong><a id="g-lists"></a>📋 Afspeellijsten, kanalen en lijsten</strong></summary>
+
+- Afspeellijsten, kanalen (Video's, Shorts, Eerdere livestreams, Podcasts, Afspeellijsten), albums, mixen, gelikete video's, Later bekijken, zoekresultaten, shows, feeds, galerijen en posts.
+- Vanaf de pagina van een podcast op YouTube Music, of het tabblad Podcasts van een kanaal, wordt elke podcast in een eigen map gedownload.
+- Een lijst in een lijst, zoals de afspeellijsten van een kanaal of de albums van een artiest, wordt ook doorlopen.
 - **Een video die in een lijst staat**: Arroxy vraagt of je alleen die video wilt of de hele lijst.
+- Kies hoeveel, welke en in welke volgorde, of vink ze zelf aan en geef sommige een ander profiel.
+
+  <p>
+  <img src="nl/list-dark.webp" alt="Een afspeellijst waarbij Arroxy vraagt welke video's je wilt: vijf lessen aangevinkt, één profiel voor allemaal en de knop “5 video's downloaden”">
+  </p>
+
+  <p>
+  <img src="nl/perItem-dark.webp" alt="Dezelfde afspeellijst met een ander profiel voor sommige video's: de eerste les in 4K-video, twee als Alleen audio en de rest in 1080p-video">
+  </p>
+
 - **Lijstfilters**: houd alleen over wat past bij een periode, een lengte of een taal, laat livestreams weg of neem juist alleen die, of download alleen de eerste paar die je nog niet hebt.
 
   <p>
   <img src="nl/filters-dark.webp" alt="De vraag bij een afspeellijst met de lijstkeuzes open: lengte, datum, weergaven, kanaaltabbladen en te bewaren onderdelen">
   </p>
-
-- **Het juiste profiel voor elke link**: muziek en podcasts worden als audio gedownload, afbeeldingen als afbeeldingsbestanden, een site krijgt het profiel dat jij ervoor kiest, en elke andere link je gebruikelijke profiel. In **Instellingen › Profielen voor links** staat welke link welk profiel krijgt, en daar kun je dat wijzigen; heb je Arroxy al vóór versie 1.3 gebruikt, zet dit daar dan aan.
-- **Lees wat er in een video wordt gezegd**: een voltooide video- of audiodownload heeft een tabblad **Transcript**. Klik op **Het transcript ophalen**. Arroxy bewaart de tekst van de ondertiteling van de site met tijdcodes, zonder de video opnieuw te downloaden. Je kunt er woorden in zoeken, de tekst kopiëren of opslaan als tekst of ondertiteling; ook je AI-agent kan die lezen.
-- **Kun je een site niet bereiken?** Als die niet antwoordt en er op je computer een proxy-app draait, biedt Arroxy die proxy bij de download aan. Met één klik probeert Arroxy de site via die proxy, en het schakelt alleen over als de site antwoordt.
-- **Aanmeldingen per site**: kies waar de aanmelding van elke site vandaan komt (een browserprofiel, een cookiebestand of Verkennen) en wanneer die wordt gebruikt: alleen als het vereist is, ook voor een beter bestand of voor elke download.
-
-  <p>
-  <img src="nl/sites-dark.webp" alt="Sites, met de drie sites die daar zijn ingesteld: YouTube met de aanmelding uit Verkennen, ook gebruikt voor een beter bestand, Instagram met het profiel Afbeeldingen en TikTok met het profiel Om te delen">
-  </p>
-
-- **Downloads die wachten en vanzelf verdergaan**: zodra de verbinding terug is, of zodra een video die nog niet uit is, verschijnt.
-- **Splits een download in hoofdstukken**, elk als eigen genummerd bestand, en bewaar desgewenst ook het hele bestand.
-- **Alles in één lijst**: bij **Downloads** zie je wat bezig is, wat op jou wacht en, per dag, wat voltooid is. Filter op site, soort of tijd, of bekijk de lijst in een breed venster als tabel.
-- **Je eigen hulpprogramma's**: gebruik je eigen yt-dlp, gallery-dl of FFmpeg in plaats van de versies die Arroxy installeert.
-
-  <p>
-  <img src="nl/tools-dark.webp" alt="Hulpprogramma's die Arroxy gebruikt: yt-dlp, gallery-dl en FFmpeg, elk met de knop “Een eigen bestand gebruiken”, en een vak voor je eigen Tumblr-sleutel">
-  </p>
-
-- **De opdracht `arroxy`**: zie [Gebruiken](#use).
-- **Je AI-agent, via MCP**: koppel Claude, Codex, VS Code, LM Studio of een andere agent met één regel of vanuit **Agents** en vraag hem daarna om voor je te downloaden, downloads te volgen of problemen op te lossen: zie [Vraag het je AI-agent](#agent).
-- **Kom je van Arroxy 0.7?** Arroxy neemt je instellingen, profielen en downloads en je aanmeldingen uit Verkennen over, en jij kiest wat er meekomt. Onvoltooide downloads staan gepauzeerd klaar, en bij sommige sites moet je je opnieuw aanmelden. De oude gegevens worden alleen gelezen. Arroxy vertelt ook hoe je weer teruggaat.
-
-</details>
-
-<details open>
-<summary><strong>⚡ Elke dag</strong></summary>
-
-- **Download vanuit elke app.** Kopieer een link en druk op Ctrl+Shift+D (⇧⌘D op een Mac): Arroxy downloadt hem zonder het venster te openen. Je kunt de toetsen wijzigen. Staat je desktop zo'n sneltoets niet toe, plak de link dan in Arroxy.
-
-  <p>
-  <img src="nl/hotkey-dark.webp" alt="De downloadsneltoets, Ctrl+Shift+D op Windows en Linux en Shift+Cmd+D op macOS, naast de download die ermee is gestart in Downloads">
-  </p>
-
-- **Gekopieerde links staan voor je klaar.** Een link die je in een andere app kopieert, komt in het vak voor nieuwe downloads te staan, klaar om op te zoeken. Met Ongedaan maken haal je hem weer weg.
-- **Plak waar je wilt** in het venster met Ctrl+V (⌘V op een Mac). Of plak een willekeurige tekst in **Meerdere links**, of sleep er een `.txt`-, `.csv`-, `.html`- of bladwijzerbestand naartoe: de links worden per site gegroepeerd en je vinkt uit wat je niet wilt.
-- **Het gaat door als het venster dicht is**, in het systeemvak (op een Mac in de menubalk), als je desktop dat heeft, en Arroxy kan vanzelf openen wanneer je inlogt.
-- **Je raakt niets kwijt bij afsluiten of bijwerken**: downloads worden gepauzeerd en gaan verder als je Arroxy weer start.
-- **Meldingen** wanneer een download je nodig heeft.
+- Een regel naast **Downloaden** laat zien in welke kwaliteit en welk formaat elke video komt, zoals “tot 1080p, MP4”.
+- **YouTube-titels in jouw taal**: als je kiest uit een afspeellijst, kanaal of zoekopdracht, zie je de titels die uploaders hebben geschreven in de taal waarin je Arroxy gebruikt, of in een andere die je kiest in Instellingen. Bestanden houden de oorspronkelijke titel.
+- Wat je al hebt, wordt niet opnieuw gedownload.
+- Lange lijsten komen in delen, met **Meer ophalen** en **Alles ophalen**; Arroxy vraagt het je voordat het een heel groot aantal downloads start.
 
 </details>
 
 <details>
-<summary><strong>🧭 Verkennen</strong></summary>
+<summary><strong><a id="g-explore"></a>🧭 Verkennen</strong></summary>
 
 - Bekijk YouTube of een andere site in Arroxy en download de video, de lijst of het kanaal waar je bent, met je eigen profiel; met de pijl naast **Downloaden** kies je een ander.
+
+  <p>
+  <img src="nl/explore-dark.webp" alt="Verkennen op de pagina Video's van een kanaal, met de knop Downloaden naast het adres en Downloads in een paneel naast de pagina">
+  </p>
+
 - Klik met de rechtermuisknop op een link op de pagina om die te downloaden.
 - Je downloads in een paneel naast de pagina, rechts of links, of eroverheen.
 - De adresbalk opent een webadres of zoekt, met de zoekmachine die jij kiest.
@@ -241,73 +346,40 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 
 </details>
 
-<details>
-<summary><strong>🎞 Kwaliteit en formaten</strong></summary>
+<details open>
+<summary><strong>🌐 Sites</strong></summary>
 
-- Tot 8K, met de hoogste framerate, en HDR als je dat liever hebt.
-- **Kies de kwaliteit**: elk formaat dat een video biedt, geordend op resolutie en codec, in SDR en HDR, met de keuze van je profiel gemarkeerd, en **Waarom deze keuze?** om te zien wat de doorslag gaf.
-- MP4, MKV of WebM, zonder conversie als de site de codec levert.
-- **De hoogste framerate die je wilt**: heeft een site alleen een hogere, dan kan Arroxy die verlagen naar de jouwe, bij een nieuwe download of een voltooide.
-- Conversiekwaliteit en -snelheid in gewone woorden, op de processor of de videokaart (NVIDIA, Intel, AMD, Apple).
-- Bij formaten staat wat ze echt zijn: AI-opgeschaald, met verhoogde bitrate, beschadigd of met watermerk. AI-opgeschaalde formaten worden overgeslagen zolang er een ander is dat voldoet.
-- Een melding als je met een aanmelding een betere kwaliteit of het originele bestand zou krijgen.
+- Duizenden sites uit de lijsten van [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) en [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md), met een eigen aanpak voor YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo en X.
+- **Afbeeldingen en posts**, niet alleen video en audio: naast yt-dlp is er nu gallery-dl, dus je kunt ook downloaden van afbeeldingensites, uit galerijen en van sociale media. Kan de ene downloader een link niet lezen, dan is de volgende aan de beurt.
+- **Aanmeldingen per site**: kies waar de aanmelding van elke site vandaan komt (een browserprofiel, een cookiebestand of Verkennen) en wanneer die wordt gebruikt: alleen als het vereist is, ook voor een beter bestand of voor elke download.
 
-</details>
-
-<details>
-<summary><strong>🔊 Audio</strong></summary>
-
-- **Alleen audio** als MP3, M4A, Opus, FLAC of WAV, of zoals de site het levert; Beste, Kleinste bestand of Verliesvrij.
-- Dolby- en surroundsporen als een video die heeft.
-- **Stabiel volume** (de versie die de site zelf gelijkmatiger maakt) en **Gelijke luidheid**.
-- Vierkante hoezen voor muziek en podcasts.
-- **Nummers met de juiste tags voor je speler**: albums blijven bij elkaar. Vermeldt de site de releasedatum van een nummer, dan gebruikt Arroxy die. Een muziekvideo van het eigen kanaal van de artiest kan als titel gewoon de titel van het nummer krijgen.
+  <p>
+  <img src="nl/sites-dark.webp" alt="Sites, met de drie sites die daar zijn ingesteld: YouTube met de aanmelding uit Verkennen, ook gebruikt voor een beter bestand, Instagram met het profiel Afbeeldingen en TikTok met het profiel Om te delen">
+  </p>
+- **De afbeeldingen van een Facebook-post**, allemaal, of één foto via de link ervan. Hele albums en profielen werken nog niet.
+- Een video die in een webpagina is ingesloten: plak de pagina en je krijgt de video.
+- Trackinggegevens worden uit links gehaald.
+- Als een site weigert, zegt Arroxy in gewone taal waarom: geblokkeerd in jouw land, kopieerbeveiliging, een leeftijdscontrole, alleen voor leden, verwijderd.
 
 </details>
 
 <details>
-<summary><strong>📝 Ondertiteling en extra's</strong></summary>
-
-- Ondertiteling als SRT, WebVTT, ASS of LRC, door mensen gemaakt of automatisch, in elke taal die de video heeft, of precies de sporen die je aanvinkt.
-- **Waar ondertiteling komt**: in de video, als aparte bestanden (ernaast of in een ondertitelingsmap) of allebei; **Alleen in Transcripten** bewaart alleen de tekst ervan, voor het tabblad **Transcript**. **Alleen ondertiteling** downloadt niets anders.
-- **Afspelen met ondertiteling aan**: de meeste spelers tonen dan vanzelf de eerste taal in de video.
-- **SponsorBlock**: laat sponsorsegmenten, intro's en andere delen staan, markeer ze als hoofdstukken of knip ze weg.
-- Deel van een video: kies hoofdstukken op een tijdlijn of typ de tijden; geknipt bij het dichtstbijzijnde keyframe, of precies.
-- Tags, hoofdstukken en de hoes worden in het bestand gezet; de miniatuur en beschrijving krijg je desgewenst als losse bestanden.
-- **Songtekst** bij nummers, als je dat aanzet: van de site van het nummer zelf als die de tekst heeft, en anders opgezocht bij [lrclib.net](https://lrclib.net); in de tags van het nummer en als `.lrc`-bestand ernaast. Met **Songtekst ophalen van lrclib.net** voeg je die toe aan een nummer dat je al hebt.
-- Een afspeellijstbestand (`.m3u`) bij de downloads van een lijst.
-
-</details>
-
-<details>
-<summary><strong>📁 Waar bestanden terechtkomen</strong></summary>
-
-- Elk soort download heeft een eigen map, of alles gaat naar één map.
-- Bestandsnamen zoals jij ze wilt, met velden als titel, uploader, datum, resolutie, lijsttitel, plaats in de lijst, serie, seizoen en aflevering, en mappen per kanaal, album of serie; of geef één bestand zelf een naam via **Eerst kiezen**.
-- Is een naam al bezet, dan krijgt het bestand een nieuwe; een te lange naam wordt ingekort.
-- Staat een map op een schijf die offline of vol is, dan wachten downloads in plaats van te mislukken.
-
-</details>
-
-<details>
-<summary><strong>📋 Afspeellijsten, kanalen en lijsten</strong></summary>
-
-- Afspeellijsten, kanalen (Video's, Shorts, Eerdere livestreams, Podcasts, Afspeellijsten), albums, mixen, gelikete video's, Later bekijken, zoekresultaten, shows, feeds, galerijen en posts.
-- Vanaf de pagina van een podcast op YouTube Music, of het tabblad Podcasts van een kanaal, wordt elke podcast in een eigen map gedownload.
-- Een lijst in een lijst, zoals de afspeellijsten van een kanaal of de albums van een artiest, wordt ook doorlopen.
-- Kies hoeveel, welke en in welke volgorde, of vink ze zelf aan en geef sommige een ander profiel.
-- Een regel naast **Downloaden** laat zien in welke kwaliteit en welk formaat elke video komt, zoals “tot 1080p, MP4”.
-- **YouTube-titels in jouw taal**: als je kiest uit een afspeellijst, kanaal of zoekopdracht, zie je de titels die uploaders hebben geschreven in de taal waarin je Arroxy gebruikt, of in een andere die je kiest in Instellingen. Bestanden houden de oorspronkelijke titel.
-- Wat je al hebt, wordt niet opnieuw gedownload.
-- Lange lijsten komen in delen, met **Meer ophalen** en **Alles ophalen**; Arroxy vraagt het je voordat het een heel groot aantal downloads start.
-
-</details>
-
-<details>
-<summary><strong>🎛 Profielen</strong></summary>
+<summary><strong><a id="g-profiles"></a>🎛 Profielen</strong></summary>
 
 - Ingebouwde profielen voor video (Beste kwaliteit, van 4K tot 480p, AV1 voor kleinere bestanden), voor tv's, om te delen, Alleen audio, Alleen ondertiteling, Transcript, Afbeeldingen, Documenten en Alles.
+
+  <p>
+  <img src="nl/profiles-dark.webp" alt="De profielkiezer bij het toevoegen: de profielen in kolommen, voor video, voor tv's en voor alleen audio, ondertiteling of afbeeldingen">
+  </p>
+
+- **Het juiste profiel voor elke link**: muziek en podcasts worden als audio gedownload, afbeeldingen als afbeeldingsbestanden, een site krijgt het profiel dat jij ervoor kiest, en elke andere link je gebruikelijke profiel. In **Instellingen › Profielen voor links** staat welke link welk profiel krijgt, en daar kun je dat wijzigen; heb je Arroxy al vóór versie 1.3 gebruikt, zet dit daar dan aan.
 - Maak je eigen profielen, groepeer ze en geef ze pictogrammen; een ingebouwd profiel kun je dupliceren, verbergen of herstellen.
+
+  <p>
+  <img src="nl/editor-dark.webp" alt="Het profiel 1080p-video in Profielen: wat je downloadt, de hoogste kwaliteit, de ondertiteling en de map bovenaan vastgezet, en alle andere keuzes in secties eronder">
+  </p>
+
+- Met **Voor deze keer** onder het profiel pas je een instelling aan voor wat je nu toevoegt. Je profiel blijft zoals het is.
 - **Je standaardinstellingen** vullen aan wat een profiel openlaat; elke keuze kan op **Elke keer vragen** staan.
 - De paar keuzes die je vaak aanpast, staan vooraan, en je kunt er zelf keuzes bij vastzetten. De rest vind je met zoeken, zelfs met een typfout.
 - Bij elke keuze zie je waar die vandaan komt: Automatisch, je standaardinstellingen, het profiel of deze download.
@@ -316,11 +388,27 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 
 </details>
 
+<details open>
+<summary><strong><a id="g-files"></a>📁 Waar bestanden terechtkomen</strong></summary>
+
+- **Bestanden geordend voor je mediaserver**: kies een soort bibliotheek (Muziek, Podcasts, Series, Films, Cursussen, Kanalen en meer) en elke download komt in een eigen map met een passende naam, zoals `Artist/Album/03 Title`, desgewenst met `.nfo`-infobestanden en hoezen.
+
+  <p>
+  <img src="nl/library-dark.webp" alt="Bestanden van het profiel Alleen audio met de soort bibliotheek Muziek komen in de albummap binnen de map van de artiest. De bestandsnaam bestaat uit het tracknummer en de titel, bijvoorbeeld An artist/An album/03 A track">
+  </p>
+- Elk soort download heeft een eigen map, of alles gaat naar één map.
+- Bestandsnamen zoals jij ze wilt, met velden als titel, uploader, datum, resolutie, lijsttitel, plaats in de lijst, serie, seizoen en aflevering, en mappen per kanaal, album of serie; of geef één bestand zelf een naam via **Eerst kiezen**.
+- Is een naam al bezet, dan krijgt het bestand een nieuwe; een te lange naam wordt ingekort.
+- Staat een map op een schijf die offline of vol is, dan wachten downloads in plaats van te mislukken.
+
+</details>
+
 <details>
 <summary><strong>⏯ Downloads en bediening</strong></summary>
 
 - Pauzeren, hervatten, nu starten, terug in de rij zetten, opnieuw proberen en annuleren, of alle downloads in één keer pauzeren.
 - **Duizenden links of downloads tegelijk**: plakken, aanvinken, pauzeren, hervatten en verwijderen gaan snel, en het venster toont je eerste downloads terwijl de rest nog wordt geladen.
+- **Alles in één lijst**: bij **Downloads** zie je wat bezig is, wat op jou wacht en, per dag, wat voltooid is.
 - Zoek in je downloads en toon ze allemaal, of alleen de downloads die op jou wachten, die bezig zijn of die voltooid of geannuleerd zijn; filter op site, soort of einddatum.
 - Kaarten, of een tabel in een breed venster: kies de kolommen, verplaats ze, pas de breedte aan en sorteer op naam, status, voortgang, grootte, kwaliteit, kanaal, site, map of datum.
 - Selecteer meerdere downloads en doe er in één keer iets mee, zoals de map wijzigen van downloads die nog niet zijn gestart.
@@ -333,6 +421,8 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 - De exacte grootte voordat een download start, in de tabel, als de site die doorgeeft.
 - Hoelang het nog duurt, voor elke download apart en voor alles samen.
 - Bij elke wachttijd staat de reden: geen vrije plek voor downloads, de verbinding, een schijf die vol of offline is, een site die vraagt om het rustiger aan te doen, een aanmelding.
+- **Downloads die wachten en vanzelf verdergaan**: zodra de verbinding terug is, of zodra een video die nog niet uit is, verschijnt.
+- **Kun je een site niet bereiken?** Als die niet antwoordt en er op je computer een proxy-app draait, biedt Arroxy die proxy bij de download aan. Met één klik probeert Arroxy de site via die proxy, en het schakelt alleen over als de site antwoordt.
 - Probeert het vanzelf opnieuw, wacht daar elke keer langer mee en stopt als een download een dag lang op dezelfde manier mislukt, of eerder als andere downloads van de site wel lukken; jij kiest hoelang Arroxy het blijft proberen.
 - Downloads die om dezelfde reden vastzitten, delen één rij, met één knop voor allemaal; wat mislukt is, probeer je met één klik opnieuw.
 - **Dit probleem melden** bij een mislukte download opent het feedbackformulier, waarin die download al vermeld staat; je hebt geen account nodig.
@@ -341,12 +431,23 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 </details>
 
 <details>
-<summary><strong>✅ Voltooide downloads</strong></summary>
+<summary><strong><a id="g-finished"></a>✅ Voltooide downloads</strong></summary>
 
 - Ze blijven bij **Downloads** staan, onder de dag waarop ze zijn voltooid.
 - Bekijk die van vandaag of van de afgelopen 7 of 30 dagen en sorteer ze: nieuwste, oudste of grootste eerst, of op naam.
 - Weergeven in map, openen, het pad of de link kopiëren, openen op de site, opnieuw downloaden, of de bestanden naar de prullenbak (op een Mac de prullenmand) verplaatsen.
-- Via het menu **…** van een voltooid bestand kun je het bijknippen, converteren of wijzigen.
+- **Pas aan wat je al hebt gedownload.** Bij **Downloads** vind je in het menu **…** van een voltooide video of een voltooid nummer **Bijknippen**, **Audio extraheren** en **Converteren** (een video naar H.264, H.265 of AV1), die een kopie naast het bestand maken. Via hetzelfde menu kun je ook de luidheid gelijk maken, de container wijzigen, bijvoorbeeld van MKV naar MP4, of de sponsors uit een YouTube-video knippen. Dan verandert het bestand zelf en gaat het oude naar de prullenbak (op een Mac de prullenmand).
+
+  In een terminal toont `arroxy result list` je bestanden, en deze opdracht maakt van een daarvan een kopie van één minuut: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
+
+  <p>
+  <img src="nl/fileMenu-dark.webp" alt="Het menu van een voltooide video: Bijknippen, Audio extraheren en Converteren, en onder “Dit bestand wijzigen”: Luidheid, Container wijzigen, Insluiten en SponsorBlock">
+  </p>
+
+  <p>
+  <img src="nl/fileConvert-dark.webp" alt="Converteren bij een voltooide video: H.265 gekozen als videocodec, met de opmerking dat de kopie naast het bestand komt en dat het bestand zelf blijft zoals het is">
+  </p>
+
 - Voltooide downloads kunnen na 5 seconden uit de lijst verdwijnen; de bestanden blijven staan.
 
 </details>
@@ -360,31 +461,31 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 
 </details>
 
-<details>
-<summary><strong>🌐 Sites</strong></summary>
-
-- Duizenden sites uit de lijsten van [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) en [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md), met een eigen aanpak voor YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo en X.
-- **De afbeeldingen van een Facebook-post**, allemaal, of één foto via de link ervan. Hele albums en profielen werken nog niet.
-- Een video die in een webpagina is ingesloten: plak de pagina en je krijgt de video.
-- Trackinggegevens worden uit links gehaald.
-- Als een site weigert, zegt Arroxy in gewone taal waarom: geblokkeerd in jouw land, kopieerbeveiliging, een leeftijdscontrole, alleen voor leden, verwijderd.
-
-</details>
-
-<details>
-<summary><strong>⚙ Instellingen en updates</strong></summary>
+<details open>
+<summary><strong><a id="g-settings"></a>⚙ Instellingen en updates</strong></summary>
 
 - Verbinden zoals deze computer, rechtstreeks of via een proxy (HTTP, HTTPS of SOCKS5).
+- **Pas het aan je smaak aan.** Acht thema's: kies er één voor overdag en één voor 's nachts, met je eigen accentkleur, contrast, lettertype en tekstgrootte. Aurora heeft noorderlicht in de donkere modus en een zonnige zee in de lichte, en elk thema kan een glaseffect krijgen.
 - 16 talen, met die van je systeem als je er zelf geen kiest; licht, donker of zoals het systeem; tekst en bedieningselementen zo groot als jij prettig vindt.
+
+  <p>
+  <img src="nl/themes.webp" alt="Downloads in zeven van de thema's: Aurora in donkere en lichte modus, en nog zes, elk half donker en half licht">
+  </p>
+
 - Zoeken in de instellingen, en een manier om op dit apparaat de oorspronkelijke instellingen van Arroxy terug te zetten.
 - Met **Arroxy resetten** wis je wat je aanvinkt: je instellingen, je eigen profielen, je aanmeldingen of de downloadlijst. Gedownloade bestanden blijven behouden.
 - **Een pagina met het logboek**: wat er is mislukt, waar Arroxy op heeft gewacht en welke hulpprogramma's het heeft klaargezet, zodat je een regel eruit ongewijzigd kunt posten. Het logboek noemt sites, maar geen titels of links.
 - Arroxy zoekt elk uur naar een nieuwere versie van zichzelf, en meteen als je **Updates en hulpprogramma's** opent in Instellingen.
 - Wat er nieuw is, voor en na een update, ook uit versies die je hebt overgeslagen; de hulpprogramma's worden bijgewerkt zonder nieuwe versie van Arroxy en gecontroleerd aan de hand van de handtekening van Arroxy.
+- **Je eigen hulpprogramma's**: gebruik je eigen yt-dlp, gallery-dl of FFmpeg in plaats van de versies die Arroxy installeert.
+
+  <p>
+  <img src="nl/tools-dark.webp" alt="Hulpprogramma's die Arroxy gebruikt: yt-dlp, gallery-dl en FFmpeg, elk met de knop “Een eigen bestand gebruiken”, en een vak voor je eigen Tumblr-sleutel">
+  </p>
 
 </details>
 
-#### 💻 Meer dan een schil om yt-dlp
+### 💻 Meer dan een schil om yt-dlp
 
 De meeste download-apps zijn een venster dat een yt-dlp-opdracht voor je typt. Arroxy niet. Een yt-dlp-opdracht wordt één keer uitgevoerd en is dan weg. Arroxy houdt alle downloads bij in één wachtrij die een herstart overleeft, en de app, de opdracht `arroxy` en je AI-agent delen die. Het spreidt verzoeken, zodat sites je minder snel blokkeren, en als ze dat toch doen, wacht het en probeert het vanzelf opnieuw. Het geeft een link door aan gallery-dl als yt-dlp die niet kan lezen, en het weet wat je al hebt gedownload. Gaat er iets mis, dan vertelt het je waarom en hoe je het oplost, in plaats van je met een lap tekst te laten zitten. Je krijgt dezelfde duizenden sites, zonder dat je een pagina vol opties hoeft te leren.
 
@@ -418,6 +519,8 @@ De versies voor Windows en Linux zijn voor 64-bitsprocessors van Intel en AMD (x
   Geen `curl`? Gebruik dan `wget -qO-` in plaats daarvan.
 
 Het installatieprogramma, de Mac-app en de AppImage werken zichzelf bij. De versie zonder installatie werkt zichzelf niet bij. Je kunt overstappen op de geïnstalleerde versie of het nieuwe bestand downloaden. De `tar.gz` vertelt je waar je de nieuwe versie vindt, en de Flatpak werk je bij met `flatpak update`.
+
+**Kom je van Arroxy 0.7?** Arroxy neemt je instellingen, profielen en downloads en je aanmeldingen uit Verkennen over, en jij kiest wat er meekomt. Onvoltooide downloads staan gepauzeerd klaar, en bij sommige sites moet je je opnieuw aanmelden. De oude gegevens worden alleen gelezen. Arroxy vertelt ook hoe je weer teruggaat.
 
 <details>
 <summary><strong><a id="windows-first-launch"></a>🪟 Eerste keer starten op Windows</strong></summary>
@@ -527,6 +630,25 @@ Het Windows-installatieprogramma, het Linux-installatiescript en de Homebrew-cas
 ## <a id="agent"></a>🤖 Vraag het je AI-agent
 
 Je agent kan Arroxy gebruiken op Windows, macOS en Linux.
+
+<p>
+<kbd><img src="marks/ClaudeCode.svg" alt="" width="16" height="16"> Claude Code</kbd> &nbsp;
+<kbd><img src="marks/Claude.svg" alt="" width="16" height="16"> Claude Desktop</kbd> &nbsp;
+<kbd><img src="marks/Codex.svg" alt="" width="16" height="16"> Codex</kbd> &nbsp;
+<kbd><img src="marks/GeminiCli.svg" alt="" width="16" height="16"> Gemini CLI</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/GitHubCopilot-light.svg"><img src="marks/GitHubCopilot-dark.svg" alt="" width="16" height="16"></picture> GitHub Copilot</kbd> &nbsp;
+<kbd><img src="marks/VSCode.svg" alt="" width="16" height="16"> VS Code</kbd> &nbsp;
+<kbd><img src="marks/VSCodium.svg" alt="" width="16" height="16"> VSCodium</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/LMStudio-light.svg"><img src="marks/LMStudio-dark.svg" alt="" width="16" height="16"></picture> LM Studio</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/Grok-light.svg"><img src="marks/Grok-dark.svg" alt="" width="16" height="16"></picture> Grok Build</kbd> &nbsp;
+<kbd><img src="marks/Devin.svg" alt="" width="16" height="16"> Devin Desktop</kbd> &nbsp;
+<kbd><img src="marks/Zed.svg" alt="" width="16" height="16"> Zed</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/Cline-light.svg"><img src="marks/Cline-dark.svg" alt="" width="16" height="16"></picture> Cline</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/OpenCode-light.svg"><img src="marks/OpenCode-dark.svg" alt="" width="16" height="16"></picture> OpenCode</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/Goose-light.svg"><img src="marks/Goose-dark.svg" alt="" width="16" height="16"></picture> Goose</kbd> &nbsp;
+<kbd><img src="marks/Kiro.svg" alt="" width="16" height="16"> Kiro</kbd> &nbsp;
+<kbd>+ elke app die MCP ondersteunt</kbd>
+</p>
 
 - **Claude Code**, **Codex** of een andere codeeragent: plak deze regel in de agent. Die voegt Arroxy zelf toe en zegt of je hem opnieuw moet starten, of vraagt je eerst Arroxy te installeren of bij te werken.
 

@@ -1,8 +1,8 @@
-<!-- Translated from README.md at 2033a15074aa01540b230576a5359095765ca1aa. -->
+<!-- Translated from README.md at cec012a148fd4216d166ae68825bdba309a75ed4. -->
 
 <div align="center">
 
-<img src="../../build/banners/de-75855fa1b2.jpg" alt="Arroxy. Link einfügen oder stöbern. Ein eingefügter Link zu einem Video aus einer Playlist, mit der Wahl zwischen dem Video und der ganzen Playlist, daneben „Erkunden“ auf der Seite eines Kanals" width="1200">
+<img src="../../build/banners/de-75855fa1b2.jpg" alt="Arroxy. Link einfügen oder stöbern. Ein eingefügter Link mit der Schaltfläche „Herunterladen“ und den Qualitätsoptionen des Videos bis 8K, dahinter „Erkunden“ auf der Seite eines Kanals" width="1200">
 
 # Arroxy
 
@@ -55,6 +55,7 @@ Videos, Musik und mehr von jeder Website, die [yt-dlp](https://github.com/yt-dlp
 ## Inhalt
 
 - [✨ Was Sie damit tun können](#features)
+- [🧰 Alle Funktionen](#everything)
 - [📥 Installieren](#install)
 - [🚀 Verwenden](#use)
 - [🤖 KI-Agenten beauftragen](#agent)
@@ -67,91 +68,162 @@ Videos, Musik und mehr von jeder Website, die [yt-dlp](https://github.com/yt-dlp
 
 ## <a id="features"></a>✨ Was Sie damit tun können
 
-- **Link einfügen, Datei erhalten.** Arroxy trifft für Sie eine sinnvolle Auswahl, sodass Sie bei einem gewöhnlichen Download nichts einstellen müssen. Wenn Sie doch etwas ändern möchten, ist jede Option nur einen Klick entfernt.
+**Link einfügen, Datei erhalten.** Arroxy trifft für Sie eine sinnvolle Auswahl, sodass Sie bei einem gewöhnlichen Download nichts einstellen müssen. Wenn Sie doch etwas ändern möchten, ist jede Option nur einen Klick entfernt.
 
-  <p>
-  <img src="de/several-dark.webp" alt="Vier Links auf einmal eingefügt: vier Videos eines Kanals, abgefragt und angehakt, ein Profil für alle und die Schaltfläche „4 herunterladen“">
-  </p>
+<p>
+<img src="de/paste-dark.webp" alt="Ein eingefügter Link mit der Schaltfläche „Herunterladen“ und seinem Profil, daneben die Qualitätsoptionen des Videos bis 8K, darunter laufende und abgeschlossene Downloads">
+</p>
 
-- **Beliebige Dateien speichern.** Fügen Sie einen Link ein, der direkt zu einem Disk-Image, einer App, einem Archiv oder einem Dokument führt, und Arroxy speichert die Datei unverändert und unter ihrem eigenen Namen. Funktioniert der Link mittendrin nicht mehr, behält Arroxy, was schon heruntergeladen ist: Geben Sie Arroxy einen neuen Link zur selben Datei. Damit setzt es den Download fort. Wenn die Website keine Fortsetzung erlaubt, startet Arroxy den Download mit dem neuen Link von vorn.
-- **In der App stöbern.** „Erkunden“ ist ein eingebauter Browser: Öffnen Sie eine Seite und laden Sie sie mit einem Klick herunter. Ihre Downloads sehen Sie in einem Bereich neben der Seite.
+<table>
+<tr>
+<td width="50%">
+<h3>Playlists und Kanäle</h3>
+<p>Laden Sie eine ganze Playlist oder einen ganzen Kanal herunter oder nur die Videos, die Sie auswählen. Einzelnen Videos können Sie ein anderes Profil geben.</p>
+<p><a href="#g-lists">Playlists</a> →</p>
+</td>
+<td width="50%">
+<img src="de/tableList-dark.webp" alt="Eine Playlist mit eigenen Profilen für einige Videos: die erste Lektion mit „4K-Video“, zwei mit „Nur Audio“, der Rest mit „1080p-Video“">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Jede Qualität, bis 8K</h3>
+<p>Sehen Sie, in welchen Auflösungen das Video in SDR und HDR verfügbar ist und wie groß die Datei bei jeder Option ist. Sie entscheiden selbst oder überlassen die Wahl Ihrem Profil.</p>
+<p><a href="#g-quality">Qualität</a> · <a href="#g-sound">Audio</a> →</p>
+</td>
+<td width="50%">
+<img src="de/tableQuality-dark.webp" alt="Ein Download, der nach der Qualität fragt: alle Größen, die die Website anbietet, nach Auflösung und Codec, in SDR und HDR; die Wahl Ihres Profils ist markiert">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Audio und Untertitel nach Wahl</h3>
+<p>Wählen Sie die Sprache und die Tonspur: Dolby oder normaler Ton. Sie können auch nur den Ton als MP3 speichern. Untertitel können Sie in jeder angebotenen Sprache herunterladen.</p>
+<p><a href="#g-sound">Audio</a> · <a href="#g-extras">Untertitel</a> →</p>
+</td>
+<td width="50%">
+<img src="de/tableSound-dark.webp" alt="Ein Download, der nach dem Audio fragt: sieben Sprachen, Englisch als Original, jede Spur mit Bitrate und Größe; dazu die Untertitel in zwölf Sprachen, von Menschen erstellt">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>In der App stöbern</h3>
+<p>„Erkunden“ ist ein eingebauter Browser. Öffnen Sie eine Seite und laden Sie mit einem Klick Inhalte von dort herunter. Ihre Downloads sehen Sie neben der Seite.</p>
+<p><a href="#g-explore">Erkunden</a> →</p>
+</td>
+<td width="50%">
+<img src="de/tableExplore-dark.webp" alt="„Erkunden“ auf der Videos-Seite eines Kanals, mit der Schaltfläche „Downloaden“ neben der Adresse und „Downloads“ in einem Bereich neben der Seite">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Teil eines Videos</h3>
+<p>Wählen Sie Kapitel auf einer Zeitleiste aus oder geben Sie Start- und Endzeit ein.</p>
+<p><a href="#g-extras">Ausschnitte und Untertitel</a> →</p>
+</td>
+<td width="50%">
+<img src="de/tablePart-dark.webp" alt="Ein Zeichenkurs, bei dem Arroxy fragt, welcher Teil heruntergeladen werden soll: die Kapitel auf einer Zeitleiste und in einer Liste, dazu Felder für Anfang und Ende">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Profile</h3>
+<p>Speichern Sie Ihre bevorzugten Einstellungen für Video oder nur Audio, Qualität, Format und Ordner. Wählen Sie dann für jeden Download ein Profil oder lassen Sie Arroxy das passende Profil zum Link wählen.</p>
+<p><a href="#g-profiles">Profile</a> →</p>
+</td>
+<td width="50%">
+<img src="de/tableProfiles-dark.webp" alt="Das Profil „1080p-Video“ unter „Profile“: oben angeheftet sind, was heruntergeladen wird, höchste Qualität, Untertitel und Ordner, alle anderen Optionen in Abschnitten darunter">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Dateien passend für Ihren Medienserver</h3>
+<p>Wählen Sie einen Bibliothekstyp, etwa „Musik“ oder „Serien und Sendungen“, und jeder Download landet unter dem richtigen Namen im richtigen Ordner.</p>
+<p><a href="#g-files">Speicherort der Dateien</a> →</p>
+</td>
+<td width="50%">
+<img src="de/tableLibrary-dark.webp" alt="Speicherort der Dateien für das Profil „Nur Audio“ mit dem Bibliothekstyp „Musik“: Der Albumordner liegt im Ordner des Interpreten. Der Dateiname beginnt mit der Titelnummer">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Bereits Heruntergeladenes ändern</h3>
+<p>Kürzen oder konvertieren Sie ein heruntergeladenes Video oder extrahieren Sie den Ton. Die Befehle finden Sie im Menü <strong>…</strong> des Videos unter <strong>Downloads</strong>.</p>
+<p><a href="#g-finished">Abgeschlossene Downloads</a> →</p>
+</td>
+<td width="50%">
+<img src="de/fileConvert-dark.webp" alt="„Konvertieren“ bei einem fertigen Video: H.265 als Video-Codec gewählt, dazu der Hinweis, dass die Kopie neben der Datei gespeichert wird und die Datei selbst unverändert bleibt">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Aus jeder App herunterladen</h3>
+<p>Kopieren Sie einen Link und drücken Sie Strg+Umschalt+D (⇧⌘D auf dem Mac). Arroxy lädt ihn herunter, ohne sein Fenster zu öffnen.</p>
+<p><a href="#g-daily">Im Alltag</a> →</p>
+</td>
+<td width="50%">
+<img src="de/tableHotkey-dark.webp" alt="Das Download-Tastenkürzel, Strg+Umschalt+D unter Windows und Linux und Umschalt+Cmd+D unter macOS, darunter der damit gestartete Download unter „Downloads“">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>KI-Agenten beauftragen</h3>
+<p>Sagen Sie Claude, Codex oder einem anderen Agenten in eigenen Worten, was Sie möchten: Er lädt es mit Arroxy herunter und verfolgt jeden Download bis zur fertigen Datei.</p>
+<p><a href="#agent">In einer Minute verbinden</a> →</p>
+</td>
+<td width="50%">
+<img src="de/agents-dark.webp" alt="„Agenten“: je eine Schaltfläche für Claude Desktop, Grok Build, VS Code, VSCodium, LM Studio und Kiro sowie „Prompt kopieren“ für Coding-Agenten wie Claude Code und Codex">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Aussehen nach Ihrem Geschmack</h3>
+<p>Acht Designs, darunter Aurora mit Nordlichtern. Jedes Design kann eine Glasoptik bekommen. Wählen Sie je ein Design für Tag und Nacht sowie Ihre Akzentfarbe und Schriftart.</p>
+<p><a href="#g-settings">Einstellungen</a> →</p>
+</td>
+<td width="50%">
+<img src="de/themes.webp" alt="„Downloads“ in sieben der Designs: Aurora dunkel und hell sowie sechs weitere, jedes zur Hälfte dunkel und zur Hälfte hell">
+</td>
+</tr>
+</table>
 
-  <p>
-  <img src="de/explore-dark.webp" alt="„Erkunden“ auf der Videos-Seite eines Kanals, mit der Schaltfläche „Downloaden“ neben der Adresse und „Downloads“ in einem Bereich neben der Seite">
-  </p>
+Und außerdem:
 
 - **Einmal anmelden** und herunterladen, was Ihr Konto sehen darf, zum Beispiel private Videos. Arroxy kann die Anmeldung aus einem Browser übernehmen, den Sie verwenden, aus einer Cookie-Datei oder aus „Erkunden“. Eine Website kann ein Konto, das viel herunterlädt, einschränken oder sperren. Melden Sie sich deshalb besser mit einem Zweitkonto an.
-- **Ihre Vorlieben als Profil speichern**: Video oder nur Audio, Qualität, Format, Ordner. Wählen Sie für jeden Download ein Profil oder legen Sie Ihre Standardwerte fest. Mit **Nur diesmal** unter dem Profil ändern Sie eine Option nur für das, was Sie gerade hinzufügen; das Profil bleibt, wie es ist.
+- **Beliebige Dateien speichern.** Fügen Sie einen Link ein, der direkt zu einem Disk-Image, einer App, einem Archiv oder einem Dokument führt, und Arroxy speichert die Datei unverändert und unter ihrem eigenen Namen. Funktioniert der Link mittendrin nicht mehr, behält Arroxy, was schon heruntergeladen ist: Geben Sie Arroxy einen neuen Link zur selben Datei. Damit setzt es den Download fort. Wenn die Website keine Fortsetzung erlaubt, startet Arroxy den Download mit dem neuen Link von vorn.
+- **Alles im Griff behalten.** Pausieren Sie Downloads, setzen Sie sie fort oder wiederholen Sie sie. Braucht ein Download eine Entscheidung von Ihnen, fragt er nach und wartet.
+- **Über die Befehlszeile verwenden**, in einem Skript oder im Terminal eines KI-Agenten, mit denselben Downloads und denselben Optionen wie in der App.
+
+## <a id="everything"></a>🧰 Alle Funktionen
+
+<details open>
+<summary><strong><a id="g-daily"></a>⚡ Im Alltag</strong></summary>
+
+- **Aus jeder App herunterladen.** Kopieren Sie einen Link und drücken Sie Strg+Umschalt+D (⇧⌘D auf dem Mac): Arroxy lädt ihn herunter, ohne sein Fenster zu öffnen. Sie können die Tasten ändern. Wo ein Desktop kein solches Tastenkürzel erlaubt, fügen Sie den Link stattdessen in Arroxy ein.
 
   <p>
-  <img src="de/profiles-dark.webp" alt="Die Profilauswahl beim Hinzufügen: die Profile in Spalten, für Video, für Fernseher und nur für Audio, Untertitel oder Bilder">
+  <img src="de/hotkey-dark.webp" alt="Das Download-Tastenkürzel, Strg+Umschalt+D unter Windows und Linux und Umschalt+Cmd+D unter macOS, daneben der damit gestartete Download unter „Downloads“">
   </p>
 
-  <p>
-  <img src="de/editor-dark.webp" alt="Das Profil „1080p-Video“ unter „Profile“: oben angeheftet sind, was heruntergeladen wird, höchste Qualität, Untertitel und Ordner, alle anderen Optionen in Abschnitten darunter">
-  </p>
+- **Kopierte Links warten auf Sie.** Ein Link, den Sie in einer anderen App kopieren, steht schon im Feld für neue Downloads und kann gleich abgefragt werden. Mit „Rückgängig machen“ nehmen Sie ihn wieder heraus.
+- **Überall im Fenster einfügen** mit Strg+V (⌘V auf dem Mac). Oder fügen Sie unter **Mehrere Links** beliebigen Text ein oder ziehen Sie eine `.txt`-, `.csv`-, `.html`- oder Lesezeichen-Datei hinein: Die Links werden nach Website gruppiert, und Sie entfernen das Häkchen bei allem, was Sie nicht möchten.
+- **Läuft bei geschlossenem Fenster weiter**, im Infobereich (auf dem Mac in der Menüleiste), sofern Ihr Desktop einen hat, und kann sich bei der Anmeldung am Computer öffnen.
+- **Beim Beenden oder Aktualisieren geht nichts verloren**: Downloads werden pausiert und beim nächsten Start fortgesetzt.
+- **Benachrichtigungen**, wenn ein Download auf Sie wartet.
 
-- **Nur einen Teil eines Videos herunterladen** oder auswählen, welche Videos einer Playlist oder eines Kanals Sie möchten.
+</details>
 
-  <p>
-  <img src="de/part-dark.webp" alt="Ein Zeichenkurs, bei dem Arroxy fragt, welcher Teil heruntergeladen werden soll: die Kapitel auf einer Zeitleiste und in einer Liste, dazu Felder für Anfang und Ende">
-  </p>
+<details open>
+<summary><strong><a id="g-quality"></a>🎞 Qualität und Formate</strong></summary>
 
-  <p>
-  <img src="de/list-dark.webp" alt="Eine Playlist, bei der Arroxy fragt, welche Videos heruntergeladen werden sollen: fünf Lektionen angehakt, ein Profil für alle und die Schaltfläche „5 Videos herunterladen“">
-  </p>
-
-  <p>
-  <img src="de/perItem-dark.webp" alt="Dieselbe Playlist mit eigenen Profilen für einige Videos: die erste Lektion mit „4K-Video“, zwei mit „Nur Audio“, der Rest mit „1080p-Video“">
-  </p>
-
-- **Alles im Griff behalten.** Pausieren Sie Downloads, setzen Sie sie fort oder wiederholen Sie sie. Braucht ein Download eine Entscheidung von Ihnen, etwa zur Qualität, fragt er nach und wartet.
+- Bis zu 8K mit der höchsten Bildrate und HDR, wenn Sie es bevorzugen.
+- **Qualität auswählen**: alle Größen, die ein Video bietet, nach Auflösung und Codec, in SDR und HDR; die Wahl Ihres Profils ist markiert, und **Warum diese Wahl?** zeigt, was den Ausschlag gab.
 
   <p>
   <img src="de/quality-dark.webp" alt="Ein Download, der nach der Qualität fragt: alle Größen, die die Website anbietet, nach Auflösung und Codec, in SDR und HDR; die Wahl Ihres Profils ist markiert">
   </p>
 
-  <p>
-  <img src="de/sound-dark.webp" alt="Ein Download, der nach dem Audio fragt: sieben Sprachen, Englisch als Original, jede Spur mit Bitrate und Größe; dazu die Untertitel in zwölf Sprachen, von Menschen erstellt">
-  </p>
-
-  <p>
-  <img src="de/dolby-dark.webp" alt="Ein Konzert, bei dem Arroxy nach dem Audio fragt: Spuren in Opus, AAC, Dolby Digital Plus und Dolby Digital">
-  </p>
-
-- **Bereits Heruntergeladenes ändern.** Im Menü **…** eines fertigen Videos oder Songs unter **Downloads** finden Sie **Kürzen**, **Audio extrahieren** und **Konvertieren** (ein Video in H.264, H.265 oder AV1). Alle drei erstellen eine Kopie neben der Datei. Über dasselbe Menü können Sie auch die Lautstärke angleichen, das Containerformat ändern, etwa von MKV zu MP4, oder Sponsorsegmente aus einem YouTube-Video herausschneiden. Das ändert die Datei selbst, und die alte kommt in den Papierkorb.
-
-  Im Terminal zeigt `arroxy result list` Ihre Dateien, und dieser Befehl erstellt von einer davon eine Kopie, die nur eine Minute lang ist: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
-
-  <p>
-  <img src="de/fileMenu-dark.webp" alt="Das Menü eines fertigen Videos: „Kürzen“, „Audio extrahieren“ und „Konvertieren“, dazu unter „Diese Datei ändern“ die Einträge „Lautstärke“, „Containerformat ändern“, „Einbetten“ und „SponsorBlock“">
-  </p>
-
-  <p>
-  <img src="de/fileConvert-dark.webp" alt="„Konvertieren“ bei einem fertigen Video: H.265 als Video-Codec gewählt, dazu der Hinweis, dass die Kopie neben der Datei gespeichert wird und die Datei selbst unverändert bleibt">
-  </p>
-
-- **Aussehen nach Ihrem Geschmack.** Acht Designs: Wählen Sie eins für den Tag und eins für die Nacht und passen Sie Akzentfarbe, Kontrast, Schriftart und Textgröße an. Aurora zeigt im dunklen Modus Nordlichter und im hellen ein sonniges Meer, und jedes Design gibt es auch in Glasoptik.
-
-  <p>
-  <img src="de/themes.webp" alt="„Downloads“ in sieben der Designs: Aurora dunkel und hell sowie sechs weitere, jedes zur Hälfte dunkel und zur Hälfte hell">
-  </p>
-
-- **Über die Befehlszeile verwenden**, in einem Skript oder im Terminal eines KI-Agenten, mit denselben Downloads und denselben Optionen wie in der App.
-- **Ihren KI-Agenten damit arbeiten lassen.** Sagen Sie Claude, Codex oder einem anderen Agenten in eigenen Worten, was Sie möchten. Er lädt Inhalte aus Links und Playlists mit Arroxy herunter, verfolgt die Downloads bis zur fertigen Datei und pausiert oder wiederholt sie. Siehe [KI-Agenten beauftragen](#agent).
-
-### Alle Funktionen
-
-<details open>
-<summary><strong>🆕 Neu seit Arroxy 0.7</strong></summary>
-
-- **Bilder und Beiträge**, nicht nur Video und Audio: Zu yt-dlp kommt gallery-dl hinzu, sodass Sie auch von Bilderseiten, aus Galerien und aus sozialen Netzwerken herunterladen können. Kann ein Downloader einen Link nicht lesen, ist der nächste an der Reihe.
-- **Dateien passend für Ihren Medienserver**: Wählen Sie einen Bibliothekstyp (Musik, Podcasts, Serien und Sendungen, Filme, Kurse, Kanäle und weitere), und jeder Download landet mit passendem Namen in seinem eigenen Ordner, zum Beispiel `Artist/Album/03 Title`, auf Wunsch mit `.nfo`-Infodateien und Covern.
-
-  <p>
-  <img src="de/library-dark.webp" alt="Speicherort der Dateien im Profil „Nur Audio“ mit dem Bibliothekstyp „Musik“: ein Albumordner aus Interpret und Album, ein Dateiname aus Titelnummer und Titel und ein Beispiel, An artist/An album/03 A track">
-  </p>
-
+- MP4, MKV oder WebM, ohne Konvertierung, wenn die Website den Codec liefert.
 - **Der gewünschte Codec, auch wenn die Website ihn nicht hat**: Wählen Sie AV1, VP9, H.264 oder H.265 und aktivieren Sie **Konvertieren, wenn die Website es nicht anbietet**. Dann erzeugt Arroxy nach dem Download H.264, H.265 oder AV1, wenn möglich auf Ihrer Grafikkarte. Die Profile für Fernseher und zum Teilen machen das bereits.
 
   **Für ein einzelnes Video, unter „Erst auswählen“:** Wählen Sie einen Codec und haken Sie „Konvertieren“ an. Bei jeder Größe, die es auf der Website in diesem Codec nicht gibt, steht dann, aus welchem Codec Arroxy sie konvertiert.
@@ -176,60 +248,93 @@ Videos, Musik und mehr von jeder Website, die [yt-dlp](https://github.com/yt-dlp
   </p>
 
   </details>
+- **Die höchste Bildrate, die Sie möchten**: Bietet eine Website nur eine höhere an, kann Arroxy sie auf Ihren Wert senken, bei einem neuen oder einem fertigen Download.
+- Qualität und Geschwindigkeit der Konvertierung in verständlichen Worten, auf dem Prozessor oder der Grafikkarte (NVIDIA, Intel, AMD, Apple).
+- Formate sind als das gekennzeichnet, was sie wirklich sind: KI-hochskaliert, mit erhöhter Bitrate, beschädigt oder mit Wasserzeichen. KI-hochskalierte werden übergangen, solange es ein anderes passendes gibt.
+- Ein Hinweis, wenn Sie mit einer Anmeldung eine bessere Qualität oder die Originaldatei bekämen.
+
+</details>
+
+<details>
+<summary><strong><a id="g-sound"></a>🔊 Audio</strong></summary>
+
+- **Nur Audio** als MP3, M4A, Opus, FLAC oder WAV oder so, wie die Website es liefert; „Beste Qualität“, „Kleinste Datei“ oder „Verlustfrei“.
+- Dolby- und Surround-Spuren, wenn ein Video sie hat.
+
+  <p>
+  <img src="de/sound-dark.webp" alt="Ein Download, der nach dem Audio fragt: sieben Sprachen, Englisch als Original, jede Spur mit Bitrate und Größe; dazu die Untertitel in zwölf Sprachen, von Menschen erstellt">
+  </p>
+
+  <p>
+  <img src="de/dolby-dark.webp" alt="Ein Konzert, bei dem Arroxy nach dem Audio fragt: Spuren in Opus, AAC, Dolby Digital Plus und Dolby Digital">
+  </p>
 
 - **Mehrere Audiosprachen in einer Datei**, jede als eigene Spur; standardmäßig Ihre Sprache, sonst das Original. KI-synchronisierte Spuren und Audiodeskriptionen werden übergangen, sofern Sie sie nicht ausdrücklich wählen.
+- **Stabile Lautstärke** (die ausgeglichene Fassung der Website) und **Einheitliche Lautstärke**.
+- Quadratische Cover für Musik und Podcasts.
+- **Songs mit passenden Tags für Ihren Player**: Alben bleiben zusammen, das Datum ist das Erscheinungsdatum des Songs, sofern die Website es angibt, und ein Musikvideo vom eigenen Kanal des Interpreten kann allein mit dem Songtitel erscheinen.
+
+</details>
+
+<details>
+<summary><strong><a id="g-extras"></a>📝 Untertitel und Extras</strong></summary>
+
+- Untertitel als SRT, WebVTT, ASS oder LRC, von Menschen erstellt oder automatisch, in jeder Sprache, die das Video bietet, oder genau die Spuren, die Sie anhaken.
+- **Speicherform der Untertitel**: im Video, als separate Dateien (daneben oder in einem Untertitelordner) oder beides. Bei **Nur in „Transkripte“** speichert Arroxy nur den Text der Untertitel, den Sie im Tab **Transkript** lesen können. **Nur Untertitel** lädt ausschließlich die Untertitel herunter.
+- **Mit Untertiteln abspielen**: Die meisten Player zeigen dann die erste Sprache im Video von selbst an.
+- **SponsorBlock**: Sponsorsegmente, Intros und andere Teile beibehalten, als Kapitel markieren oder herausschneiden.
+- Teil eines Videos: Wählen Sie Kapitel auf einer Zeitleiste oder geben Sie die Zeiten ein; geschnitten wird am nächstgelegenen Keyframe oder exakt.
+
+  <p>
+  <img src="de/part-dark.webp" alt="Ein Zeichenkurs, bei dem Arroxy fragt, welcher Teil heruntergeladen werden soll: die Kapitel auf einer Zeitleiste und in einer Liste, dazu Felder für Anfang und Ende">
+  </p>
+
+- Tags, Kapitel und Cover werden in die Datei geschrieben; Vorschaubild und Beschreibung gibt es auf Wunsch als eigene Dateien.
+- **Songtext** für Songs, wenn Sie das aktivieren: von der Website des Songs selbst, wenn sie ihn hat, sonst bei [lrclib.net](https://lrclib.net) abgefragt; in den Tags des Songs und als `.lrc`-Datei daneben. Mit **Songtext von lrclib.net abrufen** ergänzen Sie ihn bei einem Song, den Sie schon haben.
+- Eine Playlist-Datei (`.m3u`) neben den Downloads einer Liste.
+- **Lesen, was in einem Video gesagt wird**: Ein fertiger Video- oder Audio-Download hat den Tab **Transkript**. Klicken Sie auf **Transkript abrufen**, und Arroxy bewahrt den Text der Untertitel von der Website mit Zeitangaben auf, ohne das Video erneut herunterzuladen. Sie können darin Wörter suchen, ihn kopieren oder als Text oder Untertitel speichern; auch Ihr KI-Agent kann ihn lesen.
+- **Einen Download in Kapitel aufteilen**, jedes als eigene nummerierte Datei, und auf Wunsch auch die ganze Datei behalten.
+
+</details>
+
+<details open>
+<summary><strong><a id="g-lists"></a>📋 Playlists, Kanäle und Listen</strong></summary>
+
+- Playlists, Kanäle (Videos, Shorts, Vergangene Livestreams, Podcasts, Playlists), Alben, Mixe, „Mag ich“-Videos, „Später ansehen“, Suchergebnisse, Sendungen, Feeds, Galerien und Beiträge.
+- Von der Seite eines Podcasts auf YouTube Music oder vom Tab „Podcasts“ eines Kanals wird jede Sendung in einen eigenen Ordner heruntergeladen.
+- Listen in einer Liste, etwa die Playlists eines Kanals oder die Alben eines Interpreten, geht Arroxy ebenfalls durch.
 - **Ein Video, das zu einer Liste gehört**: Arroxy fragt, ob Sie nur dieses Video oder die ganze Liste möchten.
+- Legen Sie fest, wie viele, welche und in welcher Reihenfolge, oder haken Sie sie selbst an und geben Sie einigen ein anderes Profil.
+
+  <p>
+  <img src="de/list-dark.webp" alt="Eine Playlist, bei der Arroxy fragt, welche Videos heruntergeladen werden sollen: fünf Lektionen angehakt, ein Profil für alle und die Schaltfläche „5 Videos herunterladen“">
+  </p>
+
+  <p>
+  <img src="de/perItem-dark.webp" alt="Dieselbe Playlist mit eigenen Profilen für einige Videos: die erste Lektion mit „4K-Video“, zwei mit „Nur Audio“, der Rest mit „1080p-Video“">
+  </p>
+
 - **Listenfilter**: Behalten Sie nur, was zu einem Zeitraum, einer Länge oder einer Sprache passt, lassen Sie Livestreams weg oder nehmen Sie nur diese, oder laden Sie nur die ersten Einträge herunter, die Sie noch nicht haben.
 
   <p>
   <img src="de/filters-dark.webp" alt="Die Frage zu einer Playlist mit geöffneten Listenoptionen: Länge, Datum, Aufrufe, Kanal-Tabs und beizubehaltende Teile">
   </p>
-
-- **Das passende Profil für jeden Link**: Musik und Podcasts werden als Audio heruntergeladen, Bilder als Bilddateien, eine Website bekommt das Profil, das Sie ihr geben, und jeder andere Link Ihr übliches. Unter **Einstellungen › Profile für Links** steht, welcher Link welches Profil bekommt, und Sie können es dort ändern; wenn Sie Arroxy schon vor Version 1.3 verwendet haben, aktivieren Sie das dort.
-- **Lesen, was in einem Video gesagt wird**: Ein fertiger Video- oder Audio-Download hat den Tab **Transkript**. Klicken Sie auf **Transkript abrufen**, und Arroxy bewahrt den Text der Untertitel von der Website mit Zeitangaben auf, ohne das Video erneut herunterzuladen. Sie können darin Wörter suchen, ihn kopieren oder als Text oder Untertitel speichern; auch Ihr KI-Agent kann ihn lesen.
-- **Eine Website ist nicht erreichbar?** Wenn sie nicht antwortet und auf Ihrem Computer eine Proxy-App läuft, bietet Arroxy diesen Proxy beim Download an. Mit einem Klick prüft Arroxy, ob die Website über den Proxy erreichbar ist. Arroxy wechselt nur dann zu diesem Proxy, wenn die Website antwortet.
-- **Anmeldungen je Website**: Legen Sie fest, woher die Anmeldung kommt (aus einem Browserprofil, einer Cookie-Datei oder „Erkunden“) und wann sie verwendet wird: nur wenn erforderlich, auch für eine bessere Datei oder für jeden Download.
-
-  <p>
-  <img src="de/sites-dark.webp" alt="„Websites“ mit den drei dort eingerichteten Websites: YouTube mit der Anmeldung aus „Erkunden“, auch für eine bessere Datei verwendet, Instagram mit dem Profil „Bilder“ und TikTok mit dem Profil „Zum Teilen“">
-  </p>
-
-- **Downloads, die warten und von selbst weiterlaufen**: sobald die Verbindung wieder da ist oder ein noch nicht veröffentlichtes Video erscheint.
-- **Einen Download in Kapitel aufteilen**, jedes als eigene nummerierte Datei, und auf Wunsch auch die ganze Datei behalten.
-- **Alles in einer Liste**: Unter **Downloads** sehen Sie, was gerade läuft, was auf Sie wartet und, nach Tagen geordnet, was abgeschlossen ist. Filtern Sie nach Website, Typ oder Zeitraum, oder zeigen Sie die Liste in einem breiten Fenster als Tabelle an.
-- **Ihre eigenen Tools**: Verwenden Sie Ihr eigenes yt-dlp, gallery-dl oder FFmpeg statt der Tools, die Arroxy einrichtet.
-
-  <p>
-  <img src="de/tools-dark.webp" alt="„Von Arroxy verwendete Tools“: yt-dlp, gallery-dl und FFmpeg, jeweils mit „Eigene Datei verwenden“, und ein Feld für Ihren eigenen Tumblr-Schlüssel">
-  </p>
-
-- **Der Befehl `arroxy` für die Befehlszeile**: siehe [Verwenden](#use).
-- **Ihr KI-Agent, über MCP**: Verbinden Sie Claude, Codex, VS Code, LM Studio oder einen anderen Agenten mit einer einzigen Zeile oder unter **Agenten**. Bitten Sie ihn dann, etwas für Sie herunterzuladen, den Fortschritt zu verfolgen oder Downloadprobleme zu beheben. Siehe [KI-Agenten beauftragen](#agent).
-- **Sie kommen von Arroxy 0.7?** Arroxy übernimmt Ihre Einstellungen, Profile und Downloads sowie Ihre Anmeldungen aus „Erkunden“, und Sie wählen aus, was mitkommt. Unfertige Downloads bleiben zunächst pausiert, und bei manchen Websites müssen Sie sich neu anmelden. Die alten Daten werden nur gelesen. Arroxy erklärt auch, wie Sie zurückwechseln.
-
-</details>
-
-<details open>
-<summary><strong>⚡ Im Alltag</strong></summary>
-
-- **Aus jeder App herunterladen.** Kopieren Sie einen Link und drücken Sie Strg+Umschalt+D (⇧⌘D auf dem Mac): Arroxy lädt ihn herunter, ohne sein Fenster zu öffnen. Sie können die Tasten ändern. Wo ein Desktop kein solches Tastenkürzel erlaubt, fügen Sie den Link stattdessen in Arroxy ein.
-
-  <p>
-  <img src="de/hotkey-dark.webp" alt="Das Download-Tastenkürzel, Strg+Umschalt+D unter Windows und Linux und Umschalt+Cmd+D unter macOS, daneben der damit gestartete Download unter „Downloads“">
-  </p>
-
-- **Kopierte Links warten auf Sie.** Ein Link, den Sie in einer anderen App kopieren, steht schon im Feld für neue Downloads und kann gleich abgefragt werden. Mit „Rückgängig machen“ nehmen Sie ihn wieder heraus.
-- **Überall im Fenster einfügen** mit Strg+V (⌘V auf dem Mac). Oder fügen Sie unter **Mehrere Links** beliebigen Text ein oder ziehen Sie eine `.txt`-, `.csv`-, `.html`- oder Lesezeichen-Datei hinein: Die Links werden nach Website gruppiert, und Sie entfernen das Häkchen bei allem, was Sie nicht möchten.
-- **Läuft bei geschlossenem Fenster weiter**, im Infobereich (auf dem Mac in der Menüleiste), sofern Ihr Desktop einen hat, und kann sich bei der Anmeldung am Computer öffnen.
-- **Beim Beenden oder Aktualisieren geht nichts verloren**: Downloads werden pausiert und beim nächsten Start fortgesetzt.
-- **Benachrichtigungen**, wenn ein Download auf Sie wartet.
+- Eine Zeile neben **Herunterladen** zeigt, in welcher Qualität und welchem Format jedes Video kommt, zum Beispiel „bis 1080p, MP4“.
+- **YouTube-Titel in Ihrer Sprache**: Wenn Sie aus einer Playlist, einem Kanal oder einer Suche auswählen, sehen Sie die Titel, die Uploader in der Sprache geschrieben haben, in der Sie Arroxy nutzen, oder in einer anderen, die Sie in den Einstellungen wählen. Dateien behalten den Originaltitel.
+- Was Sie schon haben, wird nicht noch einmal heruntergeladen.
+- Lange Listen kommen in Abschnitten, mit **Mehr auflisten** und **Alle auflisten**; bevor Arroxy eine sehr große Zahl von Downloads startet, fragt es nach.
 
 </details>
 
 <details>
-<summary><strong>🧭 Erkunden</strong></summary>
+<summary><strong><a id="g-explore"></a>🧭 Erkunden</strong></summary>
 
 - Stöbern Sie in Arroxy auf YouTube oder jeder anderen Website und laden Sie das Video, die Liste oder den Kanal, bei dem Sie gerade sind, mit Ihrem Profil herunter; über den Pfeil neben **Downloaden** wählen Sie ein anderes.
+
+  <p>
+  <img src="de/explore-dark.webp" alt="„Erkunden“ auf der Videos-Seite eines Kanals, mit der Schaltfläche „Downloaden“ neben der Adresse und „Downloads“ in einem Bereich neben der Seite">
+  </p>
+
 - Klicken Sie mit der rechten Maustaste auf einen Link auf der Seite, um ihn herunterzuladen.
 - Ihre Downloads in einem Bereich neben der Seite, rechts oder links, oder über der Seite eingeblendet.
 - Die Adressleiste öffnet eine Webadresse oder sucht, mit der Suchmaschine Ihrer Wahl.
@@ -241,73 +346,40 @@ Videos, Musik und mehr von jeder Website, die [yt-dlp](https://github.com/yt-dlp
 
 </details>
 
-<details>
-<summary><strong>🎞 Qualität und Formate</strong></summary>
+<details open>
+<summary><strong>🌐 Websites</strong></summary>
 
-- Bis zu 8K mit der höchsten Bildrate und HDR, wenn Sie es bevorzugen.
-- **Qualität auswählen**: alle Größen, die ein Video bietet, nach Auflösung und Codec, in SDR und HDR; die Wahl Ihres Profils ist markiert, und **Warum diese Wahl?** zeigt, was den Ausschlag gab.
-- MP4, MKV oder WebM, ohne Konvertierung, wenn die Website den Codec liefert.
-- **Die höchste Bildrate, die Sie möchten**: Bietet eine Website nur eine höhere an, kann Arroxy sie auf Ihren Wert senken, bei einem neuen oder einem fertigen Download.
-- Qualität und Geschwindigkeit der Konvertierung in verständlichen Worten, auf dem Prozessor oder der Grafikkarte (NVIDIA, Intel, AMD, Apple).
-- Formate sind als das gekennzeichnet, was sie wirklich sind: KI-hochskaliert, mit erhöhter Bitrate, beschädigt oder mit Wasserzeichen. KI-hochskalierte werden übergangen, solange es ein anderes passendes gibt.
-- Ein Hinweis, wenn Sie mit einer Anmeldung eine bessere Qualität oder die Originaldatei bekämen.
+- Tausende Websites aus den Listen von [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) und [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md), mit eigener Behandlung für YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo und X.
+- **Bilder und Beiträge**, nicht nur Video und Audio: Zu yt-dlp kommt gallery-dl hinzu, sodass Sie auch von Bilderseiten, aus Galerien und aus sozialen Netzwerken herunterladen können. Kann ein Downloader einen Link nicht lesen, ist der nächste an der Reihe.
+- **Anmeldungen je Website**: Legen Sie fest, woher die Anmeldung kommt (aus einem Browserprofil, einer Cookie-Datei oder „Erkunden“) und wann sie verwendet wird: nur wenn erforderlich, auch für eine bessere Datei oder für jeden Download.
 
-</details>
-
-<details>
-<summary><strong>🔊 Audio</strong></summary>
-
-- **Nur Audio** als MP3, M4A, Opus, FLAC oder WAV oder so, wie die Website es liefert; „Beste Qualität“, „Kleinste Datei“ oder „Verlustfrei“.
-- Dolby- und Surround-Spuren, wenn ein Video sie hat.
-- **Stabile Lautstärke** (die ausgeglichene Fassung der Website) und **Einheitliche Lautstärke**.
-- Quadratische Cover für Musik und Podcasts.
-- **Songs mit passenden Tags für Ihren Player**: Alben bleiben zusammen, das Datum ist das Erscheinungsdatum des Songs, sofern die Website es angibt, und ein Musikvideo vom eigenen Kanal des Interpreten kann allein mit dem Songtitel erscheinen.
+  <p>
+  <img src="de/sites-dark.webp" alt="„Websites“ mit den drei dort eingerichteten Websites: YouTube mit der Anmeldung aus „Erkunden“, auch für eine bessere Datei verwendet, Instagram mit dem Profil „Bilder“ und TikTok mit dem Profil „Zum Teilen“">
+  </p>
+- **Die Bilder eines Facebook-Beitrags**, alle zusammen oder ein einzelnes Foto über seinen Link. Ganze Alben und Profile funktionieren noch nicht.
+- Ein in eine Webseite eingebettetes Video: Fügen Sie die Seite ein, und Sie bekommen das Video.
+- Tracking-Parameter werden aus Links entfernt.
+- Wenn eine Website ablehnt, sagt Arroxy verständlich, warum: Ländersperre, Kopierschutz, Altersprüfung, nur für Mitglieder, entfernt.
 
 </details>
 
 <details>
-<summary><strong>📝 Untertitel und Extras</strong></summary>
-
-- Untertitel als SRT, WebVTT, ASS oder LRC, von Menschen erstellt oder automatisch, in jeder Sprache, die das Video bietet, oder genau die Spuren, die Sie anhaken.
-- **Speicherform der Untertitel**: im Video, als separate Dateien (daneben oder in einem Untertitelordner) oder beides. Bei **Nur in „Transkripte“** speichert Arroxy nur den Text der Untertitel, den Sie im Tab **Transkript** lesen können. **Nur Untertitel** lädt ausschließlich die Untertitel herunter.
-- **Mit Untertiteln abspielen**: Die meisten Player zeigen dann die erste Sprache im Video von selbst an.
-- **SponsorBlock**: Sponsorsegmente, Intros und andere Teile beibehalten, als Kapitel markieren oder herausschneiden.
-- Teil eines Videos: Wählen Sie Kapitel auf einer Zeitleiste oder geben Sie die Zeiten ein; geschnitten wird am nächstgelegenen Keyframe oder exakt.
-- Tags, Kapitel und Cover werden in die Datei geschrieben; Vorschaubild und Beschreibung gibt es auf Wunsch als eigene Dateien.
-- **Songtext** für Songs, wenn Sie das aktivieren: von der Website des Songs selbst, wenn sie ihn hat, sonst bei [lrclib.net](https://lrclib.net) abgefragt; in den Tags des Songs und als `.lrc`-Datei daneben. Mit **Songtext von lrclib.net abrufen** ergänzen Sie ihn bei einem Song, den Sie schon haben.
-- Eine Playlist-Datei (`.m3u`) neben den Downloads einer Liste.
-
-</details>
-
-<details>
-<summary><strong>📁 Speicherort der Dateien</strong></summary>
-
-- Jede Art von Download hat ihren eigenen Ordner, oder alle landen in einem.
-- Dateinamen nach Ihren Wünschen, mit Feldern wie Titel, Uploader, Datum, Auflösung, Listentitel, Position in der Liste, Sendung, Staffel und Folge, und mit Ordnern je Kanal, Album oder Sendung; oder benennen Sie eine einzelne Datei unter **Erst auswählen** selbst.
-- Ist ein Name schon vergeben, bekommt die Datei einen neuen; ein zu langer Name wird gekürzt.
-- Ist das Laufwerk eines Ordners offline oder voll, warten die Downloads, statt fehlzuschlagen.
-
-</details>
-
-<details>
-<summary><strong>📋 Playlists, Kanäle und Listen</strong></summary>
-
-- Playlists, Kanäle (Videos, Shorts, Vergangene Livestreams, Podcasts, Playlists), Alben, Mixe, „Mag ich“-Videos, „Später ansehen“, Suchergebnisse, Sendungen, Feeds, Galerien und Beiträge.
-- Von der Seite eines Podcasts auf YouTube Music oder vom Tab „Podcasts“ eines Kanals wird jede Sendung in einen eigenen Ordner heruntergeladen.
-- Listen in einer Liste, etwa die Playlists eines Kanals oder die Alben eines Interpreten, geht Arroxy ebenfalls durch.
-- Legen Sie fest, wie viele, welche und in welcher Reihenfolge, oder haken Sie sie selbst an und geben Sie einigen ein anderes Profil.
-- Eine Zeile neben **Herunterladen** zeigt, in welcher Qualität und welchem Format jedes Video kommt, zum Beispiel „bis 1080p, MP4“.
-- **YouTube-Titel in Ihrer Sprache**: Wenn Sie aus einer Playlist, einem Kanal oder einer Suche auswählen, sehen Sie die Titel, die Uploader in der Sprache geschrieben haben, in der Sie Arroxy nutzen, oder in einer anderen, die Sie in den Einstellungen wählen. Dateien behalten den Originaltitel.
-- Was Sie schon haben, wird nicht noch einmal heruntergeladen.
-- Lange Listen kommen in Abschnitten, mit **Mehr auflisten** und **Alle auflisten**; bevor Arroxy eine sehr große Zahl von Downloads startet, fragt es nach.
-
-</details>
-
-<details>
-<summary><strong>🎛 Profile</strong></summary>
+<summary><strong><a id="g-profiles"></a>🎛 Profile</strong></summary>
 
 - Mitgelieferte Profile für Video („Beste Qualität“, von 4K bis 480p, AV1 für kleinere Dateien), für Fernseher, zum Teilen, „Nur Audio“, „Nur Untertitel“, „Transkript“, „Bilder“, „Dokumente“ und „Alles“.
+
+  <p>
+  <img src="de/profiles-dark.webp" alt="Die Profilauswahl beim Hinzufügen: die Profile in Spalten, für Video, für Fernseher und nur für Audio, Untertitel oder Bilder">
+  </p>
+
+- **Das passende Profil für jeden Link**: Musik und Podcasts werden als Audio heruntergeladen, Bilder als Bilddateien, eine Website bekommt das Profil, das Sie ihr geben, und jeder andere Link Ihr übliches. Unter **Einstellungen › Profile für Links** steht, welcher Link welches Profil bekommt, und Sie können es dort ändern; wenn Sie Arroxy schon vor Version 1.3 verwendet haben, aktivieren Sie das dort.
 - Erstellen Sie eigene Profile, gruppieren Sie sie und geben Sie ihnen Symbole; mitgelieferte können Sie duplizieren, ausblenden oder zurücksetzen.
+
+  <p>
+  <img src="de/editor-dark.webp" alt="Das Profil „1080p-Video“ unter „Profile“: oben angeheftet sind, was heruntergeladen wird, höchste Qualität, Untertitel und Ordner, alle anderen Optionen in Abschnitten darunter">
+  </p>
+
+- Mit **Nur diesmal** unter dem Profil ändern Sie eine Option nur für das, was Sie gerade hinzufügen; das Profil bleibt, wie es ist.
 - **Ihre Standardwerte** ergänzen, was ein Profil offen lässt; jede Option lässt sich auf **Jedes Mal fragen** stellen.
 - Die wenigen Optionen, die Sie oft ändern, stehen ganz vorn, und weitere können Sie selbst dort anpinnen. Den Rest findet die Suche, selbst mit Tippfehler.
 - Bei jeder Option sehen Sie, woher sie stammt: „Automatisch“, Ihre Standardwerte, das Profil oder dieser Download.
@@ -316,11 +388,27 @@ Videos, Musik und mehr von jeder Website, die [yt-dlp](https://github.com/yt-dlp
 
 </details>
 
+<details open>
+<summary><strong><a id="g-files"></a>📁 Speicherort der Dateien</strong></summary>
+
+- **Dateien passend für Ihren Medienserver**: Wählen Sie einen Bibliothekstyp (Musik, Podcasts, Serien und Sendungen, Filme, Kurse, Kanäle und weitere), und jeder Download landet mit passendem Namen in seinem eigenen Ordner, zum Beispiel `Artist/Album/03 Title`, auf Wunsch mit `.nfo`-Infodateien und Covern.
+
+  <p>
+  <img src="de/library-dark.webp" alt="Dateien für das Profil „Nur Audio“ mit dem Bibliothekstyp „Musik“ landen im Albumordner unter dem Interpreten. Der Dateiname besteht aus Titelnummer und Titel, zum Beispiel An artist/An album/03 A track">
+  </p>
+- Jede Art von Download hat ihren eigenen Ordner, oder alle landen in einem.
+- Dateinamen nach Ihren Wünschen, mit Feldern wie Titel, Uploader, Datum, Auflösung, Listentitel, Position in der Liste, Sendung, Staffel und Folge, und mit Ordnern je Kanal, Album oder Sendung; oder benennen Sie eine einzelne Datei unter **Erst auswählen** selbst.
+- Ist ein Name schon vergeben, bekommt die Datei einen neuen; ein zu langer Name wird gekürzt.
+- Ist das Laufwerk eines Ordners offline oder voll, warten die Downloads, statt fehlzuschlagen.
+
+</details>
+
 <details>
 <summary><strong>⏯ Downloads und Steuerung</strong></summary>
 
 - Pausieren, fortsetzen, jetzt starten, wieder einreihen, wiederholen und abbrechen, oder alle Downloads auf einmal pausieren.
 - **Tausende Links oder Downloads auf einmal**: Einfügen, Anhaken, Pausieren, Fortsetzen und Entfernen gehen schnell, und das Fenster zeigt Ihre ersten Downloads, während die übrigen noch geladen werden.
+- **Alles in einer Liste**: Unter **Downloads** sehen Sie, was gerade läuft, was auf Sie wartet und, nach Tagen geordnet, was abgeschlossen ist.
 - Durchsuchen Sie Ihre Downloads und zeigen Sie alle an oder nur die, die auf Sie warten, in Bearbeitung, abgeschlossen oder abgebrochen sind; filtern Sie nach Website, nach Typ oder danach, wann sie beendet wurden.
 - Karten oder, in einem breiten Fenster, eine Tabelle: Wählen Sie die Spalten aus, verschieben Sie sie, ändern Sie ihre Breite und sortieren Sie nach Name, Status, Fortschritt, Größe, Qualität, Kanal, Website, Ordner oder Datum.
 - Wählen Sie mehrere Downloads aus und führen Sie eine Aktion für alle zugleich aus; ändern Sie zum Beispiel den Ordner derer, die noch nicht gestartet sind.
@@ -333,6 +421,8 @@ Videos, Musik und mehr von jeder Website, die [yt-dlp](https://github.com/yt-dlp
 - Die genaue Größe, noch bevor ein Download startet: in der Tabelle, sofern die Website sie angibt.
 - Sie sehen, wie lange es noch dauert, für jeden Download einzeln und für alle zusammen.
 - Wartet ein Download, steht der Grund dabei: kein freier Platz für Downloads, die Verbindung, ein volles oder nicht verbundenes Laufwerk, eine Website, die um langsamere Anfragen bittet, eine Anmeldung.
+- **Downloads, die warten und von selbst weiterlaufen**: sobald die Verbindung wieder da ist oder ein noch nicht veröffentlichtes Video erscheint.
+- **Eine Website ist nicht erreichbar?** Wenn sie nicht antwortet und auf Ihrem Computer eine Proxy-App läuft, bietet Arroxy diesen Proxy beim Download an. Mit einem Klick prüft Arroxy, ob die Website über den Proxy erreichbar ist. Arroxy wechselt nur dann zu diesem Proxy, wenn die Website antwortet.
 - Automatische Wiederholung, mit jedes Mal längerer Wartezeit; Arroxy hört auf, wenn ein Download einen Tag lang auf dieselbe Weise fehlschlägt, oder früher, wenn andere Downloads der Website funktionieren. Wie lange Arroxy es versucht, legen Sie fest.
 - Downloads, die aus demselben Grund hängen, stehen in einer Zeile, mit einer Schaltfläche für alle; fehlgeschlagene wiederholen Sie mit einem Klick.
 - **Problem melden** bei einem fehlgeschlagenen Download öffnet das Feedback-Formular, in dem dieser Download schon angegeben ist; ein Konto ist nicht nötig.
@@ -341,12 +431,23 @@ Videos, Musik und mehr von jeder Website, die [yt-dlp](https://github.com/yt-dlp
 </details>
 
 <details>
-<summary><strong>✅ Abgeschlossene Downloads</strong></summary>
+<summary><strong><a id="g-finished"></a>✅ Abgeschlossene Downloads</strong></summary>
 
 - Sie bleiben unter **Downloads**, geordnet nach dem Tag, an dem sie fertig wurden.
 - Sehen Sie sich die von heute oder aus den letzten 7 oder 30 Tagen an und sortieren Sie sie (neueste, älteste oder größte zuerst oder nach Namen).
 - Im Ordner anzeigen, öffnen, Pfad oder Link kopieren, auf der Website öffnen, erneut herunterladen oder die Dateien in den Papierkorb verschieben.
-- Eine fertige Datei über ihr Menü **…** kürzen, konvertieren oder ändern.
+- **Bereits Heruntergeladenes ändern.** Im Menü **…** eines fertigen Videos oder Songs unter **Downloads** finden Sie **Kürzen**, **Audio extrahieren** und **Konvertieren** (ein Video in H.264, H.265 oder AV1). Alle drei erstellen eine Kopie neben der Datei. Über dasselbe Menü können Sie auch die Lautstärke angleichen, das Containerformat ändern, etwa von MKV zu MP4, oder Sponsorsegmente aus einem YouTube-Video herausschneiden. Das ändert die Datei selbst, und die alte kommt in den Papierkorb.
+
+  Im Terminal zeigt `arroxy result list` Ihre Dateien, und dieser Befehl erstellt von einer davon eine Kopie, die nur eine Minute lang ist: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
+
+  <p>
+  <img src="de/fileMenu-dark.webp" alt="Das Menü eines fertigen Videos: „Kürzen“, „Audio extrahieren“ und „Konvertieren“, dazu unter „Diese Datei ändern“ die Einträge „Lautstärke“, „Containerformat ändern“, „Einbetten“ und „SponsorBlock“">
+  </p>
+
+  <p>
+  <img src="de/fileConvert-dark.webp" alt="„Konvertieren“ bei einem fertigen Video: H.265 als Video-Codec gewählt, dazu der Hinweis, dass die Kopie neben der Datei gespeichert wird und die Datei selbst unverändert bleibt">
+  </p>
+
 - Abgeschlossene Downloads können nach 5 Sekunden aus der Liste verschwinden; ihre Dateien bleiben.
 
 </details>
@@ -360,31 +461,31 @@ Videos, Musik und mehr von jeder Website, die [yt-dlp](https://github.com/yt-dlp
 
 </details>
 
-<details>
-<summary><strong>🌐 Websites</strong></summary>
-
-- Tausende Websites aus den Listen von [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) und [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md), mit eigener Behandlung für YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo und X.
-- **Die Bilder eines Facebook-Beitrags**, alle zusammen oder ein einzelnes Foto über seinen Link. Ganze Alben und Profile funktionieren noch nicht.
-- Ein in eine Webseite eingebettetes Video: Fügen Sie die Seite ein, und Sie bekommen das Video.
-- Tracking-Parameter werden aus Links entfernt.
-- Wenn eine Website ablehnt, sagt Arroxy verständlich, warum: Ländersperre, Kopierschutz, Altersprüfung, nur für Mitglieder, entfernt.
-
-</details>
-
-<details>
-<summary><strong>⚙ Einstellungen und Updates</strong></summary>
+<details open>
+<summary><strong><a id="g-settings"></a>⚙ Einstellungen und Updates</strong></summary>
 
 - Verbinden wie dieser Computer, direkt oder über einen Proxy (HTTP, HTTPS oder SOCKS5).
+- **Aussehen nach Ihrem Geschmack.** Acht Designs: Wählen Sie eins für den Tag und eins für die Nacht und passen Sie Akzentfarbe, Kontrast, Schriftart und Textgröße an. Aurora zeigt im dunklen Modus Nordlichter und im hellen ein sonniges Meer, und jedes Design gibt es auch in Glasoptik.
 - 16 Sprachen: Arroxy übernimmt die Ihres Systems, sofern Sie keine andere wählen; hell, dunkel oder wie das System; Text und Bedienelemente in der Größe, die Ihnen passt.
+
+  <p>
+  <img src="de/themes.webp" alt="„Downloads“ in sieben der Designs: Aurora dunkel und hell sowie sechs weitere, jedes zur Hälfte dunkel und zur Hälfte hell">
+  </p>
+
 - Eine Suche in den Einstellungen und eine Möglichkeit, auf diesem Gerät die ursprünglichen Einstellungen von Arroxy wiederherzustellen.
 - **Arroxy zurücksetzen** löscht, was Sie ankreuzen: Ihre Einstellungen, Ihre eigenen Profile, Ihre Anmeldungen oder die Download-Liste. Heruntergeladene Dateien bleiben erhalten.
 - **Eine Seite mit dem Protokoll**: was fehlgeschlagen ist, worauf Arroxy gewartet hat und welche Tools es eingerichtet hat; eine Zeile daraus können Sie also unverändert posten. Das Protokoll nennt Websites, aber keine Titel oder Links.
 - Arroxy sucht jede Stunde nach einer neueren Version von sich selbst, und sofort, wenn Sie in den Einstellungen **Updates und Tools** öffnen.
 - Die Neuigkeiten vor und nach einem Update, auch aus Versionen, die Sie übersprungen haben; die Tools werden ohne neue Arroxy-Version aktualisiert und anhand der Signatur von Arroxy geprüft.
+- **Ihre eigenen Tools**: Verwenden Sie Ihr eigenes yt-dlp, gallery-dl oder FFmpeg statt der Tools, die Arroxy einrichtet.
+
+  <p>
+  <img src="de/tools-dark.webp" alt="„Von Arroxy verwendete Tools“: yt-dlp, gallery-dl und FFmpeg, jeweils mit „Eigene Datei verwenden“, und ein Feld für Ihren eigenen Tumblr-Schlüssel">
+  </p>
 
 </details>
 
-#### 💻 Mehr als eine Hülle um yt-dlp
+### 💻 Mehr als eine Hülle um yt-dlp
 
 Die meisten Download-Apps sind ein Fenster, das einen yt-dlp-Befehl für Sie eintippt. Arroxy ist anders. Ein yt-dlp-Befehl läuft einmal und ist dann weg. Arroxy führt alle Downloads in einer Warteschlange, die einen Neustart übersteht, und die App, der Befehl `arroxy` und Ihr KI-Agent teilen sie sich. Es verteilt Anfragen zeitlich, damit Websites Sie seltener blockieren, und wenn sie es doch tun, wartet es und versucht es von selbst erneut. Kann yt-dlp einen Link nicht lesen, gibt Arroxy ihn an gallery-dl weiter, und es weiß, was Sie schon heruntergeladen haben. Schlägt etwas fehl, erfahren Sie, warum und wie Sie es beheben, statt vor einer Textwand zu sitzen. Sie haben Zugriff auf dieselben Tausenden Websites, ohne eine Seite voller Parameter lernen zu müssen.
 
@@ -418,6 +519,8 @@ Die Versionen für Windows und Linux sind für 64-Bit-Prozessoren von Intel und 
   Kein `curl`? Verwenden Sie an seiner Stelle `wget -qO-`.
 
 Das Installationsprogramm, die Mac-App und das AppImage aktualisieren sich selbst. Die Version ohne Installation aktualisiert sich nicht selbst: Sie bietet Ihnen an, zur installierten Version zu wechseln oder die neue Datei herunterzuladen. Das `tar.gz` sagt Ihnen, wo Sie die neue Version bekommen, und das Flatpak aktualisieren Sie mit `flatpak update`.
+
+**Sie kommen von Arroxy 0.7?** Arroxy übernimmt Ihre Einstellungen, Profile und Downloads sowie Ihre Anmeldungen aus „Erkunden“, und Sie wählen aus, was mitkommt. Unfertige Downloads bleiben zunächst pausiert, und bei manchen Websites müssen Sie sich neu anmelden. Die alten Daten werden nur gelesen. Arroxy erklärt auch, wie Sie zurückwechseln.
 
 <details>
 <summary><strong><a id="windows-first-launch"></a>🪟 Erster Start unter Windows</strong></summary>
@@ -527,6 +630,25 @@ Das Windows-Installationsprogramm, das Linux-Installationsskript und der Homebre
 ## <a id="agent"></a>🤖 KI-Agenten beauftragen
 
 Ihr Agent kann Arroxy unter Windows, macOS und Linux verwenden.
+
+<p>
+<kbd><img src="marks/ClaudeCode.svg" alt="" width="16" height="16"> Claude Code</kbd> &nbsp;
+<kbd><img src="marks/Claude.svg" alt="" width="16" height="16"> Claude Desktop</kbd> &nbsp;
+<kbd><img src="marks/Codex.svg" alt="" width="16" height="16"> Codex</kbd> &nbsp;
+<kbd><img src="marks/GeminiCli.svg" alt="" width="16" height="16"> Gemini CLI</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/GitHubCopilot-light.svg"><img src="marks/GitHubCopilot-dark.svg" alt="" width="16" height="16"></picture> GitHub Copilot</kbd> &nbsp;
+<kbd><img src="marks/VSCode.svg" alt="" width="16" height="16"> VS Code</kbd> &nbsp;
+<kbd><img src="marks/VSCodium.svg" alt="" width="16" height="16"> VSCodium</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/LMStudio-light.svg"><img src="marks/LMStudio-dark.svg" alt="" width="16" height="16"></picture> LM Studio</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/Grok-light.svg"><img src="marks/Grok-dark.svg" alt="" width="16" height="16"></picture> Grok Build</kbd> &nbsp;
+<kbd><img src="marks/Devin.svg" alt="" width="16" height="16"> Devin Desktop</kbd> &nbsp;
+<kbd><img src="marks/Zed.svg" alt="" width="16" height="16"> Zed</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/Cline-light.svg"><img src="marks/Cline-dark.svg" alt="" width="16" height="16"></picture> Cline</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/OpenCode-light.svg"><img src="marks/OpenCode-dark.svg" alt="" width="16" height="16"></picture> OpenCode</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/Goose-light.svg"><img src="marks/Goose-dark.svg" alt="" width="16" height="16"></picture> Goose</kbd> &nbsp;
+<kbd><img src="marks/Kiro.svg" alt="" width="16" height="16"> Kiro</kbd> &nbsp;
+<kbd>+ jede App, die MCP unterstützt</kbd>
+</p>
 
 - **Claude Code**, **Codex** oder ein anderer Coding-Agent: Fügen Sie diese Zeile in den Agenten ein. Er fügt Arroxy selbst hinzu und sagt Ihnen, ob Sie ihn neu starten müssen, oder bittet Sie, Arroxy zuerst zu installieren oder zu aktualisieren.
 

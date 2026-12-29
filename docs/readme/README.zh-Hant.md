@@ -1,8 +1,8 @@
-<!-- Translated from README.md at 2033a15074aa01540b230576a5359095765ca1aa. -->
+<!-- Translated from README.md at cec012a148fd4216d166ae68825bdba309a75ed4. -->
 
 <div align="center">
 
-<img src="../../build/banners/zh-Hant-994c49d1c2.jpg" alt="Arroxy。貼上連結，或直接瀏覽。圖中貼上的連結是播放清單裡的一部影片，可選擇下載這部影片或整份播放清單；旁邊是「探索」，正開著一個頻道的頁面" width="1200">
+<img src="../../build/banners/zh-Hant-994c49d1c2.jpg" alt="Arroxy。貼上連結，或直接瀏覽。前方的輸入框已貼上連結，旁邊有「下載」按鈕和最高 8K 的畫質選項。後方的「探索」正開著一個頻道的頁面" width="1200">
 
 # Arroxy
 
@@ -55,6 +55,7 @@
 ## 目錄
 
 - [✨ 能做什麼](#features)
+- [🧰 完整功能](#everything)
 - [📥 安裝](#install)
 - [🚀 使用方式](#use)
 - [🤖 交給您的 AI 代理程式](#agent)
@@ -67,91 +68,162 @@
 
 ## <a id="features"></a>✨ 能做什麼
 
-- **貼上連結，檔案就到手**。Arroxy 會替您挑好合適的選項，平常下載什麼都不必設定。想自己決定時，每個選項都只要按一下就能更改。
+**貼上連結，檔案就到手**。Arroxy 會替您挑好合適的選項，平常下載什麼都不必設定。想自己決定時，每個選項都只要按一下就能更改。
 
-  <p>
-  <img src="zh-Hant/several-dark.webp" alt="一次貼上的四個連結：同一頻道的四部影片，都已查詢並勾選，全部使用同一個預設集，按鈕顯示「下載 4」">
-  </p>
+<p>
+<img src="zh-Hant/paste-dark.webp" alt="輸入框已貼上一個連結，旁邊有「下載」按鈕、預設集和最高 8K 的畫質選項；下方是進行中和已完成的下載">
+</p>
 
-- **任何檔案都能儲存**。貼上直接指向磁碟映像檔、應用程式、壓縮檔或文件的連結，Arroxy 就會原封不動地儲存下來，並保留原本的檔案名稱。如果連結中途失效，已下載的部分會保留：給它同一個檔案的新連結，就會從中斷處繼續；如果網站不支援續傳，則會重新開始。
-- **在應用程式裡瀏覽**。「探索」是內建的瀏覽器：前往任一網頁，按一下就能下載。您的下載會顯示在網頁旁的面板裡。
+<table>
+<tr>
+<td width="50%">
+<h3>播放清單和頻道</h3>
+<p>下載整份播放清單或整個頻道，或只挑您要的影片，還能讓其中幾部改用其他預設集。</p>
+<p><a href="#g-lists">播放清單</a> →</p>
+</td>
+<td width="50%">
+<img src="zh-Hant/tableList-dark.webp" alt="一份播放清單，部分影片使用不同的預設集：第一堂課用「4K 影片」，兩堂用「僅音訊」，其餘用「1080p 影片」">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>各種可用畫質，最高 8K</h3>
+<p>影片提供的每種解析度都看得到，無論是 SDR 或 HDR。每個選項都有標示檔案大小。您可以讓預設集代選，也可以自己挑選。</p>
+<p><a href="#g-quality">品質</a> · <a href="#g-sound">音訊</a> →</p>
+</td>
+<td width="50%">
+<img src="zh-Hant/tableQuality-dark.webp" alt="正在詢問品質的下載：依解析度和編解碼器列出網站提供的每種大小，分成 SDR 和 HDR，並標出預設集選中的項目">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>音訊和字幕任您選</h3>
+<p>您可以選擇音軌語言，指定杜比或一般音訊，也能只把音訊存成 MP3。影片提供哪些語言的字幕，就能下載哪些。</p>
+<p><a href="#g-sound">音訊</a> · <a href="#g-extras">字幕</a> →</p>
+</td>
+<td width="50%">
+<img src="zh-Hant/tableSound-dark.webp" alt="正在詢問音訊和字幕的下載：音訊有七種語言，原始語言是英文，每條音軌都標示位元速率和大小；人工製作的字幕有十二種語言">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>在應用程式裡瀏覽</h3>
+<p>「探索」是內建瀏覽器。開啟網頁，按一下就能下載頁面上的影片等內容。下載清單會顯示在網頁旁。</p>
+<p><a href="#g-explore">探索</a> →</p>
+</td>
+<td width="50%">
+<img src="zh-Hant/tableExplore-dark.webp" alt="「探索」正開著頻道的影片頁面，網址旁邊就是「下載」按鈕，頁面旁邊的面板裡是「下載」清單">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>只下載影片片段</h3>
+<p>在時間軸上選擇章節，或輸入開始和結束時間。</p>
+<p><a href="#g-extras">片段和字幕</a> →</p>
+</td>
+<td width="50%">
+<img src="zh-Hant/tablePart-dark.webp" alt="一部繪畫課程影片，正在詢問要下載哪個部分：章節列在時間軸和清單上，也可以輸入開始和結束時間">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>預設集</h3>
+<p>將常用的下載選項存成預設集，包括下載影片或僅下載音訊，以及品質、格式和儲存資料夾。之後可為每項下載挑選預設集，也可讓 Arroxy 依連結自動選用。</p>
+<p><a href="#g-profiles">預設集</a> →</p>
+</td>
+<td width="50%">
+<img src="zh-Hant/tableProfiles-dark.webp" alt="「預設集」中的「1080p 影片」：下載內容、最高品質、字幕和資料夾固定在頂端，其他所有選項都在下方的各個區段">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>替媒體伺服器整理好檔案</h3>
+<p>選擇媒體櫃類型，例如「音樂」或「節目」，每項下載都會放進正確的資料夾，並取好正確的名稱。</p>
+<p><a href="#g-files">檔案儲存位置</a> →</p>
+</td>
+<td width="50%">
+<img src="zh-Hant/tableLibrary-dark.webp" alt="媒體櫃類型設為「音樂」後，「僅音訊」預設集的儲存位置：專輯資料夾放在演出者資料夾下，檔案名稱以曲目編號開頭">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>下載好的檔案還能再處理</h3>
+<p>在<strong>下載</strong>中，開啟已下載影片旁的<strong>…</strong>選單，就能修剪影片、擷取音訊或轉換影片。</p>
+<p><a href="#g-finished">已完成的下載</a> →</p>
+</td>
+<td width="50%">
+<img src="zh-Hant/fileConvert-dark.webp" alt="對已完成的影片使用「轉換」：影片編解碼器選了 H.265，並註明副本會儲存在與原檔案相同的資料夾，原檔案維持不變">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>從任何應用程式下載</h3>
+<p>複製連結，再按 Ctrl+Shift+D（Mac 上是 ⇧⌘D），Arroxy 不必開啟視窗就會開始下載。</p>
+<p><a href="#g-daily">日常使用</a> →</p>
+</td>
+<td width="50%">
+<img src="zh-Hant/tableHotkey-dark.webp" alt="下載快速鍵：Windows 和 Linux 上是 Ctrl+Shift+D，macOS 上是 Shift+Cmd+D。下方的「下載」畫面顯示了用快速鍵啟動的下載項目">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>交給您的 AI 代理程式</h3>
+<p>用平常說話的方式請 Claude、Codex 或其他代理程式下載您想要的內容。代理程式會用 Arroxy 下載，並追蹤每項下載，直到檔案存好。</p>
+<p><a href="#agent">一分鐘完成連接</a> →</p>
+</td>
+<td width="50%">
+<img src="zh-Hant/agents-dark.webp" alt="「代理程式」畫面：Claude Desktop、Grok Build、VS Code、VSCodium、LM Studio 和 Kiro 各有一個按鈕，另有「複製提示詞」，供 Claude Code、Codex 等程式設計代理程式使用">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>外觀由您決定</h3>
+<p>八個主題中有呈現北極光的 Aurora。您可以為白天和夜晚各選一個，任何主題都能加上玻璃效果，強調色和字型也能自行調整。</p>
+<p><a href="#g-settings">設定</a> →</p>
+</td>
+<td width="50%">
+<img src="zh-Hant/themes.webp" alt="七個主題下的「下載」畫面：Aurora 的深色和淺色模式，以及另外六個主題，每個都是一半深色、一半淺色">
+</td>
+</tr>
+</table>
 
-  <p>
-  <img src="zh-Hant/explore-dark.webp" alt="「探索」正開著頻道的影片頁面，網址旁邊就是「下載」按鈕，頁面旁邊的面板裡是「下載」清單">
-  </p>
+還有更多：
 
 - **登入一次**，就能下載您的帳戶看得到的內容，例如私人影片。登入狀態可以取自您使用的瀏覽器、Cookie 檔案或「探索」。網站可能會限制或停權下載量大的帳戶，因此用備用帳戶登入比較保險。
-- **把您喜歡的下載方式存成預設集**：影片或僅音訊、品質、格式、資料夾。每次下載都能挑選預設集，也可以設定您的預設值。預設集下方的**僅限這次**可以只為這次新增的內容變更選項，預設集本身維持不變。
+- **任何檔案都能儲存**。貼上直接指向磁碟映像檔、應用程式、壓縮檔或文件的連結，Arroxy 就會原封不動地儲存下來，並保留原本的檔案名稱。如果連結中途失效，已下載的部分會保留：給它同一個檔案的新連結，就會從中斷處繼續；如果網站不支援續傳，則會重新開始。
+- **下載由您掌控**。您可以暫停、繼續或重試下載。需要您做決定時，Arroxy 會先詢問，等您回答。
+- **從命令列使用**，也可以寫進指令碼，或在 AI 代理程式的終端機中執行，下載和選項都與應用程式相同。
+
+## <a id="everything"></a>🧰 完整功能
+
+<details open>
+<summary><strong><a id="g-daily"></a>⚡ 日常使用</strong></summary>
+
+- **從任何應用程式下載**。複製連結，再按 Ctrl+Shift+D（Mac 上是 ⇧⌘D），Arroxy 不必開啟視窗就會開始下載。按鍵可以變更；如果桌面環境不允許這種快速鍵，把連結貼到 Arroxy 即可。
 
   <p>
-  <img src="zh-Hant/profiles-dark.webp" alt="新增列的預設集選單：預設集分欄顯示，有影片用的、適用於電視的，還有僅音訊、僅字幕或僅圖片的">
+  <img src="zh-Hant/hotkey-dark.webp" alt="下載快速鍵，在 Windows 和 Linux 上是 Ctrl+Shift+D，在 macOS 上是 Shift+Cmd+D；旁邊是用它在「下載」中開始的下載">
   </p>
 
-  <p>
-  <img src="zh-Hant/editor-dark.webp" alt="「預設集」中的「1080p 影片」：下載內容、最高品質、字幕和資料夾固定在頂端，其他所有選項都在下方的各個區段">
-  </p>
+- **複製的連結會等著您**。在其他應用程式複製的連結會自動填入新下載的輸入框，隨時可以查詢，也可以復原。
+- **到處都能貼上**：在視窗任何地方按 Ctrl+V（Mac 上是 ⌘V）。也可以把任何文字貼到**多個連結**，或把 `.txt`、`.csv`、`.html` 或書籤檔案拖曳進去：連結會依網站分類，不要的取消勾選就好。
+- **關閉視窗後仍會繼續執行**，在支援的桌面環境中會留在通知區域（Mac 上是選單列），也可以在您登入電腦時自動開啟。
+- **結束或更新都不會遺失下載**：下載會先暫停，下次啟動時再繼續。
+- **通知**會在下載需要您處理時提醒您。
 
-- **只下載影片的一部分**，或從播放清單、頻道中挑選要下載的影片。
+</details>
 
-  <p>
-  <img src="zh-Hant/part-dark.webp" alt="一部繪畫課程影片，正在詢問要下載哪個部分：章節列在時間軸和清單上，也可以輸入開始和結束時間">
-  </p>
+<details open>
+<summary><strong><a id="g-quality"></a>🎞 品質和格式</strong></summary>
 
-  <p>
-  <img src="zh-Hant/list-dark.webp" alt="一份播放清單，正在詢問要下載哪些影片：已勾選五堂課，全部使用同一個預設集，按鈕顯示「下載 5 部影片」">
-  </p>
-
-  <p>
-  <img src="zh-Hant/perItem-dark.webp" alt="同一份播放清單，部分影片使用不同的預設集：第一堂課用「4K 影片」，兩堂用「僅音訊」，其餘用「1080p 影片」">
-  </p>
-
-- **一切由您掌控**。下載可以暫停、繼續和重試。需要您決定時，例如要哪種品質，下載會先詢問，等您回答。
+- 最高 8K，並採用最高影格速率；偏好 HDR 的話也可以優先選用。
+- **選擇品質**：依解析度和編解碼器列出影片提供的每種大小，分成 SDR 和 HDR，並標出預設集選中的項目；按一下**為什麼選這個？**，就能看到決定因素。
 
   <p>
   <img src="zh-Hant/quality-dark.webp" alt="正在詢問品質的下載：依解析度和編解碼器列出網站提供的每種大小，分成 SDR 和 HDR，並標出預設集選中的項目">
   </p>
 
-  <p>
-  <img src="zh-Hant/sound-dark.webp" alt="正在詢問音訊和字幕的下載：音訊有七種語言，原始語言是英文，每條音軌都標示位元速率和大小；人工製作的字幕有十二種語言">
-  </p>
-
-  <p>
-  <img src="zh-Hant/dolby-dark.webp" alt="一場演唱會，正在詢問要下載哪種音訊：Opus、AAC、Dolby Digital Plus 和 Dolby Digital 音軌">
-  </p>
-
-- **下載好的檔案還能再處理**。在**下載**中，已完成的影片或歌曲的 **…** 選單裡有**修剪**、**擷取音訊**和**轉換**（把影片轉換成 H.264、H.265 或 AV1），它們會在檔案旁建立複本。您也可以均衡響度、變更容器格式（例如從 MKV 改成 MP4），或剪掉 YouTube 影片中的贊助片段；這些操作會更動檔案本身，舊檔案則會移到資源回收筒或垃圾桶。
-
-  在終端機中，`arroxy result list` 會列出您的檔案，下面這行命令則會從其中一個檔案擷取一分鐘，另存成複本：`arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
-
-  <p>
-  <img src="zh-Hant/fileMenu-dark.webp" alt="已完成影片的選單：「修剪」、「擷取音訊」和「轉換」，「變更此檔案」底下還有「響度」、「變更容器格式」、「內嵌」和「SponsorBlock」">
-  </p>
-
-  <p>
-  <img src="zh-Hant/fileConvert-dark.webp" alt="對已完成的影片使用「轉換」：影片編解碼器選了 H.265，並註明副本會儲存在與原檔案相同的資料夾，原檔案維持不變">
-  </p>
-
-- **外觀由您決定**。共有八個主題，白天和晚上各選一個，強調色、對比、字型和文字大小都能自己調整。Aurora 在深色模式是北極光，在淺色模式是陽光燦爛的大海；任何主題都能換上玻璃效果。
-
-  <p>
-  <img src="zh-Hant/themes.webp" alt="七個主題下的「下載」畫面：Aurora 的深色和淺色模式，以及另外六個主題，每個都是一半深色、一半淺色">
-  </p>
-
-- **從命令列使用**，也可以寫進指令碼，或在 AI 代理程式的終端機中執行，下載和選項都與應用程式相同。
-- **讓您的 AI 代理程式使用 Arroxy**。用平常說話的方式告訴 Claude、Codex 或其他代理程式您要下載什麼。它會用 Arroxy 下載連結中的內容和播放清單，一路追蹤到檔案存好，也能暫停或重試下載。詳情請參閱[交給您的 AI 代理程式](#agent)。
-
-### 完整功能
-
-<details open>
-<summary><strong>🆕 Arroxy 0.7 之後的新功能</strong></summary>
-
-- **圖片和貼文**，不再只有影片和音訊：除了 yt-dlp，現在還加入 gallery-dl，圖片網站、圖庫和社群貼文也能下載。一個下載器無法讀取連結時，就換下一個試試。
-- **替媒體伺服器整理好檔案**：選擇媒體櫃類型（音樂、Podcast 節目、節目、電影、課程、頻道等），每項下載都會放進各自的資料夾，並取好對應的名稱，例如 `Artist/Album/03 Title`，需要時還會附上 `.nfo` 資訊檔和封面。
-
-  <p>
-  <img src="zh-Hant/library-dark.webp" alt="媒體櫃類型設為「音樂」後，「僅音訊」預設集的檔案儲存位置：專輯資料夾由演出者和專輯組成，檔案名稱由曲目編號和標題組成，範例為 An artist/An album/03 A track">
-  </p>
-
+- MP4、MKV 或 WebM，只要網站提供該編解碼器，就不需要轉換。
 - **想要的編解碼器，網站沒有也沒關係**：選擇 AV1、VP9、H.264 或 H.265，再開啟**網站未提供時進行轉換**，Arroxy 就會在下載後轉換成 H.264、H.265 或 AV1，可以的話會使用顯示卡。「適用於電視」和「分享用」的預設集已經這樣設定好了。
 
   **只針對一部影片**，用「先選擇」：選好編解碼器並勾選「轉換」，凡是網站沒有提供該編解碼器的大小，都會標示是從哪種編解碼器轉換的。
@@ -176,60 +248,93 @@
   </p>
 
   </details>
+- **最高影格速率由您決定**：網站只有更高的影格速率時，Arroxy 可以把它降到您設定的數值，新的下載和已完成的下載都可以。
+- 轉換品質和轉換速度都用白話說明，可使用處理器或顯示卡（NVIDIA、Intel、AMD、Apple）。
+- 如實標示格式的狀況：AI 提升解析度、增強位元速率、已損壞或有浮水印。只要有其他格式可用，就會略過 AI 提升解析度的格式。
+- 如果登入後能取得更好的品質或原始檔案，會通知您。
+
+</details>
+
+<details>
+<summary><strong><a id="g-sound"></a>🔊 音訊</strong></summary>
+
+- **僅音訊**可存成 MP3、M4A、Opus、FLAC 或 WAV，也可以保留網站提供的格式；品質可選最佳、最小檔案或無損。
+- 影片若提供杜比音軌或環繞音效音軌，也能下載。
+
+  <p>
+  <img src="zh-Hant/sound-dark.webp" alt="正在詢問音訊和字幕的下載：音訊有七種語言，原始語言是英文，每條音軌都標示位元速率和大小；人工製作的字幕有十二種語言">
+  </p>
+
+  <p>
+  <img src="zh-Hant/dolby-dark.webp" alt="一場演唱會，正在詢問要下載哪種音訊：Opus、AAC、Dolby Digital Plus 和 Dolby Digital 音軌">
+  </p>
 
 - **一個檔案收錄多種語言的音訊**，每種語言各有一條音軌；預設選用您的語言，沒有的話就用原始語言。除非您指定，否則會略過 AI 配音和口述影像音軌。
+- **穩定音量**（網站提供的音量平衡版本）和**均衡響度**。
+- 音樂和 Podcast 使用方形封面。
+- **適合播放器的歌曲標籤**：同一張專輯的歌曲會歸在一起；如果網站有提供，日期會顯示為歌曲的發行日；來自演出者本人頻道的音樂影片，標題可以只保留歌名。
+
+</details>
+
+<details>
+<summary><strong><a id="g-extras"></a>📝 字幕和附加內容</strong></summary>
+
+- 字幕可存成 SRT、WebVTT、ASS 或 LRC，人工製作或自動產生的都可以；影片有的語言都能選，也可以直接勾選特定的字幕軌。
+- **字幕的儲存方式**：內嵌於影片、另存為單獨檔案（放在影片旁或字幕資料夾中），或兩者都要；選擇**僅在「轉錄稿」中**，就只保留字幕的文字，供**轉錄稿**分頁顯示。**僅字幕**則只下載字幕。
+- **播放時顯示字幕**：開啟後，大多數播放器會自動顯示影片中內嵌的第一種語言的字幕。
+- **SponsorBlock**：贊助片段、片頭和其他部分可以保留、標記為章節，或直接剪掉。
+- 只下載影片的一部分：在時間軸上選擇章節，或輸入時間；可以在最近的關鍵影格剪輯，也可以精確剪輯。
+
+  <p>
+  <img src="zh-Hant/part-dark.webp" alt="一部繪畫課程影片，正在詢問要下載哪個部分：章節列在時間軸和清單上，也可以輸入開始和結束時間">
+  </p>
+
+- 標籤、章節和封面會寫入檔案；縮圖和說明也可以另存成檔案。
+- **歌詞**：開啟後，會為下載的歌曲取得歌詞。歌曲所在的網站有歌詞就用網站的，沒有就到 [lrclib.net](https://lrclib.net) 查詢；歌詞會寫入歌曲的標籤，並在歌曲旁存成 `.lrc` 檔案。用**從 lrclib.net 取得歌詞**可以為您已有的歌曲加上歌詞。
+- 清單的下載旁可附上播放清單檔案（`.m3u`）。
+- **用文字看影片裡說了什麼**：已完成的影片或音訊下載都有**轉錄稿**分頁。按一下**取得轉錄稿**，Arroxy 就會儲存網站字幕的文字和時間，不必重新下載影片。您可以在其中尋找字詞、複製文字，或將其另存為文字或字幕；您的 AI 代理程式也能讀取。
+- **依章節分割下載**，每章各存成一個編號檔案，也可以同時保留完整檔案。
+
+</details>
+
+<details open>
+<summary><strong><a id="g-lists"></a>📋 播放清單、頻道和清單</strong></summary>
+
+- 播放清單、頻道（影片、Shorts、過去的直播、Podcast 節目、播放清單）、專輯、合輯、喜歡的影片、稍後觀看、搜尋結果、節目、動態消息、圖庫和貼文。
+- 從 YouTube Music 上的 Podcast 頁面，或頻道的「Podcast 節目」分頁下載時，每個節目都有自己的資料夾。
+- 清單裡還有清單時，例如頻道的播放清單或演出者的專輯，會逐一展開。
 - **清單中的影片**會先詢問您：只要這部影片，還是整份清單。
+- 選擇要下載幾個、哪些、依什麼順序；也可以自己勾選，並讓其中幾個改用其他預設集。
+
+  <p>
+  <img src="zh-Hant/list-dark.webp" alt="一份播放清單，正在詢問要下載哪些影片：已勾選五堂課，全部使用同一個預設集，按鈕顯示「下載 5 部影片」">
+  </p>
+
+  <p>
+  <img src="zh-Hant/perItem-dark.webp" alt="同一份播放清單，部分影片使用不同的預設集：第一堂課用「4K 影片」，兩堂用「僅音訊」，其餘用「1080p 影片」">
+  </p>
+
 - **清單篩選條件**：只保留特定日期範圍、長度或語言的內容，排除直播或只留下直播，也可以只下載最前面幾項您還沒有的。
 
   <p>
   <img src="zh-Hant/filters-dark.webp" alt="播放清單的提問，已展開清單選項：長度、日期、觀看次數、頻道分頁和要保留的部分">
   </p>
-
-- **每個連結都用合適的預設集**：音樂和 Podcast 存成音訊，圖片存成圖片；網站用您為它指定的預設集，其他連結都用您平常的預設集。**設定 › 連結的預設集**會列出哪些連結用哪個預設集，您可以變更；如果您用過 1.3 之前的 Arroxy，請在那裡開啟這項功能。
-- **用文字看影片裡說了什麼**：已完成的影片或音訊下載都有**轉錄稿**分頁。按一下**取得轉錄稿**，Arroxy 就會儲存網站字幕的文字和時間，不必重新下載影片。您可以在其中尋找字詞、複製文字，或將其另存為文字或字幕；您的 AI 代理程式也能讀取。
-- **連不上網站？** 如果網站沒有回應，而您的電腦上正在執行 Proxy 應用程式，Arroxy 會在該下載中建議使用這個 Proxy。按一下就會透過它嘗試連線到網站，只有網站回應了，Arroxy 才會切換。
-- **各網站的登入分開設定**：每個網站的登入來自哪裡（瀏覽器設定檔、Cookie 檔案或「探索」），以及何時使用：僅在需要時、也用於取得更好的檔案，或用於每次下載。
-
-  <p>
-  <img src="zh-Hant/sites-dark.webp" alt="「網站」中設定了三個網站：YouTube 的登入來自「探索」，也用於取得更好的檔案；Instagram 使用「圖片」預設集；TikTok 使用「分享用」預設集">
-  </p>
-
-- **下載會自己等待，再自動繼續**：等連線恢復，或等尚未公開的影片上線。
-- **依章節分割下載**，每章各存成一個編號檔案，也可以同時保留完整檔案。
-- **一份清單看全部**：正在進行的、需要您處理的，還有依日期排列的已完成下載，都在**下載**裡。可以依網站、類型或時間篩選，視窗夠寬時還能以表格顯示。
-- **使用您自己的工具**：用您自己的 yt-dlp、gallery-dl 或 FFmpeg，取代 Arroxy 準備的版本。
-
-  <p>
-  <img src="zh-Hant/tools-dark.webp" alt="「Arroxy 使用的工具」：yt-dlp、gallery-dl 和 FFmpeg，每個都有「使用您自己的檔案」按鈕，另有一個欄位可填入您自己的 Tumblr 金鑰">
-  </p>
-
-- **`arroxy` 命令列**：請參閱[使用方式](#use)。
-- **透過 MCP 連接您的 AI 代理程式**：用一行文字或在**代理程式**中連接 Claude、Codex、VS Code、LM Studio 或其他代理程式，再請它替您下載、追蹤進度或處理出錯的下載。詳情請參閱[交給您的 AI 代理程式](#agent)。
-- **從 Arroxy 0.7 升級嗎？** Arroxy 會移轉您的設定、預設集、下載和「探索」中的登入，要移轉哪些由您選擇。未完成的下載會保持暫停，有些網站需要重新登入。舊版的資料只會讀取，不會更動。它也會說明如何回到舊版。
-
-</details>
-
-<details open>
-<summary><strong>⚡ 日常使用</strong></summary>
-
-- **從任何應用程式下載**。複製連結，再按 Ctrl+Shift+D（Mac 上是 ⇧⌘D），Arroxy 不必開啟視窗就會開始下載。按鍵可以變更；如果桌面環境不允許這種快速鍵，把連結貼到 Arroxy 即可。
-
-  <p>
-  <img src="zh-Hant/hotkey-dark.webp" alt="下載快速鍵，在 Windows 和 Linux 上是 Ctrl+Shift+D，在 macOS 上是 Shift+Cmd+D；旁邊是用它在「下載」中開始的下載">
-  </p>
-
-- **複製的連結會等著您**。在其他應用程式複製的連結會自動填入新下載的輸入框，隨時可以查詢，也可以復原。
-- **到處都能貼上**：在視窗任何地方按 Ctrl+V（Mac 上是 ⌘V）。也可以把任何文字貼到**多個連結**，或把 `.txt`、`.csv`、`.html` 或書籤檔案拖曳進去：連結會依網站分類，不要的取消勾選就好。
-- **關閉視窗後仍會繼續執行**，在支援的桌面環境中會留在通知區域（Mac 上是選單列），也可以在您登入電腦時自動開啟。
-- **結束或更新都不會遺失下載**：下載會先暫停，下次啟動時再繼續。
-- **通知**會在下載需要您處理時提醒您。
+- **下載**旁有一行文字，說明每部影片會以什麼品質和格式儲存，例如「最高 1080p，MP4」。
+- **以您的語言顯示 YouTube 標題**：從播放清單、頻道或搜尋結果中選擇時，您會看到上傳者以您的 Arroxy 介面語言撰寫的標題，也可以在「設定」中改選其他語言。檔案仍保留原標題。
+- 您已經有的不會重複下載。
+- 長清單會分批列出，可以按**列出更多**和**全部列出**；要開始的下載數量非常多時，Arroxy 會先詢問您。
 
 </details>
 
 <details>
-<summary><strong>🧭 探索</strong></summary>
+<summary><strong><a id="g-explore"></a>🧭 探索</strong></summary>
 
 - 在 Arroxy 裡瀏覽 YouTube 或任何網站，用您的預設集下載目前的影片、清單或頻道；按**下載**旁的箭頭可以改用其他預設集。
+
+  <p>
+  <img src="zh-Hant/explore-dark.webp" alt="「探索」正開著頻道的影片頁面，網址旁邊就是「下載」按鈕，頁面旁邊的面板裡是「下載」清單">
+  </p>
+
 - 在頁面的連結上按一下滑鼠右鍵即可下載。
 - 您的下載會顯示在網頁旁的面板裡，可以放在右側或左側，也可以疊在網頁之上。
 - 網址列可以開啟網址，也可以用您選擇的搜尋引擎搜尋。
@@ -241,73 +346,40 @@
 
 </details>
 
-<details>
-<summary><strong>🎞 品質和格式</strong></summary>
+<details open>
+<summary><strong>🌐 網站</strong></summary>
 
-- 最高 8K，並採用最高影格速率；偏好 HDR 的話也可以優先選用。
-- **選擇品質**：依解析度和編解碼器列出影片提供的每種大小，分成 SDR 和 HDR，並標出預設集選中的項目；按一下**為什麼選這個？**，就能看到決定因素。
-- MP4、MKV 或 WebM，只要網站提供該編解碼器，就不需要轉換。
-- **最高影格速率由您決定**：網站只有更高的影格速率時，Arroxy 可以把它降到您設定的數值，新的下載和已完成的下載都可以。
-- 轉換品質和轉換速度都用白話說明，可使用處理器或顯示卡（NVIDIA、Intel、AMD、Apple）。
-- 如實標示格式的狀況：AI 提升解析度、增強位元速率、已損壞或有浮水印。只要有其他格式可用，就會略過 AI 提升解析度的格式。
-- 如果登入後能取得更好的品質或原始檔案，會通知您。
+- 支援 [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) 和 [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) 列出的數千個網站，並針對 YouTube、Bandcamp、Bluesky、DeviantArt、Facebook、Imgur、Instagram、MangaDex、Pixiv、Reddit、SoundCloud、TikTok、Tumblr、Vimeo 和 X 做了專門處理。
+- **圖片和貼文**，不再只有影片和音訊：除了 yt-dlp，現在還加入 gallery-dl，圖片網站、圖庫和社群貼文也能下載。一個下載器無法讀取連結時，就換下一個試試。
+- **各網站的登入分開設定**：每個網站的登入來自哪裡（瀏覽器設定檔、Cookie 檔案或「探索」），以及何時使用：僅在需要時、也用於取得更好的檔案，或用於每次下載。
 
-</details>
-
-<details>
-<summary><strong>🔊 音訊</strong></summary>
-
-- **僅音訊**可存成 MP3、M4A、Opus、FLAC 或 WAV，也可以保留網站提供的格式；品質可選最佳、最小檔案或無損。
-- 影片有杜比和環繞聲音軌時，也能下載。
-- **穩定音量**（網站提供的音量平衡版本）和**均衡響度**。
-- 音樂和 Podcast 使用方形封面。
-- **適合播放器的歌曲標籤**：同一張專輯的歌曲會歸在一起；如果網站有提供，日期會顯示為歌曲的發行日；來自演出者本人頻道的音樂影片，標題可以只保留歌名。
+  <p>
+  <img src="zh-Hant/sites-dark.webp" alt="「網站」中設定了三個網站：YouTube 的登入來自「探索」，也用於取得更好的檔案；Instagram 使用「圖片」預設集；TikTok 使用「分享用」預設集">
+  </p>
+- **Facebook 貼文中的圖片**：可以全部下載，也可以用某張相片的連結只下載那一張。目前還不支援下載整本相簿或整個個人檔案。
+- 內嵌在網頁裡的影片：貼上網頁連結，就能下載影片。
+- 自動移除連結中的追蹤參數。
+- 網站拒絕下載時，Arroxy 會用白話說明原因：國家/地區限制、防拷保護、年齡驗證、會員限定，或內容已移除。
 
 </details>
 
 <details>
-<summary><strong>📝 字幕和附加內容</strong></summary>
-
-- 字幕可存成 SRT、WebVTT、ASS 或 LRC，人工製作或自動產生的都可以；影片有的語言都能選，也可以直接勾選特定的字幕軌。
-- **字幕的儲存方式**：內嵌於影片、另存為單獨檔案（放在影片旁或字幕資料夾中），或兩者都要；選擇**僅在「轉錄稿」中**，就只保留字幕的文字，供**轉錄稿**分頁顯示。**僅字幕**則只下載字幕。
-- **播放時顯示字幕**：開啟後，大多數播放器會自動顯示影片中內嵌的第一種語言的字幕。
-- **SponsorBlock**：贊助片段、片頭和其他部分可以保留、標記為章節，或直接剪掉。
-- 只下載影片的一部分：在時間軸上選擇章節，或輸入時間；可以在最近的關鍵影格剪輯，也可以精確剪輯。
-- 標籤、章節和封面會寫入檔案；縮圖和說明也可以另存成檔案。
-- **歌詞**：開啟後，會為下載的歌曲取得歌詞。歌曲所在的網站有歌詞就用網站的，沒有就到 [lrclib.net](https://lrclib.net) 查詢；歌詞會寫入歌曲的標籤，並在歌曲旁存成 `.lrc` 檔案。用**從 lrclib.net 取得歌詞**可以為您已有的歌曲加上歌詞。
-- 清單的下載旁可附上播放清單檔案（`.m3u`）。
-
-</details>
-
-<details>
-<summary><strong>📁 檔案儲存位置</strong></summary>
-
-- 每種下載都有自己的資料夾，也可以全部放在同一個資料夾。
-- 檔案名稱由您決定，可用的欄位有標題、上傳者、日期、解析度、清單標題、清單中的位置、節目、季和集等，也可以依頻道、專輯或節目建立資料夾；或在**先選擇**中自己為單一檔案命名。
-- 名稱已被使用時會換一個新的，太長時會自動縮短。
-- 資料夾所在的磁碟機未連接或已滿時，下載會等待，不會失敗。
-
-</details>
-
-<details>
-<summary><strong>📋 播放清單、頻道和清單</strong></summary>
-
-- 播放清單、頻道（影片、Shorts、過去的直播、Podcast 節目、播放清單）、專輯、合輯、喜歡的影片、稍後觀看、搜尋結果、節目、動態消息、圖庫和貼文。
-- 從 YouTube Music 上的 Podcast 頁面，或頻道的「Podcast 節目」分頁下載時，每個節目都有自己的資料夾。
-- 清單裡還有清單時，例如頻道的播放清單或演出者的專輯，會逐一展開。
-- 選擇要下載幾個、哪些、依什麼順序；也可以自己勾選，並讓其中幾個改用其他預設集。
-- **下載**旁有一行文字，說明每部影片會以什麼品質和格式儲存，例如「最高 1080p，MP4」。
-- **以您的語言顯示 YouTube 標題**：從播放清單、頻道或搜尋結果中選擇時，您會看到上傳者以您的 Arroxy 介面語言撰寫的標題，也可以在「設定」中改選其他語言。檔案仍保留原標題。
-- 您已經有的不會重複下載。
-- 長清單會分批列出，可以按**列出更多**和**全部列出**；要開始的下載數量非常多時，Arroxy 會先詢問您。
-
-</details>
-
-<details>
-<summary><strong>🎛 預設集</strong></summary>
+<summary><strong><a id="g-profiles"></a>🎛 預設集</strong></summary>
 
 - 內建預設集涵蓋影片（最佳品質、4K 到 480p、檔案較小的 AV1）、適用於電視、分享用、僅音訊、僅字幕、轉錄稿、圖片、文件和全部。
+
+  <p>
+  <img src="zh-Hant/profiles-dark.webp" alt="新增列的預設集選單：預設集分欄顯示，有影片用的、適用於電視的，還有僅音訊、僅字幕或僅圖片的">
+  </p>
+
+- **每個連結都用合適的預設集**：音樂和 Podcast 存成音訊，圖片存成圖片；網站用您為它指定的預設集，其他連結都用您平常的預設集。**設定 › 連結的預設集**會列出哪些連結用哪個預設集，您可以變更；如果您用過 1.3 之前的 Arroxy，請在那裡開啟這項功能。
 - 可以建立自己的預設集，加以分組、設定圖示；內建的預設集可以建立複本、隱藏或重設。
+
+  <p>
+  <img src="zh-Hant/editor-dark.webp" alt="「預設集」中的「1080p 影片」：下載內容、最高品質、字幕和資料夾固定在頂端，其他所有選項都在下方的各個區段">
+  </p>
+
+- 按一下預設集下方的**僅限這次**，就能調整這次新增的下載選項，原有的預設集維持不變。
 - 預設集沒有設定的選項會採用**您的預設值**；任何選項都可以設為**每次詢問**。
 - 您常改的幾個選項會排在最前面，您也可以自己挑一些來釘選。其餘的用搜尋就能找到，打錯字也沒關係。
 - 每個選項都會顯示來源：自動、您的預設值、預設集，或此下載。
@@ -316,11 +388,27 @@
 
 </details>
 
+<details open>
+<summary><strong><a id="g-files"></a>📁 檔案儲存位置</strong></summary>
+
+- **替媒體伺服器整理好檔案**：選擇媒體櫃類型（音樂、Podcast 節目、節目、電影、課程、頻道等），每項下載都會放進各自的資料夾，並取好對應的名稱，例如 `Artist/Album/03 Title`，需要時還會附上 `.nfo` 資訊檔和封面。
+
+  <p>
+  <img src="zh-Hant/library-dark.webp" alt="媒體櫃類型設為「音樂」後，「僅音訊」預設集的檔案儲存位置：專輯資料夾放在演出者資料夾下，檔案名稱由曲目編號和曲名組成，範例為 An artist/An album/03 A track">
+  </p>
+- 每種下載都有自己的資料夾，也可以全部放在同一個資料夾。
+- 檔案名稱由您決定，可用的欄位有標題、上傳者、日期、解析度、清單標題、清單中的位置、節目、季和集等，也可以依頻道、專輯或節目建立資料夾；或在**先選擇**中自己為單一檔案命名。
+- 名稱已被使用時會換一個新的，太長時會自動縮短。
+- 資料夾所在的磁碟機未連接或已滿時，下載會等待，不會失敗。
+
+</details>
+
 <details>
 <summary><strong>⏯ 下載和控制</strong></summary>
 
 - 暫停、繼續、立即開始、回到排隊位置、重試和取消，也可以一次暫停所有下載。
 - **一次處理數千個連結或下載**：貼上、勾選、暫停、繼續和移除都很快；視窗會先顯示最前面的下載，其餘的繼續載入。
+- **一份清單看全部**：正在進行的下載、需要您處理的下載，以及依完成日期分組的下載，都在**下載**裡。
 - 可以搜尋下載項目，顯示全部，也可以只看需要您處理、進行中、已完成或已取消的下載；還能依網站、類型或結束時間篩選。
 - 以卡片顯示，視窗夠寬時也可以用表格：選擇要顯示的欄，移動欄位、調整欄寬，並依名稱、狀態、進度、大小、品質、頻道、網站、資料夾或日期排序。
 - 選取多項下載一起操作，例如為尚未開始的下載變更資料夾。
@@ -333,6 +421,8 @@
 - 只要網站提供，下載開始前就能在表格中看到確切的大小。
 - 顯示每個下載的剩餘時間，以及全部下載的總剩餘時間。
 - 每次等待都會說明原因：等候下載名額、連線問題、磁碟機已滿或未連接、網站要求放慢速度，或需要登入。
+- **下載會自己等待，再自動繼續**：等連線恢復，或等尚未公開的影片上線。
+- **連不上網站？** 如果網站沒有回應，而您的電腦上正在執行 Proxy 應用程式，Arroxy 會在該下載中建議使用這個 Proxy。按一下就會透過它嘗試連線到網站，只有網站回應了，Arroxy 才會切換。
 - 自動重試，每次等待的時間會逐漸拉長；如果某項下載持續一天都以同樣的方式失敗，就會停止；如果該網站的其他下載能成功，就會提早停止。要嘗試多久由您選擇。
 - 因相同原因卡住的下載會合併成一列，用一個按鈕就能全部處理；失敗的下載按一下就能重試。
 - 按一下失敗下載上的**回報問題**，就會開啟意見回饋表單，裡面已註明是哪個下載；不需要帳戶。
@@ -341,12 +431,23 @@
 </details>
 
 <details>
-<summary><strong>✅ 已完成的下載</strong></summary>
+<summary><strong><a id="g-finished"></a>✅ 已完成的下載</strong></summary>
 
 - 完成後仍會留在**下載**中，依結束日期分組。
 - 查看今天、最近 7 天或最近 30 天的下載，並依最新、最舊、最大或名稱排序。
 - 在資料夾中顯示、開啟、複製路徑或連結、在網站上開啟、重新下載，或把檔案移到資源回收筒或垃圾桶。
-- 從已完成檔案的 **…** 選單修剪、轉換或變更檔案。
+- **下載好的檔案還能再處理**。在**下載**中，已完成的影片或歌曲的 **…** 選單裡有**修剪**、**擷取音訊**和**轉換**（把影片轉換成 H.264、H.265 或 AV1），它們會在檔案旁建立複本。您也可以均衡響度、變更容器格式（例如從 MKV 改成 MP4），或剪掉 YouTube 影片中的贊助片段；這些操作會更動檔案本身，舊檔案則會移到資源回收筒或垃圾桶。
+
+  在終端機中，`arroxy result list` 會列出您的檔案，下面這行命令則會從其中一個檔案擷取一分鐘，另存成複本：`arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
+
+  <p>
+  <img src="zh-Hant/fileMenu-dark.webp" alt="已完成影片的選單：「修剪」、「擷取音訊」和「轉換」，「變更此檔案」底下還有「響度」、「變更容器格式」、「內嵌」和「SponsorBlock」">
+  </p>
+
+  <p>
+  <img src="zh-Hant/fileConvert-dark.webp" alt="對已完成的影片使用「轉換」：影片編解碼器選了 H.265，並註明副本會儲存在與原檔案相同的資料夾，原檔案維持不變">
+  </p>
+
 - 下載完成後，可以在 5 秒後自動從清單中移除，檔案則會保留。
 
 </details>
@@ -360,31 +461,31 @@
 
 </details>
 
-<details>
-<summary><strong>🌐 網站</strong></summary>
-
-- 支援 [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) 和 [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) 列出的數千個網站，並針對 YouTube、Bandcamp、Bluesky、DeviantArt、Facebook、Imgur、Instagram、MangaDex、Pixiv、Reddit、SoundCloud、TikTok、Tumblr、Vimeo 和 X 做了專門處理。
-- **Facebook 貼文中的圖片**：可以全部下載，也可以用某張相片的連結只下載那一張。目前還不支援下載整本相簿或整個個人檔案。
-- 內嵌在網頁裡的影片：貼上網頁連結，就能下載影片。
-- 自動移除連結中的追蹤參數。
-- 網站拒絕下載時，Arroxy 會用白話說明原因：國家/地區限制、防拷保護、年齡驗證、會員限定，或內容已移除。
-
-</details>
-
-<details>
-<summary><strong>⚙ 設定和更新</strong></summary>
+<details open>
+<summary><strong><a id="g-settings"></a>⚙ 設定和更新</strong></summary>
 
 - 連線方式可以與這台電腦相同、直接連線，或透過 Proxy（HTTP、HTTPS 或 SOCKS5）。
-- 16 種語言，預設依照系統語言，也可以自行選擇；主題有淺色、深色或與系統相同；文字和控制項的大小也能調整。
+- **外觀由您決定**。共有八個主題，白天和晚上各選一個，強調色、對比、字型和文字大小都能自己調整。Aurora 在深色模式是北極光，在淺色模式是陽光燦爛的大海；任何主題都能換上玻璃效果。
+- 16 種語言，預設依照系統語言，也可以自行選擇；顯示模式可選「淺色」、「深色」或「與系統相同」；文字和控制項的大小也能調整。
+
+  <p>
+  <img src="zh-Hant/themes.webp" alt="七個主題下的「下載」畫面：Aurora 的深色和淺色模式，以及另外六個主題，每個都是一半深色、一半淺色">
+  </p>
+
 - 可以搜尋設定，也可以把此裝置的設定還原成 Arroxy 原本的設定。
 - **重設 Arroxy** 會清除您勾選的內容：設定、自己的預設集、登入資訊或下載清單。已下載的檔案會保留。
 - **記錄頁面**：哪些地方失敗了、Arroxy 等待過什麼、準備了哪些工具，都看得到，還可以把其中一行原封不動貼到網路上。記錄會提到網站名稱，但不含標題或連結。
 - Arroxy 每小時檢查一次自己是否有新版本，在「設定」中開啟**更新與工具**時也會立即檢查。
 - 更新前和更新後都可以查看新功能，包括您錯過的版本；工具不必等 Arroxy 推出新版就能更新，並會以 Arroxy 的簽章驗證。
+- **使用您自己的工具**：用您自己的 yt-dlp、gallery-dl 或 FFmpeg，取代 Arroxy 準備的版本。
+
+  <p>
+  <img src="zh-Hant/tools-dark.webp" alt="「Arroxy 使用的工具」：yt-dlp、gallery-dl 和 FFmpeg，每個都有「使用您自己的檔案」按鈕，另有一個欄位可填入您自己的 Tumblr 金鑰">
+  </p>
 
 </details>
 
-#### 💻 不只是幫 yt-dlp 套個介面
+### 💻 不只是幫 yt-dlp 套個介面
 
 大多數下載應用程式只是一個視窗，替您輸入 yt-dlp 命令。Arroxy 不一樣。yt-dlp 命令執行一次就結束了，Arroxy 則把所有下載放在同一個佇列裡，重新啟動後也還在，應用程式、`arroxy` 命令和您的 AI 代理程式都共用這個佇列。它會拉開要求的間隔，降低被網站封鎖的機會；真的被封鎖時，也會自己等待再重試。yt-dlp 讀不了的連結，它會交給 gallery-dl；您下載過什麼，它也都知道。出錯時，它會告訴您原因和解決方法，而不是丟給您一大串看不懂的文字。同樣是那數千個網站，卻不必去學一整頁的命令參數。
 
@@ -418,6 +519,8 @@ Windows 和 Linux 版本適用於 64 位元的 Intel 和 AMD 處理器（x64）�
   沒有 `curl`？改用 `wget -qO-` 即可。
 
 安裝版、Mac 應用程式和 AppImage 會自動更新；免安裝版無法自動更新，因此會建議您切換到安裝版，或下載新檔案；`tar.gz` 會告訴您到哪裡下載新版本；Flatpak 則用 `flatpak update` 更新。
+
+**從 Arroxy 0.7 升級嗎？** Arroxy 會移轉您的設定、預設集、下載和「探索」中的登入，要移轉哪些由您選擇。未完成的下載會保持暫停，有些網站需要重新登入。舊版的資料只會讀取，不會更動。它也會說明如何回到舊版。
 
 <details>
 <summary><strong><a id="windows-first-launch"></a>🪟 Windows 首次啟動</strong></summary>
@@ -527,6 +630,25 @@ Windows 安裝程式、Linux 安裝指令碼和 Homebrew cask 會加入 `arroxy`
 ## <a id="agent"></a>🤖 交給您的 AI 代理程式
 
 在 Windows、macOS 和 Linux 上，您的代理程式都能使用 Arroxy。
+
+<p>
+<kbd><img src="marks/ClaudeCode.svg" alt="" width="16" height="16"> Claude Code</kbd> &nbsp;
+<kbd><img src="marks/Claude.svg" alt="" width="16" height="16"> Claude Desktop</kbd> &nbsp;
+<kbd><img src="marks/Codex.svg" alt="" width="16" height="16"> Codex</kbd> &nbsp;
+<kbd><img src="marks/GeminiCli.svg" alt="" width="16" height="16"> Gemini CLI</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/GitHubCopilot-light.svg"><img src="marks/GitHubCopilot-dark.svg" alt="" width="16" height="16"></picture> GitHub Copilot</kbd> &nbsp;
+<kbd><img src="marks/VSCode.svg" alt="" width="16" height="16"> VS Code</kbd> &nbsp;
+<kbd><img src="marks/VSCodium.svg" alt="" width="16" height="16"> VSCodium</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/LMStudio-light.svg"><img src="marks/LMStudio-dark.svg" alt="" width="16" height="16"></picture> LM Studio</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/Grok-light.svg"><img src="marks/Grok-dark.svg" alt="" width="16" height="16"></picture> Grok Build</kbd> &nbsp;
+<kbd><img src="marks/Devin.svg" alt="" width="16" height="16"> Devin Desktop</kbd> &nbsp;
+<kbd><img src="marks/Zed.svg" alt="" width="16" height="16"> Zed</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/Cline-light.svg"><img src="marks/Cline-dark.svg" alt="" width="16" height="16"></picture> Cline</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/OpenCode-light.svg"><img src="marks/OpenCode-dark.svg" alt="" width="16" height="16"></picture> OpenCode</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/Goose-light.svg"><img src="marks/Goose-dark.svg" alt="" width="16" height="16"></picture> Goose</kbd> &nbsp;
+<kbd><img src="marks/Kiro.svg" alt="" width="16" height="16"> Kiro</kbd> &nbsp;
+<kbd>+ 任何支援 MCP 的應用程式</kbd>
+</p>
 
 - **Claude Code**、**Codex** 或其他程式設計代理程式：把下面這行文字貼給它。它會自行新增 Arroxy，並告訴您是否需要重新啟動它；或者請您先安裝或更新 Arroxy。
 
@@ -657,7 +779,7 @@ Arroxy 沒有帳戶機制，您的下載、預設集和登入都保存在您自�
 
 ## <a id="terms"></a>📜 使用條款
 
-Arroxy 只下載您指定的內容。您須為自己下載的內容負責，並遵守各網站的條款和您所在地的法律。Arroxy 以 [yt-dlp](https://github.com/yt-dlp/yt-dlp)、[gallery-dl](https://github.com/mikf/gallery-dl) 和 [FFmpeg](https://ffmpeg.org) 為基礎打造。
+Arroxy 會下載您指定的內容。您須為自己下載的內容負責，並遵守各網站的條款和您所在地的法律。Arroxy 以 [yt-dlp](https://github.com/yt-dlp/yt-dlp)、[gallery-dl](https://github.com/mikf/gallery-dl) 和 [FFmpeg](https://ffmpeg.org) 為基礎打造。
 
 ## <a id="licence"></a>⚖ 授權條款
 

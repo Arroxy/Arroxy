@@ -1,8 +1,8 @@
-<!-- Translated from README.md at 2033a15074aa01540b230576a5359095765ca1aa. -->
+<!-- Translated from README.md at cec012a148fd4216d166ae68825bdba309a75ed4. -->
 
 <div align="center">
 
-<img src="../../build/banners/pl-251b912ac2.jpg" alt="Arroxy. Wklej link albo przeglądaj. Wklejony link do filmu z playlisty, z wyborem między filmem a całą playlistą, a obok „Odkrywaj” na stronie kanału" width="1200">
+<img src="../../build/banners/pl-251b912ac2.jpg" alt="Arroxy. Wklej link albo przeglądaj. Na pierwszym planie wklejony link, przycisk „Pobierz” i opcje jakości filmu do 8K. W tle strona kanału w widoku „Odkrywaj”" width="1200">
 
 # Arroxy
 
@@ -55,6 +55,7 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 ## Spis treści
 
 - [✨ Co potrafi Arroxy](#features)
+- [🧰 Wszystkie możliwości](#everything)
 - [📥 Instalacja](#install)
 - [🚀 Jak używać](#use)
 - [🤖 Poproś agenta AI](#agent)
@@ -67,97 +68,168 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 
 ## <a id="features"></a>✨ Co potrafi Arroxy
 
-- **Wklejasz link, dostajesz plik.** Arroxy samo dobiera rozsądne ustawienia, więc przy zwykłym pobieraniu nie musisz nic wybierać. A gdy chcesz wybrać samodzielnie, do każdej opcji dzieli Cię jedno kliknięcie.
+**Wklejasz link, dostajesz plik.** Arroxy samo dobiera rozsądne ustawienia, więc przy zwykłym pobieraniu nie musisz nic wybierać. A gdy chcesz wybrać samodzielnie, od każdej opcji dzieli Cię jedno kliknięcie.
 
-  <p>
-  <img src="pl/several-dark.webp" alt="Cztery linki wklejone naraz: cztery sprawdzone i zaznaczone filmy z jednego kanału, jeden profil dla wszystkich i przycisk „Pobierz 4”">
-  </p>
+<p>
+<img src="pl/paste-dark.webp" alt="Wklejony link z przyciskiem „Pobierz” i profilem. Obok opcje jakości filmu do 8K, a poniżej pobierania w toku i pobierania ukończone">
+</p>
 
-- **Zapisz dowolny plik.** Wklej bezpośredni link do obrazu dysku, aplikacji, archiwum lub dokumentu, a Arroxy zapisze plik bez zmian, pod oryginalną nazwą. Jeśli link przestanie działać w trakcie, Arroxy zachowa to, co już pobrało: podaj nowy link do tego samego pliku, a pobieranie będzie kontynuowane od tego miejsca albo zacznie się od nowa, jeśli witryna nie pozwala wznowić pobierania pliku.
-- **Przeglądaj w aplikacji.** „Odkrywaj” to wbudowana przeglądarka: wejdź na stronę i pobierz ją jednym kliknięciem. Twoje pobierania widać w panelu obok strony.
+<table>
+<tr>
+<td width="50%">
+<h3>Playlisty i kanały</h3>
+<p>Pobierz całą playlistę lub kanał albo tylko wybrane filmy. Poszczególnym filmom możesz przypisać inny profil.</p>
+<p><a href="#g-lists">Playlisty</a> →</p>
+</td>
+<td width="50%">
+<img src="pl/tableList-dark.webp" alt="Playlista z innym profilem dla niektórych filmów: pierwsza lekcja z profilem „Film 4K”, dwie z „Tylko audio”, reszta z „Film 1080p”">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Każda jakość, do 8K</h3>
+<p>Sprawdź wszystkie dostępne rozdzielczości filmu w SDR i HDR wraz z rozmiarem pliku dla każdej opcji. Możesz wybrać jakość samodzielnie albo zdać się na swój profil.</p>
+<p><a href="#g-quality">Jakość</a> · <a href="#g-sound">Dźwięk</a> →</p>
+</td>
+<td width="50%">
+<img src="pl/tableQuality-dark.webp" alt="Pobieranie z pytaniem o jakość: wszystkie rozmiary dostępne w witrynie według rozdzielczości i kodeka, w SDR i HDR, z zaznaczonym wyborem profilu">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Dowolny dźwięk, dowolne napisy</h3>
+<p>Wybierz język i rodzaj dźwięku: Dolby lub zwykły. Możesz też zapisać samo audio jako MP3. Napisy pobierzesz w każdym języku, w którym są dostępne dla tego filmu.</p>
+<p><a href="#g-sound">Dźwięk</a> · <a href="#g-extras">Napisy</a> →</p>
+</td>
+<td width="50%">
+<img src="pl/tableSound-dark.webp" alt="Pobieranie z pytaniem o dźwięk, w siedmiu językach, z angielskim jako oryginalnym, z szybkością transmisji i rozmiarem każdej ścieżki, oraz o napisy, w dwunastu językach, tworzone przez ludzi">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Przeglądaj w aplikacji</h3>
+<p>„Odkrywaj” to wbudowana przeglądarka. Otwórz stronę i jednym kliknięciem pobierz z niej materiały. Obok strony widać Twoje pobierania.</p>
+<p><a href="#g-explore">Odkrywaj</a> →</p>
+</td>
+<td width="50%">
+<img src="pl/tableExplore-dark.webp" alt="„Odkrywaj” na stronie z filmami kanału, z przyciskiem „Pobierz” obok adresu i sekcją „Pobieranie” w panelu obok strony">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Fragment filmu</h3>
+<p>Wybierz rozdziały na osi czasu lub wpisz czas początku i końca.</p>
+<p><a href="#g-extras">Fragmenty i napisy</a> →</p>
+</td>
+<td width="50%">
+<img src="pl/tablePart-dark.webp" alt="Kurs rysunku z pytaniem, którą część pobrać: rozdziały na osi czasu i na liście oraz pola na czas początku i końca">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Profile</h3>
+<p>Zapisz swoje ustawienia: film lub sam dźwięk, jakość, format i folder. Wybieraj profil przy każdym pobieraniu albo pozwól Arroxy dobrać go do linku.</p>
+<p><a href="#g-profiles">Profile</a> →</p>
+</td>
+<td width="50%">
+<img src="pl/tableProfiles-dark.webp" alt="Profil „Film 1080p” na ekranie „Profile”: co pobrać, najwyższa jakość, napisy i folder przypięte u góry, a wszystkie pozostałe opcje w sekcjach poniżej">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Pliki uporządkowane dla serwera multimediów</h3>
+<p>Wybierz typ biblioteki, na przykład Muzyka albo Programy i seriale, a każde pobieranie trafi do właściwego folderu pod właściwą nazwą.</p>
+<p><a href="#g-files">Gdzie trafiają pliki</a> →</p>
+</td>
+<td width="50%">
+<img src="pl/tableLibrary-dark.webp" alt="Gdzie trafiają pliki profilu „Tylko audio” z typem biblioteki „Muzyka”: do folderu albumu w folderze wykonawcy. Nazwa pliku zaczyna się od numeru utworu">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Zmieniaj to, co masz pobrane</h3>
+<p>Przytnij pobrany film, wyodrębnij z niego audio lub go przekonwertuj. Te polecenia znajdziesz w menu <strong>…</strong> filmu na ekranie <strong>Pobieranie</strong>.</p>
+<p><a href="#g-finished">Ukończone pobierania</a> →</p>
+</td>
+<td width="50%">
+<img src="pl/fileConvert-dark.webp" alt="„Konwertuj” dla pobranego filmu: wybrany kodek wideo H.265 i informacja, że kopia trafi obok pliku, a sam plik pozostanie bez zmian">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Pobieraj z dowolnej aplikacji</h3>
+<p>Skopiuj link i naciśnij Ctrl+Shift+D (⇧⌘D na Macu). Arroxy pobierze go bez otwierania okna.</p>
+<p><a href="#g-daily">Na co dzień</a> →</p>
+</td>
+<td width="50%">
+<img src="pl/tableHotkey-dark.webp" alt="Skrót klawiszowy pobierania, Ctrl+Shift+D w systemach Windows i Linux oraz Shift+Cmd+D w macOS, a poniżej rozpoczęte nim pobieranie na ekranie „Pobieranie”">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Poproś agenta AI</h3>
+<p>Powiedz Claude’owi, Codexowi lub innemu agentowi własnymi słowami, czego chcesz. Agent pobierze to za pomocą Arroxy i będzie śledził każde pobieranie aż do zapisania pliku.</p>
+<p><a href="#agent">Podłącz go w minutę</a> →</p>
+</td>
+<td width="50%">
+<img src="pl/agents-dark.webp" alt="Ekran „Agenci”: osobne przyciski dla Claude Desktop, Grok Build, VS Code, VSCodium, LM Studio i Kiro oraz „Kopiuj prompt” dla agentów programistycznych, takich jak Claude Code i Codex">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Dopasuj wygląd do siebie</h3>
+<p>Osiem motywów, w tym Aurora z zorzą polarną. Efekt szkła możesz włączyć w każdym motywie. Wybierz motyw na dzień i na noc, kolor akcentu i czcionkę.</p>
+<p><a href="#g-settings">Ustawienia</a> →</p>
+</td>
+<td width="50%">
+<img src="pl/themes.webp" alt="Ekran „Pobieranie” w siedmiu motywach: Aurora w trybie ciemnym i jasnym oraz sześć innych, każdy w połowie ciemny, a w połowie jasny">
+</td>
+</tr>
+</table>
 
-  <p>
-  <img src="pl/explore-dark.webp" alt="„Odkrywaj” na stronie z filmami kanału, z przyciskiem „Pobierz” obok adresu i sekcją „Pobieranie” w panelu obok strony">
-  </p>
+I jeszcze więcej:
 
 - **Zaloguj się raz**, aby pobierać to, do czego ma dostęp Twoje konto, na przykład prywatne filmy. Arroxy może użyć logowania z Twojej przeglądarki, z pliku cookie albo z „Odkrywaj”. Witryna może ograniczyć lub zablokować konto, które dużo pobiera, więc bezpieczniej zalogować się na konto zapasowe.
-- **Zapisz swoje ulubione ustawienia jako profil**: film lub sam dźwięk, jakość, format, folder. Wybieraj profil przy każdym pobieraniu albo ustaw własne opcje domyślne. **Ten jeden raz**, pod profilem, zmienia opcję tylko dla tego, co właśnie dodajesz, a profil zostaje bez zmian.
+- **Zapisz dowolny plik.** Wklej bezpośredni link do obrazu dysku, aplikacji, archiwum lub dokumentu, a Arroxy zapisze plik bez zmian, pod oryginalną nazwą. Jeśli link przestanie działać w trakcie, Arroxy zachowa to, co już pobrało: podaj nowy link do tego samego pliku, a pobieranie będzie kontynuowane od tego miejsca albo zacznie się od nowa, jeśli witryna nie pozwala wznowić pobierania pliku.
+- **Wszystko pod kontrolą.** Wstrzymuj, wznawiaj i ponawiaj pobieranie. Gdy trzeba o czymś zdecydować, Arroxy pyta i czeka na odpowiedź.
+- **Używaj z wiersza polecenia**, w skrypcie lub w terminalu agenta AI: pobierania i opcje są te same co w aplikacji.
+
+## <a id="everything"></a>🧰 Wszystkie możliwości
+
+<details open>
+<summary><strong><a id="g-daily"></a>⚡ Na co dzień</strong></summary>
+
+- **Pobieraj z dowolnej aplikacji.** Skopiuj link i naciśnij Ctrl+Shift+D (⇧⌘D na Macu): Arroxy pobierze go bez otwierania okna. Klawisze możesz zmienić, a jeśli Twoje środowisko pulpitu nie pozwala na taki skrót, po prostu wklej link do Arroxy.
 
   <p>
-  <img src="pl/profiles-dark.webp" alt="Wybór profilu przy dodawaniu linku: profile w kolumnach, do filmów, dla telewizorów oraz do samego dźwięku, samych napisów lub samych grafik">
+  <img src="pl/hotkey-dark.webp" alt="Skrót klawiszowy pobierania, Ctrl+Shift+D w systemach Windows i Linux oraz Shift+Cmd+D w macOS, a obok rozpoczęte nim pobieranie na ekranie „Pobieranie”">
   </p>
 
-  <p>
-  <img src="pl/editor-dark.webp" alt="Profil „Film 1080p” na ekranie „Profile”: co pobrać, najwyższa jakość, napisy i folder przypięte u góry, a wszystkie pozostałe opcje w sekcjach poniżej">
-  </p>
+- **Skopiowane linki czekają na Ciebie.** Link skopiowany w innej aplikacji trafia do pola nowych pobierań, gotowy do sprawdzenia, a „Cofnij” go stamtąd usuwa.
+- **Wklejaj w dowolnym miejscu okna** skrótem Ctrl+V (⌘V na Macu). Możesz też wkleić dowolny tekst albo upuścić plik `.txt`, `.csv`, `.html` lub plik zakładek w **Kilka linków**: linki zostaną pogrupowane według witryn, a Ty odznaczysz te, których nie chcesz.
+- **Działa dalej po zamknięciu okna**, w obszarze powiadomień (na Macu na pasku menu), jeśli Twoje środowisko pulpitu go ma, i może otwierać się przy logowaniu do systemu.
+- **Nic nie ginie przy zamknięciu ani aktualizacji**: pobierania zostają wstrzymane i ruszają dalej przy następnym uruchomieniu.
+- **Powiadomienia**, gdy pobieranie wymaga Twojej uwagi.
 
-- **Pobierz fragment filmu** albo wybierz, które filmy z playlisty lub kanału chcesz mieć.
+</details>
 
-  <p>
-  <img src="pl/part-dark.webp" alt="Kurs rysunku z pytaniem, którą część pobrać: rozdziały na osi czasu i na liście oraz pola na czas początku i końca">
-  </p>
+<details open>
+<summary><strong><a id="g-quality"></a>🎞 Jakość i formaty</strong></summary>
 
-  <p>
-  <img src="pl/list-dark.webp" alt="Playlista z pytaniem, które filmy pobrać: pięć zaznaczonych lekcji, jeden profil dla wszystkich i przycisk „Pobierz 5 filmów”">
-  </p>
-
-  <p>
-  <img src="pl/perItem-dark.webp" alt="Ta sama playlista z innym profilem dla niektórych filmów: pierwsza lekcja z profilem „Film 4K”, dwie z „Tylko audio”, reszta z „Film 1080p”">
-  </p>
-
-- **Wszystko pod kontrolą.** Wstrzymuj, wznawiaj i ponawiaj pobieranie. Gdy trzeba o czymś zdecydować, na przykład o jakości, Arroxy pyta i czeka na odpowiedź.
+- Do 8K, z najwyższą liczbą klatek na sekundę i w HDR, jeśli go wolisz.
+- **Wybierz jakość**: wszystkie rozmiary filmu według rozdzielczości i kodeka, w SDR i HDR, z zaznaczonym wyborem Twojego profilu, a **Dlaczego ten wybór?** pokazuje, co o nim zdecydowało.
 
   <p>
   <img src="pl/quality-dark.webp" alt="Pobieranie z pytaniem o jakość: wszystkie rozmiary dostępne w witrynie według rozdzielczości i kodeka, w SDR i HDR, z zaznaczonym wyborem profilu">
   </p>
 
-  <p>
-  <img src="pl/sound-dark.webp" alt="Pobieranie z pytaniem o dźwięk, w siedmiu językach, z angielskim jako oryginalnym, z szybkością transmisji i rozmiarem każdej ścieżki, oraz o napisy, w dwunastu językach, tworzone przez ludzi">
-  </p>
-
-  <p>
-  <img src="pl/dolby-dark.webp" alt="Koncert z pytaniem, który dźwięk pobrać: ścieżki Opus, AAC, Dolby Digital Plus i Dolby Digital">
-  </p>
-
-- **Zmieniaj to, co już masz pobrane.** Na ekranie **Pobieranie** menu **…** ukończonego filmu lub utworu zawiera polecenia **Przytnij**, **Wyodrębnij audio** i **Konwertuj** (film do H.264, H.265 lub AV1), które tworzą kopię obok pliku. Możesz tam też wyrównać głośność, zmienić kontener, na przykład z MKV na MP4, albo wyciąć segmenty sponsorowane z filmu z YouTube; wtedy zmienia się sam plik, a stary trafia do Kosza.
-
-  W terminalu `arroxy result list` wyświetla Twoje pliki, a to polecenie tworzy kopię jednego z nich skróconą do minuty: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
-
-  <p>
-  <img src="pl/fileMenu-dark.webp" alt="Menu pobranego filmu: „Przytnij”, „Wyodrębnij audio” i „Konwertuj”, a pod nagłówkiem „Zmień ten plik”: „Głośność”, „Zmień kontener”, „Osadź” i „SponsorBlock”">
-  </p>
-
-  <p>
-  <img src="pl/fileConvert-dark.webp" alt="„Konwertuj” dla pobranego filmu: wybrany kodek wideo H.265 i informacja, że kopia trafi obok pliku, a sam plik pozostanie bez zmian">
-  </p>
-
-- **Dopasuj wygląd do siebie.** Osiem motywów: wybierz jeden na dzień i jeden na noc, z własnym kolorem akcentu, kontrastem, czcionką i rozmiarem tekstu. Aurora to zorza polarna w trybie ciemnym i słoneczne morze w jasnym, a każdy motyw może mieć efekt szkła.
-
-  <p>
-  <img src="pl/themes.webp" alt="Ekran „Pobieranie” w siedmiu motywach: Aurora w trybie ciemnym i jasnym oraz sześć innych, każdy w połowie ciemny, a w połowie jasny">
-  </p>
-
-- **Używaj z wiersza polecenia**, w skrypcie lub w terminalu agenta AI: pobierania i opcje są te same co w aplikacji.
-- **Oddaj Arroxy w ręce agenta AI.** Powiedz Claude’owi, Codexowi lub innemu agentowi własnymi słowami, czego chcesz. Za pomocą Arroxy może pobierać materiały z linków i playlist, śledzić pobieranie do chwili, gdy pliki są gotowe, oraz wstrzymywać i ponawiać pobieranie. Zobacz [Poproś agenta AI](#agent).
-
-### Wszystkie możliwości
-
-<details open>
-<summary><strong>🆕 Nowości od wersji Arroxy 0.7</strong></summary>
-
-- **Grafiki i posty**, nie tylko filmy i dźwięk: do yt-dlp dołącza gallery-dl, więc możesz pobierać też z witryn z grafikami, z galerii i z serwisów społecznościowych. Gdy jeden silnik pobierania nie radzi sobie z linkiem, próbuje następny.
-- **Pliki ułożone pod Twój serwer multimediów**: wybierz typ biblioteki (Muzyka, Podcasty, Programy i seriale, Filmy, Kursy, Kanały i inne), a każde pobieranie trafi do własnego folderu, z pasującymi nazwami, na przykład `Artist/Album/03 Title`, a na życzenie także z plikami informacyjnymi `.nfo` i okładkami.
-
-  <p>
-  <img src="pl/library-dark.webp" alt="Gdzie trafiają pliki profilu „Tylko audio”, gdy typ biblioteki to „Muzyka”: folder albumu z wykonawcy i albumu, nazwa pliku z numeru utworu i tytułu oraz przykład, An artist/An album/03 A track">
-  </p>
-
+- MP4, MKV lub WebM, bez konwersji, gdy witryna udostępnia dany kodek.
 - **Kodek, jaki chcesz, nawet gdy witryna go nie ma**: wybierz AV1, VP9, H.264 lub H.265 i włącz opcję **Konwertuj, gdy witryna tego nie ma**, a Arroxy po pobraniu utworzy H.264, H.265 lub AV1, w miarę możliwości na karcie graficznej. Profile dla telewizorów i do udostępniania już tak działają.
 
   **Dla jednego filmu, przyciskiem „Najpierw wybierz”:** wybierz kodek i zaznacz „Konwertuj”, a przy każdym rozmiarze, którego witryna nie ma w tym kodeku, zobaczysz, z jakiego kodeka Arroxy go przekonwertuje.
 
   <p>
-  <img src="pl/convert-dark.webp" alt="Opcje jednego filmu: wybrany kodek H.265 i zaznaczone pole „Konwertuj do H.265, gdy witryna go nie ma”; każdy rozmiar to plik H.265 z dopiskiem „z AV1, po konwersji” lub „z VP9, po konwersji”">
+  <img src="pl/convert-dark.webp" alt="Opcje jednego filmu: wybrany kodek H.265 i zaznaczone pole „Konwertuj do H.265, gdy witryna tego nie ma”; każdy rozmiar to plik H.265 z dopiskiem „z AV1, po konwersji” lub „z VP9, po konwersji”">
   </p>
 
   <details>
@@ -176,60 +248,93 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
   </p>
 
   </details>
+- **Liczba klatek na sekundę nie wyższa, niż chcesz**: gdy witryna ma tylko wyższą, Arroxy może ją obniżyć do wybranej przez Ciebie, w nowym pobieraniu lub w już ukończonym.
+- Jakość i szybkość konwersji opisane zwykłymi słowami, na procesorze lub karcie graficznej (NVIDIA, Intel, AMD, Apple).
+- Przy formatach widać, czym naprawdę są: przeskalowane przez AI, z podwyższoną szybkością transmisji, uszkodzone lub ze znakiem wodnym. Przeskalowane przez AI są pomijane, jeśli nadaje się inny format.
+- Informacja, gdy zalogowanie się dałoby lepszą jakość lub oryginalny plik.
+
+</details>
+
+<details>
+<summary><strong><a id="g-sound"></a>🔊 Dźwięk</strong></summary>
+
+- **Tylko audio** jako MP3, M4A, Opus, FLAC lub WAV albo tak, jak udostępnia je witryna; jakość „Najlepsza”, „Najmniejszy plik” lub „Bezstratna”.
+- Ścieżki Dolby i dźwięk przestrzenny, jeśli film je ma.
+
+  <p>
+  <img src="pl/sound-dark.webp" alt="Pobieranie z pytaniem o dźwięk, w siedmiu językach, z angielskim jako oryginalnym, z szybkością transmisji i rozmiarem każdej ścieżki, oraz o napisy, w dwunastu językach, tworzone przez ludzi">
+  </p>
+
+  <p>
+  <img src="pl/dolby-dark.webp" alt="Koncert z pytaniem, który dźwięk pobrać: ścieżki Opus, AAC, Dolby Digital Plus i Dolby Digital">
+  </p>
 
 - **Kilka języków dźwięku w jednym pliku**, każdy jako osobna ścieżka; domyślnie Twój język, a jeśli go nie ma, oryginał. Ścieżki z dubbingiem AI i audiodeskrypcją są pomijane, chyba że o nie poprosisz.
+- **Stabilna głośność** (wyrównana wersja z witryny) i **Wyrównana głośność**.
+- Kwadratowe okładki muzyki i podcastów.
+- **Tagi utworów dla Twojego odtwarzacza**: utwory z tego samego albumu pozostają razem, data to dzień, w którym utwór się ukazał, jeśli witryna go podaje, a teledysk z własnego kanału wykonawcy może mieć sam tytuł utworu.
+
+</details>
+
+<details>
+<summary><strong><a id="g-extras"></a>📝 Napisy i dodatki</strong></summary>
+
+- Napisy w formacie SRT, WebVTT, ASS lub LRC, tworzone przez ludzi lub automatyczne, w każdym języku dostępnym dla filmu, albo dokładnie te ścieżki, które zaznaczysz.
+- **Gdzie trafiają napisy**: w pliku filmu, w osobnych plikach (obok niego lub w folderze na napisy) albo tu i tu; opcja **Tylko w sekcji „Transkrypcje”** zapisuje sam tekst napisów na karcie **Transkrypcja**. **Tylko napisy** pobiera same napisy.
+- **Odtwarzaj z włączonymi napisami**: większość odtwarzaczy sama pokazuje wtedy napisy w pierwszym języku zapisanym w filmie.
+- **SponsorBlock**: zostaw segmenty sponsorowane, czołówki i inne części, oznacz je jako rozdziały albo wytnij.
+- Fragment filmu: wybierz rozdziały na osi czasu lub wpisz czasy; cięcie na najbliższej klatce kluczowej albo dokładnie we wskazanym miejscu.
+
+  <p>
+  <img src="pl/part-dark.webp" alt="Kurs rysunku z pytaniem, którą część pobrać: rozdziały na osi czasu i na liście oraz pola na czas początku i końca">
+  </p>
+
+- Tagi, rozdziały i okładka zapisane w pliku; miniatura i opis jako osobne pliki, jeśli chcesz.
+- **Tekst piosenki**, jeśli włączysz tę opcję: z witryny, z której pochodzi piosenka, a jeśli go tam nie ma, wyszukany w [lrclib.net](https://lrclib.net); w tagach piosenki i jako plik `.lrc` obok niej. **Pobierz tekst piosenki z lrclib.net** dodaje go do piosenki, którą już masz.
+- Plik playlisty (`.m3u`) obok plików pobranych z listy.
+- **Przeczytaj, co mówią w filmie**: ukończone pobieranie filmu lub dźwięku ma kartę **Transkrypcja**. Naciśnij **Pobierz transkrypcję**, a Arroxy zachowa tekst napisów z witryny ze znacznikami czasu, bez ponownego pobierania filmu. Możesz szukać w nim słów, skopiować go albo zapisać jako tekst lub napisy; może go też czytać Twój agent AI.
+- **Podział na rozdziały**: każdy trafia do osobnego, ponumerowanego pliku, a jeśli chcesz, zostaje też cały plik.
+
+</details>
+
+<details open>
+<summary><strong><a id="g-lists"></a>📋 Playlisty, kanały i listy</strong></summary>
+
+- Playlisty, kanały (Filmy, Shorts, Zakończone transmisje na żywo, Podcasty, Playlisty), albumy, składanki, polubione filmy, „Do obejrzenia”, wyniki wyszukiwania, programy, kanały aktualności, galerie i posty.
+- Ze strony podcastu w YouTube Music lub z karty „Podcasty” na kanale każdy podcast pobiera się do własnego folderu.
+- Arroxy zagląda też do list w listach, takich jak playlisty kanału czy albumy wykonawcy.
 - **Film, który jest na liście**: Arroxy pyta, czy chcesz tylko ten film, czy całą listę.
+- Wybierz, ile pozycji pobrać, które i w jakiej kolejności, albo zaznacz je samodzielnie i ustaw niektórym inny profil.
+
+  <p>
+  <img src="pl/list-dark.webp" alt="Playlista z pytaniem, które filmy pobrać: pięć zaznaczonych lekcji, jeden profil dla wszystkich i przycisk „Pobierz 5 filmów”">
+  </p>
+
+  <p>
+  <img src="pl/perItem-dark.webp" alt="Ta sama playlista z innym profilem dla niektórych filmów: pierwsza lekcja z profilem „Film 4K”, dwie z „Tylko audio”, reszta z „Film 1080p”">
+  </p>
+
 - **Filtry list**: zostaw tylko to, co mieści się w zakresie dat lub długości albo jest w danym języku, pomiń transmisje na żywo lub weź tylko je, albo pobierz tylko pierwsze pozycje, których jeszcze nie masz.
 
   <p>
   <img src="pl/filters-dark.webp" alt="Pytanie o playlistę z rozwiniętymi opcjami listy: długość, data, wyświetlenia, karty kanału i części do zachowania">
   </p>
-
-- **Właściwy profil dla każdego linku**: muzyka i podcasty pobierają się jako dźwięk, obrazy jako grafiki, witryna dostaje profil, który jej przypiszesz, a każdy inny link dostaje Twój zwykły profil. W sekcji **Ustawienia › Profile dla linków** widać, który link jaki profil dostaje, i możesz to zmienić; jeśli używasz Arroxy od wersji starszej niż 1.3, włącz tam automatyczny wybór profilu.
-- **Przeczytaj, co mówią w filmie**: ukończone pobieranie filmu lub dźwięku ma kartę **Transkrypcja**. Naciśnij **Pobierz transkrypcję**, a Arroxy zachowa tekst napisów z witryny ze znacznikami czasu, bez ponownego pobierania filmu. Możesz szukać w nim słów, skopiować go albo zapisać jako tekst lub napisy; może go też czytać Twój agent AI.
-- **Nie możesz połączyć się z witryną?** Gdy nie odpowiada, a na Twoim komputerze działa aplikacja z serwerem proxy, Arroxy proponuje ten serwer przy pobieraniu. Wystarczy kliknąć: Arroxy spróbuje połączyć się z witryną przez ten serwer i przełączy się na niego tylko wtedy, gdy witryna odpowie.
-- **Logowanie ustawiane osobno dla każdej witryny**: skąd pochodzi (z profilu przeglądarki, pliku cookie lub „Odkrywaj”) i kiedy jest używane: tylko gdy jest wymagane, także dla lepszego pliku albo przy każdym pobieraniu.
-
-  <p>
-  <img src="pl/sites-dark.webp" alt="„Witryny” z trzema ustawionymi witrynami: YouTube z logowaniem z „Odkrywaj”, używanym także dla lepszego pliku, Instagram z profilem „Grafiki” i TikTok z profilem „Do udostępniania”">
-  </p>
-
-- **Pobierania, które czekają i same ruszają dalej**: gdy wróci połączenie albo gdy ukaże się film, który nie miał jeszcze premiery.
-- **Podział na rozdziały**: każdy trafia do osobnego, ponumerowanego pliku, a jeśli chcesz, zostaje też cały plik.
-- **Wszystko na jednej liście**: na ekranie **Pobieranie** widać, co jest w toku, co czeka na Ciebie i co jest ukończone, z podziałem na dni. Filtruj listę według witryny, rodzaju lub czasu, a w szerokim oknie wyświetl ją jako tabelę.
-- **Własne narzędzia**: używaj swojego yt-dlp, gallery-dl lub FFmpeg zamiast tych, które instaluje Arroxy.
-
-  <p>
-  <img src="pl/tools-dark.webp" alt="„Narzędzia używane przez Arroxy”: yt-dlp, gallery-dl i FFmpeg, każde z przyciskiem „Użyj własnego pliku”, oraz pole na własny klucz Tumblr">
-  </p>
-
-- **Polecenie `arroxy` w terminalu**: zobacz [Jak używać](#use).
-- **Twój agent AI, przez MCP**: podłącz agenta, na przykład Claude, Codex, VS Code lub LM Studio, jedną linijką albo na ekranie **Agenci**. Potem poproś go, żeby pobierał za Ciebie, śledził postęp i rozwiązywał problemy z pobieraniem. Zobacz [Poproś agenta AI](#agent).
-- **Masz Arroxy 0.7?** Arroxy przeniesie Twoje ustawienia, profile, pobierania i logowania z „Odkrywaj”, a Ty wybierzesz, co ma przenieść. Nieukończone pobierania czekają wstrzymane, a w niektórych witrynach trzeba zalogować się ponownie. Arroxy tylko odczytuje stare dane i podpowiada też, jak wrócić do poprzedniej wersji.
-
-</details>
-
-<details open>
-<summary><strong>⚡ Na co dzień</strong></summary>
-
-- **Pobieraj z dowolnej aplikacji.** Skopiuj link i naciśnij Ctrl+Shift+D (⇧⌘D na Macu): Arroxy pobierze go bez otwierania okna. Klawisze możesz zmienić, a jeśli Twoje środowisko pulpitu nie pozwala na taki skrót, po prostu wklej link do Arroxy.
-
-  <p>
-  <img src="pl/hotkey-dark.webp" alt="Skrót klawiszowy pobierania, Ctrl+Shift+D w systemach Windows i Linux oraz Shift+Cmd+D w macOS, a obok rozpoczęte nim pobieranie na ekranie „Pobieranie”">
-  </p>
-
-- **Skopiowane linki czekają na Ciebie.** Link skopiowany w innej aplikacji trafia do pola nowych pobierań, gotowy do sprawdzenia, a „Cofnij” go stamtąd usuwa.
-- **Wklejaj w dowolnym miejscu okna** skrótem Ctrl+V (⌘V na Macu). Możesz też wkleić dowolny tekst albo upuścić plik `.txt`, `.csv`, `.html` lub plik zakładek w **Kilka linków**: linki zostaną pogrupowane według witryn, a Ty odznaczysz te, których nie chcesz.
-- **Działa dalej po zamknięciu okna**, w obszarze powiadomień (na Macu na pasku menu), jeśli Twoje środowisko pulpitu go ma, i może otwierać się przy logowaniu do systemu.
-- **Nic nie ginie przy zamknięciu ani aktualizacji**: pobierania zostają wstrzymane i ruszają dalej przy następnym uruchomieniu.
-- **Powiadomienia**, gdy pobieranie wymaga Twojej uwagi.
+- Obok przycisku **Pobierz** widać, w jakiej jakości i w jakim formacie będzie każdy film, na przykład „do 1080p, MP4”.
+- **Tytuły z YouTube w Twoim języku**: gdy wybierasz filmy z playlisty, kanału lub wyników wyszukiwania, widzisz tytuły, które autorzy napisali w języku interfejsu Arroxy albo w innym języku, który wybierzesz w ustawieniach. Pliki zachowują oryginalny tytuł.
+- To, co już masz, nie pobiera się ponownie.
+- Długie listy wczytują się partiami, z przyciskami **Wczytaj więcej** i **Wczytaj wszystkie**; przed rozpoczęciem bardzo dużej liczby pobierań Arroxy pyta o zgodę.
 
 </details>
 
 <details>
-<summary><strong>🧭 Odkrywaj</strong></summary>
+<summary><strong><a id="g-explore"></a>🧭 Odkrywaj</strong></summary>
 
 - Przeglądaj YouTube lub dowolną witrynę w Arroxy i pobieraj otwarty film, listę lub kanał ze swoim profilem; strzałka obok przycisku **Pobierz** pozwala wybrać inny.
+
+  <p>
+  <img src="pl/explore-dark.webp" alt="„Odkrywaj” na stronie z filmami kanału, z przyciskiem „Pobierz” obok adresu i sekcją „Pobieranie” w panelu obok strony">
+  </p>
+
 - Kliknij link na stronie prawym przyciskiem myszy, aby go pobrać.
 - Twoje pobierania widać w panelu obok strony, po prawej lub po lewej, albo nałożonym na stronę.
 - Pasek adresu otwiera adresy internetowe i wyszukuje w wybranej przez Ciebie wyszukiwarce.
@@ -241,73 +346,40 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 
 </details>
 
-<details>
-<summary><strong>🎞 Jakość i formaty</strong></summary>
+<details open>
+<summary><strong>🌐 Witryny</strong></summary>
 
-- Do 8K, z najwyższą liczbą klatek na sekundę i w HDR, jeśli go wolisz.
-- **Wybierz jakość**: wszystkie rozmiary filmu według rozdzielczości i kodeka, w SDR i HDR, z zaznaczonym wyborem Twojego profilu, a **Dlaczego ten wybór?** pokazuje, co o nim zdecydowało.
-- MP4, MKV lub WebM, bez konwersji, gdy witryna udostępnia dany kodek.
-- **Liczba klatek na sekundę nie wyższa, niż chcesz**: gdy witryna ma tylko wyższą, Arroxy może ją obniżyć do wybranej przez Ciebie, w nowym pobieraniu lub w już ukończonym.
-- Jakość i szybkość konwersji opisane zwykłymi słowami, na procesorze lub karcie graficznej (NVIDIA, Intel, AMD, Apple).
-- Przy formatach widać, czym naprawdę są: przeskalowane przez AI, z podwyższoną szybkością transmisji, uszkodzone lub ze znakiem wodnym. Przeskalowane przez AI są pomijane, jeśli nadaje się inny format.
-- Informacja, gdy zalogowanie się dałoby lepszą jakość lub oryginalny plik.
+- Tysiące witryn z list [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) i [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md), a do tego osobna obsługa YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo i X.
+- **Grafiki i posty**, nie tylko filmy i dźwięk: do yt-dlp dołącza gallery-dl, więc możesz pobierać też z witryn z grafikami, z galerii i z serwisów społecznościowych. Gdy jeden silnik pobierania nie radzi sobie z linkiem, próbuje następny.
+- **Logowanie ustawiane osobno dla każdej witryny**: skąd pochodzi (z profilu przeglądarki, pliku cookie lub „Odkrywaj”) i kiedy jest używane: tylko gdy jest wymagane, także dla lepszego pliku albo przy każdym pobieraniu.
 
-</details>
-
-<details>
-<summary><strong>🔊 Dźwięk</strong></summary>
-
-- **Tylko audio** jako MP3, M4A, Opus, FLAC lub WAV albo tak, jak udostępnia je witryna; jakość „Najlepsza”, „Najmniejszy plik” lub „Bezstratna”.
-- Ścieżki Dolby i dźwięk przestrzenny, jeśli film je ma.
-- **Stabilna głośność** (wyrównana wersja z witryny) i **Wyrównana głośność**.
-- Kwadratowe okładki muzyki i podcastów.
-- **Tagi utworów dla Twojego odtwarzacza**: utwory z tego samego albumu pozostają razem, data to dzień, w którym utwór się ukazał, jeśli witryna go podaje, a teledysk z własnego kanału wykonawcy może mieć sam tytuł utworu.
+  <p>
+  <img src="pl/sites-dark.webp" alt="„Witryny” z trzema ustawionymi witrynami: YouTube z logowaniem z „Odkrywaj”, używanym także dla lepszego pliku, Instagram z profilem „Grafiki” i TikTok z profilem „Do udostępniania”">
+  </p>
+- **Obrazy z posta na Facebooku**, wszystkie albo jedno zdjęcie z linku do niego. Całe albumy i profile jeszcze nie działają.
+- Film osadzony na stronie internetowej: wklej adres strony, a dostaniesz film.
+- Z linków usuwane są elementy śledzące.
+- Gdy witryna odmawia, Arroxy zwykłymi słowami mówi dlaczego: blokada w danym kraju, ochrona przed kopiowaniem, weryfikacja wieku, dostęp tylko dla członków, materiał usunięty.
 
 </details>
 
 <details>
-<summary><strong>📝 Napisy i dodatki</strong></summary>
-
-- Napisy w formacie SRT, WebVTT, ASS lub LRC, tworzone przez ludzi lub automatyczne, w każdym języku dostępnym dla filmu, albo dokładnie te ścieżki, które zaznaczysz.
-- **Gdzie trafiają napisy**: w pliku filmu, w osobnych plikach (obok niego lub w folderze na napisy) albo tu i tu; opcja **Tylko w sekcji „Transkrypcje”** zapisuje sam tekst napisów na karcie **Transkrypcja**. **Tylko napisy** pobiera same napisy.
-- **Odtwarzaj z włączonymi napisami**: większość odtwarzaczy sama pokazuje wtedy napisy w pierwszym języku zapisanym w filmie.
-- **SponsorBlock**: zostaw segmenty sponsorowane, czołówki i inne części, oznacz je jako rozdziały albo wytnij.
-- Fragment filmu: wybierz rozdziały na osi czasu lub wpisz czasy; cięcie na najbliższej klatce kluczowej albo dokładnie we wskazanym miejscu.
-- Tagi, rozdziały i okładka zapisane w pliku; miniatura i opis jako osobne pliki, jeśli chcesz.
-- **Tekst piosenki**, jeśli włączysz tę opcję: z witryny, z której pochodzi piosenka, a jeśli go tam nie ma, wyszukany w [lrclib.net](https://lrclib.net); w tagach piosenki i jako plik `.lrc` obok niej. **Pobierz tekst piosenki z lrclib.net** dodaje go do piosenki, którą już masz.
-- Plik playlisty (`.m3u`) obok plików pobranych z listy.
-
-</details>
-
-<details>
-<summary><strong>📁 Gdzie trafiają pliki</strong></summary>
-
-- Każdy rodzaj pobierania ma własny folder albo wszystko trafia do jednego.
-- Nazwy plików po Twojemu, z polami takimi jak tytuł, kto przesłał, data, rozdzielczość, tytuł listy, pozycja na liście, program, sezon i odcinek, oraz osobne foldery dla kanałów, albumów lub programów; możesz też samodzielnie nazwać pojedynczy plik po kliknięciu **Najpierw wybierz**.
-- Jeśli nazwa jest już zajęta, plik dostaje nową, a zbyt długa zostaje skrócona.
-- Gdy dysk z folderem jest odłączony lub pełny, pobierania czekają, zamiast kończyć się niepowodzeniem.
-
-</details>
-
-<details>
-<summary><strong>📋 Playlisty, kanały i listy</strong></summary>
-
-- Playlisty, kanały (Filmy, Shorts, Zakończone transmisje na żywo, Podcasty, Playlisty), albumy, składanki, polubione filmy, „Do obejrzenia”, wyniki wyszukiwania, programy, kanały aktualności, galerie i posty.
-- Ze strony podcastu w YouTube Music lub z karty „Podcasty” na kanale każdy podcast pobiera się do własnego folderu.
-- Arroxy zagląda też do list w listach, takich jak playlisty kanału czy albumy wykonawcy.
-- Wybierz, ile pozycji pobrać, które i w jakiej kolejności, albo zaznacz je samodzielnie i ustaw niektórym inny profil.
-- Obok przycisku **Pobierz** widać, w jakiej jakości i w jakim formacie będzie każdy film, na przykład „do 1080p, MP4”.
-- **Tytuły z YouTube w Twoim języku**: gdy wybierasz filmy z playlisty, kanału lub wyników wyszukiwania, widzisz tytuły, które autorzy napisali w języku interfejsu Arroxy albo w innym języku, który wybierzesz w ustawieniach. Pliki zachowują oryginalny tytuł.
-- To, co już masz, nie pobiera się ponownie.
-- Długie listy wczytują się partiami, z przyciskami **Wczytaj więcej** i **Wczytaj wszystkie**; przed rozpoczęciem bardzo dużej liczby pobierań Arroxy pyta o zgodę.
-
-</details>
-
-<details>
-<summary><strong>🎛 Profile</strong></summary>
+<summary><strong><a id="g-profiles"></a>🎛 Profile</strong></summary>
 
 - Wbudowane profile filmów (najlepsza jakość, od 4K do 480p, AV1 dla mniejszych plików), dla telewizorów, do udostępniania, „Tylko audio”, „Tylko napisy”, „Transkrypcja”, „Grafiki”, „Dokumenty” i „Wszystko”.
+
+  <p>
+  <img src="pl/profiles-dark.webp" alt="Wybór profilu przy dodawaniu linku: profile w kolumnach, do filmów, dla telewizorów oraz do samego dźwięku, samych napisów lub samych grafik">
+  </p>
+
+- **Właściwy profil dla każdego linku**: muzyka i podcasty pobierają się jako dźwięk, obrazy jako grafiki, witryna dostaje profil, który jej przypiszesz, a każdy inny link dostaje Twój zwykły profil. W sekcji **Ustawienia › Profile dla linków** widać, który link jaki profil dostaje, i możesz to zmienić; jeśli używasz Arroxy od wersji starszej niż 1.3, włącz tam automatyczny wybór profilu.
 - Twórz własne, grupuj je, nadawaj im ikony, a wbudowane kopiuj, ukrywaj lub resetuj.
+
+  <p>
+  <img src="pl/editor-dark.webp" alt="Profil „Film 1080p” na ekranie „Profile”: co pobrać, najwyższa jakość, napisy i folder przypięte u góry, a wszystkie pozostałe opcje w sekcjach poniżej">
+  </p>
+
+- W sekcji **Ten jeden raz** pod profilem możesz zmienić opcję tylko dla tego, co właśnie dodajesz. Sam profil pozostanie bez zmian.
 - **Twoje ustawienia domyślne** uzupełniają to, czego profil nie określa; każda opcja może mieć wartość **Pytaj za każdym razem**.
 - Te kilka opcji, które często zmieniasz, jest na początku, a obok możesz przypiąć własne. Resztę znajdziesz w wyszukiwarce, nawet jeśli wpiszesz nazwę z literówką.
 - Przy każdej opcji widać, skąd pochodzi: automatycznie, z Twoich ustawień domyślnych, z profilu czy z tego pobierania.
@@ -316,11 +388,27 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 
 </details>
 
+<details open>
+<summary><strong><a id="g-files"></a>📁 Gdzie trafiają pliki</strong></summary>
+
+- **Pliki ułożone pod Twój serwer multimediów**: wybierz typ biblioteki (Muzyka, Podcasty, Programy i seriale, Filmy, Kursy, Kanały i inne), a każde pobieranie trafi do własnego folderu, z pasującymi nazwami, na przykład `Artist/Album/03 Title`, a na życzenie także z plikami informacyjnymi `.nfo` i okładkami.
+
+  <p>
+  <img src="pl/library-dark.webp" alt="Pliki profilu „Tylko audio” z typem biblioteki „Muzyka” trafiają do folderu albumu w folderze wykonawcy. Nazwa pliku zawiera numer i tytuł utworu, na przykład An artist/An album/03 A track">
+  </p>
+- Każdy rodzaj pobierania ma własny folder albo wszystko trafia do jednego.
+- Nazwy plików po Twojemu, z polami takimi jak tytuł, kto przesłał, data, rozdzielczość, tytuł listy, pozycja na liście, program, sezon i odcinek, oraz osobne foldery dla kanałów, albumów lub programów; możesz też samodzielnie nazwać pojedynczy plik po kliknięciu **Najpierw wybierz**.
+- Jeśli nazwa jest już zajęta, plik dostaje nową, a zbyt długa zostaje skrócona.
+- Gdy dysk z folderem jest odłączony lub pełny, pobierania czekają, zamiast kończyć się niepowodzeniem.
+
+</details>
+
 <details>
 <summary><strong>⏯ Pobieranie i sterowanie</strong></summary>
 
 - Wstrzymaj, wznów, uruchom teraz, przywróć do kolejki, ponów i anuluj, albo wstrzymaj wszystkie pobierania naraz.
 - **Tysiące linków lub pobierań naraz**: szybko je wkleisz, zaznaczysz, wstrzymasz, wznowisz i usuniesz z listy, a okno pokazuje pierwsze pobierania, gdy reszta jeszcze się wczytuje.
+- **Wszystko na jednej liście**: na ekranie **Pobieranie** widać, które pobierania trwają, a które czekają na Twoją decyzję. Ukończone są pogrupowane według daty zakończenia.
 - Wyszukuj pobierania i pokazuj wszystkie albo tylko te, które czekają na Ciebie, są w toku, zostały ukończone lub anulowane; filtruj je według witryny, rodzaju lub daty zakończenia.
 - Kafelki albo, w szerokim oknie, tabela: wybieraj kolumny, przesuwaj je, zmieniaj ich szerokość i sortuj pobierania według nazwy, stanu, postępu, rozmiaru, jakości, kanału, witryny, folderu lub daty.
 - Zaznacz kilka pobierań i wykonaj na nich jedną czynność naraz, na przykład zmień folder tych, które jeszcze się nie rozpoczęły.
@@ -333,6 +421,8 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 - Dokładny rozmiar jeszcze przed rozpoczęciem pobierania, w tabeli, o ile witryna go podaje.
 - Widać, ile czasu zostało: dla każdego pobierania i dla wszystkich razem.
 - Przy każdym oczekiwaniu widać powód: limit jednoczesnych pobierań, połączenie, pełny lub odłączony dysk, prośba witryny o zwolnienie tempa, logowanie.
+- **Pobierania, które czekają i same ruszają dalej**: gdy wróci połączenie albo gdy ukaże się film, który nie miał jeszcze premiery.
+- **Nie możesz połączyć się z witryną?** Gdy nie odpowiada, a na Twoim komputerze działa aplikacja z serwerem proxy, Arroxy proponuje ten serwer przy pobieraniu. Wystarczy kliknąć: Arroxy spróbuje połączyć się z witryną przez ten serwer i przełączy się na niego tylko wtedy, gdy witryna odpowie.
 - Samo ponawia próby, za każdym razem po dłuższej przerwie, i przestaje, gdy pobieranie przez dobę nie udaje się z tego samego powodu, albo wcześniej, jeśli inne pobierania z tej witryny działają; to Ty wybierasz, jak długo ma próbować.
 - Pobierania zablokowane z tego samego powodu mają wspólny wiersz i jeden przycisk dla wszystkich, a nieudane ponowisz jednym kliknięciem.
 - **Zgłoś ten problem** przy nieudanym pobieraniu otwiera formularz opinii, w którym to pobieranie jest już wskazane; konto nie jest potrzebne.
@@ -341,12 +431,23 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 </details>
 
 <details>
-<summary><strong>✅ Ukończone pobierania</strong></summary>
+<summary><strong><a id="g-finished"></a>✅ Ukończone pobierania</strong></summary>
 
 - Zostają na ekranie **Pobieranie**, pod datą zakończenia.
 - Wyświetlaj te z dzisiaj albo z ostatnich 7 lub 30 dni i sortuj je od najnowszych, najstarszych lub największych albo według nazwy.
 - Pokaż w folderze, otwórz, skopiuj ścieżkę lub link, otwórz w witrynie, pobierz ponownie albo przenieś pliki do Kosza.
-- W menu **…** ukończonego pliku możesz go przyciąć, przekonwertować lub zmienić.
+- **Zmieniaj to, co już masz pobrane.** Na ekranie **Pobieranie** menu **…** ukończonego filmu lub utworu zawiera polecenia **Przytnij**, **Wyodrębnij audio** i **Konwertuj** (film do H.264, H.265 lub AV1), które tworzą kopię obok pliku. Możesz tam też wyrównać głośność, zmienić kontener, na przykład z MKV na MP4, albo wyciąć segmenty sponsorowane z filmu z YouTube; wtedy zmienia się sam plik, a stary trafia do Kosza.
+
+  W terminalu `arroxy result list` wyświetla Twoje pliki, a to polecenie tworzy kopię jednego z nich skróconą do minuty: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
+
+  <p>
+  <img src="pl/fileMenu-dark.webp" alt="Menu pobranego filmu: „Przytnij”, „Wyodrębnij audio” i „Konwertuj”, a pod nagłówkiem „Zmień ten plik”: „Głośność”, „Zmień kontener”, „Osadź” i „SponsorBlock”">
+  </p>
+
+  <p>
+  <img src="pl/fileConvert-dark.webp" alt="„Konwertuj” dla pobranego filmu: wybrany kodek wideo H.265 i informacja, że kopia trafi obok pliku, a sam plik pozostanie bez zmian">
+  </p>
+
 - Ukończone pobierania mogą znikać z listy po 5 sekundach; ich pliki zostają.
 
 </details>
@@ -360,31 +461,31 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 
 </details>
 
-<details>
-<summary><strong>🌐 Witryny</strong></summary>
-
-- Tysiące witryn z list [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) i [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md), a do tego osobna obsługa YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo i X.
-- **Obrazy z posta na Facebooku**, wszystkie albo jedno zdjęcie z linku do niego. Całe albumy i profile jeszcze nie działają.
-- Film osadzony na stronie internetowej: wklej adres strony, a dostaniesz film.
-- Z linków usuwane są elementy śledzące.
-- Gdy witryna odmawia, Arroxy zwykłymi słowami mówi dlaczego: blokada w danym kraju, ochrona przed kopiowaniem, weryfikacja wieku, dostęp tylko dla członków, materiał usunięty.
-
-</details>
-
-<details>
-<summary><strong>⚙ Ustawienia i aktualizacje</strong></summary>
+<details open>
+<summary><strong><a id="g-settings"></a>⚙ Ustawienia i aktualizacje</strong></summary>
 
 - Połączenie takie jak na tym komputerze, bezpośrednie albo przez serwer proxy (HTTP, HTTPS lub SOCKS5).
+- **Dopasuj wygląd do siebie.** Osiem motywów: wybierz jeden na dzień i jeden na noc, z własnym kolorem akcentu, kontrastem, czcionką i rozmiarem tekstu. Aurora to zorza polarna w trybie ciemnym i słoneczne morze w jasnym, a każdy motyw może mieć efekt szkła.
 - 16 języków, domyślnie ten co w systemie, chyba że wybierzesz inny; motyw jasny, ciemny lub jak w systemie; tekst i przyciski w takim rozmiarze, jaki lubisz.
+
+  <p>
+  <img src="pl/themes.webp" alt="Ekran „Pobieranie” w siedmiu motywach: Aurora w trybie ciemnym i jasnym oraz sześć innych, każdy w połowie ciemny, a w połowie jasny">
+  </p>
+
 - Wyszukiwanie w ustawieniach i możliwość przywrócenia domyślnych ustawień Arroxy na tym urządzeniu.
 - **Resetuj Arroxy** czyści to, co zaznaczysz: ustawienia, własne profile, logowania lub listę pobierań. Pobrane pliki pozostaną.
 - **Strona z dziennikiem**: co się nie udało, na co Arroxy czekało i które narzędzia skonfigurowało; każdy wiersz możesz opublikować bez zmian. Zawiera nazwy witryn, ale nie tytuły ani linki.
 - Arroxy sprawdza dostępność nowej wersji co godzinę, a także od razu po otwarciu sekcji **Aktualizacje i narzędzia** w ustawieniach.
 - Lista nowości przed aktualizacją i po niej, także z pominiętych wydań; narzędzia aktualizują się bez nowej wersji Arroxy, po sprawdzeniu podpisu Arroxy.
+- **Własne narzędzia**: używaj swojego yt-dlp, gallery-dl lub FFmpeg zamiast tych, które instaluje Arroxy.
+
+  <p>
+  <img src="pl/tools-dark.webp" alt="„Narzędzia używane przez Arroxy”: yt-dlp, gallery-dl i FFmpeg, każde z przyciskiem „Użyj własnego pliku”, oraz pole na własny klucz Tumblr">
+  </p>
 
 </details>
 
-#### 💻 To nie kolejna nakładka na yt-dlp
+### 💻 To nie kolejna nakładka na yt-dlp
 
 Większość programów do pobierania to okno, które wpisuje za Ciebie polecenie yt-dlp. Arroxy działa inaczej. Polecenie yt-dlp wykonuje się raz i znika. Arroxy trzyma wszystkie pobierania w jednej kolejce, która przetrwa ponowne uruchomienie, a korzystają z niej wspólnie aplikacja, polecenie `arroxy` i Twój agent AI. Robi przerwy między żądaniami, żeby witryny rzadziej Cię blokowały, a gdy to zrobią, czeka i samo próbuje ponownie. Gdy yt-dlp nie radzi sobie z linkiem, Arroxy przekazuje go do gallery-dl. Pamięta też, co już zostało pobrane. Kiedy coś się nie uda, mówi, dlaczego i jak to naprawić, zamiast zostawiać Cię ze ścianą tekstu. Masz te same tysiące witryn, bez uczenia się całej strony parametrów.
 
@@ -418,6 +519,8 @@ Wersje dla systemów Windows i Linux są przeznaczone na 64-bitowe procesory Int
   Nie masz `curl`? Użyj zamiast niego `wget -qO-`.
 
 Wersja z instalatora, aplikacja na Maca i AppImage aktualizują się same; wersja bez instalacji nie aktualizuje się sama, więc proponuje przejście na wersję z instalatorem lub pobranie nowego pliku; `tar.gz` podpowiada, skąd pobrać nową wersję, a Flatpak zaktualizujesz poleceniem `flatpak update`.
+
+**Masz Arroxy 0.7?** Arroxy przeniesie Twoje ustawienia, profile, pobierania i logowania z „Odkrywaj”, a Ty wybierzesz, co ma przenieść. Nieukończone pobierania czekają wstrzymane, a w niektórych witrynach trzeba zalogować się ponownie. Arroxy tylko odczytuje stare dane i podpowiada też, jak wrócić do poprzedniej wersji.
 
 <details>
 <summary><strong><a id="windows-first-launch"></a>🪟 Pierwsze uruchomienie w Windows</strong></summary>
@@ -527,6 +630,25 @@ Instalator dla Windows, skrypt instalacyjny dla Linuksa i cask Homebrew dodają 
 ## <a id="agent"></a>🤖 Poproś agenta AI
 
 Twój agent może korzystać z Arroxy w systemach Windows, macOS i Linux.
+
+<p>
+<kbd><img src="marks/ClaudeCode.svg" alt="" width="16" height="16"> Claude Code</kbd> &nbsp;
+<kbd><img src="marks/Claude.svg" alt="" width="16" height="16"> Claude Desktop</kbd> &nbsp;
+<kbd><img src="marks/Codex.svg" alt="" width="16" height="16"> Codex</kbd> &nbsp;
+<kbd><img src="marks/GeminiCli.svg" alt="" width="16" height="16"> Gemini CLI</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/GitHubCopilot-light.svg"><img src="marks/GitHubCopilot-dark.svg" alt="" width="16" height="16"></picture> GitHub Copilot</kbd> &nbsp;
+<kbd><img src="marks/VSCode.svg" alt="" width="16" height="16"> VS Code</kbd> &nbsp;
+<kbd><img src="marks/VSCodium.svg" alt="" width="16" height="16"> VSCodium</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/LMStudio-light.svg"><img src="marks/LMStudio-dark.svg" alt="" width="16" height="16"></picture> LM Studio</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/Grok-light.svg"><img src="marks/Grok-dark.svg" alt="" width="16" height="16"></picture> Grok Build</kbd> &nbsp;
+<kbd><img src="marks/Devin.svg" alt="" width="16" height="16"> Devin Desktop</kbd> &nbsp;
+<kbd><img src="marks/Zed.svg" alt="" width="16" height="16"> Zed</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/Cline-light.svg"><img src="marks/Cline-dark.svg" alt="" width="16" height="16"></picture> Cline</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/OpenCode-light.svg"><img src="marks/OpenCode-dark.svg" alt="" width="16" height="16"></picture> OpenCode</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="marks/Goose-light.svg"><img src="marks/Goose-dark.svg" alt="" width="16" height="16"></picture> Goose</kbd> &nbsp;
+<kbd><img src="marks/Kiro.svg" alt="" width="16" height="16"> Kiro</kbd> &nbsp;
+<kbd>+ każda aplikacja obsługująca MCP</kbd>
+</p>
 
 - **Claude Code**, **Codex** lub inny agent programistyczny: wklej tę linijkę w rozmowie z agentem. Agent sam doda Arroxy i powie, czy trzeba go uruchomić ponownie, albo najpierw poprosi o zainstalowanie lub zaktualizowanie Arroxy.
 
