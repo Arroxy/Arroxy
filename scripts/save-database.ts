@@ -7,7 +7,8 @@
 // packages/core/test/captured/databases/: the json says where the database came
 // from, the schema it holds, the hash of each migration it ran
 // (saved-databases.test.ts keeps them unchanged), and what a person finds
-// in the core after an upgrade.
+// in the core after an upgrade.  Then its queues with work in flight
+// (save-in-flight.ts).
 //
 //   node scripts/save-database.ts <version>
 //
@@ -151,3 +152,7 @@ fs.writeFileSync(
 // Formatted as the repo's other files are, so the format check passes.
 pnpmSync(["exec", "oxfmt", path.join(out, `${version}.json`)], root);
 process.stdout.write(`Saved ${file}: schema ${schema}\n`);
+execFileSync(process.execPath, [path.join(root, "scripts/save-in-flight.ts"), version], {
+  cwd: root,
+  stdio: "inherit",
+});

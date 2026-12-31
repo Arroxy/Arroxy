@@ -31,11 +31,11 @@ const folder = path.join(checkout, "node_modules", ".cache", "dev-programs");
 // started, since that run still starts it.
 const KEEP_MS = 60 * 60 * 1000;
 
-/** `entry` and everything it imports, as one module, its code. */
-async function bundled(entry: string): Promise<string> {
+/** `entry` of the checkout `root` and everything it imports, as one module, its code. */
+export async function bundled(entry: string, root = checkout): Promise<string> {
   const built = await build({
     configFile: false,
-    root: checkout,
+    root,
     logLevel: "silent",
     ssr: { noExternal: true },
     build: {
