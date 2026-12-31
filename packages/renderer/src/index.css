@@ -568,6 +568,13 @@
   & [class~="hover:bg-destructive/15"]:hover {
     background-color: color-mix(in oklab, var(--destructive) 15%, var(--background));
   }
+  & [data-picked-filter] {
+    background-color: color-mix(in oklab, var(--primary) 10%, var(--background));
+
+    &:hover {
+      background-color: color-mix(in oklab, var(--primary) 15%, var(--background));
+    }
+  }
   & [class~="bg-success/10"] {
     background-color: color-mix(in oklab, var(--success) 10%, var(--background));
   }

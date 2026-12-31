@@ -258,17 +258,19 @@ function Groups({ useGroups }: { useGroups: () => ReadonlyArray<FilterGroup> }) 
   ));
 }
 
-/** A filter picked, as a chip its ✕ takes off. */
+/** A filter picked, as a chip its ✕ takes off: in a picked chip's blue, as it narrows the list too. */
 export function PickedChip({ name, onOff }: { name: string; onOff: () => void }) {
   const x = useText();
   return (
     <Button
-      variant="secondary"
-      size="xs"
+      variant="ghost"
+      size="sm"
+      data-picked-filter=""
+      className="max-w-full bg-primary/10 text-primary inset-ring inset-ring-primary hover:bg-primary/15 hover:text-primary dark:hover:bg-primary/15"
       aria-label={x.t("queue.takeOff", { name })}
       onClick={onOff}
     >
-      <bdi>{name}</bdi>
+      <bdi className="truncate">{name}</bdi>
       <X aria-hidden />
     </Button>
   );

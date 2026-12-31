@@ -605,6 +605,7 @@ Chips narrow it, one at a time: All, Needs you, In progress, Finished, Cancelled
 A playlist is in one place: In progress until all of it is done, then Finished, which shows only what is finished. A row that folds several downloads of one trouble says how many, and counts as those.
 Ruled out: a playlist still going under Finished too, which put a Downloading heading there; and counting a playlist's videos, which put 62 over ten rows and grew while a playlist was still being read.
 Sites, kinds and the time are in one menu beside Find; each one picked is a chip of its own under the line, which its ✕ takes off.
+Such a chip wears primary blue as the picked state chip does, its tint, words and ring, since both narrow the list: in grey it was too easy to miss that the list is filtered.
 The time narrows only what ended: what runs or needs the person has no end yet, so it stays.
 Why: a finished download that moved to another screen left the person looking for it, and one list by state and day says both what goes on and what was done.
 
