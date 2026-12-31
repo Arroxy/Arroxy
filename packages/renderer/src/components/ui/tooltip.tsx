@@ -41,6 +41,8 @@ function Tooltip({
       open={open ?? own}
       onOpenChange={(next, details) => {
         if (next && overPage && details.reason === "trigger-hover") return details.cancel();
+        // The day's tip hangs on this control (view/tipControl.ts): the hint would lie over its words.
+        if (next && details.trigger?.matches("[data-points]")) return details.cancel();
         if (!next && details.reason === "escape-key") {
           details.cancel();
           details.allowPropagation();

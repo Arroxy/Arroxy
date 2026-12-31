@@ -45,6 +45,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { sleepWaitsText } from "@arroxy/client/status";
 import { useLanding } from "@/view/nav";
 import { useText } from "@/i18n";
+import { tipControl } from "@/view/tipControl";
 import { cn } from "@/lib/utils";
 import { type Action, type Queue, type Task, useCountsOnce, useMatches } from "@/store";
 import { asksValue, useAct, useActionText } from "@/view/action";
@@ -87,7 +88,6 @@ export function DownloadsBar({
   view,
   onView,
   offered = views,
-  points,
   shows,
   bulk,
   actions,
@@ -115,8 +115,6 @@ export function DownloadsBar({
   view?: View;
   /** Picks one; none hides the switch. */
   onView?: ((to: View) => void) | undefined;
-  /** The view a tip tells of now, marked on the switch. */
-  points?: View | undefined;
   /** Those there is room for. */
   offered?: ReadonlyArray<View>;
   /** What the list shows now: the table takes the screen's width, and its headings are its order. */
@@ -263,8 +261,7 @@ export function DownloadsBar({
                     <ToggleGroupItem
                       value={v}
                       aria-label={x.t(`queue.viewAs.${v}`)}
-                      data-points={v === points || undefined}
-                      className="data-points:z-10 data-points:bg-update data-points:ring-2 data-points:ring-primary"
+                      {...(v === "cards" ? {} : tipControl(v))}
                     />
                   }
                 >
@@ -364,6 +361,7 @@ export function DownloadsBar({
                   variant="outline"
                   size="icon"
                   className="size-8 shrink-0"
+                  {...tipControl("sleep")}
                   aria-label={x.t("queue.more")}
                 />
               }

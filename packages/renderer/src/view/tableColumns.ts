@@ -287,3 +287,11 @@ const hintKey = "arroxy.downloads.tableHint";
 /** Whether the table was tried on this device, or the line that offered it before its tip did was closed. */
 export const readHinted = (): boolean => read(hintKey) === true;
 export const keepHinted = () => keep(hintKey, true);
+
+const awayKey = "arroxy.downloads.tipAway";
+/** Whether the tip `id` was put away unanswered on this device on `day`, for the rest of which it stays away. */
+export const readAway = (id: string, day: string): boolean => {
+  const kept = read(awayKey) as { readonly id?: unknown; readonly day?: unknown } | null;
+  return kept?.id === id && kept.day === day;
+};
+export const keepAway = (id: string, day: string) => keep(awayKey, { id, day });

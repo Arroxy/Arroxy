@@ -11227,7 +11227,7 @@
   "tip": {
     "label": {
       "text": "Tip",
-      "note": "Spoken name of the box above the downloads that tells of one thing Arroxy can do."
+      "note": "Spoken name of the box above the downloads, or of the bubble pointing at a button, that tells of one thing Arroxy can do."
     },
     "new": {
       "text": "New",
@@ -11260,21 +11260,21 @@
     "part": {
       "lead": {
         "text": "Need only a part of a video?",
-        "note": "In the tip above the downloads, one a day. Its first words, in bold."
+        "note": "In the tip of the day, a bubble that points at its button or a box above the downloads. Its first words, in bold."
       },
       "text": {
         "text": "Paste its link, press Choose first and set where it starts and ends.",
-        "note": "In the tip above the downloads, one a day. Follows the bold words. Choose first is a button (add.bar.chooseFirst); use its translation."
+        "note": "In the tip of the day, a bubble that points at its button or a box above the downloads. Follows the bold words. Choose first is a button (add.bar.chooseFirst); use its translation."
       }
     },
     "explore": {
       "lead": {
         "text": "You don't have to open a video.",
-        "note": "In the tip above the downloads, one a day. Its first words, in bold."
+        "note": "In the tip of the day, a bubble that points at its button or a box above the downloads. Its first words, in bold."
       },
       "text": {
         "text": "In Explore, right-click its link and press Download.",
-        "note": "In the tip above the downloads, one a day. Follows the bold words. Explore is a screen, Download an item of the menu; use their translations."
+        "note": "In the tip of the day, a bubble that points at its button or a box above the downloads. Follows the bold words. Explore is a screen, Download an item of the menu; use their translations."
       }
     },
     "transcript": {
@@ -11290,41 +11290,57 @@
     "sound": {
       "lead": {
         "text": "Want only the sound?",
-        "note": "In the tip above the downloads, one a day. Its first words, in bold."
+        "note": "In the tip of the day, a bubble that points at its button or a box above the downloads. Its first words, in bold."
       },
       "text": {
         "text": "Pick Audio only as the profile, and you get a sound file.",
         "note": "In the tip above the downloads, one a day. Follows the bold words. Audio only is a profile's name; use its translation."
+      },
+      "here": {
+        "text": "Pick Audio only here, and you get a sound file.",
+        "note": "In the tip that hangs on the Profile button as a bubble whose arrow points at it. Follows the bold words (lead); 'here' is that button. Audio only is a profile's name; use its translation."
       }
     },
     "several_links": {
       "lead": {
         "text": "Many links?",
-        "note": "In the tip above the downloads, one a day. Its first words, in bold."
+        "note": "In the tip of the day, a bubble that points at its button or a box above the downloads. Its first words, in bold."
       },
       "text": {
         "text": "Press Several links and paste them all at once.",
         "note": "In the tip above the downloads, one a day. Follows the bold words. Several links is a button (several.button)."
+      },
+      "here": {
+        "text": "Paste them all here at once.",
+        "note": "In the tip that hangs on the button Several links as a bubble whose arrow points at it. Follows the bold words (lead); 'here' is that button."
       }
     },
     "start_time": {
       "lead": {
         "text": "Big download? Let it start at night.",
-        "note": "In the tip above the downloads, one a day. Its first words, in bold."
+        "note": "In the tip of the day, a bubble that points at its button or a box above the downloads. Its first words, in bold."
       },
       "text": {
         "text": "Paste its link, press the arrow beside Download and set Start at.",
         "note": "In the tip above the downloads, one a day. Follows the bold words. Start at is a field of that menu, Download the button."
+      },
+      "here": {
+        "text": "Paste its link, press this arrow and set Start at.",
+        "note": "In the tip that hangs on the arrow beside Download as a bubble whose arrow points at it. Follows the bold words (lead). Start at is a field of the menu it opens."
       }
     },
     "agent": {
       "lead": {
         "text": "Use an AI agent?",
-        "note": "In the tip above the downloads, one a day. Its first words, in bold."
+        "note": "In the tip of the day, a bubble that points at its button or a box above the downloads. Its first words, in bold."
       },
       "text": {
         "text": "Connect Claude or Codex under Agents, and ask it to download for you.",
         "note": "In the tip above the downloads, one a day. Follows the bold words. Agents is a screen; Claude and Codex are product names."
+      },
+      "here": {
+        "text": "Connect Claude or Codex here, and ask it to download for you.",
+        "note": "In the tip that hangs on Agents in the sidebar as a bubble whose arrow points at it. Follows the bold words (lead); 'here' is that screen. Claude and Codex are product names."
       }
     },
     "change": {
@@ -11340,11 +11356,15 @@
     "sleep": {
       "lead": {
         "text": "Going to bed?",
-        "note": "In the tip above the downloads, one a day. Its first words, in bold."
+        "note": "In the tip of the day, a bubble that points at its button or a box above the downloads. Its first words, in bold."
       },
       "text": {
         "text": "Open More and turn on Sleep when done: the computer sleeps after the last download.",
         "note": "In the tip above the downloads, one a day. Follows the bold words. More is a button (queue.more), Sleep when done an item of its menu."
+      },
+      "here": {
+        "text": "Turn on Sleep when done here: the computer sleeps after the last download.",
+        "note": "In the tip that hangs on the More (⋯) button as a bubble whose arrow points at it. Follows the bold words (lead); 'here' is that button. Sleep when done is an item of its menu."
       }
     },
     "playlist": {
@@ -11374,11 +11394,11 @@
     "table": {
       "lead": {
         "text": "You have room for the table.",
-        "note": "In the tip above the downloads, one a day. Its first words, in bold."
+        "note": "In the tip of the day, a bubble that points at its button or a box above the downloads. Its first words, in bold."
       },
       "text": {
         "text": "It shows more downloads at once, with size, speed and folder.",
-        "note": "In the tip above the downloads, one a day. Follows the bold words. The table is another way to show the downloads, one line each with columns."
+        "note": "In the tip of the day, a bubble that points at its button or a box above the downloads. Follows the bold words. The table is another way to show the downloads, one line each with columns."
       },
       "try": {
         "text": "Try the table",

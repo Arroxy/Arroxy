@@ -176,20 +176,18 @@ export function useDownloadsList({
 /**
  * The filters, the lines under them and the rows, or the words for none.
  * `actions`: what the queue offers of every download, beside the filters.
- * `tip`: the day's, over the rows, and `points`, the view it tells of, marked on the switch.  `pasted` and `quiet`: as `NoDownloads` has them.
+ * `tip`: the day's, over the rows.  `pasted` and `quiet`: as `NoDownloads` has them.
  */
 export function DownloadsList({
   of: shows,
   actions,
   tip,
-  points,
   pasted,
   quiet = false,
 }: {
   of: ReturnType<typeof useDownloadsList>;
   actions: ReadonlyArray<Action>;
   tip?: ReactNode;
-  points?: View | undefined;
   pasted?: number | undefined;
   quiet?: boolean;
 }) {
@@ -239,7 +237,6 @@ export function DownloadsList({
         view={shows.view}
         onView={shows.onView}
         offered={shows.offered}
-        points={points}
         shows={table ? "table" : "cards"}
         bulk={
           list.bulk ? (

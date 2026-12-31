@@ -97,6 +97,24 @@
   }
 }
 
+/* The control a tip points at (screens/queue/DayTip.tsx), whatever look it has of its own. */
+[data-points] {
+  z-index: 10;
+  background: var(--update);
+  color: var(--foreground);
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--primary);
+
+  &:disabled {
+    color: var(--muted-foreground);
+  }
+  /* Its mark takes the place of its own focus ring. */
+  &:focus-visible {
+    outline: 2px solid var(--foreground);
+    outline-offset: 3px;
+  }
+}
+
 /* Contrast themes drop the box-shadow ring the controls draw, so focus shows as an outline. */
 @media (forced-colors: active) {
   :focus-visible {
@@ -135,6 +153,10 @@
     & > * {
       background: Highlight !important;
     }
+  }
+  /* Dashed, for a focused control has a solid one. */
+  [data-points]:not(:focus-visible) {
+    outline: 2px dashed Highlight !important;
   }
   [data-slot="slider-mark"] {
     forced-color-adjust: none;

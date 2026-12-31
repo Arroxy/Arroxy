@@ -26,6 +26,7 @@ import type { Keys } from "@/commands/keys";
 import { Spinner } from "@/components/ui/spinner";
 import { useWaited } from "@/view/plan";
 import { useText } from "@/i18n";
+import { tipControl } from "@/view/tipControl";
 import { howManyPresets } from "@arroxy/client/choices";
 import { cn } from "@/lib/utils";
 
@@ -116,6 +117,7 @@ export function DownloadTile({
                 variant={look}
                 disabled={menuDisabled ?? disabled}
                 aria-label={more}
+                {...(main ? tipControl("start_time") : {})}
                 className={cn(
                   "h-12 min-h-[calc(2lh+0.5rem)] w-10 rounded-s-none rounded-e-md border-s-0 px-0",
                   main && !rests && "border-s! border-primary-foreground/25",
@@ -158,6 +160,7 @@ export function ProfileTile({
   return (
     <Button
       {...trigger}
+      {...tipControl("sound")}
       data-names
       variant="outline"
       className={cn(

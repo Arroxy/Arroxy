@@ -700,10 +700,14 @@ Where the core takes no feedback the line stays, since it needs no core.
 About has both links too, and so has the Mac's Help menu.
 Why: people who want to ask or to hear news look beside Feedback; two full entries would read as two more of Arroxy's screens and, in a low window, push two of the real ones out of sight.
 
-**A tip of one control hangs on that control; any other is a box over the downloads.**
-Where what a tip tells of has a button on this screen, as another view of Downloads has on the switch, the tip is a bubble whose arrow points at that button, ringed in the accent: a box elsewhere would have to describe where to look.
-A bubble takes no focus as it comes, and a press beside it or Escape puts it away for the day, since it covers rows.
-A tip of what is on another screen, such as Explore, or has no one control, such as downloading any file, is a box between the filters and the first row, which stays until it is answered.
+**A tip of one control in sight hangs on that control; any other is a box over the downloads.**
+Where what a tip tells of starts at one button of the window, the tip is a bubble whose arrow points at that button, ringed in the accent: a box elsewhere would have to describe where to look.
+The sidebar's buttons count, since they are in sight beside Downloads, so Explore's and Agents' tips hang there, as another view's hangs on the switch.
+So does a button that is grey until a link is in, such as Choose first: the bubble shows where it is and stays through presses in the add panel while the button waits for that link.
+A bubble's words say "here" where the arrow already says which button.
+A bubble takes no focus as it comes, and any other press beside it, or Escape, puts it away for the day, since it covers what is under it.
+A tip with no one control on this screen, such as downloading any file, or whose control is out of sight as it comes, as in a low window, is a box between the filters and the first row, which stays until it is answered.
+A finished row's own menu is no such control: every row has one, it moves as downloads finish, and often none is in sight.
 It stands where a person looks as they open Downloads; at the list's foot it was missed.
 Both have the mascot, one or two sentences and Got it, and come only as Downloads opens or a window out of sight comes back, never while the list is in use, so no row moves under the pointer.
 Show me opens the feature on the page What Arroxy can do, its loop playing; a tip of another view has a button that turns that view on, since doing it says more than a loop.

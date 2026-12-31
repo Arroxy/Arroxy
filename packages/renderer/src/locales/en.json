@@ -3216,19 +3216,23 @@
     },
     "sound": {
       "lead": "Want only the sound?",
-      "text": "Pick Audio only as the profile, and you get a sound file."
+      "text": "Pick Audio only as the profile, and you get a sound file.",
+      "here": "Pick Audio only here, and you get a sound file."
     },
     "several_links": {
       "lead": "Many links?",
-      "text": "Press Several links and paste them all at once."
+      "text": "Press Several links and paste them all at once.",
+      "here": "Paste them all here at once."
     },
     "start_time": {
       "lead": "Big download? Let it start at night.",
-      "text": "Paste its link, press the arrow beside Download and set Start at."
+      "text": "Paste its link, press the arrow beside Download and set Start at.",
+      "here": "Paste its link, press this arrow and set Start at."
     },
     "agent": {
       "lead": "Use an AI agent?",
-      "text": "Connect Claude or Codex under Agents, and ask it to download for you."
+      "text": "Connect Claude or Codex under Agents, and ask it to download for you.",
+      "here": "Connect Claude or Codex here, and ask it to download for you."
     },
     "change": {
       "lead": "You can cut or convert a finished video.",
@@ -3236,7 +3240,8 @@
     },
     "sleep": {
       "lead": "Going to bed?",
-      "text": "Open More and turn on Sleep when done: the computer sleeps after the last download."
+      "text": "Open More and turn on Sleep when done: the computer sleeps after the last download.",
+      "here": "Turn on Sleep when done here: the computer sleeps after the last download."
     },
     "playlist": {
       "lead": "A playlist or a channel works too.",

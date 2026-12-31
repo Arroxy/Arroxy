@@ -14,6 +14,7 @@ import {
   Settings,
   SlidersHorizontal,
 } from "lucide-react";
+import type { TipId } from "@arroxy/contract/features";
 import { APP_LINKS } from "@arroxy/client/appLinks";
 import { DiscordMark, TelegramMark } from "@/components/brand-icons";
 import { Mascot } from "@/components/mascot";
@@ -34,6 +35,13 @@ import { cn } from "@/lib/utils";
 import { useTopOfSidebar } from "@/view/topRow";
 import { ComingNav } from "@/screens/coming/ComingNav";
 import type { At, Screen } from "@/view/nav";
+import { tipControl } from "@/view/tipControl";
+
+/** The tip of a screen's button, for those that have one. */
+const tipOf: { readonly [S in Screen]?: typeof TipId.strict.Type } = {
+  explore: "explore",
+  agents: "agent",
+};
 
 /**
  * The sidebar's header and content: `screen` is the one shown; `needs`,
@@ -97,6 +105,7 @@ export function ScreensNav({
               <SidebarMenuItem key={id}>
                 <SidebarMenuButton
                   isActive={screen === id}
+                  {...tipControl(tipOf[id])}
                   className="data-active:text-sidebar-primary"
                   onClick={() => go(id)}
                   tooltip={named(id, badge, says)}

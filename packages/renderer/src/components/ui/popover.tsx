@@ -100,14 +100,14 @@ function PopoverContent({
   );
 }
 
-/** Points at what the popup is about, in its content; `className` draws the edge of the two sides that show. */
+/** Points at what the popup is about, in its content; `className` draws the edge of its top and start, the two sides that show. */
 function PopoverArrow({ className, ...props }: PopoverPrimitive.Arrow.Props) {
   if (useDrawn()) return null;
   return (
     <PopoverPrimitive.Arrow
       data-slot="popover-arrow"
       className={cn(
-        "size-3 rotate-45 bg-popover data-[side=bottom]:-top-1.5 data-[side=top]:-bottom-1.5 data-[side=top]:rotate-225",
+        "size-3 rotate-45 bg-popover data-[side=bottom]:-top-1.5 data-[side=inline-end]:-start-1.5 data-[side=inline-end]:-rotate-45 data-[side=inline-start]:-end-1.5 data-[side=inline-start]:rotate-135 data-[side=top]:-bottom-1.5 data-[side=top]:rotate-225 rtl:-rotate-45 rtl:data-[side=inline-end]:rotate-45 rtl:data-[side=inline-start]:-rotate-135 rtl:data-[side=top]:-rotate-225",
         className as string,
       )}
       {...props}

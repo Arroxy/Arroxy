@@ -67,6 +67,7 @@ import { ChoiceEditor } from "@/screens/choices/ChoiceEditor";
 import { SaveOffer } from "@/screens/choices/SaveOffer";
 import { useMakeDefault } from "@/view/makeDefault";
 import { usePastePane } from "@/screens/queue/pastePane";
+import { tipControl } from "@/view/tipControl";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useLanding } from "@/view/nav";
 import { SeveralLinksPane } from "@/screens/queue/SeveralLinks";
@@ -1597,6 +1598,7 @@ function Panel({
         ) : (
           <RowTile
             icon={SlidersHorizontal}
+            {...tipControl("part")}
             title={x.t("add.bar.chooseFirst")}
             hint={x.t("add.bar.chooseFirstHint")}
             keys={keysOf("add.choose")}
@@ -1606,6 +1608,7 @@ function Panel({
         )}
         <RowTile
           icon={ClipboardList}
+          {...tipControl("several_links")}
           title={x.t("several.button")}
           hint={x.t(searching ? "several.buttonHint" : "several.links.buttonHint")}
           pressed={side.shows === "several"}
