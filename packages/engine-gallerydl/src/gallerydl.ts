@@ -939,6 +939,15 @@ export const classifyLog = (
   // A run that couldn't read its link's file (`linkArgs`), as one held for a moment.
   const unread = stderr.find((l) => l.startsWith("[inputfile][error] "));
   if (unread !== undefined) return engineError("write", backoff, unread);
+  // A file another program held too long for Arroxy's add-on to compare it.
+  const held = stderr.find((l) => l.startsWith("[arroxy:version] held: "));
+  if (held !== undefined) {
+    const known = driveErrors[/\[((?:Errno|WinError) \d+)\]/.exec(held)?.[1] ?? ""];
+    return engineError(
+      ...(known?.[0] === "no_space" ? known : (["write", backoff] as const)),
+      held,
+    );
+  }
   for (const line of stderr.toReversed()) {
     // An error of a file's own, which ends the run (job.py, `run`): it says
     // nothing of the site, whatever an earlier file met there.
@@ -2690,16 +2699,49 @@ const compared = (fs: FileSystem.FileSystem, run: Run, path: string, url: string
 // gone on from and not yet compared whole, by their names without the ending,
 // which gallery-dl may put right as it finishes one, with the address each was
 // the same at.  `spent`: the `.part` files whose address serves gallery-dl
-// alone, or a single request: from then on each is gallery-dl's alone to use.
+// alone, or a single request: from then on each is gallery-dl's alone to use,
+// where it is held to their version (`heldToVersion`).  `once`: those it isn't
+// held to whose address agreed but serves a single request: gone on from once.
 // Notes there but not to be read, as while antivirus holds them, are waited
 // for: without `goneOn` a file joined from two addresses would be kept.
 interface Notes {
   readonly tried: ReadonlyArray<string>;
   readonly spent: ReadonlyArray<string>;
+  readonly once: ReadonlyArray<string>;
   readonly goneOn: { readonly [stem: string]: string };
 }
 const NOTES = "compared.json";
+// What the site said of each `.part`'s version as gallery-dl began it, which
+// Arroxy's add-on in gallery-dl writes, and holds each later answer to
+// (`arroxy_version_gallerydl.py`).
+const VERSIONS = "versions.json";
 const PART = ".part";
+// The `.part` files in `folder` whose version `addOn` holds gallery-dl to, since
+// it noted them; none for a gallery-dl whose build carries no such add-on.  Notes
+// there but not to be read, as while antivirus holds them, are waited for.
+const heldToVersion = (
+  fs: FileSystem.FileSystem,
+  folder: string,
+  addOn: string | undefined,
+): Effect.Effect<ReadonlySet<string>, DownloaderError> =>
+  Effect.gen(function* () {
+    if (addOn === undefined) return new Set<string>();
+    if (!(yield* fs.exists(path.join(addOn, "gallerydl", "arroxy_version_gallerydl.py"))))
+      return new Set<string>();
+    const text = yield* fs.readFileString(`${folder}/${VERSIONS}`);
+    try {
+      const noted = JSON.parse(text) as unknown;
+      return new Set(isObj(noted) ? Object.keys(noted) : []);
+    } catch {
+      return new Set<string>(); // cut off by a crash
+    }
+  }).pipe(
+    Effect.catch((e) =>
+      e.reason._tag === "NotFound"
+        ? Effect.succeed(new Set<string>())
+        : Effect.fail(engineError("write", backoff, String(e))),
+    ),
+  );
 const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
   Effect.gen(function* () {
     const file = `${folder}/${NOTES}`;
@@ -2720,16 +2762,18 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
     }
     const tried = new Set(read.tried ?? []);
     const spent = new Set(read.spent ?? []);
+    const once = new Set(read.once ?? []);
     const goneOn = new Map(Object.entries(read.goneOn ?? {}));
     // Fails when it can't be written.  Written beside it and renamed over it,
     // or in place where Windows refuses that, as yt-dlp's adapter does, so a
     // crash mid-write never loses a note made before.
     const write = Effect.suspend(() => {
-      if (tried.size === 0 && spent.size === 0 && goneOn.size === 0)
+      if (tried.size + spent.size + once.size + goneOn.size === 0)
         return fs.remove(file, { force: true });
       const text = JSON.stringify({
         tried: [...tried],
         spent: [...spent],
+        once: [...once],
         goneOn: Object.fromEntries(goneOn),
       });
       return Effect.andThen(
@@ -2737,7 +2781,7 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
         Effect.catch(fs.rename(`${file}.new`, file), () => fs.writeFileString(file, text)),
       );
     }).pipe(Effect.mapError((e) => engineError("write", backoff, String(e))));
-    return { tried, spent, goneOn, write, keep: Effect.ignore(write) };
+    return { tried, spent, once, goneOn, write, keep: Effect.ignore(write) };
   });
 
 // Whether a refusal is the address's, not a busy site's.
@@ -2747,16 +2791,19 @@ const usedUp = (status: number) =>
 // doesn't get through says nothing of the file, and deletes nothing.  The first
 // time, the post is looked up again, which fails by itself on a network that
 // lets nothing through.  The second time in a row the site serves gallery-dl
-// alone, whose own headers the check doesn't carry, so the file goes on
-// unchecked from then on (`spent`), as does one whose address serves a single
-// request, which the check used up.
+// alone, whose own headers the check doesn't carry: from then on (`spent`) the
+// file goes on where gallery-dl is held to its version (`held`), so its own
+// answer tells of a change, and starts over where it isn't, since nothing would
+// tell then.  One whose address serves a single request, which the check used
+// up after it agreed, goes on as well.
 const goesOn = (
   fs: FileSystem.FileSystem,
   run: Run,
   folder: string,
-  { tried, spent, keep }: Effect.Success<ReturnType<typeof notesIn>>,
+  { tried, spent, once, keep }: Effect.Success<ReturnType<typeof notesIn>>,
   n: string,
   url: string | undefined,
+  held: boolean,
 ): Effect.Effect<boolean, DownloaderError> => {
   const passing = (error: DownloaderError, then = true) =>
     Effect.suspend(() => {
@@ -2764,10 +2811,10 @@ const goesOn = (
         tried.add(n);
         return Effect.andThen(keep, Effect.fail(error));
       }
-      if (then) spent.add(n);
-      return Effect.as(keep, then);
+      if (then && held) spent.add(n);
+      return Effect.as(keep, then && held);
     });
-  if (spent.has(n)) return Effect.succeed(true);
+  if ((held && spent.has(n)) || once.delete(n)) return Effect.succeed(true);
   return compared(fs, run, `${folder}/${n}`, url).pipe(
     Effect.map((is) => {
       tried.delete(n);
@@ -2784,7 +2831,7 @@ const goesOn = (
       if (agreed !== true) return passing(refused);
       // All it told was the kept file's, and the address still serves it.
       if (!usedUp(status)) return Effect.succeed(true);
-      spent.add(n);
+      (held ? spent : once).add(n);
       return Effect.andThen(keep, Effect.fail(refused));
     }),
     Effect.catchTag("NoAnswer", ({ reason, reached, packed }) =>
@@ -2848,13 +2895,15 @@ const instance = (
         );
       // What was noted of files the core let go says nothing of the new ones.
       const there: ReadonlyArray<string> = yield* names;
-      for (const noted of [notes.tried, notes.spent])
+      for (const noted of [notes.tried, notes.spent, notes.once])
         for (const n of noted) if (!there.includes(n)) noted.delete(n);
       for (const stem of notes.goneOn.keys())
         if (!there.some((n) => n.startsWith(`${stem}.`))) notes.goneOn.delete(stem);
       // Of each `.part` found, its length, and whether its address answered.
       const had = new Map<string, number>();
       const answered = new Set<string>();
+      const addOn = shareAddOn(tool);
+      const held = yield* heldToVersion(fs, folder, addOn);
       const sizeOf = (file: string) =>
         fs.stat(file).pipe(
           Effect.map((i) => Number(i.size)),
@@ -2872,7 +2921,7 @@ const instance = (
         const size = sizeOf(`${folder}/${n}`);
         had.set(n, yield* size);
         for (const { url } of files)
-          if (yield* goesOn(fs, { ...run, http }, folder, notes, n, url)) {
+          if (yield* goesOn(fs, { ...run, http }, folder, notes, n, url, held.has(n))) {
             notes.goneOn.set(stem, url ?? "");
             break;
           }
@@ -2893,11 +2942,10 @@ const instance = (
       const rate = yield* run.rate.get;
       const paths: Array<string> = [];
       let started = 0;
-      const addOn = shareAddOn(tool);
       const ran = yield* runGalleryDl(
         following({ spawner, fs, run, used: report.used }),
-        (extra) =>
-          commandOf(
+        (extra) => {
+          const command = commandOf(
             tool,
             run,
             [
@@ -2928,7 +2976,9 @@ const instance = (
               ...source,
             ],
             folder,
-          ),
+          );
+          return { ...command, env: { ...command.env, ARROXY_VERSIONS: `${folder}/${VERSIONS}` } };
+        },
         (line) =>
           Effect.suspend(() => {
             if (line.startsWith(FILE_MARK)) {
@@ -2959,10 +3009,21 @@ const instance = (
         // An address of its own that is no longer good says nothing of the post.
         if (d.direct === true && refused)
           return yield* Effect.fail(engineError("files_changed", reprobe, String(error._tag)));
+        // Of a file that changed, the add-on emptied what was kept, and its address
+        // served no second request.
+        for (const n of refused ? held : [])
+          if ((had.get(n) ?? 0) > 0 && (yield* sizeOf(`${folder}/${n}`)) === 0)
+            return yield* Effect.fail(
+              engineError(
+                "files_changed",
+                reprobe,
+                "changed, at an address that served one request",
+              ),
+            );
         let once = false;
         for (const n of refused ? answered : [])
           if ((yield* sizeOf(`${folder}/${n}`)) === had.get(n)) {
-            notes.spent.add(n);
+            (held.has(n) ? notes.spent : notes.once).add(n);
             once = true;
           }
         if (!once) return yield* Effect.fail(error);
@@ -3022,7 +3083,7 @@ export const gallerydl: Downloader = {
     const files = (data as unknown as Data).files.filter((f) => wanted.has(String(f.index)));
     return (names) =>
       names.flatMap((n): ReadonlyArray<Left> =>
-        n === NOTES
+        n === NOTES || n === VERSIONS
           ? [{ file: n, state: "note" }]
           : filesAt(files, n).length === 0
             ? []

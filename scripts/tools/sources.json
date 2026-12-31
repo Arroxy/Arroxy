@@ -1,6 +1,6 @@
 {
   "yt-dlp": {
-    "version": "2026.12.12-2",
+    "version": "2026.12.12-3",
     "note": "yt-dlp's repository at its 2026.12.12 tag: bundle/ and .github/workflows/build.yml are the recipe, and bundle/requirements/ pins each package the builds bundle, by hash. The bundled packages under a copyleft licence, as PyPI serves them at those versions: mutagen (GPL-2.0-or-later) and certifi (MPL-2.0). yt-dlp's README says its PyInstaller builds, as a whole, come under GPL-3.0-or-later.",
     "items": [
       {
@@ -1770,7 +1770,7 @@
     ]
   },
   "gallery-dl": {
-    "version": "1.32.23-3",
+    "version": "1.32.23-4",
     "note": "gallery-dl's own source archive of the release, whose SHA-256 its author signs beside the wheel's (its GitHub mirror's tag of that name is another tree), and what Arroxy's build of it is put together from beside that: python-build-standalone's runtime, built from CPython's release tarball by its repository at the 20261215 tag (on Windows python.org's own embeddable package of the same CPython, whose libraries' licences ask for no source), and PyPI's wheels of requests (Apache-2.0), urllib3 (MIT), idna (BSD-3-Clause), charset-normalizer (MIT), certifi (MPL-2.0, its source here), PySocks (BSD-3-Clause) and, but on Windows, Brotli (MIT).",
     "items": [
       {

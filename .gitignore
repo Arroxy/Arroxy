@@ -7,3 +7,6 @@ node_modules/
 packages/*/dist/
 /packages/shell/native/target/
 /packages/shell/native/session.node
+
+# What Python leaves beside a script it imports.
+__pycache__/

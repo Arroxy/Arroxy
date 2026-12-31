@@ -16,7 +16,7 @@ import { NodeFileSystem, NodeHttpClient } from "@effect/platform-node";
 import Undici from "@effect/platform-node/Undici";
 import { afterAll, beforeAll, expect, it } from "@effect/vitest";
 import { Effect, Layer, Sink, Stream, SubscriptionRef } from "effect";
-import { HttpClient, HttpClientError } from "effect/http";
+import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 import type { ProbeReport } from "@arroxy/engine/downloader";
 import { type Run, Spawner, type ToolRef } from "@arroxy/engine/values";
 import * as fixture from "@arroxy/fixture-site/site";
@@ -30,6 +30,8 @@ const photo = fixture.contentOf("photo", 8192);
 const older = fixture.contentOf("older", 8192);
 // Minutes long at the rate the test of the speed limit holds it to.
 const large = fixture.contentOf("large", 1_000_000);
+const olderLarge = fixture.contentOf("older", 1_000_000);
+const longerLarge = fixture.contentOf("longer", 3_000_000);
 // With `.part`, 255 bytes.
 const longest = `${"p".repeat(246)}.jpg`;
 
@@ -162,10 +164,11 @@ it.effect(
 
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
 it.effect.each([
-  ["goes on from", "its own first half", "photo.jpg", photo, " bytes=4096-"],
-  ["never joins", "the first half of another version", "photo.jpg", older, ""],
-  ["never joins", "the same under the longest name a drive takes", longest, older, ""],
-] as const)("%s a file whose stopped download left %s", ([, , name, before, range]) =>
+  // From 64 KB before the end of what is kept, which gallery-dl's add-on compares.
+  ["goes on from", "its own first half", "large.jpg", large, large, " bytes=434464-"],
+  ["never joins", "the first half of another version", "photo.jpg", older, photo, ""],
+  ["never joins", "the same under the longest name a drive takes", longest, older, photo, ""],
+] as const)("%s a file whose stopped download left %s", ([, , name, before, whole, range]) =>
   via(
     Effect.gen(function* () {
       const inst = yield* gallerydl.open({
@@ -187,7 +190,7 @@ it.effect.each([
       const probed = yield* inst.probe({ link: fixture.mediaLink(name), run, report });
       if (probed._tag !== "probed") return expect.unreachable();
       const folder = tempFolder("work");
-      fs.writeFileSync(path.join(folder, `${name}.part`), before.subarray(0, 4096));
+      fs.writeFileSync(path.join(folder, `${name}.part`), before.subarray(0, before.length >> 1));
       const fetched = yield* inst.fetch({
         data: probed.probed.data,
         picks: [{ format: "1", parts: ["image:1"] }],
@@ -196,10 +199,60 @@ it.effect.each([
         ending: Effect.never,
         report,
       });
-      expect(new Uint8Array(fs.readFileSync(fetched[0]!.path))).toEqual(photo);
+      expect(Buffer.compare(fs.readFileSync(fetched[0]!.path), whole)).toBe(0);
       // The adapter's own requests name the end of what they ask for.
       const asked = site.requests.filter((r) => !/ bytes=\d+-\d+$/.test(r));
       expect(asked.at(-1)).toBe(`GET /media/${name}${range}`);
+    }),
+  ),
+);
+
+// Bug: where a site serves gallery-dl and refuses Arroxy's check, the rest of a
+// new version of the same size was joined to what was kept of the old one.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+it.effect.each([
+  ["that changed meanwhile, its size the same, comes whole", olderLarge, true],
+  ["that is another, shorter one now comes whole", longerLarge, true],
+  ["that didn't change goes on from what is kept", large, false],
+] as const)("at a site that refuses Arroxy's check, a stopped file %s", ([, before, changed]) =>
+  via(
+    Effect.gen(function* () {
+      const inst = yield* gallerydl.open({
+        identity: { _tag: "anonymous" },
+        route: { _tag: "proxy", url: site.proxy },
+      });
+      const http = HttpClient.make((request) =>
+        Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 403 }))),
+      );
+      const run = { ...runOf(), http };
+      const file = "/media/large.jpg";
+      yield* Effect.addFinalizer(() => Effect.sync(() => site.behave(file)));
+      const probed = yield* inst.probe({ link: fixture.mediaLink("large.jpg"), run, report });
+      if (probed._tag !== "probed") return expect.unreachable();
+      const folder = tempFolder("work");
+      const fetch = inst.fetch({
+        data: probed.probed.data,
+        picks: [{ format: "1", parts: ["image:1"] }],
+        folder,
+        run,
+        ending: Effect.never,
+        report,
+      });
+      site.misbehave(file, { _tag: "change", bytes: before });
+      site.misbehave(file, { _tag: "drop", at: before.length >> 1 });
+      yield* Effect.flip(fetch);
+      const kept = fs.statSync(path.join(folder, "large.jpg.part")).size;
+      expect(kept).toBeGreaterThan(100_000);
+      site.behave(file);
+      // Refused once, the check waits for a look-up.
+      expect(yield* Effect.flip(fetch)).toMatchObject({ class: { _tag: "reprobe" } });
+      const from = site.requests.length;
+      const fetched = yield* fetch;
+      expect(Buffer.compare(fs.readFileSync(fetched[0]!.path), large)).toBe(0);
+      const asked = site.requests.slice(from);
+      // From 64 KB before the end of what is kept, which it compares.
+      expect(asked[0]).toBe(`GET ${file} bytes=${kept - 65_536}-`);
+      expect(asked.at(-1)).toBe(changed ? `GET ${file}` : asked[0]);
     }),
   ),
 );

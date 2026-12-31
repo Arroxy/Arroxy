@@ -482,6 +482,23 @@ describe("errors", () => {
         4,
       ),
     ).toMatchObject({ code: "no_space", class: { _tag: "backoff" } });
+    // A file another program held as Arroxy's add-on came to compare it.
+    expect(
+      classifyLog(
+        [
+          "[arroxy:version] held: [Errno 13] Permission denied: '1_1.png.part'",
+          "[downloader.http][warning] [Errno 13] Permission denied: '1_1.png.part'",
+          "[download][error] Failed to download 1_1.png",
+        ],
+        4,
+      ),
+    ).toMatchObject({ code: "write", class: { _tag: "backoff" } });
+    expect(
+      classifyLog(
+        ["[arroxy:version] held: [Errno 28] No space left on device: 'versions.json'"],
+        4,
+      ),
+    ).toMatchObject({ code: "no_space" });
     expect(
       classifyLog(["[twitter][error] HttpError: '429 Too Many Requests' for 'https://x'"], 4),
     ).toMatchObject({ class: { _tag: "cooldown" } });
@@ -3642,9 +3659,10 @@ describe("a fetch", () => {
   // refused the comparison alone, the file started over at each pause.
   // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
   it.effect.each([
-    ["whose addresses serve one request", false],
-    ["that refuses only Arroxy's check", true],
-  ] as const)("a stopped file of a site %s goes on at the second try", ([, refusesCheck]) =>
+    ["whose addresses serve one request goes on", false, false, true],
+    ["that refuses only Arroxy's check goes on where gallery-dl compares it", true, true, true],
+    ["that refuses only Arroxy's check starts over where nothing can", true, false, false],
+  ] as const)("at the second try, a stopped file of a site %s", ([, refusesCheck, held, goesOn]) =>
     Effect.gen(function* () {
       const whole = Uint8Array.from({ length: 200_000 }, (_, i) => (i * 31 + 5) % 251);
       const address = "https://files.example.org/a1/1.png";
@@ -3665,6 +3683,18 @@ describe("a fetch", () => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-gdl-"));
       const [file, part] = [path.join(dir, "1_1.png"), path.join(dir, "1_1.png.part")];
       fs.writeFileSync(part, whole.subarray(0, 100_000));
+      // As the add-on in Arroxy's gallery-dl notes it.
+      const run = runOf();
+      const tool = run.tools["gallery-dl"]!;
+      const share = path.join(import.meta.dirname, "../../engine/share/arroxy_share.py");
+      const tools = held
+        ? { "gallery-dl": { ...tool, files: { ...tool.files, share } } }
+        : run.tools;
+      if (held)
+        fs.writeFileSync(
+          path.join(dir, "versions.json"),
+          JSON.stringify({ "1_1.png.part": { size: String(whole.length), tag: '"a"' } }),
+        );
       let used = false;
       const met: Array<boolean> = [];
       const http = HttpClient.make((request) =>
@@ -3707,7 +3737,7 @@ describe("a fetch", () => {
               data,
               picks: [{ format: "1", parts: ["image:1"] }],
               folder: dir,
-              run: { ...runOf(), http },
+              run: { ...run, tools, http },
               ending: Effect.never,
               report: {
                 progress: () => Effect.void,
@@ -3727,7 +3757,73 @@ describe("a fetch", () => {
       expect(first).toMatchObject({ class: { _tag: "reprobe" } });
       expect(kept).toEqual([100_000]);
       expect(second._tag).toBe("Success");
-      expect(met.every(Boolean)).toBe(true);
+      expect(met.every(Boolean)).toBe(goesOn);
+    }),
+  );
+  // Its address serves one request, which showed the add-on that the file changed.
+  it.effect("a changed file whose address is used up is looked up again, not a sign-in's", () =>
+    Effect.gen(function* () {
+      const address = "https://files.example.org/a1/1.png";
+      const post = { category: "patreon", id: 7, title: "one" };
+      const w = yield* walked(
+        "https://www.patreon.com/posts/harbor-photos-100000000000000001",
+        [
+          [2, post],
+          [3, address, { ...post, num: 1, extension: "png", filename: "1" }],
+        ],
+        undefined,
+        undefined,
+        runOf(),
+        { walk: false },
+      );
+      if (w.probe._tag !== "probed") return expect.unreachable();
+      const { data } = w.probe.probed;
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-gdl-"));
+      const part = path.join(dir, "1_1.png.part");
+      fs.writeFileSync(part, Buffer.alloc(1000));
+      fs.writeFileSync(path.join(dir, "versions.json"), '{"1_1.png.part":{"size":"2000"}}');
+      fs.writeFileSync(path.join(dir, "compared.json"), '{"spent":["1_1.png.part"]}');
+      const run = runOf();
+      const tool = run.tools["gallery-dl"]!;
+      const share = path.join(import.meta.dirname, "../../engine/share/arroxy_share.py");
+      const spawner = Layer.succeed(Spawner, {
+        spawn: () =>
+          Effect.sync(() => {
+            fs.writeFileSync(part, "");
+            return {
+              stdin: Sink.drain,
+              stdout: Stream.empty,
+              stderr: Stream.make(`[downloader.http][warning] '403 Forbidden' for '${address}'`),
+              exit: Effect.succeed(4),
+            };
+          }),
+      });
+      const got = yield* Effect.flatMap(
+        gallerydl.open({ identity: { _tag: "anonymous" }, route: { _tag: "direct" } }),
+        (inst) =>
+          inst.fetch({
+            data,
+            picks: [{ format: "1", parts: ["image:1"] }],
+            folder: dir,
+            run: {
+              ...run,
+              tools: { "gallery-dl": { ...tool, files: { ...tool.files, share } } },
+              http: HttpClient.make(() => Effect.die("the address is gallery-dl's alone")),
+            },
+            ending: Effect.never,
+            report: {
+              progress: () => Effect.void,
+              notice: () => Effect.void,
+              strategy: () => Effect.void,
+            },
+          }),
+      ).pipe(
+        Effect.scoped,
+        Effect.provide(Layer.merge(spawner, NodeFileSystem.layer)),
+        Effect.flip,
+      );
+      fs.rmSync(dir, { recursive: true, force: true });
+      expect(got).toMatchObject({ code: "files_changed", class: { _tag: "reprobe" } });
     }),
   );
   it.effect("stops at the first file that changed since its probe, reading on no further", () =>
