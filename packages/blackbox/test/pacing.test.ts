@@ -158,6 +158,16 @@ describe("a person's own limits of a site", () => {
         ) as Effect.Effect<Obj, unknown, never>;
       const gate = call("get", { ref });
       const shipped = yield* gate;
+      // A site nobody asked yet is there to set too, but not among those in use.
+      const sites = (where: Obj) =>
+        Effect.map(call("find", { of: { _tag: "gate", where } }), (f) =>
+          (f["records"] as ReadonlyArray<Obj>).map((r) => r["ref"]["site"]),
+        );
+      expect(yield* sites({ every: true })).toEqual(
+        // One of them takes no sign-in, and has no limits of its own.
+        expect.arrayContaining(["youtube", "pixiv"]),
+      );
+      expect(yield* sites({})).not.toContain("youtube");
       expect(
         (yield* write("cli", { limits: { atOnce: 3, hour: 40 } }))["results"][0],
       ).toMatchObject({

@@ -1788,17 +1788,22 @@ const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
                 view,
               )
             : undefined;
+        const nextLines =
+          record["_tag"] === "gate" && !(yield* Json) ? yield* nextInLine(record, w) : [];
         yield* emit("record", record, () =>
-          recordText(
-            noun,
-            n,
-            record,
-            w,
-            listOf(view, shelf?.noun),
-            profileName,
-            valueLines,
-            troubles,
-          ),
+          [
+            recordText(
+              noun,
+              n,
+              record,
+              w,
+              listOf(view, shelf?.noun),
+              profileName,
+              valueLines,
+              troubles,
+            ),
+            ...nextLines,
+          ].join("\n"),
         );
         if (record["_tag"] === "absent") return yield* new Exit({ code: exitCodes.failed });
       }).pipe(Effect.catchTag("Refused", (r) => refused(r, { fields: "field" }))),
@@ -1920,8 +1925,10 @@ const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
             const ofType =
               t.type === "gate"
                 ? {
-                    of: (r: Obj) => gateLines(r)[0]!.trim(),
-                    ...(Object.keys(where).length === 0 ? { none: [say("tree.gatesIdle")] } : {}),
+                    of: (r: Obj) => `${gateLines(r)[0]!.trim()}; ${gateLimits(r)[0]!}`,
+                    ...(Object.keys(where).length === 0
+                      ? { none: [say("tree.gatesIdle", { command: "arroxy limits list --every" })] }
+                      : {}),
                   }
                 : t.type === "signin" && json["_tag"] === "records" && !(yield* Json)
                   ? yield* signInLines(json, where, w)
@@ -3080,13 +3087,18 @@ const gateLimits = (r: Obj): ReadonlyArray<string> => {
   const own = (of: Obj, whose: "site" | "account") => {
     const [atOnce, pause, hour] = limitsIn(of) as [Obj, Obj, Obj];
     const all = [atOnce, pause, hour];
-    if (all.every((n) => n["most"] === n["own"])) return [];
+    if (all.every((n) => n["most"] === n["own"] && n["by"] === undefined)) return [];
     return [
       say("tree.gateOwn", {
         most: Number(atOnce["own"]),
         seconds: seconds(pause["own"]),
         hour: Number(hour["own"]),
         over: all.some((n) => n["over"] === true) ? whose : "no",
+        by:
+          all.some((n) => n["by"] !== "other_sites" && n["most"] !== n["own"]) ||
+          all.some((n) => n["by"] === "person")
+            ? "person"
+            : "others",
       }),
     ];
   };
@@ -3099,6 +3111,41 @@ const gateLimits = (r: Obj): ReadonlyArray<string> => {
     ]),
   ];
 };
+// The downloads whose turn at a site comes next, by name, the first to go on top:
+// a few, as a site may hold thousands.
+const NEXT_SHOWN = 5;
+const nextInLine = (gate: Obj, w: Wording) =>
+  Effect.gen(function* () {
+    const { count, first } = (gate["inLine"] ?? { count: 0, first: [] }) as {
+      readonly count: number;
+      readonly first: ReadonlyArray<string>;
+    };
+    const ids = first.slice(0, NEXT_SHOWN);
+    if (ids.length === 0) return [];
+    const found = yield* send({ _tag: "find", of: { _tag: "task", where: { ids } } });
+    const byId = new Map(
+      ((found["records"] as ReadonlyArray<Obj> | undefined) ?? []).map((t) => [
+        String((t["ref"] as Obj)["id"]),
+        t,
+      ]),
+    );
+    // One that ended since has no place any more.
+    const shown = ids.flatMap((id): ReadonlyArray<Obj> => {
+      const t = byId.get(id);
+      return t === undefined ? [] : [t];
+    });
+    return shown.length === 0
+      ? []
+      : [
+          `  ${say("tree.gateNext")}`,
+          ...shown.map(
+            (t, i) => `    ${i + 1}. ${recordName(t, w)}  (${refWords(t["ref"] as Obj).join(" ")})`,
+          ),
+          ...(count > shown.length
+            ? [`    ${say("tree.gateNextMore", { count: count - shown.length })}`]
+            : []),
+        ];
+  });
 // Whether a site lets Arroxy in, how much of its limits is used and who waits
 // there for what (contract `GateRecord`).
 const gateLines = (r: Obj): ReadonlyArray<string> => {

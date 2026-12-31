@@ -607,6 +607,7 @@ export {
   type Pages,
   usePages,
   useCounts,
+  useEveryGate,
   useGates,
   useQueued,
   useTaskNow,

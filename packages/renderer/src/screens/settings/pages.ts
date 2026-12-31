@@ -1,7 +1,7 @@
 // The pages of Settings: under which heading each stands in the list, which
 // of the user's defaults it holds, and where a link into Settings lands. A
 // page answers one question a person comes with (where do my files go, why is
-// it slow, which subtitles), and none but Logs is much longer than a screen and
+// it slow, which subtitles), and none but Logs and Site limits is much longer than a screen and
 // a half (DESIGN.md, "Settings take T3 Code's settings layout").
 import { choiceGroups, type ChoiceRow, type Key } from "@/view/choices";
 import { rowOf } from "@/view/choiceEditor";
@@ -16,6 +16,7 @@ export type Page =
   | "downloads"
   | "links"
   | "speed"
+  | "limits"
   | "converting"
   | "network"
   | "pinned"
@@ -33,7 +34,7 @@ export const headings: ReadonlyArray<{
   readonly pages: ReadonlyArray<Page>;
 }> = [
   { id: "app", pages: ["appearance", "computer", "library", "explore"] },
-  { id: "downloading", pages: ["downloads", "links", "speed", "converting", "network"] },
+  { id: "downloading", pages: ["downloads", "links", "speed", "limits", "converting", "network"] },
   { id: "defaults", pages: ["pinned", "video", "subtitles", "lists", "extras"] },
   { id: "arroxy", pages: ["updates", "logs", "about"] },
 ];
@@ -160,10 +161,13 @@ export const landing = (
   readonly ask?: "vote";
   readonly row?: "hotkey" | "command";
   readonly choice?: string;
+  readonly site?: string;
 } => {
   if (at === undefined) return { page: "appearance" };
   if (at === "about" || at === "updates" || at === "links" || at === "appearance")
     return { page: at };
+  if (at === "limits") return { page: at };
+  if (at.startsWith("limits.")) return { page: "limits", site: at.slice("limits.".length) };
   if (at === "speed") return { page: at, setting: "speed_limit" };
   if (at === "hotkey" || at === "command") return { page: "computer", row: at };
   if (at.startsWith("choice.")) {

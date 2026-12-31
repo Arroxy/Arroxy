@@ -10097,6 +10097,49 @@ it("limits set takes a pause as a person types a time and changes only the limit
   ]);
 });
 
+it("limits show names the downloads whose turn at the site comes next, in their order, and how many wait after them", async () => {
+  // Hand-written, modeled on a site's `gate` record and a task's (records.ts).
+  const task = (id: string) => ({
+    _tag: "task",
+    ref: { _tag: "task", id },
+    name: `Video ${id}`,
+    actions: [],
+    notices: [],
+    steps: [],
+    state: { _tag: "waiting" },
+    message: "m",
+  });
+  const { printed } = await run(["limits", "show", "youtube"], (m, p) =>
+    m === "get"
+      ? {
+          _tag: "gate",
+          ref: { _tag: "gate", site: "youtube" },
+          revision: "0",
+          message: "open",
+          notices: [],
+          actions: [],
+          waiting: 5000,
+          atOnce: { used: 2, most: 2, own: 2 },
+          pause: { most: 6000, own: 6000 },
+          hour: { used: 7, most: 300, own: 300 },
+          inLine: { count: 5000, first: ["t_b", "t_a", "t_c", "t_d", "t_e", "t_f"] },
+          accounts: [],
+          connections: [{ route: "direct", current: true, closedAccounts: [], lines: [] }],
+        }
+      : {
+          _tag: "records",
+          // As the core orders tasks, not the line.
+          records: (
+            ((p as Obj)["of"] as Obj)["where"] as { readonly ids: ReadonlyArray<string> }
+          ).ids
+            .toSorted()
+            .map(task),
+        },
+  );
+  expect(printed).toMatch(/Next in line:\n +1\. Video t_b.*\n +2\. Video t_a.*\n +3\. Video t_c/);
+  expect(printed).toContain("and 4,995 more");
+});
+
 // A tagged value printed as JSON, such as `value: {"_tag":"custom","factor":2.5}`.
 it("shows a word or tagged value in the words its flags take, its tag then each field by its flag's name, in a record's lines and a change list alike", async () => {
   // Hand-written, modeled on get's answer for a setting (records.ts) and

@@ -515,6 +515,7 @@ export const makeFront = (deps: {
     Sites,
     | "gate"
     | "gates"
+    | "known"
     | "limitsSet"
     | "setLimits"
     | "limitsChanged"
@@ -1052,13 +1053,25 @@ export const makeFront = (deps: {
         ...gate,
       } satisfies Obj;
     });
-  // Those something is closed at, under way or waiting, or the ones named.
+  // Those something is closed at, under way or waiting, or with `every` all
+  // Arroxy knows or has asked, or the ones named.
   const gatesIn = (where: Obj) =>
     Effect.gen(function* () {
       const named = where["sites"] as ReadonlyArray<string> | undefined;
       const sites =
         named === undefined
-          ? (deps.gates?.gates() ?? []).toSorted()
+          ? [
+              ...new Set([
+                ...(deps.gates?.gates() ?? []),
+                ...(where["every"] === true
+                  ? [
+                      ...(deps.gates?.known ?? []),
+                      ...(deps.gates?.limitsSet() ?? []).map((l) => l.site),
+                      ...(yield* deps.signIns.siteKeys),
+                    ]
+                  : []),
+              ]),
+            ].toSorted()
           : [...new Set(named.map((s) => settings.siteKeyOf(s)))];
       const closed = where["closed"] as boolean | undefined;
       if (closed === undefined) return sites;

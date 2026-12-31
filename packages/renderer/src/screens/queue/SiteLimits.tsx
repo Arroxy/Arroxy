@@ -11,10 +11,12 @@ import {
   Minus,
   Plus,
   RotateCcw,
+  SlidersHorizontal,
   SquareStack,
   Timer,
 } from "lucide-react";
-import { memo, type ReactNode } from "react";
+import { asksMoreOf } from "@arroxy/contract/values";
+import { memo, type ReactNode, useEffect, useRef, useState } from "react";
 import { Countdown } from "@/components/countdown";
 import { Button } from "@/components/ui/button";
 import { useWords } from "@/i18n";
@@ -23,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { useTaskNow } from "@/store";
 import { useAct } from "@/view/action";
 import { useEdit } from "@/view/edit";
+import { useGo } from "@/view/nav";
 import {
   accountDoors,
   type Count,
@@ -65,7 +68,8 @@ export const useDoorSays = () => {
           : t("queue.line.door.closed");
 };
 
-type Which = "atOnce" | "pause" | "hour";
+export const limitNames = ["atOnce", "pause", "hour"] as const;
+export type Which = (typeof limitNames)[number];
 export const limitIcon: Readonly<Record<Which, LucideIcon>> = {
   atOnce: SquareStack,
   pause: Timer,
@@ -242,10 +246,161 @@ function DoorTile({
   );
 }
 
-type Numbers = {
-  readonly atOnce?: Count | undefined;
-  readonly pause: Gate["pause"];
-  readonly hour?: Count | undefined;
+export type Numbers = {
+  readonly atOnce?: Limit | Count | undefined;
+  readonly pause?: Limit | undefined;
+  readonly hour?: Limit | Count | undefined;
+};
+export type Limit = Gate["pause"];
+/** Whose numbers: a site's, one account's there, or of all other sites, with what a person set of those. */
+export type LimitsOf =
+  | { readonly site: Gate["ref"]["site"]; readonly account?: string | undefined }
+  | { readonly others: object };
+/** A number in words: a pause with its unit, and 0 as what it stands for. */
+export const useLimitSays = () => {
+  const { t, lang } = useWords();
+  return (which: Which, v: number) =>
+    which === "pause" && v === 0
+      ? t("queue.line.limits.noPause")
+      : which === "pause"
+        ? new Intl.NumberFormat(lang, {
+            style: "unit",
+            unit: v >= 60_000 ? "minute" : "second",
+            unitDisplay: "short",
+            maximumFractionDigits: 1,
+          }).format(v >= 60_000 ? v / 60_000 : v / 1000)
+        : which === "hour" && v === 0
+          ? t("queue.line.limits.noLimit")
+          : formatNumber(lang, v);
+};
+/**
+ * What − and + do to the numbers of `of`, `n` as the core last said them: `to` is
+ * a press of one, none where it has nowhere to go, and `reset` gives Arroxy's
+ * back.  The first press that has an account ask for more than Arroxy would isn't
+ * saved before the person says so to `asks`, which stands where the caller puts
+ * it.  `now`: the numbers with those pressed that the core has yet to say, so each
+ * press shows at once and the next goes on from it.
+ */
+export const useSetLimits = (of: LimitsOf, n: Numbers) => {
+  const { t } = useWords();
+  const says = useLimitSays();
+  const edit = useEdit();
+  const [asked, setAsked] = useState<{
+    readonly which: Which;
+    readonly from: number;
+    readonly to: number;
+  }>();
+  const [sent, setSent] = useState<Partial<Record<Which, number>>>({});
+  // The core says a press within half a second, and one another client overrules never.
+  const settled = limitNames.every((k) => sent[k] === undefined || sent[k] === n[k]?.most);
+  useEffect(() => {
+    if (limitNames.every((k) => sent[k] === undefined)) return;
+    const t = setTimeout(() => setSent({}), settled ? 0 : 3000);
+    return () => clearTimeout(t);
+  }, [sent, settled]);
+  // From a reset until the core has said it: a press meanwhile would go on from the
+  // numbers it takes back, and an account could be raised with no question.
+  const [resetting, setResetting] = useState(false);
+  const isBack = limitNames.every((k) => n[k]?.by !== "person");
+  useEffect(() => {
+    if (!resetting) return;
+    const t = setTimeout(() => setResetting(false), isBack ? 0 : 3000);
+    return () => clearTimeout(t);
+  }, [resetting, isBack]);
+  const now: Numbers = { ...n };
+  for (const k of limitNames) {
+    const [v, most] = [n[k], sent[k]];
+    if (v !== undefined && most !== undefined && most !== v.most) {
+      const { over: _, ...rest } = v;
+      (now as Record<Which, object>)[k] = {
+        ...rest,
+        most,
+        by: "person",
+        ...(asksMoreOf(k, most, v.own) ? { over: true } : {}),
+      };
+    }
+  }
+  // What asked, which gets the focus back.
+  const pressed = useRef<Element>(null);
+  const answered = () => {
+    setAsked(undefined);
+    if (pressed.current instanceof HTMLElement) pressed.current.focus();
+  };
+  const save = (limits: Partial<Record<Which, number>> | null) => {
+    const next = limits === null ? {} : { ...sent, ...limits };
+    setSent(next);
+    void edit([
+      "others" in of
+        ? {
+            ref: { _tag: "setting", key: "other_sites" },
+            patch: { value: limits === null ? null : { ...of.others, ...next } },
+          }
+        : {
+            ref: { _tag: "gate", site: of.site },
+            patch: { ...(of.account === undefined ? {} : { account: of.account }), limits },
+          },
+    ]).then((report) => {
+      if (report !== undefined) return;
+      setSent({});
+      setResetting(false);
+    });
+  };
+  const to = (which: Which, by: 1 | -1) => {
+    const v = now[which];
+    const next = v && stepped(which, v.most, by);
+    return v === undefined || next === undefined || resetting
+      ? undefined
+      : () => {
+          setAsked(undefined);
+          if (
+            "others" in of ||
+            of.account === undefined ||
+            !asksMoreOf(which, next, v.own) ||
+            asksMoreOf(which, v.most, v.own)
+          )
+            return save({ [which]: next });
+          pressed.current = document.activeElement;
+          setAsked({ which, from: v.most, to: next });
+        };
+  };
+  const asks =
+    asked === undefined ? undefined : (
+      <div
+        role="group"
+        aria-label={t("queue.line.limits.pushedAccount")}
+        className="flex w-full flex-wrap items-center gap-2 rounded-lg border border-warning px-2.5 py-1.5 text-sm"
+      >
+        <span className="min-w-40 flex-1">{t("queue.line.limits.pushedAccount")}</span>
+        {/* It takes the focus, so the keys that asked can answer. */}
+        <Button size="sm" variant="outline" autoFocus onClick={answered}>
+          {t("queue.line.limits.keep", { number: says(asked.which, asked.from) })}
+        </Button>
+        <Button
+          size="sm"
+          onClick={() => {
+            answered();
+            save({ [asked.which]: asked.to });
+          }}
+        >
+          {t("queue.line.limits.change", { number: says(asked.which, asked.to) })}
+        </Button>
+      </div>
+    );
+  const reset = () => {
+    setAsked(undefined);
+    setResetting(true);
+    save(null);
+  };
+  return { to, reset, asks, now };
+};
+/** Which of a site's accounts one is: theirs now, or one of those they used before. */
+export const accountIs = (accounts: Gate["accounts"], account: string) => {
+  const known = accounts.some((a) => a.current === true);
+  const its = accounts.filter((a) => !known || a.current !== true);
+  const i = its.findIndex((a) => a.account === account);
+  return i < 0 || (!known && its.length === 1)
+    ? ({ is: "account" } as const)
+    : ({ is: known ? "accountBefore" : "accountOf", n: i + 1 } as const);
 };
 /** What holds the next download, and until when. */
 export type Holds = { readonly by: string; readonly until?: string | undefined };
@@ -267,33 +422,16 @@ function NumberTiles({
   sets: boolean;
 }) {
   const { t, lang, name } = useWords();
-  const edit = useEdit();
-  const save = (limits: object | null) =>
-    void edit([
-      {
-        ref: { _tag: "gate", site },
-        patch: { ...(account === undefined ? {} : { account }), limits },
-      },
-    ]);
-  const said = (which: Which, v: number) =>
-    which === "pause" && v === 0
-      ? t("queue.line.limits.noPause")
-      : which === "pause"
-        ? new Intl.NumberFormat(lang, {
-            style: "unit",
-            unit: v >= 60_000 ? "minute" : "second",
-            unitDisplay: "short",
-            maximumFractionDigits: 1,
-          }).format(v >= 60_000 ? v / 60_000 : v / 1000)
-        : which === "hour" && v === 0
-          ? t("queue.line.limits.noLimit")
-          : formatNumber(lang, v);
-  const shown = (["atOnce", "pause", "hour"] as const).flatMap((which) => {
-    const v = n[which];
+  const said = useLimitSays();
+  const { to, reset, asks, now } = useSetLimits({ site, account }, n);
+  const shown = limitNames.flatMap((which) => {
+    const v = now[which];
     return v === undefined ? [] : [{ which, v }];
   });
   const changed = shown.filter(({ v }) => v.most !== v.own);
   const pushed = changed.some(({ v }) => v.over === true);
+  // Only what was set for this one goes back here; the rest are of all other sites.
+  const mine = shown.some(({ v }) => v.by === "person");
   return (
     <>
       {shown.map(({ which, v }) => {
@@ -301,10 +439,6 @@ function NumberTiles({
         const used = "used" in v ? (v as Count).used : undefined;
         const held = holds?.by === holdsOf[which];
         const unlimited = which === "hour" && v.most === 0;
-        const to = (by: 1 | -1) => {
-          const next = stepped(which, v.most, by);
-          return next === undefined ? undefined : () => save({ [which]: next });
-        };
         return (
           <Tile
             key={which}
@@ -328,12 +462,17 @@ function NumberTiles({
             }
           >
             {sets ? (
-              <Stepper what={`${name.site(site)}, ${label}`} less={to(-1)} more={to(1)} />
+              <Stepper
+                what={`${name.site(site)}, ${label}`}
+                less={to(which, -1)}
+                more={to(which, 1)}
+              />
             ) : undefined}
           </Tile>
         );
       })}
-      {sets && changed.length > 0 ? (
+      {asks === undefined ? null : <li className="col-span-full">{asks}</li>}
+      {sets && (mine || changed.length > 0) ? (
         <li className="col-span-full flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-xs text-muted-foreground">
           {pushed ? (
             <span className="text-warning">
@@ -351,10 +490,14 @@ function NumberTiles({
                 .join(" · "),
             })}
           </span>
-          <Button size="xs" variant="outline" onClick={() => save(null)}>
-            <RotateCcw aria-hidden />
-            {t("queue.line.limits.reset")}
-          </Button>
+          {mine ? (
+            <Button size="xs" variant="outline" onClick={reset}>
+              <RotateCcw aria-hidden />
+              {t("queue.line.limits.reset")}
+            </Button>
+          ) : (
+            <span>{t("queue.line.limits.fromOthers")}</span>
+          )}
         </li>
       ) : null}
     </>
@@ -384,6 +527,7 @@ export const SiteLimits = memo(function SiteLimits({
   silent?: boolean;
 }) {
   const { t } = useWords();
+  const go = useGo();
   const { site } = gate.ref;
   const sets = gate.hour !== undefined;
   const shut = accountDoors(gate);
@@ -406,11 +550,9 @@ export const SiteLimits = memo(function SiteLimits({
           <DoorTile door={out} label={t("queue.line.limits.signedOut")} tries={first} />
         </ul>
       )}
-      {gate.accounts.map((a, i) => {
-        const label =
-          gate.accounts.length === 1
-            ? t("queue.line.limits.account")
-            : t("queue.line.limits.accountOf", { n: i + 1 });
+      {gate.accounts.map((a) => {
+        const { is, ...which } = accountIs(gate.accounts, a.account);
+        const label = t(`queue.line.limits.${is}`, which);
         return (
           <ul key={a.account} className={grid} aria-label={label}>
             <DoorTile
@@ -427,6 +569,17 @@ export const SiteLimits = memo(function SiteLimits({
           </ul>
         );
       })}
+      {sets ? (
+        <Button
+          size="xs"
+          variant="outline"
+          className="self-end pointer-coarse:h-9"
+          onClick={() => go("settings", { settings: `limits.${site}` })}
+        >
+          <SlidersHorizontal aria-hidden />
+          {t("queue.line.limits.inSettings")}
+        </Button>
+      ) : null}
     </div>
   );
 });

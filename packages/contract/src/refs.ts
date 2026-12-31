@@ -469,6 +469,10 @@ export const GateWhere = annotate(
   struct({
     sites: optDescribed(arr(SiteKey), "Only these sites, by their keys"),
     closed: optDescribed(Schema.Boolean, "Closed to all or some on the connection in use, or not"),
+    every: optDescribed(
+      Schema.Boolean,
+      "Every site Arroxy knows or has asked, not only those in use now",
+    ),
   }),
   { identifier: "GateWhere" },
 );

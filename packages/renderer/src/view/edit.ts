@@ -1,4 +1,4 @@
-import { type EditItem, useStore, type WriteReport } from "@/store";
+import { type EditItem, useStoreNow, type WriteReport } from "@/store";
 import { unsavedBy, unsavedIn, unsavedToast } from "@/view/refused";
 
 /**
@@ -7,8 +7,9 @@ import { unsavedBy, unsavedIn, unsavedToast } from "@/view/refused";
  * core's report once it saved them all, else with nothing.
  */
 export function useEdit(): (items: ReadonlyArray<EditItem>) => Promise<WriteReport | undefined> {
-  const s = useStore();
+  const now = useStoreNow();
   return async (items) => {
+    const s = now();
     const { report, why } = await s.edit(items).then(
       (r) => ({ report: r, why: unsavedIn(r) }),
       (e: unknown) => ({ report: undefined, why: unsavedBy(e) }),

@@ -1170,6 +1170,20 @@ export const SiteLimits = vstruct({
   pause: optDescribed(Pause, "The pause from one look-up to the next, about"),
   hour: optDescribed(Tallied, "Look-ups an hour; 0: any number"),
 });
+/**
+ * Whether `most` of one of these limits asks more of a site than `than` does:
+ * more at once, a shorter pause, or more an hour, where 0 is any number.
+ */
+export const asksMoreOf = (
+  which: "atOnce" | "pause" | "hour",
+  most: number,
+  than: number,
+): boolean =>
+  which === "pause"
+    ? most < than
+    : which === "hour"
+      ? than !== 0 && (most === 0 || most > than)
+      : most > than;
 // Go easy on sites, which slowed every site by a factor until each had limits
 // of its own.  Kept so that a script which still sets it hears where it went.
 export const Gentle = anyOf([

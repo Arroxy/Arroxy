@@ -16,6 +16,7 @@
 // download and no order: who goes first is the Dispatcher's, and what an
 // answer means is Sites'.
 
+import { asksMoreOf } from "@arroxy/contract/values";
 import { Clock, Duration, Effect, Fiber, Random, Scope } from "effect";
 import type { SqlClient, SqlError } from "effect/sql";
 import type { Tried } from "./sites.ts";
@@ -128,6 +129,8 @@ export interface Most {
   readonly own: number;
   /** It asks more of the site than Arroxy would. */
   readonly over?: true;
+  /** Whose it is, where it isn't Arroxy's: a person's for this one, or for all other sites. */
+  readonly by?: "person" | "other_sites";
 }
 /** The three numbers of a site, or of one account there, with how much of each is used. */
 export interface Numbers {
@@ -142,8 +145,10 @@ export interface GateView {
   /** The site's total, its hour on the connection asked for. */
   readonly total: Numbers;
   readonly closed: ReadonlyArray<ClosedPart>;
-  /** The accounts asked as within the last hour, or with numbers of a person's. */
-  readonly accounts: ReadonlyArray<Numbers & { readonly account: Account }>;
+  /** `current`, those asked as within the last hour, and those with numbers of a person's. */
+  readonly accounts: ReadonlyArray<
+    Numbers & { readonly account: Account; readonly current?: true }
+  >;
   /** By the key a wait names; who waits in each, only the Dispatcher knows. */
   readonly lines: ReadonlyArray<LineOf & { readonly key: string }>;
 }
@@ -355,16 +360,9 @@ const about = (usual: Limits["pause"], ms: number): Limits["pause"] => {
 /** All three numbers. */
 export type AllLimits = { readonly [K in keyof OwnLimits]-?: number };
 export const limitNames = ["atOnce", "pause", "hour"] as const;
-/** Whether a number asks more of a site than `than` does. */
-const isOver = (which: keyof OwnLimits, most: number, than: number) =>
-  which === "pause"
-    ? most < than
-    : which === "hour"
-      ? than !== 0 && (most === 0 || most > than)
-      : most > than;
 /** Whether any of `then` asks more of a site than `now` does. */
 export const asksMore = (then: AllLimits, now: AllLimits) =>
-  limitNames.some((k) => isOver(k, then[k], now[k]));
+  limitNames.some((k) => asksMoreOf(k, then[k], now[k]));
 /** A person's numbers once `to` changed them. */
 const changedBy = (had: OwnLimits | undefined, to: LimitsPatch | null): OwnLimits => {
   const of = (k: keyof OwnLimits) =>
@@ -1414,17 +1412,24 @@ export const makeSiteGates = Effect.fn(function* (deps: {
           .filter(([k]) => (JSON.parse(k) as [string])[0] === site)
           .map(([, o]) => o.stamp),
       ),
-    view: ({ site, route }: GateKey): GateView => {
+    /** `current`: the account signed in as there now, if any. */
+    view: ({ site, route }: GateKey, current?: Account): GateView => {
       const at = Number(clocks.currentTimeNanosUnsafe() / 1000n);
       const p = pacedAt(site);
       const rule = ruleOf(site);
       const numbers = (account?: Account): Numbers => {
         const now_ = limitsAt(site, account);
         const usual = account === undefined ? rule : rule.account;
-        const most = (which: keyof OwnLimits, holds: number, own: number) => ({
+        const mine = own.get(ownKey(site, account));
+        const most = (which: keyof OwnLimits, holds: number, usually: number) => ({
           most: holds,
-          own,
-          ...(isOver(which, holds, own) ? { over: true as const } : {}),
+          own: usually,
+          ...(asksMoreOf(which, holds, usually) ? { over: true as const } : {}),
+          ...(mine?.[which] !== undefined
+            ? { by: "person" as const }
+            : account === undefined && rule.shared === true && others[which] !== undefined
+              ? { by: "other_sites" as const }
+              : {}),
         });
         const hour = hourAt(
           account === undefined ? { site, route, searches: false } : { account: nowOf(account) },
@@ -1445,7 +1450,9 @@ export const makeSiteGates = Effect.fn(function* (deps: {
           },
         };
       };
+      const signedIn = current === undefined ? undefined : nowOf(current);
       const shown = new Set([
+        ...(signedIn === undefined ? [] : [signedIn]),
         ...(accountsAt.get(site) ?? []),
         ...[...own.keys()]
           .map((k) => JSON.parse(k) as [string, Account | null])
@@ -1474,11 +1481,12 @@ export const makeSiteGates = Effect.fn(function* (deps: {
         accounts: [...shown].flatMap((account) => {
           const its = numbers(account);
           const set = own.get(ownKey(site, account));
-          return its.hour.used === 0 &&
+          return account !== signedIn &&
+            its.hour.used === 0 &&
             its.atOnce.used === 0 &&
             (set?.atOnce ?? set?.pause ?? set?.hour) === undefined
             ? []
-            : [{ account, ...its }];
+            : [{ account, ...(account === signedIn ? { current: true as const } : {}), ...its }];
         }),
         lines: [...lines.values()].filter((l) => l.site === site),
       };

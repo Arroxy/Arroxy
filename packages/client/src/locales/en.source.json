@@ -7137,8 +7137,8 @@
         "note": "Printed by the command line's `library list` while the Library holds nothing."
       },
       "gatesIdle": {
-        "text": "No site is in use now, and none has turned Arroxy away",
-        "note": "Printed by the command line's `limits list` while nothing is downloaded from any site, nothing waits for one, and no site refused Arroxy."
+        "text": "No site is in use now, and none has turned Arroxy away. See every site's limits: {command}",
+        "note": "Printed by the command line's `limits list` while nothing is downloaded from any site, nothing waits for one, and no site refused Arroxy. {command} is a command line."
       },
       "gateOpen": {
         "text": "Open: it lets Arroxy in",
@@ -7157,12 +7157,20 @@
         "note": "Printed by the command line's `limits show <site>`: the same as the site's line above it, for one account the person is signed in with there. {id} is Arroxy's own id of the account, which `--account` takes."
       },
       "gateOwn": {
-        "text": "Your own limits. Arroxy's: {most} at once, {seconds, plural, =0 {no pause} other {about {seconds, number} s}}, {hour, plural, =0 {any number} other {{hour, number}}} an hour{over, select, site {. Yours ask for more: the site may refuse sooner} account {. Yours ask for more: the site may lock the account} other {}}",
-        "note": "Printed by the command line's `limits show <site>` under a site's or an account's limits when the person set their own: what Arroxy would keep to by itself, and a warning where the person's ask the site for more than that. {hour} is how many links it may look up in an hour, 0 for any number."
+        "text": "{by, select, others {Your limits for all other sites.} other {Your own limits.}} Arroxy's: {most} at once, {seconds, plural, =0 {no pause} other {about {seconds, number} s}}, {hour, plural, =0 {any number} other {{hour, number}}} an hour{over, select, site {. Yours ask for more: the site may refuse sooner} account {. Yours ask for more: the site may lock the account} other {}}",
+        "note": "Printed by the command line's `limits show <site>` under a site's or an account's limits when the person set their own: what Arroxy would keep to by itself, and a warning where the person's ask the site for more than that. {hour} is how many links it may look up in an hour, 0 for any number. {by}: `others` where the person set no limits for this site but did for all sites Arroxy has no numbers for."
       },
       "gateLine": {
         "text": "{kind, select, look_up {{count, plural, one {# link to look up} other {# links to look up}}} name_search {{count, plural, one {# name to search for} other {# names to search for}}} download {{count, plural, one {# download} other {# downloads}}} other {{count, plural, one {# subtitle or picture} other {# subtitles or pictures}}}} {account, select, in {waiting, signed in} other {waiting}}{by, select, closed {, until {time}} trying {, while one tries the site} pause {, for the pause between requests} hour {, until {time}, as this hour's links are used up} full {, until another finishes} other {}}",
         "note": "Printed by the command line's `limits show <site>`, one line for each group that waits at the site for the same thing. {by}: what holds them: the site is closed, one of them tries it for all, the pause between two requests, the site's or the account's limit for an hour, or as many running as may. {time} is a time of day."
+      },
+      "gateNext": {
+        "text": "Next in line:",
+        "note": "Printed by the command line's `limits show <site>`, over a numbered list of the downloads whose turn at that site comes next, the first to go at the top."
+      },
+      "gateNextMore": {
+        "text": "and {count, plural, one {# more} other {# more}}",
+        "note": "Printed by the command line's `limits show <site>` under the numbered list of the downloads whose turn comes next: how many more wait after them."
       },
       "folderEmpty": {
         "text": "No folders of your own yet. Add one of videos or music you already have: {command}",

@@ -30,7 +30,7 @@ export const tagMessages: { readonly [tag: string]: string } = {
   signin: "A site's sign-in",
   site: "A site's own settings, such as the profile its links get",
   device: "A device",
-  gate: "Whether a site lets Arroxy in now, how much of its limits is used, and what waits there",
+  gate: "Whether a site lets Arroxy in now, how much of its limits is used, and what waits there, the next to go first",
   own_folder:
     "A folder of the person's own in the Library; an edit of one with no id, its patch a path, adds it",
   found_file: "A file in a folder of the person's own",

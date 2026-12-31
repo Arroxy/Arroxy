@@ -1713,18 +1713,25 @@ const noGates: ReadonlyArray<Gate> = [];
  * waiting. None until the core answers, and from one too old to have them.
  */
 export function useGates(site?: string): ReadonlyArray<Gate> {
+  return useGatesOf(`gates ${site ?? ""}`, site === undefined ? {} : { sites: [site] })[0];
+}
+/** The same of every site Arroxy knows or has asked, and whether the core has yet to say them. */
+export function useEveryGate(): readonly [gates: ReadonlyArray<Gate>, coming: boolean] {
+  return useGatesOf("gates every", { every: true });
+}
+function useGatesOf(
+  name: string,
+  where: { readonly sites?: ReadonlyArray<string>; readonly every?: true },
+): readonly [ReadonlyArray<Gate>, boolean] {
   const l = useCore();
-  const name = `gates ${site ?? ""}`;
-  useEffect(
-    () => l.follow(name, { _tag: "gate", where: site === undefined ? {} : { sites: [site] } }),
-    [l, name, site],
-  );
+  const of = JSON.stringify(where);
+  useEffect(() => l.follow(name, { _tag: "gate", where: JSON.parse(of) as object }), [l, name, of]);
   const set = useSyncExternalStore(l.subscribe, () => l.get().sets[name]);
   return useMemo(
     () =>
       set === undefined || set.refused !== undefined
-        ? noGates
-        : ([...set.records.values()] as unknown as ReadonlyArray<Gate>),
+        ? [noGates, set === undefined]
+        : [[...set.records.values()] as unknown as ReadonlyArray<Gate>, false],
     [set],
   );
 }

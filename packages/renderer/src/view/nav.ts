@@ -79,8 +79,10 @@ export type SettingsAt =
   | "updates"
   | "appearance"
   | "speed"
+  | "limits"
   | "hotkey"
   | "command"
+  | `limits.${string}` // one site's, by its key
   | `choice.${string}`
   | `site_key.${string}`;
 /** The rows of a download's choices that an action asking for a value leads to. */

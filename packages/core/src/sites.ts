@@ -2560,6 +2560,7 @@ const readerOf = (o: { readonly fixture: boolean }) => {
     .map((r) => r.site);
   return {
     signInSites,
+    known: rules.filter((r) => r.home !== false).map((r) => r.site),
     names: rules.flatMap((r): ReadonlyArray<SiteName> => [
       {
         site: r.site,
@@ -2689,6 +2690,8 @@ export interface SiteRules {
   // The sites that take a sign-in, most popular first (the order of `popular`,
   // then the rest by name): the order every list of sign-ins shows.
   readonly signInSites: ReadonlyArray<string>;
+  /** The sites a rule names whose links a person may give: no service asked about their items. */
+  readonly known: ReadonlyArray<string>;
   // Each of these rules' sites by its name for people, with the page a
   // client opens to visit it, as the core serves them.
   readonly names: ReadonlyArray<SiteName>;
@@ -2818,6 +2821,7 @@ export const siteRules = (o: { readonly fixture: boolean }): SiteRules => {
   const r = readerOf(o);
   return {
     signInSites: r.signInSites,
+    known: r.known,
     names: r.names,
     popular: r.popular,
     recognize: r.recognize,
@@ -4724,6 +4728,7 @@ export interface SitesSignIns {
   readonly useOf: (site: string) => Effect.Effect<"needed" | "better" | "always">;
   readonly isOff: (site: string) => Effect.Effect<boolean>;
   readonly expire: (credential: Credential) => Effect.Effect<SignInState>;
+  readonly lastSeen: (site: string) => Effect.Effect<Credential | undefined>;
 }
 
 // A scratch folder of its own under `root`, in the data folder, named
@@ -12337,6 +12342,8 @@ export const makeSites = Effect.fn(function* (deps: {
       const { kind, as } = gates.standing(line).of;
       return { kind, account: as };
     },
+    /** The sites a rule names. */
+    known: deps.rules.known,
     /** The sites with something closed, under way or waiting. */
     gates: (): ReadonlyArray<string> => [
       ...new Set([
@@ -12350,7 +12357,16 @@ export const makeSites = Effect.fn(function* (deps: {
     gate: (site: string) =>
       Effect.gen(function* () {
         const current = routeKey(yield* settings.routeTo(homeOf(site)).pipe(Effect.orDie));
-        const { total, closed, accounts: asked, lines } = gates.view({ site, route: current });
+        const signedIn = yield* signIns.lastSeen(site);
+        const {
+          total,
+          closed,
+          accounts: named,
+          lines,
+        } = gates.view(
+          { site, route: current },
+          signedIn === undefined ? undefined : yield* accounts.idOf(signedIn),
+        );
         const waiting = new Map<string, { n: number; readonly next: string }>();
         const here = new Set(lines.map((l) => l.key));
         const queued = new Set<string>();
@@ -12395,7 +12411,8 @@ export const makeSites = Effect.fn(function* (deps: {
           waiting: [...shown.values()].reduce((n, l) => n + l.waiting, 0),
           ...total,
           inLine: { count: queued.size, first: [...queued].slice(0, IN_LINE_SHOWN) },
-          accounts: asked,
+          ...(pacingOf(site).shared === true ? { shared: true as const } : {}),
+          accounts: named,
           connections: [...routes].map((route) => {
             const here = closed.filter((c) => c.route === route);
             const all = here.find((c) => c.account === undefined && !c.extras);
@@ -12692,6 +12709,8 @@ export const makeSites = Effect.fn(function* (deps: {
     // the site's go on as they would now.
     signInChanged: (site: string | undefined, use: boolean) =>
       Effect.gen(function* () {
+        // Its gate names the account signed in as.
+        if (site !== undefined) yield* deps.gateChanged(site);
         const now_ = new Map<string, Account | undefined>();
         for (const line of new Set(deps.inLines().map((w) => w.line))) {
           const { site: on } = gates.standing(line).of;

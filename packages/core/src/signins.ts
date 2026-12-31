@@ -1815,6 +1815,15 @@ export const makeSignIns = Effect.fn(function* (deps: {
   return {
     credential,
     useOf,
+    // The site's sign-in as the last look saw it: it looks nowhere, so it never
+    // has a person asked for anything.  None where its cookies may be a visit's
+    // alone (`maybeVisit`).
+    lastSeen: (site: string): Effect.Effect<Credential | undefined> =>
+      !deps.takesSignIn(site) || deps.sessionOf(site).length === 0
+        ? Effect.succeed(undefined)
+        : Effect.map(stateOf(site), ({ state }) =>
+            state._tag === "signed_in" ? state.credential : undefined,
+          ),
     // The site signed `credential` out: its source's cookies stay expired
     // until they change, and the record says so.  Its sign-in after, as
     // `credential` gives it, which another source may still hold.

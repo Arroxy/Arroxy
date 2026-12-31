@@ -770,6 +770,34 @@ const signedInAt = (h: Effect.Success<typeof setup>, site: string) =>
     return h.push(site, [{ name, value: "v", domain: rules.hostsOf(site)[0]!, path: "/" }]);
   });
 
+it.effect(
+  "a site's gate names the account signed in as before anything was asked as it, whose limits so can be set, and says whose each number is: the person's for it, theirs for all other sites, or else Arroxy's",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.otherSites({ pause: 3000 });
+      expect((yield* h.sites.gate("youtube")).accounts).toEqual([]);
+      yield* signedInAt(h, "youtube");
+      const [account] = (yield* h.sites.gate("youtube")).accounts;
+      expect(h.sites.knowsAccount("youtube", account!.account)).toBe(true);
+      // The same number as Arroxy's, and theirs all the same.
+      yield* h.sites.setLimits("youtube", account!.account, { atOnce: account!.atOnce.own });
+      const { accounts, shared } = yield* h.sites.gate("youtube");
+      expect(accounts).toMatchObject([{ current: true, atOnce: { by: "person" } }]);
+      expect(accounts[0]!.hour.by).toBeUndefined();
+      expect(shared).toBeUndefined();
+
+      yield* h.sites.setLimits("example.org", undefined, { atOnce: 1 });
+      const other = yield* h.sites.gate("example.org");
+      expect(other).toMatchObject({
+        shared: true,
+        atOnce: { most: 1, by: "person" },
+        pause: { most: 3000, by: "other_sites" },
+      });
+      expect(other.hour.by).toBeUndefined();
+    }),
+);
+
 // A site's own limit runs out for hours: slowing down doesn't help, so the
 // hold says when it resets, and says the same after a restart.
 it.effect(

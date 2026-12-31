@@ -1738,11 +1738,16 @@ const GateClosed = struct({
   named: Schema.Boolean, // the site named the time; else Arroxy guessed it
   tries: opt(TaskId), // the download that tries it now for all who wait
 });
-// A limit now, and the one Arroxy sets by itself: they differ where a person
-// set their own.  An hour's is 0 where any number may go.  `over`: it asks more
-// of the site than Arroxy would, which may have it refuse sooner, or lock an
-// account.
-const limit = { most: Schema.Int, own: Schema.Int, over: opt(Yes) };
+/** Whose number a limit is, where it isn't Arroxy's. */
+export const LimitBy = enumOf("LimitBy", {
+  person: "The person's, set for this one",
+  other_sites: "The person's, set for all other sites",
+});
+// A limit now, the one Arroxy sets by itself, and whose it is, which may be a
+// person's though it is the same.  An hour's is 0 where any number may go.
+// `over`: it asks more of the site than Arroxy would, which may have it refuse
+// sooner, or lock an account.
+const limit = { most: Schema.Int, own: Schema.Int, over: opt(Yes), by: opt(LimitBy) };
 const GatePause = struct(limit); // milliseconds, about, from one request to the next
 const GateCount = struct({ used: Schema.Int, ...limit });
 // One site's door (core, site-gates.ts): whether it lets Arroxy in, what of
@@ -1755,12 +1760,23 @@ export const GateRecord = record("gate", OwnText, GateOne, {
   pause: GatePause, // between look-ups
   // The look-ups of the last hour on the connection in use.
   hour: opt(GateCount),
+  // Arroxy has no numbers for it, so what the person didn't set here is as the
+  // setting `other_sites` says.
+  shared: opt(Yes),
   // The downloads that wait their turn there, the next first: `first` holds at
   // most 100 of them.
   inLine: opt(struct({ count: Schema.Int, first: arr(TaskId) })),
-  // Those signed in as within the last hour, whose limits hold beside the site's.
+  // The one signed in as now (`current`), but where its cookies may be a visit's
+  // alone (a sign-in's `maybeVisit`); those asked as within the last hour; and
+  // those with numbers of the person's.  Their limits hold beside the site's.
   accounts: arr(
-    struct({ account: OwnText, atOnce: opt(GateCount), pause: GatePause, hour: GateCount }),
+    struct({
+      account: OwnText,
+      current: opt(Yes),
+      atOnce: opt(GateCount),
+      pause: GatePause,
+      hour: GateCount,
+    }),
   ),
   // The one its requests go out on now, then any other, direct or through a
   // proxy, where the site is closed or some still wait.

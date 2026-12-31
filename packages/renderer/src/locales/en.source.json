@@ -2654,6 +2654,10 @@
           "text": "Your account {n}",
           "note": "Label of one of a site's limits, in a small box with its number. This one is of one of the person's several accounts at the site. {n} is its number, from 1."
         },
+        "accountBefore": {
+          "text": "Earlier account {n}",
+          "note": "Label of one of a site's limits, in a small box with its number. This one is of an account the person used at the site before the one they are signed in with now. {n} is its number, from 1."
+        },
         "atOnce": {
           "text": "At once",
           "note": "Label of one of a site's limits, in a small box with its number. How many downloads run at the site at the same time."
@@ -2709,6 +2713,22 @@
         "pushedAccount": {
           "text": "More than Arroxy would ask with your account: the site may lock it.",
           "note": "Warning under an account's limits at a site, once the person set one higher than Arroxy would."
+        },
+        "keep": {
+          "text": "Keep {number}",
+          "note": "Button beside the warning that a site may lock the person's account if Arroxy asks it for more: leaves the limit as it is. {number} is the limit now, such as 2, 9 sec or No limit."
+        },
+        "change": {
+          "text": "Change to {number}",
+          "note": "Button beside the warning that a site may lock the person's account if Arroxy asks it for more: changes the limit all the same. {number} is the new limit, such as 3, 6 sec or No limit."
+        },
+        "fromOthers": {
+          "text": "Set for all other sites",
+          "note": "Under a site's limits, after Arroxy's own numbers: the numbers shown are those the person set for all sites Arroxy has no numbers for. All other sites is the name of that row in Settings (settings.limits.others): word it the same."
+        },
+        "inSettings": {
+          "text": "Limits of all sites",
+          "note": "Button under a site's limits: opens the Settings page Site limits, at this site."
         }
       },
       "needYou": {
@@ -6810,6 +6830,11 @@
         "note": "Name of a Settings page in the side navigation: the speed limit, how many downloads run at once, how gently Arroxy asks sites.",
         "limit": 20
       },
+      "limits": {
+        "text": "Site limits",
+        "note": "Name of a Settings page in the side navigation: how fast Arroxy goes at each site, as how many downloads at once, the pause between links and how many links an hour.",
+        "limit": 20
+      },
       "converting": {
         "text": "Converting",
         "note": "Name of a Settings page in the side navigation about converting video to another format: on the graphics card or the processor, how many at once, and the numbers each quality word means.",
@@ -7332,6 +7357,76 @@
     "defaultsHint": {
       "text": "What every profile uses for the choices it leaves unset.",
       "note": "Explanatory line under the defaults label: what each profile uses for the choices it leaves unset."
+    },
+    "limits": {
+      "hint": {
+        "text": "How fast Arroxy goes at each site, so that none turns it away. Arroxy sets these itself; change one to go slower or faster there.",
+        "note": "Line at the top of the Settings page Site limits, over a list of sites with three numbers each."
+      },
+      "accounts": {
+        "text": "An account you sign in with has limits of its own, which show under its site, at some sites only after Arroxy has used it.",
+        "note": "Second line at the top of the Settings page Site limits: why a site may have a second row, for the person's account there."
+      },
+      "atOnce": {
+        "text": "Downloads from the site at the same time.",
+        "note": "On the Settings page Site limits, after the bold words At once (queue.line.limits.atOnce): what that number is."
+      },
+      "pause": {
+        "text": "The time between two links Arroxy looks up there.",
+        "note": "On the Settings page Site limits, after the bold word Pause (queue.line.limits.pause): what that number is. To look up a link is to ask the site what it leads to."
+      },
+      "hour": {
+        "text": "The most links it looks up there in an hour.",
+        "note": "On the Settings page Site limits, after the bold words Per hour (queue.line.limits.hour): what that number is. It is Arroxy."
+      },
+      "sites": {
+        "text": "Sites",
+        "note": "Title on the Settings page Site limits, over the sites that have limits of their own."
+      },
+      "others": {
+        "text": "All other sites",
+        "note": "On the Settings page Site limits: name of the row with the limits of every site that has none of its own."
+      },
+      "othersHint": {
+        "text": "Each site without limits of its own.",
+        "note": "Under All other sites on the Settings page Site limits: which sites its numbers are for."
+      },
+      "account": {
+        "text": "{site}: your account",
+        "note": "On the Settings page Site limits: name of the row with the limits of the person's account at a site. {site} is the site's name."
+      },
+      "accountOf": {
+        "text": "{site}: your account {n}",
+        "note": "On the Settings page Site limits: name of the row with the limits of one of the person's several accounts at a site. {site} is the site's name, {n} the account's number, from 1."
+      },
+      "accountBefore": {
+        "text": "{site}: earlier account {n}",
+        "note": "On the Settings page Site limits: name of the row with the limits of an account the person used at a site before the one they are signed in with now. {site} is the site's name, {n} the account's number, from 1."
+      },
+      "accountHint": {
+        "text": "Counts within the site’s numbers.",
+        "note": "Under an account on the Settings page Site limits: what goes with the account counts in the limits of the site too."
+      },
+      "follow": {
+        "text": "{count, plural, one {# site goes by these} other {# sites go by these}}",
+        "note": "Button on the Settings page Site limits, under the limits of all other sites: shows the sites that Arroxy has asked and that have no limits of their own. {count} is how many."
+      },
+      "reset": {
+        "text": "{name}: back to Arroxy’s own",
+        "note": "Hint of a small button beside a site's name on the Settings page Site limits, once the person changed its limits. {name} is the site."
+      },
+      "resetShared": {
+        "text": "{name}: back to the limits of all other sites",
+        "note": "Hint of a small button beside a site's name on the Settings page Site limits, once the person changed its limits, where Arroxy has none for that site alone. {name} is the site."
+      },
+      "each": {
+        "text": "Limits of each site",
+        "note": "In Settings, Speed: name of a row whose button opens the page Site limits."
+      },
+      "eachHint": {
+        "text": "How many at once, the pause between links and how many an hour.",
+        "note": "In Settings, Speed, under Limits of each site: what can be set there."
+      }
     },
     "profileFolder": {
       "text": "{profile} saves to its own folder: {folder}",

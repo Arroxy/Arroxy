@@ -107,6 +107,7 @@ const things = [
   "sleep_when_done",
   // Reset Arroxy carried out, whatever parts it took.
   "reset",
+  "site_limits",
   // Settings' Logs opened, which reads the log by itself.
   "logs",
   // A proxy found on the computer taken for a download that got no answer.
@@ -404,6 +405,7 @@ export const usesOf = (c: Call): ReadonlyArray<string> => {
   ];
   const timing = (c.method === "add" ? [p] : did.map((i) => objOf(i["patch"]))).flatMap(timingOf);
   const reset = did.some((i) => objOf(i["ref"])["_tag"] === "reset_arroxy") ? ["reset"] : [];
+  const limited = did.some((i) => objOf(i["ref"])["_tag"] === "gate") ? ["site_limits"] : [];
   const found = did.some((i) => objOf(i["patch"])["ifAnswers"] !== undefined)
     ? ["found_proxy"]
     : [];
@@ -420,6 +422,7 @@ export const usesOf = (c: Call): ReadonlyArray<string> => {
     ...reported,
     ...timing,
     ...reset,
+    ...limited,
     ...found,
     ...switched,
   ];

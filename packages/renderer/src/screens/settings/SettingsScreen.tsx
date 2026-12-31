@@ -25,6 +25,7 @@ import {
   Cpu,
   Download,
   Gauge,
+  Hourglass,
   Globe,
   Heart,
   Info,
@@ -127,6 +128,7 @@ import { TitleLanguage } from "./TitleLanguage";
 import { Tools } from "./Tools";
 import { LibrarySection } from "./Library";
 import { LinksPage } from "./Links";
+import { type LedSite, SiteLimitsPage } from "./SiteLimitsPage";
 
 const icons: Record<Page, LucideIcon> = {
   appearance: Palette,
@@ -136,6 +138,7 @@ const icons: Record<Page, LucideIcon> = {
   downloads: Download,
   links: Signpost,
   speed: Gauge,
+  limits: Hourglass,
   converting: Cpu,
   network: Globe,
   pinned: Pin,
@@ -173,6 +176,8 @@ const placed = new Set([
   "title_language",
   "incoming_port",
   "usage_reports",
+  // On Site limits (SiteLimitsPage.tsx).
+  "other_sites",
   "library.look_in",
   // Set by the pin beside each choice, in every choice editor (view/pins.ts).
   "pinned_choices",
@@ -215,12 +220,18 @@ export function SettingsScreen({
     const t = setTimeout(() => setMarked(undefined), 2500);
     return () => clearTimeout(t);
   }, [marked]);
+  // A site on Site limits, where most are folded away.
+  const [ledSite, setLedSite] = useState((): LedSite => {
+    const { site } = landing(open);
+    return site === undefined ? undefined : { site };
+  });
   const pick = (k: Page) => {
     setFind("");
     setMarked(undefined);
     setAt(k);
     setOpened(true);
     setLed(undefined);
+    setLedSite(undefined);
   };
   const q = find.trim();
   // Library's page shows while the core serves its setting, which a core
@@ -240,8 +251,9 @@ export function SettingsScreen({
   // The row a link or Enter went to: scrolled to and marked once it shows,
   // then forgotten, which takes its mark away.
   const [jump, setJump] = useState<Jump | undefined>(() => {
-    const { setting: key, ask, row, choice } = landing(open);
+    const { setting: key, ask, row, choice, site } = landing(open);
     if (choice !== undefined) return { choice };
+    if (site !== undefined) return { label: x.name.site(site) };
     if (row !== undefined)
       return { label: row === "hotkey" ? x.pref("hotkeyOn") : x.t("settings.cli") };
     if (ask !== undefined) return { label: x.t(`settings.asks.${ask}`) };
@@ -312,6 +324,7 @@ export function SettingsScreen({
     if (page === undefined) return void rowControl(row)?.focus();
     if (row.dataset["choice"] !== undefined) return toChoice(row.dataset["choice"], page);
     pick(page);
+    if (page === "limits") setLedSite({ site: row.dataset["found"] ?? "" });
     setJump({ label: row.dataset["found"] ?? "" });
   };
   const shown = q === "" ? [at] : pages;
@@ -459,6 +472,7 @@ export function SettingsScreen({
                         k={k}
                         lines={marked}
                         from={from}
+                        led={ledSite}
                         go={(to) => {
                           pick(to);
                           // The link pressed goes with its page.
@@ -526,9 +540,11 @@ function PageOf({
   k,
   lines,
   from,
+  led,
   go,
 }: {
   k: Page;
+  led: LedSite;
   lines: At["lines"];
   from: At["from"];
   go: (k: Page) => void;
@@ -547,7 +563,9 @@ function PageOf({
     case "links":
       return <LinksPage lines={lines} from={from} />;
     case "speed":
-      return <Speed />;
+      return <Speed go={go} />;
+    case "limits":
+      return <SiteLimitsPage led={led} />;
     case "converting":
       return <Converting />;
     case "network":
@@ -937,13 +955,21 @@ function DefaultsPage({ k }: { k: Page }) {
 }
 
 /** How fast downloads go, and how much goes on at once. */
-function Speed() {
+function Speed({ go }: { go: (k: Page) => void }) {
   const x = useText();
+  const finding = useFind() !== "";
   return (
     <>
       <Group title={x.t("settings.speed")}>
         <SettingRow k="speed_limit" />
         <SettingRow k="slots.network" />
+        {finding ? null : (
+          <Row label={x.t("settings.limits.each")} hint={x.t("settings.limits.eachHint")}>
+            <Button size="sm" variant="outline" onClick={() => go("limits")}>
+              {x.t("settings.section.limits")}
+            </Button>
+          </Row>
+        )}
       </Group>
       <Group title={x.t("settings.advanced")}>
         <SettingRow k="connections" />
@@ -1405,7 +1431,6 @@ function Others() {
   const others = s.settings.filter(
     (r) =>
       !placed.has(r.ref.key) &&
-      r.ref.key !== "other_sites" && // the limits page's
       !r.ref.key.startsWith("tools.") &&
       !r.ref.key.startsWith("site_key."),
   );
