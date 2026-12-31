@@ -1550,25 +1550,44 @@ describe("probe", () => {
         );
         expect(errorOf(unknown.result)).toMatchObject({ code: "yt_dlp_error" });
         expect(unknown.commands[1]?.args).not.toContain("--ignore-no-formats-error");
-        const premiere = yield* probeWith(
-          {
-            stdout: [
-              JSON.stringify({
-                ...youtubeVideo,
-                formats: [],
-                live_status: "is_upcoming",
-                release_timestamp: 1_794_009_600,
-              }),
-            ],
-            stderr: ["WARNING: [youtube] aBcDeFgHiJk: Premieres in 2 days"],
-          },
-          { link: ytLink, own: "aBcDeFgHiJk" },
-        );
-        expect(errorOf(premiere.result)).toMatchObject({
-          code: "upcoming",
-          class: { _tag: "not_yet", at: "2026-11-07T00:00:00Z" },
-        });
+        const premiering = {
+          stdout: [
+            JSON.stringify({
+              ...youtubeVideo,
+              formats: [],
+              live_status: "is_upcoming",
+              release_timestamp: 1_794_009_600,
+            }),
+          ],
+          stderr: ["WARNING: [youtube] aBcDeFgHiJk: Premieres in 2 days"],
+        };
+        const premiere = yield* probeWith(premiering, { link: ytLink, own: "aBcDeFgHiJk" });
         expect(premiere.commands).toHaveLength(1);
+        // Bug: looked up by its link alone, it said no time.
+        const worded = {
+          stderr: ["ERROR: [youtube] aBcDeFgHiJk: Premieres in 2 days"],
+          exit: 1,
+        };
+        const linked = yield* probeWith([worded, premiering], { link: ytLink });
+        for (const { result } of [premiere, linked])
+          expect(errorOf(result)).toMatchObject({
+            code: "upcoming",
+            class: { _tag: "not_yet", at: "2026-11-07T00:00:00Z" },
+          });
+        // Asked for its time, the site says to slow down, or asks for a person.
+        for (const [then, why] of [
+          [{ stderr: [clientFailed.replace("WARNING", "ERROR")], exit: 1 }, "rate_limited"],
+          [
+            {
+              stdout: [storyboards],
+              stderr: ["WARNING: [youtube] aBcDeFgHiJk: Sign in to confirm you’re not a bot."],
+            },
+            "bot_check",
+          ],
+        ] as const) {
+          const refused = yield* probeWith([worded, then], { link: ytLink });
+          expect(errorOf(refused.result)).toMatchObject({ code: why });
+        }
       }),
   );
 

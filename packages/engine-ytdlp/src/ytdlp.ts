@@ -6507,20 +6507,6 @@ const instance = (
       const tools = yield* toolsOf(run, false);
       yield* writeRoute(route, run);
       const dump = dumpBy(tools.ytdlp, run);
-      if (walk !== undefined && !INSTAGRAM_POST.test(link))
-        return yield* listProbe({
-          spawner,
-          fs,
-          route,
-          run,
-          tools,
-          link,
-          walk,
-          report,
-          requests: requestCount(report),
-          watching: watching === true,
-          dump,
-        });
       const spacing = yield* run.spacing.get;
       const requests = requestCount(report);
       // What the runs said on stderr.
@@ -6566,6 +6552,62 @@ const instance = (
           return { info, stderr: ran.stderr };
         });
       const dumpOf = (more: ReadonlyArray<string>) => Effect.map(ranDump(more), (d) => d.info);
+      // Why the site gave no media, from what a run under
+      // `--ignore-no-formats-error` warned of, as told below; `id`, an entry's.
+      const reasonOf = (stderr: ReadonlyArray<string>, id?: string) => {
+        const error = stderr
+          .filter((l) => l.startsWith("WARNING: [") && (id === undefined || l.includes(` ${id}: `)))
+          .map((l) => classify([`ERROR:${l.slice(8)}`]))
+          .findLast((e) => !(e._tag === "engine_error" && e.code === "http_status"));
+        return error?._tag === "engine_error" && error.code === "yt_dlp_error" ? undefined : error;
+      };
+      // Of an item yet to start a run says so in words alone: when is in the
+      // item, which only `--ignore-no-formats-error` prints.  So it is asked
+      // once more, where the site closing to whoever asks counts too.
+      const withStart = <A, R>(look: Effect.Effect<A, DownloaderError, R>) =>
+        look.pipe(
+          Effect.catchIf(
+            (e) =>
+              e._tag === "engine_error" &&
+              e.code === "upcoming" &&
+              e.class._tag === "not_yet" &&
+              e.class.at === undefined,
+            (e) =>
+              Effect.sleep(Duration.millis(spacing ?? 0)).pipe(
+                Effect.andThen(ranDump(["--ignore-no-formats-error"])),
+                Effect.flatMap(({ info, stderr }) =>
+                  str(info, "live_status") === "is_upcoming"
+                    ? probedOf(info, link, dump, route, run, watching === true, told)
+                    : Effect.fail(reasonOf(stderr) ?? e),
+                ),
+                Effect.mapError((asked) =>
+                  asked._tag === "engine_error" &&
+                  (asked.code === "upcoming" ||
+                    asked.code === "bot_check" ||
+                    asked.class._tag === "cooldown")
+                    ? asked
+                    : e,
+                ),
+                Effect.andThen(Effect.fail(e)),
+              ),
+          ),
+        );
+      if (walk !== undefined && !INSTAGRAM_POST.test(link))
+        return yield* withStart(
+          listProbe({
+            spawner,
+            fs,
+            route,
+            run,
+            tools,
+            link,
+            walk,
+            report,
+            requests,
+            watching: watching === true,
+            dump,
+          }),
+        );
       // An Instagram post is read whole: its pictures are entries with no
       // format, which only `--ignore-no-formats-error` lets a run take.
       if (own === undefined && INSTAGRAM_POST.test(link))
@@ -6580,7 +6622,7 @@ const instance = (
       // A list's link gives the list's own fields alone: flat, so no entry
       // is probed, and with no entry requested, so none is listed.
       if (own === undefined) {
-        const info = yield* dumpOf(["--flat-playlist", "--playlist-items", "0"]).pipe(
+        const info = yield* withStart(dumpOf(["--flat-playlist", "--playlist-items", "0"])).pipe(
           Effect.catchIf(
             (e) => e._tag === "engine_error" && e.code === "unsupported_url",
             (e) =>
@@ -6619,13 +6661,6 @@ const instance = (
       // reads when it starts.
       const whole = (e: Obj) =>
         objs(e, "formats").some((f) => !(f["vcodec"] === "none" && f["acodec"] === "none"));
-      const reasonOf = (stderr: ReadonlyArray<string>, id?: string) => {
-        const error = stderr
-          .filter((l) => l.startsWith("WARNING: [") && (id === undefined || l.includes(` ${id}: `)))
-          .map((l) => classify([`ERROR:${l.slice(8)}`]))
-          .findLast((e) => !(e._tag === "engine_error" && e.code === "http_status"));
-        return error?._tag === "engine_error" && error.code === "yt_dlp_error" ? undefined : error;
-      };
       const { info: flat, stderr } = yield* ranDump([
         "--flat-playlist",
         "--ignore-no-formats-error",
