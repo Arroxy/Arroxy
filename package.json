@@ -28,6 +28,7 @@
     "land": "node scripts/land.ts",
     "gate": "node scripts/gate/gate.ts",
     "mutants": "stryker run",
+    "stories": "node scripts/stories.ts",
     "real-site": "vitest run --config vitest.real-site.config.ts",
     "probe": "node scripts/probe.ts",
     "census": "node packages/core/test/census/census.ts"

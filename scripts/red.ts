@@ -183,12 +183,14 @@ export const run = (
   cwd: string,
   log: string,
   signal: AbortSignal,
+  env: NodeJS.ProcessEnv = process.env,
 ): Promise<{ readonly code: number; readonly stdout: string }> =>
   new Promise((done) => {
     const out = fs.openSync(log, "w");
     const l = launch(cmd, args);
     const child = spawn(l.file, l.args, {
       cwd,
+      env,
       stdio: ["ignore", "pipe", out],
       shell: l.shell,
       ...(process.platform === "win32" ? {} : { detached: true }),

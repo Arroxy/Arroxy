@@ -1,15 +1,17 @@
 // The whole download queue, played through made-up stories (story.ts).  A
 // failure prints its seed, the fewest steps that still fail and the promise
-// they break.
+// they break.  `pnpm stories` plays them by the thousand (scripts/stories.ts).
 //
 //   ARROXY_SEEDS=1000-1999   plays these seeds in place of the fixed ones
 //   ARROXY_STORY=<file>      plays the steps in a file, a JSON list as a failure prints them
 //   ARROXY_SIMULATION=look   says each seed's end in a line or two, with no shorter
 //                            story sought, and fails for none
+//   ARROXY_SIMULATION=tell   as `look`, with a shorter story for each that breaks
 //   ARROXY_SIMULATION=trace  prints each step as it is played, and each request
 import { expect, it, vi } from "vitest";
 import { idBytes } from "./still.ts";
 import * as fs from "node:fs";
+import { seedsIn } from "./seeds.ts";
 import { play, type Step, storyOf, tell } from "./story.ts";
 
 // The ids a core makes come from the seed too, as some orders fall back on them.
@@ -26,10 +28,7 @@ vi.mock("../../src/proxyCheck.ts", async () => {
   };
 });
 
-const seeds = (process.env["ARROXY_SEEDS"] ?? "1,5,10,13,14,21,24").split(",").flatMap((s) => {
-  const [from, to] = s.split("-").map(Number);
-  return Array.from({ length: (to ?? from!) - from! + 1 }, (_, i) => from! + i);
-});
+const seeds = seedsIn(process.env["ARROXY_SEEDS"] ?? "1,5,10,13,14,21,24");
 const how = process.env["ARROXY_SIMULATION"];
 const file = process.env["ARROXY_STORY"];
 const given =
@@ -42,6 +41,8 @@ const within = process.env["ARROXY_SEEDS"] === undefined ? 20_000 : 200_000;
 const say = (line: string) => void process.stderr.write(`${line}\n`);
 // Says how one story went, whatever it broke.
 const look = async (seed: number): Promise<undefined> => {
+  if (how === "tell")
+    return say(`${(await tell(seed, given ?? storyOf(seed), within)) ?? "kept"}\n`);
   const r = await play(seed, given ?? storyOf(seed), (at, s) => {
     if (how === "trace") say(`${at} ${JSON.stringify(s)}`);
   });

@@ -1,0 +1,73 @@
+# The queue's made-up stories by the thousand (scripts/stories.ts), started by
+# hand, such as for a night, and before a release at its candidate.  It gates no
+# landing.  `pnpm stories --on <branch>` starts it, and `pnpm ci-wait
+# <branch> --workflow stories.yml` waits for it and prints which stories broke.
+# On `docker`, the runner branches' pre-checks take, never the queue's own.
+# No `uses:` actions, as in check.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      seeds:
+        description: "The stories' seeds, e.g. 1-4000 or 1-15,17-200; empty takes as many as it can of some no run had before"
+        required: false
+        default: ""
+      minutes:
+        description: "After this many minutes, 60 at most, no more are started"
+        required: false
+        default: "60"
+jobs:
+  stories:
+    runs-on: docker
+    # `pnpm ci-wait` waits for 80 minutes of one job.
+    timeout-minutes: 80
+    # Its pipes fail as their first command does.
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: checkout
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q src
+          git -C src remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git -C src -c http.extraHeader="Authorization: Basic $(printf 'x:%s' "$TOKEN" | base64 | tr -d '\n')" \
+            fetch -q --depth 1 origin "$GITHUB_SHA"
+          git -C src checkout -q --detach FETCH_HEAD
+      - name: install
+        working-directory: src
+        run: bash scripts/ci-install.sh
+      # Its own limit leaves time for the report, which a job past its own never makes.
+      - name: stories
+        timeout-minutes: 73
+        working-directory: src
+        env:
+          SEEDS: ${{ inputs.seeds }}
+          MINUTES: ${{ inputs.minutes }}
+        run: |
+          many=()
+          if [ -z "$SEEDS" ]; then
+            first=$((GITHUB_RUN_NUMBER * 10000))
+            SEEDS="$first-$((first + 9999))"
+            many=(--as-many)
+          fi
+          node scripts/stories.ts "$SEEDS" --minutes "${MINUTES:-60}" "${many[@]}" 2>&1 |
+            tee "${RUNNER_TEMP:-/tmp}/stories.log"
+      # As manual.yml's: the stories that broke, for `pnpm ci-wait`, and the
+      # whole log as the run's artifact.
+      - name: report
+        if: ${{ !cancelled() }}
+        working-directory: src
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          JOB_STATUS: ${{ job.status }}
+          JOB_NAME: stories
+        run: |
+          cd "${RUNNER_TEMP:-/tmp}"
+          sed -n '/^What broke:/,$p' stories.log > broke.log
+          [ -s broke.log ] || tail -n 40 stories.log > broke.log
+          cd - && node scripts/ci-gate.ts report "${RUNNER_TEMP:-/tmp}/broke.log"
+      - name: evidence
+        if: ${{ failure() }}
+        working-directory: src
+        run: node scripts/ci-evidence.ts upload stories "${RUNNER_TEMP:-/tmp}/stories.log"
