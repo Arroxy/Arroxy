@@ -33,6 +33,7 @@ import {
   ProfileKey,
   Revision,
   SearchKey,
+  SiteKey,
   Tallied,
   TaskId,
   TaskWant,
@@ -455,6 +456,12 @@ export const TaskW = writable(
     // task's container, embedding and SponsorBlock choices now change.
     rework: arr(OutputCode),
     tryAt: Now, // Try now
+    // With `tryAt`: the sites where the person said yes to it going out as
+    // their account though the site is closed to that, which may get the account
+    // locked.  A download such a site holds is skipped as `account_unconfirmed`
+    // where its site isn't among them, so a set's yes counts for the sites it
+    // was asked for; empty, it asks for that Try now without a yes.
+    accountOk: arr(SiteKey),
     // A new link to the same file, on a file's download that isn't
     // downloading now (its action's code is `new_link`).  The write answers at
     // once and the link is looked up next: the download goes on from what it

@@ -730,6 +730,10 @@
       "text": "Only the list was removed. {count, plural, one {# of its downloads is} other {# of its downloads are}} still in Downloads",
       "note": "Said on the command line, and to an AI agent, after a playlist or another list was removed from Arroxy's downloads by itself while videos of it were still waiting or downloading: the list's own row is gone, and those videos stay in Downloads, each with a row of its own. {count} is how many. Downloads is the name of that page."
     },
+    "account_at_risk": {
+      "text": "{site} is turning downloads away for now. Asking it sooner with your account may get the account locked, or make the wait longer",
+      "note": "The warning in the question before a download is tried again at once with the person's account, and on the command line. {site} is the website's name, which 'it' stands for."
+    },
     "choice_retired": {
       "text": "“{choice}” is no longer honored",
       "note": "Notice that a saved setting is no longer supported by the app. {choice} is the setting's name in quotes."
@@ -1479,6 +1483,10 @@
     "back_in_line": {
       "text": "Back in line",
       "note": "Button on a download that was moved ahead of the queue; sends it back to its normal place in line."
+    },
+    "try_with_account": {
+      "text": "Try now with your account",
+      "note": "Button on a download that waits because its site turns the person's own signed-in account away for now; it asks the site again at once as that account. A question with the risk comes first, since the site may lock the account."
     },
     "try_now": {
       "text": "Try now",
@@ -2456,6 +2464,10 @@
     "route_unconfirmed": {
       "text": "It would change how Arroxy connects to every site, which only the person may choose: they can run {command}",
       "note": "Why an AI agent's change of the Connection setting (directly, through a proxy, or like this computer) wasn't made: only the person at the computer may choose it. {command} is a shell command they can run to make it, kept as written."
+    },
+    "account_unconfirmed": {
+      "text": "{site} is turning downloads away for now, and asking it sooner with your account may get the account locked: only the person may choose that, and they can run {command}",
+      "note": "Reason an AI agent's or a script's try was refused: only the person may risk their account at the website {site}. {command} is a command they can type in a terminal; keep it as it is."
     },
     "limits_unconfirmed": {
       "text": "It would ask {site, select, none {other sites} other {{site}}} for more than now, which {account, select, true {may get the account locked} other {may have it refuse sooner}}: only the person may choose that, and they can run {command}",

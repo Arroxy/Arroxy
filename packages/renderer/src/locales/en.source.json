@@ -6278,6 +6278,10 @@
       "text": "{count, plural, other {Retry #}}",
       "note": "Button or menu item that tries again a group of failed downloads. # is how many downloads it affects."
     },
+    "try_with_account": {
+      "text": "{count, plural, other {Try # now with your account}}",
+      "note": "Button or menu item that tries a group of downloads again at once with the person's signed-in account, though their site told that account to wait. # is how many downloads it affects. A question with the risk comes first."
+    },
     "try_now": {
       "text": "{count, plural, other {Try # now}}",
       "note": "Button or menu item that tries a group of downloads now instead of waiting for the next automatic attempt. # is how many downloads it affects."

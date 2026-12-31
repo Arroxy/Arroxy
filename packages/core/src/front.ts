@@ -4297,6 +4297,7 @@ export const makeFront = (deps: {
           "rework",
           "want",
           "tryAt",
+          "accountOk",
           "newLink",
           "pick",
           "rest",
@@ -4324,6 +4325,9 @@ export const makeFront = (deps: {
             : {}),
           ...(patch["want"] === undefined ? {} : { want: patch["want"] as never }),
           ...(patch["tryAt"] === undefined ? {} : { tryAt: true }),
+          ...(patch["accountOk"] === undefined
+            ? {}
+            : { accountOk: patch["accountOk"] as ReadonlyArray<string> }),
           ...(patch["newLink"] === undefined ? {} : { newLink: patch["newLink"] as string }),
           ...(patch["pick"] === undefined ? {} : { pick: patch["pick"] as Obj }),
           ...(patch["rest"] === undefined

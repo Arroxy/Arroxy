@@ -129,6 +129,9 @@ export type Hold = HoldReason & {
   readonly keys: ReadonlyArray<string>;
   readonly startNow: boolean;
   readonly tryNow: boolean;
+  // Try now passes it too, but only on the person's yes: it goes out as their
+  // account, to which its site is closed (contract `accountOk`).
+  readonly tryAsAccount?: true;
   // On a look-up blocked while signed out: its next try goes out signed in if
   // the blocking site's sign-in is always used by then.  Unset where that
   // changes nothing, as for an item that waited signed out before, which stays

@@ -186,8 +186,9 @@ const ActionCall = pair(
 // download kept, or takes a result's files to the trash (`remove`, which asks
 // nothing once none of them is left) or deletes
 // them for good (`delete_for_good`); or since it makes a person's own file run in place of
-// Arroxy's tool.  That one isn't marked `deletes`, and what to ask is the
-// notices its dry run reports.  `deletes`: the call deletes
+// Arroxy's tool, or asks a site again as the account it turns away.  Those
+// aren't marked `deletes`, and what to ask is the notices their dry run
+// reports.  `deletes`: the call deletes
 // something that can't come back, such as a download's unfinished files,
 // its record or a sign-in's cookies, so a client sets it apart from the
 // other actions and lists it last.  `changes`: what a profile action

@@ -656,7 +656,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   which every client words first, as "Try now didn't get through: …", so a wait that grew after a Try now says why.
   A step on the same cooldown under another identity, which wasn't tried, names no turn; Sites keeps the turn in memory alone, so after a restart the hold reads as one no try started.
   It never passes a backoff or a cooldown on a signed-in step.
-  Why: one trial tests the site for every task bound there, and a site that told an account to stop never gets a request from it until the cooldown ends.
+  Why: one trial tests the site for every task bound there, and a site that told an account to stop never gets a request from it until the cooldown ends, but on the person's yes.
 - **A refused link to a file counts against that link alone, until its site refuses three different ones in a row** (`sites.ts`, `judged`).
   A 403 to a page, or met by a reader made for the site, says at once that the site refuses this network, and holds every step there on the route (`blocked`).
   One to a link that ends as a file does, a video's or a sound's included, and that only yt-dlp's reader for any site reads, is a refusal of that look-up, as any downloader's is, and the site's other steps go on.
@@ -730,6 +730,15 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **Only a sign-in getting past it makes a wait, never a failure: a site refusing the signed-in account, wanting a sign-in from a browser it knows, or whose sign-in is Off waits for a sign-in (`sign_in`), which goes on by itself once one comes.**
   The failures that said so before (`age_restricted` and `members_only` after an account tried) stay in the contract, since a database an older core wrote keeps them: such a task reads and retries as it did, and no newer core makes one.
   Why: a person who signs in, or turns a site's sign-in on, has nothing more to do, however many downloads waited on it.
+- **Try now goes out as the person's account past what closed a site only on their yes** (`accountOk`; `Hold.tryAsAccount`, `site-gates.ts`, `passes`).
+  It is an action of its own, `try_with_account`, marked `confirm`, whose dry run says what it may cost (`account_at_risk`), so every client asks first; without the yes the write is skipped as `account_unconfirmed`, and the MCP adapter asks in the host's form, never taking the yes from the agent.
+  The yes names the sites it was asked for, so one for a set never counts at a site the person wasn't told of, and is kept with the account they had there.
+  A press with it passes the account's wait alone, never signed out's, so a look-up a bot check sent on goes out as who the person was asked about.
+  It holds for that one press and until the download is started over, kept apart from `tryAt` and in memory alone: a press made for a signed-out download may go out as the account later, as after a bot check, and never gets past a closed account; and one a restart finds unused asks again.
+  It passes a closed site and the wait of a file its own server refused, never a back-off after an error.
+  Else it is a Try now like any other: one goes for all, and a refusal starts the wait again, longer.
+  A limit that says when it resets is passed by neither.
+  Why: a site may lock an account that asks while it is told to wait, which only its owner may risk.
 - **A wait a newer downloader or time may lift goes on by itself, one download at a site first** (`site-tries.ts`).
   A ladder whose downloaders broke on the page, but any that read it and found nothing, signed in or out, an entry's too, waits for a newer downloader (`page_unread`), and is tried again meanwhile at growing gaps of an hour to a day, but one an answer's code names a failure for, such as a post read with no file, ends in it where no sign-in is left to go on to.
   One its site refused without saying why waits for time alone (`turned_away`, see A refusal that doesn't say why).

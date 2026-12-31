@@ -2224,6 +2224,13 @@ export const notices = {
     "Only the list was removed. {count, plural, one {# of its downloads is} other {# of its downloads are}} still in Downloads",
     { count: Tallied },
   ),
+  // In the report of a Try now that goes out as the person's account though
+  // `site` is closed to that: what it may cost, which its dry run says first.
+  account_at_risk: c(
+    "site",
+    "{site} is turning downloads away for now. Asking it sooner with your account may get the account locked, or make the wait longer",
+    site,
+  ),
   choice_retired: c("choice", "{choice} is no longer honored", choice),
   entry_removed: c("library", "Its task was removed without a result"), // action add_item_again
   left_out_of_export: c("config", "Left out of a portable export: it can't exist without {path}", {
@@ -2422,6 +2429,9 @@ export const actions = {
   start_now: a("Start now"),
   back_in_line: a("Back in line"), // `want: go` on a task started now: back to its turn
   try_now: a("Try now"),
+  // Try now where its site is closed to the person's account: it goes out as
+  // that account again (writes.ts, `accountOk`).
+  try_with_account: a("Try now with your account"),
   limit_speed: a("Limit speed…", {}, "input"), // a slot for the limit, bytes/s or null
   // On downloads not started yet: a slot for the folder they go to instead.
   change_folder: a("Change folder…", {}, "input"),
@@ -3067,6 +3077,7 @@ export const actionOn = {
   start_now: ["task"],
   back_in_line: ["task"],
   try_now: ["task"],
+  try_with_account: ["task"],
   limit_speed: ["task"],
   change_folder: ["task"],
   change_start_time: ["add", "task"],
@@ -3483,6 +3494,13 @@ export const skips = {
   limits_unconfirmed: e(
     "It would ask {site, select, none {other sites} other {{site}}} for more than now, which {account, select, true {may get the account locked} other {may have it refuse sooner}}: only the person may choose that, and they can run {command}",
     { site: OwnText, account: Schema.Boolean, command: OwnText },
+  ),
+  // Try now on a download its site holds back from the person's account,
+  // without their yes to that account's risk (writes.ts, `accountOk`).  Of a
+  // set, the command tries all that wait so at the site.
+  account_unconfirmed: e(
+    "{site} is turning downloads away for now, and asking it sooner with your account may get the account locked: only the person may choose that, and they can run {command}",
+    { site: OwnText, command: OwnText },
   ),
   // An edit or an answer setting a value the item can't take: a part that
   // runs past the item's end (its length in ms), once the offer says it, or

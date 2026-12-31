@@ -1,7 +1,8 @@
-// The settings an agent changes only with the person's yes: how Arroxy
+// What an agent changes only with the person's yes: how Arroxy
 // connects (`route`), whether usage reports go out (`usage_reports`), whether
 // they have read what Arroxy is for (`terms`), limits that
-// ask a site for more than now (`other_sites`, a site's `gate`), and which
+// ask a site for more than now (`other_sites`, a site's `gate`), a download
+// tried again as their account though its site is closed to that, and which
 // yt-dlp, gallery-dl or FFmpeg of the person's own it runs (`tools.<tool>`),
 // for which the core takes that yes only for a copy it found and offers.
 // The core skips an agent's change of one without that yes, under a code and
@@ -19,6 +20,7 @@ import { unwrap } from "./untrusted.ts";
 
 type Obj = { readonly [k: string]: unknown };
 const GATE = "limits";
+const TASK = "try_with_account";
 interface Route {
   readonly _tag: string;
   readonly url?: string;
@@ -27,6 +29,12 @@ interface PersonSetting {
   /** The patch key that is the person's yes, and the code of the skip without it. */
   readonly yes: string;
   readonly skip: string;
+  /**
+   * Where the yes names the sites it is for: the same as a yes to none, which
+   * asks for what the agent's own asked for, and the person's once they gave it
+   * to those the skips name.
+   */
+  readonly bySite?: true;
   /** Whether a change needs that yes, where some need none. */
   readonly needs?: (patch: Obj) => boolean;
   /** Whether that yes would make the change skipped, where it may not. */
@@ -122,6 +130,20 @@ const settings: { readonly [key: string]: PersonSetting } = {
   other_sites: limits,
   // A site's, whose record is its gate.
   [GATE]: limits,
+  [TASK]: {
+    yes: "accountOk",
+    skip: "account_unconfirmed",
+    bySite: true,
+    needs: (patch) => patch["accountOk"] !== undefined,
+    doing: "try a download again with the person's account",
+    asks: (_patch, params) => {
+      const sites = params["sites"] as ReadonlyArray<string>;
+      const [them, accounts] = sites.length > 1 ? ["they are", "accounts"] : ["it is", "account"];
+      return `An AI agent asks to try again now with your ${accounts} at ${sites.join(", ")}, though ${them} turning downloads away for now. Asking sooner may get your ${accounts} locked, or make the wait longer.`;
+    },
+    title: "Your account",
+    answers: () => ["Try now with my account", "Wait"],
+  },
   // The person reads the whole text in the form, so their yes is to it.
   terms: {
     yes: "termsOk",
@@ -155,6 +177,7 @@ const settings: { readonly [key: string]: PersonSetting } = {
 const keyOf = (item: Obj | undefined): string | undefined => {
   const ref = item?.["ref"] as Obj | undefined;
   if (ref?.["_tag"] === "gate") return GATE;
+  if (ref?.["_tag"] === "task") return TASK;
   const key = ref?.["_tag"] === "setting" ? ref["key"] : undefined;
   return typeof key === "string" && Object.hasOwn(settings, key) ? key : undefined;
 };
@@ -171,10 +194,14 @@ export const noOwnSettingYes = (payload: Obj): Obj =>
           const key = keyOf(item);
           const patch = item["patch"];
           if (key === undefined || typeof patch !== "object" || patch === null) return item;
-          const { yes } = settings[key]!;
+          const { yes, bySite } = settings[key]!;
           return {
             ...item,
-            patch: Object.fromEntries(Object.entries(patch).filter(([k]) => k !== yes)),
+            patch: Object.fromEntries(
+              Object.entries(patch).flatMap(([k, v]) =>
+                k !== yes ? [[k, v]] : bySite === true ? [[k, []]] : [],
+              ),
+            ),
           };
         }),
       };
@@ -203,21 +230,26 @@ interface Skipped {
 
 /**
  * The change of such a setting the core skipped for want of that yes: which,
- * what the skip says of it, and the setting's revision then; none for any other
- * report.
+ * what the skip says of it, with every site the skips name as `sites`, and the
+ * setting's revision then; none for any other report, nor for one of several
+ * writes, which a form's answer would make twice.
  */
 export const settingSkip = (report: Obj): Skipped | undefined => {
-  for (const r of (report["results"] as ReadonlyArray<Obj> | undefined) ?? []) {
-    const key = keyOf(r);
-    if (key === undefined) continue;
-    const { skip, takes } = settings[key]!;
-    for (const s of (r["skipped"] as ReadonlyArray<Obj> | undefined) ?? []) {
-      const params = unwrap(s["params"] ?? {}) as Obj;
-      if (s["code"] === skip && (takes === undefined || takes(params)))
-        return { key, params, revision: r["revision"] };
-    }
-  }
-  return undefined;
+  const [r, ...others] = (report["results"] as ReadonlyArray<Obj> | undefined) ?? [];
+  const key = keyOf(r);
+  if (r === undefined || key === undefined || others.length > 0) return undefined;
+  const { skip, takes } = settings[key]!;
+  const said = ((r["skipped"] as ReadonlyArray<Obj> | undefined) ?? []).flatMap((s) => {
+    const params = unwrap(s["params"] ?? {}) as Obj;
+    return s["code"] === skip && (takes === undefined || takes(params)) ? [params] : [];
+  });
+  return said.length === 0
+    ? undefined
+    : {
+        key,
+        params: { ...said[0], sites: [...new Set(said.map((x) => x["site"]))] },
+        revision: r["revision"],
+      };
 };
 
 // A setting's field in the form: its key, with no dot a host may read as a path.
@@ -253,7 +285,13 @@ export const settingForm = (
         required: [fieldOf(key)],
       },
     },
-    { setting: key, ref: batchOf(payload)[0]!["ref"], patch, revision },
+    {
+      setting: key,
+      ref: batchOf(payload)[0]!["ref"],
+      patch,
+      revision,
+      ...(settings[key]!.bySite === true ? { sites: params["sites"] } : {}),
+    },
   ];
 };
 
@@ -270,17 +308,24 @@ export const askedSetting = (state: unknown): boolean => {
  * closed the form, which sends nothing.
  */
 export const answeredSetting = (payload: Obj, state: unknown, r: Response): Obj | undefined => {
-  const { setting, ref, patch, revision } = state as {
+  const {
+    setting,
+    ref,
+    patch,
+    revision,
+    sites = true,
+  } = state as {
     readonly setting: string;
     readonly ref: Obj;
     readonly patch: Obj;
     readonly revision?: unknown;
+    readonly sites?: ReadonlyArray<string>;
   };
   if (r.action !== "accept" || r.content?.[fieldOf(setting)] !== "change") return undefined;
   const change = {
     ref,
     ...(revision === undefined ? {} : { revision }),
-    patch: { ...patch, [settings[setting]!.yes]: true },
+    patch: { ...patch, [settings[setting]!.yes]: sites },
   };
   return { ...payload, batch: [change] };
 };

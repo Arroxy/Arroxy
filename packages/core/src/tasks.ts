@@ -67,6 +67,7 @@ import {
   Semaphore,
   Stream,
 } from "effect";
+import { commandLine } from "@arroxy/os/commandLine";
 import type { SqlClient } from "effect/sql";
 import {
   actions,
@@ -1465,6 +1466,9 @@ export interface TaskPatch {
   // own file (ARCHITECTURE.md, Library, "Rework remakes").
   readonly rework?: ReadonlyArray<string>;
   readonly tryAt?: true;
+  // With `tryAt`: the sites whose account the person said yes to risking,
+  // though each is closed to it.
+  readonly accountOk?: ReadonlyArray<string>;
   // This link in place of the one that stopped working (`takeLink`).
   readonly newLink?: string;
   readonly want?: TaskWant;
@@ -1527,6 +1531,7 @@ export interface AddPatch {
 
 type SkipCode =
   | "changed_since"
+  | "account_unconfirmed"
   | "no_longer_applies"
   | "ended"
   | "not_ended"
@@ -2438,6 +2443,7 @@ const factsOf = (
   more: {
     readonly older?: boolean;
     readonly tryable?: boolean;
+    readonly asAccount?: ReadonlyArray<string>;
     readonly ownStepRuns?: boolean;
   } = {},
 ): Facts => ({
@@ -14161,7 +14167,8 @@ export const makeTasks = (
   const actionEntry = (code: string) => actions[code as keyof typeof actions] ?? { message: code };
   const actionMessage = (code: string) => actionEntry(code).message;
 
-  const patchOf = (v: Verb, pin: number): Obj => {
+  // `sites`: those a Try now with the account asks (`Facts.asAccount`).
+  const patchOf = (v: Verb, pin: number, sites: ReadonlyArray<string> = []): Obj => {
     switch (v.write._tag) {
       case "want":
         return { want: v.write.want };
@@ -14170,7 +14177,7 @@ export const makeTasks = (
       case "versions":
         return { versions: { to: pin } };
       case "tryAt":
-        return { tryAt: "now" };
+        return { tryAt: "now", ...(v.write.account === true ? { accountOk: sites } : {}) };
       case "again":
         return { choices: { duplicates: "again" }, retry: true };
       case "inheritProfile":
@@ -14184,7 +14191,10 @@ export const makeTasks = (
         return {};
     }
   };
-  const verbSlots = (v: Verb) => (v.slots === undefined ? {} : { slots: v.slots });
+  const verbSlots = (v: Verb) => ({
+    ...(v.confirm === undefined ? {} : { confirm: v.confirm }),
+    ...(v.slots === undefined ? {} : { slots: v.slots }),
+  });
   // A verb's action on task `t`, marked as the call deletes for this task:
   // a Retry of an action's remake trashes its file again.  `loses`: what
   // `losesFiles` says, for its Remove.
@@ -14195,7 +14205,13 @@ export const makeTasks = (
         ? { _tag: "remove", batch: [{ ref, revision: String(t.revision) }] }
         : {
             _tag: "edit",
-            batch: [{ ref, patch: patchOf(v, pin), revision: String(t.revision) }],
+            batch: [
+              {
+                ref,
+                patch: patchOf(v, pin, v.write._tag === "tryAt" ? pressable(t).asAccount : []),
+                revision: String(t.revision),
+              },
+            ],
           };
     return {
       code: v.code,
@@ -15419,7 +15435,7 @@ export const makeTasks = (
       const a = yield* addRow(t.add_key);
       if (a === undefined) return [];
       const q = yield* queueRow;
-      const raw = factsOf(t, a, q, { tryable: tryable(t), ownStepRuns: ownStepRuns(t) });
+      const raw = factsOf(t, a, q, { ...pressable(t), ownStepRuns: ownStepRuns(t) });
       const f = { ...raw, pausedBy: (yield* pauseShown(t, a, q))(raw.pausedBy) };
       const pin = yield* settings.currentPin;
       return [
@@ -15488,7 +15504,7 @@ export const makeTasks = (
             newest.set(k, n);
           }
           const older = yield* isOlder(r.t, r.a, n);
-          const tryable_ = r.t.ended === null && tryable(r.t);
+          const presses = r.t.ended === null ? pressable(r.t) : {};
           // Another remake of its result hasn't ended (`remakingOf`), asked once per read.
           if (remakes(r.t)) unended ??= yield* unendedRemakes;
           const held =
@@ -15498,7 +15514,7 @@ export const makeTasks = (
             f: {
               ...r.f,
               older,
-              tryable: tryable_,
+              ...presses,
               ownStepRuns: ownStepRuns(r.t),
               ...(held ? { held } : {}),
             },
@@ -16414,7 +16430,17 @@ export const makeTasks = (
         const call =
           v.write._tag === "remove"
             ? { _tag: "remove", batch: [{ ref }] }
-            : { _tag: "edit", batch: [{ ref, patch: patchOf(v, pin) }] };
+            : {
+                _tag: "edit",
+                batch: [
+                  {
+                    ref,
+                    patch: patchOf(v, pin, [
+                      ...new Set(reached.flatMap((r) => r.f.asAccount ?? [])),
+                    ]),
+                  },
+                ],
+              };
         const alone =
           v.code === "remove" && keys.size === 1
             ? members.find((r) => keys.has(r.t.id))?.t
@@ -17303,8 +17329,18 @@ export const makeTasks = (
   const settles = onlyHeldOn(settlingHolds);
   const settlesWait = onlyHeld((h, at) => settlingHolds.has(h.code) || closedLong(h, at));
   const wouldEnd = onlyHeldOn(endingHolds);
-  const tryable = (t: { readonly id: string; readonly epoch: number }) =>
-    waitingSteps(t).some((step) => dispatcher().lastHold(step)?.tryNow === true);
+  // Whether Try now moves the task on by itself, and the sites where it takes
+  // the person's yes to going out as their account (`Facts`).
+  const pressable = (t: { readonly id: string; readonly epoch: number }) => {
+    const holds = waitingSteps(t).map((step) => dispatcher().lastHold(step));
+    return {
+      tryable: holds.some((h) => h?.tryNow === true),
+      asAccount: [...new Set(holds.flatMap((h) => accountHeldAt(h) ?? []))],
+    };
+  };
+  // The site that is closed to the person's account, where that is what holds.
+  const accountHeldAt = (h: Hold | undefined) =>
+    h?.tryAsAccount === true ? String((h.params as Obj)["site"]) : undefined;
   // Started (`STATE`), a step of its own running: it runs in its turn.
   // Start now, which runs a task beside the queue, then has nothing to move
   // ahead.  A step of it still waiting counts for nothing: a real
@@ -17315,16 +17351,24 @@ export const makeTasks = (
     stateOf(t) === "active" && stepKeys.some((k) => runningStep(stepRef(t, k)));
   // `at`: when the person pressed it, one for all it reaches, so a site that
   // refuses the first few of them isn't asked again for each of the rest.
-  const tryNow = (id: string, at: Micros) =>
+  // `asAccount`: the sites where they said yes to it going out as their account.
+  const tryNow = (id: string, at: Micros, asAccount: ReadonlyArray<string>) =>
     Effect.gen(function* () {
       yield* sql`UPDATE tasks_tasks SET try_at = ${at}, revision = revision + 1 WHERE id = ${id}`;
       const t = yield* taskRow(id);
       if (t === undefined) return;
+      if (asAccount.length > 0)
+        yield* sites().tryAsAccount({ task: id, epoch: t.epoch }, at, asAccount);
       // Each step held on what Try now passes, readied without its hold:
       // offered at once, with the new stamp.
-      const tried = waitingSteps(t).filter(
-        (step) => !runningStep(step) && dispatcher().lastHold(step)?.tryNow === true,
-      );
+      const tried = waitingSteps(t).filter((step) => {
+        const h = dispatcher().lastHold(step);
+        const site = accountHeldAt(h);
+        return (
+          !runningStep(step) &&
+          (h?.tryNow === true || (site !== undefined && asAccount.includes(site)))
+        );
+      });
       const a = yield* addRow(t.add_key);
       const walk = tried.some((step) => walkProbe(t, step)) ? yield* walkStepsOf(t) : undefined;
       if (a !== undefined)
@@ -19917,15 +19961,18 @@ export const makeTasks = (
             : "not_settable",
         );
       if (p.tryAt === true) {
+        const { tryable, asAccount } = pressable(t);
         const v: Verdict = restarting
           ? "not_settable"
           : ended
             ? "ended"
-            : tryable(t)
+            : tryable || asAccount.some((site) => p.accountOk?.includes(site))
               ? "apply"
-              : "not_settable";
+              : asAccount.length > 0
+                ? "account_unconfirmed"
+                : "not_settable";
         out.set("tryAt", v);
-      }
+      } else if (p.accountOk !== undefined) out.set("accountOk", "not_settable");
       if (p.newLink !== undefined)
         out.set(
           "newLink",
@@ -20254,6 +20301,7 @@ export const makeTasks = (
   ) =>
     Effect.gen(function* () {
       let pressedAt: Micros | undefined; // Try now's, once it applies
+      const costTold = new Set<string>(); // the sites `account_at_risk` named
       // `ended`: when a member of a `where` had ended as the set was read.
       type Member = Partial<Taken> & { readonly id: string; readonly revision?: number };
       let members: ReadonlyArray<Member>;
@@ -20527,6 +20575,25 @@ export const makeTasks = (
               params: sizeParams(pausedSize(sizeAsked, addsPaused(t, a, p.want === "paused"))),
             } as const;
           }
+          if (all.includes("account_unconfirmed")) {
+            const site = pressable(t).asAccount[0] ?? "";
+            return {
+              _tag: "skipped",
+              code: "account_unconfirmed",
+              params: {
+                site,
+                // One command for all of a set's at a site, which its report names once.
+                command: commandLine([
+                  "arroxy",
+                  "task",
+                  "try-with-account",
+                  // By the site it is from, which a page held by its video's isn't.
+                  ...("id" in ref || siteOfTask(t) !== site ? [t.id] : ["--site", site]),
+                ]),
+              },
+              path: ["patch", "tryAt"],
+            } as const;
+          }
           if (all.includes("outcome_fixed"))
             return { _tag: "skipped", code: "outcome_fixed", path: ["choices"] } as const;
           if (all.includes("remake_underway")) {
@@ -20568,7 +20635,7 @@ export const makeTasks = (
             !verb.applies(
               factsOf(t, a, q, {
                 ...(verb.write._tag === "versions" ? { older: yield* isOlder(t, a) } : {}),
-                ...(verb.write._tag === "tryAt" ? { tryable: tryable(t) } : {}),
+                ...(verb.write._tag === "tryAt" ? pressable(t) : {}),
                 ...(verb.code === "start_now" ? { ownStepRuns: ownStepRuns(t) } : {}),
               }),
             )
@@ -21058,7 +21125,13 @@ export const makeTasks = (
             paths.push(["signedIn"]);
           }
           if (p.tryAt === true && next("tryAt") === "apply") {
-            if (!dry) yield* tryNow(m.id, (pressedAt ??= yield* stamp));
+            const risked = pressable(t).asAccount.filter((site) => p.accountOk?.includes(site));
+            for (const site of risked)
+              if (!costTold.has(site)) {
+                costTold.add(site);
+                told.push(noticeOf("account_at_risk", { site }, yield* now));
+              }
+            if (!dry) yield* tryNow(m.id, (pressedAt ??= yield* stamp), risked);
             paths.push(["tryAt"]);
           }
           if (p.newLink !== undefined && next("newLink") === "apply") {
@@ -21185,7 +21258,7 @@ export const makeTasks = (
       case "versions":
         return p.versions !== undefined;
       case "tryAt":
-        return p.tryAt === true;
+        return p.tryAt === true && (p.accountOk !== undefined) === (v.write.account === true);
       case "again":
         return p.retry === true && p.choices?.["duplicates"] === "again";
       case "want":
@@ -25305,7 +25378,7 @@ export const makeTasks = (
       const line = yield* lineOfTask(t, a, lines);
       const facts = factsOf(t, a, q, {
         older: older.length > 0,
-        tryable: t.ended === null && tryable(t),
+        ...(t.ended === null ? pressable(t) : {}),
         ownStepRuns: ownStepRuns(t),
       });
       const taskFacts = { ...facts, pausedBy: shown(facts.pausedBy) };

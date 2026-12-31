@@ -1763,6 +1763,7 @@
     "resume_add": "{count, plural, one {Resume} other {Resume the # added together}}",
     "start_now": "{count, plural, other {Start # now}}",
     "retry": "{count, plural, other {Retry #}}",
+    "try_with_account": "{count, plural, other {Try # now with your account}}",
     "try_now": "{count, plural, other {Try # now}}",
     "limit_speed": "{count, plural, other {Limit speed of #…}}",
     "change_folder": "{count, plural, other {Change folder of #…}}",

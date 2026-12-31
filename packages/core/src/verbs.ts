@@ -74,6 +74,9 @@ export interface Facts {
   // The hold its waiting step meets is one Try now passes (a backoff or a
   // cooldown on an anonymous step); worked out only where a verb needs it.
   readonly tryable?: boolean;
+  // The sites whose closing holds it back from the person's account there,
+  // which Try now passes only on their yes; worked out as `tryable` is.
+  readonly asAccount?: ReadonlyArray<string>;
   // Started, a step of its own running: it runs in its turn, and Start now
   // has nothing to move ahead; worked out only where a verb needs it.
   readonly ownStepRuns?: boolean;
@@ -109,7 +112,7 @@ export type Write =
   | { readonly _tag: "want"; readonly want: TaskWant }
   | { readonly _tag: "retry" }
   | { readonly _tag: "versions" }
-  | { readonly _tag: "tryAt" }
+  | { readonly _tag: "tryAt"; readonly account?: true }
   | { readonly _tag: "again" }
   | { readonly _tag: "inheritProfile" }
   | { readonly _tag: "ticked"; readonly ticked: boolean }
@@ -127,6 +130,8 @@ export interface Verb {
   readonly deletes: boolean;
   // Moves a waiting task on: what a hold waiting on that task offers.
   readonly moves?: true;
+  // Every client asks the person first, though it deletes nothing.
+  readonly confirm?: true;
   // The value its call leaves to the person (contract `Slot`), at this
   // path of the call, which the call as composed lacks.
   readonly slots?: ReadonlyArray<{
@@ -178,6 +183,13 @@ const defs = [
     write: { _tag: "tryAt" },
     moves: true,
     applies: (f) => live(f) && f.tryable === true,
+  },
+  {
+    code: "try_with_account",
+    write: { _tag: "tryAt", account: true },
+    moves: true,
+    confirm: true,
+    applies: (f) => live(f) && (f.asAccount?.length ?? 0) > 0,
   },
   // A task still looked up is never cancelled: it would stay quiet, in no
   // section, and its Remove already clears it from its paste.
@@ -252,6 +264,7 @@ const defs = [
   readonly code: string;
   readonly write: Write;
   readonly moves?: true;
+  readonly confirm?: true;
   readonly slots?: ReadonlyArray<{
     readonly at: ReadonlyArray<string | number>;
     readonly need: string;

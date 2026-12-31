@@ -4311,11 +4311,21 @@ interface Span {
   readonly until: Micros;
   readonly stamp: Micros;
 }
-// Whether Try now lets an attempt through a hold: only an anonymous one,
-// with a Try now newer than the hold (ARCHITECTURE.md, Waits, "Try now is
-// `tryAt`").
-const triesPast = (a: Attempt, tryAt: Micros | undefined, held: Span) =>
-  tryAt !== undefined && a.identity === "anonymous" && tryAt > held.stamp;
+// Whether Try now lets an attempt through a hold: an anonymous one, or, where
+// its file's own server refused it (`refused`), one as the person's account on
+// their yes, with a Try now newer than the hold, and never through a limit that
+// says when it resets (ARCHITECTURE.md, Waits, "Try
+// now is `tryAt`").
+const triesPast = (
+  a: Attempt,
+  press: { readonly tryAt: Micros | undefined; readonly accountOk?: true },
+  held: Span,
+  last: Failing | undefined,
+) =>
+  press.tryAt !== undefined &&
+  last?.resets !== true &&
+  (a.identity === "anonymous" || (last?.refused !== undefined && press.accountOk === true)) &&
+  press.tryAt > held.stamp;
 
 const refusedAs = (c: { readonly blocked?: boolean | undefined }) =>
   c.blocked === true ? "blocked" : "slow_down";
@@ -4613,10 +4623,16 @@ interface Most {
   readonly unit: Progress["unit"];
   readonly done: number;
 }
+// How a file's own server refused it, so its wait says what a site's would.
+interface RefusedByFile {
+  readonly refused?: "slow_down" | "blocked";
+  // That server named a time over an hour off: a try sooner can only fail.
+  readonly resets?: true;
+}
 // A step's attempts in a row that `engine` ended with the same error, one
 // that may pass and isn't a missing answer: how many, and its words for the
 // latest.  `counted`: those of them after which it may give up (giving-up.ts).
-interface Failing {
+interface Failing extends RefusedByFile {
   readonly engine: string;
   readonly code: string;
   readonly times: number;
@@ -4627,8 +4643,6 @@ interface Failing {
   readonly said?: string;
   // The most any of its attempts got (`report`), across a restart too.
   readonly most?: Most;
-  // The file's own server refused it, so its wait says what a site's would.
-  readonly refused?: "slow_down" | "blocked";
 }
 // The errors of a downloader that count toward giving up: those that may
 // pass, or a run stopped at a ceiling.  Never a site that gives no answer or
@@ -4652,7 +4666,8 @@ const LASTING = { times: 4, over: 150 * 1_000_000 };
 // `same`: its attempts in a row that ended the same way (`Failing`); from
 // the second the backoff holds as `failing`, which says so and why.
 // `tried`: the turn of the Try now that didn't get through, which started it.
-// One its file's server refused holds as `cooldown` or `blocked`, in no line.
+// One its file's server refused holds as `cooldown`, `blocked` or `quota`, in no
+// line.
 const backoffHold = (
   site: string,
   b: Span,
@@ -4669,8 +4684,20 @@ const backoffHold = (
     startNow: false,
     tryNow: a.identity === "anonymous",
   };
+  if (same?.resets === true)
+    return {
+      code: "quota",
+      params: { site, at: rfc3339(b.until) },
+      ...rest,
+      tryNow: false,
+    };
   if (same?.refused !== undefined)
-    return { code: same.refused === "blocked" ? "blocked" : "cooldown", params, ...rest };
+    return {
+      code: same.refused === "blocked" ? "blocked" : "cooldown",
+      params,
+      ...rest,
+      ...(a.identity === "anonymous" ? {} : { tryAsAccount: true as const }),
+    };
   if (same === undefined || same.times < 2)
     return { code: quiet >= 2 ? "no_answer" : "backoff", params, ...rest };
   const { engine: tool, times, said, waited = LASTING.over } = same;
@@ -5628,6 +5655,10 @@ export const makeSites = Effect.fn(function* (deps: {
           ...waits,
         };
       case "closed": {
+        const pressable =
+          identity === "anonymous" || now.resets
+            ? { tryNow: !now.resets }
+            : { tryNow: false, tryAsAccount: true as const };
         if (now.why === "bot_check" || now.why === "unclear") {
           // As an account it may be the sign-in that ended, where there is no
           // way to ask the site.
@@ -5647,7 +5678,7 @@ export const makeSites = Effect.fn(function* (deps: {
             until: now.until,
             check: { last: now.since, next: now.until },
             startNow: false,
-            tryNow: identity === "anonymous",
+            ...pressable,
             ...waits,
           };
         }
@@ -5672,12 +5703,49 @@ export const makeSites = Effect.fn(function* (deps: {
           since: now.since,
           until: now.until,
           startNow: false,
-          tryNow: identity === "anonymous" && !now.resets,
+          ...pressable,
           ...waits,
         };
       }
     }
   };
+  // The Try now of each task that its person let go out as their account, by its
+  // stamp and epoch, with the account they risk at each site.  In memory alone:
+  // one a restart finds unused asks them again.
+  const asAccount = new Map<
+    string,
+    {
+      readonly epoch: number;
+      readonly tryAt: Micros;
+      readonly at: ReadonlyMap<string, Account>;
+    }
+  >();
+  // The yes that the step's Try now is at `site`, with the account it is for.
+  const yesAt = (step: StepRef, site: string, tryAt: Micros | undefined) => {
+    const yes = asAccount.get(step.task);
+    const account = yes?.tryAt === tryAt ? yes?.at.get(site) : undefined;
+    return account === undefined ? undefined : { account, epoch: yes!.epoch };
+  };
+  // The step's Try now as a request to `site` that goes out as `as` makes it:
+  // one pressed for the account there is no press for anyone else, nor for the
+  // task once it is started over.
+  const pressOf = (step: StepRef, site: string, as: Account, tryAt: Micros | undefined) => {
+    const yes = yesAt(step, site, tryAt);
+    return yes === undefined
+      ? { tryAt }
+      : yes.account === as && yes.epoch === step.epoch
+        ? { tryAt, accountOk: true as const }
+        : { tryAt: undefined };
+  };
+  // The same as the account `site` has now, or signed out.  That account is
+  // read only where a yes names it: reading a sign-in may have the system ask
+  // the person to unlock their browser's.
+  const pressAt = (step: StepRef, site: string, tryAt: Micros | undefined) =>
+    Effect.suspend(() =>
+      yesAt(step, site, tryAt) === undefined
+        ? Effect.succeed({ tryAt })
+        : Effect.map(accountAt(site, "signed_in"), (as) => pressOf(step, site, as, tryAt)),
+    );
   const useOtherSites = Effect.flatMap(Effect.orDie(settings.otherSites), gates.setOthers);
   yield* useOtherSites;
   const inLine = (w: Wait): Hold => lineHold(w.line, gates.standing(w.line).of, w.standing);
@@ -6142,6 +6210,7 @@ export const makeSites = Effect.fn(function* (deps: {
   // What keeps an account from being asked at all now, but for a turn that is
   // its own to wait for: closed, tried by another, or out of its hour.
   const cantAsk = (at: GateKey, ask: Ask): { readonly until?: Micros } | undefined => {
+    if (ask.accountOk === true && gates.closedNow(at, ask).length === 0) return undefined;
     const holds = gates.standing(gates.lineOf(at, ask)).now;
     return holds?._tag === "closed" || holds?._tag === "hour"
       ? { until: holds.until }
@@ -6198,7 +6267,7 @@ export const makeSites = Effect.fn(function* (deps: {
       if (d.identity !== "anonymous") return false;
       const engine = ladderFor(d.asked ?? d.link, "signed_in")[0]?.id;
       const who = yield* whoFor(step, site, d.who);
-      const ask = { kind: "look_up", engine, tryAt } as const;
+      const ask = { kind: "look_up", engine, ...(yield* pressAt(step, site, tryAt)) } as const;
       const at = { site, route: d.route };
       if (!gates.closedNow(at, { ...ask, as: signedOut }).includes("bot_check")) return false;
       const fromList = yield* list;
@@ -6998,14 +7067,14 @@ export const makeSites = Effect.fn(function* (deps: {
     // counts toward giving up.  Not an extra's, looked up again once alone:
     // its later tries go out with those same links, and its file's refusal
     // says nothing of the site's others.
-    // `refused`: the file's own server did, which never ends the download but
+    // `byFile`: the file's own server refused it, which never ends the download but
     // counts among those that make the others there wait (giving-up.ts).
     const backoff = (
       after?: number,
       noAnswer?: true,
       fromSite?: true,
       freshFailed?: true,
-      refused?: Failing["refused"],
+      byFile?: RefusedByFile,
     ) =>
       Effect.gen(function* (): Effect.fn.Return<SiteEnded<never>> {
         const n = retries.backoffs;
@@ -7047,7 +7116,7 @@ export const makeSites = Effect.fn(function* (deps: {
                         : retries.backoff.until - retries.backoff.since),
                 ...(said === undefined ? {} : { said }),
                 ...(most === undefined ? {} : { most }),
-                ...(refused === undefined ? {} : { refused }),
+                ...byFile,
               };
         const { failing: _, ...others } = retries;
         const kept: Retries = same === undefined ? others : { ...others, failing: same };
@@ -7075,7 +7144,7 @@ export const makeSites = Effect.fn(function* (deps: {
                 {
                   engine,
                   identity: a.identity,
-                  answer: noAnswer === true ? "no_answer" : (refused ?? "server_error"),
+                  answer: noAnswer === true ? "no_answer" : (byFile?.refused ?? "server_error"),
                 },
               ]
             : undefined;
@@ -7099,13 +7168,13 @@ export const makeSites = Effect.fn(function* (deps: {
         }
         const span = { since: at, until: at + wait, stamp: yield* stamped, route: a.route };
         if (signed.wears !== undefined && pressed) givingUp.spent(signed.wears, span.stamp);
-        if (signed.wears !== undefined && (counts || (refused !== undefined && !pressed))) {
+        if (signed.wears !== undefined && (counts || (byFile !== undefined && !pressed))) {
           const over = givingUp.failed(
             signed.wears,
             failerOf(step),
             {
               tries: counts ? (same?.counted ?? 0) : 0,
-              ...(refused === undefined ? {} : { refused: true as const }),
+              ...(byFile === undefined ? {} : { refused: true as const }),
               before: again === undefined ? undefined : retries.backoff?.stamp,
               at,
               stamp: span.stamp,
@@ -7198,7 +7267,12 @@ export const makeSites = Effect.fn(function* (deps: {
       const { failing: last, backoff: had } = retries;
       const before =
         had === undefined || last?.refused === undefined ? undefined : had.until - had.since;
-      return backoffOnRoute(refusedFor(waitAsked(after), before) / 1000, undefined, true, why);
+      const asked = waitAsked(after);
+      const resets = why !== "blocked" && asked !== undefined && asked > RESETS_FROM;
+      return backoffOnRoute(refusedFor(asked, before) / 1000, undefined, true, {
+        refused: why,
+        ...(resets ? { resets } : {}),
+      });
     };
     const limited = (l: SiteRefused) => {
       const turn: Tried | undefined = tryingNow()
@@ -7445,11 +7519,11 @@ export const makeSites = Effect.fn(function* (deps: {
       after?: number,
       noAnswer?: true,
       fromSite?: true,
-      refused?: Failing["refused"],
+      byFile?: RefusedByFile,
     ) =>
       Effect.flatMap(host.routeDownAfter(signed.route, at), (hold) =>
         hold === undefined
-          ? backoff(after, noAnswer, fromSite, undefined, refused)
+          ? backoff(after, noAnswer, fromSite, undefined, byFile)
           : ended({ _tag: "hold", hold }),
       );
     // `stillSignedIn` for this attempt's account, asked at most once.
@@ -8620,7 +8694,11 @@ export const makeSites = Effect.fn(function* (deps: {
         const most = retries.failing?.most;
         if (most !== undefined && !reached.has(stepId(step))) reached.set(stepId(step), most);
         const b = retries.backoff;
-        if (b !== undefined && b.until > at && !triesPast(a, tryAt, b))
+        if (
+          b !== undefined &&
+          b.until > at &&
+          !triesPast(a, yield* pressAt(step, site, tryAt), b, retries.failing)
+        )
           return {
             _tag: "hold",
             hold:
@@ -8708,6 +8786,7 @@ export const makeSites = Effect.fn(function* (deps: {
         const extra = sentBack.has(id) ? 0 : opts.extra;
         // A playback is no request in the site's cap: it holds no place in
         // it for as long as it plays, nor waits for the spacing.
+        const as = credential === undefined ? signedOut : yield* accounts.idOf(credential);
         const ask: Ask = {
           by: step.task,
           kind:
@@ -8723,9 +8802,9 @@ export const makeSites = Effect.fn(function* (deps: {
                       ? "search"
                       : "look_up",
           engine: runner.engine,
-          as: credential === undefined ? signedOut : yield* accounts.idOf(credential),
+          as,
           chosenAt,
-          tryAt,
+          ...pressOf(step, site, as, tryAt),
           ...(opts.lookUp === true ? { click: true } : {}),
           ...(extra > 0 ? { startNow: true } : {}),
         };
@@ -8798,8 +8877,8 @@ export const makeSites = Effect.fn(function* (deps: {
         let sendingToo: Effect.Effect<Hold | undefined> = Effect.succeed(undefined);
         const too = request === "probe" ? asksToo.get(id) : undefined;
         if (too !== undefined) {
-          const there = { by: step.task, as: yield* accountAt(too.site, a.identity) };
-          const its = { ...there, tryAt: too.tryAt };
+          const as = yield* accountAt(too.site, a.identity);
+          const its = { by: step.task, as, ...pressOf(step, too.site, as, too.tryAt) };
           // It waits with the site's own look-ups.
           const waitsThere = (w: Wait) => {
             const ask: Ask = { ...its, kind: "look_up" };
@@ -10512,6 +10591,7 @@ export const makeSites = Effect.fn(function* (deps: {
   // The hold of such a page while that limit stands, unless Try now since the
   // site last asked passes it.
   const videoHold = (
+    step: StepRef,
     id: string,
     key: string,
     route: string,
@@ -10526,7 +10606,7 @@ export const makeSites = Effect.fn(function* (deps: {
       const as = yield* accountAt(to.site, identity);
       const w = yield* gates.closedTo(
         { site: to.site, route },
-        { kind: "look_up", as, tryAt: pressed },
+        { kind: "look_up", as, ...pressOf(step, to.site, as, pressed) },
       );
       if (w !== undefined) return inLine(w);
       asksToo.set(id, { site: to.site, route, tryAt: pressed });
@@ -11197,6 +11277,7 @@ export const makeSites = Effect.fn(function* (deps: {
             if (turn._tag === "hold") return turn;
             who = turn.who;
             const kind = named ? "search" : "look_up";
+            const press = yield* pressAt(step, site, tryAt);
             // Sent on with the account by a bot check, it goes as whichever may
             // first, where the account can't be asked now.
             if (
@@ -11208,6 +11289,7 @@ export const makeSites = Effect.fn(function* (deps: {
                   kind,
                   engine: ladderFor(link, who.identity)[0]?.id,
                   as: yield* accountAt(site, who.identity),
+                  ...press,
                 },
               ) !== undefined &&
               (yield* whyOf(step, whoKey))?.botCheck === true
@@ -11218,7 +11300,11 @@ export const makeSites = Effect.fn(function* (deps: {
               site,
               routeKey(route),
               who,
-              { kind, engine: ladderFor(link, who.identity)[0]?.id, tryAt },
+              {
+                kind,
+                engine: ladderFor(link, who.identity)[0]?.id,
+                ...press,
+              },
               what,
               keptFresh(item, link, site, routeKey(route), who, walk !== undefined),
             );
@@ -11409,6 +11495,7 @@ export const makeSites = Effect.fn(function* (deps: {
                 const videos = fromPage
                   ? undefined
                   : yield* videoHold(
+                      step,
                       id,
                       videosKey(step, what.fromList, site),
                       routeKey(route),
@@ -12362,6 +12449,24 @@ export const makeSites = Effect.fn(function* (deps: {
     // The item's fresh offers go, under every key, so its next probe asks
     // the site: what a playback does when the site refused its data as stale.
     forget: (fetchData: FetchData) => Effect.sync(() => forget(fetchData)),
+    /**
+     * The person said yes to the task's Try now of `tryAt` going out as the
+     * account they have now at each of `at`, though that site is closed to it:
+     * called before its steps are offered.  It counts for no other account, nor
+     * at another site, and a later Try now, or the task started over, needs a
+     * yes of its own.
+     */
+    tryAsAccount: (
+      { task, epoch }: { readonly task: string; readonly epoch: number },
+      tryAt: Micros,
+      at: ReadonlyArray<string>,
+    ): Effect.Effect<void> =>
+      Effect.map(
+        Effect.forEach(at, (site) =>
+          Effect.map(accountAt(site, "signed_in"), (as) => [site, as] as const),
+        ),
+        (its) => void asAccount.set(task, { epoch, tryAt, at: new Map(its) }),
+      ),
     // The step's progress: its running attempt's, else, without a speed,
     // its last attempt's until the step or its task ends.
     // As the step had it at most: an attempt that goes on from earlier
@@ -12608,6 +12713,7 @@ export const makeSites = Effect.fn(function* (deps: {
             if (id.startsWith(`${task}.`)) yield* tryEnded(id, t, "other");
           yield* accountTries.left((s) => s.startsWith(`${task}.`));
           tries.taskEnded(task);
+          asAccount.delete(task);
           yield* dropPaces(task);
           for (const map of [
             handing,

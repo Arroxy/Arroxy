@@ -60,6 +60,11 @@ export interface Ask {
   readonly startNow?: true;
   /** When a person last had it try now, on the stamp clock: it gets past what closed before. */
   readonly tryAt?: Micros | undefined;
+  /**
+   * They said yes to that going out as their account, which its site may lock:
+   * it gets past what closed the site for that account alone, never signed out.
+   */
+  readonly accountOk?: true;
 }
 
 /** What closed the site, for those `account` and `extras` name, or for all there. */
@@ -678,10 +683,12 @@ export const makeSiteGates = Effect.fn(function* (deps: {
       ? { _tag: "closed", why, since, until, named, resets, tried }
       : { _tag: "trying", since };
   };
-  // Never signed in: a site that told an account to stop gets no request from
-  // it until the time is up.
-  const passes = (c: Closed, ask: Pick<Ask, "as" | "tryAt">) =>
-    ask.as === signedOut && !c.resets && ask.tryAt !== undefined && ask.tryAt > c.stamp;
+  // Signed in only on the person's yes to it: their account is theirs to risk.
+  const passes = (c: Closed, ask: Pick<Ask, "as" | "tryAt" | "accountOk">) =>
+    (ask.as === signedOut) !== (ask.accountOk === true) &&
+    !c.resets &&
+    ask.tryAt !== undefined &&
+    ask.tryAt > c.stamp;
   // Whether the answer to a request of `kind` is one of what closed `c`.  Its
   // files' own servers say nothing of a site.
   const answersFor = (c: Closed, kind: Kind) =>
@@ -694,7 +701,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
   // at a time tries it for all, and those it can't be told by go on.
   const holdsBack = (
     c: Closed,
-    l: GateKey & Pick<Ask, "kind" | "as" | "tryAt">,
+    l: GateKey & Pick<Ask, "kind" | "as" | "tryAt" | "accountOk">,
     at: Micros,
   ): boolean =>
     c.opened === undefined &&
@@ -875,7 +882,11 @@ export const makeSiteGates = Effect.fn(function* (deps: {
     return { ...(held === undefined ? {} : { held }), forget };
   };
   const closedTo = (l: Line, at: Micros) => {
-    const its = { ...l, as: nowOf(l.as), tryAt: l.pressed ? l.pressedAt : undefined };
+    // Only those a Try now lets past wait in a pressed line.
+    const press = !l.pressed
+      ? {}
+      : { tryAt: l.pressedAt, ...(l.as === signedOut ? {} : { accountOk: true as const }) };
+    const its = { ...l, as: nowOf(l.as), ...press };
     for (const c of closed.values()) {
       const now_ = rebased(c, at);
       if (holdsBack(now_, its, at)) return now_;

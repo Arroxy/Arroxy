@@ -646,6 +646,8 @@ const setup = Effect.gen(function* () {
   const ended: Array<string> = [];
   // The version each downloader runs now.
   const toolVersions = new Map<string, string>();
+  // The tasks a yes to their account was told Sites for, with the sites it is for.
+  const asAccount: Array<readonly [string, ReadonlyArray<string>]> = [];
   // Each item Get it signed in sent to Sites, with the epoch it applies from.
   const signedIn: Array<{ task: string; epoch: number; item: { site: string; id: string } }> = [];
   // The work folders whose drive still takes what a fetch left in them.
@@ -883,6 +885,8 @@ const setup = Effect.gen(function* () {
     itemMoves: () => Effect.void,
     taskRemoved: () => Effect.void,
     versionOf: (engine: string) => Effect.succeed(toolVersions.get(engine)),
+    tryAsAccount: ({ task }: { task: string }, _at: number, at: ReadonlyArray<string>) =>
+      Effect.sync(() => void asAccount.push([task, at])),
     goSignedIn: (task: string, epoch: number, item: { site: string; id: string }) =>
       Effect.sync(() => void signedIn.push({ task, epoch, item })),
     madeBy: (_step: StepRef, _site: string, d: FetchData) =>
@@ -2337,6 +2341,7 @@ const setup = Effect.gen(function* () {
     stopGate,
     stopping,
     ended,
+    asAccount,
     signedIn,
     homes,
     dir,
@@ -9607,6 +9612,100 @@ it.effect(
       yield* h.call("edit", { batch: tryNow["call"]["batch"] });
       const asked = [yield* Queue.take(h.probes), yield* Queue.take(h.probes)];
       expect(asked.map((c) => c.step.task).sort()).toEqual(all.sort());
+    }),
+);
+
+it.effect(
+  "a download its site holds back from the person's account offers to try as it, asking first: its dry run says the risk, Try now without their yes is skipped with the command that asks them, and with it the download goes",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.probeHolds.next = {
+        code: "cooldown",
+        params: { site: "fake.test" },
+        since: 0,
+        until: 3600_000_000,
+        keys: ["never"],
+        startNow: false,
+        tryNow: false,
+        tryAsAccount: true,
+      };
+      const t = yield* h.add();
+      const held = yield* h.until(t.id, (x) => x["state"]["wait"]?.["hold"] !== undefined);
+      expect(codesOf(held)).not.toContain("try_now");
+      const action = (held["actions"] as ReadonlyArray<Rec>).find(
+        (x) => x["code"] === "try_with_account",
+      )!;
+      expect(action["confirm"]).toBe(true);
+      const { batch } = action["call"] as Rec;
+      const [report] = (yield* h.call("edit", { batch, dryRun: true }))["results"];
+      expect(report["notices"]).toMatchObject([
+        { code: "account_at_risk", params: { site: "fake.test" } },
+      ]);
+      const { accountOk: _, ...bare } = batch[0]["patch"];
+      const [refused] = (yield* h.call("edit", { batch: [{ ...batch[0], patch: bare }] }))[
+        "results"
+      ];
+      expect(refused["skipped"]).toMatchObject([
+        {
+          code: "account_unconfirmed",
+          params: { site: "fake.test", command: `arroxy task try-with-account ${t.id}` },
+        },
+      ]);
+      expect(h.asAccount).toEqual([]);
+
+      yield* h.call("edit", { batch });
+      expect((yield* Queue.take(h.probes)).step.task).toBe(t.id);
+      expect(h.asAccount).toEqual([[t.id, ["fake.test"]]]);
+    }),
+);
+
+it.effect(
+  "Try now with the account over downloads that two sites hold asks for both, and a yes to one lets only its downloads go; without any, each site is named with one command for all of its own that wait there, or for the one download of another site",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      let n = 0;
+      const heldAt = function* (site: string) {
+        h.probeHolds.next = {
+          code: "cooldown",
+          params: { site },
+          since: 0,
+          until: 3600_000_000,
+          keys: ["never"],
+          startNow: false,
+          tryNow: false,
+          tryAsAccount: true,
+        };
+        const t = yield* h.add({
+          inputs: [{ _tag: "link", url: `https://fake.test/${(n += 1)}` }],
+        });
+        yield* h.until(t.id, (x) => x["state"]["wait"]?.["hold"] !== undefined);
+        return t.id;
+      };
+      const ids = [
+        yield* heldAt("fake.test"),
+        yield* heldAt("fake.test"),
+        yield* heldAt("two.test"),
+      ];
+      const { actions } = yield* h.call("find", { of: { _tag: "task", where: { ids } } });
+      const action = (actions as ReadonlyArray<Rec>).find((x) => x["code"] === "try_with_account")!;
+      const [item] = (action["call"] as Rec)["batch"];
+      expect(item["patch"]["accountOk"]).toEqual(["fake.test", "two.test"]);
+      const write = (accountOk: ReadonlyArray<string>) =>
+        Effect.map(
+          h.call("edit", { batch: [{ ...item, patch: { ...item["patch"], accountOk } }] }),
+          (r) => r["results"][0]["skipped"],
+        );
+      const asks = (site: string, count: number, of = `--site ${site}`) => ({
+        code: "account_unconfirmed",
+        count,
+        params: { site, command: `arroxy task try-with-account ${of}` },
+      });
+      expect(yield* write([])).toMatchObject([asks("fake.test", 2), asks("two.test", 1, ids[2])]);
+      expect(h.asAccount).toEqual([]);
+      expect(yield* write(["two.test"])).toMatchObject([asks("fake.test", 2)]);
+      expect(h.asAccount).toEqual([[ids[2], ["two.test"]]]);
     }),
 );
 

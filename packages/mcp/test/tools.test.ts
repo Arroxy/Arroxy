@@ -1494,6 +1494,38 @@ it("asks the person before a site is asked for more than now, in a form that say
   ]);
 });
 
+it("asks the person before downloads are tried again as their account, naming every site that holds one, whatever yes the agent wrote, and sends theirs for those sites alone; beside another write it asks nothing", async () => {
+  // Hand-written, modeled on the core's write of a set of tasks (tasks.ts, `account_unconfirmed`).
+  const ref = { _tag: "task", where: { reach: "r1" } };
+  const skip = (site: string) => ({
+    code: "account_unconfirmed",
+    params: { site, command: `arroxy task try-with-account --site ${site}` },
+  });
+  const { core: c, sent } = recording(({ payload }) => ({
+    results: payload.batch.map((item: any) =>
+      (item.patch.accountOk ?? []).length > 0
+        ? { ref: item.ref, outcome: "changed", skipped: [] }
+        : { ref: item.ref, outcome: "refused", skipped: [skip("youtube"), skip("vimeo")] },
+    ),
+  }));
+  const args = { edit: { batch: [{ ref, patch: { tryAt: "now", accountOk: ["youtube"] } }] } };
+  const ask = await asks(args, c, forms, "write");
+  expect(patchOf(sent)).toEqual({ tryAt: "now", accountOk: [] });
+  expect(ask.form.message).toContain("your accounts at youtube, vimeo");
+  await run(
+    "write",
+    args,
+    c,
+    response(ask.state, { action: "accept", content: { try_with_account: "change" } }),
+  );
+  expect(edits(sent).at(-1)!.payload.batch).toEqual([
+    { ref, patch: { tryAt: "now", accountOk: ["youtube", "vimeo"] } },
+  ]);
+  const two = ["1", "2"].map((id) => ({ ref: { _tag: "task", id }, patch: { tryAt: "now" } }));
+  const both = await run("write", { edit: { batch: two } }, c, forms);
+  expect(both.result.structuredContent.results).toHaveLength(2);
+});
+
 describe("a change of how Arroxy connects", () => {
   // Hand-written, modeled on the core's write of the route setting (settings.ts, `personSets`).
   const ref = { _tag: "setting", key: "route" };

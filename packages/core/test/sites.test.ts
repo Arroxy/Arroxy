@@ -3209,6 +3209,15 @@ it.effect.each([["signed out"], ["signed in"]])(
         yield* h.finish(yield* h.call, refused);
       }
       expect(yield* fetch("d")).toMatchObject({ hold: { code: "site_failing" } });
+      if (as === "signed in") {
+        const tryAt = yield* h.stamp;
+        expect(yield* h.fetch("a", "youtube", data, { tryAt })).toMatchObject({
+          hold: { code: "cooldown", tryNow: false, tryAsAccount: true },
+        });
+        yield* h.sites.tryAsAccount({ task: "a", epoch: 1 }, tryAt, ["youtube"]);
+        expect(yield* h.fetch("a", "youtube", data, { tryAt })).toEqual({ _tag: "started" });
+        yield* h.finish(yield* h.call, refused);
+      }
       expect(yield* h.probe("l", link(2))).toEqual({ _tag: "started" });
       yield* h.finish(yield* h.call, { ok: probed(link(2)) });
       yield* TestClock.adjust("5 minutes");
@@ -3217,6 +3226,152 @@ it.effect.each([["signed out"], ["signed in"]])(
       expect(yield* fetch("e")).toMatchObject({ hold: { code: "site_failing" } });
       yield* h.finish(d, { ok: [] });
       expect(yield* fetch("e")).toEqual({ _tag: "started" });
+    }),
+);
+
+it.effect(
+  "a site closed to the person's account, or to everyone, lets one download through as that account only on their yes to that very press; refused, the wait starts again, longer, and the press is spent; let in, the rest go on",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* signedInAt(h, "youtube");
+      const link = (n: number) => `https://www.youtube.com/watch?v=aaaaaaaaa0${n}`;
+      const account = failing({ _tag: "cooldown", on: "account" });
+      const site = failing({ _tag: "cooldown", on: "site" });
+      const press = (task: string, yes: boolean) =>
+        Effect.gen(function* () {
+          yield* TestClock.adjust("1 minute");
+          const tryAt = yield* h.stamp;
+          if (yes) yield* h.sites.tryAsAccount({ task: task, epoch: 1 }, tryAt, ["youtube"]);
+          return tryAt;
+        });
+      yield* h.probe("a", link(1));
+      yield* h.finish(yield* h.call, { error: account });
+      for (const error of [account, site]) {
+        const held = yield* h.probe("b", link(2), { tryAt: yield* press("b", false) });
+        expect(held).toMatchObject({
+          hold: { code: "cooldown", tryNow: false, tryAsAccount: true },
+        });
+        const tryAt = yield* press("b", true);
+        // Another download's yes says nothing of this one.
+        expect(yield* h.probe("c", link(3), { tryAt })).toMatchObject({ _tag: "hold" });
+        expect(yield* h.probe("b", link(2), { tryAt })).toEqual({ _tag: "started" });
+        const { e } = yield* h.finish(yield* h.call, { error });
+        const { since, until } = (e as { readonly hold: Hold }).hold;
+        expect(until! - since).toBeGreaterThanOrEqual(900 * S);
+        expect(yield* h.probe("b", link(2), { tryAt })).toMatchObject({
+          hold: { code: "cooldown" },
+        });
+        // A later press needs a yes of its own.
+        expect(yield* h.probe("b", link(2), { tryAt: yield* press("other", true) })).toMatchObject({
+          hold: { code: "cooldown" },
+        });
+      }
+      const tryAt = yield* press("b", true);
+      expect(yield* h.probe("b", link(2), { tryAt })).toEqual({ _tag: "started" });
+      const c = yield* h.call;
+      expect(c.run.cookies).toBeDefined();
+      yield* h.finish(c, { ok: probed(link(2)) });
+      yield* TestClock.adjust("1 minute");
+      expect(yield* h.probe("c", link(3))).toEqual({ _tag: "started" });
+    }),
+);
+
+// Bug: a yes for a page's own site let its video out as the account another
+// site had closed to, and one for the video's site did nothing for a page that
+// waits there.
+it.effect(
+  "a yes to Try now as an account counts at the site and for the account it was asked for alone: one for a page's own site lets nothing out at its video's, whose own yes lets the page go, and another account signed in since is asked for anew",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* signedInAt(h, "youtube");
+      yield* signedInAt(h, "example.org");
+      const video = "https://www.youtube.com/watch?v=aBcDeFgHiJk";
+      const page = "https://example.org/a";
+      const held = { hold: { params: { site: "youtube" }, tryNow: false, tryAsAccount: true } };
+      const press = (task: string, at: string) =>
+        Effect.gen(function* () {
+          yield* TestClock.adjust("1 minute");
+          const tryAt = yield* h.stamp;
+          yield* h.sites.tryAsAccount({ task: task, epoch: 1 }, tryAt, [at]);
+          return { tryAt };
+        });
+      yield* h.probe("a", page);
+      const slow = failing({
+        _tag: "cooldown",
+        on: "site",
+        after: 3_600_000,
+        host: "www.youtube.com",
+      });
+      yield* h.finish(yield* h.call, { error: slow });
+      expect(yield* h.probe("a", page, yield* press("a", "example.org"))).toMatchObject(held);
+      expect(yield* h.probe("v", video, yield* press("v", "example.org"))).toMatchObject(held);
+      expect(yield* h.probe("a", page, yield* press("a", "youtube"))).toEqual({ _tag: "started" });
+      yield* h.finish(yield* h.call, { error: slow });
+      const yes = yield* press("v", "youtube");
+      yield* h.push("youtube", [
+        {
+          name: rules.sessionCookiesOf("youtube")[0]!,
+          value: "another",
+          domain: rules.hostsOf("youtube")[0]!,
+          path: "/",
+        },
+      ]);
+      expect(yield* h.probe("v", video, yes)).toMatchObject(held);
+      expect(yield* h.probe("v", video, yield* press("v", "youtube"))).toEqual({
+        _tag: "started",
+      });
+    }),
+);
+
+// Bug: the yes sent it past the bot check signed out, and the account was never
+// tried.
+it.effect(
+  "a look-up a bot check sent on to the account, which the site then closed too, goes out as the account on the yes to that, not signed out, and started over it asks for a yes again",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.push("example.org", [
+        { name: "sid", value: "v", domain: ".example.org", path: "/" },
+      ]);
+      const link = "https://example.org/a";
+      const bot = failing({ _tag: "downloader", why: "turned_away", bot: true });
+      const slow = failing({ _tag: "cooldown", on: "account" });
+      yield* h.probe("a", link);
+      yield* h.finish(yield* h.call, { error: bot });
+      yield* TestClock.adjust("1 minute");
+      yield* h.probe("a", link);
+      const { e } = yield* h.finish(yield* h.call, { error: slow });
+      expect(e).toMatchObject({ hold: { tryAsAccount: true } });
+      yield* TestClock.adjust("1 minute");
+      const tryAt = yield* h.stamp;
+      yield* h.sites.tryAsAccount({ task: "a", epoch: 1 }, tryAt, ["example.org"]);
+      expect(yield* h.probe("a", link, { tryAt, epoch: 2 })).toMatchObject({ _tag: "hold" });
+      expect(yield* h.probe("a", link, { tryAt })).toEqual({ _tag: "started" });
+      expect((yield* h.call).run.cookies).toBeDefined();
+    }),
+);
+
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([["signed out"], ["signed in"]])(
+  "a file's own server that names a time over an hour off holds it until then, and no Try now passes that, a yes to the account included: %s",
+  ([as]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      if (as === "signed in") yield* signedInAt(h, "youtube");
+      const data = yield* lookedUp(h, "https://www.youtube.com/watch?v=aaaaaaaaa01");
+      yield* h.fetch("a", "youtube", data);
+      const { e } = yield* h.finish(yield* h.call, {
+        error: failing({ _tag: "cooldown", on: "site", after: 2 * 3600_000 }),
+      });
+      const held = { hold: { code: "quota", params: { site: "youtube" }, tryNow: false } };
+      expect(e).toMatchObject(held);
+      expect((e as { readonly hold: Hold }).hold.tryAsAccount).toBeUndefined();
+      yield* TestClock.adjust("1 minute");
+      const tryAt = yield* h.stamp;
+      yield* h.sites.tryAsAccount({ task: "a", epoch: 1 }, tryAt, ["youtube"]);
+      expect(yield* h.fetch("a", "youtube", data, { tryAt })).toMatchObject(held);
     }),
 );
 
