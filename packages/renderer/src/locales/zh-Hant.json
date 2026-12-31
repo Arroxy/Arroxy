@@ -6,6 +6,7 @@
     "queue": "下載",
     "needYou": "{count, plural, other {# 項需要您處理}}",
     "counted": "{screen}，{count}",
+    "library": "媒體櫃",
     "profiles": "預設集",
     "signIns": "網站",
     "explore": "探索",
@@ -21,7 +22,202 @@
     "coming": "即將推出",
     "figureDownloading": "下載中 · {figure}",
     "figureFinishing": "正在收尾 · {size}",
-    "figurePaused": "已暫停 · {figure}"
+    "figurePaused": "已暫停 · {figure}",
+    "canDo": "Arroxy 能做什麼"
+  },
+  "library": {
+    "search": "標題、演出者或檔案",
+    "searchLabel": "搜尋媒體櫃",
+    "searchThese": "搜尋這些{word, select, lessons {單元} tracks {曲目} episodes {單集} videos {影片} other {項目}}",
+    "unit": "{count, plural, other {項}}",
+    "chip": {
+      "media": "媒體",
+      "videos": "影片",
+      "music": "音樂",
+      "podcasts": "Podcast 節目",
+      "shows": "節目",
+      "films": "電影",
+      "courses": "課程",
+      "books": "書籍",
+      "pictures": "圖片",
+      "documents": "文件",
+      "files": "檔案"
+    },
+    "sort": {
+      "course": "課程",
+      "album": "專輯",
+      "podcast": "Podcast 節目",
+      "show": "節目",
+      "channel": "頻道",
+      "playlist": "播放清單",
+      "videos": "影片",
+      "music": "歌曲",
+      "podcasts": "單集",
+      "shows": "單集",
+      "films": "電影",
+      "courses": "單元",
+      "books": "書籍",
+      "pictures": "圖片",
+      "documents": "文件",
+      "files": "檔案"
+    },
+    "things": "{count, plural, other {# {word, select, lessons {個單元} tracks {首曲目} episodes {集} videos {部影片} other {個項目}}}}",
+    "thingsOf": "{count}/{total, plural, other {# {word, select, lessons {個單元} tracks {首曲目} episodes {集} videos {部影片} other {個項目}}}}",
+    "ofAll": "{count}，共 {total}",
+    "missing": "{count, plural, other {# 個未下載成功}}",
+    "coming": "{count, plural, other {# 個下載中或排隊中}}",
+    "today": "今天",
+    "notFound": "找不到",
+    "someNotFound": "{count, plural, other {# 個找不到}}",
+    "onDrive": "位於「{drive}」，未連接",
+    "someOnDrive": "{count, plural, other {# 個位於「{drive}」，未連接}}",
+    "someOffline": "{count, plural, other {# 個位於未連接的磁碟機}}",
+    "goneFrom": "已不在 {site} 上",
+    "takenOut": "已移出",
+    "takenOutHint": "檔案仍在原處。",
+    "countTakenOut": "{count, plural, other {# 個已移出}}",
+    "countGone": "{count, plural, other {# 個已不在原網站上}}",
+    "when": "下載時間",
+    "hidden": "已隱藏",
+    "saidIn": "{count, plural, other {有 # 部影片說到}}",
+    "inAll": "共 {count, number} 項",
+    "selection": "在媒體櫃中選取的內容",
+    "takes": "{label}（{count}）",
+    "openList": "顯示其中的內容",
+    "showThem": "{count, plural, other {顯示其中的 # {word, select, lessons {個單元} tracks {首曲目} episodes {集} videos {部影片} other {個項目}}}}",
+    "getMissing": "{count, plural, other {下載缺少的 # 個}}",
+    "getAll": "下載所有缺少的內容",
+    "atSite": "在 {site} 上開啟",
+    "missingOnly": "缺少的",
+    "didntArrive": "未下載成功",
+    "standing": {
+      "taken_out": "已移出",
+      "coming": "下載中或排隊中",
+      "trashed": "檔案已移除"
+    },
+    "listGone": "它已不在媒體櫃中。",
+    "empty": {
+      "all": "這裡還沒有內容",
+      "allBody": "下載完成的內容都會顯示在這裡：影片、歌曲和文件會逐一顯示，播放清單、專輯和課程則各自合為一項。",
+      "folders": "您原有的影片和音樂也能顯示在這裡。",
+      "media": "還沒有影片、音樂或文件",
+      "toFiles": "{count, plural, other {顯示 # 個檔案}}",
+      "chip": "沒有這類內容",
+      "search": "沒有符合「{text}」的內容",
+      "filter": "沒有符合這些篩選條件的內容",
+      "takenOut": "沒有已移出的內容",
+      "takenOutBody": "移出媒體櫃的內容會一直留在這裡，直到您將它移回；檔案仍在原處。",
+      "missing": "沒有缺少任何內容",
+      "list": "這份清單中沒有內容"
+    },
+    "fact": {
+      "sort": "類型",
+      "has": "包含",
+      "state": "狀態",
+      "by": "創作者",
+      "from": "來源",
+      "newest": "下載日期",
+      "length": "長度",
+      "size": "大小",
+      "arrived": "原始格式",
+      "lists": "所屬清單",
+      "folder": "資料夾",
+      "files": "{count, plural, other {檔案}}"
+    },
+    "pane": {
+      "about": "基本資訊",
+      "close": "關閉詳細資料",
+      "label": "媒體櫃內容的詳細資料"
+    },
+    "trash": {
+      "going": "正在移到垃圾桶…",
+      "counting": "要移到垃圾桶嗎？",
+      "title": "{count, plural, other {要將 # 個檔案移到垃圾桶嗎？}}",
+      "none": "其中沒有可移到垃圾桶的檔案",
+      "body": "{count, plural, =1 {它也會從媒體櫃中消失。} other {它們也會從媒體櫃中消失。}}",
+      "bodySome": "移到垃圾桶的內容也會從媒體櫃中消失。",
+      "gone": "{count, plural, other {# 個檔案已不在原位置。}}",
+      "staying": "{count, plural, other {# 個保留}}",
+      "stays": "{title}：{why}",
+      "more": "{count, plural, other {還有 # 個}}",
+      "unknown": "{count, plural, =0 {將較早的內容也移到垃圾桶} other {將較早的 # 個也移到垃圾桶}}",
+      "unknownWhy": "{count, plural, =1 {在 Arroxy 開始記錄您自己加入了哪些內容之前，它就已在這裡，因此會保留，除非您選擇將它也移到垃圾桶。} other {在 Arroxy 開始記錄您自己加入了哪些內容之前，它們就已在這裡，因此會保留，除非您選擇將它們也移到垃圾桶。}}",
+      "why": {
+        "direct": "您也單獨下載過它",
+        "unknown": "它也在另一份播放清單中，那份清單可能是您自己加入的",
+        "taken_out": "您已單獨將它移出媒體櫃",
+        "held": "另一份播放清單中也有它",
+        "busy": "它仍在下載",
+        "offline": "它所在的磁碟機未連接",
+        "unseen": "找不到它的檔案，而且 Arroxy 無法查看檔案原本所在的資料夾",
+        "folder_gone": "檔案原本所在的資料夾不存在",
+        "changed": "Arroxy 製作此檔案後，檔案已有變更，垃圾桶無法存放",
+        "no_trash": "垃圾桶不接受它所在資料夾中的檔案",
+        "trash_off": "所在磁碟機的垃圾桶已關閉",
+        "too_large": "檔案太大，所在磁碟機的垃圾桶放不下",
+        "long_path": "檔案路徑太長，垃圾桶無法存放",
+        "odd_name": "檔案或資料夾的名稱以句點或空格結尾，垃圾桶無法存放"
+      }
+    },
+    "toast": {
+      "takenOut": "{count, plural, =1 {已將「{title}」移出媒體櫃。檔案會保留。} other {已將 # 項移出媒體櫃。檔案會保留。}}",
+      "getting": "{count, plural, other {正在下載缺少的 # 個}}"
+    },
+    "viewAs": {
+      "pictures": "圖片"
+    },
+    "folders": {
+      "open": "資料夾",
+      "title": "資料夾",
+      "promise": "Arroxy 絕不會變更您的檔案",
+      "close": "關閉「資料夾」",
+      "downloads": "Arroxy 下載的內容",
+      "always": "一律顯示在這裡",
+      "files": "{count, plural, other {# 個檔案}}",
+      "add": "加入資料夾…",
+      "pick": "將資料夾加入媒體櫃",
+      "sync": "同步",
+      "stop": "停止",
+      "stopFor": "停止讀取 {name}",
+      "more": "{name} 的更多動作",
+      "only": "僅顯示此資料夾",
+      "syncOne": "同步此資料夾",
+      "forget": "{count, plural, other {清除 # 個找不到的檔案記錄}}",
+      "readAgain": "{count, plural, other {再次嘗試讀取 # 個檔案}}",
+      "takeOut": "移出媒體櫃…",
+      "takeOutAsk": "要將「{name}」移出媒體櫃嗎？",
+      "takeOutSays": "您的檔案仍在原處，不會有任何變動。",
+      "takeOutYes": "移出",
+      "empty": "選擇一個您原有的影片或音樂資料夾，其中的內容就會和您的下載一起顯示在這裡。",
+      "in": "位於您的資料夾",
+      "yours": "您的資料夾",
+      "file": {
+        "not_found": "找不到",
+        "offline": "磁碟機未連接"
+      },
+      "broken": "無法讀取",
+      "dated": "檔案日期"
+    }
+  },
+  "transcripts": {
+    "search": "搜尋影片中說的話",
+    "searchNarrow": "搜尋轉錄稿",
+    "searching": "正在搜尋…",
+    "found": "在 {count, plural, other {# 部影片}}中找到",
+    "noMatch": "找不到含有「{words}」的影片。",
+    "unread": "無法搜尋。請再試一次。",
+    "show": {
+      "with": "有轉錄稿",
+      "without": "沒有轉錄稿"
+    },
+    "from": "轉錄稿來自您下載的字幕。",
+    "fromFolders": "轉錄稿來自您下載的字幕，以及您自己資料夾中的字幕。",
+    "getAll": "{count, plural, =1 {為 # 部影片取得字幕…} other {為全部 # 部影片取得字幕…}}",
+    "none": "還沒有轉錄稿。",
+    "allHave": "每部影片都有轉錄稿。",
+    "places": "說到這些字詞的地方",
+    "morePlaces": "{count, plural, other {還有 # 處}}",
+    "description": "說明中"
   },
   "agents": {
     "title": "MCP 伺服器",
@@ -373,7 +569,9 @@
     "speed": "{speed}/秒",
     "pausedBanner": "下載已暫停。在您繼續之前，不會開始任何下載。",
     "pausedBannerStay": "{count, plural, other {# 項下載是個別暫停的，會維持暫停。}}",
-    "gettingText": "{count, plural, other {正在取得 # 份轉錄稿}}",
+    "gettingText": "{count, plural, other {正在為 # 項下載取得字幕}}",
+    "gettingTextDone": "正在取得字幕：已完成 {done}，共 {total}",
+    "gettingTextPaused": "已隨您的下載一起暫停",
     "gettingTextMore": "{count, plural, other {還有 # 個}}",
     "profileRemoved": "您的預設集「{profile}」已移除，現在使用的是「{now}」",
     "profileHidden": "您的預設集「{profile}」已隱藏，現在使用的是「{now}」",
@@ -459,7 +657,41 @@
     "unread": "下方還有更多已完成的下載未選取。向下捲動即可載入。",
     "showAll": "顯示全部",
     "finishedPart": "已完成及已取消",
-    "showTranscript": "顯示轉錄稿"
+    "showTranscript": "顯示轉錄稿",
+    "anyFile": {
+      "lead": "連結可以指向影片、歌曲或幾乎任何其他檔案：",
+      "press": "按下其中一種，看看如何複製它的連結。",
+      "paste": "然後將連結貼到上方。",
+      "more": "Arroxy 還能做什麼？",
+      "video": {
+        "name": "影片",
+        "how": "開啟影片的頁面，複製它的網址。"
+      },
+      "music": {
+        "name": "音樂",
+        "how": "開啟歌曲的頁面，複製它的網址。"
+      },
+      "pictures": {
+        "name": "圖片",
+        "how": "開啟含有圖片的貼文，複製它的網址。"
+      },
+      "app": {
+        "name": "應用程式",
+        "how": "在它的網頁上，以滑鼠右鍵按一下下載按鈕，複製連結。"
+      },
+      "archive": {
+        "name": "ZIP 壓縮檔",
+        "how": "在網頁上，以滑鼠右鍵按一下 ZIP 檔的連結，複製連結。"
+      },
+      "disk": {
+        "name": "磁碟映像檔",
+        "how": "也就是 ISO 或 DMG 檔。以滑鼠右鍵按一下它的下載按鈕，複製連結。"
+      },
+      "document": {
+        "name": "文件",
+        "how": "在網頁上，以滑鼠右鍵按一下 PDF 檔的連結，複製連結。"
+      }
+    }
   },
   "table": {
     "columns": "欄位",
@@ -467,12 +699,14 @@
     "headKeys": "按 Alt 加方向鍵可移動此欄，按 Shift 加方向鍵可調整欄寬",
     "name": "名稱",
     "type": "類型",
+    "length": "長度/數量",
     "status": "狀態",
     "progress": "進度",
     "size": "大小",
     "speed": "速度",
     "left": "剩餘時間",
     "channel": "頻道",
+    "by": "創作者",
     "site": "網站",
     "quality": "品質",
     "added": "加入日期",
@@ -484,9 +718,11 @@
       "linkStopped": "連結已失效"
     },
     "told": {
+      "check_match": "請確認這一項",
       "better_signed_in": "{what, select, quality {登入後品質更高} original {登入後品質更高} other {登入後內容更多}}",
       "taken_as_served": "不含{kind, select, as_served {媒體} video {影片} audio {音訊} picture {畫面} images {圖片} documents {文件} files {檔案} subtitles {字幕} transcript {音訊} other {{kind}}}",
       "nothing_kept": "未下載任何內容",
+      "only_previews": "只有預覽片段",
       "entries_wrong_kind": "略過 {count, number} 個"
     }
   },
@@ -582,9 +818,9 @@
     "needsYou": "需要您處理"
   },
   "add": {
-    "label": "要下載的連結",
-    "placeholder": "貼上要下載的連結",
-    "placeholderNarrow": "貼上連結",
+    "label": "要下載的連結，或要搜尋的字詞",
+    "placeholder": "貼上幾乎任何檔案的連結，或輸入文字搜尋",
+    "placeholderNarrow": "貼上連結或搜尋",
     "paste": "貼上",
     "pasteHint": "查詢您複製的連結",
     "pasteKeys": "Arroxy 無法在此讀取剪貼簿。請按下 {keys} 貼上。",
@@ -626,6 +862,7 @@
     "embedFacts": "網頁 · 1 {word, select, videos {部影片} tracks {首曲目} posts {則貼文} other {個項目}}（內嵌自 {host}）",
     "pausedVideoHint": "以暫停狀態新增；按「繼續」即可開始",
     "pausedAllHint": "這些下載會在「下載」中維持暫停等候",
+    "importSongs": "匯入歌曲清單",
     "noLinks": "找不到連結。連結以 https:// 開頭，例如 https://www.youtube.com/watch?v=…",
     "pausedHint": "以暫停狀態新增；按「繼續」即可開始",
     "with": {
@@ -678,6 +915,8 @@
     },
     "bar": {
       "download": "下載",
+      "searchFor": "{named, select, yes {在 {search} 上搜尋} other {搜尋}}「{words}」",
+      "searchHint": "顯示搜尋結果供您選擇，目前不會下載任何內容。在方塊中按 Enter 也可以。",
       "downloadAgain": "重新下載",
       "continue": "繼續",
       "continueHint": "使用此連結繼續您現有的下載",
@@ -714,6 +953,7 @@
       "inDownloads": "已在「下載」中：「重新下載」會再新增一份副本",
       "allHad": "您已經有此清單中的所有內容。若要再次下載其中任何內容，請開啟「先選擇…」。",
       "list": "下載：{does}",
+      "topResult": "第一個搜尋結果",
       "listFirstOf": "{total, number} 個中的前 {kept, number} 個（可在 ▾ 中選擇「全部 {total, number}」）",
       "listFirst": "前 {kept, number} 個",
       "listFirstSome": "前幾{word, select, tracks {首曲目} posts {則貼文} items {個項目} other {部影片}}",
@@ -746,15 +986,21 @@
   "pastePane": {
     "label": "您貼上的內容",
     "title": "{count, plural, other {您貼上的 # 個連結}}",
+    "titleNames": "{names, plural, other {# 個名稱}}{links, plural, =0 {} other {和 # 個連結}}",
     "context": "貼上時間：{time} · 已查詢 {done, number} / {count, number}",
     "edit": "編輯連結",
+    "editNames": "編輯清單",
     "close": "關閉已貼上的連結面板",
     "show": "顯示",
     "all": "全部 {count, number}",
     "notAddedFilter": "未新增 {count, number}",
+    "check": "{count, number} 個待確認",
     "ticked": "已勾選 {ticked, number} / {count, plural, other {# 個連結}}{picked, plural, =0 {} other { · 已選取 # 個播放清單}}",
+    "tickedNames": "已勾選 {ticked, number} 個，共 {count, number} 個",
     "tickAll": "勾選所有連結",
+    "tickAllNames": "全部勾選",
     "untickAll": "取消勾選所有連結",
+    "untickAllNames": "全部取消勾選",
     "tickShown": "{count, plural, other {勾選顯示的 # 個連結}}",
     "untickShown": "{count, plural, other {取消勾選顯示的 # 個連結}}",
     "hiddenByFind": "{count, plural, other {# 個已勾選的連結因搜尋篩選而未顯示}}",
@@ -795,20 +1041,40 @@
     "linkOf": "您貼上的第 {n, number} 個連結",
     "pauseThem": "{count, plural, =1 {暫停} other {全部暫停}}"
   },
+  "names": {
+    "for": "對應「{name}」",
+    "nothing": "沒有搜尋結果",
+    "next": "下一個結果",
+    "nextFor": "「{name}」的下一個結果",
+    "allFor": "「{name}」的所有結果",
+    "reading": "正在讀取結果…",
+    "elsewhere": "{count, plural, other {換個網站搜尋}}",
+    "restElsewhere": "{count, plural, other {下載已找到的，剩下的換個網站搜尋}}",
+    "lookedUp": "已查詢 {done, number} 個，共 {count, plural, other {# 個名稱}}",
+    "paced": "已查詢 {done, number} 個，共 {count, plural, other {# 個名稱}}。{timed, select, yes {{time} 起繼續查詢} other {稍後繼續查詢}}，以免 {site} 拒絕 Arroxy 的要求。",
+    "turnedAway": "查詢 {done, plural, other {# 個名稱}}後，{site} 拒絕了 Arroxy 的要求。{left, plural, other {其餘 # 個已保留}}{timed, select, yes {，Arroxy 會在 {time} 再試一次} other {}}。",
+    "nothingFor": "{count, plural, other {有 # 個名稱沒有搜尋結果}}"
+  },
   "several": {
     "button": "多個連結",
-    "buttonHint": "新增連結清單、任何含有連結的文字，或包含連結的檔案",
-    "title": "新增多個連結",
+    "buttonHint": "新增連結或名稱的清單、任何含有連結的文字，或包含這些內容的檔案",
+    "title": "多個連結或名稱",
     "context": "貼上或輸入連結，或將檔案拖放到此處任意位置",
     "close": "關閉「多個連結」",
-    "box": "連結，或任何含有連結的文字",
-    "keysHint": "{enter} 查詢連結；{shiftEnter} 換行。",
-    "placeholder": "每行一個連結，或任何含有連結的文字：筆記、電子郵件、您儲存的網頁",
+    "box": "連結、歌曲名稱或影片名稱，每行一個；也可以是任何含有連結的文字",
+    "keysHint": "{enter} 查詢；{shiftEnter} 換行。",
+    "placeholder": "每行一個連結、歌曲名稱或影片名稱；也可以是任何含有連結的文字：筆記、電子郵件、您儲存的網頁",
     "openFile": "開啟檔案…",
-    "fileTypes": ".txt、.csv、.html、書籤：Arroxy 會找出其中的連結",
+    "fileTypes": ".txt、.csv、.html、書籤、內含歌曲清單的 ZIP：Arroxy 會找出其中的連結或歌曲名稱",
     "file": "{name} · {count, plural, other {# 個連結}}",
     "fileUnread": "{name} · {count, plural, =0 {無法讀取} other {無法再次讀取，已保留 # 個連結}}",
+    "fileNames": "{name} · {count, plural, other {# 個名稱}}",
+    "fileColumns": "{name} · 找不到連結或歌曲。歌曲清單需要有名為「標題」或「歌名」的欄位",
+    "filePacked": "{name} · 在這個 ZIP 檔中找不到歌曲清單。請先解壓縮，再開啟其中的檔案",
+    "fileSaving": "{name} · Arroxy 無法直接讀取這個檔案。請將它另存為 CSV UTF-8，再開啟另存的檔案",
+    "fromSpotify": "播放清單在 Spotify 上？{exportify} 可以將它儲存為檔案。",
     "dropFile": "略過 {name} 中的連結",
+    "dropNames": "略過 {name} 中的名稱",
     "found": "{count, plural, other {找到 # 個連結}}",
     "from": "{typed, number} 個來自文字輸入，{files, number} 個來自{fileCount, plural, =1 {該檔案} other {這些檔案}}",
     "had": "{count, plural, other {您已有其中 # 個}}",
@@ -819,11 +1085,20 @@
     "otherSites": "{count, plural, other {其他 # 個網站}}",
     "otherNote": "Arroxy 會嘗試每個頁面；這類頁面大多沒有可下載的內容",
     "someTicked": "已選取 {ticked, number} 個，共 {count, number} 個",
-    "nothingYet": "目前還不會下載任何內容：「查詢」會顯示每個連結包含的內容，您再從中選擇。",
+    "names": "{count, plural, other {# 個名稱}}",
+    "namesNote": "會逐一搜尋這些名稱，並自動為您勾選最符合的結果",
+    "plainLines": "{count, plural, other {# 行不含連結}}",
+    "plainNote": "勾選寫有歌曲或影片名稱的行，即可搜尋",
+    "tooLong": "{count, plural, other {# 行內容太長，無法搜尋}}",
+    "nothingYet": "目前還不會下載任何內容：「查詢」會顯示每一項包含的內容，您再從中選擇。",
     "empty": "貼上、輸入或開啟檔案即可開始",
     "left": "{count, plural, other {# 個連結未勾選}}",
+    "namesRest": "一次最多 {most, number} 個名稱：{count, plural, other {其餘 # 個會留在這裡}}，等下次「查詢」",
     "replaces": "「查詢」會取代 {count, plural, other {# 個等待中的連結}}",
+    "replacesNames": "「查詢」會取代等待中的 {count, plural, =1 {# 個名稱} other {# 個名稱和連結}}：請先下載其中您想要的內容",
     "lookUp": "{count, plural, =0 {查詢} other {查詢 # 個連結}}",
+    "lookUpNames": "{count, plural, other {查詢 # 個名稱}}",
+    "lookUpAll": "查詢 {count, number} 項",
     "links": {
       "buttonHint": "新增連結清單、任何含有連結的文字，或包含連結的檔案",
       "title": "新增多個連結",
@@ -859,6 +1134,7 @@
     "answered": "已儲存選擇",
     "entriesAdded": "{count, plural, other {已新增 # 個項目}}",
     "retrying": "{count, plural, other {正在重試 # 項下載}}",
+    "gettingSubtitles": "{count, plural, other {正在為 # 部影片取得字幕}}",
     "folderChanged": "{count, plural, other {# 個下載將儲存到 {folder}}}",
     "listFolderChanged": "此清單的下載現在會儲存到 {folder}。已開始的下載和單獨設定了資料夾的下載會保留原本的資料夾。",
     "stayed": "{count, plural, other {# 項下載在這段期間有變動，因此仍留在清單中}}",
@@ -933,7 +1209,8 @@
         "live": "「直播」指正在進行或尚未開始的直播。已結束的直播算作影片。",
         "duration": "如果網站未提供此資訊，條目仍會保留。",
         "date": "如果網站未提供此資訊，條目仍會保留。",
-        "views": "如果網站未提供此資訊，條目仍會保留。"
+        "views": "如果網站未提供此資訊，條目仍會保留。",
+        "size": "如果網站未提供此資訊，條目仍會保留。"
       },
       "convert": {
         "quality": "Arroxy 會將此值轉換為各編碼器本身的設定，因此在顯示卡和處理器上代表相同的意義。",
@@ -1119,7 +1396,8 @@
     "transcript": {
       "source": {
         "uploaded": "來自上傳者提供的字幕",
-        "automatic": "來自網站自動產生的字幕"
+        "automatic": "來自網站自動產生的字幕",
+        "file": "來自您檔案內嵌或隨附的字幕"
       },
       "made": "產生於 {when}",
       "find": "在轉錄稿中尋找",
@@ -1134,7 +1412,8 @@
         "no_spoken_captions": "網站沒有與原音語言相同的字幕。",
         "captions_not_sent": "網站未傳送其字幕。請稍後再試。",
         "too_large": "網站的字幕太大，無法讀取。",
-        "failed": "無法取得轉錄稿。"
+        "failed": "無法取得轉錄稿。",
+        "no_language": "網站上沒有您指定語言的字幕。"
       },
       "sourceOther": "來自其他來源",
       "unread": "無法讀取轉錄稿。",
@@ -1456,7 +1735,8 @@
     },
     "trash": {
       "title": "{count, plural, other {要將 # 項下載的檔案移到垃圾桶嗎？}}",
-      "counting": "要將這些下載的檔案移到垃圾桶嗎？"
+      "counting": "要將這些下載的檔案移到垃圾桶嗎？",
+      "body": "{count, plural, =1 {此下載} other {這些下載}}仍會保留在清單中。"
     },
     "forGood": {
       "title": "{count, plural, other {要永久刪除這 # 個檔案嗎？}}",
@@ -1901,7 +2181,10 @@
       }
     },
     "pinnedHint": "按一下選項旁的圖釘，就能將它保留在此頁面、「僅限這次」中，以及每個預設集和下載的頂端。",
-    "pinnedNone": "沒有釘選任何選項。"
+    "pinnedNone": "沒有釘選任何選項。",
+    "tips": "小提示",
+    "canDoHint": "您可能還不知道的功能，每項都有簡短動畫。",
+    "canDoOpen": "開啟"
   },
   "sites": {
     "forgetAll": "{count, plural, =1 {移除 # 個網站的列} other {移除全部 # 個網站的列}}",
@@ -2525,6 +2808,7 @@
     "readsGone": "這些下載使用的預設集已被移除：請為它們指定其他預設集。",
     "pastedBy": "由連結 {n, number} 下載",
     "untickedByYou": "您已取消勾選",
+    "unsaid": "{filters}：網站未提供",
     "haveItIn": "已存放在 {folder}"
   },
   "coming": {
@@ -2705,6 +2989,165 @@
       "point2": "您可以隨時登出雲端空間，已下載的檔案會保留"
     }
   },
+  "canDo": {
+    "file": {
+      "name": "幾乎任何檔案",
+      "what": "應用程式、ZIP 壓縮檔、磁碟映像檔、文件：只要連結指向檔案，Arroxy 通常都能下載。如果網路斷線，它會自動接續下載。"
+    },
+    "playlist": {
+      "name": "整份播放清單或整個頻道",
+      "what": "貼上播放清單或頻道的連結。可以全部下載，也可以只挑您想要的影片。"
+    },
+    "several_links": {
+      "name": "一次新增許多連結",
+      "what": "按下「多個連結」，將連結全部貼上，或拖放一個含有連結的文字檔。"
+    },
+    "explore": {
+      "name": "在 Arroxy 中瀏覽網頁",
+      "what": "「探索」是 Arroxy 內建的瀏覽器。在影片的連結上按一下滑鼠右鍵，不必開啟就能下載。"
+    },
+    "shortcut": {
+      "name": "在任何應用程式中按快速鍵",
+      "what": "在任何地方複製連結，然後按下快速鍵。下載隨即開始，您不必離開目前的畫面。"
+    },
+    "agent": {
+      "name": "交給您的 AI 代理程式",
+      "what": "連接 Claude、Codex 或其他代理程式，用您自己的話提出要求。它會使用 Arroxy 下載。"
+    },
+    "sound": {
+      "name": "只要聲音",
+      "what": "將預設集選為「僅音訊」，影片就會存成音訊檔。"
+    },
+    "part": {
+      "name": "只要影片的一部分",
+      "what": "按下「先選擇…」，再設定這一段的開始和結束，或挑選章節。"
+    },
+    "start_time": {
+      "name": "夜間開始下載",
+      "what": "按下「下載」旁的箭頭並設定時間。Arroxy 會等到那時自動開始。"
+    },
+    "sleep": {
+      "name": "完成後睡眠",
+      "what": "在「下載」中開啟「更多」，並開啟「完成後睡眠」。最後一項下載完成後，電腦就會進入睡眠。"
+    },
+    "transcript": {
+      "name": "閱讀影片中說的話",
+      "what": "開啟已完成的下載，再開啟「轉錄稿」分頁。您可以閱讀、搜尋或複製其中的內容。"
+    },
+    "change": {
+      "name": "修剪或轉換檔案",
+      "what": "開啟已完成影片的 ⋯ 選單：「修剪」、「擷取音訊」或「轉換」。您會得到一份副本，原本的影片會保留。"
+    },
+    "group": {
+      "ways": "下載方式",
+      "just": "只下載您想要的",
+      "meanwhile": "在您忙別的事時",
+      "after": "下載之後"
+    },
+    "more": "還有更多",
+    "go": {
+      "paste": "貼上連結",
+      "several": "開啟「多個連結」",
+      "explore": "開啟「探索」",
+      "shortcut": "設定快速鍵",
+      "agents": "開啟「代理程式」",
+      "profile": "顯示「僅音訊」",
+      "more": "在「下載」中顯示",
+      "lastVideo": "開啟您最近下載的影片",
+      "inApp": "這項功能在您電腦上的 Arroxy 應用程式中。"
+    },
+    "smaller": {
+      "quality": "品質，最高 8K",
+      "subtitles": "字幕",
+      "sponsors": "略過贊助內容",
+      "signIn": "登入網站",
+      "speed": "速度限制",
+      "media": "適合媒體伺服器的資料夾",
+      "themes": "八種主題",
+      "command": "命令列"
+    },
+    "play": {
+      "kite": "風箏怎麼做",
+      "kiteBy": "微風山丘",
+      "bread": "在家做麵包",
+      "breadBy": "慢慢廚房",
+      "harbour": "港口日出",
+      "harbourBy": "慢雲影像",
+      "train": "夜行列車",
+      "playlist": "靜靜的夜晚",
+      "openLink": "開啟連結",
+      "chat": "快看這個！",
+      "agent": "您的 AI 代理程式",
+      "ask": "下載「慢雲影像」最新的三部影片",
+      "answer": "正在用 Arroxy 下載…",
+      "answered": "好了，三部影片都下載完成了。",
+      "word": "麵粉",
+      "line1": "今天我們用四樣東西來做麵包。",
+      "line2": "準備 500 公克的麵粉和一點鹽。",
+      "line3": "接著加水，不要太冰。",
+      "line4": "桌上再撒一些麵粉，才不會沾黏。",
+      "line5": "靜置一個小時。"
+    },
+    "used": "您已用過"
+  },
+  "tip": {
+    "label": "小提示",
+    "new": "新",
+    "file": {
+      "lead": "Arroxy 不只能下載影片。",
+      "text": "它也能下載應用程式、ZIP 壓縮檔、PDF，以及幾乎任何其他檔案。"
+    },
+    "shortcut": {
+      "lead": "不貼上也能下載。",
+      "text": "在任何應用程式中複製連結，然後按下 {keys}，下載就會開始。",
+      "off": "為 Arroxy 設定一個快速鍵：在任何應用程式中複製連結，按下快速鍵，下載就會開始。"
+    },
+    "part": {
+      "lead": "只需要影片的一部分？",
+      "text": "貼上影片的連結，按下「先選擇…」，再設定開始和結束。"
+    },
+    "explore": {
+      "lead": "不必開啟影片。",
+      "text": "開啟「探索」，在影片的連結上按一下滑鼠右鍵，然後按下「下載」。"
+    },
+    "transcript": {
+      "lead": "影片中說的話，也能用讀的。",
+      "text": "開啟已完成的下載，再開啟「轉錄稿」分頁。"
+    },
+    "sound": {
+      "lead": "只想要聲音？",
+      "text": "將預設集選為「僅音訊」，就會得到音訊檔。"
+    },
+    "several_links": {
+      "lead": "連結很多？",
+      "text": "按下「多個連結」，一次全部貼上。"
+    },
+    "start_time": {
+      "lead": "要下載大型檔案？讓它在夜間開始。",
+      "text": "貼上連結，按下「下載」旁的箭頭，並設定「開始時間」。"
+    },
+    "agent": {
+      "lead": "有在用 AI 代理程式嗎？",
+      "text": "在「代理程式」中連接 Claude 或 Codex，請它幫您下載。"
+    },
+    "change": {
+      "lead": "已完成的影片可以修剪或轉換。",
+      "text": "開啟它的 ⋯ 選單：「修剪」、「擷取音訊」或「轉換」。"
+    },
+    "sleep": {
+      "lead": "要去睡了嗎？",
+      "text": "開啟「更多」，並開啟「完成後睡眠」：最後一項下載完成後，電腦就會進入睡眠。"
+    },
+    "playlist": {
+      "lead": "播放清單和頻道也能下載。",
+      "text": "貼上連結，可以全部下載，也可以只挑您想要的影片。"
+    },
+    "table": {
+      "lead": "視窗夠寬，可以使用表格。",
+      "text": "表格能同時顯示更多下載，還有大小、速度和資料夾。",
+      "try": "試試表格"
+    }
+  },
   "crash": {
     "stopped": "視窗的這個部分已停止運作。",
     "reload": "重新載入",
@@ -2841,5 +3284,21 @@
     "offerNo": "不用了，謝謝",
     "offerDone": "Arroxy 現在會根據連結選擇預設集。",
     "offerDoneUsual": "其他所有連結現在使用「{profile}」，不再使用「{was}」。有自己的列的連結會使用該列的預設集。"
+  },
+  "getSubtitles": {
+    "reach": "{count, plural, other {# 部影片}}",
+    "noteSeveral": "只會下載字幕，不會重新下載影片。",
+    "noteSeveralInside": "只會下載字幕，不會重新下載影片。每個影片檔都會換成內嵌字幕的新檔案；舊檔案會移到垃圾桶。",
+    "note": "只會下載字幕，不會重新下載影片。",
+    "noteInside": "只會下載字幕，不會重新下載影片。影片檔會換成內嵌字幕的新檔案；舊檔案會移到垃圾桶。",
+    "getting": "正在取得字幕",
+    "saved": "已儲存 {name}",
+    "inside": "現已內嵌於影片：{languages}",
+    "kept": "字幕文字已隨這項下載保留。",
+    "notSent": "無法取得{languages}字幕。",
+    "noLanguage": "網站沒有{languages}字幕。",
+    "failed": "無法取得字幕。",
+    "notInside": "無法將字幕內嵌於影片。",
+    "nothing": "您已經有這些字幕了。"
   }
 }

@@ -6,6 +6,7 @@
     "queue": "ダウンロード",
     "needYou": "{count, plural, other {#件が操作待ちです}}",
     "counted": "{screen}、{count}",
+    "library": "ライブラリ",
     "profiles": "プロファイル",
     "signIns": "サイト",
     "explore": "探索",
@@ -21,7 +22,202 @@
     "coming": "今後の機能",
     "figureDownloading": "ダウンロード中 · {figure}",
     "figureFinishing": "仕上げ中 · {size}",
-    "figurePaused": "一時停止中 · {figure}"
+    "figurePaused": "一時停止中 · {figure}",
+    "canDo": "Arroxy でできること"
+  },
+  "library": {
+    "search": "タイトル、アーティスト、ファイル",
+    "searchLabel": "ライブラリを検索",
+    "searchThese": "この中の{word, select, lessons {レッスン} tracks {トラック} episodes {エピソード} videos {動画} other {アイテム}}を検索",
+    "unit": "{count, plural, other {件}}",
+    "chip": {
+      "media": "メディア",
+      "videos": "動画",
+      "music": "音楽",
+      "podcasts": "ポッドキャスト",
+      "shows": "番組",
+      "films": "映画",
+      "courses": "講座",
+      "books": "本",
+      "pictures": "画像",
+      "documents": "ドキュメント",
+      "files": "ファイル"
+    },
+    "sort": {
+      "course": "講座",
+      "album": "アルバム",
+      "podcast": "ポッドキャスト",
+      "show": "番組",
+      "channel": "チャンネル",
+      "playlist": "再生リスト",
+      "videos": "動画",
+      "music": "曲",
+      "podcasts": "エピソード",
+      "shows": "エピソード",
+      "films": "映画",
+      "courses": "レッスン",
+      "books": "本",
+      "pictures": "画像",
+      "documents": "ドキュメント",
+      "files": "ファイル"
+    },
+    "things": "{count, plural, other {# {word, select, lessons {レッスン} tracks {トラック} episodes {エピソード} videos {本の動画} other {個のアイテム}}}}",
+    "thingsOf": "{total, plural, other {{word, select, lessons {レッスン} tracks {トラック} episodes {エピソード} videos {動画} other {アイテム}} # 件}}中 {count} 件",
+    "ofAll": "{total}件中{count}件",
+    "missing": "{count, plural, other {# 件が未入手}}",
+    "coming": "{count, plural, other {# 件が進行中}}",
+    "today": "今日",
+    "notFound": "見つかりません",
+    "someNotFound": "{count, plural, other {# 件が見つかりません}}",
+    "onDrive": "未接続の「{drive}」にあります",
+    "someOnDrive": "{count, plural, other {# 件は未接続の「{drive}」にあります}}",
+    "someOffline": "{count, plural, other {# 件は未接続のドライブにあります}}",
+    "goneFrom": "{site} にはもうありません",
+    "takenOut": "外した項目",
+    "takenOutHint": "ファイルは元の場所に残っています。",
+    "countTakenOut": "{count, plural, other {外した項目 # 件}}",
+    "countGone": "{count, plural, other {# 件はサイトからなくなっています}}",
+    "when": "ダウンロード日",
+    "hidden": "非表示",
+    "saidIn": "{count, plural, other {# 本の動画}}で話されています",
+    "inAll": "全 {count, number} 件",
+    "selection": "ライブラリで選択した項目",
+    "takes": "{label}（{count}）",
+    "openList": "中身を表示",
+    "showThem": "{count, plural, other {{word, select, lessons {レッスン} tracks {トラック} episodes {エピソード} videos {動画} other {アイテム}} # 件を表示}}",
+    "getMissing": "{count, plural, other {未入手の # 件をダウンロード}}",
+    "getAll": "未入手のものをすべてダウンロード",
+    "atSite": "{site} で開く",
+    "missingOnly": "未入手",
+    "didntArrive": "未入手",
+    "standing": {
+      "taken_out": "外した項目",
+      "coming": "進行中",
+      "trashed": "ファイルは削除済み"
+    },
+    "listGone": "ライブラリにはもうありません。",
+    "empty": {
+      "all": "まだ何もありません",
+      "allBody": "ダウンロードが完了したものは、すべてここに表示されます。動画、曲、ドキュメントは 1 つずつ、再生リスト、アルバム、講座はそれぞれ 1 つにまとめて表示されます。",
+      "folders": "手持ちの動画や音楽も、ここに表示できます。",
+      "media": "動画、音楽、ドキュメントはまだありません",
+      "toFiles": "{count, plural, other {# 個のファイルを表示}}",
+      "chip": "この種類のものはありません",
+      "search": "「{text}」に一致するものはありません",
+      "filter": "これらのフィルターに一致するものはありません",
+      "takenOut": "外した項目はありません",
+      "takenOutBody": "ライブラリから外したものは、戻すまでここに残ります。ファイルもそのままです。",
+      "missing": "未入手のものはありません",
+      "list": "このリストには何もありません"
+    },
+    "fact": {
+      "sort": "種類",
+      "has": "入手済み",
+      "state": "状態",
+      "by": "作成者",
+      "from": "ダウンロード元",
+      "newest": "ダウンロード日",
+      "length": "長さ",
+      "size": "サイズ",
+      "arrived": "入手時の品質・形式",
+      "lists": "収録先",
+      "folder": "フォルダー",
+      "files": "{count, plural, other {ファイル}}"
+    },
+    "pane": {
+      "about": "概要",
+      "close": "詳細を閉じる",
+      "label": "ライブラリの項目の詳細"
+    },
+    "trash": {
+      "going": "ゴミ箱に移動中…",
+      "counting": "ゴミ箱に移動しますか？",
+      "title": "{count, plural, other {# 個のファイルをゴミ箱に移動しますか？}}",
+      "none": "ゴミ箱に移動できるものはありません",
+      "body": "{count, plural, other {ライブラリにも表示されなくなります。}}",
+      "bodySome": "移動したものは、ライブラリにも表示されなくなります。",
+      "gone": "{count, plural, other {# 個のファイルはすでにありません。}}",
+      "staying": "{count, plural, other {# 件が残ります}}",
+      "stays": "{title}：{why}",
+      "more": "{count, plural, other {ほか # 件}}",
+      "unknown": "{count, plural, =0 {以前からあるものも移動} other {以前からある # 件も移動}}",
+      "unknownWhy": "{count, plural, other {自分で追加したものかどうかを Arroxy が記録し始める前からあるため、チェックを入れない限り残ります。}}",
+      "why": {
+        "direct": "単独でもダウンロード済みです",
+        "unknown": "自分で追加した可能性のある別の再生リストに入っています",
+        "taken_out": "個別にライブラリから外しています",
+        "held": "別の再生リストにも入っています",
+        "busy": "まだダウンロード中です",
+        "offline": "ドライブが接続されていません",
+        "unseen": "ファイルが見つからず、元のフォルダーの中も Arroxy から確認できません",
+        "folder_gone": "ファイルがあったフォルダーが見つかりません",
+        "changed": "Arroxy が作成した後にファイルが変更されており、ゴミ箱には入れられません",
+        "no_trash": "このファイルがあるフォルダーからはゴミ箱に移動できません",
+        "trash_off": "ドライブのゴミ箱がオフになっています",
+        "too_large": "ドライブのゴミ箱に入れるには大きすぎます",
+        "long_path": "ファイルのパスが長すぎるため、ゴミ箱に入れられません",
+        "odd_name": "ファイルのパスにドットまたはスペースで終わる名前が含まれているため、ゴミ箱に入れられません"
+      }
+    },
+    "toast": {
+      "takenOut": "{count, plural, =1 {「{title}」をライブラリから外しました。ファイルは残っています。} other {# 件をライブラリから外しました。ファイルは残っています。}}",
+      "getting": "{count, plural, other {未入手の # 件をダウンロードしています}}"
+    },
+    "viewAs": {
+      "pictures": "画像表示"
+    },
+    "folders": {
+      "open": "フォルダー",
+      "title": "フォルダー",
+      "promise": "Arroxy がファイルを変更することはありません",
+      "close": "「フォルダー」を閉じる",
+      "downloads": "Arroxy でダウンロードしたもの",
+      "always": "常に表示",
+      "files": "{count, plural, other {# 個のファイル}}",
+      "add": "フォルダーを追加…",
+      "pick": "ライブラリにフォルダーを追加",
+      "sync": "同期",
+      "stop": "停止",
+      "stopFor": "{name} の読み込みを停止",
+      "more": "{name} のその他の操作",
+      "only": "このフォルダーのみ表示",
+      "syncOne": "このフォルダーを同期",
+      "forget": "{count, plural, other {見つからない # 個のファイルの記録を消去}}",
+      "readAgain": "{count, plural, other {# 個のファイルの読み込みを再試行}}",
+      "takeOut": "ライブラリから外す…",
+      "takeOutAsk": "「{name}」をライブラリから外しますか？",
+      "takeOutSays": "ファイルは変更されず、元の場所に残ります。",
+      "takeOutYes": "外す",
+      "empty": "手持ちの動画や音楽のフォルダーを選ぶと、ダウンロードしたものと一緒にここに表示されます。",
+      "in": "自分のフォルダー",
+      "yours": "自分のフォルダー",
+      "file": {
+        "not_found": "見つかりません",
+        "offline": "ドライブ未接続"
+      },
+      "broken": "読み取れませんでした",
+      "dated": "ファイルの日付"
+    }
+  },
+  "transcripts": {
+    "search": "動画で話されている言葉を検索",
+    "searchNarrow": "文字起こしを検索",
+    "searching": "検索中…",
+    "found": "{count, plural, other {# 本の動画}}で見つかりました",
+    "noMatch": "「{words}」が出てくる動画はありません。",
+    "unread": "検索できませんでした。もう一度お試しください。",
+    "show": {
+      "with": "文字起こしあり",
+      "without": "文字起こしなし"
+    },
+    "from": "字幕をダウンロードすると、文字起こしも追加されます。",
+    "fromFolders": "字幕をダウンロードすると、文字起こしも追加されます。自分のフォルダーにある字幕も文字起こしになります。",
+    "getAll": "{count, plural, =1 {# 本の動画の字幕を取得…} other {全 # 本の動画の字幕を取得…}}",
+    "none": "文字起こしはまだありません。",
+    "allHave": "すべての動画に文字起こしがあります。",
+    "places": "話されている箇所",
+    "morePlaces": "{count, plural, other {ほか # か所}}",
+    "description": "説明内"
   },
   "agents": {
     "title": "MCPサーバー",
@@ -373,7 +569,9 @@
     "speed": "{speed}/秒",
     "pausedBanner": "ダウンロードは一時停止中です。再開するまで何も開始されません。",
     "pausedBannerStay": "{count, plural, other {# 件は個別に一時停止されているため、一時停止したままになります。}}",
-    "gettingText": "{count, plural, other {# 件の文字起こしを取得中}}",
+    "gettingText": "{count, plural, other {# 件のダウンロードの字幕を取得中}}",
+    "gettingTextDone": "字幕を取得中：{total} 件中 {done} 件完了",
+    "gettingTextPaused": "ダウンロードと一緒に一時停止中",
     "gettingTextMore": "{count, plural, other {ほか # 件}}",
     "profileRemoved": "使用していたプロファイル {profile} が削除されたため、現在は {now} を使用しています",
     "profileHidden": "使用していたプロファイル {profile} が非表示になったため、現在は {now} を使用しています",
@@ -459,7 +657,41 @@
     "unread": "この下にある残りの完了済みのダウンロードは選択されていません。下にスクロールすると読み込まれます。",
     "showAll": "すべて表示",
     "finishedPart": "完了済みとキャンセル済み",
-    "showTranscript": "文字起こしを表示"
+    "showTranscript": "文字起こしを表示",
+    "anyFile": {
+      "lead": "動画や曲はもちろん、ほぼどんなファイルのリンクでも使えます：",
+      "press": "どれかを押すと、リンクのコピー方法が表示されます。",
+      "paste": "次に、コピーしたリンクを上に貼り付けます。",
+      "more": "Arroxy でほかにできることは？",
+      "video": {
+        "name": "動画",
+        "how": "動画のページを開き、そのアドレスをコピーします。"
+      },
+      "music": {
+        "name": "音楽",
+        "how": "曲のページを開き、そのアドレスをコピーします。"
+      },
+      "pictures": {
+        "name": "画像",
+        "how": "画像のある投稿を開き、そのアドレスをコピーします。"
+      },
+      "app": {
+        "name": "アプリ",
+        "how": "アプリのウェブページでダウンロードボタンを右クリックし、リンクをコピーします。"
+      },
+      "archive": {
+        "name": "ZIP ファイル",
+        "how": "ウェブページで ZIP ファイルへのリンクを右クリックし、リンクをコピーします。"
+      },
+      "disk": {
+        "name": "ディスクイメージ",
+        "how": "ISO や DMG のことです。ダウンロードボタンを右クリックし、リンクをコピーします。"
+      },
+      "document": {
+        "name": "ドキュメント",
+        "how": "ウェブページで PDF へのリンクを右クリックし、リンクをコピーします。"
+      }
+    }
   },
   "table": {
     "columns": "列",
@@ -467,12 +699,14 @@
     "headKeys": "Alt + 矢印キーで列を移動、Shift + 矢印キーで列の幅を変更",
     "name": "名前",
     "type": "種類",
+    "length": "長さ",
     "status": "状態",
     "progress": "進行状況",
     "size": "サイズ",
     "speed": "速度",
     "left": "残り時間",
     "channel": "チャンネル",
+    "by": "作成者",
     "site": "サイト",
     "quality": "品質",
     "added": "追加日時",
@@ -484,9 +718,11 @@
       "linkStopped": "リンク切れ"
     },
     "told": {
+      "check_match": "要確認",
       "better_signed_in": "{what, select, quality {ログインでより高品質} original {ログインでより高品質} other {ログインでさらに入手}}",
       "taken_as_served": "{kind, select, as_served {メディア} video {動画} audio {音声} picture {映像} images {画像} documents {ドキュメント} files {ファイル} subtitles {字幕} transcript {音声} other {{kind}}}なし",
       "nothing_kept": "ダウンロードなし",
+      "only_previews": "プレビューのみ",
       "entries_wrong_kind": "{count, number}件は対象外"
     }
   },
@@ -582,9 +818,9 @@
     "needsYou": "対応が必要"
   },
   "add": {
-    "label": "ダウンロードするリンク",
-    "placeholder": "ダウンロードするリンクを貼り付け",
-    "placeholderNarrow": "リンクを貼り付け",
+    "label": "ダウンロードするリンク、または検索する語句",
+    "placeholder": "リンク（ほぼどんなファイルでも可）を貼り付けるか、語句を入力して検索",
+    "placeholderNarrow": "リンクを貼り付けるか検索",
     "paste": "貼り付け",
     "pasteHint": "コピーしたリンクを解析",
     "pasteKeys": "ここでは Arroxy はクリップボードを読み取れません。{keys} を押して貼り付けてください。",
@@ -626,6 +862,7 @@
     "embedFacts": "ページ・1 {word, select, videos {本の動画} tracks {トラック} posts {件の投稿} other {件のアイテム}}（{host} から埋め込み）",
     "pausedVideoHint": "一時停止状態で追加します。「再開」で開始します",
     "pausedAllHint": "「ダウンロード」で一時停止中のまま待機します",
+    "importSongs": "曲のリストを読み込む",
     "noLinks": "リンクが見つかりません。リンクは https:// で始まります（例：https://www.youtube.com/watch?v=…）。",
     "pausedHint": "一時停止状態で追加します。「再開」で開始します",
     "with": {
@@ -678,6 +915,8 @@
     },
     "bar": {
       "download": "ダウンロード",
+      "searchFor": "{named, select, yes {{search} で} other {}}「{words}」を検索",
+      "searchHint": "見つかったものを表示し、その中から選べます。まだ何もダウンロードされません。入力欄で Enter キーを押しても検索できます。",
       "downloadAgain": "もう一度ダウンロード",
       "continue": "続行",
       "continueHint": "このリンクで、未完了のダウンロードを続行します",
@@ -693,7 +932,7 @@
       "allN": "すべて（{count, number}件）",
       "firstN": "最初の{count, number}件",
       "more": "その他の方法：{tile}",
-      "howMany": "この{kind, select, playlist {再生リスト} album {アルバム} mix {ミックスリスト} uploads {チャンネル} liked {高く評価した動画} watch_later {「後で見る」} channel {チャンネル} tab {チャンネル} search {検索結果} show {番組} feed {フィード} gallery {ギャラリー} post {投稿} other {再生リスト}}からダウンロードする件数",
+      "howMany": "{kind, select, playlist {再生リスト} album {アルバム} mix {ミックスリスト} uploads {チャンネル} liked {高く評価した動画} watch_later {「後で見る」} channel {チャンネル} tab {チャンネル} search {検索結果} show {番組} feed {フィード} gallery {ギャラリー} post {投稿} other {再生リスト}}からダウンロードする件数",
       "sizeKnown": "{count, plural, other {{word, select, tracks {トラック} posts {投稿} items {アイテム} other {動画}}が全部で#件}}あります。",
       "sizeUnknown": "件数はまだわかりません。",
       "anyNumber": "任意の件数",
@@ -714,6 +953,7 @@
       "inDownloads": "すでに「ダウンロード」にあります。「もう一度ダウンロード」で別のコピーを追加します",
       "allHad": "このリストの項目はすべて入手済みです。もう一度ダウンロードしたいものがある場合は、「先に選択…」を開いてください。",
       "list": "ダウンロード：{does}",
+      "topResult": "最初の検索結果",
       "listFirstOf": "{total, number}件中、最初の{kept, number}件（全{total, number}件は ▾ から）",
       "listFirst": "最初の{kept, number}件",
       "listFirstSome": "先頭からの{word, select, tracks {トラック} posts {投稿} items {アイテム} other {動画}}",
@@ -746,15 +986,21 @@
   "pastePane": {
     "label": "貼り付けた内容",
     "title": "{count, plural, other {貼り付けたリンク #件}}",
+    "titleNames": "{names, plural, other {タイトル # 件}}{links, plural, =0 {} other {、リンク # 件}}",
     "context": "{time}に貼り付け · {count, number}件中{done, number}件を解析済み",
     "edit": "リンクを編集",
+    "editNames": "リストを編集",
     "close": "貼り付けパネルを閉じる",
     "show": "表示",
     "all": "すべて {count, number}",
     "notAddedFilter": "未追加 {count, number}",
+    "check": "要確認 {count, number} 件",
     "ticked": "{count, plural, other {#件中}}{ticked, number}件のリンクをチェック済み{picked, plural, =0 {} other { · 再生リスト#件を選択済み}}",
+    "tickedNames": "{count, number} 件中 {ticked, number} 件をチェック済み",
     "tickAll": "すべてのリンクをチェック",
+    "tickAllNames": "すべてをチェック",
     "untickAll": "すべてのリンクのチェックを外す",
+    "untickAllNames": "すべてのチェックを解除",
     "tickShown": "{count, plural, other {表示中のリンク#件をチェック}}",
     "untickShown": "{count, plural, other {表示中のリンク#件のチェックを解除}}",
     "hiddenByFind": "{count, plural, other {チェック済みのリンク#件が「検索」で非表示}}",
@@ -795,20 +1041,40 @@
     "linkOf": "貼り付けたリンクの{n, number}件目",
     "pauseThem": "{count, plural, other {一時停止}}"
   },
+  "names": {
+    "for": "「{name}」の検索結果",
+    "nothing": "見つかりませんでした",
+    "next": "次の検索結果",
+    "nextFor": "「{name}」の次の検索結果",
+    "allFor": "「{name}」のすべての検索結果",
+    "reading": "検索結果を読み込み中…",
+    "elsewhere": "{count, plural, other {別のサイトで検索}}",
+    "restElsewhere": "{count, plural, other {見つかったものをダウンロードし、残りは別のサイトで検索}}",
+    "lookedUp": "{count, plural, other {タイトル # 件}}中 {done, number} 件を解析済み",
+    "paced": "{count, plural, other {タイトル # 件}}中 {done, number} 件を解析済み。{site} に拒否されないよう、{timed, select, yes {続きは {time} から} other {続きは後で}}解析します。",
+    "turnedAway": "{done, plural, other {タイトル # 件}}を解析したところで、{site} に拒否されました。{left, plural, other {残りの # 件はそのまま残っています}}{timed, select, yes {。Arroxy が {time} に再試行します} other {}}。",
+    "nothingFor": "{count, plural, other {タイトル # 件}}は見つかりませんでした"
+  },
   "several": {
     "button": "複数のリンク",
-    "buttonHint": "リンクのリスト、リンクを含むテキスト、またはリンクを含むファイルを追加",
-    "title": "複数のリンクを追加",
+    "buttonHint": "リンクや曲・動画のタイトルのリスト、リンクを含むテキスト、またはそれらを含むファイルを追加",
+    "title": "複数のリンクまたはタイトル",
     "context": "貼り付けや入力をするか、ファイルをこの中のどこにでもドロップしてください",
     "close": "「複数のリンク」を閉じる",
-    "box": "リンク、またはリンクを含むテキスト",
-    "keysHint": "{enter}でリンクを解析、{shiftEnter}で改行します。",
-    "placeholder": "1行に1つのリンク、またはリンクを含む任意のテキスト（メモ、メール、保存したページなど）",
+    "box": "リンクまたはタイトル（1 行に 1 つ）、またはリンクを含むテキスト",
+    "keysHint": "{enter}で解析、{shiftEnter}で改行します。",
+    "placeholder": "1行に1つのリンクまたは曲・動画のタイトル、あるいはリンクを含む任意のテキスト（メモ、メール、保存したページなど）",
     "openFile": "ファイルを開く…",
-    "fileTypes": ".txt、.csv、.html、ブックマーク：Arroxyがファイル内のリンクを見つけます",
+    "fileTypes": ".txt、.csv、.html、ブックマーク、曲のリストをまとめた ZIP：Arroxy がファイル内のリンクや曲のタイトルを見つけます",
     "file": "{name} · {count, plural, other {#件のリンク}}",
     "fileUnread": "{name} · {count, plural, =0 {読み取れませんでした} other {読み直せませんでした（リンク#件は保持）}}",
+    "fileNames": "{name} · {count, plural, other {タイトル # 件}}",
+    "fileColumns": "{name} · リンクも曲も見つかりません。曲のリストには、「タイトル」または「曲名」という名前の列が必要です",
+    "filePacked": "{name} · この ZIP ファイルに曲のリストが見つかりません。展開してから、中のファイルを開いてください",
+    "fileSaving": "{name} · Arroxy ではこのまま読み取れません。CSV UTF-8 形式で保存してから、そのファイルを開いてください",
+    "fromSpotify": "Spotify の再生リストは、{exportify} でファイルとして保存できます。",
     "dropFile": "{name}のリンクを除外",
+    "dropNames": "{name}のタイトルを除外",
     "found": "{count, plural, other {#件のリンクが見つかりました}}",
     "from": "入力から{typed, number}件、{fileCount, plural, other {ファイル}}から{files, number}件",
     "had": "{count, plural, other {うち#件はダウンロード済み}}",
@@ -819,11 +1085,20 @@
     "otherSites": "{count, plural, other {その他#サイト}}",
     "otherNote": "Arroxy は各ページを開いて試しますが、こうしたページのほとんどにはダウンロードできるものがありません",
     "someTicked": "{count, number}件中{ticked, number}件",
-    "nothingYet": "まだ何もダウンロードされません。「解析」で各リンクの内容を確認し、そこから選択します。",
+    "names": "{count, plural, other {タイトル # 件}}",
+    "namesNote": "1 件ずつ検索し、最も合う結果に自動でチェックを入れます",
+    "plainLines": "{count, plural, other {リンクのない行：# 行}}",
+    "plainNote": "曲や動画のタイトルが書かれた行にチェックを入れると、検索されます",
+    "tooLong": "{count, plural, other {# 行は長すぎるため検索できません}}",
+    "nothingYet": "まだ何もダウンロードされません。「解析」でそれぞれの内容を確認し、そこから選択します。",
     "empty": "リンクを貼り付けるか入力するか、ファイルを開いて始めてください",
     "left": "{count, plural, other {#件のリンクが未選択です}}",
+    "namesRest": "一度に解析できるタイトルは {most, number} 件です。{count, plural, other {残りの # 件}}は、次の「解析」までここに残ります",
     "replaces": "{count, plural, other {「解析」を実行すると、待機中の#件のリンクが置き換えられます}}",
+    "replacesNames": "「解析」を実行すると、待機中の{count, plural, =1 {タイトル # 件} other {タイトルとリンク # 件}}が置き換えられます。必要なものは先にダウンロードしてください",
     "lookUp": "{count, plural, =0 {解析} other {#件のリンクを解析}}",
+    "lookUpNames": "{count, plural, other {タイトル # 件を解析}}",
+    "lookUpAll": "{count, number} 件を解析",
     "links": {
       "buttonHint": "リンクのリスト、リンクを含むテキスト、またはリンクを含むファイルを追加",
       "title": "複数のリンクを追加",
@@ -859,6 +1134,7 @@
     "answered": "回答を保存しました",
     "entriesAdded": "{count, plural, other {#件のアイテムを追加しました}}",
     "retrying": "{count, plural, other {# 件のダウンロードを再試行しています}}",
+    "gettingSubtitles": "{count, plural, other {# 本の動画の字幕を取得中}}",
     "folderChanged": "{count, plural, other {# 件のダウンロードの保存先が {folder} になりました}}",
     "listFolderChanged": "このリストの保存先は {folder} になりました。開始済みのダウンロードと、個別にフォルダーを設定したダウンロードの保存先は変わりません。",
     "stayed": "{count, plural, other {# 件のダウンロードは、その間に変更があったためリストに残っています}}",
@@ -933,7 +1209,8 @@
         "live": "ライブ配信とは、配信中のものとこれから始まるものを指します。過去の配信は動画として扱われます。",
         "duration": "サイトに情報がない項目は、除外されずに残ります。",
         "date": "サイトに情報がない項目は、除外されずに残ります。",
-        "views": "サイトに情報がない項目は、除外されずに残ります。"
+        "views": "サイトに情報がない項目は、除外されずに残ります。",
+        "size": "サイトに情報がない項目は、除外されずに残ります。"
       },
       "convert": {
         "quality": "Arroxy はこの値を各エンコーダー固有の設定に換算するため、グラフィックカードでもプロセッサーでも同じ意味になります。",
@@ -1119,7 +1396,8 @@
     "transcript": {
       "source": {
         "uploaded": "アップロード者の字幕から",
-        "automatic": "サイトの自動生成字幕から"
+        "automatic": "サイトの自動生成字幕から",
+        "file": "手持ちのファイルの字幕から"
       },
       "made": "{when}に作成",
       "find": "文字起こし内を検索",
@@ -1134,7 +1412,8 @@
         "no_spoken_captions": "話されている言語の字幕がサイトにありません。",
         "captions_not_sent": "サイトから字幕が送られてきませんでした。後でもう一度お試しください。",
         "too_large": "サイトの字幕のサイズが大きすぎて読み込めません。",
-        "failed": "文字起こしを取得できませんでした。"
+        "failed": "文字起こしを取得できませんでした。",
+        "no_language": "指定した言語の中に、サイトに字幕がないものがあります。"
       },
       "sourceOther": "その他の取得元から",
       "unread": "文字起こしを読み込めませんでした。",
@@ -1456,7 +1735,8 @@
     },
     "trash": {
       "title": "{count, plural, =1 {このダウンロードのファイルをゴミ箱に移動しますか？} other {# 件のダウンロードのファイルをゴミ箱に移動しますか？}}",
-      "counting": "これらのダウンロードのファイルをゴミ箱に移動しますか？"
+      "counting": "これらのダウンロードのファイルをゴミ箱に移動しますか？",
+      "body": "{count, plural, other {ダウンロード}}はリストに残ります。"
     },
     "forGood": {
       "title": "{count, plural, =1 {このファイルを完全に削除しますか？} other {この # 個のファイルを完全に削除しますか？}}",
@@ -1901,7 +2181,10 @@
       }
     },
     "pinnedHint": "設定項目の横にあるピンを押すと、その項目がこのページと「今回だけ」に表示され、各プロファイルと各ダウンロードでは一番上に表示されます。",
-    "pinnedNone": "ピン留めされた設定項目はありません。"
+    "pinnedNone": "ピン留めされた設定項目はありません。",
+    "tips": "ヒント",
+    "canDoHint": "まだ知らないかもしれない機能を、それぞれ短いアニメーションで紹介します。",
+    "canDoOpen": "開く"
   },
   "sites": {
     "forgetAll": "{count, plural, =1 {サイト # 件の行を削除} other {サイト # 件の行をすべて削除}}",
@@ -2525,6 +2808,7 @@
     "readsGone": "これらのダウンロードは削除済みのプロファイルを使用しています。別のプロファイルを設定してください。",
     "pastedBy": "リンク{n, number}でダウンロードされます",
     "untickedByYou": "自分でチェックを外しました",
+    "unsaid": "{filters}：サイトに情報がありません",
     "haveItIn": "{folder} にあります"
   },
   "coming": {
@@ -2705,6 +2989,165 @@
       "point2": "クラウドストレージからはいつでもログアウトでき、ダウンロードしたファイルはそのまま残ります"
     }
   },
+  "canDo": {
+    "file": {
+      "name": "ほぼすべてのファイル",
+      "what": "アプリ、ZIP ファイル、ディスクイメージ、ドキュメントなど、リンク先がファイルなら、Arroxy でたいていダウンロードできます。インターネット接続が切れても、自動で続きから再開します。"
+    },
+    "playlist": {
+      "name": "再生リストやチャンネルを丸ごと",
+      "what": "再生リストやチャンネルのリンクを貼り付けます。すべてダウンロードすることも、欲しい動画だけを選ぶこともできます。"
+    },
+    "several_links": {
+      "name": "たくさんのリンクを一度に",
+      "what": "「複数のリンク」を押してまとめて貼り付けるか、リンクを含むテキストファイルをドロップします。"
+    },
+    "explore": {
+      "name": "Arroxy の中でブラウズ",
+      "what": "「探索」は Arroxy に内蔵されたブラウザーです。動画のリンクを右クリックすると、動画を開かずにダウンロードできます。"
+    },
+    "shortcut": {
+      "name": "どのアプリからでもキー操作で",
+      "what": "どこでもリンクをコピーしてショートカットを押すだけ。画面を切り替えずに、ダウンロードが始まります。"
+    },
+    "agent": {
+      "name": "AI エージェントに頼む",
+      "what": "Claude、Codex などのエージェントを接続して、普段の言葉で頼むだけ。エージェントが Arroxy でダウンロードします。"
+    },
+    "sound": {
+      "name": "音声だけ",
+      "what": "プロファイルで「音声のみ」を選ぶと、動画が音声ファイルとして保存されます。"
+    },
+    "part": {
+      "name": "動画の一部だけ",
+      "what": "「先に選択…」を押して、パートの開始位置と終了位置を設定するか、チャプターを選びます。"
+    },
+    "start_time": {
+      "name": "夜に開始",
+      "what": "「ダウンロード」の横の矢印を押して、時刻を設定します。Arroxy はその時刻まで待ってから、自動で開始します。"
+    },
+    "sleep": {
+      "name": "完了後にスリープ",
+      "what": "「ダウンロード」画面で「その他」を開き、「完了後にスリープ」をオンにします。最後のダウンロードが終わると、コンピューターがスリープします。"
+    },
+    "transcript": {
+      "name": "動画で話されている内容を読む",
+      "what": "完了したダウンロードを開き、「文字起こし」タブを選びます。読むことも、その中を検索することも、コピーすることもできます。"
+    },
+    "change": {
+      "name": "ファイルのカットや変換",
+      "what": "完了した動画の ⋯ メニューを開き、「トリミング」「音声を抽出」「変換」のいずれかを選びます。コピーが作成され、元の動画は残ります。"
+    },
+    "group": {
+      "ways": "ダウンロードの方法",
+      "just": "欲しいものだけダウンロード",
+      "meanwhile": "ほかのことをしている間に",
+      "after": "ダウンロードの後に"
+    },
+    "more": "ほかにも",
+    "go": {
+      "paste": "リンクを貼り付ける",
+      "several": "「複数のリンク」を開く",
+      "explore": "「探索」を開く",
+      "shortcut": "ショートカットを設定",
+      "agents": "「エージェント」を開く",
+      "profile": "「音声のみ」を表示",
+      "more": "「ダウンロード」で表示",
+      "lastVideo": "最後に完了した動画を開く",
+      "inApp": "これは、コンピューターの Arroxy アプリで使える機能です。"
+    },
+    "smaller": {
+      "quality": "最大 8K の品質",
+      "subtitles": "字幕",
+      "sponsors": "スポンサー広告をスキップ",
+      "signIn": "サイトにログイン",
+      "speed": "速度の上限",
+      "media": "メディアサーバー用のフォルダー",
+      "themes": "8 種類のテーマ",
+      "command": "コマンドライン"
+    },
+    "play": {
+      "kite": "凧の作り方",
+      "kiteBy": "風の丘",
+      "bread": "おうちでパン作り",
+      "breadBy": "のんびりキッチン",
+      "harbour": "日の出の港",
+      "harbourBy": "のんびり空フィルム",
+      "train": "夜行列車",
+      "playlist": "静かな夜",
+      "openLink": "リンクを開く",
+      "chat": "これ見て！",
+      "agent": "あなたの AI エージェント",
+      "ask": "「のんびり空フィルム」の最新動画を 3 本ダウンロードして",
+      "answer": "Arroxy でダウンロードしています…",
+      "answered": "完了しました。3 本ともダウンロード済みです。",
+      "word": "小麦粉",
+      "line1": "今日は 4 つの材料でパンを作ります。",
+      "line2": "小麦粉 500 グラムと、塩を少し用意します。",
+      "line3": "次は水です。冷たすぎないものを使います。",
+      "line4": "くっつかないように、台にも小麦粉をふります。",
+      "line5": "このまま 1 時間おきます。"
+    },
+    "used": "使ったことがあります"
+  },
+  "tip": {
+    "label": "ヒント",
+    "new": "新機能",
+    "file": {
+      "lead": "Arroxy は動画専用ではありません。",
+      "text": "アプリ、ZIP ファイル、PDF など、ほぼすべてのファイルをダウンロードできます。"
+    },
+    "shortcut": {
+      "lead": "貼り付けなくても大丈夫です。",
+      "text": "どのアプリでも、リンクをコピーして {keys} を押すと、ダウンロードが始まります。",
+      "off": "Arroxy のショートカットを設定しておけば、どのアプリでも、リンクをコピーしてショートカットを押すと、ダウンロードが始まります。"
+    },
+    "part": {
+      "lead": "動画の一部だけが必要ですか？",
+      "text": "リンクを貼り付けて「先に選択…」を押し、開始位置と終了位置を設定します。"
+    },
+    "explore": {
+      "lead": "動画を開かなくても大丈夫です。",
+      "text": "「探索」で動画のリンクを右クリックし、「ダウンロード」を押します。"
+    },
+    "transcript": {
+      "lead": "動画で話されている内容を、文字で読めます。",
+      "text": "完了したダウンロードを開き、「文字起こし」タブを選びます。"
+    },
+    "sound": {
+      "lead": "音声だけが必要ですか？",
+      "text": "プロファイルで「音声のみ」を選ぶと、音声ファイルとして保存されます。"
+    },
+    "several_links": {
+      "lead": "リンクがたくさんありますか？",
+      "text": "「複数のリンク」を押して、一度にまとめて貼り付けましょう。"
+    },
+    "start_time": {
+      "lead": "容量の大きいダウンロードは、夜に始めましょう。",
+      "text": "リンクを貼り付け、「ダウンロード」の横の矢印を押して「開始時刻」を設定します。"
+    },
+    "agent": {
+      "lead": "AI エージェントを使っていますか？",
+      "text": "「エージェント」で Claude や Codex を接続すると、ダウンロードを頼めます。"
+    },
+    "change": {
+      "lead": "完了した動画は、カットしたり変換したりできます。",
+      "text": "⋯ メニューを開き、「トリミング」「音声を抽出」「変換」のいずれかを選びます。"
+    },
+    "sleep": {
+      "lead": "そろそろおやすみですか？",
+      "text": "「その他」を開いて「完了後にスリープ」をオンにすると、最後のダウンロードの後にコンピューターがスリープします。"
+    },
+    "playlist": {
+      "lead": "再生リストやチャンネルもダウンロードできます。",
+      "text": "リンクを貼り付けて、すべてダウンロードするか、欲しい動画だけを選びます。"
+    },
+    "table": {
+      "lead": "テーブル表示に十分な広さがあります。",
+      "text": "一度により多くのダウンロードを表示でき、サイズ、速度、フォルダーも確認できます。",
+      "try": "テーブルを試す"
+    }
+  },
   "crash": {
     "stopped": "ウィンドウのこの部分は動作を停止しました。",
     "reload": "再読み込み",
@@ -2841,5 +3284,21 @@
     "offerNo": "利用しない",
     "offerDone": "Arroxy がリンクに応じてプロファイルを選ぶようになりました。",
     "offerDoneUsual": "「その他すべて」のプロファイルが {was} から {profile} に変わりました。専用の行があるリンクには、その行のプロファイルが使われます。"
+  },
+  "getSubtitles": {
+    "reach": "{count, plural, other {# 本の動画}}",
+    "noteSeveral": "字幕だけをダウンロードします。動画をもう一度ダウンロードすることはありません。",
+    "noteSeveralInside": "字幕だけをダウンロードします。動画をもう一度ダウンロードすることはありません。各動画のファイルは字幕を埋め込んだものに置き換えられ、古いファイルはゴミ箱に移動します。",
+    "note": "字幕だけをダウンロードします。動画をもう一度ダウンロードすることはありません。",
+    "noteInside": "字幕だけをダウンロードします。動画をもう一度ダウンロードすることはありません。動画のファイルは字幕を埋め込んだものに置き換えられ、古いファイルはゴミ箱に移動します。",
+    "getting": "字幕を取得中",
+    "saved": "{name} を保存しました",
+    "inside": "動画に埋め込みました：{languages}",
+    "kept": "テキストはこのダウンロードと一緒に保存されています。",
+    "notSent": "{languages}の字幕を取得できませんでした。",
+    "noLanguage": "サイトに{languages}の字幕がありません。",
+    "failed": "字幕を取得できませんでした。",
+    "notInside": "字幕を動画に埋め込めませんでした。",
+    "nothing": "これらの字幕はすでに入手済みです。"
   }
 }

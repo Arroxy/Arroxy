@@ -6,6 +6,7 @@
     "queue": "下载",
     "needYou": "{count, plural, other {# 个下载需要你处理}}",
     "counted": "{screen}，{count}",
+    "library": "媒体库",
     "profiles": "预设",
     "signIns": "网站",
     "explore": "探索",
@@ -21,7 +22,202 @@
     "coming": "未来功能",
     "figureDownloading": "正在下载 · {figure}",
     "figureFinishing": "正在收尾 · {size}",
-    "figurePaused": "已暂停 · {figure}"
+    "figurePaused": "已暂停 · {figure}",
+    "canDo": "Arroxy 能做什么"
+  },
+  "library": {
+    "search": "标题、艺术家或文件",
+    "searchLabel": "搜索媒体库",
+    "searchThese": "搜索这些{word, select, lessons {课} tracks {曲目} episodes {单集} videos {视频} other {项目}}",
+    "unit": "{count, plural, other {项}}",
+    "chip": {
+      "media": "媒体",
+      "videos": "视频",
+      "music": "音乐",
+      "podcasts": "播客",
+      "shows": "电视节目",
+      "films": "电影",
+      "courses": "课程",
+      "books": "图书",
+      "pictures": "图片",
+      "documents": "文档",
+      "files": "文件"
+    },
+    "sort": {
+      "course": "课程",
+      "album": "专辑",
+      "podcast": "播客",
+      "show": "电视节目",
+      "channel": "频道",
+      "playlist": "播放列表",
+      "videos": "视频",
+      "music": "歌曲",
+      "podcasts": "单集",
+      "shows": "单集",
+      "films": "电影",
+      "courses": "单节课",
+      "books": "图书",
+      "pictures": "图片",
+      "documents": "文档",
+      "files": "文件"
+    },
+    "things": "{count, plural, other {# {word, select, lessons {节课} tracks {首曲目} episodes {集} videos {个视频} other {个项目}}}}",
+    "thingsOf": "{count}/{total, plural, other {# {word, select, lessons {节课} tracks {首曲目} episodes {集} videos {个视频} other {个项目}}}}",
+    "ofAll": "{count}，共 {total}",
+    "missing": "{count, plural, other {# 个未下载成功}}",
+    "coming": "{count, plural, other {# 个正在下载或排队}}",
+    "today": "今天",
+    "notFound": "未找到",
+    "someNotFound": "{count, plural, other {# 个未找到}}",
+    "onDrive": "位于“{drive}”，未连接",
+    "someOnDrive": "{count, plural, other {# 个位于“{drive}”，未连接}}",
+    "someOffline": "{count, plural, other {# 个位于未连接的驱动器上}}",
+    "goneFrom": "已不在 {site} 上",
+    "takenOut": "已移出",
+    "takenOutHint": "文件仍在原处。",
+    "countTakenOut": "{count, plural, other {# 个已移出}}",
+    "countGone": "{count, plural, other {# 个已不在原网站上}}",
+    "when": "下载时间",
+    "hidden": "已隐藏",
+    "saidIn": "{count, plural, other {有 # 个视频说到}}",
+    "inAll": "共 {count, number} 个",
+    "selection": "在媒体库中选中的内容",
+    "takes": "{label}（{count}）",
+    "openList": "显示其中的内容",
+    "showThem": "{count, plural, other {显示其中的 # {word, select, lessons {节课} tracks {首曲目} episodes {集} videos {个视频} other {个项目}}}}",
+    "getMissing": "{count, plural, other {下载缺少的 # 个}}",
+    "getAll": "下载所有缺少的内容",
+    "atSite": "在 {site} 上打开",
+    "missingOnly": "缺少的",
+    "didntArrive": "未下载成功",
+    "standing": {
+      "taken_out": "已移出",
+      "coming": "正在下载或排队",
+      "trashed": "文件已删除"
+    },
+    "listGone": "它已不在媒体库中。",
+    "empty": {
+      "all": "这里还没有内容",
+      "allBody": "下载完成的内容都会显示在这里：视频、歌曲和文档逐个显示，播放列表、专辑和课程则各自合为一项。",
+      "folders": "你已有的视频和音乐也可以显示在这里。",
+      "media": "还没有视频、音乐或文档",
+      "toFiles": "{count, plural, other {显示 # 个文件}}",
+      "chip": "没有此类内容",
+      "search": "没有与“{text}”匹配的内容",
+      "filter": "没有符合这些筛选条件的内容",
+      "takenOut": "没有已移出的内容",
+      "takenOutBody": "移出媒体库的内容会一直留在这里，直到你将它移回；文件仍在原处。",
+      "missing": "没有缺少的内容",
+      "list": "此列表中没有内容"
+    },
+    "fact": {
+      "sort": "类型",
+      "has": "包含",
+      "state": "状态",
+      "by": "创作者",
+      "from": "来源",
+      "newest": "下载日期",
+      "length": "时长",
+      "size": "大小",
+      "arrived": "原始格式",
+      "lists": "所属列表",
+      "folder": "文件夹",
+      "files": "{count, plural, other {文件}}"
+    },
+    "pane": {
+      "about": "基本信息",
+      "close": "关闭详情",
+      "label": "媒体库内容的详情"
+    },
+    "trash": {
+      "going": "正在移到回收站…",
+      "counting": "移到回收站？",
+      "title": "{count, plural, other {将 # 个文件移到回收站？}}",
+      "none": "其中没有可移到回收站的文件",
+      "body": "{count, plural, =1 {它也会从媒体库中消失。} other {它们也会从媒体库中消失。}}",
+      "bodySome": "移到回收站的内容也会从媒体库中消失。",
+      "gone": "{count, plural, other {# 个文件已不在原位置。}}",
+      "staying": "{count, plural, other {# 个会保留}}",
+      "stays": "{title}：{why}",
+      "more": "{count, plural, other {还有 # 个}}",
+      "unknown": "{count, plural, =0 {将较早的内容也移到回收站} other {将较早的 # 个也移到回收站}}",
+      "unknownWhy": "{count, plural, =1 {在 Arroxy 开始记录你自己添加了哪些内容之前，它就已在这里，因此会保留，除非你选择移动。} other {在 Arroxy 开始记录你自己添加了哪些内容之前，它们就已在这里，因此会保留，除非你选择移动。}}",
+      "why": {
+        "direct": "你还单独下载过它",
+        "unknown": "它还在另一个播放列表中，那个列表可能是你自己添加的",
+        "taken_out": "你已单独将它移出媒体库",
+        "held": "另一个播放列表中也有它",
+        "busy": "它仍在下载",
+        "offline": "它所在的驱动器未连接",
+        "unseen": "未找到它的文件，而且 Arroxy 无法查看文件原来所在的文件夹",
+        "folder_gone": "文件原来所在的文件夹不存在",
+        "changed": "文件在 Arroxy 创建后已被更改，回收站无法存放它",
+        "no_trash": "回收站不接收它所在文件夹中的文件",
+        "trash_off": "所在驱动器的回收站已关闭",
+        "too_large": "文件太大，所在驱动器的回收站放不下",
+        "long_path": "文件路径太长，回收站无法存放",
+        "odd_name": "文件路径中有名称以句点或空格结尾，回收站无法存放"
+      }
+    },
+    "toast": {
+      "takenOut": "{count, plural, =1 {已将“{title}”移出媒体库。文件会保留。} other {已将 # 项移出媒体库。文件会保留。}}",
+      "getting": "{count, plural, other {正在下载缺少的 # 个}}"
+    },
+    "viewAs": {
+      "pictures": "图片"
+    },
+    "folders": {
+      "open": "文件夹",
+      "title": "文件夹",
+      "promise": "Arroxy 绝不会更改你的文件",
+      "close": "关闭“文件夹”",
+      "downloads": "Arroxy 下载的内容",
+      "always": "始终在这里",
+      "files": "{count, plural, other {# 个文件}}",
+      "add": "添加文件夹…",
+      "pick": "将文件夹添加到媒体库",
+      "sync": "同步",
+      "stop": "停止",
+      "stopFor": "停止读取 {name}",
+      "more": "{name} 的更多操作",
+      "only": "仅显示此文件夹",
+      "syncOne": "同步此文件夹",
+      "forget": "{count, plural, other {清除 # 个未找到文件的记录}}",
+      "readAgain": "{count, plural, other {再次尝试读取 # 个文件}}",
+      "takeOut": "移出媒体库…",
+      "takeOutAsk": "将“{name}”移出媒体库？",
+      "takeOutSays": "你的文件仍在原处，不会有任何改动。",
+      "takeOutYes": "移出",
+      "empty": "选择一个你已有的视频或音乐文件夹，其中的内容就会和你的下载一起显示在这里。",
+      "in": "位于你的文件夹",
+      "yours": "你的文件夹",
+      "file": {
+        "not_found": "未找到",
+        "offline": "驱动器未连接"
+      },
+      "broken": "无法读取",
+      "dated": "文件日期"
+    }
+  },
+  "transcripts": {
+    "search": "搜索视频中说的话",
+    "searchNarrow": "搜索转写文稿",
+    "searching": "正在搜索…",
+    "found": "在 {count, plural, other {# 个视频}}中找到",
+    "noMatch": "没有找到包含“{words}”的视频。",
+    "unread": "无法搜索。请重试。",
+    "show": {
+      "with": "有转写文稿",
+      "without": "没有转写文稿"
+    },
+    "from": "转写文稿来自你下载的字幕。",
+    "fromFolders": "转写文稿来自你下载的字幕，以及你自己文件夹中的字幕。",
+    "getAll": "{count, plural, =1 {为 # 个视频获取字幕…} other {为全部 # 个视频获取字幕…}}",
+    "none": "还没有转写文稿。",
+    "allHave": "每个视频都有转写文稿。",
+    "places": "说到这些词的位置",
+    "morePlaces": "{count, plural, other {还有 # 处}}",
+    "description": "简介中"
   },
   "agents": {
     "title": "MCP 服务器",
@@ -373,7 +569,9 @@
     "speed": "{speed}/秒",
     "pausedBanner": "下载已暂停。在你继续之前，不会开始任何下载。",
     "pausedBannerStay": "{count, plural, other {# 个下载是单独暂停的，将保持暂停。}}",
-    "gettingText": "{count, plural, other {正在获取 # 份转写文稿}}",
+    "gettingText": "{count, plural, other {正在为 # 项下载获取字幕}}",
+    "gettingTextDone": "正在获取字幕：已完成 {done}，共 {total}",
+    "gettingTextPaused": "已随你的下载一起暂停",
     "gettingTextMore": "{count, plural, other {还有 # 个}}",
     "profileRemoved": "你的预设“{profile}”已被移除，现在使用的是“{now}”",
     "profileHidden": "你的预设“{profile}”已被隐藏，现在使用的是“{now}”",
@@ -459,7 +657,41 @@
     "unread": "下方还有更多已完成的下载未选中。向下滚动即可加载。",
     "showAll": "显示全部",
     "finishedPart": "已完成和已取消",
-    "showTranscript": "显示转写文稿"
+    "showTranscript": "显示转写文稿",
+    "anyFile": {
+      "lead": "链接可以指向视频、歌曲或几乎任何其他文件：",
+      "press": "点击任意一种，查看如何复制链接。",
+      "paste": "然后将链接粘贴到上方。",
+      "more": "Arroxy 还能做什么？",
+      "video": {
+        "name": "视频",
+        "how": "打开视频页面，复制它的网址。"
+      },
+      "music": {
+        "name": "音乐",
+        "how": "打开歌曲页面，复制它的网址。"
+      },
+      "pictures": {
+        "name": "图片",
+        "how": "打开包含图片的帖子，复制它的网址。"
+      },
+      "app": {
+        "name": "应用",
+        "how": "在它的网页上，右键点击下载按钮并复制链接。"
+      },
+      "archive": {
+        "name": "ZIP 压缩包",
+        "how": "在网页上，右键点击 ZIP 文件的链接并复制。"
+      },
+      "disk": {
+        "name": "镜像文件",
+        "how": "也就是 ISO 或 DMG 文件。右键点击它的下载按钮并复制链接。"
+      },
+      "document": {
+        "name": "文档",
+        "how": "在网页上，右键点击 PDF 文件的链接并复制。"
+      }
+    }
   },
   "table": {
     "columns": "列",
@@ -467,12 +699,14 @@
     "headKeys": "按 Alt 加方向键可移动此列，按 Shift 加方向键可调整列宽",
     "name": "名称",
     "type": "类型",
+    "length": "时长/数量",
     "status": "状态",
     "progress": "进度",
     "size": "大小",
     "speed": "速度",
     "left": "剩余时间",
     "channel": "频道",
+    "by": "创作者",
     "site": "网站",
     "quality": "质量",
     "added": "添加日期",
@@ -484,9 +718,11 @@
       "linkStopped": "链接已失效"
     },
     "told": {
+      "check_match": "请核对此项",
       "better_signed_in": "{what, select, quality {登录后质量更高} original {登录后质量更高} other {登录后内容更多}}",
       "taken_as_served": "不含{kind, select, as_served {媒体} video {视频} audio {音频} picture {画面} images {图片} documents {文档} files {文件} subtitles {字幕} transcript {音频} other {{kind}}}",
       "nothing_kept": "未下载任何内容",
+      "only_previews": "仅有预览片段",
       "entries_wrong_kind": "略过 {count, number} 个"
     }
   },
@@ -582,9 +818,9 @@
     "needsYou": "需要你处理"
   },
   "add": {
-    "label": "要下载的链接",
-    "placeholder": "粘贴要下载的链接",
-    "placeholderNarrow": "粘贴链接",
+    "label": "要下载的链接，或要搜索的文字",
+    "placeholder": "粘贴几乎任何文件的链接，或输入文字搜索",
+    "placeholderNarrow": "粘贴链接或搜索",
     "paste": "粘贴",
     "pasteHint": "查询你复制的链接",
     "pasteKeys": "Arroxy 无法在此读取剪贴板。请按 {keys} 粘贴。",
@@ -626,6 +862,7 @@
     "embedFacts": "页面 · 1 {word, select, videos {个视频} tracks {首曲目} posts {篇帖子} other {个项目}}（嵌入自 {host}）",
     "pausedVideoHint": "添加为已暂停；点“继续”即可开始",
     "pausedAllHint": "它们会在“下载”中暂停等待",
+    "importSongs": "导入歌曲列表",
     "noLinks": "未找到链接。链接以 https:// 开头，例如 https://www.youtube.com/watch?v=…",
     "pausedHint": "添加为已暂停；点“继续”即可开始",
     "with": {
@@ -678,6 +915,8 @@
     },
     "bar": {
       "download": "下载",
+      "searchFor": "{named, select, yes {在 {search} 上搜索} other {搜索}}“{words}”",
+      "searchHint": "显示搜索结果供你选择，暂时不会下载任何内容。在框中按 Enter 也可以。",
       "downloadAgain": "重新下载",
       "continue": "继续",
       "continueHint": "用此链接继续你已有的下载",
@@ -693,7 +932,7 @@
       "allN": "全部 {count, number}",
       "firstN": "前 {count, number} 个",
       "more": "更多选项：{tile}",
-      "howMany": "要从此{kind, select, playlist {播放列表} album {专辑} mix {合辑} uploads {频道} liked {赞过的视频} watch_later {稍后观看} channel {频道} tab {频道} search {搜索结果} show {节目} feed {动态} gallery {图集} post {帖子} other {播放列表}}中下载多少个",
+      "howMany": "要从{kind, select, playlist {播放列表} album {专辑} mix {合辑} uploads {频道} liked {赞过的视频} watch_later {稍后观看} channel {频道} tab {频道} search {搜索结果} show {节目} feed {动态} gallery {图集} post {帖子} other {播放列表}}中下载多少个",
       "sizeKnown": "共 {count, plural, other {# {word, select, tracks {首曲目} posts {篇帖子} items {个项目} other {个视频}}}}。",
       "sizeUnknown": "数量尚未确定。",
       "anyNumber": "任意数量",
@@ -714,6 +953,7 @@
       "inDownloads": "已在“下载”中：“重新下载”会再添加一份副本",
       "allHad": "你已拥有此列表中的全部内容。如需再次下载其中任何内容，请打开“先选择…”。",
       "list": "下载：{does}",
+      "topResult": "第一个搜索结果",
       "listFirstOf": "前 {kept, number} 个，共 {total, number} 个（点击 ▾ 可选全部 {total, number} 个）",
       "listFirst": "前 {kept, number} 个",
       "listFirstSome": "开头的{word, select, tracks {曲目} posts {帖子} items {项目} other {视频}}",
@@ -746,15 +986,21 @@
   "pastePane": {
     "label": "你粘贴的内容",
     "title": "{count, plural, other {你粘贴的 # 个链接}}",
+    "titleNames": "{names, plural, other {# 个名称}}{links, plural, =0 {} other {和 # 个链接}}",
     "context": "粘贴于 {time} · 已查询 {done, number}/{count, number}",
     "edit": "编辑链接",
+    "editNames": "编辑列表",
     "close": "关闭粘贴面板",
     "show": "显示",
     "all": "全部 {count, number}",
     "notAddedFilter": "未添加 {count, number}",
+    "check": "{count, number} 个待核对",
     "ticked": "{count, plural, other {# 个链接}}中已勾选 {ticked, number} 个{picked, plural, =0 {} other { · 已选 # 个播放列表}}",
+    "tickedNames": "已勾选 {ticked, number}/{count, number}",
     "tickAll": "勾选所有链接",
+    "tickAllNames": "全部勾选",
     "untickAll": "取消勾选所有链接",
+    "untickAllNames": "取消全部勾选",
     "tickShown": "{count, plural, other {勾选显示的 # 个链接}}",
     "untickShown": "{count, plural, other {取消勾选显示的 # 个链接}}",
     "hiddenByFind": "{count, plural, other {# 个已勾选的链接被“查找”隐藏}}",
@@ -795,20 +1041,40 @@
     "linkOf": "你粘贴的第 {n, number} 个链接",
     "pauseThem": "{count, plural, =1 {暂停} other {全部暂停}}"
   },
+  "names": {
+    "for": "对应“{name}”",
+    "nothing": "没有搜索结果",
+    "next": "下一个结果",
+    "nextFor": "“{name}”的下一个结果",
+    "allFor": "“{name}”的所有结果",
+    "reading": "正在读取结果…",
+    "elsewhere": "{count, plural, other {换个网站搜索}}",
+    "restElsewhere": "{count, plural, other {下载已找到的，剩下的换个网站搜索}}",
+    "lookedUp": "已查询 {done, number}/{count, plural, other {# 个名称}}",
+    "paced": "已查询 {done, number}/{count, plural, other {# 个名称}}。{timed, select, yes {{time} 起继续查询} other {稍后继续查询}}，以免 {site} 拒绝 Arroxy 的请求。",
+    "turnedAway": "查询 {done, plural, other {# 个名称}}后，{site} 拒绝了 Arroxy 的请求。{left, plural, other {其余 # 个已保留}}{timed, select, yes {，Arroxy 会在 {time} 重试} other {}}。",
+    "nothingFor": "{count, plural, other {有 # 个名称没有搜索结果}}"
+  },
   "several": {
     "button": "多个链接",
-    "buttonHint": "添加链接列表、任何包含链接的文本，或包含链接的文件",
-    "title": "添加多个链接",
+    "buttonHint": "添加多个链接或名称、任何包含链接的文本，或包含这些内容的文件",
+    "title": "多个链接或名称",
     "context": "粘贴或输入链接，或将文件拖放到此处任意位置",
     "close": "关闭“多个链接”",
-    "box": "链接，或任何包含链接的文本",
-    "keysHint": "{enter} 查询链接；{shiftEnter} 换行。",
-    "placeholder": "每行一个链接，或任何含有链接的文本：笔记、电子邮件、你保存的页面",
+    "box": "链接或歌曲、视频的名称，每行一个，或任何包含链接的文本",
+    "keysHint": "{enter} 查询；{shiftEnter} 换行。",
+    "placeholder": "每行一个链接，或一个歌曲或视频名称；也可以是任何含有链接的文本：笔记、电子邮件、你保存的页面",
     "openFile": "打开文件…",
-    "fileTypes": ".txt、.csv、.html、书签：Arroxy 会从中找出链接",
+    "fileTypes": ".txt、.csv、.html、书签、包含歌曲列表的 ZIP：Arroxy 会从中找出链接或歌曲名称",
     "file": "{name} · {count, plural, other {# 个链接}}",
     "fileUnread": "{name} · {count, plural, =0 {无法读取} other {无法再次读取，已保留 # 个链接}}",
+    "fileNames": "{name} · {count, plural, other {# 个名称}}",
+    "fileColumns": "{name} · 未找到链接或歌曲。歌曲列表需要有名为“标题”或“歌名”的列",
+    "filePacked": "{name} · 在此 ZIP 文件中未找到歌曲列表。请先解压，然后打开其中的文件",
+    "fileSaving": "{name} · Arroxy 无法直接读取此文件。请将它另存为 CSV UTF-8，然后打开另存的文件",
+    "fromSpotify": "播放列表在 Spotify 上？{exportify} 可以将它保存为文件。",
     "dropFile": "忽略 {name} 中的链接",
+    "dropNames": "忽略 {name} 中的名称",
     "found": "{count, plural, other {找到 # 个链接}}",
     "from": "{typed, number} 个来自输入的文本，{files, number} 个来自{fileCount, plural, =1 {该文件} other {这些文件}}",
     "had": "其中 {count, plural, other {# 个}}你已有",
@@ -819,11 +1085,20 @@
     "otherSites": "{count, plural, other {其他 # 个网站}}",
     "otherNote": "Arroxy 会尝试打开每个页面；这类页面大多没有可下载的内容",
     "someTicked": "已选 {ticked, number}/{count, number}",
-    "nothingYet": "现在还不会下载任何内容：“查询”会显示每个链接包含的内容，你再从中选择。",
+    "names": "{count, plural, other {# 个名称}}",
+    "namesNote": "会逐个搜索这些名称，并自动为你勾选最匹配的结果",
+    "plainLines": "{count, plural, other {# 行不含链接}}",
+    "plainNote": "勾选其中属于歌曲或视频名称的行，即可搜索",
+    "tooLong": "{count, plural, other {# 行内容太长，无法搜索}}",
+    "nothingYet": "现在还不会下载任何内容：“查询”会显示每一项包含的内容，你再从中选择。",
     "empty": "粘贴、输入或打开文件以开始",
     "left": "{count, plural, other {# 个链接未勾选}}",
+    "namesRest": "一次最多 {most, number} 个名称：{count, plural, other {其余 # 个会留在这里}}，等待下次“查询”",
     "replaces": "“查询”将替换 {count, plural, other {# 个等待中的链接}}",
+    "replacesNames": "点击“查询”会替换等待中的 {count, plural, =1 {# 个名称} other {# 个名称和链接}}：请先下载其中你想要的内容",
     "lookUp": "{count, plural, =0 {查询} other {查询 # 个链接}}",
+    "lookUpNames": "{count, plural, other {查询 # 个名称}}",
+    "lookUpAll": "查询 {count, number} 项",
     "links": {
       "buttonHint": "添加链接列表、任何包含链接的文本，或包含链接的文件",
       "title": "添加多个链接",
@@ -859,6 +1134,7 @@
     "answered": "选项已保存",
     "entriesAdded": "{count, plural, other {已添加 # 个项目}}",
     "retrying": "{count, plural, other {正在重试 # 个下载任务}}",
+    "gettingSubtitles": "{count, plural, other {正在为 # 个视频获取字幕}}",
     "folderChanged": "{count, plural, other {# 个下载将保存到 {folder}}}",
     "listFolderChanged": "此列表的下载现在会保存到 {folder}。已开始的下载和单独设置了文件夹的下载会保留原来的文件夹。",
     "stayed": "{count, plural, other {# 项下载在此期间有变化，因此仍留在列表中}}",
@@ -933,7 +1209,8 @@
         "live": "“直播”指正在进行或尚未开始的直播。已结束的直播算作视频。",
         "duration": "如果网站未提供此信息，条目仍会保留。",
         "date": "如果网站未提供此信息，条目仍会保留。",
-        "views": "如果网站未提供此信息，条目仍会保留。"
+        "views": "如果网站未提供此信息，条目仍会保留。",
+        "size": "如果网站未提供此信息，条目仍会保留。"
       },
       "convert": {
         "quality": "Arroxy 会将其转换为各编码器自己的设置，因此在显卡和处理器上含义相同。",
@@ -1119,7 +1396,8 @@
     "transcript": {
       "source": {
         "uploaded": "来自上传者提供的字幕",
-        "automatic": "来自网站自动生成的字幕"
+        "automatic": "来自网站自动生成的字幕",
+        "file": "来自你的文件内嵌或附带的字幕"
       },
       "made": "生成于 {when}",
       "find": "在转写文稿中查找",
@@ -1134,7 +1412,8 @@
         "no_spoken_captions": "网站没有与原声语言相同的字幕。",
         "captions_not_sent": "网站没有发送其字幕。请稍后重试。",
         "too_large": "网站的字幕太大，无法读取。",
-        "failed": "无法获取转写文稿。"
+        "failed": "无法获取转写文稿。",
+        "no_language": "网站没有你所需的某种语言的字幕。"
       },
       "sourceOther": "来自其他来源",
       "unread": "无法读取转写文稿。",
@@ -1456,7 +1735,8 @@
     },
     "trash": {
       "title": "{count, plural, other {将 # 项下载的文件移到回收站？}}",
-      "counting": "将这些下载的文件移到回收站？"
+      "counting": "将这些下载的文件移到回收站？",
+      "body": "{count, plural, =1 {此下载} other {这些下载}}仍会保留在列表中。"
     },
     "forGood": {
       "title": "{count, plural, other {永久删除这 # 个文件？}}",
@@ -1901,7 +2181,10 @@
       }
     },
     "pinnedHint": "点击选项旁的图钉，可将它保留在此页面、“仅限本次”中，以及每个预设和下载的顶部。",
-    "pinnedNone": "没有置顶任何选项。"
+    "pinnedNone": "没有置顶任何选项。",
+    "tips": "小提示",
+    "canDoHint": "你可能还不知道的功能，每项都配有简短动画。",
+    "canDoOpen": "打开"
   },
   "sites": {
     "forgetAll": "{count, plural, =1 {移除 # 个网站的行} other {移除全部 # 个网站的行}}",
@@ -2525,6 +2808,7 @@
     "readsGone": "这些下载使用一个已删除的预设：请为其指定另一个。",
     "pastedBy": "链接 {n, number} 会下载它",
     "untickedByYou": "已由你取消勾选",
+    "unsaid": "{filters}：网站未提供",
     "haveItIn": "已保存在 {folder}"
   },
   "coming": {
@@ -2705,6 +2989,165 @@
       "point2": "你可以随时退出网盘账号，已下载的文件会保留"
     }
   },
+  "canDo": {
+    "file": {
+      "name": "几乎任何文件",
+      "what": "应用、ZIP 压缩包、镜像文件、文档：只要链接指向文件，Arroxy 通常都能下载。如果网络中断，它会自动接着下载。"
+    },
+    "playlist": {
+      "name": "整个播放列表或频道",
+      "what": "粘贴播放列表或频道的链接。可以全部下载，也可以只选你想要的视频。"
+    },
+    "several_links": {
+      "name": "一次添加许多链接",
+      "what": "点击“多个链接”，把它们全部粘贴进去，或拖入一个包含链接的文本文件。"
+    },
+    "explore": {
+      "name": "在 Arroxy 中浏览网页",
+      "what": "“探索”是 Arroxy 自带的浏览器。右键点击视频的链接，无需打开即可下载。"
+    },
+    "shortcut": {
+      "name": "在任意应用中按快捷键",
+      "what": "在任何地方复制链接，然后按快捷键。下载随即开始，你无需离开当前应用。"
+    },
+    "agent": {
+      "name": "让 AI 智能体帮忙",
+      "what": "连接 Claude、Codex 或其他智能体，用你自己的话告诉它你想要什么。它会用 Arroxy 下载。"
+    },
+    "sound": {
+      "name": "只要声音",
+      "what": "将预设选为“仅音频”，视频就会保存为音频文件。"
+    },
+    "part": {
+      "name": "只要视频的一部分",
+      "what": "点击“先选择…”，然后设置这部分的起点和终点，或选择章节。"
+    },
+    "start_time": {
+      "name": "夜间开始下载",
+      "what": "点击“下载”旁边的箭头，设置时间。Arroxy 会等到那时自动开始。"
+    },
+    "sleep": {
+      "name": "完成后睡眠",
+      "what": "在“下载”中打开“更多”，开启“完成后睡眠”。最后一个下载完成后，电脑会进入睡眠。"
+    },
+    "transcript": {
+      "name": "阅读视频中说的话",
+      "what": "打开已完成的下载，再打开“转写文稿”标签页。你可以阅读、搜索或复制其中的内容。"
+    },
+    "change": {
+      "name": "截取或转换文件",
+      "what": "打开已完成视频的 ⋯ 菜单，选择“截取”“提取音频”或“转换”。你会得到一份副本，原视频保持不变。"
+    },
+    "group": {
+      "ways": "下载方式",
+      "just": "只下载你想要的",
+      "meanwhile": "在你做别的事时",
+      "after": "下载之后"
+    },
+    "more": "还有更多",
+    "go": {
+      "paste": "粘贴链接",
+      "several": "打开“多个链接”",
+      "explore": "打开“探索”",
+      "shortcut": "设置快捷键",
+      "agents": "打开“智能体”",
+      "profile": "显示“仅音频”",
+      "more": "在“下载”中显示",
+      "lastVideo": "打开你最近下载的视频",
+      "inApp": "此功能在你电脑上的 Arroxy 应用中。"
+    },
+    "smaller": {
+      "quality": "质量，最高 8K",
+      "subtitles": "字幕",
+      "sponsors": "跳过赞助广告",
+      "signIn": "登录网站",
+      "speed": "速度限制",
+      "media": "适合媒体服务器的文件夹",
+      "themes": "八款主题",
+      "command": "命令行"
+    },
+    "play": {
+      "kite": "如何制作风筝",
+      "kiteBy": "风之丘",
+      "bread": "在家做面包",
+      "breadBy": "慢厨房",
+      "harbour": "港口日出",
+      "harbourBy": "慢云影像",
+      "train": "夜行列车",
+      "playlist": "安静的夜晚",
+      "openLink": "打开链接",
+      "chat": "快看这个！",
+      "agent": "你的 AI 智能体",
+      "ask": "下载“慢云影像”最新的三个视频",
+      "answer": "正在用 Arroxy 下载…",
+      "answered": "好了，三个视频都已下载完成。",
+      "word": "面粉",
+      "line1": "今天我们用四样东西做面包。",
+      "line2": "取 500 克面粉和少许盐。",
+      "line3": "现在加水，别太凉。",
+      "line4": "桌上再撒些面粉，免得粘住。",
+      "line5": "静置一个小时。"
+    },
+    "used": "你已用过"
+  },
+  "tip": {
+    "label": "小提示",
+    "new": "新",
+    "file": {
+      "lead": "Arroxy 不只能下载视频。",
+      "text": "它还能下载应用、ZIP 压缩包、PDF，以及几乎任何其他文件。"
+    },
+    "shortcut": {
+      "lead": "不粘贴也能下载。",
+      "text": "在任意应用中复制链接，然后按 {keys}，下载就会开始。",
+      "off": "为 Arroxy 设置一个快捷键：在任意应用中复制链接，按下快捷键，下载就会开始。"
+    },
+    "part": {
+      "lead": "只需要视频的一部分？",
+      "text": "粘贴视频的链接，点击“先选择…”，然后设置起点和终点。"
+    },
+    "explore": {
+      "lead": "不必打开视频。",
+      "text": "在“探索”中，右键点击视频的链接，然后点击“下载”。"
+    },
+    "transcript": {
+      "lead": "视频中说的话，可以直接阅读。",
+      "text": "打开已完成的下载，再打开“转写文稿”标签页。"
+    },
+    "sound": {
+      "lead": "只想要声音？",
+      "text": "将预设选为“仅音频”，就会得到音频文件。"
+    },
+    "several_links": {
+      "lead": "链接很多？",
+      "text": "点击“多个链接”，一次全部粘贴进去。"
+    },
+    "start_time": {
+      "lead": "要下载大文件？让它在夜间开始。",
+      "text": "粘贴链接，点击“下载”旁边的箭头，设置“开始时间”。"
+    },
+    "agent": {
+      "lead": "在用 AI 智能体？",
+      "text": "在“智能体”中连接 Claude 或 Codex，让它帮你下载。"
+    },
+    "change": {
+      "lead": "已完成的视频可以截取或转换。",
+      "text": "打开它的 ⋯ 菜单，选择“截取”“提取音频”或“转换”。"
+    },
+    "sleep": {
+      "lead": "要去睡觉了？",
+      "text": "打开“更多”，开启“完成后睡眠”：最后一个下载完成后，电脑会进入睡眠。"
+    },
+    "playlist": {
+      "lead": "播放列表和频道也可以下载。",
+      "text": "粘贴链接，可以全部下载，也可以只选你想要的视频。"
+    },
+    "table": {
+      "lead": "窗口够宽，可以用表格。",
+      "text": "表格能同时显示更多下载，还有大小、速度和文件夹。",
+      "try": "试试表格"
+    }
+  },
   "crash": {
     "stopped": "窗口的这一部分已停止工作。",
     "reload": "重新加载",
@@ -2841,5 +3284,21 @@
     "offerNo": "不用了",
     "offerDone": "Arroxy 现在会根据链接选择预设。",
     "offerDoneUsual": "其他所有链接现在使用“{profile}”，不再使用“{was}”。有自己的行的链接使用该行的预设。"
+  },
+  "getSubtitles": {
+    "reach": "{count, plural, other {# 个视频}}",
+    "noteSeveral": "只会下载字幕，不会重新下载视频。",
+    "noteSeveralInside": "只会下载字幕，不会重新下载视频。每个视频文件都会替换为嵌入了字幕的新文件；旧文件将移到回收站。",
+    "note": "只会下载字幕，不会重新下载视频。",
+    "noteInside": "只会下载字幕，不会重新下载视频。视频文件会替换为嵌入了字幕的新文件；旧文件将移到回收站。",
+    "getting": "正在获取字幕",
+    "saved": "已保存 {name}",
+    "inside": "现已嵌入视频：{languages}",
+    "kept": "字幕文本已随此下载保留。",
+    "notSent": "未能获取{languages}字幕。",
+    "noLanguage": "网站没有{languages}字幕。",
+    "failed": "未能获取字幕。",
+    "notInside": "无法将字幕嵌入视频。",
+    "nothing": "你已经有这些字幕了。"
   }
 }

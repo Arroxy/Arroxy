@@ -2592,8 +2592,8 @@
       "meaning": "e3d9a20751a823e9"
     },
     "skip.not_opened": {
-      "hash": "c3a3d26dd896e061",
-      "meaning": "4ed89e44ef0ea664",
+      "hash": "831586b9d9e392d2",
+      "meaning": "d895b52249cb40c2",
       "terms": {
         "download": "تنزيل",
         "folder": "مجلد",
@@ -2602,7 +2602,7 @@
         "drive": "محرك أقراص"
       },
       "review": "ok",
-      "back": "Not opened: {why, select, not_here {Only a client on the machine running Arroxy can open a file} not_done {The download is not complete} no_file {The file is missing} offline {The drive containing the file is disconnected} refused {This computer won’t open that path} shown {The folder was displayed "
+      "back": "The file was not opened: only a client on Arroxy's computer can open it, the download isn't complete, the file is missing, its drive is disconnected, this computer won't open this path, the folder was shown instead, no app on this computer opens this file type so the folder was shown, the computer r"
     },
     "skip.this_device_only": {
       "hash": "ff40c685deb717db",
@@ -7987,9 +7987,13 @@
       "meaning": "e35b62ae160cb94a"
     },
     "cli.follow.cantReadFile": {
-      "hash": "3ee76b8f23d3dced",
+      "hash": "1dc15b92302c93ba",
+      "meaning": "6d926d71058d4131",
+      "terms": {
+        "link": "رابط"
+      },
       "review": "ok",
-      "meaning": "69eef5e90ce39a83"
+      "back": "Unable to read {from}: specify a link file, a file of song or video names, or - for content sent through a pipe."
     },
     "cli.follow.hostsMore": {
       "hash": "20063140b8718b0b",
@@ -8007,13 +8011,13 @@
       "meaning": "82964156ec277f3d"
     },
     "cli.follow.nameToAdd": {
-      "hash": "b6d43132361d414d",
-      "meaning": "2f890164929bebb7",
+      "hash": "04e6c7094e36bbbc",
+      "meaning": "dcd66a0f431ea071",
       "terms": {
         "link": "رابط"
       },
       "review": "ok",
-      "back": "A link to add must be specified, or a file of links via --from"
+      "back": "Specify a link to add, search terms via --search, a file of song or video names via --names, or a link file via --from."
     },
     "cli.follow.everyLinkElsewhere": {
       "hash": "e6f636ba9139f76a",
@@ -13518,13 +13522,13 @@
       "back": "More ({count}): {command}"
     },
     "cli.tree.transcript": {
-      "hash": "99d1b920bff33675",
-      "meaning": "3abe9f58e724e192",
+      "hash": "beeb5bb65bb4dee2",
+      "meaning": "27104e9b7c6bb2f3",
       "terms": {
         "transcript": "نص الفيديو"
       },
       "review": "ok",
-      "back": "Transcript: {from}, created on {made} (it is not the text that the search covers)"
+      "back": "Video transcript: {from}, created on {made}, with a note when it isn't the text shown first."
     },
     "cli.tree.noTranscript": {
       "hash": "ff13729b6305f630",
@@ -14377,13 +14381,14 @@
       "back": "Stop fetching the transcript."
     },
     "action.stop_text": {
-      "hash": "0e116fc2690cf93c",
-      "meaning": "3f1c34ea281546ad",
+      "hash": "aee4d9f8124f092c",
+      "meaning": "ae6147e7d7f13beb",
       "terms": {
+        "subtitles": "ترجمة",
         "transcript": "نص الفيديو"
       },
       "review": "ok",
-      "back": "Stop fetching transcripts."
+      "back": "Stop fetching subtitles and video transcripts."
     },
     "action.save_transcript": {
       "hash": "bf5db7b0bd2faf2a",
@@ -14614,6 +14619,902 @@
       "hash": "3ee76b8f23d3dced",
       "review": "ok",
       "meaning": "69eef5e90ce39a83"
+    },
+    "notice.taken_in_parts": {
+      "hash": "5e530b599e6caf75",
+      "meaning": "45f77ff0d199cfee",
+      "terms": {
+        "download": "تنزيل",
+        "list": "قائمة"
+      },
+      "review": "ok",
+      "back": "{count} items will be downloaded. Their downloads show up in the list in batches of about a hundred."
+    },
+    "notice.kept_unsaid": {
+      "hash": "7db149bea079404c",
+      "meaning": "072d485a43447051",
+      "terms": {
+        "item": "عنصر",
+        "video": "فيديو",
+        "track": "مقطوعة",
+        "post": "منشور"
+      },
+      "review": "ok",
+      "back": "Kept zero, one, two or # videos, tracks, posts or items even though {filters} could not be checked, as the site does not make that information clear."
+    },
+    "notice.check_match": {
+      "hash": "7c6524a900c0c54d",
+      "meaning": "2ec0bac1c6f0f842",
+      "terms": {
+        "list": "قائمة"
+      },
+      "review": "ok",
+      "back": "Please verify this result: its title lacks “{words},” it may be another version ({version}), its length differs from the list, it is much longer than the other results, or it may not be the result you wanted."
+    },
+    "notice.only_previews": {
+      "hash": "8200a63f7945fe51",
+      "meaning": "ad653f57e83fe31f",
+      "terms": {
+        "download": "تنزيل",
+        "item": "عنصر",
+        "video": "فيديو",
+        "track": "مقطوعة",
+        "post": "منشور"
+      },
+      "review": "ok",
+      "back": "There is nothing to download because {site} only offers a preview of zero, one, two or # videos, tracks, posts or items. If you have a membership you can sign in and search again to find full versions."
+    },
+    "notice.asked_on_screen": {
+      "hash": "70c5c1b79cbbcfa7",
+      "meaning": "94260309e0047aec",
+      "terms": {
+        "app": "تطبيق",
+        "computer": "الكمبيوتر"
+      },
+      "review": "ok",
+      "back": "Please select the app in the window that opened on the computer running Arroxy."
+    },
+    "notice.tip": {
+      "hash": "db153d22515c517a",
+      "meaning": "f25ab4ee0a82d24b",
+      "review": "ok",
+      "back": "A tip on one of Arroxy's capabilities."
+    },
+    "notice.subtitles_incomplete": {
+      "hash": "2d06045e40f365b2",
+      "meaning": "de9616f2bf8ffde8",
+      "terms": {
+        "video": "فيديو",
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "Not all the requested subtitles were fetched for {count} out of zero, one, two or # videos."
+    },
+    "extra_end.subtitles_left_out": {
+      "hash": "913990127b6f436d",
+      "meaning": "151fb7971dec2030",
+      "terms": {
+        "picture": "صورة",
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "The subtitles ({language}) were excluded because they have no text, could not be read, are pictures that cannot be stored in the file, or for the supplied reason."
+    },
+    "extra_end.file_busy": {
+      "hash": "447e339e395b3759",
+      "meaning": "872ae38bfc6b3c9b",
+      "review": "ok",
+      "back": "A different change to its file is still unfinished."
+    },
+    "turned_away.preview_only": {
+      "hash": "84b1ea197fc78ebf",
+      "meaning": "a5302256c8090b7f",
+      "review": "ok",
+      "back": "Preview only."
+    },
+    "draft_turned_away.preview_only": {
+      "hash": "d9e2148525b46e2a",
+      "meaning": "a5302256c8090b7f",
+      "review": "ok",
+      "back": "Preview only."
+    },
+    "action.take_out": {
+      "hash": "943730411a2095e0",
+      "meaning": "a810366a0b0b1f73",
+      "terms": {
+        "library": "المكتبة"
+      },
+      "review": "ok",
+      "back": "Exclude from the Library."
+    },
+    "action.put_back": {
+      "hash": "72efaaa98268ab84",
+      "meaning": "57f35af098f32500",
+      "review": "ok",
+      "back": "Restore to the Library."
+    },
+    "action.get_missing": {
+      "hash": "972cad946d769ff7",
+      "meaning": "d0d7cacea2963c5a",
+      "review": "ok",
+      "back": "Download all the missing items."
+    },
+    "action.move_to_trash": {
+      "hash": "e0e7898a771a0291",
+      "meaning": "bed56c08aa9287e9",
+      "review": "ok",
+      "back": "Move to the trash."
+    },
+    "action.trash_listed": {
+      "hash": "e79411f66ba2eb34",
+      "meaning": "bed56c08aa9287e9",
+      "review": "ok",
+      "back": "Send to the trash."
+    },
+    "action.trash_unknown_too": {
+      "hash": "850a073da60adac8",
+      "meaning": "2c3421ecdc174c41",
+      "review": "ok",
+      "back": "Move these files to the trash too."
+    },
+    "action.search": {
+      "hash": "e5367c8e1269bfa9",
+      "meaning": "e6a22a80e3e2577a",
+      "review": "ok",
+      "back": "Search on {search}."
+    },
+    "action.open_with": {
+      "hash": "8a77544f22024efe",
+      "meaning": "e6cd1455b0538016",
+      "review": "ok",
+      "back": "Open using…"
+    },
+    "action.get_subtitles": {
+      "hash": "f5633d1cc42a91b4",
+      "meaning": "bc8ddd16a69d665d",
+      "terms": {
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "Fetch the subtitles."
+    },
+    "action.text_again": {
+      "hash": "d667f906bdef9f9b",
+      "meaning": "b4597e1024ea2cf7",
+      "review": "ok",
+      "back": "Retry."
+    },
+    "action.show_tip": {
+      "hash": "1237b53392502ae8",
+      "meaning": "9932fe3131f8a422",
+      "review": "ok",
+      "back": "Show how."
+    },
+    "action.got_it": {
+      "hash": "4a249e3964129252",
+      "meaning": "d684067beae3d459",
+      "review": "ok",
+      "back": "Okay."
+    },
+    "action_on.result_without_files.remove": {
+      "hash": "7a371ddb70bb8069",
+      "meaning": "464ece9b057abf74",
+      "review": "ok",
+      "back": "Mark as removed."
+    },
+    "skip.asks_first": {
+      "hash": "c1378080598b369c",
+      "meaning": "c8daf87e0f15502f",
+      "review": "ok",
+      "back": "Moving to the trash needs a confirmation: first a trial-run (dry run) request must be sent, then the list that came out of it"
+    },
+    "problem.get_missing_never_atomic": {
+      "hash": "3fd9d461f84b16c1",
+      "meaning": "c9f7b77828e64be3",
+      "terms": {
+        "part": "جزء"
+      },
+      "review": "ok",
+      "back": "Download all missing items cannot be included in an all-or-nothing (atomic) change."
+    },
+    "problem.trash_the_list": {
+      "hash": "8cc14fa2dac7d2bf",
+      "meaning": "c0cfd5fe9d80341f",
+      "terms": {
+        "list": "قائمة"
+      },
+      "review": "ok",
+      "back": "The list itself must go to the trash so anything that was also downloaded on its own stays."
+    },
+    "ignored.not_a_link": {
+      "hash": "8bbbc8dafb5b7fc1",
+      "meaning": "f8ceffccf7c91466",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "It isn't a link."
+    },
+    "ignored.not_searchable": {
+      "hash": "bd2e10a7a20b0ea3",
+      "meaning": "6c05b137359252da",
+      "review": "ok",
+      "back": "Arroxy cannot search on {search}."
+    },
+    "own_folder.looking": {
+      "hash": "b2700e26b78e795c",
+      "meaning": "9501eaea051c60ff",
+      "review": "ok",
+      "back": "Checking for changes…"
+    },
+    "own_folder.first": {
+      "hash": "80b62ba06ac7bf12",
+      "meaning": "7f63998c94765e00",
+      "review": "ok",
+      "back": "Reading… you can keep using Arroxy during this."
+    },
+    "own_folder.reading": {
+      "hash": "c5259bf9520c8645",
+      "meaning": "09ea62203f243f15",
+      "review": "ok",
+      "back": "Reading; zero, one, two or # files are left."
+    },
+    "own_folder.subtitles": {
+      "hash": "f02e9767100fdef3",
+      "meaning": "ad78ef9265519b9f",
+      "terms": {
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "Reading subtitles for zero, one, two or # files."
+    },
+    "own_folder.subtitlesLeft": {
+      "hash": "556215cf49741ed4",
+      "meaning": "c05d73736e96fc5b",
+      "terms": {
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "Subtitles have yet to be read for zero, one, two or # files."
+    },
+    "own_folder.stopped": {
+      "hash": "279f0c06faf860d1",
+      "meaning": "d256e954bfd1643c",
+      "review": "ok",
+      "back": "Reading stopped. Sync continues it from where it stopped."
+    },
+    "own_folder.cutShort": {
+      "hash": "d5d4f737b54982df",
+      "meaning": "6b7a21d60ce48ae3",
+      "review": "ok",
+      "back": "Reading was not completed. Sync resumes it from where it stopped."
+    },
+    "own_folder.away": {
+      "hash": "7f110a346762ff9f",
+      "meaning": "02299326ec346643",
+      "terms": {
+        "drive": "محرك أقراص"
+      },
+      "review": "ok",
+      "back": "The drive is disconnected."
+    },
+    "own_folder.gone": {
+      "hash": "1a28dce6027369d4",
+      "meaning": "4efddb91ae1f99f7",
+      "terms": {
+        "folder": "مجلد"
+      },
+      "review": "ok",
+      "back": "This folder is missing."
+    },
+    "own_folder.failed": {
+      "hash": "979cd9ae3191c11b",
+      "meaning": "bf915d698ac03f06",
+      "review": "ok",
+      "back": "Reading failed. Sync retries."
+    },
+    "own_folder.unseen": {
+      "hash": "13ade009e9605f9b",
+      "meaning": "75dc554443ff33a0",
+      "terms": {
+        "folder": "مجلد"
+      },
+      "review": "ok",
+      "back": "Zero, one, two or # folders inside it could not be read."
+    },
+    "own_folder.drives": {
+      "hash": "0c575d4a493405b8",
+      "meaning": "d89088d5b2ee4be7",
+      "terms": {
+        "drive": "محرك أقراص"
+      },
+      "review": "ok",
+      "back": "Zero, one, two or # other disk drives within it were not scanned."
+    },
+    "own_folder.synced": {
+      "hash": "ee7d9eef7e2ce544",
+      "meaning": "b4911b82acfeda68",
+      "review": "ok",
+      "back": "Last synchronization: {when}."
+    },
+    "own_folder.new": {
+      "hash": "76d9c0cb0d046b8c",
+      "meaning": "0ae91562ee8034a4",
+      "review": "ok",
+      "back": "Zero, one, two or # new files."
+    },
+    "own_folder.nothingNew": {
+      "hash": "9b465d866c2c6be7",
+      "meaning": "602e805ee533c10e",
+      "review": "ok",
+      "back": "Nothing new."
+    },
+    "own_folder.notFound": {
+      "hash": "522c19ed998d79a6",
+      "meaning": "503d520ac22eac3e",
+      "review": "ok",
+      "back": "Zero, one, two or # missing files."
+    },
+    "own_folder.unreadable": {
+      "hash": "b43640859b82556d",
+      "meaning": "b30527a345790c9c",
+      "review": "ok",
+      "back": "Zero, one, two or # files could not be read."
+    },
+    "value.DevicePref.searchOn": {
+      "hash": "3ff71616abed0271",
+      "meaning": "9ace5e4b683630b1",
+      "review": "ok",
+      "back": "Search site."
+    },
+    "value.TranscriptSource.file": {
+      "hash": "d949272f48220635",
+      "meaning": "f4670557773be841",
+      "terms": {
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "the file's own subtitles"
+    },
+    "value.TranscriptMissing.no_language": {
+      "hash": "8fd969a40e0b3dfb",
+      "meaning": "8601bb98a5f72486",
+      "terms": {
+        "language": "اللغة"
+      },
+      "review": "ok",
+      "back": "there is a requested language in which the site offers no subtitles"
+    },
+    "value.TranscriptMissing.had": {
+      "hash": "b3c14bd5c98c91c6",
+      "meaning": "7d405b20b46d9af2",
+      "review": "ok",
+      "back": "All of what was requested is already available."
+    },
+    "setting.show_tips": {
+      "hash": "461cb368aa645d21",
+      "meaning": "bba378fe4ceadb9b",
+      "review": "ok",
+      "back": "Display tips."
+    },
+    "setting.show_tipsHint": {
+      "hash": "22e28f59b3cf8f9b",
+      "meaning": "e8df992d6717a021",
+      "terms": {
+        "download": "تنزيل",
+        "update": "تحديث"
+      },
+      "review": "ok",
+      "back": "At most one tip per day above the downloads. After each update, a tip on what's new in it."
+    },
+    "cli.tree.itemFolder": {
+      "hash": "fff7b20cf90fec84",
+      "meaning": "6ab7dc8e84364c63",
+      "review": "ok",
+      "back": "In {folder}."
+    },
+    "cli.tree.itemHas": {
+      "hash": "1e46a941ff41d1a7",
+      "meaning": "8b508053caab6e20",
+      "review": "ok",
+      "back": "Available from the selected items: {have} out of {kept}."
+    },
+    "cli.tree.itemPart": {
+      "hash": "ca417f7d6f7a92ac",
+      "meaning": "38c818cb37587b32",
+      "terms": {
+        "part": "جزء"
+      },
+      "review": "ok",
+      "back": "{kind} (a part only): {state}"
+    },
+    "cli.tree.foundFile": {
+      "hash": "ee2f8159f58e0b0a",
+      "meaning": "32d184c1d490d21d",
+      "terms": {
+        "folder": "مجلد",
+        "drive": "محرك أقراص"
+      },
+      "review": "ok",
+      "back": "{kind} in your folder: {path}, with a status if it is missing, its drive is disconnected, or it could not be read."
+    },
+    "cli.tree.nothingToOpen": {
+      "hash": "cb52f089dccbd700",
+      "meaning": "bf03d137b80c7304",
+      "review": "ok",
+      "back": "There is no file of it here to open."
+    },
+    "cli.tree.libraryEmpty": {
+      "hash": "910ff1c38417288f",
+      "meaning": "d08f7481d303222b",
+      "terms": {
+        "download": "تنزيل"
+      },
+      "review": "ok",
+      "back": "There is nothing here yet. What gets downloaded will show up here."
+    },
+    "cli.tree.folderEmpty": {
+      "hash": "34272a33cb223896",
+      "meaning": "c2b480c75cb63dba",
+      "terms": {
+        "video": "فيديو",
+        "folder": "مجلد"
+      },
+      "review": "ok",
+      "back": "You have no folders of your own yet. To add a folder of videos or music you already have: {command}"
+    },
+    "cli.tree.folderFiles": {
+      "hash": "8f2cc8aa4d20653d",
+      "meaning": "20c65743d6eb9ae1",
+      "review": "ok",
+      "back": "Zero, one, two or # files."
+    },
+    "cli.tree.folderUnread": {
+      "hash": "45dc1bb4b6cdb274",
+      "meaning": "82c35adad956a462",
+      "review": "ok",
+      "back": "Unable to read {folder}."
+    },
+    "cli.tree.folderDrive": {
+      "hash": "8e3a2441811fcb88",
+      "meaning": "ddc14edacbbc92ff",
+      "terms": {
+        "drive": "محرك أقراص"
+      },
+      "review": "ok",
+      "back": "{folder} wasn't scanned because it is a drive of its own. It can be added separately."
+    },
+    "cli.tree.libraryHolds": {
+      "hash": "0d289cb0ef34c818",
+      "meaning": "cd122cbb6cce8fe9",
+      "review": "ok",
+      "back": "'# items in the Library' ('one item in the Library', 'two items in the Library'), said after the playlist's name."
+    },
+    "cli.tree.libraryTakenOut": {
+      "hash": "88d63dd7404250e7",
+      "meaning": "0283fd833eefbf93",
+      "review": "ok",
+      "back": "Zero, one, two or # items excluded."
+    },
+    "cli.tree.trashGoes": {
+      "hash": "9862736e07c90aaf",
+      "meaning": "00bf4dd42703bdca",
+      "review": "ok",
+      "back": "Nothing from it will go to the trash for exact zero, or one, two or # files will go to the trash."
+    },
+    "cli.tree.trashGone": {
+      "hash": "a89d1b422f694bee",
+      "meaning": "5af9e1b68fa2d38a",
+      "review": "ok",
+      "back": "(two spaces) '# files no longer exist' ('one file no longer exists', 'two files no longer exist')."
+    },
+    "cli.tree.trashStays": {
+      "hash": "3996221d0f56ff93",
+      "meaning": "f9a4c7a58741df1c",
+      "review": "ok",
+      "back": "Remains: {title} ({why})"
+    },
+    "cli.tree.trashStaysMore": {
+      "hash": "c518d638becde95a",
+      "meaning": "7d1a24db3504416e",
+      "review": "ok",
+      "back": "And zero, one, two or # other items remain."
+    },
+    "cli.tree.trashUnknown": {
+      "hash": "119c79f48a36b9e0",
+      "meaning": "2603f825c3f4a2fb",
+      "terms": {
+        "track": "مقطوعة"
+      },
+      "review": "ok",
+      "back": "(two spaces) few/many/other/zero: There are # items here from before Arroxy began tracking what you added yourself, so these items will stay. To move them too, --unknown-too can be added. one: There is one item here from before that, so this item will stay; to move it too, add the flag. two: two ite"
+    },
+    "cli.tree.trashAsk": {
+      "hash": "c21da6facbb96a38",
+      "meaning": "52220b344e24730d",
+      "terms": {
+        "library": "المكتبة"
+      },
+      "review": "ok",
+      "back": "Do you want to remove it from the Library if there are no files to move, or move this file, these two files or these # files to the trash?"
+    },
+    "cli.tree.trashWhy.direct": {
+      "hash": "e17255903e9777e3",
+      "meaning": "da6016e68923b6aa",
+      "review": "ok",
+      "back": "It was also downloaded on its own."
+    },
+    "cli.tree.trashWhy.unknown": {
+      "hash": "4e5411a1aa3d794b",
+      "meaning": "fdff008a492b56fe",
+      "terms": {
+        "playlist": "قائمة تشغيل"
+      },
+      "review": "ok",
+      "back": "It is in another playlist you may have added yourself."
+    },
+    "cli.tree.trashWhy.taken_out": {
+      "hash": "f47b06df61e4cab7",
+      "meaning": "60a93c11341a24d0",
+      "terms": {
+        "library": "المكتبة"
+      },
+      "review": "ok",
+      "back": "It was excluded from the Library separately."
+    },
+    "cli.tree.trashWhy.held": {
+      "hash": "e98a1bad62a259e3",
+      "meaning": "8373b4d13071287c",
+      "terms": {
+        "playlist": "قائمة تشغيل"
+      },
+      "review": "ok",
+      "back": "It is in another playlist."
+    },
+    "cli.tree.trashWhy.busy": {
+      "hash": "390dea72577f0a04",
+      "meaning": "3f0f61dbcbf172a7",
+      "review": "ok",
+      "back": "It is still downloading."
+    },
+    "cli.tree.trashWhy.offline": {
+      "hash": "e05f679e6e9f7ba1",
+      "meaning": "8acf61c977060a26",
+      "terms": {
+        "drive": "محرك أقراص"
+      },
+      "review": "ok",
+      "back": "Its disk drive is not connected."
+    },
+    "cli.tree.trashWhy.unseen": {
+      "hash": "1f8991df7039b858",
+      "meaning": "7fe36b73158df0dc",
+      "terms": {
+        "folder": "مجلد"
+      },
+      "review": "ok",
+      "back": "Its file was not found, and Arroxy cannot inspect the folder it was in."
+    },
+    "cli.tree.trashWhy.folder_gone": {
+      "hash": "46f9b9340bd4f4e2",
+      "meaning": "dc634f4283f8b5d9",
+      "terms": {
+        "folder": "مجلد"
+      },
+      "review": "ok",
+      "back": "The folder it used to be in is missing."
+    },
+    "cli.tree.trashWhy.changed": {
+      "hash": "553937185c177d5a",
+      "meaning": "12d377e7b56c65fc",
+      "review": "ok",
+      "back": "Its file has changed since Arroxy created it and the trash won't take it."
+    },
+    "cli.tree.trashWhy.no_trash": {
+      "hash": "b121b9cc88816d62",
+      "meaning": "8a7aaed70d95feac",
+      "terms": {
+        "folder": "مجلد"
+      },
+      "review": "ok",
+      "back": "The trash cannot take files from the folder it is in."
+    },
+    "cli.tree.trashWhy.trash_off": {
+      "hash": "af2f84039c9da65e",
+      "meaning": "667ed22f0ecd664b",
+      "terms": {
+        "drive": "محرك أقراص"
+      },
+      "review": "ok",
+      "back": "The trash is stopped on its disk drive."
+    },
+    "cli.tree.trashWhy.too_large": {
+      "hash": "ef1266431db316ad",
+      "meaning": "f46a3d0092c7d809",
+      "terms": {
+        "drive": "محرك أقراص"
+      },
+      "review": "ok",
+      "back": "It is too large to fit in that drive's trash."
+    },
+    "cli.tree.trashWhy.long_path": {
+      "hash": "80dcb0530e6251ad",
+      "meaning": "67257f3779c2d5f8",
+      "review": "ok",
+      "back": "Its file path exceeds the length the trash accepts."
+    },
+    "cli.tree.trashWhy.odd_name": {
+      "hash": "0658212f46d87df1",
+      "meaning": "31e3cb9b82b6cb84",
+      "review": "ok",
+      "back": "A component of its file path ends with a period or space, which the trash does not accept."
+    },
+    "cli.tree.described": {
+      "hash": "63ffbf480633eddc",
+      "meaning": "51ce9c506c6a641d",
+      "terms": {
+        "description": "الوصف"
+      },
+      "review": "ok",
+      "back": "In the description: {text}."
+    },
+    "cli.tree.notAllSubtitles": {
+      "hash": "6c4c67025d9cee4e",
+      "meaning": "933bc892ab37c6b3",
+      "terms": {
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "Some of the requested subtitles weren't fetched: {why} (request date: {at})."
+    },
+    "cli.tree.severalFolders": {
+      "hash": "ba842414e3573006",
+      "meaning": "099b18a000779914",
+      "terms": {
+        "folder": "مجلد"
+      },
+      "review": "ok",
+      "back": "You have multiple folders called {name}. Specify one by its path:"
+    },
+    "cli.subtitles.notHere": {
+      "hash": "3db7648e1cc278de",
+      "meaning": "7177af8dbaaaadab",
+      "terms": {
+        "video": "فيديو",
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "{download} is not a complete video that Arroxy can retrieve subtitles for."
+    },
+    "cli.subtitles.saved": {
+      "hash": "f1a851145deacb19",
+      "meaning": "6059e9c7d393b023",
+      "review": "ok",
+      "back": "Saved {path}."
+    },
+    "cli.subtitles.inside": {
+      "hash": "f4360a7d8ef273cf",
+      "meaning": "c9e8debd9968b59b",
+      "terms": {
+        "video": "فيديو"
+      },
+      "review": "ok",
+      "back": "The subtitles are inside the video file now: {languages}"
+    },
+    "cli.subtitles.kept": {
+      "hash": "53db700851040179",
+      "meaning": "2a71f33cfb7a0112",
+      "review": "ok",
+      "back": "The subtitle text was kept. To read it: {command}"
+    },
+    "cli.subtitles.notSent": {
+      "hash": "381c071ccfacd7d7",
+      "meaning": "debb9a44684133b3",
+      "review": "ok",
+      "back": "Couldn't fetch the subtitles in {languages}."
+    },
+    "cli.subtitles.noLanguage": {
+      "hash": "8b916c737d8a1f05",
+      "meaning": "d7209323bcc1feba",
+      "review": "ok",
+      "back": "The site offers no subtitles in {languages}."
+    },
+    "cli.subtitles.had": {
+      "hash": "a428360c3be23826",
+      "meaning": "d8bced102eca9a80",
+      "terms": {
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "It already has these subtitles."
+    },
+    "cli.subtitles.paused": {
+      "hash": "2da49fd91942ef82",
+      "meaning": "aade94a57cdc5fcc",
+      "terms": {
+        "download": "تنزيل",
+        "queue": "قائمة الانتظار",
+        "paused": "متوقف مؤقتًا",
+        "resume": "استئناف"
+      },
+      "review": "ok",
+      "back": "Your downloads are paused, and subtitle fetching is too. To continue: arroxy queue resume-downloads."
+    },
+    "cli.subtitles.stopped": {
+      "hash": "940dd80d76b7b3b9",
+      "meaning": "25cad115e67e71fd",
+      "review": "ok",
+      "back": "Nothing arrived: subtitle retrieval was stopped."
+    },
+    "cli.subtitles.severalDownloads": {
+      "hash": "3dc78f763d66a2c1",
+      "meaning": "7008a107fc63daa1",
+      "terms": {
+        "download": "تنزيل",
+        "task": "مهمة",
+        "list": "قائمة"
+      },
+      "review": "ok",
+      "back": "To request subtitles for multiple items together, specify their downloads as shown by arroxy task list, rather than their results."
+    },
+    "cli.report.folderFilesStay": {
+      "hash": "eb8354f9d9a4a840",
+      "meaning": "95e11f5638baf05c",
+      "terms": {
+        "library": "المكتبة"
+      },
+      "review": "ok",
+      "back": "It no longer appears in the Library, and its files remain in place."
+    },
+    "cli.follow.unsaidBy": {
+      "hash": "9483d0527324c729",
+      "meaning": "fcece7c9f95bedfb",
+      "review": "ok",
+      "back": "{filters}: the site does not make that clear"
+    },
+    "cli.follow.siteNeedsSearch": {
+      "hash": "414843e5f113c72c",
+      "meaning": "b78887c74c2584fc",
+      "review": "ok",
+      "back": "--site is used with --search or --names, which specify what to look for."
+    },
+    "cli.follow.searchAlone": {
+      "hash": "454a00668d399873",
+      "meaning": "88a53808e7b72dab",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "A search is added by itself: do not use --search with links or --from."
+    },
+    "cli.follow.namesAlone": {
+      "hash": "4c499f0025cc7ea0",
+      "meaning": "1c60032894774499",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "Song or video names are added by themselves: do not use --names with links, --search or --from."
+    },
+    "cli.follow.pipeNames": {
+      "hash": "c79bb29aba70ae75",
+      "meaning": "7061a850900c9db1",
+      "review": "ok",
+      "back": "--names - reads song or video names passed through a pipe: specify a file or pipe in the names, for example: cat songs.txt | arroxy add --names -"
+    },
+    "cli.follow.namesColumns": {
+      "hash": "b216509aa6955d35",
+      "meaning": "8fe6b125baca31bc",
+      "terms": {
+        "list": "قائمة"
+      },
+      "review": "ok",
+      "back": "There are no songs in {from}: the song list must contain a column called Title or Song."
+    },
+    "cli.follow.namesSaving": {
+      "hash": "09299bfe92b83270",
+      "meaning": "82ff7ce3b16a7266",
+      "review": "ok",
+      "back": "Unable to read {from} in its current format: save it in CSV UTF-8 and specify the new file."
+    },
+    "cli.follow.songList": {
+      "hash": "f141b9b60e43220f",
+      "meaning": "097cd9c36afcc8c0",
+      "terms": {
+        "playlist": "قائمة تشغيل"
+      },
+      "review": "ok",
+      "back": "To find the songs on a playlist saved as a file: {command}"
+    },
+    "cli.follow.namesPacked": {
+      "hash": "a753df914a47f176",
+      "meaning": "5d31df81b3e58ae9",
+      "terms": {
+        "list": "قائمة"
+      },
+      "review": "ok",
+      "back": "No song list was found in {from}: decompress it and specify a file inside it."
+    },
+    "cli.follow.namesUnread": {
+      "hash": "977aa835d5350d5b",
+      "meaning": "41ebc293f1e3a29f",
+      "review": "ok",
+      "back": "No songs were found in {files}, so it was excluded if there is one file, both were excluded if there are two, and they were excluded otherwise."
+    },
+    "cli.follow.noNames": {
+      "hash": "ee0aa5a9158bc96e",
+      "meaning": "e04312469b5916cd",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "There are no song or video names in {from}: enter one name per line. Lines containing a link are skipped because --from adds them."
+    },
+    "cli.follow.namesTooLong": {
+      "hash": "1d448f890c7d73fe",
+      "meaning": "87452904a6624d52",
+      "review": "ok",
+      "back": "'# lines were left out because they are longer than is allowed in a search' ('one line was left out because it is longer ...', 'two lines ... because they are longer ...')."
+    },
+    "cli.follow.nameTook": {
+      "hash": "7e7d1d1d5f5de9ba",
+      "meaning": "48b2f9a9a7d27a50",
+      "review": "ok",
+      "back": "{name}: {took}"
+    },
+    "cli.follow.nameNothing": {
+      "hash": "8b70581b626ffa34",
+      "meaning": "a385e01bd3429f59",
+      "review": "ok",
+      "back": "{name}: nothing was downloaded"
+    },
+    "cli.follow.nameWaits": {
+      "hash": "e38994e952cba7dc",
+      "meaning": "3eaa92c49860d387",
+      "review": "ok",
+      "back": "{name}: no search has been made for it yet"
+    },
+    "cli.follow.namesCheck": {
+      "hash": "b1d8bc5f3e951eb2",
+      "meaning": "d21a284e4a32dd74",
+      "review": "ok",
+      "back": "Please check zero, one, two or # results, as they may not be the ones you wanted:"
+    },
+    "cli.follow.quoteSearch": {
+      "hash": "4d7d62b04161dfef",
+      "meaning": "7955bd8b5c39870a",
+      "review": "ok",
+      "back": "Put the terms you want to search for between quotation marks: {command}"
+    },
+    "cli.follow.searchWords": {
+      "hash": "49adff578edfe4f3",
+      "meaning": "6bac26d51f7a8538",
+      "review": "ok",
+      "back": "The words to look for must follow --search."
+    },
+    "cli.follow.searchInstead": {
+      "hash": "0bfc3aeccc5f65d8",
+      "meaning": "757dfec3ec5f30bc",
+      "review": "ok",
+      "back": "To look for that on {search}: {command}"
+    },
+    "cli.follow.searches": {
+      "hash": "7ea48681a36a3bba",
+      "meaning": "b15f7bede077e1f4",
+      "review": "ok",
+      "back": "--site accepts one of the following: {keys}"
+    },
+    "takes.search_words": {
+      "hash": "0152b7e40636ae86",
+      "meaning": "047aa45df1e14a20",
+      "review": "ok",
+      "back": "words with a single space between them, without a space at the beginning or the end"
+    },
+    "takes.search_words_at_most_characters": {
+      "hash": "e45846a4a072b364",
+      "meaning": "ed21f88a8c19c15b",
+      "review": "ok",
+      "back": "a search text whose number of characters is not over {max}"
     }
   },
   "renderer": {
@@ -15913,19 +16814,32 @@
       "meaning": "2300578667319bba"
     },
     "add.label": {
-      "hash": "1fc9adc1734233aa",
+      "hash": "5591dd5347bd6342",
+      "meaning": "f7c756e39d169e89",
+      "terms": {
+        "download": "تنزيل",
+        "link": "رابط"
+      },
       "review": "ok",
-      "meaning": "1c2271a6476d3792"
+      "back": "Links for downloading, or terms to look for."
     },
     "add.placeholder": {
-      "hash": "8bd79754e6b009c4",
+      "hash": "6ec4613d773c0276",
+      "meaning": "1312fffca2de454e",
+      "terms": {
+        "link": "رابط"
+      },
       "review": "ok",
-      "meaning": "d99d01a6a9a14c5f"
+      "back": "Paste a link to almost any file, or type something to search."
     },
     "add.placeholderNarrow": {
-      "hash": "e3a9880889739d60",
+      "hash": "a75a6d8f7b274208",
+      "meaning": "52c4d7122c37ae18",
+      "terms": {
+        "link": "رابط"
+      },
       "review": "ok",
-      "meaning": "7c3af220667ee76a"
+      "back": "Paste a link or look something up."
     },
     "add.paste": {
       "hash": "87a6035f84793054",
@@ -16580,14 +17494,23 @@
       "meaning": "f1529e3c2179cc4d"
     },
     "several.buttonHint": {
-      "hash": "8272e17c0d2aac9a",
+      "hash": "d106b4a1b24e8e88",
+      "meaning": "a18daa17edb5f13f",
+      "terms": {
+        "list": "قائمة",
+        "link": "رابط"
+      },
       "review": "ok",
-      "meaning": "0f51d6890d58048e"
+      "back": "Add a list of links or song or video names, any text containing links, or a file with them."
     },
     "several.title": {
-      "hash": "b7a22f8c9933094e",
+      "hash": "eb549c905ee1a66c",
+      "meaning": "3535b50203f48999",
+      "terms": {
+        "link": "رابط"
+      },
       "review": "ok",
-      "meaning": "041f990732a8227a"
+      "back": "Multiple links or names of songs or videos."
     },
     "several.context": {
       "hash": "d591d25e23f94612",
@@ -16600,19 +17523,28 @@
       "meaning": "3e55856efea0d8e6"
     },
     "several.box": {
-      "hash": "014d77f4c9fd3694",
+      "hash": "1e7068f5022050c2",
+      "meaning": "53976602a0a8b667",
+      "terms": {
+        "link": "رابط"
+      },
       "review": "ok",
-      "meaning": "73ea57d1de2bbbcc"
+      "back": "Links or names of songs or videos, one on each line, or any text containing links."
     },
     "several.keysHint": {
-      "hash": "ad3977484a0aae0b",
+      "hash": "50393dbb8cd22820",
+      "meaning": "63428c431922b465",
       "review": "ok",
-      "meaning": "fa0d0263b4245efa"
+      "back": "{enter} to look them up, {shiftEnter} to start a new line."
     },
     "several.placeholder": {
-      "hash": "fb2d6960f9e86b6d",
+      "hash": "f58ac4a0263f2d8f",
+      "meaning": "7c730773cfde6ca8",
+      "terms": {
+        "link": "رابط"
+      },
       "review": "ok",
-      "meaning": "d4cfa57ad46fb119"
+      "back": "One link or song or video name on each line, or any text containing links, such as notes, an email or a saved page."
     },
     "several.openFile": {
       "hash": "6f88ef1d1fb47ff4",
@@ -16620,9 +17552,14 @@
       "meaning": "d62a0954b4fad8dd"
     },
     "several.fileTypes": {
-      "hash": "6450a48dc515bae4",
+      "hash": "f788c79ec08c74d1",
+      "meaning": "3fa3db57dda70d45",
+      "terms": {
+        "list": "قائمة",
+        "link": "رابط"
+      },
       "review": "ok",
-      "meaning": "86683665c3eabfed"
+      "back": ".txt, .csv, .html, bookmarks and a ZIP file containing song lists: Arroxy locates links or song names in them."
     },
     "several.file": {
       "hash": "5b387d6ab4705c66",
@@ -16680,15 +17617,14 @@
       "meaning": "c2bbe8c0db916865"
     },
     "several.nothingYet": {
-      "hash": "6459683828088181",
-      "meaning": "2b86d6347f16a37f",
+      "hash": "010e89666c8254bd",
+      "meaning": "e491a2b7ea7487b4",
       "terms": {
         "download": "تنزيل",
-        "link": "رابط",
         "look up": "استعلام"
       },
       "review": "ok",
-      "back": "Nothing is downloaded yet: Look up shows the contents of each link, then the choice is made from there."
+      "back": "Nothing is downloaded yet: Look up shows what each link contains or the result for each name, and the selection is made from there."
     },
     "several.empty": {
       "hash": "541e29f0ebcc2e7a",
@@ -24889,8 +25825,8 @@
       "back": "Other ways for the named tile"
     },
     "add.bar.howMany": {
-      "hash": "6d1998d16e788982",
-      "meaning": "ea10185c836d27d7",
+      "hash": "9017b3aa13085d1f",
+      "meaning": "78c98c63e5690383",
       "terms": {
         "playlist": "قائمة تشغيل",
         "channel": "قناة",
@@ -24901,7 +25837,7 @@
         "mix": "مزيج"
       },
       "review": "ok",
-      "back": "The number to download from this playlist, album, Mix, channel, liked videos, Watch later list, search results, show, feed, gallery, or post, defaulting to playlist"
+      "back": "The number to download from the playlist, album, mix, channel, liked videos, watch-later list, channel for either of the other channel types, search results, show, feed, gallery, post or playlist as fallback."
     },
     "add.bar.sizeKnown": {
       "hash": "63faaa97d3048ed3",
@@ -27856,14 +28792,14 @@
       "back": "Move the files of zero downloads, this download, two downloads, or # downloads to the trash?"
     },
     "confirm.trash.body": {
-      "hash": "fdb0977da539ed61",
-      "meaning": "48c77c72d82ba748",
+      "hash": "a27a8150fb8173aa",
+      "meaning": "70cb9988b89f0801",
       "terms": {
         "download": "تنزيل",
         "list": "قائمة"
       },
       "review": "ok",
-      "back": "The downloads remain in the list."
+      "back": "The download, both downloads or the downloads remain in the list."
     },
     "confirm.forGood.title": {
       "hash": "c8e1d4bdca356e43",
@@ -30369,13 +31305,14 @@
       "back": "Couldn't download."
     },
     "queue.gettingText": {
-      "hash": "3d4c09aeae22ff87",
-      "meaning": "f917d65d81dbff7f",
+      "hash": "c891ce3136590b19",
+      "meaning": "ab8172c18942f4c0",
       "terms": {
-        "transcript": "نص الفيديو"
+        "download": "تنزيل",
+        "subtitles": "ترجمة"
       },
       "review": "ok",
-      "back": "Retrieving zero, one, two, # few, # many or # other transcripts, according to the count."
+      "back": "Fetching subtitles for zero, one, two or # downloads."
     },
     "queue.gettingTextMore": {
       "hash": "1fdfa7394221a12b",
@@ -30883,6 +31820,2679 @@
       "hash": "6450a48dc515bae4",
       "review": "ok",
       "meaning": "86683665c3eabfed"
+    },
+    "nav.library": {
+      "hash": "c4e6931c7959b011",
+      "meaning": "ff7051ddb67e2b82",
+      "terms": {
+        "library": "المكتبة"
+      },
+      "review": "ok",
+      "back": "The Library."
+    },
+    "nav.canDo": {
+      "hash": "a4284807ef3117ad",
+      "meaning": "04d8181ce12ac6f7",
+      "review": "ok",
+      "back": "Arroxy's capabilities."
+    },
+    "library.search": {
+      "hash": "74bbfe94f715821a",
+      "meaning": "1f78053d623af71b",
+      "review": "ok",
+      "back": "Title, artist or file."
+    },
+    "library.searchLabel": {
+      "hash": "b95548c1d88b73d5",
+      "meaning": "4b109dd94c771f6b",
+      "terms": {
+        "library": "المكتبة"
+      },
+      "review": "ok",
+      "back": "Look through the Library."
+    },
+    "library.searchThese": {
+      "hash": "99fffd839440a10b",
+      "meaning": "6b6454af61258d1a",
+      "terms": {
+        "item": "عنصر",
+        "video": "فيديو",
+        "track": "مقطوعة"
+      },
+      "review": "ok",
+      "back": "Search within these lessons, tracks, episodes, videos or items."
+    },
+    "library.unit": {
+      "hash": "5dd30f551a8df1ee",
+      "meaning": "240a1c922093ed3b",
+      "review": "ok",
+      "back": "Item, two items or items, according to the preceding count."
+    },
+    "library.chip.media": {
+      "hash": "4f8bd85f7781f731",
+      "meaning": "be60730ed5c7657f",
+      "review": "ok",
+      "back": "Media."
+    },
+    "library.chip.videos": {
+      "hash": "64ad235a6b5891b0",
+      "meaning": "636fe055d642344f",
+      "terms": {
+        "video": "فيديو"
+      },
+      "review": "ok",
+      "back": "Videos."
+    },
+    "library.chip.music": {
+      "hash": "8c9f008dc1cdf6c9",
+      "meaning": "0e9a421240c5b963",
+      "review": "ok",
+      "back": "Music."
+    },
+    "library.chip.podcasts": {
+      "hash": "f575af0b424765bd",
+      "meaning": "ea5476eb412759e6",
+      "review": "ok",
+      "back": "Podcasts."
+    },
+    "library.chip.shows": {
+      "hash": "c43b24aa589de3c0",
+      "meaning": "16b668cba465f298",
+      "review": "ok",
+      "back": "TV series."
+    },
+    "library.chip.films": {
+      "hash": "f8ba644746868fd5",
+      "meaning": "d94a3b6202b3d9cc",
+      "review": "ok",
+      "back": "Movies."
+    },
+    "library.chip.courses": {
+      "hash": "2be955382f56be7b",
+      "meaning": "9dd07011a6c8d261",
+      "review": "ok",
+      "back": "Courses."
+    },
+    "library.chip.books": {
+      "hash": "24cf4ce4e125137b",
+      "meaning": "d96ec1b91dbf15bc",
+      "review": "ok",
+      "back": "Books."
+    },
+    "library.chip.pictures": {
+      "hash": "c4fb3f6226eb31bb",
+      "meaning": "1c95ca9cf3e2d7a9",
+      "terms": {
+        "picture": "صورة"
+      },
+      "review": "ok",
+      "back": "Images."
+    },
+    "library.chip.documents": {
+      "hash": "3337c3b8abb0291c",
+      "meaning": "827fbd42fa820beb",
+      "terms": {
+        "document": "مستند"
+      },
+      "review": "ok",
+      "back": "Documents."
+    },
+    "library.chip.files": {
+      "hash": "05def9ddf12dacf4",
+      "meaning": "5fabd8070cb3c4d4",
+      "review": "ok",
+      "back": "Files."
+    },
+    "library.sort.course": {
+      "hash": "ed7a20a1d3c644fe",
+      "meaning": "cfaa92607635a08f",
+      "review": "ok",
+      "back": "Training course."
+    },
+    "library.sort.album": {
+      "hash": "f493d2a15c44611e",
+      "meaning": "99a3895042c52456",
+      "review": "ok",
+      "back": "Album."
+    },
+    "library.sort.podcast": {
+      "hash": "381ddd71dd36d314",
+      "meaning": "f91120f7ab7c3da5",
+      "review": "ok",
+      "back": "Podcast."
+    },
+    "library.sort.show": {
+      "hash": "46ce77db6ffbe4fe",
+      "meaning": "b0a73073ba608f4e",
+      "review": "ok",
+      "back": "A series."
+    },
+    "library.sort.channel": {
+      "hash": "054fdbb26c1baa33",
+      "meaning": "ef9d3f4c70c343e6",
+      "terms": {
+        "channel": "قناة"
+      },
+      "review": "ok",
+      "back": "Channel."
+    },
+    "library.sort.playlist": {
+      "hash": "e178720bc870abd5",
+      "meaning": "3a90b7a772db2034",
+      "terms": {
+        "playlist": "قائمة تشغيل"
+      },
+      "review": "ok",
+      "back": "A playlist."
+    },
+    "library.sort.videos": {
+      "hash": "d59b6b854e1764d5",
+      "meaning": "9e9eaf93f0aa113a",
+      "terms": {
+        "video": "فيديو"
+      },
+      "review": "ok",
+      "back": "A video."
+    },
+    "library.sort.music": {
+      "hash": "d03f3bb857f4feca",
+      "meaning": "976076a406f824cf",
+      "review": "ok",
+      "back": "A song."
+    },
+    "library.sort.podcasts": {
+      "hash": "22cb21c24ce028be",
+      "meaning": "3c2dca07b691c937",
+      "review": "ok",
+      "back": "An episode."
+    },
+    "library.sort.shows": {
+      "hash": "93c7b6120167f151",
+      "meaning": "3c2dca07b691c937",
+      "review": "ok",
+      "back": "Episode."
+    },
+    "library.sort.films": {
+      "hash": "6d94d962f006a99e",
+      "meaning": "c9abef19031b7333",
+      "review": "ok",
+      "back": "Movie."
+    },
+    "library.sort.courses": {
+      "hash": "b262291fbdeeb85b",
+      "meaning": "e082d1f37e1a10f1",
+      "review": "ok",
+      "back": "A lesson."
+    },
+    "library.sort.books": {
+      "hash": "a17a8987bc572848",
+      "meaning": "ffb26c2d8d2d06a7",
+      "review": "ok",
+      "back": "A book."
+    },
+    "library.sort.pictures": {
+      "hash": "d50678f1a70d2c01",
+      "meaning": "803c537abc0cea60",
+      "terms": {
+        "picture": "صورة"
+      },
+      "review": "ok",
+      "back": "A picture."
+    },
+    "library.sort.documents": {
+      "hash": "6c4256c4c7d0bdf7",
+      "meaning": "7c15a3f7dbc5a338",
+      "terms": {
+        "document": "مستند"
+      },
+      "review": "ok",
+      "back": "Document."
+    },
+    "library.sort.files": {
+      "hash": "da403cd1c3be76ff",
+      "meaning": "46f34be08d302937",
+      "review": "ok",
+      "back": "A file."
+    },
+    "library.things": {
+      "hash": "e1f40732df820815",
+      "meaning": "657dcb94c8f93e00",
+      "terms": {
+        "item": "عنصر",
+        "video": "فيديو",
+        "track": "مقطوعة"
+      },
+      "review": "ok",
+      "back": "Zero, one, two or # lessons, tracks, episodes, videos or items, depending on the kind."
+    },
+    "library.thingsOf": {
+      "hash": "8324e18b882de219",
+      "meaning": "a1f9c712c796b765",
+      "terms": {
+        "item": "عنصر",
+        "video": "فيديو",
+        "track": "مقطوعة"
+      },
+      "review": "ok",
+      "back": "{count} out of zero, one, two or # lessons, tracks, episodes, videos or items."
+    },
+    "library.ofAll": {
+      "hash": "69eccbc117d0ad3f",
+      "meaning": "90577948acb4509a",
+      "review": "ok",
+      "back": "{count} out of {total}."
+    },
+    "library.missing": {
+      "hash": "081fb9c918cfe742",
+      "meaning": "e2fd89ea46b9884a",
+      "review": "ok",
+      "back": "Zero, one, two or # items were not downloaded."
+    },
+    "library.coming": {
+      "hash": "b7b8095533c9c5c3",
+      "meaning": "8024ec1aee64900e",
+      "review": "ok",
+      "back": "Zero, one, two or # items are on the way."
+    },
+    "library.today": {
+      "hash": "9a0d4b1000033f84",
+      "meaning": "cb75ffa1774be36f",
+      "review": "ok",
+      "back": "Today."
+    },
+    "library.notFound": {
+      "hash": "9a51a3c4c1208b4e",
+      "meaning": "f82a6163bb532943",
+      "review": "ok",
+      "back": "The file is missing."
+    },
+    "library.someNotFound": {
+      "hash": "910a181bf5d6b07d",
+      "meaning": "503d520ac22eac3e",
+      "review": "ok",
+      "back": "Zero, one, two or # missing files."
+    },
+    "library.onDrive": {
+      "hash": "ee2004f623699736",
+      "meaning": "1efd1e56604aec90",
+      "review": "ok",
+      "back": "On the disconnected drive “{drive}”."
+    },
+    "library.someOnDrive": {
+      "hash": "02789445bcc00603",
+      "meaning": "3c21a1ae253f41ef",
+      "review": "ok",
+      "back": "Zero, one, two or # files on the disconnected disk drive “{drive}”."
+    },
+    "library.someOffline": {
+      "hash": "f9d83789ff4a301a",
+      "meaning": "e0dc3293604ac5eb",
+      "terms": {
+        "drive": "محرك أقراص"
+      },
+      "review": "ok",
+      "back": "Zero, one, two or # files on a disconnected drive."
+    },
+    "library.goneFrom": {
+      "hash": "e59811bd6fdf0568",
+      "meaning": "421487025fd0cb6e",
+      "review": "ok",
+      "back": "It is no longer available on {site}."
+    },
+    "library.takenOut": {
+      "hash": "5842d5351cc9d157",
+      "meaning": "1002b1662aaff7b7",
+      "review": "ok",
+      "back": "Excluded."
+    },
+    "library.takenOutHint": {
+      "hash": "63072cdab113e985",
+      "meaning": "48bdb6466a9535e9",
+      "review": "ok",
+      "back": "Their files remain in place."
+    },
+    "library.countTakenOut": {
+      "hash": "19511f8cd583f682",
+      "meaning": "0283fd833eefbf93",
+      "review": "ok",
+      "back": "Zero, one, two or # excluded items."
+    },
+    "library.countGone": {
+      "hash": "369886b07808a9e4",
+      "meaning": "26f61a81ea49442d",
+      "review": "ok",
+      "back": "'# items are no longer available on their site' ('one item is no longer available on its site', 'two items ... on their site')."
+    },
+    "library.when": {
+      "hash": "eefa5b66e6cbf637",
+      "meaning": "be64fe6b2725d7e1",
+      "review": "ok",
+      "back": "Download date."
+    },
+    "library.hidden": {
+      "hash": "1c5d3008e57a8771",
+      "meaning": "6f7c3e72fd8d186f",
+      "review": "ok",
+      "back": "Hidden."
+    },
+    "library.saidIn": {
+      "hash": "3612025837a91a01",
+      "meaning": "e769852367c1cf1d",
+      "terms": {
+        "video": "فيديو"
+      },
+      "review": "ok",
+      "back": "Spoken in zero, one, two or # videos."
+    },
+    "library.inAll": {
+      "hash": "19307367a85c5b61",
+      "meaning": "32cbf56495ba3490",
+      "review": "ok",
+      "back": "{count} altogether."
+    },
+    "library.selection": {
+      "hash": "f36fde96a0a1d7f1",
+      "meaning": "0834a33362ff31a9",
+      "terms": {
+        "library": "المكتبة"
+      },
+      "review": "ok",
+      "back": "The items selected in the Library."
+    },
+    "library.takes": {
+      "hash": "d08833e95e7e3561",
+      "meaning": "6dd79e46622ce04c",
+      "review": "ok",
+      "back": "{label} ({count})"
+    },
+    "library.openList": {
+      "hash": "ca72b7202de04e06",
+      "meaning": "31539cf5576a9ceb",
+      "review": "ok",
+      "back": "View the contents."
+    },
+    "library.showThem": {
+      "hash": "b5adac097c2948fb",
+      "meaning": "35da021512ebb130",
+      "terms": {
+        "item": "عنصر",
+        "video": "فيديو",
+        "track": "مقطوعة"
+      },
+      "review": "ok",
+      "back": "Show the one, two or # lessons, tracks, episodes, videos or items in it."
+    },
+    "library.getMissing": {
+      "hash": "fd3b125e5fd0bd24",
+      "meaning": "93fb492326102ffa",
+      "review": "ok",
+      "back": "Download the missing item, both missing items or the # missing items."
+    },
+    "library.getAll": {
+      "hash": "9d7d7143604f2ba5",
+      "meaning": "d0d7cacea2963c5a",
+      "review": "ok",
+      "back": "Download every missing item."
+    },
+    "library.atSite": {
+      "hash": "0c7efb49b2c613e2",
+      "meaning": "63da48a9207b5c1c",
+      "review": "ok",
+      "back": "Open on {site}."
+    },
+    "library.missingOnly": {
+      "hash": "38dd8e6e39298baf",
+      "meaning": "ea7fc122a59bc3ed",
+      "review": "ok",
+      "back": "The missing ones."
+    },
+    "library.didntArrive": {
+      "hash": "1346760fe6fff03a",
+      "meaning": "f22e607fcbfc57ff",
+      "review": "ok",
+      "back": "It was not downloaded."
+    },
+    "library.standing.taken_out": {
+      "hash": "284fb67d40a5848b",
+      "meaning": "1002b1662aaff7b7",
+      "review": "ok",
+      "back": "Excluded."
+    },
+    "library.standing.coming": {
+      "hash": "55cecd20a5ba286c",
+      "meaning": "8ef0e0607474442b",
+      "review": "ok",
+      "back": "On the way."
+    },
+    "library.standing.trashed": {
+      "hash": "80e732c2c3a97b1e",
+      "meaning": "5dd10517435075db",
+      "review": "ok",
+      "back": "Its files have been removed."
+    },
+    "library.listGone": {
+      "hash": "87f088616ba457bc",
+      "meaning": "c01d25595f125315",
+      "terms": {
+        "library": "المكتبة"
+      },
+      "review": "ok",
+      "back": "This item is no longer in the Library."
+    },
+    "library.empty.all": {
+      "hash": "0dcc5a76f6320534",
+      "meaning": "9e8074fa37465f92",
+      "review": "ok",
+      "back": "Nothing here so far."
+    },
+    "library.empty.allBody": {
+      "hash": "c9b3d1fb49f9a3d1",
+      "meaning": "758d925b3fba407c",
+      "terms": {
+        "download": "تنزيل",
+        "playlist": "قائمة تشغيل",
+        "video": "فيديو",
+        "document": "مستند"
+      },
+      "review": "ok",
+      "back": "Everything downloaded appears here once complete: every video, song and document, and every playlist, album and course as one item."
+    },
+    "library.empty.folders": {
+      "hash": "3509d2ccfe3d7299",
+      "meaning": "5df1396cf6161952",
+      "terms": {
+        "video": "فيديو"
+      },
+      "review": "ok",
+      "back": "Video and music you already have can also appear here."
+    },
+    "library.empty.media": {
+      "hash": "b45dc29524be33c0",
+      "meaning": "18805093cfe2e443",
+      "terms": {
+        "video": "فيديو",
+        "document": "مستند"
+      },
+      "review": "ok",
+      "back": "No videos, music or documents so far."
+    },
+    "library.empty.toFiles": {
+      "hash": "d4dec02c7b43d107",
+      "meaning": "655ba36acbe04809",
+      "review": "ok",
+      "back": "Show zero, one, two or # files."
+    },
+    "library.empty.chip": {
+      "hash": "0ac2e9f1fb66a1dd",
+      "meaning": "fec86646b22fe486",
+      "review": "ok",
+      "back": "There are none of this type."
+    },
+    "library.empty.search": {
+      "hash": "a0c57cde78c91c05",
+      "meaning": "c45df14066b1c9e0",
+      "review": "ok",
+      "back": "Nothing fits “{text}”."
+    },
+    "library.empty.filter": {
+      "hash": "ba4f13e31905b62a",
+      "meaning": "79bc5876e6aeea0a",
+      "review": "ok",
+      "back": "These filters match nothing."
+    },
+    "library.empty.takenOut": {
+      "hash": "edeb5848c87de163",
+      "meaning": "8f3212c8ef849508",
+      "review": "ok",
+      "back": "There are no excluded items."
+    },
+    "library.empty.takenOutBody": {
+      "hash": "c22c8c443e4c47d1",
+      "meaning": "467e83e49de5f37c",
+      "terms": {
+        "library": "المكتبة"
+      },
+      "review": "ok",
+      "back": "What you exclude from the Library stays here with its files until you restore it to the Library."
+    },
+    "library.empty.missing": {
+      "hash": "f666861ee6874759",
+      "meaning": "1a55287837a1c513",
+      "review": "ok",
+      "back": "There are no missing items."
+    },
+    "library.empty.list": {
+      "hash": "1628e14099c340f6",
+      "meaning": "2ab4ce64ba305c1b",
+      "terms": {
+        "list": "قائمة"
+      },
+      "review": "ok",
+      "back": "This list has nothing in it."
+    },
+    "library.fact.sort": {
+      "hash": "5180122d98725438",
+      "meaning": "c1c84be60fa38504",
+      "review": "ok",
+      "back": "Type."
+    },
+    "library.fact.has": {
+      "hash": "0a89cafc0fce4527",
+      "meaning": "be53b5cfc840ee0a",
+      "review": "ok",
+      "back": "What's available."
+    },
+    "library.fact.state": {
+      "hash": "f9c02de664a9f27c",
+      "meaning": "0e99b69f6e1a328e",
+      "review": "ok",
+      "back": "Status."
+    },
+    "library.fact.by": {
+      "hash": "a22f59315fbe67e9",
+      "meaning": "01a5620f4a61514d",
+      "review": "ok",
+      "back": "By."
+    },
+    "library.fact.from": {
+      "hash": "e90b1a7b4f7372b5",
+      "meaning": "0d4e016de8f43d93",
+      "review": "ok",
+      "back": "Source"
+    },
+    "library.fact.newest": {
+      "hash": "7466c2fef47e257f",
+      "meaning": "be64fe6b2725d7e1",
+      "review": "ok",
+      "back": "Date downloaded."
+    },
+    "library.fact.length": {
+      "hash": "66b20526ed586e48",
+      "meaning": "9c7f813638561353",
+      "review": "ok",
+      "back": "Duration."
+    },
+    "library.fact.size": {
+      "hash": "4a6e29de032306a9",
+      "meaning": "cc4fc455d7d528ae",
+      "review": "ok",
+      "back": "Size."
+    },
+    "library.fact.arrived": {
+      "hash": "7fccc582ede7fe45",
+      "meaning": "c0904639904fd308",
+      "review": "ok",
+      "back": "Original specifications"
+    },
+    "library.fact.lists": {
+      "hash": "5795d13eb2fd3301",
+      "meaning": "388ad90c040f7b29",
+      "terms": {
+        "part": "جزء"
+      },
+      "review": "ok",
+      "back": "Within."
+    },
+    "library.fact.folder": {
+      "hash": "213029ff9c32cc9a",
+      "meaning": "0f9c65141e848926",
+      "terms": {
+        "folder": "مجلد"
+      },
+      "review": "ok",
+      "back": "Folder."
+    },
+    "library.fact.files": {
+      "hash": "70b2551f54cdd3e3",
+      "meaning": "1f474d2b8367c761",
+      "review": "ok",
+      "back": "The file, the two files or the files."
+    },
+    "library.pane.about": {
+      "hash": "6ce2a4b3524e8744",
+      "meaning": "70acc7e9471f5a69",
+      "review": "ok",
+      "back": "About."
+    },
+    "library.pane.close": {
+      "hash": "053e1d0c641e195b",
+      "meaning": "899db7bdb967e41c",
+      "terms": {
+        "details": "تفاصيل"
+      },
+      "review": "ok",
+      "back": "Close the details."
+    },
+    "library.pane.label": {
+      "hash": "5bff8ddc7d36f7fc",
+      "meaning": "4b5f44796c75b2ce",
+      "terms": {
+        "library": "المكتبة",
+        "details": "تفاصيل"
+      },
+      "review": "ok",
+      "back": "Details from the Library."
+    },
+    "library.trash.going": {
+      "hash": "87c90b331a2a0d08",
+      "meaning": "70537786447869c1",
+      "review": "ok",
+      "back": "Being moved to the trash…"
+    },
+    "library.trash.counting": {
+      "hash": "7af570d4de2de37c",
+      "meaning": "d4f5e48acc5f7652",
+      "review": "ok",
+      "back": "Move to the trash?"
+    },
+    "library.trash.title": {
+      "hash": "3573e95cbc110d24",
+      "meaning": "f2371e4b9c7a37de",
+      "review": "ok",
+      "back": "Move zero, one, two or # files to the trash?"
+    },
+    "library.trash.none": {
+      "hash": "2fa7e41af827a265",
+      "meaning": "09a92afed9d043e9",
+      "review": "ok",
+      "back": "Nothing from it can be moved to the trash."
+    },
+    "library.trash.body": {
+      "hash": "9d80534c54824f78",
+      "meaning": "b4433b4cf4213c06",
+      "terms": {
+        "library": "المكتبة"
+      },
+      "review": "ok",
+      "back": "It, both items or the items will vanish from the Library as well."
+    },
+    "library.trash.bodySome": {
+      "hash": "a5174f24dbd78333",
+      "meaning": "f80f1c3a6443cfa0",
+      "terms": {
+        "library": "المكتبة"
+      },
+      "review": "ok",
+      "back": "Whatever is moved will also vanish from the Library."
+    },
+    "library.trash.gone": {
+      "hash": "82ae93535ba50e36",
+      "meaning": "75b2d10cdb7f1e82",
+      "review": "ok",
+      "back": "0/1/2/few/many/other: '# files no longer exist' ('one file no longer exists', 'two files no longer exist'), each with a full stop."
+    },
+    "library.trash.staying": {
+      "hash": "c8c21f8ad1b2bbcc",
+      "meaning": "c9636238e2ae0f16",
+      "review": "ok",
+      "back": "'# items will stay' ('one item will stay', 'two items will stay')."
+    },
+    "library.trash.stays": {
+      "hash": "1609ef9d1e29507e",
+      "meaning": "8a18b1e6ffdcfc13",
+      "review": "ok",
+      "back": "{title}: {why}"
+    },
+    "library.trash.more": {
+      "hash": "0f1d2667cad4ef2c",
+      "meaning": "8926fe10e2ec0a71",
+      "review": "ok",
+      "back": "And no other items, one more item, two more items or # more items."
+    },
+    "library.trash.unknown": {
+      "hash": "effd56d53d176f96",
+      "meaning": "3a90cade965ae0bf",
+      "review": "ok",
+      "back": "Move the older items too, optionally giving the number as one, two or #."
+    },
+    "library.trash.unknownWhy": {
+      "hash": "77d55fd55dc12aca",
+      "meaning": "2429a53dae5cab8c",
+      "terms": {
+        "track": "مقطوعة"
+      },
+      "review": "ok",
+      "back": "This item, these two items or these items have been here since before Arroxy started tracking what you added yourself, so they will stay unless you ask for them to be moved."
+    },
+    "library.trash.why.direct": {
+      "hash": "0bd4254361c03a03",
+      "meaning": "da6016e68923b6aa",
+      "review": "ok",
+      "back": "It was also downloaded separately."
+    },
+    "library.trash.why.unknown": {
+      "hash": "dc8a7ba2ce4e4244",
+      "meaning": "fdff008a492b56fe",
+      "terms": {
+        "playlist": "قائمة تشغيل"
+      },
+      "review": "ok",
+      "back": "It appears in another playlist you may have added yourself."
+    },
+    "library.trash.why.taken_out": {
+      "hash": "1243da1b9a8a6bac",
+      "meaning": "60a93c11341a24d0",
+      "terms": {
+        "library": "المكتبة"
+      },
+      "review": "ok",
+      "back": "It was excluded individually from the Library."
+    },
+    "library.trash.why.held": {
+      "hash": "f19a17aeccfce46c",
+      "meaning": "8373b4d13071287c",
+      "terms": {
+        "playlist": "قائمة تشغيل"
+      },
+      "review": "ok",
+      "back": "It appears in another playlist."
+    },
+    "library.trash.why.busy": {
+      "hash": "354982d7199c29ee",
+      "meaning": "3f0f61dbcbf172a7",
+      "review": "ok",
+      "back": "It is still being downloaded."
+    },
+    "library.trash.why.offline": {
+      "hash": "5eacecd33fcc9c7d",
+      "meaning": "8acf61c977060a26",
+      "terms": {
+        "drive": "محرك أقراص"
+      },
+      "review": "ok",
+      "back": "The disk drive it is on is disconnected."
+    },
+    "library.trash.why.unseen": {
+      "hash": "e1a6c2dfee78310d",
+      "meaning": "7fe36b73158df0dc",
+      "terms": {
+        "folder": "مجلد"
+      },
+      "review": "ok",
+      "back": "Its file could not be found, and Arroxy cannot inspect the folder it was in."
+    },
+    "library.trash.why.folder_gone": {
+      "hash": "6fedaeae64d1b224",
+      "meaning": "dc634f4283f8b5d9",
+      "terms": {
+        "folder": "مجلد"
+      },
+      "review": "ok",
+      "back": "The folder that contained its file is missing."
+    },
+    "library.trash.why.changed": {
+      "hash": "8bf290a4aee33dd9",
+      "meaning": "12d377e7b56c65fc",
+      "review": "ok",
+      "back": "Its file has changed since Arroxy created it, and the trash won't accept it."
+    },
+    "library.trash.why.no_trash": {
+      "hash": "17c740f9562cd8de",
+      "meaning": "8a7aaed70d95feac",
+      "terms": {
+        "folder": "مجلد"
+      },
+      "review": "ok",
+      "back": "The trash won't accept files from the folder it is in."
+    },
+    "library.trash.why.trash_off": {
+      "hash": "0398dd4ecec910b7",
+      "meaning": "667ed22f0ecd664b",
+      "terms": {
+        "drive": "محرك أقراص"
+      },
+      "review": "ok",
+      "back": "The trash is stopped on its drive."
+    },
+    "library.trash.why.too_large": {
+      "hash": "b4872e9b5b7246db",
+      "meaning": "f46a3d0092c7d809",
+      "terms": {
+        "drive": "محرك أقراص"
+      },
+      "review": "ok",
+      "back": "Its size exceeds what the drive's trash can hold."
+    },
+    "library.trash.why.long_path": {
+      "hash": "d5e1dcf28ee4c837",
+      "meaning": "67257f3779c2d5f8",
+      "review": "ok",
+      "back": "Its file path is longer than the trash accepts."
+    },
+    "library.trash.why.odd_name": {
+      "hash": "e7ec2436545749d9",
+      "meaning": "31e3cb9b82b6cb84",
+      "review": "ok",
+      "back": "A name in its file path ends with a dot or space, which the trash does not accept."
+    },
+    "library.toast.takenOut": {
+      "hash": "5f520f8b278d4b31",
+      "meaning": "61473fec021fed15",
+      "terms": {
+        "library": "المكتبة"
+      },
+      "review": "ok",
+      "back": "Zero or # items, the named item, or two items were excluded from the Library. The file or files remain."
+    },
+    "library.toast.getting": {
+      "hash": "8565688ff24d6abc",
+      "meaning": "7209257ed037ac1b",
+      "review": "ok",
+      "back": "Downloading the missing item, two missing items, or # missing items."
+    },
+    "library.viewAs.pictures": {
+      "hash": "4ff178154566da7b",
+      "meaning": "f38b4ebe7547ccaf",
+      "terms": {
+        "picture": "صورة"
+      },
+      "review": "ok",
+      "back": "Pictures."
+    },
+    "library.folders.open": {
+      "hash": "0462cd9c9064985f",
+      "meaning": "191bfcf82b479d78",
+      "terms": {
+        "folder": "مجلد"
+      },
+      "review": "ok",
+      "back": "Folders."
+    },
+    "library.folders.title": {
+      "hash": "531e48f26e24fb77",
+      "meaning": "1fb5a78ceb0ffadc",
+      "terms": {
+        "folder": "مجلد"
+      },
+      "review": "ok",
+      "back": "Folders."
+    },
+    "library.folders.promise": {
+      "hash": "ae9a8b5b7b02a06b",
+      "meaning": "a369f0a9402af445",
+      "review": "ok",
+      "back": "Arroxy never alters your files."
+    },
+    "library.folders.close": {
+      "hash": "07ca5c3436c38819",
+      "meaning": "1377b0b3e6749ded",
+      "terms": {
+        "folder": "مجلد"
+      },
+      "review": "ok",
+      "back": "Close the Folders panel."
+    },
+    "library.folders.downloads": {
+      "hash": "f7a1aeb2ffc2d66d",
+      "meaning": "84552ad1b91fda19",
+      "terms": {
+        "download": "تنزيل"
+      },
+      "review": "ok",
+      "back": "Downloads from Arroxy."
+    },
+    "library.folders.always": {
+      "hash": "2d9c732922f09c3e",
+      "meaning": "4205b5a59153eec7",
+      "review": "ok",
+      "back": "Always present here."
+    },
+    "library.folders.files": {
+      "hash": "a06770256de02b1c",
+      "meaning": "20c65743d6eb9ae1",
+      "review": "ok",
+      "back": "Zero, one, two or # files."
+    },
+    "library.folders.add": {
+      "hash": "727aa0839758f16d",
+      "meaning": "96709ef8b9f4cfda",
+      "terms": {
+        "folder": "مجلد"
+      },
+      "review": "ok",
+      "back": "Add a folder…"
+    },
+    "library.folders.pick": {
+      "hash": "5d5172b4923c158c",
+      "meaning": "5cd169f081fedd93",
+      "terms": {
+        "folder": "مجلد",
+        "library": "المكتبة"
+      },
+      "review": "ok",
+      "back": "Add a folder to the Library."
+    },
+    "library.folders.sync": {
+      "hash": "c0073e38989ec098",
+      "meaning": "51c49688f60e3adb",
+      "review": "ok",
+      "back": "Synchronization."
+    },
+    "library.folders.stop": {
+      "hash": "142e8be925233864",
+      "meaning": "2daa1a836bbe1f64",
+      "review": "ok",
+      "back": "Stop."
+    },
+    "library.folders.stopFor": {
+      "hash": "ebe4cf914ed63ae2",
+      "meaning": "594e9ba731122b92",
+      "review": "ok",
+      "back": "Stop reading {name}."
+    },
+    "library.folders.more": {
+      "hash": "17324e53b261df51",
+      "meaning": "2d62ec632b913d33",
+      "review": "ok",
+      "back": "More for {name}."
+    },
+    "library.folders.only": {
+      "hash": "72c96b279b4ddf43",
+      "meaning": "1853c37edf83bfa2",
+      "terms": {
+        "folder": "مجلد"
+      },
+      "review": "ok",
+      "back": "Display this folder only."
+    },
+    "library.folders.syncOne": {
+      "hash": "984939e9583d1e1b",
+      "meaning": "ae34cd804ffa6005",
+      "terms": {
+        "folder": "مجلد"
+      },
+      "review": "ok",
+      "back": "Synchronize this folder."
+    },
+    "library.folders.forget": {
+      "hash": "59ac552c39bb5f7d",
+      "meaning": "9c42c05802ae9e34",
+      "review": "ok",
+      "back": "Forget the missing file, two missing files or # missing files."
+    },
+    "library.folders.readAgain": {
+      "hash": "8fb0b69d8b32d6b1",
+      "meaning": "276f2193c8d02033",
+      "review": "ok",
+      "back": "Try reading zero, one, two or # files again."
+    },
+    "library.folders.takeOut": {
+      "hash": "aedb724da710bb11",
+      "meaning": "830790dbb2627ec9",
+      "terms": {
+        "library": "المكتبة"
+      },
+      "review": "ok",
+      "back": "Exclude from the Library…"
+    },
+    "library.folders.takeOutAsk": {
+      "hash": "902f042de89911e2",
+      "meaning": "e2d77768bb7152ef",
+      "terms": {
+        "library": "المكتبة"
+      },
+      "review": "ok",
+      "back": "Exclude “{name}” from the Library?"
+    },
+    "library.folders.takeOutSays": {
+      "hash": "51c39d67a6568c0c",
+      "meaning": "2f41c6ab922668df",
+      "review": "ok",
+      "back": "Your files stay in place with no changes."
+    },
+    "library.folders.takeOutYes": {
+      "hash": "896a96ad312ca744",
+      "meaning": "d1923788a8890cfb",
+      "review": "ok",
+      "back": "Exclude."
+    },
+    "library.folders.empty": {
+      "hash": "efc6fdcd5cebcbf0",
+      "meaning": "5b3a900ec10dd672",
+      "terms": {
+        "download": "تنزيل",
+        "video": "فيديو",
+        "folder": "مجلد"
+      },
+      "review": "ok",
+      "back": "When you choose a folder of videos or music you already have, its contents appear here next to your downloads."
+    },
+    "library.folders.in": {
+      "hash": "f0c915e51fc4aa1e",
+      "meaning": "41c58313429a1d66",
+      "terms": {
+        "folder": "مجلد"
+      },
+      "review": "ok",
+      "back": "In your folder."
+    },
+    "library.folders.yours": {
+      "hash": "568f3bdca8c60c4a",
+      "meaning": "82249b3076af7e87",
+      "terms": {
+        "folder": "مجلد"
+      },
+      "review": "ok",
+      "back": "Folders of yours."
+    },
+    "library.folders.file.not_found": {
+      "hash": "9103a46ae93c3322",
+      "meaning": "f82a6163bb532943",
+      "review": "ok",
+      "back": "File missing."
+    },
+    "library.folders.file.offline": {
+      "hash": "6e8fd8be70c65ca2",
+      "meaning": "02299326ec346643",
+      "terms": {
+        "drive": "محرك أقراص"
+      },
+      "review": "ok",
+      "back": "The disk drive is disconnected."
+    },
+    "library.folders.broken": {
+      "hash": "4216f3ddb183215d",
+      "meaning": "b6c0cd3375a386b9",
+      "review": "ok",
+      "back": "It could not be read."
+    },
+    "library.folders.dated": {
+      "hash": "a5dfaa4002e9f6a8",
+      "meaning": "ed78b80ebb19573d",
+      "review": "ok",
+      "back": "File date."
+    },
+    "transcripts.search": {
+      "hash": "293a2f21a8412c6c",
+      "meaning": "385a0530fb2207a4",
+      "terms": {
+        "video": "فيديو"
+      },
+      "review": "ok",
+      "back": "Search through what is said in your videos."
+    },
+    "transcripts.searchNarrow": {
+      "hash": "aa33c1dbe6db1aa1",
+      "meaning": "4f9dad285d64543f",
+      "terms": {
+        "transcript": "نص الفيديو"
+      },
+      "review": "ok",
+      "back": "Search the texts."
+    },
+    "transcripts.searching": {
+      "hash": "f286f27c260fe5de",
+      "meaning": "ae5d0bc7d7c7dae0",
+      "review": "ok",
+      "back": "A search is under way…"
+    },
+    "transcripts.found": {
+      "hash": "6b54c28d24e4736e",
+      "meaning": "5b8b0fdf39acf240",
+      "terms": {
+        "video": "فيديو"
+      },
+      "review": "ok",
+      "back": "The words were found in zero, one, two or # videos."
+    },
+    "transcripts.noMatch": {
+      "hash": "d42a9d31c8d22133",
+      "meaning": "de24277771380b0e",
+      "terms": {
+        "video": "فيديو"
+      },
+      "review": "ok",
+      "back": "“{words}” doesn't appear in any video."
+    },
+    "transcripts.unread": {
+      "hash": "7ab87a6529e09f8e",
+      "meaning": "c8e7cb98ce4c982f",
+      "review": "ok",
+      "back": "The search failed. Please try again."
+    },
+    "transcripts.show.with": {
+      "hash": "566e90d8a017f0d3",
+      "meaning": "76e243c259ca00ef",
+      "terms": {
+        "transcript": "نص الفيديو"
+      },
+      "review": "ok",
+      "back": "With video text."
+    },
+    "transcripts.show.without": {
+      "hash": "3311caff770dfd2f",
+      "meaning": "20ec3c4f88a2221c",
+      "review": "ok",
+      "back": "With no video text."
+    },
+    "transcripts.from": {
+      "hash": "e28b52ea97300d10",
+      "meaning": "9536c6f42d7cd1c8",
+      "terms": {
+        "download": "تنزيل",
+        "subtitles": "ترجمة",
+        "transcript": "نص الفيديو"
+      },
+      "review": "ok",
+      "back": "The video text comes with subtitles that get downloaded."
+    },
+    "transcripts.fromFolders": {
+      "hash": "9c79dad15099bd86",
+      "meaning": "19cf6cebaf5da648",
+      "terms": {
+        "download": "تنزيل",
+        "subtitles": "ترجمة",
+        "transcript": "نص الفيديو",
+        "folder": "مجلد"
+      },
+      "review": "ok",
+      "back": "The video text comes with downloaded subtitles and subtitles in your folders."
+    },
+    "transcripts.getAll": {
+      "hash": "94ba586fcbd54b9d",
+      "meaning": "5c47b62360e09c79",
+      "terms": {
+        "video": "فيديو",
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "Fetch subtitles for one video, both videos or all # videos…"
+    },
+    "transcripts.none": {
+      "hash": "dd3e418944b6297d",
+      "meaning": "1940c9eeca9cad00",
+      "terms": {
+        "transcript": "نص الفيديو"
+      },
+      "review": "ok",
+      "back": "There are no video transcripts so far."
+    },
+    "transcripts.allHave": {
+      "hash": "08106ecad3544c54",
+      "meaning": "5af2bd84baef6da0",
+      "terms": {
+        "video": "فيديو",
+        "transcript": "نص الفيديو"
+      },
+      "review": "ok",
+      "back": "Video text is available for every video."
+    },
+    "transcripts.places": {
+      "hash": "ddc3d66ed9b6b425",
+      "meaning": "e84312ff8f12dc44",
+      "review": "ok",
+      "back": "Where the words are in the video."
+    },
+    "transcripts.morePlaces": {
+      "hash": "30e28c8cd14b22be",
+      "meaning": "70909362e3fec63a",
+      "review": "ok",
+      "back": "Zero, one, two or # additional places."
+    },
+    "transcripts.description": {
+      "hash": "93256424edea99db",
+      "meaning": "4436952fbdcacdd3",
+      "terms": {
+        "description": "الوصف"
+      },
+      "review": "ok",
+      "back": "In the description."
+    },
+    "queue.gettingTextDone": {
+      "hash": "e9e36b4d56f9d96a",
+      "meaning": "22be05df0a7bae44",
+      "terms": {
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "Fetching subtitles: {done} of {total} complete."
+    },
+    "queue.gettingTextPaused": {
+      "hash": "98626113db596e39",
+      "meaning": "05bb7a2519ffda39",
+      "terms": {
+        "download": "تنزيل",
+        "paused": "متوقف مؤقتًا"
+      },
+      "review": "ok",
+      "back": "On pause along with your downloads."
+    },
+    "queue.anyFile.lead": {
+      "hash": "cc4bf064c6c22449",
+      "meaning": "d48e3000d478324a",
+      "terms": {
+        "video": "فيديو"
+      },
+      "review": "ok",
+      "back": "The link may lead to a video, a song or almost any other file:"
+    },
+    "queue.anyFile.press": {
+      "hash": "b227f52b9a9c0bf5",
+      "meaning": "e496cd7c8e502848",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "Click one of these types to learn how to copy its link."
+    },
+    "queue.anyFile.paste": {
+      "hash": "78ee9344df8e734a",
+      "meaning": "fec2418f69a6f688",
+      "review": "ok",
+      "back": "You can then paste it into the field above."
+    },
+    "queue.anyFile.more": {
+      "hash": "2deaba17d53af530",
+      "meaning": "bbea4c0e8cde117c",
+      "review": "ok",
+      "back": "What more can Arroxy do?"
+    },
+    "queue.anyFile.video.name": {
+      "hash": "8d04b13d12c892a0",
+      "meaning": "9e9eaf93f0aa113a",
+      "terms": {
+        "video": "فيديو"
+      },
+      "review": "ok",
+      "back": "Video."
+    },
+    "queue.anyFile.video.how": {
+      "hash": "1dc771e69c544fa9",
+      "meaning": "72cfc4e54ba6e0c9",
+      "terms": {
+        "video": "فيديو"
+      },
+      "review": "ok",
+      "back": "Open the video page and copy its address."
+    },
+    "queue.anyFile.music.name": {
+      "hash": "7ecfa1082977cd0a",
+      "meaning": "c211f4ddc4d120ab",
+      "review": "ok",
+      "back": "Music."
+    },
+    "queue.anyFile.music.how": {
+      "hash": "533f27844a636413",
+      "meaning": "e5a90004c7cd6af6",
+      "review": "ok",
+      "back": "Open the song page and copy its address."
+    },
+    "queue.anyFile.pictures.name": {
+      "hash": "9dca01905fcf6a6e",
+      "meaning": "f38b4ebe7547ccaf",
+      "terms": {
+        "picture": "صورة"
+      },
+      "review": "ok",
+      "back": "Pictures."
+    },
+    "queue.anyFile.pictures.how": {
+      "hash": "1b39759e186be346",
+      "meaning": "b6c54489389b95c7",
+      "terms": {
+        "picture": "صورة",
+        "post": "منشور"
+      },
+      "review": "ok",
+      "back": "Open the post that contains the pictures and copy its address."
+    },
+    "queue.anyFile.app.name": {
+      "hash": "2e94d40288c38308",
+      "meaning": "640c820d4280ad81",
+      "terms": {
+        "app": "تطبيق"
+      },
+      "review": "ok",
+      "back": "Application."
+    },
+    "queue.anyFile.app.how": {
+      "hash": "22e8ad2298fdb865",
+      "meaning": "b40722b3d8ecc823",
+      "terms": {
+        "download": "تنزيل",
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "On the application's web page, you can right-click the Download button and copy its link."
+    },
+    "queue.anyFile.archive.name": {
+      "hash": "a2dc12f6599f6297",
+      "meaning": "7e6b9c4fd9336eb6",
+      "review": "ok",
+      "back": "ZIP archive."
+    },
+    "queue.anyFile.archive.how": {
+      "hash": "9121e4345cf6de6c",
+      "meaning": "c47646666535b12f",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "On a web page, you can right-click the ZIP file link and copy it."
+    },
+    "queue.anyFile.disk.name": {
+      "hash": "b30ab499b6a4a966",
+      "meaning": "9849e1a6155884f3",
+      "terms": {
+        "image": "صورة"
+      },
+      "review": "ok",
+      "back": "Disk image."
+    },
+    "queue.anyFile.disk.how": {
+      "hash": "01ea42dcdcdb4dd8",
+      "meaning": "8d4393d7f6bae501",
+      "terms": {
+        "download": "تنزيل",
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "A file in ISO or DMG format. You can right-click its Download button and copy its link."
+    },
+    "queue.anyFile.document.name": {
+      "hash": "a013a3d1ba3a2203",
+      "meaning": "7c15a3f7dbc5a338",
+      "terms": {
+        "document": "مستند"
+      },
+      "review": "ok",
+      "back": "Document."
+    },
+    "queue.anyFile.document.how": {
+      "hash": "f73dc66a18a38239",
+      "meaning": "4639141868d8b8de",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "On a web page, you can right-click the PDF file link and copy it."
+    },
+    "table.length": {
+      "hash": "1c8930a92735c4f9",
+      "meaning": "9c7f813638561353",
+      "review": "ok",
+      "back": "Duration."
+    },
+    "table.by": {
+      "hash": "7f3b5a0945a2976a",
+      "meaning": "01a5620f4a61514d",
+      "review": "ok",
+      "back": "By."
+    },
+    "table.told.check_match": {
+      "hash": "d4637dd769ad1eda",
+      "meaning": "3d182ca4199f9ae6",
+      "review": "ok",
+      "back": "Please verify it."
+    },
+    "table.told.only_previews": {
+      "hash": "02fcf6317db93aa6",
+      "meaning": "3bd71f378613705f",
+      "review": "ok",
+      "back": "Previews alone."
+    },
+    "add.importSongs": {
+      "hash": "d1a693ca21b670ee",
+      "meaning": "d747c54e76395b2a",
+      "terms": {
+        "list": "قائمة"
+      },
+      "review": "ok",
+      "back": "Import a list of songs."
+    },
+    "add.bar.searchFor": {
+      "hash": "b1829e0c44f14bec",
+      "meaning": "a07a12d32a98e330",
+      "review": "ok",
+      "back": "Search for “{words},” on {search} if it is named."
+    },
+    "add.bar.searchHint": {
+      "hash": "d191d0f23bf3e278",
+      "meaning": "f14cf3442ee232e7",
+      "terms": {
+        "download": "تنزيل"
+      },
+      "review": "ok",
+      "back": "Shows what has been found for you to choose from. Nothing gets downloaded yet. Pressing Enter in the box does the same thing."
+    },
+    "add.does.topResult": {
+      "hash": "42d70eb9298c4d64",
+      "meaning": "0b1c15f5d27f3397",
+      "review": "ok",
+      "back": "The first result."
+    },
+    "pastePane.titleNames": {
+      "hash": "e66c4cb9a7a051ba",
+      "meaning": "f513a947ec0f47e7",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "Zero, one, two or # song or video names, plus one, two or # links if present."
+    },
+    "pastePane.editNames": {
+      "hash": "0a850ca30a82125b",
+      "meaning": "52b524880c0149ba",
+      "terms": {
+        "list": "قائمة"
+      },
+      "review": "ok",
+      "back": "Change the list."
+    },
+    "pastePane.check": {
+      "hash": "afdca66705c4061c",
+      "meaning": "a1bc379191e136ba",
+      "review": "ok",
+      "back": "Need checking: {count}."
+    },
+    "pastePane.tickedNames": {
+      "hash": "59d1f21ea30ce3ec",
+      "meaning": "7fabc6705614f2cc",
+      "review": "ok",
+      "back": "Selected {ticked} out of {count}."
+    },
+    "pastePane.tickAllNames": {
+      "hash": "94036356a4449996",
+      "meaning": "6853054366c857d6",
+      "review": "ok",
+      "back": "Select everything."
+    },
+    "pastePane.untickAllNames": {
+      "hash": "b71e2de74137a058",
+      "meaning": "b6b682737edde3b8",
+      "review": "ok",
+      "back": "Clear all selections."
+    },
+    "names.for": {
+      "hash": "8580c7df359fcdd7",
+      "meaning": "190358564360327f",
+      "review": "ok",
+      "back": "For “{name}”."
+    },
+    "names.nothing": {
+      "hash": "f48ce7245268b1a7",
+      "meaning": "a71f047a01cab0d6",
+      "review": "ok",
+      "back": "There are no results."
+    },
+    "names.next": {
+      "hash": "e45fb33bf298e406",
+      "meaning": "bb65b3f94135123f",
+      "review": "ok",
+      "back": "The following result."
+    },
+    "names.nextFor": {
+      "hash": "873f4cc705814e8e",
+      "meaning": "a9bc4d3a3bb0c22c",
+      "review": "ok",
+      "back": "The following result for “{name}”."
+    },
+    "names.allFor": {
+      "hash": "00afb42fca960b8e",
+      "meaning": "39575edcb7addf59",
+      "review": "ok",
+      "back": "Every result for “{name}”."
+    },
+    "names.reading": {
+      "hash": "3203bc260099e974",
+      "meaning": "e012ad89f67047d3",
+      "review": "ok",
+      "back": "Results are being read…"
+    },
+    "names.elsewhere": {
+      "hash": "cf28bdd6762e715c",
+      "meaning": "86e3fb7806598aac",
+      "review": "ok",
+      "back": "Look for it, for both or for them on another site."
+    },
+    "names.restElsewhere": {
+      "hash": "aacc69d0d5f36695",
+      "meaning": "259bd4aedeba25fc",
+      "terms": {
+        "download": "تنزيل"
+      },
+      "review": "ok",
+      "back": "Download what was found, and look up the remaining name, two remaining names or remaining names on another site."
+    },
+    "names.lookedUp": {
+      "hash": "a3cbbcbc7eac6c38",
+      "meaning": "6e1c852bda0afe5e",
+      "review": "ok",
+      "back": "Searched for {done} out of zero, one, two or # names."
+    },
+    "names.paced": {
+      "hash": "d1792545667b0ee4",
+      "meaning": "7a5edfb64923be79",
+      "review": "ok",
+      "back": "Searched for {done} out of zero, one, two or # names. The search for the rest resumes at {time} or later, so {site} does not refuse Arroxy's requests."
+    },
+    "names.turnedAway": {
+      "hash": "a0a20307edbfa951",
+      "meaning": "863555fd991aef9a",
+      "review": "ok",
+      "back": "{site} refused requests from Arroxy after zero, one, two or # names were searched. The remaining name, two names or # names were kept, and Arroxy will retry at {time} when a time is given."
+    },
+    "names.nothingFor": {
+      "hash": "e80524d07497f0bc",
+      "meaning": "7493562ade24d2f6",
+      "review": "ok",
+      "back": "No results for zero, one, two or # names."
+    },
+    "several.fileNames": {
+      "hash": "c9de9adcaace0079",
+      "meaning": "dc6ba967e8a9d876",
+      "review": "ok",
+      "back": "{name} · zero, one, two or # song or video names."
+    },
+    "several.fileColumns": {
+      "hash": "39f7e3d2235e84e1",
+      "meaning": "c2b06f15b20b70df",
+      "terms": {
+        "list": "قائمة",
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "{name} · no links or songs were found. A song list must have a column called Title or Song."
+    },
+    "several.filePacked": {
+      "hash": "42f85270dae751dd",
+      "meaning": "59d91b87808957c0",
+      "terms": {
+        "list": "قائمة"
+      },
+      "review": "ok",
+      "back": "{name} · no song list was found in this ZIP file. Decompress it, then open the files inside."
+    },
+    "several.fileSaving": {
+      "hash": "1491628b6c4ac42c",
+      "meaning": "69f95e6df8cce6f7",
+      "review": "ok",
+      "back": "{name} · Arroxy cannot read it in its current format. Please save it as CSV UTF-8 and open the new file."
+    },
+    "several.fromSpotify": {
+      "hash": "90fb0f17b9e45827",
+      "meaning": "443ace7c8f509777",
+      "terms": {
+        "playlist": "قائمة تشغيل"
+      },
+      "review": "ok",
+      "back": "Have a Spotify playlist? It can be saved as a file through {exportify}."
+    },
+    "several.dropNames": {
+      "hash": "30edd08ff3ea48bb",
+      "meaning": "698690dd41c1a459",
+      "review": "ok",
+      "back": "Ignore the song or video names from {name}."
+    },
+    "several.names": {
+      "hash": "3dd4ff60a9c38302",
+      "meaning": "3bc44da4afe9a158",
+      "review": "ok",
+      "back": "Zero, one, two or # song or video names."
+    },
+    "several.namesNote": {
+      "hash": "2df2a9bb0d0a175e",
+      "meaning": "38ae815b15e3eb62",
+      "review": "ok",
+      "back": "Each name is searched for, and the most closely matching result is selected for you."
+    },
+    "several.plainLines": {
+      "hash": "aeaf2153982718c2",
+      "meaning": "d75accf1a137627c",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "Zero, one, two or # lines without a link."
+    },
+    "several.plainNote": {
+      "hash": "113859182706c51e",
+      "meaning": "6c2e5097e06afd85",
+      "terms": {
+        "video": "فيديو"
+      },
+      "review": "ok",
+      "back": "To search for the songs or videos, the lines that contain their names can be ticked"
+    },
+    "several.tooLong": {
+      "hash": "39a130f017382a5c",
+      "meaning": "df2fd088713f5509",
+      "review": "ok",
+      "back": "Zero, one, two or # lines are too long to search for."
+    },
+    "several.namesRest": {
+      "hash": "118030182df1ed0b",
+      "meaning": "a259ca11b8df28eb",
+      "terms": {
+        "look up": "استعلام"
+      },
+      "review": "ok",
+      "back": "Up to {most} names each time: the other name, two other names or # other names stay here until Look up is pressed again."
+    },
+    "several.replacesNames": {
+      "hash": "4fb1b1147b995579",
+      "meaning": "aca6f17d26535276",
+      "terms": {
+        "download": "تنزيل",
+        "link": "رابط",
+        "look up": "استعلام"
+      },
+      "review": "ok",
+      "back": "Look up replaces the one pending name or the # pending names and links. Please download the ones you want first."
+    },
+    "several.lookUpNames": {
+      "hash": "5c54e13fadac16fa",
+      "meaning": "e03ee6787990f141",
+      "terms": {
+        "look up": "استعلام"
+      },
+      "review": "ok",
+      "back": "Look up zero, one, two or # names."
+    },
+    "several.lookUpAll": {
+      "hash": "e28f697b3d7c7ba9",
+      "meaning": "f602de69e65629ab",
+      "terms": {
+        "look up": "استعلام"
+      },
+      "review": "ok",
+      "back": "Look up ({count})."
+    },
+    "toast.gettingSubtitles": {
+      "hash": "234de6f0da54c403",
+      "meaning": "ef455128fff74eae",
+      "terms": {
+        "video": "فيديو",
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "Fetching subtitles for zero, one, two or # videos."
+    },
+    "choices.rowHint.filter.size": {
+      "hash": "ee79b45564ba8af1",
+      "meaning": "ab3cd0e7a969dd8d",
+      "terms": {
+        "entry": "عنصر"
+      },
+      "review": "ok",
+      "back": "If the site does not make this known, the item is not excluded."
+    },
+    "details.transcript.source.file": {
+      "hash": "1f15f8986e2754ca",
+      "meaning": "22ac3148a7a94ac0",
+      "terms": {
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "From your file's own subtitles"
+    },
+    "details.transcript.why.no_language": {
+      "hash": "5f778032c8dd33ca",
+      "meaning": "af3a9a1ccb7828d5",
+      "terms": {
+        "subtitles": "ترجمة",
+        "language": "اللغة"
+      },
+      "review": "ok",
+      "back": "The site offers no subtitles in any of the languages you requested."
+    },
+    "settings.tips": {
+      "hash": "3b2ad0bc68fd1896",
+      "meaning": "b3ec2d8be01771f9",
+      "review": "ok",
+      "back": "Tips."
+    },
+    "settings.canDoHint": {
+      "hash": "de916b8936c5b4ca",
+      "meaning": "20f99c769a339f85",
+      "review": "ok",
+      "back": "Features you may not know yet, each with a short animation."
+    },
+    "settings.canDoOpen": {
+      "hash": "55cda54707a0e5e1",
+      "meaning": "ead18c4f98444dc6",
+      "review": "ok",
+      "back": "Open."
+    },
+    "chooser.unsaid": {
+      "hash": "86670f6ea7c02188",
+      "meaning": "fcece7c9f95bedfb",
+      "review": "ok",
+      "back": "{filters}: the site does not make that clear."
+    },
+    "canDo.file.name": {
+      "hash": "d6dabd4a8d98e778",
+      "meaning": "ecc921133829dc15",
+      "review": "ok",
+      "back": "Almost any file."
+    },
+    "canDo.file.what": {
+      "hash": "f15733b2dda9e440",
+      "meaning": "f9300785a17611a3",
+      "terms": {
+        "download": "تنزيل",
+        "link": "رابط",
+        "app": "تطبيق",
+        "document": "مستند",
+        "image": "صورة"
+      },
+      "review": "ok",
+      "back": "Apps, ZIP archives, disk images and documents: if the link leads to a file, Arroxy can usually download it. If the internet connection drops, the download resumes automatically."
+    },
+    "canDo.playlist.name": {
+      "hash": "f46e25be6342da66",
+      "meaning": "4b7b10d4d3c93060",
+      "terms": {
+        "playlist": "قائمة تشغيل",
+        "channel": "قناة"
+      },
+      "review": "ok",
+      "back": "An entire playlist or channel."
+    },
+    "canDo.playlist.what": {
+      "hash": "2bf85464629e84b9",
+      "meaning": "8c3115bf12aa882a",
+      "terms": {
+        "playlist": "قائمة تشغيل",
+        "channel": "قناة",
+        "video": "فيديو",
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "Just paste the playlist or channel link, then download all of it or choose the videos you want from it."
+    },
+    "canDo.several_links.name": {
+      "hash": "92cd412f75748169",
+      "meaning": "607e70dd7bbda451",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "Lots of links in one go."
+    },
+    "canDo.several_links.what": {
+      "hash": "054618242fbd264e",
+      "meaning": "56fa8282d4a274ab",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "After clicking Several links, you can paste all the links or drop a text file containing them."
+    },
+    "canDo.explore.name": {
+      "hash": "99faa37697f7ff10",
+      "meaning": "0f4a254eacc7e817",
+      "review": "ok",
+      "back": "Browsing within Arroxy."
+    },
+    "canDo.explore.what": {
+      "hash": "e519fab8a5d4d15d",
+      "meaning": "6165cd058437071c",
+      "terms": {
+        "download": "تنزيل",
+        "video": "فيديو",
+        "link": "رابط",
+        "browser": "متصفح",
+        "Explore": "استكشاف"
+      },
+      "review": "ok",
+      "back": "Explore is a browser within Arroxy. You can right-click a video link there to download it without opening it."
+    },
+    "canDo.shortcut.name": {
+      "hash": "7832231dea32270a",
+      "meaning": "376bad833249bcbb",
+      "terms": {
+        "app": "تطبيق"
+      },
+      "review": "ok",
+      "back": "From any app, using the keyboard."
+    },
+    "canDo.shortcut.what": {
+      "hash": "d718f5c51a37559f",
+      "meaning": "4aca08041c1463bf",
+      "terms": {
+        "download": "تنزيل",
+        "link": "رابط",
+        "shortcut": "اختصار"
+      },
+      "review": "ok",
+      "back": "Just copy a link anywhere and press the shortcut to start downloading without leaving your current app."
+    },
+    "canDo.agent.name": {
+      "hash": "36c58075e1699f48",
+      "meaning": "3eb7dbd17e604739",
+      "review": "ok",
+      "back": "Making a request to an AI agent."
+    },
+    "canDo.agent.what": {
+      "hash": "80328a814682029b",
+      "meaning": "db237751000fbd13",
+      "terms": {
+        "download": "تنزيل"
+      },
+      "review": "ok",
+      "back": "After connecting Claude, Codex or another agent, ask for what you want in your own words and it will handle the download using Arroxy."
+    },
+    "canDo.sound.name": {
+      "hash": "a7139b431e11aee3",
+      "meaning": "4167e596f6651a29",
+      "terms": {
+        "sound": "صوت"
+      },
+      "review": "ok",
+      "back": "The sound on its own."
+    },
+    "canDo.sound.what": {
+      "hash": "4f45e2d31ffbf6b7",
+      "meaning": "008bd29ed8e0be0a",
+      "terms": {
+        "profile": "ملف التعريف",
+        "video": "فيديو",
+        "sound": "صوت",
+        "audio": "صوت"
+      },
+      "review": "ok",
+      "back": "When Audio only is chosen as the profile, the video is saved as a sound file."
+    },
+    "canDo.part.name": {
+      "hash": "1c535642fec000b5",
+      "meaning": "59e408cb4835d65a",
+      "terms": {
+        "video": "فيديو",
+        "part": "جزء"
+      },
+      "review": "ok",
+      "back": "Just part of the video."
+    },
+    "canDo.part.what": {
+      "hash": "2f1c54f45a2adaf5",
+      "meaning": "75609e7f8a8bdf9f",
+      "terms": {
+        "chapter": "فصل",
+        "part": "جزء"
+      },
+      "review": "ok",
+      "back": "After clicking Choose first, you can set the start and end of the segment or choose chapters."
+    },
+    "canDo.start_time.name": {
+      "hash": "661c020a21c0df78",
+      "meaning": "ba6d608bb3ad2ae3",
+      "review": "ok",
+      "back": "Starting at night."
+    },
+    "canDo.start_time.what": {
+      "hash": "0cbc6d74cc6ef52d",
+      "meaning": "45bf26c598a11978",
+      "terms": {
+        "download": "تنزيل"
+      },
+      "review": "ok",
+      "back": "You can click the arrow next to Download and set a time. Arroxy waits, then starts automatically."
+    },
+    "canDo.sleep.name": {
+      "hash": "8e6d4eca132f7f4c",
+      "meaning": "7ec9ba6782791ad6",
+      "review": "ok",
+      "back": "Go to sleep upon completion."
+    },
+    "canDo.sleep.what": {
+      "hash": "72123a6ba7140498",
+      "meaning": "3034ee5cc6701093",
+      "terms": {
+        "download": "تنزيل",
+        "computer": "الكمبيوتر"
+      },
+      "review": "ok",
+      "back": "In Downloads you can open More and turn on Sleep when done. After the last download, the computer goes into sleep mode."
+    },
+    "canDo.transcript.name": {
+      "hash": "7241fff2b64c9acf",
+      "meaning": "0c90ebc5a2d799fa",
+      "terms": {
+        "video": "فيديو"
+      },
+      "review": "ok",
+      "back": "Read what is said in the video."
+    },
+    "canDo.transcript.what": {
+      "hash": "319045d9d017bb7a",
+      "meaning": "70aa454d06b207a7",
+      "terms": {
+        "download": "تنزيل",
+        "transcript": "نص الفيديو",
+        "tab": "علامة تبويب"
+      },
+      "review": "ok",
+      "back": "You can open a finished download and then the Transcript tab to read, search or copy the text."
+    },
+    "canDo.change.name": {
+      "hash": "2bc0c2c41dfc6a81",
+      "meaning": "9c0fc38f515cdfe5",
+      "terms": {
+        "convert": "تحويل"
+      },
+      "review": "ok",
+      "back": "Trim or convert a file."
+    },
+    "canDo.change.what": {
+      "hash": "f1b771f12eff5be0",
+      "meaning": "03b81a76db293ac3",
+      "terms": {
+        "video": "فيديو",
+        "audio": "صوت",
+        "convert": "تحويل"
+      },
+      "review": "ok",
+      "back": "The ⋯ menu of any finished video offers Trim, Extract audio and Convert. You get a fresh copy and the video stays as it is."
+    },
+    "canDo.group.ways": {
+      "hash": "1931c917654e9637",
+      "meaning": "c6052cfaf53411a5",
+      "terms": {
+        "download": "تنزيل"
+      },
+      "review": "ok",
+      "back": "Download methods."
+    },
+    "canDo.group.just": {
+      "hash": "6805aa75503b44d8",
+      "meaning": "8fc7e549ac387c65",
+      "review": "ok",
+      "back": "Download just what is wanted."
+    },
+    "canDo.group.meanwhile": {
+      "hash": "938e836f9dc3ca02",
+      "meaning": "06f28188ea56c244",
+      "review": "ok",
+      "back": "While you are occupied with something else."
+    },
+    "canDo.group.after": {
+      "hash": "d11ad5383cf72d6f",
+      "meaning": "2f9534344c8a52f0",
+      "terms": {
+        "download": "تنزيل"
+      },
+      "review": "ok",
+      "back": "Once downloaded."
+    },
+    "canDo.more": {
+      "hash": "ced53d14c528d6b2",
+      "meaning": "db9da5f17950788d",
+      "review": "ok",
+      "back": "And more."
+    },
+    "canDo.go.paste": {
+      "hash": "08139459a8be19f7",
+      "meaning": "61010f21a19ef994",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "Paste a link."
+    },
+    "canDo.go.several": {
+      "hash": "e6964d7771ab8f9a",
+      "meaning": "7490e79acd41fb2a",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "Open Several links."
+    },
+    "canDo.go.explore": {
+      "hash": "4b42671c4d91b36e",
+      "meaning": "a7a2c6594f8617e2",
+      "terms": {
+        "Explore": "استكشاف"
+      },
+      "review": "ok",
+      "back": "Open Explore."
+    },
+    "canDo.go.shortcut": {
+      "hash": "6f108c60a4553ed3",
+      "meaning": "e096bfe7bbad5ccd",
+      "terms": {
+        "shortcut": "اختصار"
+      },
+      "review": "ok",
+      "back": "Set the shortcut."
+    },
+    "canDo.go.agents": {
+      "hash": "a4edf1ab26e4b477",
+      "meaning": "acce6c7211b7a94f",
+      "review": "ok",
+      "back": "Open Agents."
+    },
+    "canDo.go.profile": {
+      "hash": "d88563fb2cd675c5",
+      "meaning": "3b24494afa4e45c3",
+      "terms": {
+        "audio": "صوت"
+      },
+      "review": "ok",
+      "back": "Show Audio only."
+    },
+    "canDo.go.more": {
+      "hash": "0ce9f7e2e967c130",
+      "meaning": "38cd0172af057852",
+      "terms": {
+        "download": "تنزيل",
+        "Downloads": "التنزيلات"
+      },
+      "review": "ok",
+      "back": "Show in Downloads."
+    },
+    "canDo.go.lastVideo": {
+      "hash": "953cb67a82b47ded",
+      "meaning": "8f62c76748f6c49a",
+      "terms": {
+        "video": "فيديو"
+      },
+      "review": "ok",
+      "back": "Open the last video."
+    },
+    "canDo.go.inApp": {
+      "hash": "a3f353e161d118ea",
+      "meaning": "a093a01c9ae39816",
+      "terms": {
+        "app": "تطبيق",
+        "computer": "الكمبيوتر"
+      },
+      "review": "ok",
+      "back": "This feature is available in the Arroxy app on your computer."
+    },
+    "canDo.smaller.quality": {
+      "hash": "e2c24742b00b9bca",
+      "meaning": "3a87c91eaaee9b05",
+      "terms": {
+        "quality": "الجودة"
+      },
+      "review": "ok",
+      "back": "Quality as high as 8K."
+    },
+    "canDo.smaller.subtitles": {
+      "hash": "8b0d5727e03d6a26",
+      "meaning": "5a31f7e55c54fec8",
+      "terms": {
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "Subtitles."
+    },
+    "canDo.smaller.sponsors": {
+      "hash": "577c2cdf72adf7e7",
+      "meaning": "439f68234737b88e",
+      "review": "ok",
+      "back": "Skip sponsored segments."
+    },
+    "canDo.smaller.signIn": {
+      "hash": "50ab214eaa17d71d",
+      "meaning": "41c91a7aab4e09b2",
+      "review": "ok",
+      "back": "Sign in to sites."
+    },
+    "canDo.smaller.speed": {
+      "hash": "7d1b2167912bf53b",
+      "meaning": "963dd13edff83945",
+      "terms": {
+        "limit": "حد"
+      },
+      "review": "ok",
+      "back": "Limit on speed."
+    },
+    "canDo.smaller.media": {
+      "hash": "4ef008c891fbc063",
+      "meaning": "c9d5f0ef024a8545",
+      "terms": {
+        "folder": "مجلد"
+      },
+      "review": "ok",
+      "back": "Folders for a media server."
+    },
+    "canDo.smaller.themes": {
+      "hash": "993f6604da4ae728",
+      "meaning": "5f36a60a5277d2f8",
+      "review": "ok",
+      "back": "Eight themes."
+    },
+    "canDo.smaller.command": {
+      "hash": "9d85055ba0d02d35",
+      "meaning": "d684cfcf7f6efb2f",
+      "terms": {
+        "command line": "سطر الأوامر"
+      },
+      "review": "ok",
+      "back": "The command line."
+    },
+    "canDo.play.kite": {
+      "hash": "e8e910ca9daa847d",
+      "meaning": "2c05dc4d7eef35d4",
+      "review": "ok",
+      "back": "How to make a paper kite."
+    },
+    "canDo.play.kiteBy": {
+      "hash": "1bacc8b90d1cdc9e",
+      "meaning": "bd920f503c3ff26f",
+      "review": "ok",
+      "back": "Hill of the Winds."
+    },
+    "canDo.play.bread": {
+      "hash": "fc8048a5303e7246",
+      "meaning": "3e7d0baa599fed00",
+      "review": "ok",
+      "back": "Preparing bread at home."
+    },
+    "canDo.play.breadBy": {
+      "hash": "33b19822be1b211c",
+      "meaning": "16b3862e12bc0773",
+      "review": "ok",
+      "back": "A Kitchen in No Hurry."
+    },
+    "canDo.play.harbour": {
+      "hash": "d2267cc8c45fba03",
+      "meaning": "dac7f54b59d5b0a4",
+      "review": "ok",
+      "back": "The harbor at sunrise."
+    },
+    "canDo.play.harbourBy": {
+      "hash": "13c10263aa521afe",
+      "meaning": "86a806a9111d82c2",
+      "review": "ok",
+      "back": "Quiet Sky Films."
+    },
+    "canDo.play.train": {
+      "hash": "48b46ed7ce9b1d0b",
+      "meaning": "91368b4a445c360e",
+      "review": "ok",
+      "back": "The night train."
+    },
+    "canDo.play.playlist": {
+      "hash": "cbcfdc90f0f0a7e5",
+      "meaning": "3c0832ee61f340c4",
+      "review": "ok",
+      "back": "Peaceful evenings."
+    },
+    "canDo.play.openLink": {
+      "hash": "8a9e94c7b5726c99",
+      "meaning": "e014dbd5f822362c",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "Open the link."
+    },
+    "canDo.play.chat": {
+      "hash": "e055d1fb521ca5a0",
+      "meaning": "4f4f71a6246d98c6",
+      "review": "ok",
+      "back": "Watch this video!"
+    },
+    "canDo.play.agent": {
+      "hash": "ccee9e92404cb90e",
+      "meaning": "d10e7d66716bf80e",
+      "review": "ok",
+      "back": "AI agent."
+    },
+    "canDo.play.ask": {
+      "hash": "582148021d15ec7f",
+      "meaning": "ecca911225617eb8",
+      "terms": {
+        "download": "تنزيل",
+        "video": "فيديو"
+      },
+      "review": "ok",
+      "back": "Download the latest three videos from the Quiet Sky Films channel."
+    },
+    "canDo.play.answer": {
+      "hash": "738aeb16c68f46a1",
+      "meaning": "d35122582477ca7d",
+      "review": "ok",
+      "back": "Downloading them using Arroxy…"
+    },
+    "canDo.play.answered": {
+      "hash": "9f6d8e11aeffd178",
+      "meaning": "78d8456bde38bb74",
+      "review": "ok",
+      "back": "Done. The three videos have finished downloading."
+    },
+    "canDo.play.word": {
+      "hash": "cd2a2e9a76cd1f25",
+      "meaning": "b5dcc5325ccd99e8",
+      "review": "ok",
+      "back": "Flour."
+    },
+    "canDo.play.line1": {
+      "hash": "705484f147c57fd6",
+      "meaning": "e93527b7e1c94588",
+      "review": "ok",
+      "back": "Today we're making bread with four ingredients."
+    },
+    "canDo.play.line2": {
+      "hash": "443e0d78935663e8",
+      "meaning": "e652f97811a09ae0",
+      "review": "ok",
+      "back": "We need 500 grams of flour and a little salt."
+    },
+    "canDo.play.line3": {
+      "hash": "9bb79756175269f4",
+      "meaning": "8d1d7ad05e9687e6",
+      "review": "ok",
+      "back": "And now the water, which should not be too cold."
+    },
+    "canDo.play.line4": {
+      "hash": "28a99078b53ade77",
+      "meaning": "2d8a0d597738bf27",
+      "review": "ok",
+      "back": "We sprinkle flour onto the table so the dough doesn't stick."
+    },
+    "canDo.play.line5": {
+      "hash": "eb8b9359829edb3a",
+      "meaning": "462b2d1c41ba8ae6",
+      "review": "ok",
+      "back": "We let it rest for a single hour."
+    },
+    "canDo.used": {
+      "hash": "3ad8fc5dbd253dbe",
+      "meaning": "1b5e6f14bed1ede2",
+      "review": "ok",
+      "back": "You have used it before."
+    },
+    "tip.label": {
+      "hash": "a5ec7e4cdee32b5c",
+      "meaning": "19e651707892ac93",
+      "review": "ok",
+      "back": "Tip."
+    },
+    "tip.new": {
+      "hash": "ca727ba8f27910d7",
+      "meaning": "6a784056227bb0fe",
+      "review": "ok",
+      "back": "New."
+    },
+    "tip.file.lead": {
+      "hash": "a1d242d760d83296",
+      "meaning": "eb3dde5c6359b090",
+      "terms": {
+        "video": "فيديو"
+      },
+      "review": "ok",
+      "back": "Arroxy does more than just videos."
+    },
+    "tip.file.text": {
+      "hash": "88c133d5dcfdd624",
+      "meaning": "664f76e74d9383ca",
+      "terms": {
+        "download": "تنزيل",
+        "app": "تطبيق"
+      },
+      "review": "ok",
+      "back": "It also downloads apps, ZIP archives, PDF files and almost any other file."
+    },
+    "tip.shortcut.lead": {
+      "hash": "671d95e4e1b310fc",
+      "meaning": "afed25cde3522fa1",
+      "review": "ok",
+      "back": "There is no need to paste."
+    },
+    "tip.shortcut.text": {
+      "hash": "b052982e47dd590e",
+      "meaning": "06506f4a61617471",
+      "terms": {
+        "download": "تنزيل",
+        "link": "رابط",
+        "app": "تطبيق"
+      },
+      "review": "ok",
+      "back": "Simply copy a link in any app and press {keys} to start the download."
+    },
+    "tip.shortcut.off": {
+      "hash": "d6f9e7b080a292d1",
+      "meaning": "0fb0daa8a846edea",
+      "terms": {
+        "download": "تنزيل",
+        "link": "رابط",
+        "shortcut": "اختصار",
+        "app": "تطبيق"
+      },
+      "review": "ok",
+      "back": "You can set a shortcut for Arroxy. After copying a link in any app, press the shortcut to start downloading."
+    },
+    "tip.part.lead": {
+      "hash": "b9779e8381eefd4d",
+      "meaning": "407d12d0edd4633f",
+      "terms": {
+        "video": "فيديو",
+        "part": "جزء"
+      },
+      "review": "ok",
+      "back": "Do you need just part of the video?"
+    },
+    "tip.part.text": {
+      "hash": "26b179dea8133742",
+      "meaning": "375418fc26f412fa",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "You can paste its link, click Choose first and then set the start and end of the segment."
+    },
+    "tip.explore.lead": {
+      "hash": "ca7045d6a5de1cc6",
+      "meaning": "2f5a7cab7f4095bd",
+      "terms": {
+        "video": "فيديو"
+      },
+      "review": "ok",
+      "back": "You don't need to open the video."
+    },
+    "tip.explore.text": {
+      "hash": "c4ac6c196c501a75",
+      "meaning": "a935dac5262b57ac",
+      "terms": {
+        "download": "تنزيل",
+        "link": "رابط",
+        "Explore": "استكشاف"
+      },
+      "review": "ok",
+      "back": "In Explore, you can right-click its link and select Download."
+    },
+    "tip.transcript.lead": {
+      "hash": "7211294d933007c7",
+      "meaning": "3c4fb7e498d13288",
+      "terms": {
+        "video": "فيديو"
+      },
+      "review": "ok",
+      "back": "You can read what is said in the video."
+    },
+    "tip.transcript.text": {
+      "hash": "621a8c9b396b11a9",
+      "meaning": "af94975f775ed5ea",
+      "terms": {
+        "download": "تنزيل",
+        "transcript": "نص الفيديو",
+        "tab": "علامة تبويب"
+      },
+      "review": "ok",
+      "back": "Just open a finished download and then the Transcript tab."
+    },
+    "tip.sound.lead": {
+      "hash": "b561393b9e98a8d4",
+      "meaning": "7f522b07066c2c40",
+      "terms": {
+        "sound": "صوت"
+      },
+      "review": "ok",
+      "back": "Do you want the sound alone?"
+    },
+    "tip.sound.text": {
+      "hash": "fd638230891ebb57",
+      "meaning": "c156451cc2b7896e",
+      "terms": {
+        "profile": "ملف التعريف",
+        "sound": "صوت",
+        "audio": "صوت"
+      },
+      "review": "ok",
+      "back": "Choose the Audio only profile and you'll get an audio file."
+    },
+    "tip.several_links.lead": {
+      "hash": "763f7ef02a6907ea",
+      "meaning": "36b9d2e225fb58c1",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "Have a lot of links?"
+    },
+    "tip.several_links.text": {
+      "hash": "68a64f37c8991e6d",
+      "meaning": "d9db61d6db0f1a97",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "Click Several links and you can paste all of them in one go."
+    },
+    "tip.start_time.lead": {
+      "hash": "5396bb7e5d55b32f",
+      "meaning": "608c72422d3a9b5c",
+      "terms": {
+        "download": "تنزيل"
+      },
+      "review": "ok",
+      "back": "A large download? It can start at night."
+    },
+    "tip.start_time.text": {
+      "hash": "dfbb4e82876e8032",
+      "meaning": "118127e63c84011a",
+      "terms": {
+        "download": "تنزيل",
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "After pasting its link, you can press the arrow next to Download and set Start at."
+    },
+    "tip.agent.lead": {
+      "hash": "ac97ddae6eb6b87d",
+      "meaning": "c59635cd081fe705",
+      "review": "ok",
+      "back": "Do you use an AI agent?"
+    },
+    "tip.agent.text": {
+      "hash": "b39c6425658c1c42",
+      "meaning": "1b5ce1fb8bc05d55",
+      "terms": {
+        "download": "تنزيل"
+      },
+      "review": "ok",
+      "back": "You can connect Claude or Codex in Agents, then ask it to do the download for you."
+    },
+    "tip.change.lead": {
+      "hash": "b06761e44b008533",
+      "meaning": "ae2571fa22cdcebd",
+      "terms": {
+        "video": "فيديو",
+        "convert": "تحويل"
+      },
+      "review": "ok",
+      "back": "You can trim or convert a completed video."
+    },
+    "tip.change.text": {
+      "hash": "6419696bb18edb6b",
+      "meaning": "bc1292e6065ab18a",
+      "terms": {
+        "audio": "صوت",
+        "convert": "تحويل"
+      },
+      "review": "ok",
+      "back": "The options in its ⋯ menu are Trim, Extract audio and Convert."
+    },
+    "tip.sleep.lead": {
+      "hash": "c41489e83b8deb6c",
+      "meaning": "a086d4111934fc89",
+      "review": "ok",
+      "back": "Is it bedtime?"
+    },
+    "tip.sleep.text": {
+      "hash": "394b3fcf80a57d96",
+      "meaning": "59c744c1b1aa9551",
+      "terms": {
+        "download": "تنزيل",
+        "computer": "الكمبيوتر"
+      },
+      "review": "ok",
+      "back": "You can open More and enable Sleep when done. The computer goes to sleep after the last download."
+    },
+    "tip.playlist.lead": {
+      "hash": "02464926a2071718",
+      "meaning": "7f72ae7a38d89e6e",
+      "terms": {
+        "playlist": "قائمة تشغيل",
+        "channel": "قناة"
+      },
+      "review": "ok",
+      "back": "You can also download a playlist or channel."
+    },
+    "tip.playlist.text": {
+      "hash": "e32e126492c59c1f",
+      "meaning": "78c9341b8913518a",
+      "terms": {
+        "video": "فيديو",
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "Just paste its link, then download it all or select only the videos you want."
+    },
+    "tip.table.lead": {
+      "hash": "b6bdf018ab5f5125",
+      "meaning": "1b41ecfa4051852c",
+      "review": "ok",
+      "back": "The window is large enough to display the table."
+    },
+    "tip.table.text": {
+      "hash": "ed15ace1218198ae",
+      "meaning": "fb18a95f2b66e253",
+      "terms": {
+        "download": "تنزيل",
+        "folder": "مجلد"
+      },
+      "review": "ok",
+      "back": "The table displays more downloads simultaneously, with size, speed and folder information."
+    },
+    "tip.table.try": {
+      "hash": "e3ce3c91777e06da",
+      "meaning": "688db82df94657f5",
+      "review": "ok",
+      "back": "Try out the table."
+    },
+    "getSubtitles.reach": {
+      "hash": "366f0d582faa40d2",
+      "meaning": "dfe6fc854f4da2cc",
+      "terms": {
+        "video": "فيديو"
+      },
+      "review": "ok",
+      "back": "No videos, one video, two videos or # videos."
+    },
+    "getSubtitles.noteSeveral": {
+      "hash": "ad23684831c03cc7",
+      "meaning": "6b7cad6549884f4d",
+      "terms": {
+        "video": "فيديو",
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "Only the subtitles are downloaded and the videos are not downloaded again."
+    },
+    "getSubtitles.noteSeveralInside": {
+      "hash": "4f555db7cc2041e1",
+      "meaning": "1cd30b269e11db93",
+      "terms": {
+        "video": "فيديو",
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "Only the subtitles are downloaded; the videos are not downloaded again. Each video file is replaced with a new one containing subtitles, and the old files go to the trash."
+    },
+    "getSubtitles.note": {
+      "hash": "55b91c10de05c675",
+      "meaning": "7e27e6f3a62d8f48",
+      "terms": {
+        "video": "فيديو",
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "Only the subtitles are downloaded, and the video isn't downloaded a second time."
+    },
+    "getSubtitles.noteInside": {
+      "hash": "768e0aa7ccfaf441",
+      "meaning": "3d70e2a1c878dcd5",
+      "terms": {
+        "video": "فيديو",
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "Only the subtitles are downloaded; the video is not downloaded again. A new video file containing subtitles replaces the original and the old file is moved to the trash."
+    },
+    "getSubtitles.getting": {
+      "hash": "73b6ac8620d9d4db",
+      "meaning": "541ff2e8d76e85b7",
+      "terms": {
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "Fetching subtitles."
+    },
+    "getSubtitles.saved": {
+      "hash": "c1ea10515c8c24fb",
+      "meaning": "9af598715f67ce90",
+      "review": "ok",
+      "back": "{name} was saved."
+    },
+    "getSubtitles.inside": {
+      "hash": "9df3afa77cdafac6",
+      "meaning": "c48f884935b7ce70",
+      "terms": {
+        "video": "فيديو"
+      },
+      "review": "ok",
+      "back": "The subtitles are inside the video now: {languages}"
+    },
+    "getSubtitles.kept": {
+      "hash": "c75a7a2519e1c4c7",
+      "meaning": "9435a8a50ac6f579",
+      "terms": {
+        "download": "تنزيل"
+      },
+      "review": "ok",
+      "back": "The subtitle text was kept with this download."
+    },
+    "getSubtitles.notSent": {
+      "hash": "aa7f936d8c95559e",
+      "meaning": "71f6de2f64f62177",
+      "terms": {
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "Could not fetch subtitles in {languages}."
+    },
+    "getSubtitles.noLanguage": {
+      "hash": "bcb00dca9b3a4938",
+      "meaning": "4d7af6ce3d722230",
+      "terms": {
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "The site does not provide subtitles in {languages}."
+    },
+    "getSubtitles.failed": {
+      "hash": "dbd029d122e45e75",
+      "meaning": "85384cd0c01fd37b",
+      "terms": {
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "Subtitles could not be fetched."
+    },
+    "getSubtitles.notInside": {
+      "hash": "97a9ecfa84447900",
+      "meaning": "2ada5292be5b5727",
+      "terms": {
+        "video": "فيديو",
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "The subtitles couldn't be embedded in the video."
+    },
+    "getSubtitles.nothing": {
+      "hash": "429da148eae4c6f3",
+      "meaning": "4dbdb06933cfe971",
+      "terms": {
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "You already have these subtitles."
     }
   },
   "core": {
@@ -32371,6 +35981,24 @@
       },
       "review": "ok",
       "back": "YouTube Music albums that do not work in your country except with an account are now downloaded in full when you allow Arroxy to sign in to get better files. Previously, most of their tracks appeared as deleted."
+    },
+    "openWith.title": {
+      "hash": "eba77e76a9d6476a",
+      "meaning": "612f1466296ef6b8",
+      "review": "ok",
+      "back": "Open “{name}” using."
+    },
+    "openWith.open": {
+      "hash": "b61d35a0302f0868",
+      "meaning": "ead18c4f98444dc6",
+      "review": "ok",
+      "back": "Open."
+    },
+    "openWith.cancel": {
+      "hash": "3835269d542bf632",
+      "meaning": "ee3eb6e02cd8772b",
+      "review": "ok",
+      "back": "Cancel."
     }
   },
   "glossary": {

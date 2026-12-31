@@ -1,4 +1,9 @@
 {
+  "openWith": {
+    "title": "Otwórz „{name}” za pomocą",
+    "open": "Otwórz",
+    "cancel": "Anuluj"
+  },
   "notes": {
     "v1_2_0": {
       "any-file_lead": "Zapisz dowolny plik.",

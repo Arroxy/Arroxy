@@ -1,4 +1,9 @@
 {
+  "openWith": {
+    "title": "「{name}」を開くアプリ",
+    "open": "開く",
+    "cancel": "キャンセル"
+  },
   "notes": {
     "v1_2_0": {
       "any-file_lead": "どんなファイルも保存。",

@@ -6,6 +6,7 @@
     "queue": "İndirmeler",
     "needYou": "{count, plural, one {# indirme sizi bekliyor} other {# indirme sizi bekliyor}}",
     "counted": "{screen}, {count}",
+    "library": "Kitaplık",
     "profiles": "Profiller",
     "signIns": "Siteler",
     "explore": "Keşfet",
@@ -21,7 +22,202 @@
     "coming": "Yaklaşanlar",
     "figureDownloading": "İndiriliyor · {figure}",
     "figureFinishing": "Tamamlanıyor · {size}",
-    "figurePaused": "Duraklatıldı · {figure}"
+    "figurePaused": "Duraklatıldı · {figure}",
+    "canDo": "Arroxy neler yapabilir"
+  },
+  "library": {
+    "search": "Başlık, sanatçı veya dosya",
+    "searchLabel": "Kitaplıkta ara",
+    "searchThese": "Bu {word, select, lessons {derslerde} tracks {şarkılarda} episodes {bölümlerde} videos {videolarda} other {öğelerde}} ara",
+    "unit": "{count, plural, one {öğe} other {öğe}}",
+    "chip": {
+      "media": "Medya",
+      "videos": "Videolar",
+      "music": "Müzik",
+      "podcasts": "Podcastler",
+      "shows": "Diziler",
+      "films": "Filmler",
+      "courses": "Kurslar",
+      "books": "Kitaplar",
+      "pictures": "Görseller",
+      "documents": "Belgeler",
+      "files": "Dosyalar"
+    },
+    "sort": {
+      "course": "Kurs",
+      "album": "Albüm",
+      "podcast": "Podcast",
+      "show": "Dizi",
+      "channel": "Kanal",
+      "playlist": "Oynatma listesi",
+      "videos": "Video",
+      "music": "Şarkı",
+      "podcasts": "Bölüm",
+      "shows": "Bölüm",
+      "films": "Film",
+      "courses": "Ders",
+      "books": "Kitap",
+      "pictures": "Görsel",
+      "documents": "Belge",
+      "files": "Dosya"
+    },
+    "things": "{count, plural, one {# {word, select, lessons {ders} tracks {şarkı} episodes {bölüm} videos {video} other {öğe}}} other {# {word, select, lessons {ders} tracks {şarkı} episodes {bölüm} videos {video} other {öğe}}}}",
+    "thingsOf": "{total, plural, one {# {word, select, lessons {dersten} tracks {şarkıdan} episodes {bölümden} videos {videodan} other {öğeden}}} other {# {word, select, lessons {dersten} tracks {şarkıdan} episodes {bölümden} videos {videodan} other {öğeden}}}} {count} tanesi",
+    "ofAll": "{count} / {total}",
+    "missing": "{count, plural, one {# öğe indirilmedi} other {# öğe indirilmedi}}",
+    "coming": "{count, plural, one {# öğe yolda} other {# öğe yolda}}",
+    "today": "bugün",
+    "notFound": "Bulunamadı",
+    "someNotFound": "{count, plural, one {# dosya bulunamadı} other {# dosya bulunamadı}}",
+    "onDrive": "“{drive}” sürücüsünde, bağlı değil",
+    "someOnDrive": "{count, plural, one {# dosya “{drive}” sürücüsünde, bağlı değil} other {# dosya “{drive}” sürücüsünde, bağlı değil}}",
+    "someOffline": "{count, plural, one {# dosya bağlı olmayan bir sürücüde} other {# dosya bağlı olmayan bir sürücüde}}",
+    "goneFrom": "Artık {site} sitesinde yok",
+    "takenOut": "Çıkarıldı",
+    "takenOutHint": "Dosyaları olduğu yerde duruyor.",
+    "countTakenOut": "{count, plural, one {# öğe çıkarıldı} other {# öğe çıkarıldı}}",
+    "countGone": "{count, plural, one {# öğe sitesinden kaldırılmış} other {# öğe sitesinden kaldırılmış}}",
+    "when": "İndirilme tarihi",
+    "hidden": "Gizli",
+    "saidIn": "{count, plural, one {# videoda söyleniyor} other {# videoda söyleniyor}}",
+    "inAll": "Toplam {count, number}",
+    "selection": "Kitaplıkta seçilenler",
+    "takes": "{label} ({count})",
+    "openList": "İçindekileri göster",
+    "showThem": "{count, plural, one {{word, select, lessons {Dersi} tracks {Şarkıyı} episodes {Bölümü} videos {Videoyu} other {Öğeyi}} göster} other {# {word, select, lessons {dersi} tracks {şarkıyı} episodes {bölümü} videos {videoyu} other {öğeyi}} göster}}",
+    "getMissing": "{count, plural, one {Eksik öğeyi indir} other {Eksik # öğeyi indir}}",
+    "getAll": "Eksiklerin tümünü indir",
+    "atSite": "{site} sitesinde aç",
+    "missingOnly": "Eksikler",
+    "didntArrive": "İndirilmedi",
+    "standing": {
+      "taken_out": "Çıkarıldı",
+      "coming": "Yolda",
+      "trashed": "Dosyaları kaldırıldı"
+    },
+    "listGone": "Artık Kitaplıkta değil.",
+    "empty": {
+      "all": "Henüz bir şey yok",
+      "allBody": "İndirdiğiniz her şey tamamlanınca burada görünür: her video, şarkı veya belge ayrı ayrı; her oynatma listesi, albüm veya kurs ise tek bir öğe olarak.",
+      "folders": "Zaten elinizde olan videolar ve müzikler de burada görünebilir.",
+      "media": "Henüz video, müzik veya belge yok",
+      "toFiles": "{count, plural, one {# dosyayı göster} other {# dosyayı göster}}",
+      "chip": "Bu türden bir şey yok",
+      "search": "“{text}” ile eşleşen bir şey yok",
+      "filter": "Bu filtrelerle eşleşen bir şey yok",
+      "takenOut": "Çıkarılan bir şey yok",
+      "takenOutBody": "Kitaplıktan çıkardıklarınız, siz geri koyana kadar dosyalarıyla birlikte burada bekler.",
+      "missing": "Eksik bir şey yok",
+      "list": "Bu listede bir şey yok"
+    },
+    "fact": {
+      "sort": "Tür",
+      "has": "İçerik",
+      "state": "Durum",
+      "by": "Kanal/sanatçı",
+      "from": "Kaynak",
+      "newest": "İndirilme tarihi",
+      "length": "Süre",
+      "size": "Boyut",
+      "arrived": "İndirildiği biçim",
+      "lists": "Bulunduğu listeler",
+      "folder": "Klasör",
+      "files": "{count, plural, one {Dosya} other {Dosyalar}}"
+    },
+    "pane": {
+      "about": "Hakkında",
+      "close": "Ayrıntıları kapat",
+      "label": "Kitaplıktan ayrıntılar"
+    },
+    "trash": {
+      "going": "Çöp kutusuna taşınıyor…",
+      "counting": "Çöp kutusuna taşınsın mı?",
+      "title": "{count, plural, one {# dosya çöp kutusuna taşınsın mı?} other {# dosya çöp kutusuna taşınsın mı?}}",
+      "none": "Bunun hiçbir dosyası çöp kutusuna taşınamıyor",
+      "body": "{count, plural, one {Kitaplıkta da artık görünmez.} other {Kitaplıkta da artık görünmezler.}}",
+      "bodySome": "Çöp kutusuna gidenler Kitaplıkta da artık görünmez.",
+      "gone": "{count, plural, one {# dosya artık yerinde değil.} other {# dosya artık yerinde değil.}}",
+      "staying": "{count, plural, one {# öğe kalıyor} other {# öğe kalıyor}}",
+      "stays": "{title}: {why}",
+      "more": "{count, plural, one {ve # tane daha} other {ve # tane daha}}",
+      "unknown": "{count, plural, =0 {Eski öğeleri de taşı} one {Eski # öğeyi de taşı} other {Eski # öğeyi de taşı}}",
+      "unknownWhy": "{count, plural, one {Bu öğe, Arroxy'de kendi eklediklerinizin takibi başlamadan önce de buradaydı; bu yüzden siz aksini belirtmedikçe kalır.} other {Bu öğeler, Arroxy'de kendi eklediklerinizin takibi başlamadan önce de buradaydı; bu yüzden siz aksini belirtmedikçe kalır.}}",
+      "why": {
+        "direct": "bunu listeden ayrı olarak da indirdiniz",
+        "unknown": "kendiniz eklemiş olabileceğiniz başka bir oynatma listesinde de var",
+        "taken_out": "bunu listeden ayrı olarak Kitaplıktan çıkardınız",
+        "held": "başka bir oynatma listesinde de var",
+        "busy": "hâlâ indiriliyor",
+        "offline": "sürücüsü bağlı değil",
+        "unseen": "dosyası bulunamadı ve Arroxy, bulunduğu klasörün içine bakamıyor",
+        "folder_gone": "dosyasının bulunduğu klasör yerinde değil",
+        "changed": "dosyası, Arroxy oluşturduktan sonra değişti ve çöp kutusu onu almıyor",
+        "no_trash": "dosyasının bulunduğu klasördeki dosyalar çöp kutusuna taşınamıyor",
+        "trash_off": "sürücüsünün çöp kutusu kapalı",
+        "too_large": "sürücüsünün çöp kutusu için çok büyük",
+        "long_path": "dosyasının yolu çöp kutusu için çok uzun",
+        "odd_name": "dosyasının yolundaki bir ad nokta veya boşlukla bitiyor ve çöp kutusu böyle adları kabul etmiyor"
+      }
+    },
+    "toast": {
+      "takenOut": "{count, plural, one {“{title}” Kitaplıktan çıkarıldı. Dosyaları yerinde duruyor.} other {# öğe Kitaplıktan çıkarıldı. Dosyaları yerinde duruyor.}}",
+      "getting": "{count, plural, one {Eksik öğe indiriliyor} other {Eksik # öğe indiriliyor}}"
+    },
+    "viewAs": {
+      "pictures": "Küçük resimler"
+    },
+    "folders": {
+      "open": "Klasörler",
+      "title": "Klasörler",
+      "promise": "Arroxy dosyalarınızı asla değiştirmez",
+      "close": "“Klasörler” panelini kapat",
+      "downloads": "Arroxy'nin indirdikleri",
+      "always": "Her zaman burada",
+      "files": "{count, plural, one {# dosya} other {# dosya}}",
+      "add": "Klasör ekle…",
+      "pick": "Kitaplığa klasör ekle",
+      "sync": "Senkronize et",
+      "stop": "Durdur",
+      "stopFor": "{name} klasörünü okumayı durdur",
+      "more": "{name} için diğer işlemler",
+      "only": "Yalnızca bu klasörü göster",
+      "syncOne": "Bu klasörü senkronize et",
+      "forget": "{count, plural, one {Bulunamayan dosyayı unut} other {Bulunamayan # dosyayı unut}}",
+      "readAgain": "{count, plural, one {# dosyayı okumayı yeniden dene} other {# dosyayı okumayı yeniden dene}}",
+      "takeOut": "Kitaplıktan çıkar…",
+      "takeOutAsk": "“{name}” Kitaplıktan çıkarılsın mı?",
+      "takeOutSays": "Dosyalarınız olduğu yerde kalır, onlara dokunulmaz.",
+      "takeOutYes": "Çıkar",
+      "empty": "Elinizdeki videoların veya müziklerin bulunduğu bir klasör seçin; burada indirmelerinizin yanında görünsünler.",
+      "in": "Klasörünüzde",
+      "yours": "Klasörleriniz",
+      "file": {
+        "not_found": "Bulunamadı",
+        "offline": "Sürücü bağlı değil"
+      },
+      "broken": "Okunamadı",
+      "dated": "Dosya tarihi"
+    }
+  },
+  "transcripts": {
+    "search": "Videolarınızda söylenenleri arayın",
+    "searchNarrow": "Transkriptlerde ara",
+    "searching": "Aranıyor…",
+    "found": "{count, plural, one {# videoda bulundu} other {# videoda bulundu}}",
+    "noMatch": "Hiçbir videoda “{words}” geçmiyor.",
+    "unread": "Arama yapılamadı. Yeniden deneyin.",
+    "show": {
+      "with": "Transkripti olanlar",
+      "without": "Olmayanlar"
+    },
+    "from": "Transkript, indirdiğiniz altyazılarla birlikte gelir.",
+    "fromFolders": "Transkript, indirdiğiniz altyazılarla ve kendi klasörlerinizdeki altyazılarla birlikte gelir.",
+    "getAll": "{count, plural, one {# video için altyazıları al…} other {# videonun tümü için altyazıları al…}}",
+    "none": "Henüz transkript yok.",
+    "allHave": "Her videonun transkripti var.",
+    "places": "Geçtiği yerler",
+    "morePlaces": "{count, plural, one {# yer daha} other {# yer daha}}",
+    "description": "Açıklamada"
   },
   "agents": {
     "title": "MCP sunucusu",
@@ -373,7 +569,9 @@
     "speed": "{speed}/sn",
     "pausedBanner": "İndirmeler duraklatıldı. Siz devam ettirene kadar hiçbir şey başlamaz.",
     "pausedBannerStay": "{count, plural, one {# indirme ayrıca duraklatıldı ve öyle kalacak.} other {# indirme ayrı ayrı duraklatıldı ve öyle kalacak.}}",
-    "gettingText": "{count, plural, one {# transkript alınıyor} other {# transkript alınıyor}}",
+    "gettingText": "{count, plural, one {# indirme için altyazılar alınıyor} other {# indirme için altyazılar alınıyor}}",
+    "gettingTextDone": "Altyazılar alınıyor: {done} / {total} tamamlandı",
+    "gettingTextPaused": "İndirmelerinizle birlikte duraklatıldı",
     "gettingTextMore": "{count, plural, one {ve # tane daha} other {ve # tane daha}}",
     "profileRemoved": "{profile} profiliniz kaldırıldı; profiliniz artık {now}",
     "profileHidden": "{profile} profiliniz gizlendi; profiliniz artık {now}",
@@ -459,7 +657,41 @@
     "unread": "Aşağıda seçili olmayan başka tamamlanmış indirmeler var. Onları yüklemek için aşağı kaydırın.",
     "showAll": "Tümünü göster",
     "finishedPart": "Tamamlananlar ve iptal edilenler",
-    "showTranscript": "Transkripti göster"
+    "showTranscript": "Transkripti göster",
+    "anyFile": {
+      "lead": "Bir videonun, bir şarkının ya da neredeyse her tür dosyanın bağlantısı olabilir:",
+      "press": "Bağlantısının nasıl kopyalandığını görmek için birine basın.",
+      "paste": "Ardından yukarıya yapıştırın.",
+      "more": "Arroxy başka neler yapabilir?",
+      "video": {
+        "name": "Video",
+        "how": "Videonun sayfasını açıp adresini kopyalayın."
+      },
+      "music": {
+        "name": "Müzik",
+        "how": "Şarkının sayfasını açıp adresini kopyalayın."
+      },
+      "pictures": {
+        "name": "Görseller",
+        "how": "Görsellerin bulunduğu gönderiyi açıp adresini kopyalayın."
+      },
+      "app": {
+        "name": "Uygulama",
+        "how": "Uygulamanın web sayfasında indirme düğmesine sağ tıklayıp bağlantısını kopyalayın."
+      },
+      "archive": {
+        "name": "ZIP arşivi",
+        "how": "Bir web sayfasında ZIP dosyasının bağlantısına sağ tıklayıp bağlantıyı kopyalayın."
+      },
+      "disk": {
+        "name": "Disk görüntüsü",
+        "how": "ISO veya DMG dosyasıdır. İndirme düğmesine sağ tıklayıp bağlantısını kopyalayın."
+      },
+      "document": {
+        "name": "Belge",
+        "how": "Bir web sayfasında PDF dosyasının bağlantısına sağ tıklayıp bağlantıyı kopyalayın."
+      }
+    }
   },
   "table": {
     "columns": "Sütunlar",
@@ -467,12 +699,14 @@
     "headKeys": "Alt ile ok tuşu sütunu taşır, Shift ile ok tuşu genişliğini değiştirir",
     "name": "Ad",
     "type": "Tür",
+    "length": "Süre",
     "status": "Durum",
     "progress": "İlerleme",
     "size": "Boyut",
     "speed": "Hız",
     "left": "Kalan süre",
     "channel": "Kanal",
+    "by": "Kanal/sanatçı",
     "site": "Site",
     "quality": "Kalite",
     "added": "Eklenme tarihi",
@@ -484,9 +718,11 @@
       "linkStopped": "Bağlantı çalışmıyor"
     },
     "told": {
+      "check_match": "Bunu kontrol edin",
       "better_signed_in": "{what, select, quality {Oturum açınca daha iyi} original {Oturum açınca daha iyi} other {Oturum açınca daha çok}}",
       "taken_as_served": "İçinde {kind, select, as_served {medya} video {video} audio {ses} picture {görüntü} images {görsel} documents {belge} files {dosya} subtitles {altyazı} transcript {ses} other {{kind}}} yok",
       "nothing_kept": "Hiçbiri indirilmedi",
+      "only_previews": "Yalnızca önizleme",
       "entries_wrong_kind": "{count, number} öğe atlandı"
     }
   },
@@ -582,9 +818,9 @@
     "needsYou": "Sizi bekliyor"
   },
   "add": {
-    "label": "İndirilecek bağlantılar",
-    "placeholder": "İndirilecek bağlantıları yapıştırın",
-    "placeholderNarrow": "Bağlantıları yapıştırın",
+    "label": "İndirilecek bağlantılar veya aranacak sözcükler",
+    "placeholder": "Neredeyse her dosyanın bağlantısını yapıştırın veya arama yapın",
+    "placeholderNarrow": "Arayın veya bağlantı yapıştırın",
     "paste": "Yapıştır",
     "pasteHint": "Kopyaladığınız bağlantıları sorgulayın",
     "pasteKeys": "Arroxy burada panoyu okuyamıyor. Yapıştırmak için {keys} tuşlarına basın.",
@@ -626,6 +862,7 @@
     "embedFacts": "Bir sayfa · 1 {word, select, videos {video} tracks {şarkı} posts {gönderi} other {öğe}} ({host} sitesinden gömülmüş)",
     "pausedVideoHint": "Duraklatılmış olarak ekler; “Devam ettir” ile başlar",
     "pausedAllHint": "İndirmeler ekranında duraklatılmış olarak beklerler",
+    "importSongs": "Şarkı listesi içe aktar",
     "noLinks": "Bağlantı bulunamadı. Bağlantılar https:// ile başlar, örneğin https://www.youtube.com/watch?v=…",
     "pausedHint": "Bağlantıları duraklatılmış olarak ekler; “Devam ettir” ile başlarlar",
     "with": {
@@ -678,6 +915,8 @@
     },
     "bar": {
       "download": "İndir",
+      "searchFor": "{named, select, yes {{search} sitesinde } other {}}“{words}” ara",
+      "searchHint": "Bulunanları gösterir, siz seçersiniz. Henüz hiçbir şey indirilmez. Kutuda Enter'a basmak da aynı işi yapar.",
       "downloadAgain": "Yeniden indir",
       "continue": "Devam et",
       "continueHint": "Mevcut indirmenizi bu bağlantıyla sürdürür",
@@ -693,7 +932,7 @@
       "allN": "Tümü ({count, number})",
       "firstN": "İlk {count, number}",
       "more": "Diğer seçenekler: {tile}",
-      "howMany": "{kind, select, playlist {Bu oynatma listesinden} album {Bu albümden} mix {Bu Mix'ten} uploads {Bu kanaldan} liked {Beğenilen videolardan} watch_later {Daha sonra izle'den} channel {Bu kanaldan} tab {Bu kanaldan} search {Bu arama sonuçlarından} show {Bu programdan} feed {Bu akıştan} gallery {Bu galeriden} post {Bu gönderiden} other {Bu oynatma listesinden}} kaç tane",
+      "howMany": "{kind, select, playlist {Oynatma listesinden} album {Albümden} mix {Mix'ten} uploads {Kanaldan} liked {Beğenilen videolardan} watch_later {Daha sonra izlenecek videolar listesinden} channel {Kanaldan} tab {Kanaldan} search {Arama sonuçlarından} show {Programdan} feed {Akıştan} gallery {Galeriden} post {Gönderiden} other {Oynatma listesinden}} kaç tane",
       "sizeKnown": "Listede {count, plural, one {# {word, select, tracks {şarkı} posts {gönderi} items {öğe} other {video}}} other {# {word, select, tracks {şarkı} posts {gönderi} items {öğe} other {video}}}} var.",
       "sizeUnknown": "Liste boyutu henüz bilinmiyor.",
       "anyNumber": "Herhangi bir sayı",
@@ -714,6 +953,7 @@
       "inDownloads": "Zaten İndirmeler ekranında: “Yeniden indir” bir kopya daha ekler",
       "allHad": "Bu listenin tamamı zaten sizde var. İçinden bir şeyi yeniden indirmek için “Önce seç…” seçeneğini açın.",
       "list": "İndir: {does}",
+      "topResult": "ilk sonuç",
       "listFirstOf": "{total, number} içinden ilk {kept, number} (▾ içinde tümü: {total, number})",
       "listFirst": "ilk {kept, number}",
       "listFirstSome": "ilk {word, select, tracks {şarkıları} posts {gönderileri} items {öğeleri} other {videoları}}",
@@ -746,15 +986,21 @@
   "pastePane": {
     "label": "Yapıştırdıklarınız",
     "title": "{count, plural, one {Yapıştırdığınız # bağlantı} other {Yapıştırdığınız # bağlantı}}",
+    "titleNames": "{names, plural, one {# başlık} other {# başlık}}{links, plural, =0 {} one { ve # bağlantı} other { ve # bağlantı}}",
     "context": "{time} saatinde yapıştırıldı · {count, number} bağlantıdan {done, number} tanesi sorgulandı",
     "edit": "Bağlantıları düzenle",
+    "editNames": "Listeyi düzenle",
     "close": "Yapıştırılan bağlantılar panelini kapat",
     "show": "Göster",
     "all": "Tümü ({count, number})",
     "notAddedFilter": "Eklenmeyenler ({count, number})",
+    "check": "Kontrol edilecekler ({count, number})",
     "ticked": "{count, plural, one {# bağlantıdan} other {# bağlantıdan}} {ticked, number} tanesi işaretli{picked, plural, =0 {} one { · # oynatma listesi seçildi} other { · # oynatma listesi seçildi}}",
+    "tickedNames": "{count, number} öğeden {ticked, number} tanesi işaretli",
     "tickAll": "Tüm bağlantıları işaretle",
+    "tickAllNames": "Tümünü işaretle",
     "untickAll": "Tüm bağlantıların işaretini kaldır",
+    "untickAllNames": "Tüm işaretleri kaldır",
     "tickShown": "{count, plural, one {Gösterilen # bağlantıyı işaretle} other {Gösterilen # bağlantıyı işaretle}}",
     "untickShown": "{count, plural, one {Gösterilen # bağlantının işaretini kaldır} other {Gösterilen # bağlantının işaretini kaldır}}",
     "hiddenByFind": "{count, plural, one {# işaretli bağlantı Bul filtresiyle gizlendi} other {# işaretli bağlantı Bul filtresiyle gizlendi}}",
@@ -795,20 +1041,40 @@
     "linkOf": "yapıştırdıklarınızın {n, number}. bağlantısı",
     "pauseThem": "{count, plural, one {Duraklat} other {Hepsini duraklat}}"
   },
+  "names": {
+    "for": "“{name}” için",
+    "nothing": "Hiçbir şey bulunamadı",
+    "next": "Sonraki sonuç",
+    "nextFor": "“{name}” için sonraki sonuç",
+    "allFor": "“{name}” için tüm sonuçlar",
+    "reading": "Sonuçlar okunuyor…",
+    "elsewhere": "{count, plural, one {Başka yerde ara} other {Bunları başka yerde ara}}",
+    "restElsewhere": "{count, plural, one {Diğerlerini indir, bunu başka yerde ara} other {Diğerlerini indir, bunları başka yerde ara}}",
+    "lookedUp": "{count, plural, one {# başlıktan} other {# başlıktan}} {done, number} tanesi sorgulandı",
+    "paced": "{count, plural, one {# başlıktan} other {# başlıktan}} {done, number} tanesi sorgulandı. {site}, Arroxy'yi geri çevirmesin diye sıradakiler {timed, select, yes {{time} itibarıyla} other {daha sonra}} sorgulanacak.",
+    "turnedAway": "{site}, {done, plural, one {# başlıktan} other {# başlıktan}} sonra Arroxy'yi geri çevirdi. {left, plural, one {Kalan başlık saklanıyor} other {Kalan # başlık saklanıyor}}{timed, select, yes {; Arroxy yeniden deneyecek: {time}} other {}}.",
+    "nothingFor": "{count, plural, one {# başlık için hiçbir şey bulunamadı} other {# başlık için hiçbir şey bulunamadı}}"
+  },
   "several": {
     "button": "Birden çok bağlantı",
-    "buttonHint": "Bağlantı listesi, içinde bağlantı olan herhangi bir metin ya da bağlantı içeren bir dosya ekleyin",
-    "title": "Birden çok bağlantı ekleme",
+    "buttonHint": "Bağlantı veya başlık listesi, içinde bağlantı olan herhangi bir metin ya da bunları içeren bir dosya ekleyin",
+    "title": "Birden çok bağlantı veya başlık",
     "context": "Bağlantıları yapıştırın veya yazın ya da bu alanda herhangi bir yere dosya bırakın",
     "close": "“Birden çok bağlantı” panelini kapat",
-    "box": "Bağlantılar veya içinde bağlantı olan herhangi bir metin",
-    "keysHint": "{enter} bağlantıları sorgular; {shiftEnter} yeni satır başlatır.",
-    "placeholder": "Her satıra bir bağlantı ya da içinde bağlantı olan herhangi bir metin: notlar, bir e-posta, kaydettiğiniz bir sayfa",
+    "box": "Her satıra bir tane olmak üzere bağlantılar veya başlıklar ya da içinde bağlantı olan herhangi bir metin",
+    "keysHint": "{enter} bağlantıları ve başlıkları sorgular; {shiftEnter} yeni satır başlatır.",
+    "placeholder": "Her satıra bir bağlantı veya başlık ya da içinde bağlantı olan herhangi bir metin: notlar, bir e-posta, kaydettiğiniz bir sayfa",
     "openFile": "Dosya aç…",
-    "fileTypes": ".txt, .csv, .html, yer işaretleri: Arroxy içindeki bağlantıları bulur",
+    "fileTypes": ".txt, .csv, .html, yer işaretleri, şarkı listeleri içeren ZIP: Arroxy içindeki bağlantıları veya şarkı başlıklarını bulur",
     "file": "{name} · {count, plural, one {# bağlantı} other {# bağlantı}}",
     "fileUnread": "{name} · {count, plural, =0 {okunamadı} one {yeniden okunamadı, # bağlantı korundu} other {yeniden okunamadı, # bağlantı korundu}}",
+    "fileNames": "{name} · {count, plural, one {# başlık} other {# başlık}}",
+    "fileColumns": "{name} · bağlantı veya şarkı bulunamadı. Şarkı listesinde “Başlık” veya “Şarkı” adlı bir sütun bulunmalıdır",
+    "filePacked": "{name} · bu ZIP dosyasında şarkı listesi bulunamadı. Arşivi ayıklayın, ardından içindeki dosyaları açın",
+    "fileSaving": "{name} · Arroxy bunu bu hâliyle okuyamıyor. CSV UTF-8 olarak kaydedin, ardından o dosyayı açın",
+    "fromSpotify": "Oynatma listeniz Spotify'da mı? {exportify} onu dosya olarak kaydeder.",
     "dropFile": "{name} dosyasındaki bağlantıları dışarıda bırak",
+    "dropNames": "{name} dosyasındaki başlıkları dışarıda bırak",
     "found": "{count, plural, one {# bağlantı bulundu} other {# bağlantı bulundu}}",
     "from": "{typed, number} tanesi metinden, {files, number} tanesi {fileCount, plural, one {dosyadan} other {dosyalardan}}",
     "had": "{count, plural, one {# tanesi zaten sizde} other {# tanesi zaten sizde}}",
@@ -819,11 +1085,20 @@
     "otherSites": "{count, plural, one {Diğer # site} other {Diğer # site}}",
     "otherNote": "Arroxy her sayfayı dener; bu tür sayfaların çoğunda indirilecek bir şey olmaz",
     "someTicked": "{count, number} içinden {ticked, number}",
-    "nothingYet": "Henüz hiçbir şey indirilmiyor: Sorgula, her bağlantının neler içerdiğini gösterir ve seçimi oradan siz yaparsınız.",
+    "names": "{count, plural, one {# başlık} other {# başlık}}",
+    "namesNote": "Her biri aranır ve en uygun sonuç sizin için işaretlenir",
+    "plainLines": "{count, plural, one {Bağlantı içermeyen # satır} other {Bağlantı içermeyen # satır}}",
+    "plainNote": "Aramak için şarkı veya video başlığı olan satırları işaretleyin",
+    "tooLong": "{count, plural, one {# satır aranamayacak kadar uzun} other {# satır aranamayacak kadar uzun}}",
+    "nothingYet": "Henüz hiçbir şey indirilmiyor: “Sorgula” her birinin neler içerdiğini gösterir ve seçimi oradan siz yaparsınız.",
     "empty": "Başlamak için yapıştırın, yazın veya bir dosya açın",
     "left": "{count, plural, one {# bağlantı işaretsiz kaldı} other {# bağlantı işaretsiz kaldı}}",
+    "namesRest": "Tek seferde en fazla {most, number} başlık: {count, plural, one {kalan başlık} other {kalan # başlık}} sonraki “Sorgula” için burada bekler",
     "replaces": "Sorgula, {count, plural, one {bekleyen # bağlantının} other {bekleyen # bağlantının}} yerini alır",
+    "replacesNames": "“Sorgula”, {count, plural, one {bekleyen # başlığın} other {bekleyen # başlık ve bağlantının}} yerini alır: önce istediklerinizi indirin",
     "lookUp": "{count, plural, =0 {Sorgula} one {# bağlantıyı sorgula} other {# bağlantıyı sorgula}}",
+    "lookUpNames": "{count, plural, one {# başlığı sorgula} other {# başlığı sorgula}}",
+    "lookUpAll": "Sorgula ({count, number})",
     "links": {
       "buttonHint": "Bağlantı listesi, içinde bağlantı olan herhangi bir metin ya da bağlantı içeren bir dosya ekleyin",
       "title": "Birden çok bağlantı ekleme",
@@ -859,6 +1134,7 @@
     "answered": "Seçenek kaydedildi",
     "entriesAdded": "{count, plural, one {# öğe eklendi} other {# öğe eklendi}}",
     "retrying": "{count, plural, one {# indirme yeniden deneniyor} other {# indirme yeniden deneniyor}}",
+    "gettingSubtitles": "{count, plural, one {# video için altyazılar alınıyor} other {# video için altyazılar alınıyor}}",
     "folderChanged": "{count, plural, one {# indirme {folder} klasörüne kaydedilecek} other {# indirme {folder} klasörüne kaydedilecek}}",
     "listFolderChanged": "Bu liste artık {folder} klasörüne kaydediliyor. Başlamış olan veya kendi klasörü bulunan indirmeler klasörlerini korur.",
     "stayed": "{count, plural, one {# indirme bu arada değiştiği için listede kaldı} other {# indirme bu arada değiştiği için listede kaldı}}",
@@ -933,7 +1209,8 @@
         "live": "Canlı, şu anda süren veya henüz başlamamış yayın demektir. Geçmiş bir yayın video sayılır.",
         "duration": "Sitesi bu bilgiyi vermeyen girdiler dışarıda bırakılmaz.",
         "date": "Sitesi bu bilgiyi vermeyen girdiler dışarıda bırakılmaz.",
-        "views": "Sitesi bu bilgiyi vermeyen girdiler dışarıda bırakılmaz."
+        "views": "Sitesi bu bilgiyi vermeyen girdiler dışarıda bırakılmaz.",
+        "size": "Sitesi bu bilgiyi vermeyen girdiler dışarıda bırakılmaz."
       },
       "convert": {
         "quality": "Arroxy bunu her kodlayıcının kendi ayarına çevirir; böylece ekran kartında da işlemcide de aynı anlama gelir.",
@@ -1119,7 +1396,8 @@
     "transcript": {
       "source": {
         "uploaded": "Yükleyenin altyazılarından",
-        "automatic": "Sitenin otomatik altyazılarından"
+        "automatic": "Sitenin otomatik altyazılarından",
+        "file": "Dosyanızın kendi altyazılarından"
       },
       "made": "oluşturulma tarihi: {when}",
       "find": "Transkriptte bul",
@@ -1134,7 +1412,8 @@
         "no_spoken_captions": "Sitede konuşulan dilde altyazı yok.",
         "captions_not_sent": "Site altyazılarını göndermedi. Daha sonra yeniden deneyin.",
         "too_large": "Sitenin altyazı dosyası okunamayacak kadar büyük.",
-        "failed": "Transkript alınamadı."
+        "failed": "Transkript alınamadı.",
+        "no_language": "Sitede, istediğiniz dillerden birinde altyazı yok."
       },
       "sourceOther": "Başka bir kaynaktan",
       "unread": "Transkript okunamadı.",
@@ -1456,7 +1735,8 @@
     },
     "trash": {
       "title": "{count, plural, one {Bu indirmenin dosyaları çöp kutusuna taşınsın mı?} other {# indirmenin dosyaları çöp kutusuna taşınsın mı?}}",
-      "counting": "Bu indirmelerin dosyaları çöp kutusuna taşınsın mı?"
+      "counting": "Bu indirmelerin dosyaları çöp kutusuna taşınsın mı?",
+      "body": "{count, plural, one {İndirme} other {İndirmeler}} listede kalır."
     },
     "forGood": {
       "title": "{count, plural, one {Bu dosya kalıcı olarak silinsin mi?} other {Bu # dosya kalıcı olarak silinsin mi?}}",
@@ -1901,7 +2181,10 @@
       }
     },
     "pinnedHint": "Bir seçeneğin yanındaki raptiye, onu bu sayfada, “Bu seferlik” bölümünde ve her profilin ve her indirmenin en üstünde tutar.",
-    "pinnedNone": "Sabitlenmiş bir şey yok."
+    "pinnedNone": "Sabitlenmiş bir şey yok.",
+    "tips": "İpuçları",
+    "canDoHint": "Henüz bilmiyor olabileceğiniz özellikler, her biri kısa bir animasyonla.",
+    "canDoOpen": "Aç"
   },
   "sites": {
     "forgetAll": "{count, plural, one {# sitenin satırını kaldır} other {# satırın tümünü kaldır}}",
@@ -2525,6 +2808,7 @@
     "readsGone": "Bu indirmeler sonradan kaldırılmış bir profili kullanıyor: onlara başka bir profil verin.",
     "pastedBy": "Bunu {n, number}. bağlantı indirir",
     "untickedByYou": "İşaretini siz kaldırdınız",
+    "unsaid": "{filters}: site bu bilgiyi vermiyor",
     "haveItIn": "Sizde var: {folder}"
   },
   "coming": {
@@ -2705,6 +2989,165 @@
       "point2": "Bulut hesabınızın oturumunu istediğiniz zaman kapatabilirsiniz; indirdiğiniz dosyalar bilgisayarınızda kalır"
     }
   },
+  "canDo": {
+    "file": {
+      "name": "Neredeyse her dosya",
+      "what": "Uygulamalar, ZIP arşivleri, disk görüntüleri, belgeler: bağlantı bir dosyaya gidiyorsa Arroxy onu genellikle indirebilir. İnternetiniz kesilirse indirme sonra kendiliğinden devam eder."
+    },
+    "playlist": {
+      "name": "Bütün bir oynatma listesi veya kanal",
+      "what": "Bir oynatma listesinin veya kanalın bağlantısını yapıştırın. Tamamını alın ya da istediğiniz videoları seçin."
+    },
+    "several_links": {
+      "name": "Aynı anda çok sayıda bağlantı",
+      "what": "“Birden çok bağlantı” düğmesine basıp hepsini yapıştırın veya içinde bağlantılar olan bir metin dosyası bırakın."
+    },
+    "explore": {
+      "name": "Arroxy'nin içinde gezinin",
+      "what": "Keşfet, Arroxy'nin içindeki bir tarayıcıdır. Bir videoyu açmadan indirmek için bağlantısına sağ tıklayın."
+    },
+    "shortcut": {
+      "name": "Her uygulamadan, kısayolla",
+      "what": "Herhangi bir yerde bir bağlantı kopyalayıp kısayola basın. İndirme başlar, siz de olduğunuz yerde kalırsınız."
+    },
+    "agent": {
+      "name": "Yapay zekâ ajanınızdan isteyin",
+      "what": "Claude, Codex veya başka bir ajanı bağlayın ve kendi sözlerinizle isteyin. Ajan, Arroxy ile indirir."
+    },
+    "sound": {
+      "name": "Yalnızca sesi",
+      "what": "Profil olarak “Yalnızca ses” seçeneğini belirleyin; video, ses dosyası olarak iner."
+    },
+    "part": {
+      "name": "Videonun yalnızca bir parçası",
+      "what": "“Önce seç…” düğmesine basın, ardından parçanın başlangıcını ve bitişini ayarlayın veya bölümleri seçin."
+    },
+    "start_time": {
+      "name": "Gece başlatın",
+      "what": "“İndir” düğmesinin yanındaki oka basıp bir saat ayarlayın. Arroxy bekler, sonra kendiliğinden başlar."
+    },
+    "sleep": {
+      "name": "Bitince uyku moduna geç",
+      "what": "İndirmeler ekranında “Diğer” menüsünü açıp “Bitince uyku moduna geç” seçeneğini açın. Son indirmeden sonra bilgisayar uyku moduna geçer."
+    },
+    "transcript": {
+      "name": "Videoda söylenenleri okuyun",
+      "what": "Tamamlanan bir indirmeyi, ardından “Transkript” sekmesini açın. Okuyun, içinde arama yapın veya kopyalayın."
+    },
+    "change": {
+      "name": "Dosyayı kırpın veya dönüştürün",
+      "what": "Tamamlanan bir videonun ⋯ menüsünü açın: “Kırp”, “Sesi ayıkla” veya “Dönüştür”. Size bir kopya oluşturulur, video olduğu gibi kalır."
+    },
+    "group": {
+      "ways": "İndirme yolları",
+      "just": "Yalnızca istediğinizi alın",
+      "meanwhile": "Siz başka bir şey yaparken",
+      "after": "İndirdikten sonra"
+    },
+    "more": "Ve daha fazlası",
+    "go": {
+      "paste": "Bağlantı yapıştır",
+      "several": "“Birden çok bağlantı” panelini aç",
+      "explore": "Keşfet ekranını aç",
+      "shortcut": "Kısayolu ayarla",
+      "agents": "Ajanlar ekranını aç",
+      "profile": "“Yalnızca ses” profilini göster",
+      "more": "İndirmeler ekranında göster",
+      "lastVideo": "Son videoyu aç",
+      "inApp": "Bu özellik, bilgisayarınızdaki Arroxy uygulamasındadır."
+    },
+    "smaller": {
+      "quality": "8K'ya kadar kalite",
+      "subtitles": "Altyazılar",
+      "sponsors": "Sponsorları atlama",
+      "signIn": "Sitelerde oturum açma",
+      "speed": "Hız sınırı",
+      "media": "Medya sunucusu için klasörler",
+      "themes": "Sekiz tema",
+      "command": "Komut satırı"
+    },
+    "play": {
+      "kite": "Uçurtma nasıl yapılır",
+      "kiteBy": "Rüzgârlı Tepe",
+      "bread": "Evde ekmek yapımı",
+      "breadBy": "Telaşsız Mutfak",
+      "harbour": "Gün doğarken liman",
+      "harbourBy": "Sakin Gökyüzü",
+      "train": "Gece treni",
+      "playlist": "Sessiz akşamlar",
+      "openLink": "Bağlantıyı aç",
+      "chat": "Şuna bir bak!",
+      "agent": "Yapay zekâ ajanınız",
+      "ask": "Sakin Gökyüzü kanalının en yeni üç videosunu indir",
+      "answer": "Arroxy ile indiriyorum…",
+      "answered": "Tamam. Üçü de indirildi.",
+      "word": "un",
+      "line1": "Bugün dört malzemeyle ekmek yapıyoruz.",
+      "line2": "500 gram un ve biraz tuz alıyoruz.",
+      "line3": "Şimdi su, çok soğuk olmasın.",
+      "line4": "Yapışmasın diye tezgâha biraz daha un.",
+      "line5": "Bir saat dinlenmeye bırakıyoruz."
+    },
+    "used": "Bunu kullanıyorsunuz"
+  },
+  "tip": {
+    "label": "İpucu",
+    "new": "Yeni",
+    "file": {
+      "lead": "Arroxy yalnızca videolar için değil.",
+      "text": "Uygulamaları, ZIP arşivlerini, PDF'leri ve neredeyse diğer tüm dosyaları da indirir."
+    },
+    "shortcut": {
+      "lead": "Yapıştırmanız gerekmez.",
+      "text": "Herhangi bir uygulamada bir bağlantı kopyalayıp {keys} kısayoluna basın: indirme başlar.",
+      "off": "Arroxy için bir kısayol ayarlayın: herhangi bir uygulamada bağlantıyı kopyalayıp kısayola basın, indirme başlasın."
+    },
+    "part": {
+      "lead": "Videonun yalnızca bir parçası mı gerekiyor?",
+      "text": "Bağlantısını yapıştırın, “Önce seç…” düğmesine basın, başlangıcını ve bitişini ayarlayın."
+    },
+    "explore": {
+      "lead": "Videoyu açmanız gerekmez.",
+      "text": "Keşfet ekranında bağlantısına sağ tıklayıp “İndir” seçeneğine basın."
+    },
+    "transcript": {
+      "lead": "Bir videoda söylenenleri okuyabilirsiniz.",
+      "text": "Tamamlanan bir indirmeyi, ardından “Transkript” sekmesini açın."
+    },
+    "sound": {
+      "lead": "Yalnızca sesi mi istiyorsunuz?",
+      "text": "Profil olarak “Yalnızca ses” seçeneğini belirleyin; bir ses dosyası alırsınız."
+    },
+    "several_links": {
+      "lead": "Çok mu bağlantınız var?",
+      "text": "“Birden çok bağlantı” düğmesine basıp hepsini birden yapıştırın."
+    },
+    "start_time": {
+      "lead": "Büyük bir indirme mi? Gece başlasın.",
+      "text": "Bağlantısını yapıştırın, “İndir” düğmesinin yanındaki oka basıp “Başlangıç saati” alanını ayarlayın."
+    },
+    "agent": {
+      "lead": "Yapay zekâ ajanı mı kullanıyorsunuz?",
+      "text": "Ajanlar ekranında Claude veya Codex'i bağlayın ve sizin için indirmesini isteyin."
+    },
+    "change": {
+      "lead": "Tamamlanan bir videoyu kırpabilir veya dönüştürebilirsiniz.",
+      "text": "⋯ menüsünü açın: “Kırp”, “Sesi ayıkla” veya “Dönüştür”."
+    },
+    "sleep": {
+      "lead": "Yatmaya mı gidiyorsunuz?",
+      "text": "“Diğer” menüsünden “Bitince uyku moduna geç” seçeneğini açın: son indirmeden sonra bilgisayar uyku moduna geçer."
+    },
+    "playlist": {
+      "lead": "Oynatma listesi veya kanal da olur.",
+      "text": "Bağlantısını yapıştırın; tamamını ya da yalnızca istediğiniz videoları alın."
+    },
+    "table": {
+      "lead": "Tablo için yeriniz var.",
+      "text": "Aynı anda daha çok indirmeyi boyutu, hızı ve klasörüyle gösterir.",
+      "try": "Tabloyu dene"
+    }
+  },
   "crash": {
     "stopped": "Pencerenin bu kısmı çalışmayı durdurdu.",
     "reload": "Yeniden yükle",
@@ -2841,5 +3284,21 @@
     "offerNo": "Hayır, teşekkürler",
     "offerDone": "Arroxy artık profili bağlantıya göre seçiyor.",
     "offerDoneUsual": "Diğer her şey artık {was} yerine {profile} profilini alıyor. Kendi satırı olan bağlantılar o satırın profilini alıyor."
+  },
+  "getSubtitles": {
+    "reach": "{count, plural, one {# video} other {# video}}",
+    "noteSeveral": "Yalnızca altyazılar indirilir, videolar yeniden indirilmez.",
+    "noteSeveralInside": "Yalnızca altyazılar indirilir, videolar yeniden indirilmez. Her videonun dosyası, altyazıları içinde barındıran bir dosyayla değiştirilir; eskileri çöp kutusuna gider.",
+    "note": "Yalnızca altyazılar indirilir, video yeniden indirilmez.",
+    "noteInside": "Yalnızca altyazılar indirilir, video yeniden indirilmez. Videonun dosyası, altyazıları içinde barındıran bir dosyayla değiştirilir; eskisi çöp kutusuna gider.",
+    "getting": "Altyazılar alınıyor",
+    "saved": "{name} kaydedildi",
+    "inside": "Artık videonun içinde: {languages}",
+    "kept": "Metinleri bu indirmeyle birlikte saklanıyor.",
+    "notSent": "{languages} altyazılar alınamadı.",
+    "noLanguage": "Sitede {languages} altyazı yok.",
+    "failed": "Altyazılar alınamadı.",
+    "notInside": "Altyazılar videonun içine eklenemedi.",
+    "nothing": "Bu altyazılar zaten sizde var."
   }
 }

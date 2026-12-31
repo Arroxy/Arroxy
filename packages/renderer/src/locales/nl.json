@@ -6,6 +6,7 @@
     "queue": "Downloads",
     "needYou": "{count, plural, one {# heeft je nodig} other {# hebben je nodig}}",
     "counted": "{screen}, {count}",
+    "library": "Bibliotheek",
     "profiles": "Profielen",
     "signIns": "Sites",
     "explore": "Verkennen",
@@ -21,7 +22,202 @@
     "coming": "Op komst",
     "figureDownloading": "Downloaden · {figure}",
     "figureFinishing": "Afronden · {size}",
-    "figurePaused": "Gepauzeerd · {figure}"
+    "figurePaused": "Gepauzeerd · {figure}",
+    "canDo": "Wat Arroxy kan"
+  },
+  "library": {
+    "search": "Titel, artiest of bestand",
+    "searchLabel": "De bibliotheek doorzoeken",
+    "searchThese": "Deze {word, select, lessons {lessen} tracks {nummers} episodes {afleveringen} videos {video's} other {items}} doorzoeken",
+    "unit": "{count, plural, one {item} other {items}}",
+    "chip": {
+      "media": "Media",
+      "videos": "Video's",
+      "music": "Muziek",
+      "podcasts": "Podcasts",
+      "shows": "Series",
+      "films": "Films",
+      "courses": "Cursussen",
+      "books": "Boeken",
+      "pictures": "Afbeeldingen",
+      "documents": "Documenten",
+      "files": "Bestanden"
+    },
+    "sort": {
+      "course": "Cursus",
+      "album": "Album",
+      "podcast": "Podcast",
+      "show": "Serie",
+      "channel": "Kanaal",
+      "playlist": "Afspeellijst",
+      "videos": "Video",
+      "music": "Nummer",
+      "podcasts": "Aflevering",
+      "shows": "Aflevering",
+      "films": "Film",
+      "courses": "Les",
+      "books": "Boek",
+      "pictures": "Afbeelding",
+      "documents": "Document",
+      "files": "Bestand"
+    },
+    "things": "{count, plural, one {# {word, select, lessons {les} tracks {nummer} episodes {aflevering} videos {video} other {item}}} other {# {word, select, lessons {lessen} tracks {nummers} episodes {afleveringen} videos {video's} other {items}}}}",
+    "thingsOf": "{count} van {total, plural, one {# {word, select, lessons {les} tracks {nummer} episodes {aflevering} videos {video} other {item}}} other {# {word, select, lessons {lessen} tracks {nummers} episodes {afleveringen} videos {video's} other {items}}}}",
+    "ofAll": "{count} van {total}",
+    "missing": "{count, plural, one {# niet gedownload} other {# niet gedownload}}",
+    "coming": "{count, plural, one {# onderweg} other {# onderweg}}",
+    "today": "vandaag",
+    "notFound": "Niet gevonden",
+    "someNotFound": "{count, plural, one {# niet gevonden} other {# niet gevonden}}",
+    "onDrive": "Op “{drive}”, niet aangesloten",
+    "someOnDrive": "{count, plural, one {# op “{drive}”, niet aangesloten} other {# op “{drive}”, niet aangesloten}}",
+    "someOffline": "{count, plural, one {# op een schijf die niet is aangesloten} other {# op een schijf die niet is aangesloten}}",
+    "goneFrom": "Niet meer op {site}",
+    "takenOut": "Eruitgehaald",
+    "takenOutHint": "De bestanden blijven waar ze zijn.",
+    "countTakenOut": "{count, plural, one {# eruitgehaald} other {# eruitgehaald}}",
+    "countGone": "{count, plural, one {# niet meer op de site} other {# niet meer op de site}}",
+    "when": "Gedownload",
+    "hidden": "Verborgen",
+    "saidIn": "Gezegd in {count, plural, one {# video} other {# video's}}",
+    "inAll": "{count, number} in totaal",
+    "selection": "Selectie in de bibliotheek",
+    "takes": "{label} ({count})",
+    "openList": "Inhoud weergeven",
+    "showThem": "{count, plural, one {{word, select, lessons {De les} tracks {Het nummer} episodes {De aflevering} videos {De video} other {Het item}} weergeven} other {De # {word, select, lessons {lessen} tracks {nummers} episodes {afleveringen} videos {video's} other {items}} weergeven}}",
+    "getMissing": "{count, plural, one {Het ontbrekende item downloaden} other {De # ontbrekende items downloaden}}",
+    "getAll": "Alles wat ontbreekt downloaden",
+    "atSite": "Openen op {site}",
+    "missingOnly": "Ontbrekend",
+    "didntArrive": "Niet gedownload",
+    "standing": {
+      "taken_out": "Eruitgehaald",
+      "coming": "Onderweg",
+      "trashed": "Bestanden verwijderd"
+    },
+    "listGone": "Dit staat niet meer in de bibliotheek.",
+    "empty": {
+      "all": "Hier staat nog niets",
+      "allBody": "Alles wat je downloadt, verschijnt hier zodra het klaar is: elke video, elk nummer en elk document apart, en elke afspeellijst, elk album en elke cursus als één geheel.",
+      "folders": "Video's en muziek die je al hebt, kunnen hier ook staan.",
+      "media": "Nog geen video's, muziek of documenten",
+      "toFiles": "{count, plural, one {# bestand weergeven} other {# bestanden weergeven}}",
+      "chip": "Niets van deze soort",
+      "search": "Niets gevonden voor “{text}”",
+      "filter": "Niets gevonden met deze filters",
+      "takenOut": "Niets eruitgehaald",
+      "takenOutBody": "Wat je uit de bibliotheek haalt, blijft hier met de bestanden staan tot je het terugzet.",
+      "missing": "Er ontbreekt niets",
+      "list": "Deze lijst is leeg"
+    },
+    "fact": {
+      "sort": "Soort",
+      "has": "Aanwezig",
+      "state": "Status",
+      "by": "Door",
+      "from": "Van",
+      "newest": "Gedownload",
+      "length": "Lengte",
+      "size": "Grootte",
+      "arrived": "Geleverd als",
+      "lists": "Onderdeel van",
+      "folder": "Map",
+      "files": "{count, plural, one {Bestand} other {Bestanden}}"
+    },
+    "pane": {
+      "about": "Info",
+      "close": "Details sluiten",
+      "label": "Details uit de bibliotheek"
+    },
+    "trash": {
+      "going": "Wordt naar de prullenbak verplaatst…",
+      "counting": "Naar de prullenbak verplaatsen?",
+      "title": "{count, plural, one {# bestand naar de prullenbak verplaatsen?} other {# bestanden naar de prullenbak verplaatsen?}}",
+      "none": "Hiervan kan niets naar de prullenbak",
+      "body": "{count, plural, one {Dit item verdwijnt ook uit de bibliotheek.} other {Deze items verdwijnen ook uit de bibliotheek.}}",
+      "bodySome": "Wat naar de prullenbak gaat, verdwijnt ook uit de bibliotheek.",
+      "gone": "{count, plural, one {# bestand is er niet meer.} other {# bestanden zijn er niet meer.}}",
+      "staying": "{count, plural, one {# blijft} other {# blijven}}",
+      "stays": "{title}: {why}",
+      "more": "{count, plural, one {en nog #} other {en nog #}}",
+      "unknown": "{count, plural, =0 {Ook oudere verplaatsen} one {Ook # ouder item verplaatsen} other {Ook # oudere items verplaatsen}}",
+      "unknownWhy": "{count, plural, one {Dit was er al voordat Arroxy bijhield wat je zelf had toegevoegd, dus het blijft, tenzij je anders aangeeft.} other {Deze waren er al voordat Arroxy bijhield wat je zelf had toegevoegd, dus ze blijven, tenzij je anders aangeeft.}}",
+      "why": {
+        "direct": "je hebt dit ook apart gedownload",
+        "unknown": "het staat in een andere afspeellijst die je misschien zelf hebt toegevoegd",
+        "taken_out": "je hebt dit apart uit de bibliotheek gehaald",
+        "held": "het staat ook in een andere afspeellijst",
+        "busy": "het wordt nog gedownload",
+        "offline": "de schijf is niet aangesloten",
+        "unseen": "het bestand is niet gevonden en Arroxy kan niet in de map kijken waarin het stond",
+        "folder_gone": "de map waarin het bestand stond, is er niet",
+        "changed": "het bestand is gewijzigd sinds Arroxy het maakte en de prullenbak kan het niet opnemen",
+        "no_trash": "de prullenbak neemt geen bestanden uit deze map op",
+        "trash_off": "de prullenbak van de schijf staat uit",
+        "too_large": "het is te groot voor de prullenbak van de schijf",
+        "long_path": "het pad van het bestand is te lang voor de prullenbak",
+        "odd_name": "een naam in het pad van het bestand eindigt op een punt of een spatie, en daar kan de prullenbak niet mee overweg"
+      }
+    },
+    "toast": {
+      "takenOut": "{count, plural, one {“{title}” is uit de bibliotheek gehaald. De bestanden blijven staan.} other {# uit de bibliotheek gehaald. De bestanden blijven staan.}}",
+      "getting": "{count, plural, one {Het ontbrekende item wordt gedownload} other {De # ontbrekende items worden gedownload}}"
+    },
+    "viewAs": {
+      "pictures": "Afbeeldingen"
+    },
+    "folders": {
+      "open": "Mappen",
+      "title": "Mappen",
+      "promise": "Arroxy wijzigt je bestanden nooit",
+      "close": "Mappen sluiten",
+      "downloads": "Downloads van Arroxy",
+      "always": "Altijd hier",
+      "files": "{count, plural, one {# bestand} other {# bestanden}}",
+      "add": "Map toevoegen…",
+      "pick": "Een map aan de bibliotheek toevoegen",
+      "sync": "Synchroniseren",
+      "stop": "Stoppen",
+      "stopFor": "Lezen van {name} stoppen",
+      "more": "Meer opties voor {name}",
+      "only": "Alleen deze map weergeven",
+      "syncOne": "Deze map synchroniseren",
+      "forget": "{count, plural, one {Het niet gevonden bestand vergeten} other {De # niet gevonden bestanden vergeten}}",
+      "readAgain": "{count, plural, one {# bestand opnieuw proberen te lezen} other {# bestanden opnieuw proberen te lezen}}",
+      "takeOut": "Uit de bibliotheek halen…",
+      "takeOutAsk": "“{name}” uit de bibliotheek halen?",
+      "takeOutSays": "Je bestanden blijven ongewijzigd waar ze zijn.",
+      "takeOutYes": "Eruithalen",
+      "empty": "Kies een map met video's of muziek die je al hebt, dan verschijnen ze hier naast je downloads.",
+      "in": "In je map",
+      "yours": "Je mappen",
+      "file": {
+        "not_found": "Niet gevonden",
+        "offline": "Schijf niet aangesloten"
+      },
+      "broken": "Kon niet worden gelezen",
+      "dated": "Bestand van"
+    }
+  },
+  "transcripts": {
+    "search": "Zoek in wat er in je video's wordt gezegd",
+    "searchNarrow": "Zoek in transcripten",
+    "searching": "Zoeken…",
+    "found": "Gevonden in {count, plural, one {# video} other {# video's}}",
+    "noMatch": "In geen enkele video wordt “{words}” gezegd.",
+    "unread": "Zoeken is niet gelukt. Probeer het opnieuw.",
+    "show": {
+      "with": "Met transcript",
+      "without": "Zonder transcript"
+    },
+    "from": "Een transcript krijg je bij de ondertiteling die je downloadt.",
+    "fromFolders": "Een transcript krijg je bij de ondertiteling die je downloadt en bij die in je eigen mappen.",
+    "getAll": "{count, plural, one {Ondertiteling voor # video ophalen…} other {Ondertiteling voor alle # video's ophalen…}}",
+    "none": "Nog geen transcripten.",
+    "allHave": "Elke video heeft een transcript.",
+    "places": "Waar het wordt gezegd",
+    "morePlaces": "{count, plural, one {Nog # plek} other {Nog # plekken}}",
+    "description": "In de beschrijving"
   },
   "agents": {
     "title": "MCP-server",
@@ -373,7 +569,9 @@
     "speed": "{speed}/s",
     "pausedBanner": "Downloads zijn gepauzeerd. Er start niets totdat je ze hervat.",
     "pausedBannerStay": "{count, plural, one {# is apart gepauzeerd en blijft gepauzeerd.} other {# zijn apart gepauzeerd en blijven gepauzeerd.}}",
-    "gettingText": "{count, plural, one {# transcript wordt opgehaald} other {# transcripten worden opgehaald}}",
+    "gettingText": "{count, plural, one {Ondertiteling voor # download wordt opgehaald} other {Ondertiteling voor # downloads wordt opgehaald}}",
+    "gettingTextDone": "Ondertiteling wordt opgehaald: {done} van {total} klaar",
+    "gettingTextPaused": "Samen met je downloads gepauzeerd",
     "gettingTextMore": "{count, plural, one {en nog #} other {en nog #}}",
     "profileRemoved": "Je profiel {profile} is verwijderd, dus je profiel is nu {now}",
     "profileHidden": "Je profiel {profile} is verborgen, dus je profiel is nu {now}",
@@ -459,7 +657,41 @@
     "unread": "Verder naar beneden staan meer voltooide downloads die niet zijn geselecteerd. Scrol omlaag om ze te laden.",
     "showAll": "Alles tonen",
     "finishedPart": "Voltooid en geannuleerd",
-    "showTranscript": "Het transcript weergeven"
+    "showTranscript": "Het transcript weergeven",
+    "anyFile": {
+      "lead": "Dat kan een link naar een video, een nummer of bijna elk ander bestand zijn:",
+      "press": "Klik er een aan om te zien hoe je de link kopieert.",
+      "paste": "Plak die daarna hierboven.",
+      "more": "Wat kan Arroxy nog meer?",
+      "video": {
+        "name": "Video",
+        "how": "Open de pagina van de video en kopieer het adres."
+      },
+      "music": {
+        "name": "Muziek",
+        "how": "Open de pagina van het nummer en kopieer het adres."
+      },
+      "pictures": {
+        "name": "Afbeeldingen",
+        "how": "Open de post met de afbeeldingen en kopieer het adres."
+      },
+      "app": {
+        "name": "App",
+        "how": "Klik op de webpagina van de app met rechts op de downloadknop en kopieer de link."
+      },
+      "archive": {
+        "name": "ZIP-archief",
+        "how": "Klik op een webpagina met rechts op de link naar het ZIP-bestand en kopieer die."
+      },
+      "disk": {
+        "name": "Schijfkopie",
+        "how": "Dit is een ISO- of DMG-bestand. Klik met rechts op de downloadknop en kopieer de link."
+      },
+      "document": {
+        "name": "Document",
+        "how": "Klik op een webpagina met rechts op de link naar de pdf en kopieer die."
+      }
+    }
   },
   "table": {
     "columns": "Kolommen",
@@ -467,12 +699,14 @@
     "headKeys": "Alt met een pijltoets verplaatst de kolom, Shift met een pijltoets wijzigt de breedte",
     "name": "Naam",
     "type": "Soort",
+    "length": "Lengte",
     "status": "Status",
     "progress": "Voortgang",
     "size": "Grootte",
     "speed": "Snelheid",
     "left": "Resterende tijd",
     "channel": "Kanaal",
+    "by": "Door",
     "site": "Site",
     "quality": "Kwaliteit",
     "added": "Toegevoegd op",
@@ -484,9 +718,11 @@
       "linkStopped": "Link werkt niet meer"
     },
     "told": {
+      "check_match": "Even controleren",
       "better_signed_in": "{what, select, quality {Beter na aanmelden} original {Beter na aanmelden} other {Meer na aanmelden}}",
       "taken_as_served": "Zonder {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeeldingen} documents {document} files {bestand} subtitles {ondertiteling} transcript {audio} other {{kind}}}",
       "nothing_kept": "Niets gedownload",
+      "only_previews": "Alleen fragmenten",
       "entries_wrong_kind": "{count, number} overgeslagen"
     }
   },
@@ -582,9 +818,9 @@
     "needsYou": "Wacht op jou"
   },
   "add": {
-    "label": "Links om te downloaden",
-    "placeholder": "Plak links om te downloaden",
-    "placeholderNarrow": "Plak links",
+    "label": "Links om te downloaden, of woorden om naar te zoeken",
+    "placeholder": "Plak een link naar bijna elk bestand, of typ om te zoeken",
+    "placeholderNarrow": "Plak een link of zoek",
     "paste": "Plakken",
     "pasteHint": "De gekopieerde links opzoeken",
     "pasteKeys": "Arroxy kan het klembord hier niet lezen. Druk op {keys} om te plakken.",
@@ -626,6 +862,7 @@
     "embedFacts": "Een pagina · 1 {word, select, videos {video} tracks {nummer} posts {post} other {item}} (ingesloten inhoud van {host})",
     "pausedVideoHint": "Voegt het gepauzeerd toe; Hervatten start het",
     "pausedAllHint": "Ze wachten gepauzeerd in Downloads",
+    "importSongs": "Lijst met nummers importeren",
     "noLinks": "Geen link gevonden. Een link begint met https://, zoals https://www.youtube.com/watch?v=…",
     "pausedHint": "Voegt ze gepauzeerd toe; Hervatten start ze",
     "with": {
@@ -678,6 +915,8 @@
     },
     "bar": {
       "download": "Downloaden",
+      "searchFor": "{named, select, yes {Op {search} zoeken} other {Zoeken}} naar “{words}”",
+      "searchHint": "Laat zien wat er is gevonden, zodat je kunt kiezen. Er wordt nog niets gedownload. Enter in het vak doet hetzelfde.",
       "downloadAgain": "Opnieuw downloaden",
       "continue": "Doorgaan",
       "continueHint": "Met deze link gaat je bestaande download verder",
@@ -693,7 +932,7 @@
       "allN": "Alle {count, number}",
       "firstN": "Eerste {count, number}",
       "more": "Meer manieren: {tile}",
-      "howMany": "Hoeveel uit {kind, select, playlist {deze afspeellijst} album {dit album} mix {deze Mix} uploads {dit kanaal} liked {deze gelikete video's} watch_later {Later bekijken} channel {dit kanaal} tab {dit kanaal} search {deze zoekresultaten} show {deze show} feed {deze feed} gallery {deze galerij} post {deze post} other {deze afspeellijst}}",
+      "howMany": "Hoeveel uit {kind, select, playlist {de afspeellijst} album {het album} mix {de Mix} uploads {het kanaal} liked {de gelikete video's} watch_later {Later bekijken} channel {het kanaal} tab {het kanaal} search {de zoekresultaten} show {de show} feed {de feed} gallery {de galerij} post {de post} other {de afspeellijst}}",
       "sizeKnown": "De lijst heeft {count, plural, one {# {word, select, tracks {nummer} posts {post} items {item} other {video}}} other {# {word, select, tracks {nummers} posts {posts} items {items} other {video's}}}}.",
       "sizeUnknown": "Hoeveel het er zijn, is nog niet bekend.",
       "anyNumber": "Elk aantal",
@@ -714,6 +953,7 @@
       "inDownloads": "Staat al in Downloads: ‘Opnieuw downloaden’ voegt nog een kopie toe",
       "allHad": "Je hebt deze hele lijst al. Open “Eerst kiezen…” om er iets van opnieuw te downloaden.",
       "list": "Downloaden: {does}",
+      "topResult": "het bovenste zoekresultaat",
       "listFirstOf": "de eerste {kept, number} van {total, number} (alle {total, number} via ▾)",
       "listFirst": "de eerste {kept, number}",
       "listFirstSome": "de eerste {word, select, tracks {nummers} posts {posts} items {items} other {video's}}",
@@ -746,15 +986,21 @@
   "pastePane": {
     "label": "Je geplakte links",
     "title": "{count, plural, one {# geplakte link} other {# geplakte links}}",
+    "titleNames": "{names, plural, one {# titel} other {# titels}}{links, plural, =0 {} one { en # link} other { en # links}}",
     "context": "Geplakt om {time} · {done, number} van {count, number} opgezocht",
     "edit": "Links bewerken",
+    "editNames": "Lijst bewerken",
     "close": "Plakpaneel sluiten",
     "show": "Weergeven",
     "all": "Alle {count, number}",
     "notAddedFilter": "Niet toegevoegd {count, number}",
+    "check": "{count, number} te controleren",
     "ticked": "{ticked, number} van {count, plural, one {# link aangevinkt} other {# links aangevinkt}}{picked, plural, =0 {} one { · # afspeellijst gekozen} other { · # afspeellijsten gekozen}}",
+    "tickedNames": "{ticked, number} van {count, number} aangevinkt",
     "tickAll": "Alle links aanvinken",
+    "tickAllNames": "Alles aanvinken",
     "untickAll": "Alle links uitvinken",
+    "untickAllNames": "Alles uitvinken",
     "tickShown": "{count, plural, one {De getoonde link aanvinken} other {De # getoonde links aanvinken}}",
     "untickShown": "{count, plural, one {De getoonde link uitvinken} other {De # getoonde links uitvinken}}",
     "hiddenByFind": "{count, plural, one {# aangevinkte link verborgen door Zoeken} other {# aangevinkte links verborgen door Zoeken}}",
@@ -795,20 +1041,40 @@
     "linkOf": "geplakte link {n, number}",
     "pauseThem": "{count, plural, one {Pauzeren} other {Alle pauzeren}}"
   },
+  "names": {
+    "for": "voor “{name}”",
+    "nothing": "Niets gevonden",
+    "next": "Volgend resultaat",
+    "nextFor": "Volgend resultaat voor “{name}”",
+    "allFor": "Alle resultaten voor “{name}”",
+    "reading": "Resultaten lezen…",
+    "elsewhere": "{count, plural, one {Deze ergens anders zoeken} other {Deze ergens anders zoeken}}",
+    "restElsewhere": "{count, plural, one {De andere downloaden, deze titel ergens anders zoeken} other {De andere downloaden, deze titels ergens anders zoeken}}",
+    "lookedUp": "{done, number} van {count, plural, one {# titel} other {# titels}} opgezocht",
+    "paced": "{done, number} van {count, plural, one {# titel} other {# titels}} opgezocht. {timed, select, yes {De volgende komen vanaf {time}} other {De volgende komen later}}, zodat {site} Arroxy niet weigert.",
+    "turnedAway": "{site} weigerde Arroxy na {done, plural, one {# titel} other {# titels}}. {left, plural, one {De overige titel blijft bewaard} other {De overige # blijven bewaard}}{timed, select, yes {, en Arroxy probeert het om {time} opnieuw} other {}}.",
+    "nothingFor": "Niets gevonden voor {count, plural, one {# titel} other {# titels}}"
+  },
   "several": {
     "button": "Meerdere links",
-    "buttonHint": "Voeg een lijst met links toe, tekst met links erin of een bestand met links",
-    "title": "Meerdere links toevoegen",
+    "buttonHint": "Voeg een lijst met links of titels toe, tekst met links erin of een bestand met links of titels",
+    "title": "Meerdere links of titels",
     "context": "Plak of typ ze, of zet hier ergens een bestand neer",
     "close": "Meerdere links sluiten",
-    "box": "Links, of tekst met links erin",
-    "keysHint": "{enter} zoekt de links op; {shiftEnter} begint een nieuwe regel.",
-    "placeholder": "Eén link per regel, of tekst met links erin: notities, een e-mail, een opgeslagen pagina",
+    "box": "Links of titels, één per regel, of tekst met links erin",
+    "keysHint": "{enter} zoekt ze op; {shiftEnter} begint een nieuwe regel.",
+    "placeholder": "Eén link of titel per regel, of tekst met links erin: notities, een e-mail, een opgeslagen pagina",
     "openFile": "Een bestand openen…",
-    "fileTypes": ".txt, .csv, .html, bladwijzers: Arroxy vindt de links erin",
+    "fileTypes": ".txt, .csv, .html, bladwijzers, een ZIP-bestand met lijsten met nummers: Arroxy vindt de links of titels erin",
     "file": "{name} · {count, plural, one {# link} other {# links}}",
     "fileUnread": "{name} · {count, plural, =0 {kon niet worden gelezen} one {kon niet opnieuw worden gelezen, # link behouden} other {kon niet opnieuw worden gelezen, # links behouden}}",
+    "fileNames": "{name} · {count, plural, one {# titel} other {# titels}}",
+    "fileColumns": "{name} · geen links of nummers gevonden. Een lijst met nummers moet een kolom hebben die “Titel” of “Lied” heet",
+    "filePacked": "{name} · geen lijst met nummers gevonden in dit ZIP-bestand. Pak het uit en open dan de bestanden die erin zitten",
+    "fileSaving": "{name} · Arroxy kan het zo niet lezen. Sla het op als CSV UTF-8 en open dan dat bestand",
+    "fromSpotify": "Afspeellijst op Spotify? {exportify} slaat die op als bestand.",
     "dropFile": "Links uit {name} weglaten",
+    "dropNames": "Titels uit {name} weglaten",
     "found": "{count, plural, one {# link gevonden} other {# links gevonden}}",
     "from": "{typed, number} getypt, {files, number} uit {fileCount, plural, one {het bestand} other {de bestanden}}",
     "had": "{count, plural, one {# daarvan heb je al} other {# daarvan heb je al}}",
@@ -819,11 +1085,20 @@
     "otherSites": "{count, plural, one {# andere site} other {# andere sites}}",
     "otherNote": "Arroxy zou elke pagina proberen; de meeste van zulke pagina's bevatten niets om te downloaden",
     "someTicked": "{ticked, number} van {count, number}",
-    "nothingYet": "Er wordt nog niets gedownload: Opzoeken laat zien wat elke link bevat, en daarna kies je zelf.",
+    "names": "{count, plural, one {# titel} other {# titels}}",
+    "namesNote": "Elke titel wordt gezocht, en het resultaat dat het best past, wordt voor je aangevinkt",
+    "plainLines": "{count, plural, one {# regel zonder link} other {# regels zonder link}}",
+    "plainNote": "Vink de regels aan die een nummer of een video noemen om die te zoeken",
+    "tooLong": "{count, plural, one {# regel is te lang om op te zoeken} other {# regels zijn te lang om op te zoeken}}",
+    "nothingYet": "Er wordt nog niets gedownload: Opzoeken laat zien wat elke link of titel oplevert, en daarna kies je zelf.",
     "empty": "Plak, typ of open een bestand om te beginnen",
     "left": "{count, plural, one {# link niet aangevinkt} other {# links niet aangevinkt}}",
+    "namesRest": "{most, number} titels tegelijk: {count, plural, one {de overige titel blijft} other {de overige # blijven}} hier voor de volgende keer Opzoeken",
     "replaces": "Opzoeken vervangt de {count, plural, one {# wachtende link} other {# wachtende links}}",
+    "replacesNames": "Opzoeken vervangt de {count, plural, one {# wachtende titel} other {# wachtende titels en links}}: download eerst wat je daarvan wilt hebben",
     "lookUp": "{count, plural, =0 {Opzoeken} one {# link opzoeken} other {# links opzoeken}}",
+    "lookUpNames": "{count, plural, one {# titel opzoeken} other {# titels opzoeken}}",
+    "lookUpAll": "{count, number} opzoeken",
     "links": {
       "buttonHint": "Voeg een lijst met links toe, tekst met links erin of een bestand met links",
       "title": "Meerdere links toevoegen",
@@ -859,6 +1134,7 @@
     "answered": "Keuze opgeslagen",
     "entriesAdded": "{count, plural, one {# item toegevoegd} other {# items toegevoegd}}",
     "retrying": "{count, plural, one {# download wordt opnieuw geprobeerd} other {# downloads worden opnieuw geprobeerd}}",
+    "gettingSubtitles": "{count, plural, one {Ondertiteling voor # video wordt opgehaald} other {Ondertiteling voor # video's wordt opgehaald}}",
     "folderChanged": "{count, plural, one {# download wordt opgeslagen in {folder}} other {# downloads worden opgeslagen in {folder}}}",
     "listFolderChanged": "Deze lijst wordt voortaan opgeslagen in {folder}. Downloads die al zijn gestart of een eigen map hebben, houden hun map.",
     "stayed": "{count, plural, one {# download is intussen gewijzigd en blijft daarom in de lijst} other {# downloads zijn intussen gewijzigd en blijven daarom in de lijst}}",
@@ -933,7 +1209,8 @@
         "live": "Live betekent nu bezig of nog te komen. Een afgelopen livestream telt als video.",
         "duration": "Lijstitems blijven erin als hun site dit niet vermeldt.",
         "date": "Lijstitems blijven erin als hun site dit niet vermeldt.",
-        "views": "Lijstitems blijven erin als hun site dit niet vermeldt."
+        "views": "Lijstitems blijven erin als hun site dit niet vermeldt.",
+        "size": "Lijstitems blijven erin als hun site dit niet vermeldt."
       },
       "convert": {
         "quality": "Arroxy zet dit om naar de eigen instelling van elke encoder, zodat het op de videokaart en op de processor hetzelfde betekent.",
@@ -1119,7 +1396,8 @@
     "transcript": {
       "source": {
         "uploaded": "Uit de ondertiteling van de uploader",
-        "automatic": "Uit de automatische ondertiteling van de site"
+        "automatic": "Uit de automatische ondertiteling van de site",
+        "file": "Uit de eigen ondertiteling van je bestand"
       },
       "made": "gemaakt op {when}",
       "find": "Zoeken in het transcript",
@@ -1134,7 +1412,8 @@
         "no_spoken_captions": "De site heeft geen ondertiteling in de gesproken taal.",
         "captions_not_sent": "De site heeft de ondertiteling niet verstuurd. Probeer het later opnieuw.",
         "too_large": "De ondertiteling van de site is te groot om te lezen.",
-        "failed": "Kon het transcript niet ophalen."
+        "failed": "Kon het transcript niet ophalen.",
+        "no_language": "De site heeft geen ondertiteling in een taal waar je om hebt gevraagd."
       },
       "sourceOther": "Uit een andere bron",
       "unread": "Kon het transcript niet lezen.",
@@ -1456,7 +1735,8 @@
     },
     "trash": {
       "title": "{count, plural, one {De bestanden van deze download naar de prullenbak verplaatsen?} other {De bestanden van # downloads naar de prullenbak verplaatsen?}}",
-      "counting": "De bestanden van deze downloads naar de prullenbak verplaatsen?"
+      "counting": "De bestanden van deze downloads naar de prullenbak verplaatsen?",
+      "body": "{count, plural, one {De download blijft} other {De downloads blijven}} in de lijst staan."
     },
     "forGood": {
       "title": "{count, plural, one {Dit bestand definitief verwijderen?} other {Deze # bestanden definitief verwijderen?}}",
@@ -1901,7 +2181,10 @@
       }
     },
     "pinnedHint": "Met de punaise naast een keuze blijft die op deze pagina staan, in “Voor deze keer” en bovenaan elk profiel en elke download.",
-    "pinnedNone": "Er is niets vastgezet."
+    "pinnedNone": "Er is niets vastgezet.",
+    "tips": "Tips",
+    "canDoHint": "Wat je misschien nog niet kent, steeds met een korte animatie.",
+    "canDoOpen": "Openen"
   },
   "sites": {
     "forgetAll": "{count, plural, one {De regel voor # site verwijderen} other {Alle # verwijderen}}",
@@ -2525,6 +2808,7 @@
     "readsGone": "Deze downloads gebruiken een profiel dat inmiddels is verwijderd: geef ze een ander.",
     "pastedBy": "Link {n, number} downloadt dit",
     "untickedByYou": "Door jou uitgevinkt",
+    "unsaid": "{filters}: niet vermeld door de site",
     "haveItIn": "Je hebt het in {folder}"
   },
   "coming": {
@@ -2705,6 +2989,165 @@
       "point2": "Je kunt je op elk moment afmelden bij een cloudopslagdienst, en de bestanden die je hebt gedownload, blijven bewaard"
     }
   },
+  "canDo": {
+    "file": {
+      "name": "Bijna elk bestand",
+      "what": "Apps, ZIP-archieven, schijfkopieën, documenten: als een link naar een bestand leidt, kan Arroxy het meestal downloaden. Valt je internet weg, dan gaat de download later vanzelf verder."
+    },
+    "playlist": {
+      "name": "Hele afspeellijsten of kanalen",
+      "what": "Plak de link van een afspeellijst of een kanaal. Download alles, of kies de video's die je wilt."
+    },
+    "several_links": {
+      "name": "Veel links tegelijk",
+      "what": "Klik op “Meerdere links” en plak ze allemaal, of sleep er een tekstbestand met links naartoe."
+    },
+    "explore": {
+      "name": "Browsen in Arroxy",
+      "what": "Verkennen is een browser in Arroxy. Klik met rechts op de link van een video om die te downloaden zonder hem te openen."
+    },
+    "shortcut": {
+      "name": "Vanuit elke app, met een sneltoets",
+      "what": "Kopieer ergens een link en druk op de sneltoets. De download start, en jij blijft waar je bent."
+    },
+    "agent": {
+      "name": "Vraag het je AI-agent",
+      "what": "Verbind Claude, Codex of een andere agent en vraag het in je eigen woorden. De agent downloadt met Arroxy."
+    },
+    "sound": {
+      "name": "Alleen de audio",
+      "what": "Kies “Alleen audio” als profiel, en je krijgt een video als audiobestand."
+    },
+    "part": {
+      "name": "Alleen een deel van een video",
+      "what": "Klik op “Eerst kiezen…” en stel in waar het deel begint en eindigt, of kies hoofdstukken."
+    },
+    "start_time": {
+      "name": "'s Nachts starten",
+      "what": "Klik op de pijl naast Downloaden en stel een tijd in. Arroxy wacht en start dan vanzelf."
+    },
+    "sleep": {
+      "name": "Slaapstand als alles klaar is",
+      "what": "Open in Downloads “Meer acties” en zet “Slaapstand als alles klaar is” aan. Na de laatste download gaat de computer in de slaapstand."
+    },
+    "transcript": {
+      "name": "Lezen wat er wordt gezegd",
+      "what": "Open een voltooide download en daarna het tabblad “Transcript”. Je kunt de tekst lezen, doorzoeken of kopiëren."
+    },
+    "change": {
+      "name": "Een bestand bijknippen of converteren",
+      "what": "Open het menu ⋯ van een voltooide video: “Bijknippen”, “Audio extraheren” of “Converteren”. Je krijgt een kopie, en de video blijft bewaard."
+    },
+    "group": {
+      "ways": "Manieren om te downloaden",
+      "just": "Precies wat je wilt",
+      "meanwhile": "Terwijl je iets anders doet",
+      "after": "Na het downloaden"
+    },
+    "more": "En meer",
+    "go": {
+      "paste": "Een link plakken",
+      "several": "“Meerdere links” openen",
+      "explore": "Verkennen openen",
+      "shortcut": "De sneltoets instellen",
+      "agents": "Agents openen",
+      "profile": "“Alleen audio” weergeven",
+      "more": "Weergeven in Downloads",
+      "lastVideo": "Je laatste video openen",
+      "inApp": "Dit vind je in de Arroxy-app op je computer."
+    },
+    "smaller": {
+      "quality": "Kwaliteit tot 8K",
+      "subtitles": "Ondertiteling",
+      "sponsors": "Sponsors overslaan",
+      "signIn": "Aanmelden bij sites",
+      "speed": "Snelheidslimiet",
+      "media": "Mappen voor een mediaserver",
+      "themes": "Acht thema's",
+      "command": "Opdrachtregel"
+    },
+    "play": {
+      "kite": "Zelf een vlieger maken",
+      "kiteBy": "De Winderige Heuvel",
+      "bread": "Thuis brood bakken",
+      "breadBy": "De Rustige Keuken",
+      "harbour": "De haven bij zonsopgang",
+      "harbourBy": "Stille Lucht Films",
+      "train": "Nachttrein",
+      "playlist": "Rustige avonden",
+      "openLink": "Link openen",
+      "chat": "Moet je deze zien!",
+      "agent": "Je AI-agent",
+      "ask": "Download de drie nieuwste video's van Stille Lucht Films",
+      "answer": "Ik download ze met Arroxy…",
+      "answered": "Klaar. Ze zijn alle drie gedownload.",
+      "word": "bloem",
+      "line1": "Vandaag bakken we brood met vier ingrediënten.",
+      "line2": "Neem 500 gram bloem en een beetje zout.",
+      "line3": "Nu het water, niet te koud.",
+      "line4": "Nog wat bloem op tafel, zodat het niet plakt.",
+      "line5": "Laat het een uur rusten."
+    },
+    "used": "Dit gebruik je al"
+  },
+  "tip": {
+    "label": "Tip",
+    "new": "Nieuw",
+    "file": {
+      "lead": "Arroxy is niet alleen voor video's.",
+      "text": "Het downloadt ook apps, ZIP-archieven, pdf's en bijna elk ander bestand."
+    },
+    "shortcut": {
+      "lead": "Je hoeft niet te plakken.",
+      "text": "Kopieer een link in welke app dan ook en druk op {keys}: de download start.",
+      "off": "Stel een sneltoets in voor Arroxy: kopieer een link in welke app dan ook, druk op de sneltoets, en de download start."
+    },
+    "part": {
+      "lead": "Heb je maar een deel van een video nodig?",
+      "text": "Plak de link, klik op “Eerst kiezen…” en stel in waar het deel begint en eindigt."
+    },
+    "explore": {
+      "lead": "Je hoeft een video niet te openen.",
+      "text": "Klik in Verkennen met rechts op de link en kies Downloaden."
+    },
+    "transcript": {
+      "lead": "Je kunt lezen wat er in een video wordt gezegd.",
+      "text": "Open een voltooide download en daarna het tabblad “Transcript”."
+    },
+    "sound": {
+      "lead": "Wil je alleen de audio?",
+      "text": "Kies “Alleen audio” als profiel, en je krijgt een audiobestand."
+    },
+    "several_links": {
+      "lead": "Veel links?",
+      "text": "Klik op “Meerdere links” en plak ze allemaal tegelijk."
+    },
+    "start_time": {
+      "lead": "Grote download? Laat hem 's nachts starten.",
+      "text": "Plak de link, klik op de pijl naast Downloaden en stel de starttijd in."
+    },
+    "agent": {
+      "lead": "Gebruik je een AI-agent?",
+      "text": "Verbind Claude of Codex onder Agents en laat de agent voor je downloaden."
+    },
+    "change": {
+      "lead": "Je kunt een voltooide video bijknippen of converteren.",
+      "text": "Open het menu ⋯ van de video: “Bijknippen”, “Audio extraheren” of “Converteren”."
+    },
+    "sleep": {
+      "lead": "Ga je naar bed?",
+      "text": "Open “Meer acties” en zet “Slaapstand als alles klaar is” aan: na de laatste download gaat de computer in de slaapstand."
+    },
+    "playlist": {
+      "lead": "Een afspeellijst of een kanaal kan ook.",
+      "text": "Plak de link en download alles, of alleen de video's die je wilt."
+    },
+    "table": {
+      "lead": "Je hebt ruimte voor de tabel.",
+      "text": "Die toont meer downloads tegelijk, met grootte, snelheid en map.",
+      "try": "De tabel uitproberen"
+    }
+  },
   "crash": {
     "stopped": "Dit deel van het venster werkt niet meer.",
     "reload": "Opnieuw laden",
@@ -2841,5 +3284,21 @@
     "offerNo": "Nee, bedankt",
     "offerDone": "Arroxy kiest het profiel nu op basis van de link.",
     "offerDoneUsual": "Al het andere krijgt nu {profile} in plaats van {was}. Links met een eigen regel krijgen het profiel van die regel."
+  },
+  "getSubtitles": {
+    "reach": "{count, plural, one {# video} other {# video's}}",
+    "noteSeveral": "Alleen de ondertiteling wordt gedownload, de video's niet opnieuw.",
+    "noteSeveralInside": "Alleen de ondertiteling wordt gedownload, de video's niet opnieuw. Elk videobestand wordt vervangen door een bestand met de ondertiteling erin; de oude gaan naar de prullenbak.",
+    "note": "Alleen de ondertiteling wordt gedownload, de video niet opnieuw.",
+    "noteInside": "Alleen de ondertiteling wordt gedownload, de video niet opnieuw. Het videobestand wordt vervangen door een bestand met de ondertiteling erin; het oude gaat naar de prullenbak.",
+    "getting": "De ondertiteling wordt opgehaald",
+    "saved": "{name} opgeslagen",
+    "inside": "Nu in de video: {languages}",
+    "kept": "De tekst wordt bij deze download bewaard.",
+    "notSent": "Kon de ondertiteling in {languages} niet ophalen.",
+    "noLanguage": "De site heeft geen ondertiteling in {languages}.",
+    "failed": "Kon de ondertiteling niet ophalen.",
+    "notInside": "Kon de ondertiteling niet in de video zetten.",
+    "nothing": "Je hebt deze ondertiteling al."
   }
 }

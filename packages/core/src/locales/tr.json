@@ -1,4 +1,9 @@
 {
+  "openWith": {
+    "title": "“{name}” dosyasını şununla aç",
+    "open": "Aç",
+    "cancel": "İptal"
+  },
   "notes": {
     "v1_2_0": {
       "any-file_lead": "Dilediğiniz dosyayı kaydedin.",

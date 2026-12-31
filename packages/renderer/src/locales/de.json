@@ -6,6 +6,7 @@
     "queue": "Downloads",
     "needYou": "{count, plural, one {# wartet auf Sie} other {# warten auf Sie}}",
     "counted": "{screen}, {count}",
+    "library": "Bibliothek",
     "profiles": "Profile",
     "signIns": "Websites",
     "explore": "Erkunden",
@@ -21,7 +22,202 @@
     "coming": "Ausblick",
     "figureDownloading": "Wird heruntergeladen · {figure}",
     "figureFinishing": "Wird fertiggestellt · {size}",
-    "figurePaused": "Pausiert · {figure}"
+    "figurePaused": "Pausiert · {figure}",
+    "canDo": "Was Arroxy kann"
+  },
+  "library": {
+    "search": "Titel, Interpret oder Datei",
+    "searchLabel": "Bibliothek durchsuchen",
+    "searchThese": "Diese {word, select, lessons {Lektionen} tracks {Titel} episodes {Folgen} videos {Videos} other {Elemente}} durchsuchen",
+    "unit": "{count, plural, one {Element} other {Elemente}}",
+    "chip": {
+      "media": "Medien",
+      "videos": "Videos",
+      "music": "Musik",
+      "podcasts": "Podcasts",
+      "shows": "Serien",
+      "films": "Filme",
+      "courses": "Kurse",
+      "books": "Bücher",
+      "pictures": "Bilder",
+      "documents": "Dokumente",
+      "files": "Dateien"
+    },
+    "sort": {
+      "course": "Kurs",
+      "album": "Album",
+      "podcast": "Podcast",
+      "show": "Serie",
+      "channel": "Kanal",
+      "playlist": "Playlist",
+      "videos": "Video",
+      "music": "Song",
+      "podcasts": "Folge",
+      "shows": "Folge",
+      "films": "Film",
+      "courses": "Lektion",
+      "books": "Buch",
+      "pictures": "Bild",
+      "documents": "Dokument",
+      "files": "Datei"
+    },
+    "things": "{count, plural, one {# {word, select, lessons {Lektion} tracks {Titel} episodes {Folge} videos {Video} other {Element}}} other {# {word, select, lessons {Lektionen} tracks {Titel} episodes {Folgen} videos {Videos} other {Elemente}}}}",
+    "thingsOf": "{count} von {total, plural, one {# {word, select, lessons {Lektion} tracks {Titel} episodes {Folge} videos {Video} other {Element}}} other {# {word, select, lessons {Lektionen} tracks {Titeln} episodes {Folgen} videos {Videos} other {Elementen}}}}",
+    "ofAll": "{count} von {total}",
+    "missing": "{count, plural, one {# nicht heruntergeladen} other {# nicht heruntergeladen}}",
+    "coming": "{count, plural, one {# unterwegs} other {# unterwegs}}",
+    "today": "heute",
+    "notFound": "Nicht gefunden",
+    "someNotFound": "{count, plural, one {# nicht gefunden} other {# nicht gefunden}}",
+    "onDrive": "Auf „{drive}“, nicht verbunden",
+    "someOnDrive": "{count, plural, one {# auf „{drive}“, nicht verbunden} other {# auf „{drive}“, nicht verbunden}}",
+    "someOffline": "{count, plural, one {# auf einem nicht verbundenen Laufwerk} other {# auf einem nicht verbundenen Laufwerk}}",
+    "goneFrom": "Nicht mehr auf {site}",
+    "takenOut": "Herausgenommen",
+    "takenOutHint": "Die Dateien bleiben, wo sie sind.",
+    "countTakenOut": "{count, plural, one {# herausgenommen} other {# herausgenommen}}",
+    "countGone": "{count, plural, one {# auf der Website nicht mehr vorhanden} other {# auf der Website nicht mehr vorhanden}}",
+    "when": "Heruntergeladen",
+    "hidden": "Ausgeblendet",
+    "saidIn": "In {count, plural, one {# Video} other {# Videos}} gesagt",
+    "inAll": "Insgesamt {count, number}",
+    "selection": "Auswahl in der Bibliothek",
+    "takes": "{label} ({count})",
+    "openList": "Inhalt anzeigen",
+    "showThem": "{count, plural, one {{word, select, lessons {Lektion} tracks {Titel} episodes {Folge} videos {Video} other {Element}} anzeigen} other {# {word, select, lessons {Lektionen} tracks {Titel} episodes {Folgen} videos {Videos} other {Elemente}} anzeigen}}",
+    "getMissing": "{count, plural, one {Fehlendes Element herunterladen} other {# fehlende Elemente herunterladen}}",
+    "getAll": "Alles Fehlende herunterladen",
+    "atSite": "Auf {site} öffnen",
+    "missingOnly": "Fehlende",
+    "didntArrive": "Nicht heruntergeladen",
+    "standing": {
+      "taken_out": "Herausgenommen",
+      "coming": "Unterwegs",
+      "trashed": "Dateien entfernt"
+    },
+    "listGone": "Nicht mehr in der Bibliothek.",
+    "empty": {
+      "all": "Noch nichts vorhanden",
+      "allBody": "Alles, was Sie herunterladen, erscheint hier, sobald es fertig ist: Videos, Songs und Dokumente einzeln, Playlists, Alben und Kurse jeweils als ein Eintrag.",
+      "folders": "Auch Videos und Musik, die Sie bereits haben, können hier erscheinen.",
+      "media": "Noch keine Videos, Musik oder Dokumente",
+      "toFiles": "{count, plural, one {# Datei anzeigen} other {# Dateien anzeigen}}",
+      "chip": "Nichts von dieser Art",
+      "search": "Keine Treffer für „{text}“",
+      "filter": "Keine Treffer für diese Filter",
+      "takenOut": "Nichts herausgenommen",
+      "takenOutBody": "Was Sie aus der Bibliothek herausnehmen, wartet hier mitsamt seinen Dateien, bis Sie es zurücklegen.",
+      "missing": "Es fehlt nichts",
+      "list": "Diese Liste ist leer"
+    },
+    "fact": {
+      "sort": "Typ",
+      "has": "Vorhanden",
+      "state": "Status",
+      "by": "Von",
+      "from": "Quelle",
+      "newest": "Heruntergeladen",
+      "length": "Länge",
+      "size": "Größe",
+      "arrived": "Ursprüngliches Format",
+      "lists": "Teil von",
+      "folder": "Ordner",
+      "files": "{count, plural, one {Datei} other {Dateien}}"
+    },
+    "pane": {
+      "about": "Info",
+      "close": "Details schließen",
+      "label": "Details aus der Bibliothek"
+    },
+    "trash": {
+      "going": "Wird in den Papierkorb verschoben…",
+      "counting": "In den Papierkorb verschieben?",
+      "title": "{count, plural, one {# Datei in den Papierkorb verschieben?} other {# Dateien in den Papierkorb verschieben?}}",
+      "none": "Davon kann nichts in den Papierkorb verschoben werden",
+      "body": "{count, plural, one {Das Element verschwindet auch aus der Bibliothek.} other {Die Elemente verschwinden auch aus der Bibliothek.}}",
+      "bodySome": "Was verschoben wird, verschwindet auch aus der Bibliothek.",
+      "gone": "{count, plural, one {# Datei ist nicht mehr vorhanden.} other {# Dateien sind nicht mehr vorhanden.}}",
+      "staying": "{count, plural, one {# bleibt} other {# bleiben}}",
+      "stays": "{title}: {why}",
+      "more": "{count, plural, one {und # weiteres} other {und # weitere}}",
+      "unknown": "{count, plural, =0 {Auch ältere verschieben} one {Auch # älteres Element verschieben} other {Auch # ältere Elemente verschieben}}",
+      "unknownWhy": "{count, plural, one {Dieses Element war schon da, bevor Arroxy festhielt, was Sie selbst hinzugefügt haben, und bleibt daher, sofern Sie nichts anderes angeben.} other {Diese Elemente waren schon da, bevor Arroxy festhielt, was Sie selbst hinzugefügt haben, und bleiben daher, sofern Sie nichts anderes angeben.}}",
+      "why": {
+        "direct": "Sie haben es auch einzeln heruntergeladen",
+        "unknown": "es ist in einer anderen Playlist, die Sie vielleicht selbst hinzugefügt haben",
+        "taken_out": "Sie haben es einzeln aus der Bibliothek herausgenommen",
+        "held": "es ist auch in einer anderen Playlist",
+        "busy": "es wird noch heruntergeladen",
+        "offline": "das Laufwerk ist nicht verbunden",
+        "unseen": "die Datei wurde nicht gefunden, und Arroxy hat keinen Zugriff auf den Ordner, in dem sie lag",
+        "folder_gone": "der Ordner, in dem die Datei lag, ist nicht vorhanden",
+        "changed": "die Datei wurde geändert, seit Arroxy sie erstellt hat, und der Papierkorb nimmt sie nicht auf",
+        "no_trash": "der Papierkorb nimmt keine Dateien aus diesem Ordner auf",
+        "trash_off": "der Papierkorb des Laufwerks ist deaktiviert",
+        "too_large": "die Datei ist zu groß für den Papierkorb des Laufwerks",
+        "long_path": "der Pfad der Datei ist zu lang für den Papierkorb",
+        "odd_name": "ein Name im Pfad der Datei endet mit einem Punkt oder einem Leerzeichen, und das lässt der Papierkorb nicht zu"
+      }
+    },
+    "toast": {
+      "takenOut": "{count, plural, one {„{title}“ wurde aus der Bibliothek herausgenommen. Die Dateien bleiben erhalten.} other {# aus der Bibliothek herausgenommen. Die Dateien bleiben erhalten.}}",
+      "getting": "{count, plural, one {Fehlendes Element wird heruntergeladen} other {# fehlende Elemente werden heruntergeladen}}"
+    },
+    "viewAs": {
+      "pictures": "Bilder"
+    },
+    "folders": {
+      "open": "Ordner",
+      "title": "Ordner",
+      "promise": "Arroxy ändert Ihre Dateien nie",
+      "close": "„Ordner“ schließen",
+      "downloads": "Downloads von Arroxy",
+      "always": "Immer hier",
+      "files": "{count, plural, one {# Datei} other {# Dateien}}",
+      "add": "Ordner hinzufügen…",
+      "pick": "Ordner zur Bibliothek hinzufügen",
+      "sync": "Abgleichen",
+      "stop": "Abbrechen",
+      "stopFor": "Lesen von {name} abbrechen",
+      "more": "Weitere Aktionen für {name}",
+      "only": "Nur diesen Ordner anzeigen",
+      "syncOne": "Diesen Ordner abgleichen",
+      "forget": "{count, plural, one {Nicht gefundene Datei vergessen} other {# nicht gefundene Dateien vergessen}}",
+      "readAgain": "{count, plural, one {Erneut versuchen, # Datei zu lesen} other {Erneut versuchen, # Dateien zu lesen}}",
+      "takeOut": "Aus der Bibliothek herausnehmen…",
+      "takeOutAsk": "„{name}“ aus der Bibliothek herausnehmen?",
+      "takeOutSays": "Ihre Dateien bleiben unverändert dort, wo sie sind.",
+      "takeOutYes": "Herausnehmen",
+      "empty": "Wählen Sie einen Ordner mit Videos oder Musik aus, die Sie bereits haben, und sie erscheinen hier neben Ihren Downloads.",
+      "in": "In Ihrem Ordner",
+      "yours": "Ihre Ordner",
+      "file": {
+        "not_found": "Nicht gefunden",
+        "offline": "Laufwerk nicht verbunden"
+      },
+      "broken": "Konnte nicht gelesen werden",
+      "dated": "Datei vom"
+    }
+  },
+  "transcripts": {
+    "search": "Durchsuchen, was in Ihren Videos gesagt wird",
+    "searchNarrow": "In Transkripten suchen",
+    "searching": "Suche läuft…",
+    "found": "In {count, plural, one {# Video} other {# Videos}} gefunden",
+    "noMatch": "In keinem Video wird „{words}“ gesagt.",
+    "unread": "Die Suche ist fehlgeschlagen. Versuchen Sie es erneut.",
+    "show": {
+      "with": "Mit Transkript",
+      "without": "Ohne Transkript"
+    },
+    "from": "Ein Transkript erhalten Sie zusammen mit den Untertiteln, die Sie herunterladen.",
+    "fromFolders": "Ein Transkript erhalten Sie zusammen mit den Untertiteln, die Sie herunterladen, und mit denen in Ihren eigenen Ordnern.",
+    "getAll": "{count, plural, one {Untertitel für # Video abrufen…} other {Untertitel für alle # Videos abrufen…}}",
+    "none": "Noch keine Transkripte.",
+    "allHave": "Jedes Video hat ein Transkript.",
+    "places": "Fundstellen im Video",
+    "morePlaces": "{count, plural, one {# weitere Stelle} other {# weitere Stellen}}",
+    "description": "In der Beschreibung"
   },
   "agents": {
     "title": "MCP-Server",
@@ -373,7 +569,9 @@
     "speed": "{speed}/s",
     "pausedBanner": "Downloads sind pausiert. Nichts startet, bis Sie sie fortsetzen.",
     "pausedBannerStay": "{count, plural, one {# ist einzeln pausiert und bleibt pausiert.} other {# sind einzeln pausiert und bleiben pausiert.}}",
-    "gettingText": "{count, plural, one {# Transkript wird abgerufen} other {# Transkripte werden abgerufen}}",
+    "gettingText": "{count, plural, one {Untertitel für # Download werden abgerufen} other {Untertitel für # Downloads werden abgerufen}}",
+    "gettingTextDone": "Untertitel werden abgerufen: {done} von {total} fertig",
+    "gettingTextPaused": "Zusammen mit Ihren Downloads pausiert",
     "gettingTextMore": "{count, plural, one {und # weiterer} other {und # weitere}}",
     "profileRemoved": "Ihr Profil {profile} wurde entfernt, daher ist Ihr Profil jetzt {now}",
     "profileHidden": "Ihr Profil {profile} wurde ausgeblendet, daher ist Ihr Profil jetzt {now}",
@@ -459,7 +657,41 @@
     "unread": "Weiter unten gibt es abgeschlossene Downloads, die nicht ausgewählt sind. Scrollen Sie nach unten, um sie zu laden.",
     "showAll": "Alle anzeigen",
     "finishedPart": "Abgeschlossen und abgebrochen",
-    "showTranscript": "Transkript anzeigen"
+    "showTranscript": "Transkript anzeigen",
+    "anyFile": {
+      "lead": "Er kann zu einem Video, einem Song oder fast jeder anderen Datei führen:",
+      "press": "Klicken Sie auf eine Schaltfläche, um zu sehen, wie Sie den Link kopieren.",
+      "paste": "Fügen Sie ihn dann oben ein.",
+      "more": "Was kann Arroxy noch?",
+      "video": {
+        "name": "Video",
+        "how": "Öffnen Sie die Seite des Videos und kopieren Sie ihre Adresse."
+      },
+      "music": {
+        "name": "Musik",
+        "how": "Öffnen Sie die Seite des Songs und kopieren Sie ihre Adresse."
+      },
+      "pictures": {
+        "name": "Bilder",
+        "how": "Öffnen Sie den Beitrag mit den Bildern und kopieren Sie seine Adresse."
+      },
+      "app": {
+        "name": "App",
+        "how": "Klicken Sie auf der Webseite der App mit der rechten Maustaste auf die Download-Schaltfläche und kopieren Sie den Link."
+      },
+      "archive": {
+        "name": "ZIP-Archiv",
+        "how": "Klicken Sie auf einer Webseite mit der rechten Maustaste auf den Link zur ZIP-Datei und kopieren Sie ihn."
+      },
+      "disk": {
+        "name": "Datenträgerabbild",
+        "how": "Das ist eine ISO- oder DMG-Datei. Klicken Sie mit der rechten Maustaste auf die Download-Schaltfläche und kopieren Sie den Link."
+      },
+      "document": {
+        "name": "Dokument",
+        "how": "Klicken Sie auf einer Webseite mit der rechten Maustaste auf den Link zur PDF-Datei und kopieren Sie ihn."
+      }
+    }
   },
   "table": {
     "columns": "Spalten",
@@ -467,12 +699,14 @@
     "headKeys": "Alt mit einer Pfeiltaste verschiebt die Spalte, Umschalt mit einer Pfeiltaste ändert ihre Breite",
     "name": "Name",
     "type": "Typ",
+    "length": "Länge",
     "status": "Status",
     "progress": "Fortschritt",
     "size": "Größe",
     "speed": "Geschwindigkeit",
     "left": "Restzeit",
     "channel": "Kanal",
+    "by": "Von",
     "site": "Website",
     "quality": "Qualität",
     "added": "Hinzugefügt am",
@@ -484,9 +718,11 @@
       "linkStopped": "Link defekt"
     },
     "told": {
+      "check_match": "Bitte prüfen",
       "better_signed_in": "{what, select, quality {Mit Anmeldung besser} original {Mit Anmeldung besser} other {Mit Anmeldung mehr}}",
       "taken_as_served": "Ohne {kind, select, as_served {Medien} video {Video} audio {Audio} picture {Bild} images {Bilder} documents {Dokument} files {Datei} subtitles {Untertitel} transcript {Audio} other {{kind}}}",
       "nothing_kept": "Nichts heruntergeladen",
+      "only_previews": "Nur Vorschauen",
       "entries_wrong_kind": "{count, number} ausgelassen"
     }
   },
@@ -582,9 +818,9 @@
     "needsYou": "Wartet auf Sie"
   },
   "add": {
-    "label": "Links zum Herunterladen",
-    "placeholder": "Links zum Herunterladen einfügen",
-    "placeholderNarrow": "Links einfügen",
+    "label": "Links zum Herunterladen oder Wörter, nach denen gesucht werden soll",
+    "placeholder": "Link zu fast jeder Datei einfügen oder Suchwörter eingeben",
+    "placeholderNarrow": "Link einfügen oder suchen",
     "paste": "Einfügen",
     "pasteHint": "Die kopierten Links abfragen",
     "pasteKeys": "Arroxy kann hier nicht auf die Zwischenablage zugreifen. Drücken Sie {keys}, um den Inhalt einzufügen.",
@@ -626,6 +862,7 @@
     "embedFacts": "Eine Seite · 1 {word, select, videos {Video} tracks {Titel} posts {Beitrag} other {Element}} (eingebettet aus {host})",
     "pausedVideoHint": "Fügt es pausiert hinzu; „Fortsetzen“ startet es",
     "pausedAllHint": "Sie bleiben unter „Downloads“ pausiert",
+    "importSongs": "Songliste importieren",
     "noLinks": "Kein Link gefunden. Ein Link beginnt mit https://, z. B. https://www.youtube.com/watch?v=…",
     "pausedHint": "Fügt sie pausiert hinzu; „Fortsetzen“ startet sie",
     "with": {
@@ -678,6 +915,8 @@
     },
     "bar": {
       "download": "Herunterladen",
+      "searchFor": "{named, select, yes {Auf {search} nach} other {Nach}} „{words}“ suchen",
+      "searchHint": "Zeigt die Treffer zur Auswahl an. Noch wird nichts heruntergeladen. Die Eingabetaste im Feld bewirkt dasselbe.",
       "downloadAgain": "Erneut herunterladen",
       "continue": "Fortsetzen",
       "continueHint": "Setzt Ihren vorhandenen Download mit diesem Link fort",
@@ -693,7 +932,7 @@
       "allN": "Alle {count, number}",
       "firstN": "Die ersten {count, number}",
       "more": "Weitere Möglichkeiten: {tile}",
-      "howMany": "Wie viele aus {kind, select, playlist {dieser Playlist} album {diesem Album} mix {diesem Mix} uploads {diesem Kanal} liked {diesen „Mag ich“-Videos} watch_later {„Später ansehen“} channel {diesem Kanal} tab {diesem Kanal} search {diesen Suchergebnissen} show {dieser Sendung} feed {diesem Feed} gallery {dieser Galerie} post {diesem Beitrag} other {dieser Playlist}}",
+      "howMany": "Wie viele aus {kind, select, playlist {der Playlist} album {dem Album} mix {dem Mix} uploads {dem Kanal} liked {den „Mag ich“-Videos} watch_later {„Später ansehen“} channel {dem Kanal} tab {dem Kanal} search {den Suchergebnissen} show {der Sendung} feed {dem Feed} gallery {der Galerie} post {dem Beitrag} other {der Playlist}}",
       "sizeKnown": "Die Liste enthält {count, plural, one {# {word, select, tracks {Titel} posts {Beitrag} items {Element} other {Video}}} other {# {word, select, tracks {Titel} posts {Beiträge} items {Elemente} other {Videos}}}}.",
       "sizeUnknown": "Die Anzahl ist noch nicht bekannt.",
       "anyNumber": "Beliebige Anzahl",
@@ -714,6 +953,7 @@
       "inDownloads": "Bereits in „Downloads“: „Erneut herunterladen“ fügt eine weitere Kopie hinzu",
       "allHad": "Sie haben bereits alles aus dieser Liste. Um etwas davon erneut herunterzuladen, öffnen Sie „Erst auswählen…“.",
       "list": "Herunterladen: {does}",
+      "topResult": "das oberste Suchergebnis",
       "listFirstOf": "die ersten {kept, number} von {total, number} (alle {total, number} über ▾)",
       "listFirst": "die ersten {kept, number}",
       "listFirstSome": "die ersten {word, select, tracks {Titel} posts {Beiträge} items {Elemente} other {Videos}}",
@@ -746,15 +986,21 @@
   "pastePane": {
     "label": "Eingefügte Links",
     "title": "{count, plural, one {# eingefügter Link} other {# eingefügte Links}}",
+    "titleNames": "{names, plural, one {# Titel} other {# Titel}}{links, plural, =0 {} one { und # Link} other { und # Links}}",
     "context": "Eingefügt um {time} · {done, number} von {count, number} abgefragt",
     "edit": "Links bearbeiten",
+    "editNames": "Liste bearbeiten",
     "close": "Eingefügte Links schließen",
     "show": "Anzeigen",
     "all": "Alle {count, number}",
     "notAddedFilter": "Nicht hinzugefügt {count, number}",
+    "check": "{count, number} zu prüfen",
     "ticked": "{ticked, number} von {count, plural, one {# Link angehakt} other {# Links angehakt}}{picked, plural, =0 {} one { · # Playlist ausgewählt} other { · # Playlists ausgewählt}}",
+    "tickedNames": "{ticked, number} von {count, number} angehakt",
     "tickAll": "Alle Links anhaken",
+    "tickAllNames": "Alle anhaken",
     "untickAll": "Haken bei allen Links entfernen",
+    "untickAllNames": "Haken bei allen entfernen",
     "tickShown": "{count, plural, one {Den angezeigten Link markieren} other {Die # angezeigten Links markieren}}",
     "untickShown": "{count, plural, one {Markierung des angezeigten Links aufheben} other {Markierung der # angezeigten Links aufheben}}",
     "hiddenByFind": "{count, plural, one {# markierter Link durch die Suche ausgeblendet} other {# markierte Links durch die Suche ausgeblendet}}",
@@ -795,20 +1041,40 @@
     "linkOf": "{n, number}. eingefügter Link",
     "pauseThem": "{count, plural, one {Pausieren} other {Alle pausieren}}"
   },
+  "names": {
+    "for": "für „{name}“",
+    "nothing": "Nichts gefunden",
+    "next": "Nächstes Ergebnis",
+    "nextFor": "Nächstes Ergebnis für „{name}“",
+    "allFor": "Alle Ergebnisse für „{name}“",
+    "reading": "Ergebnisse werden gelesen…",
+    "elsewhere": "{count, plural, one {Anderswo danach suchen} other {Anderswo danach suchen}}",
+    "restElsewhere": "{count, plural, one {Die anderen herunterladen, nach diesem Titel anderswo suchen} other {Die anderen herunterladen, nach diesen Titeln anderswo suchen}}",
+    "lookedUp": "{done, number} von {count, plural, one {# Titel} other {# Titeln}} abgefragt",
+    "paced": "{done, number} von {count, plural, one {# Titel} other {# Titeln}} abgefragt. {timed, select, yes {Die nächsten folgen ab {time}} other {Die nächsten folgen später}}, damit {site} Arroxy nicht abweist.",
+    "turnedAway": "{site} hat Arroxy nach {done, plural, one {# Titel} other {# Titeln}} abgewiesen. {left, plural, one {Der übrige Titel bleibt erhalten} other {Die übrigen # bleiben erhalten}}{timed, select, yes {, und Arroxy versucht es um {time} erneut} other {}}.",
+    "nothingFor": "Für {count, plural, one {# Titel} other {# Titel}} nichts gefunden"
+  },
   "several": {
     "button": "Mehrere Links",
-    "buttonHint": "Eine Liste von Links, beliebigen Text mit Links oder eine Datei mit Links hinzufügen",
-    "title": "Mehrere Links hinzufügen",
+    "buttonHint": "Eine Liste von Links oder Titeln, beliebigen Text mit Links oder eine Datei damit hinzufügen",
+    "title": "Mehrere Links oder Titel",
     "context": "Fügen Sie die Links ein, geben Sie sie ein oder ziehen Sie eine Datei hierher",
     "close": "„Mehrere Links“ schließen",
-    "box": "Links oder beliebiger Text mit Links",
-    "keysHint": "{enter} fragt die Links ab; {shiftEnter} beginnt eine neue Zeile.",
-    "placeholder": "Ein Link pro Zeile oder beliebiger Text mit Links: Notizen, eine E-Mail, eine gespeicherte Seite",
+    "box": "Links oder Titel, einer pro Zeile, oder beliebiger Text mit Links",
+    "keysHint": "{enter} fragt sie ab; {shiftEnter} beginnt eine neue Zeile.",
+    "placeholder": "Ein Link oder Titel pro Zeile oder beliebiger Text mit Links: Notizen, eine E-Mail, eine gespeicherte Seite",
     "openFile": "Datei öffnen…",
-    "fileTypes": ".txt, .csv, .html, Lesezeichen: Arroxy findet die Links darin",
+    "fileTypes": ".txt, .csv, .html, Lesezeichen, eine ZIP-Datei mit Songlisten: Arroxy findet die Links oder Songtitel darin",
     "file": "{name} · {count, plural, one {# Link} other {# Links}}",
     "fileUnread": "{name} · {count, plural, =0 {konnte nicht gelesen werden} one {konnte nicht erneut gelesen werden, # Link bleibt erhalten} other {konnte nicht erneut gelesen werden, # Links bleiben erhalten}}",
+    "fileNames": "{name} · {count, plural, one {# Titel} other {# Titel}}",
+    "fileColumns": "{name} · keine Links oder Songs gefunden. Eine Songliste braucht eine Spalte namens „Titel“ oder „Lied“",
+    "filePacked": "{name} · keine Songliste in dieser ZIP-Datei gefunden. Entpacken Sie sie und öffnen Sie dann die Dateien daraus",
+    "fileSaving": "{name} · Arroxy kann die Datei so nicht lesen. Speichern Sie sie als CSV UTF-8 und öffnen Sie dann diese Datei",
+    "fromSpotify": "Playlist bei Spotify? {exportify} speichert sie als Datei.",
     "dropFile": "Links aus {name} auslassen",
+    "dropNames": "Titel aus {name} auslassen",
     "found": "{count, plural, one {# Link gefunden} other {# Links gefunden}}",
     "from": "{typed, number} eingegeben, {files, number} aus {fileCount, plural, one {der Datei} other {den Dateien}}",
     "had": "{count, plural, one {# davon haben Sie bereits} other {# davon haben Sie bereits}}",
@@ -819,11 +1085,20 @@
     "otherSites": "{count, plural, one {# weitere Website} other {# weitere Websites}}",
     "otherNote": "Arroxy würde jede Seite ausprobieren; die meisten solcher Seiten enthalten nichts zum Herunterladen",
     "someTicked": "{ticked, number} von {count, number}",
-    "nothingYet": "Noch wird nichts heruntergeladen: „Abfragen“ zeigt, was jeder Link enthält, und Sie wählen dann aus.",
+    "names": "{count, plural, one {# Titel} other {# Titel}}",
+    "namesNote": "Arroxy sucht nach jedem Titel und hakt das am besten passende Ergebnis für Sie an",
+    "plainLines": "{count, plural, one {# Zeile ohne Link} other {# Zeilen ohne Link}}",
+    "plainNote": "Haken Sie die Zeilen an, die einen Song oder ein Video nennen, um danach zu suchen",
+    "tooLong": "{count, plural, one {# Zeile ist zu lang für die Suche} other {# Zeilen sind zu lang für die Suche}}",
+    "nothingYet": "Noch wird nichts heruntergeladen: „Abfragen“ zeigt, was sich jeweils dahinter verbirgt, und Sie wählen dann aus.",
     "empty": "Einfügen, eingeben oder eine Datei öffnen, um zu beginnen",
     "left": "{count, plural, one {# Link nicht angehakt} other {# Links nicht angehakt}}",
+    "namesRest": "{most, number} Titel auf einmal: {count, plural, one {Der übrige Titel bleibt} other {Die übrigen # Titel bleiben}} hier für das nächste „Abfragen“",
     "replaces": "„Abfragen“ ersetzt {count, plural, one {den # wartenden Link} other {die # wartenden Links}}",
+    "replacesNames": "„Abfragen“ ersetzt {count, plural, one {den # wartenden Titel} other {die # wartenden Titel und Links}}: Laden Sie vorher herunter, was Sie davon möchten",
     "lookUp": "{count, plural, =0 {Abfragen} one {# Link abfragen} other {# Links abfragen}}",
+    "lookUpNames": "{count, plural, one {# Titel abfragen} other {# Titel abfragen}}",
+    "lookUpAll": "{count, number} abfragen",
     "links": {
       "buttonHint": "Eine Liste von Links, beliebigen Text mit Links oder eine Datei mit Links hinzufügen",
       "title": "Mehrere Links hinzufügen",
@@ -859,6 +1134,7 @@
     "answered": "Option gespeichert",
     "entriesAdded": "{count, plural, one {# Element hinzugefügt} other {# Elemente hinzugefügt}}",
     "retrying": "{count, plural, one {# Download wird wiederholt} other {# Downloads werden wiederholt}}",
+    "gettingSubtitles": "{count, plural, one {Untertitel für # Video werden abgerufen} other {Untertitel für # Videos werden abgerufen}}",
     "folderChanged": "{count, plural, one {# Download wird in {folder} gespeichert} other {# Downloads werden in {folder} gespeichert}}",
     "listFolderChanged": "Diese Liste speichert jetzt in {folder}. Downloads, die schon gestartet sind oder einen eigenen Ordner haben, behalten ihren Ordner.",
     "stayed": "{count, plural, one {# Download hat sich inzwischen geändert und bleibt daher in der Liste} other {# Downloads haben sich inzwischen geändert und bleiben daher in der Liste}}",
@@ -933,7 +1209,8 @@
         "live": "Live heißt: läuft gerade oder kommt noch. Ein vergangener Livestream zählt als Video.",
         "duration": "Einträge bleiben dabei, wenn ihre Website dazu nichts angibt.",
         "date": "Einträge bleiben dabei, wenn ihre Website dazu nichts angibt.",
-        "views": "Einträge bleiben dabei, wenn ihre Website dazu nichts angibt."
+        "views": "Einträge bleiben dabei, wenn ihre Website dazu nichts angibt.",
+        "size": "Einträge bleiben dabei, wenn ihre Website dazu nichts angibt."
       },
       "convert": {
         "quality": "Arroxy passt dies an die jeweilige Encoder-Einstellung an, sodass es auf der Grafikkarte und auf dem Prozessor dasselbe bedeutet.",
@@ -1119,7 +1396,8 @@
     "transcript": {
       "source": {
         "uploaded": "Aus den Untertiteln des Uploaders",
-        "automatic": "Aus den automatischen Untertiteln der Website"
+        "automatic": "Aus den automatischen Untertiteln der Website",
+        "file": "Aus den eigenen Untertiteln Ihrer Datei"
       },
       "made": "erstellt am {when}",
       "find": "Im Transkript suchen",
@@ -1134,7 +1412,8 @@
         "no_spoken_captions": "Die Website hat keine Untertitel in der gesprochenen Sprache.",
         "captions_not_sent": "Die Website hat ihre Untertitel nicht gesendet. Versuchen Sie es später erneut.",
         "too_large": "Die Untertitel der Website sind zu umfangreich, um sie einzulesen.",
-        "failed": "Das Transkript konnte nicht abgerufen werden."
+        "failed": "Das Transkript konnte nicht abgerufen werden.",
+        "no_language": "Die Website hat in einer von Ihnen gewünschten Sprache keine Untertitel."
       },
       "sourceOther": "Aus einer anderen Quelle",
       "unread": "Das Transkript konnte nicht gelesen werden.",
@@ -1456,7 +1735,8 @@
     },
     "trash": {
       "title": "{count, plural, one {Die Dateien dieses Downloads in den Papierkorb verschieben?} other {Die Dateien von # Downloads in den Papierkorb verschieben?}}",
-      "counting": "Die Dateien dieser Downloads in den Papierkorb verschieben?"
+      "counting": "Die Dateien dieser Downloads in den Papierkorb verschieben?",
+      "body": "{count, plural, one {Der Download bleibt} other {Die Downloads bleiben}} in der Liste."
     },
     "forGood": {
       "title": "{count, plural, one {Diese Datei endgültig löschen?} other {Diese # Dateien endgültig löschen?}}",
@@ -1901,7 +2181,10 @@
       }
     },
     "pinnedHint": "Die Stecknadel neben einer Option hält diese Option auf dieser Seite, unter „Nur diesmal“ und ganz oben in jedem Profil und Download.",
-    "pinnedNone": "Nichts ist angepinnt."
+    "pinnedNone": "Nichts ist angepinnt.",
+    "tips": "Tipps",
+    "canDoHint": "Was Sie vielleicht noch nicht kennen, jeweils mit einer kurzen Animation.",
+    "canDoOpen": "Öffnen"
   },
   "sites": {
     "forgetAll": "{count, plural, one {Zeile für # Website entfernen} other {Alle # entfernen}}",
@@ -2525,6 +2808,7 @@
     "readsGone": "Diese Downloads verwenden ein inzwischen entferntes Profil: Weisen Sie ihnen ein anderes zu.",
     "pastedBy": "Link {n, number} lädt es herunter",
     "untickedByYou": "Haken von Ihnen entfernt",
+    "unsaid": "{filters}: von der Website nicht angegeben",
     "haveItIn": "Vorhanden in {folder}"
   },
   "coming": {
@@ -2705,6 +2989,165 @@
       "point2": "Sie können sich jederzeit von einem Cloud-Speicher abmelden, und die heruntergeladenen Dateien bleiben erhalten"
     }
   },
+  "canDo": {
+    "file": {
+      "name": "Fast jede Datei",
+      "what": "Apps, ZIP-Archive, Datenträgerabbilder, Dokumente: Führt ein Link zu einer Datei, kann Arroxy sie in der Regel herunterladen. Bricht Ihre Internetverbindung ab, geht der Download später von selbst weiter."
+    },
+    "playlist": {
+      "name": "Ganze Playlists oder Kanäle",
+      "what": "Fügen Sie den Link einer Playlist oder eines Kanals ein. Laden Sie alles herunter oder wählen Sie die Videos aus, die Sie möchten."
+    },
+    "several_links": {
+      "name": "Viele Links auf einmal",
+      "what": "Klicken Sie auf „Mehrere Links“ und fügen Sie alle ein, oder ziehen Sie eine Textdatei mit Links hinein."
+    },
+    "explore": {
+      "name": "Direkt in Arroxy surfen",
+      "what": "„Erkunden“ ist ein Browser in Arroxy. Klicken Sie mit der rechten Maustaste auf den Link eines Videos, um es herunterzuladen, ohne es zu öffnen."
+    },
+    "shortcut": {
+      "name": "Per Tastenkürzel aus jeder App",
+      "what": "Kopieren Sie irgendwo einen Link und drücken Sie das Tastenkürzel. Der Download startet, und Sie bleiben, wo Sie sind."
+    },
+    "agent": {
+      "name": "KI-Agenten beauftragen",
+      "what": "Verbinden Sie Claude, Codex oder einen anderen Agenten und sagen Sie ihm in eigenen Worten, was Sie möchten. Er lädt es mit Arroxy herunter."
+    },
+    "sound": {
+      "name": "Nur das Audio",
+      "what": "Wählen Sie als Profil „Nur Audio“, und Sie erhalten ein Video als Audiodatei."
+    },
+    "part": {
+      "name": "Nur ein Teil eines Videos",
+      "what": "Klicken Sie auf „Erst auswählen…“ und legen Sie dann fest, wo der Teil beginnt und endet, oder wählen Sie Kapitel aus."
+    },
+    "start_time": {
+      "name": "Nachts starten",
+      "what": "Klicken Sie auf den Pfeil neben „Herunterladen“ und legen Sie eine Uhrzeit fest. Arroxy wartet und startet dann von selbst."
+    },
+    "sleep": {
+      "name": "Standby nach Abschluss",
+      "what": "Öffnen Sie in „Downloads“ das Menü „Weitere Aktionen“ und aktivieren Sie „Standby nach Abschluss“. Nach dem letzten Download wechselt der Computer in den Standby."
+    },
+    "transcript": {
+      "name": "Nachlesen, was im Video gesagt wird",
+      "what": "Öffnen Sie einen fertigen Download und dort den Tab „Transkript“. Sie können den Text lesen, durchsuchen oder kopieren."
+    },
+    "change": {
+      "name": "Datei kürzen oder konvertieren",
+      "what": "Öffnen Sie das Menü ⋯ eines fertigen Videos: „Kürzen“, „Audio extrahieren“ oder „Konvertieren“. Sie erhalten eine Kopie, und das Video bleibt erhalten."
+    },
+    "group": {
+      "ways": "Wege zum Download",
+      "just": "Nur das, was Sie möchten",
+      "meanwhile": "Während Sie etwas anderes tun",
+      "after": "Nach dem Download"
+    },
+    "more": "Und noch mehr",
+    "go": {
+      "paste": "Link einfügen",
+      "several": "„Mehrere Links“ öffnen",
+      "explore": "„Erkunden“ öffnen",
+      "shortcut": "Tastenkürzel festlegen",
+      "agents": "„Agenten“ öffnen",
+      "profile": "„Nur Audio“ anzeigen",
+      "more": "In „Downloads“ anzeigen",
+      "lastVideo": "Letztes Video öffnen",
+      "inApp": "Das finden Sie in der Arroxy-App auf Ihrem Computer."
+    },
+    "smaller": {
+      "quality": "Qualität bis 8K",
+      "subtitles": "Untertitel",
+      "sponsors": "Sponsoren überspringen",
+      "signIn": "Bei Websites anmelden",
+      "speed": "Geschwindigkeitslimit",
+      "media": "Ordner für Medienserver",
+      "themes": "Acht Designs",
+      "command": "Befehlszeile"
+    },
+    "play": {
+      "kite": "Einen Drachen bauen",
+      "kiteBy": "Windiger Hügel",
+      "bread": "Zu Hause Brot backen",
+      "breadBy": "Gemütliche Küche",
+      "harbour": "Hafen bei Sonnenaufgang",
+      "harbourBy": "Himmelsruh Filme",
+      "train": "Nachtzug",
+      "playlist": "Ruhige Abende",
+      "openLink": "Link öffnen",
+      "chat": "Schau dir das mal an!",
+      "agent": "Ihr KI-Agent",
+      "ask": "Bitte die drei neuesten Videos von Himmelsruh Filme herunterladen",
+      "answer": "Ich lade sie mit Arroxy herunter…",
+      "answered": "Fertig. Alle drei sind heruntergeladen.",
+      "word": "Mehl",
+      "line1": "Heute backen wir Brot aus vier Zutaten.",
+      "line2": "Wir nehmen 500 Gramm Mehl und etwas Salz.",
+      "line3": "Jetzt das Wasser, nicht zu kalt.",
+      "line4": "Noch etwas Mehl auf den Tisch, damit nichts klebt.",
+      "line5": "Jetzt eine Stunde ruhen lassen."
+    },
+    "used": "Nutzen Sie bereits"
+  },
+  "tip": {
+    "label": "Tipp",
+    "new": "Neu",
+    "file": {
+      "lead": "Arroxy ist nicht nur für Videos da.",
+      "text": "Es lädt auch Apps, ZIP-Archive, PDFs und fast jede andere Datei herunter."
+    },
+    "shortcut": {
+      "lead": "Sie müssen nichts einfügen.",
+      "text": "Kopieren Sie in einer beliebigen App einen Link und drücken Sie {keys}: Der Download startet.",
+      "off": "Legen Sie ein Tastenkürzel für Arroxy fest. Kopieren Sie dann in einer beliebigen App einen Link und drücken Sie das Tastenkürzel: Der Download startet."
+    },
+    "part": {
+      "lead": "Sie brauchen nur einen Teil eines Videos?",
+      "text": "Fügen Sie den Link ein, klicken Sie auf „Erst auswählen…“ und legen Sie fest, wo der Teil beginnt und endet."
+    },
+    "explore": {
+      "lead": "Sie müssen ein Video nicht erst öffnen.",
+      "text": "Klicken Sie in „Erkunden“ mit der rechten Maustaste auf den Link und dann auf „Downloaden“."
+    },
+    "transcript": {
+      "lead": "Sie können lesen, was in einem Video gesagt wird.",
+      "text": "Öffnen Sie einen fertigen Download und dort den Tab „Transkript“."
+    },
+    "sound": {
+      "lead": "Sie möchten nur das Audio?",
+      "text": "Wählen Sie als Profil „Nur Audio“, und Sie erhalten eine Audiodatei."
+    },
+    "several_links": {
+      "lead": "Viele Links?",
+      "text": "Klicken Sie auf „Mehrere Links“ und fügen Sie alle auf einmal ein."
+    },
+    "start_time": {
+      "lead": "Großer Download? Lassen Sie ihn nachts starten.",
+      "text": "Fügen Sie den Link ein, klicken Sie auf den Pfeil neben „Herunterladen“ und legen Sie die „Startzeit“ fest."
+    },
+    "agent": {
+      "lead": "Sie nutzen einen KI-Agenten?",
+      "text": "Verbinden Sie Claude oder Codex unter „Agenten“ und lassen Sie den Agenten für Sie herunterladen."
+    },
+    "change": {
+      "lead": "Sie können ein fertiges Video kürzen oder konvertieren.",
+      "text": "Öffnen Sie sein Menü ⋯: „Kürzen“, „Audio extrahieren“ oder „Konvertieren“."
+    },
+    "sleep": {
+      "lead": "Zeit fürs Bett?",
+      "text": "Öffnen Sie „Weitere Aktionen“ und aktivieren Sie „Standby nach Abschluss“: Nach dem letzten Download wechselt der Computer in den Standby."
+    },
+    "playlist": {
+      "lead": "Playlists und Kanäle gehen auch.",
+      "text": "Fügen Sie den Link ein und laden Sie alles herunter oder nur die Videos, die Sie möchten."
+    },
+    "table": {
+      "lead": "Auf Ihrem Bildschirm ist Platz für die Tabelle.",
+      "text": "Darin sehen Sie mehr Downloads auf einmal, mit Größe, Geschwindigkeit und Ordner.",
+      "try": "Tabelle ausprobieren"
+    }
+  },
   "crash": {
     "stopped": "Dieser Teil des Fensters funktioniert nicht mehr.",
     "reload": "Neu laden",
@@ -2841,5 +3284,21 @@
     "offerNo": "Nein danke",
     "offerDone": "Arroxy wählt das Profil jetzt je nach Link aus.",
     "offerDoneUsual": "Alles andere erhält jetzt {profile} statt {was}. Links mit einer eigenen Zeile erhalten das Profil dieser Zeile."
+  },
+  "getSubtitles": {
+    "reach": "{count, plural, one {# Video} other {# Videos}}",
+    "noteSeveral": "Es werden nur Untertitel heruntergeladen, die Videos nicht noch einmal.",
+    "noteSeveralInside": "Es werden nur Untertitel heruntergeladen, die Videos nicht noch einmal. Jede Videodatei wird durch eine neue mit eingebetteten Untertiteln ersetzt; die alten Dateien werden in den Papierkorb verschoben.",
+    "note": "Es werden nur Untertitel heruntergeladen, das Video nicht noch einmal.",
+    "noteInside": "Es werden nur Untertitel heruntergeladen, das Video nicht noch einmal. Die Videodatei wird durch eine neue mit eingebetteten Untertiteln ersetzt; die alte wird in den Papierkorb verschoben.",
+    "getting": "Untertitel werden abgerufen",
+    "saved": "{name} gespeichert",
+    "inside": "Jetzt im Video: {languages}",
+    "kept": "Der Text wird bei diesem Download aufbewahrt.",
+    "notSent": "Die Untertitel in {languages} konnten nicht abgerufen werden.",
+    "noLanguage": "Die Website hat keine Untertitel in {languages}.",
+    "failed": "Die Untertitel konnten nicht abgerufen werden.",
+    "notInside": "Die Untertitel konnten nicht in das Video eingebettet werden.",
+    "nothing": "Sie haben diese Untertitel bereits."
   }
 }

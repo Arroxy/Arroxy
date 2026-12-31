@@ -1,4 +1,9 @@
 {
+  "openWith": {
+    "title": "選擇要用哪個應用程式打開「{name}」",
+    "open": "打開",
+    "cancel": "取消"
+  },
   "notes": {
     "v1_2_0": {
       "any-file_lead": "任何檔案都能儲存。",

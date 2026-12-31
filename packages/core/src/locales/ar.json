@@ -1,4 +1,9 @@
 {
+  "openWith": {
+    "title": "فتح «{name}» باستخدام",
+    "open": "فتح",
+    "cancel": "إلغاء"
+  },
   "notes": {
     "v1_2_0": {
       "any-file_lead": "حفظ أي ملف.",

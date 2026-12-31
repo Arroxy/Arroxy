@@ -1,4 +1,9 @@
 {
+  "openWith": {
+    "title": "Apri “{name}” con",
+    "open": "Apri",
+    "cancel": "Annulla"
+  },
   "notes": {
     "v1_2_0": {
       "any-file_lead": "Salva qualsiasi file.",
