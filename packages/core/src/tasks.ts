@@ -4026,7 +4026,8 @@ export const makeTasks = (
         pin: at.pin ?? t.pin,
       };
       const s = at.settings ?? (yield* settings.layers(r.profile, r.pin));
-      const parent = yield* lists.parentOf(t.id);
+      const from = yield* lists.broughtBy(t.id);
+      const parent = from?.list;
       const chain = parent === undefined ? [] : yield* chainOf(parent);
       const read = ownAs(r, {
         add: addLayerRead(a, at.own?.add),
@@ -4074,6 +4075,7 @@ export const makeTasks = (
       const task = Object.keys(kept).length === 0 ? mine.task : { ...kept, ...mine.task };
       return {
         ...listed,
+        ofList: from?.alone !== true,
         ...(task === undefined ? {} : { task }),
         ...(mine.started === undefined ? {} : { started: mine.started }),
         ...(mine.startedSources === undefined ? {} : { startedSources: mine.startedSources }),
@@ -4271,8 +4273,7 @@ export const makeTasks = (
         r,
         drafted,
       );
-      const layers = forEntry(theirs, id);
-      return entryMaker(layers, knownOf(t, a));
+      return entryMaker(forEntry(theirs, id), knownOf(t, a));
     });
   // A look-up's task before its question's first answer beyond item or
   // list (`lookingUpWhere`), whether or not its add's Download covered it
@@ -26644,9 +26645,9 @@ export const makeTasks = (
       ]),
     );
     // Over no item, what is planned is the layers themselves, which a list reads too: what its
-    // walk would read stands beside the sample's own choices.
+    // walk would read stands beside the sample's own choices, and a list's filter too.
     if (known.item === undefined)
-      for (const k of walkKeys) {
+      for (const k of [...walkKeys, "filter.language"]) {
         const walks = blind.choices[k];
         if (walks !== undefined) choices[k] = walks;
       }
@@ -26664,7 +26665,8 @@ export const makeTasks = (
     if (list === undefined) return s;
     const walked = resolve(layers, list, known).choices;
     const choices = { ...s.plan.choices };
-    for (const k of walkKeys) if (walked[k] !== undefined) choices[k] = walked[k];
+    for (const k of [...walkKeys, "filter.language"])
+      if (walked[k] !== undefined) choices[k] = walked[k];
     return { ...s, plan: { ...s.plan, choices } };
   };
 

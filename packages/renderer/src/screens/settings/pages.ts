@@ -107,10 +107,10 @@ const placed: ReadonlyArray<Part> = [
       "filter.duration",
       "filter.date",
       "filter.views",
+      "filter.language",
       "filter.tab",
       "filter.media",
       "filter.size",
-      "filter.language",
     ],
   },
   {

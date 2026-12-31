@@ -13076,6 +13076,34 @@ it.effect(
 );
 
 it.effect(
+  "Languages, which judges what a list brings, reads as set in what a profile and a link not looked up yet take from the defaults",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.call("edit", {
+        batch: [{ ref: { _tag: "defaults" }, patch: { choices: { "filter.language": ["uk"] } } }],
+      });
+      const added = yield* h.add();
+      for (const ref of [
+        { _tag: "profile", key: "builtin.720p" },
+        { _tag: "task", id: added.id },
+      ]) {
+        const p = yield* h.tasks.preview(
+          {
+            _tag: "edit",
+            items: [{ ref, patch: { choices: {} }, checked: { invalid: {}, notBuilt: [] } }],
+          },
+          h.session,
+        );
+        expect((p.planned[0] as Rec)["choices"]["filter.language"]).toMatchObject({
+          value: ["uk"],
+          layer: "defaults",
+        });
+      }
+    }),
+);
+
+it.effect(
   "a profile's and the defaults' draft resolve SponsorBlock's mode, and its segment types acting only once the draft turns it on, from the layers beneath, as on a site SponsorBlock covers, and neither for an audio library type",
   () =>
     Effect.gen(function* () {
@@ -26084,7 +26112,7 @@ it.effect(
 
 // Old Arroxy saved whatever such a link had and never asked.
 it.effect(
-  "an unfinished old download set to video, by its own row or by the profile, whose link has only sound or only a picture goes on by itself, takes that and says so; one whose link has more than one other kind asks, and one whose filter leaves only a video's picture is not taken as a silent one",
+  "an unfinished old download set to video, by its own row or by the profile, whose link has only sound or only a picture goes on by itself, takes that and says so; one whose link has more than one other kind asks, and one with sound in a language its filter doesn't name is taken whole",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -26166,11 +26194,7 @@ it.effect(
         },
         { "filter.language": ["uk"] },
       );
-      const failed = yield* h.until(
-        filtered["ref"]["id"],
-        (r) => r["state"]["_tag"] === "failed" || Queue.sizeUnsafe(h.fetches) > 0,
-      );
-      expect(failed["state"]).toMatchObject({ _tag: "failed", failure: { code: "filtered_out" } });
+      expect(yield* taken(filtered)).toMatchObject({ parts: ["picture", "sound"], state: "done" });
     }),
 );
 

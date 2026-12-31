@@ -377,6 +377,9 @@ export interface WalkContext {
   // In a copy judging as an entry's own profile has it (`underMaker`): what a
   // task for the entry would make.  Its walk's own otherwise.
   readonly maker?: EntryMaker;
+  // In a copy judging rows whose standing is known already, as a decision or
+  // an answer not yet written has it: `takenAlone`'s answer for them.
+  readonly alone?: boolean;
   // What its question asks: its choice prompts (the planner's
   // `listPrompts`) and their keys, which a page's screen leaves unset, and
   // whether it asks which entries (`entries: ask`, or Interactive) or how
@@ -897,6 +900,11 @@ interface ListData {
   // downloads is kept wherever the walk lists it, unless that answer named
   // it (`overlapsOf`).
   readonly keepsPasted?: true;
+  // Whether what was last asked of it takes one entry of it (`takenAlone`): as
+  // its which-entries answer landed (`answersOne`), since the budget moves as
+  // rows are decided, and never once Download the rest was asked.  Absent
+  // before either, when its how many says.
+  readonly one?: boolean;
   // What its which-entries page's rows were last judged under (`rejudge`):
   // a digest of the choices they read and of the add's entries turned away
   // for their item, so they are judged again only when either changes.
@@ -1080,6 +1088,7 @@ interface DecisionDb {
   readonly made: string | null;
   readonly parts: string | null;
   readonly unsaid: string | null;
+  readonly alone: number;
   readonly reason: string | null;
   readonly removed: number | null;
   readonly removed_with_result: number | null;
@@ -2075,6 +2084,27 @@ export const makeLists = (deps: ListsDeps) => {
       const budget = yield* budgetFor(c, list);
       return { left: closed ? 0 : budget - kept - pending, kept, pending, checking };
     });
+  /**
+   * Whether an entry of `list` is taken as a link added by itself is, which
+   * `filter.language` never judges (planner.ts, `Layers.ofList`): the person
+   * asked for that one, not for whichever of many fit.  So are a pasted post's
+   * parts, and the entry of a search that takes one, by its how many or as the
+   * person answered.  A list below either is judged as itself.  `data`: the
+   * list's, when the caller has it.
+   */
+  const takenAlone = (c: WalkContext, list: ItemKey, data?: ListData) =>
+    Effect.gen(function* () {
+      if (c.alone !== undefined) return c.alone;
+      const l = data ?? (yield* listDataByKey(c, list));
+      if (l === undefined) return false;
+      const kind = ownKindOf(c, list.site, l);
+      if (kind === "post") return true;
+      if (!landsAlone(kind)) return false;
+      if (l.one !== undefined) return l.one;
+      // One an older core answered, whose row says no more than its budget.
+      if ((yield* budgetRow(c.add, list)) !== undefined) return false;
+      return budgetIn(c, { kind }) === 1;
+    });
   // Whether there is room for one row more, asked of rows screened or shown
   // one after another: `free` answers it, and `after` follows each row done,
   // `away` when it was turned away.  `left` counts the room.  A row takes at
@@ -2470,21 +2500,24 @@ export const makeLists = (deps: ListsDeps) => {
       const at = yield* now;
       const kind = c.plan.kind.value;
       // The entry that led this walk to the row's list, for the origin.
-      const via =
-        (yield* sql<{ entry: string }>`SELECT entry FROM tasks_walked
-          WHERE task = ${c.task} AND epoch = ${c.epoch} AND row = 'list'
-            AND list_site = ${r.list_site} AND list_id = ${r.list_id}`)[0]?.entry ?? "";
+      const list = keyOf(r.list_site, r.list_id);
+      const l = yield* listByKey(c, list);
+      const via = l?.entry ?? "";
+      const alone =
+        decision._tag === "kept" &&
+        (yield* takenAlone(c, list, l === undefined ? undefined : listDataOf(l)));
       const wrote = yield* sql<{ entry: string }>`
         INSERT OR IGNORE INTO tasks_decisions (add_key, entry, list_site, list_id, leads_site, leads_id,
           is_list, link, walk_task, via, walk_epoch, at, decision, task, position, kind, reason, about,
-          judged_under, unsaid)
+          judged_under, unsaid, alone)
         VALUES (${c.add}, ${r.entry}, ${r.list_site}, ${r.list_id}, ${d.row.leadsTo.site},
           ${d.row.leadsTo.id}, ${d.row.isList ? 1 : 0}, ${d.link}, ${c.task}, ${via}, ${c.epoch}, ${at},
           ${decision._tag}, NULL, ${r.position}, ${decision._tag === "kept" ? kind : null},
           ${decision._tag === "turned_away" ? JSON.stringify(decision.reason) : null},
           ${decision._tag === "turned_away" ? decision.about : null},
           ${decision._tag === "turned_away" && decision.about === "item" ? judgedUnderOf(c) : null},
-          ${decision._tag === "kept" && decision.unsaid !== undefined ? JSON.stringify(decision.unsaid) : null})
+          ${decision._tag === "kept" && decision.unsaid !== undefined ? JSON.stringify(decision.unsaid) : null},
+          ${alone ? 1 : 0})
         RETURNING entry`;
       if (wrote.length > 0) yield* library.entryChanged(r.entry);
       if (wrote.length > 0 && decision._tag === "turned_away" && d.outside === true)
@@ -2627,7 +2660,9 @@ export const makeLists = (deps: ListsDeps) => {
           library.entryChanged(r.entry),
         );
       for (const task of tasks) {
-        const [r] = yield* sql<WalkedDb>`SELECT w.* FROM tasks_decisions d
+        const [r] = yield* sql<
+          WalkedDb & { alone: number }
+        >`SELECT w.*, d.alone FROM tasks_decisions d
           JOIN tasks_walked w ON w.task = d.walk_task AND w.epoch = ${c.epoch} AND w.row = 'entry'
             AND w.list_site = d.list_site AND w.list_id = d.list_id AND w.entry = d.entry
           WHERE d.task = ${task} AND d.walk_task = ${c.task} AND w.state IN ('checking', 'off')`;
@@ -2672,7 +2707,9 @@ export const makeLists = (deps: ListsDeps) => {
           },
           outcome: { _tag: "offer", probed: rowProbedOf(found.probed) },
         };
-        const under = d.profile === undefined ? c : yield* underProfile(c, d.profile);
+        const own = d.profile === undefined ? c : yield* underProfile(c, d.profile);
+        // As it was kept, whatever its list takes since.
+        const under: WalkContext = { ...own, alone: r.alone === 1 };
         const s = yield* judge(under, r, judgedRow);
         if (s._tag === "turned_away") {
           yield* sql`UPDATE tasks_decisions SET decision = 'turned_away', kind = NULL, task = NULL,
@@ -2891,21 +2928,37 @@ export const makeLists = (deps: ListsDeps) => {
   ): Effect.Effect<WalkContext, unknown> =>
     readsOffer(c.plan.choices) ? Effect.map(maker, (m) => ({ ...c, maker: m })) : Effect.succeed(c);
 
-  // How the screen judges a row under `c`'s choices: turned away, with
+  const withoutLanguage = (c: WalkContext): WalkContext => {
+    const { judgedUnder: _judgedUnder, ...walk } = c;
+    const { "filter.language": _language, ...choices } = c.plan.choices;
+    return { ...walk, plan: { ...c.plan, choices } };
+  };
+
+  // How the screen judges a row under `walk`'s choices: turned away, with
   // the same reason, when another entry of the add leading to its item was
   // turned away for a reason about the item under the same choices about
   // items; otherwise the planner's verdict.
   // `list`: the row's list's data, when the caller already read it.
-  // `away`: those turn-aways, when the caller judges many rows under `c`
+  // `awayUnder`: those turn-aways, when the caller judges many rows under `walk`
   // (`awayOf`).
   const judge = (
-    c: WalkContext,
+    walk: WalkContext,
     r: WalkedDb,
     d: RowData,
     list?: { readonly data: ListData | undefined },
-    away?: ReadonlyMap<string, ReadonlyArray<DecisionDb>>,
+    awayUnder?: ReadonlyMap<string, ReadonlyArray<DecisionDb>>,
   ) =>
     Effect.gen(function* () {
+      const key = keyOf(r.list_site, r.list_id);
+      const data = list === undefined ? yield* listDataByKey(walk, key) : list.data;
+      // One taken alone is judged without a language, and shares no turn-away
+      // of the entries judged with it.
+      const alone =
+        !d.row.isList &&
+        walk.plan.choices["filter.language"]?.value !== undefined &&
+        (yield* takenAlone(walk, key, data));
+      const c = alone ? withoutLanguage(walk) : walk;
+      const away = alone ? undefined : awayUnder;
       if (!d.row.isList) {
         const only = yield* keepOnlyOf(c.add);
         if (only !== undefined && !only.has(r.entry))
@@ -2933,17 +2986,16 @@ export const makeLists = (deps: ListsDeps) => {
           } as const;
         }
       }
-      const data =
-        list === undefined ? yield* listDataByKey(c, keyOf(r.list_site, r.list_id)) : list.data;
       const offer = yield* offerOf(r, d);
+      const { choices } = c.plan;
       const s = screen(
         screenRowOf(d, data, offer),
-        c.plan.choices,
+        choices,
         d.atSite ?? [],
         offParts,
-        d.row.isList || offer === undefined || !readsOffer(c.plan.choices)
+        d.row.isList || offer === undefined || !readsOffer(choices)
           ? undefined
-          : (yield* entryMakerOf(c)).judges(offer),
+          : (yield* entryMakerOf(c)).judges(offer, alone),
       );
       return s._tag === "turned_away"
         ? ({
@@ -3137,11 +3189,16 @@ export const makeLists = (deps: ListsDeps) => {
   // (`m`, its `entryMaker`): under its duplicates choice, of the kind and
   // parts it would make; while nothing says what the item holds, of its
   // kind, the best of any kind under "as served"; none when it would make
-  // nothing.  `libUnderOf` digests the walk's kind, every choice and the pin, as any
+  // nothing.  `alone`: `takenAlone`'s answer for the row.  `libUnderOf` digests the walk's kind, every choice and the pin, as any
   // may steer it.
-  const libOf = (m: EntryMaker, r: ShownAt, d: RowData): Effect.Effect<Lib, unknown> =>
+  const libOf = (
+    m: EntryMaker,
+    r: ShownAt,
+    d: RowData,
+    alone: boolean,
+  ): Effect.Effect<Lib, unknown> =>
     Effect.gen(function* () {
-      const made = m.makes(yield* offerOf(r, d), d.row.holds);
+      const made = m.makes(yield* offerOf(r, d), d.row.holds, alone);
       return made === "nothing"
         ? ({ state: "none", had: false } as Lib)
         : yield* library.judgeEntry(
@@ -3204,6 +3261,7 @@ export const makeLists = (deps: ListsDeps) => {
               ]
             : yield* shownLeadingTo(c, list, which);
       const verdicts: Array<{ readonly r: WalkedDb; readonly lib: Lib }> = [];
+      const alone = yield* takenAlone(c, list, listDataOf(l));
       // Each profile's maker, read once for the pass.
       const makers = new Map<string | undefined, EntryMaker>();
       for (const r of rows) {
@@ -3214,7 +3272,7 @@ export const makeLists = (deps: ListsDeps) => {
           m = yield* deps.entryMaker(c.task, d.profile);
           makers.set(d.profile, m);
         }
-        const lib = yield* libOf(m, r, d);
+        const lib = yield* libOf(m, r, d, alone);
         if (!sameLib(d.lib, lib)) verdicts.push({ r, lib });
       }
       // Each row judged leaves `stale` once its verdict is written.
@@ -3295,6 +3353,7 @@ export const makeLists = (deps: ListsDeps) => {
       const away = (yield* sql<{ n: number }>`SELECT count(*) AS n FROM tasks_decisions
         WHERE add_key = ${c.add} AND decision = 'turned_away' AND about = 'item'
           AND judged_under = ${judgedUnderOf(at)}`)[0]!.n;
+      const alone = yield* takenAlone(at, keyOf(l.list_site, l.list_id), listDataOf(l));
       const judged = createHash("sha256")
         .update(
           JSON.stringify([
@@ -3302,6 +3361,8 @@ export const makeLists = (deps: ListsDeps) => {
             // What a download comes to is every choice's.
             ...(readsOffer(at.plan.choices) ? [itemChoicesOf(at.plan)] : []),
             ...(away === 0 ? [] : [away, judgedUnderOf(at)]),
+            // Its how many says whether a language judges it.
+            ...(at.plan.choices["filter.language"]?.value === undefined ? [] : [alone]),
           ]),
         )
         .digest("base64url");
@@ -4639,6 +4700,77 @@ export const makeLists = (deps: ListsDeps) => {
           lists.add(e);
       return pickOutcome({ ...q, lists }, pick);
     });
+  type Taken = Extract<ReturnType<typeof pickOutcome>, { readonly _tag: "taken" }>;
+  // The walk as an entry's profile has it, none being the download's own.
+  type Under = (profile: string | undefined) => Effect.Effect<WalkContext, unknown>;
+  // Where the preselection `pick` edits (`o`, its outcome) puts the rows of
+  // the page of the list `l` (`placesOver`), each judged as `under` has its profile.
+  const placesBy = (
+    c: WalkContext,
+    l: WalkedDb,
+    rows: ReadonlyArray<WalkedDb>,
+    pick: ListPick,
+    o: Taken,
+    under: Under,
+  ) =>
+    Effect.gen(function* () {
+      const list = keyOf(l.list_site, l.list_id);
+      const page = { data: yield* listDataByKey(c, list) };
+      const overlap = yield* overlapsOf(c);
+      // Each profile's walk, read once.
+      const unders = new Map<string | undefined, WalkContext>();
+      const judged = [];
+      for (const r of rows) {
+        const d = rowDataOf(r);
+        const profile = o.profiles.has(r.entry) ? o.profiles.get(r.entry) : pick.profile;
+        const at = unders.get(profile) ?? (yield* under(profile));
+        unders.set(profile, at);
+        const s = d.row.isList ? undefined : yield* judge(at, r, d, page);
+        const out = s === undefined ? d.out : s._tag === "turned_away" ? s.reason : undefined;
+        judged.push({
+          entry: r.entry,
+          out: out !== undefined,
+          pasted: overlap(d.row) !== undefined,
+          isList: d.row.isList,
+        });
+      }
+      return placesOver(
+        preselecting(c, yield* kindOf(c, list)),
+        yield* keptOf(c.add, list),
+        judged,
+        o,
+        (yield* matched(c, list, judged))?.entry,
+      );
+    });
+  // Whether an answer takes one entry of the search `l` (`ListData.one`):
+  // it names one, or its preselection, as the answer edits it, comes to one.
+  // Undefined for any other list, and for an answer that names no entries,
+  // whose how many says.
+  const answersOne = (
+    c: WalkContext,
+    l: WalkedDb,
+    asked: EntriesAsked | undefined,
+    rows: ReadonlyArray<WalkedDb>,
+    pick: ListPick,
+    o: Taken,
+    under: Under,
+  ) =>
+    Effect.gen(function* () {
+      const kind = ownKindOf(c, l.list_site, listDataOf(l));
+      if (!landsAlone(kind) || asked?._tag !== "which" || pick.keep === "none") return undefined;
+      const later = o.later.kept.size;
+      if (editedOf(pick.keep) === undefined)
+        return !isAllBut(pick.keep) && o.kept.size + later === 1;
+      const budget = preselecting(c, kind);
+      if (budget === "all") return false;
+      if (o.but.size + o.also.size + o.again.size + later === 0) return budget === 1;
+      // Its places, were it one: what a language leaves out would only take
+      // more to fill them.
+      const p = yield* placesBy(c, l, rows, pick, o, (profile) =>
+        Effect.map(under(profile), (at) => ({ ...at, alone: true })),
+      );
+      return budget + p.shift + later === 1;
+    });
   // Answers the walk's question, in the caller's transaction whatever the
   // task's want, as the module's comment says: decides the asking list's page,
   // writes its budget row, or for a how-many answer (`setsHowMany`, whose
@@ -4681,8 +4813,15 @@ export const makeLists = (deps: ListsDeps) => {
       const o = page === undefined ? undefined : yield* pickOutcomeOf(page, pick);
       // Tasks refused it before writing anything.
       if (o === undefined || o._tag === "refused") return out;
-      const { again, profiles, but, also } = o;
+      const { again, profiles, also } = o;
       const edited = editedOf(pick.keep) !== undefined;
+      const under = (profile: string | undefined) =>
+        profile === undefined ? Effect.succeed(c) : underProfile(c, profile);
+      // Written first: every row it decides is judged by it.
+      const takesOne = yield* answersOne(c, l, asked, rows, pick, o, under);
+      const { one: _one, ...standing } = listDataOf(l);
+      if (takesOne !== undefined) yield* setListData(l, { ...standing, one: takesOne });
+      else if (setsHowMany) yield* setListData(l, standing);
       // Whoever names what to keep has looked.
       if (c.match !== undefined && pick.keep !== undefined)
         yield* deps.doubted(c.task, c.epoch, undefined);
@@ -4711,32 +4850,7 @@ export const makeLists = (deps: ListsDeps) => {
       let outside: ReadonlySet<string> = new Set<string>();
       let shift = 0;
       if (which && edited) {
-        const judged = [];
-        for (const r of rows) {
-          const d = rowDataOf(r);
-          const profile = profiles.has(r.entry) ? profiles.get(r.entry) : pick.profile;
-          const s = d.row.isList
-            ? undefined
-            : yield* judge(profile === undefined ? c : yield* underProfile(c, profile), r, d);
-          const out = s === undefined ? d.out : s._tag === "turned_away" ? s.reason : undefined;
-          judged.push({
-            entry: r.entry,
-            out: out !== undefined,
-            pasted: overlap(d.row) !== undefined,
-            isList: d.row.isList,
-          });
-        }
-        const p = placesOver(
-          preselecting(c, yield* kindOf(c, list)),
-          yield* keptOf(c.add, list),
-          judged,
-          {
-            but,
-            also,
-            again,
-          },
-          (yield* matched(c, list, judged))?.entry,
-        );
+        const p = yield* placesBy(c, l, rows, pick, o, under);
         keep = p.kept;
         beyond = p.beyond;
         outside = p.outside;
@@ -4984,6 +5098,7 @@ export const makeLists = (deps: ListsDeps) => {
           AND list_site = ${l.list_site} AND list_id = ${l.list_id}
           AND state IN ('unscreened', 'probing', 'waiting') ORDER BY seq LIMIT ${upTo}`;
       const makers = new Map<string | undefined, EntryMaker>();
+      const alone = yield* takenAlone(c, keyOf(l.list_site, l.list_id), listDataOf(l));
       let had = 0;
       for (const r of rows) {
         const d = rowDataOf(r);
@@ -4994,7 +5109,7 @@ export const makeLists = (deps: ListsDeps) => {
           m = yield* judging.maker(profile);
           makers.set(profile, m);
         }
-        const lib = yield* libOf(m, r, d).pipe(
+        const lib = yield* libOf(m, r, d, alone).pipe(
           Effect.catch(() => Effect.succeed({ state: "none", had: false } as Lib)),
         );
         if (lib.had) had += 1;
@@ -5059,9 +5174,25 @@ export const makeLists = (deps: ListsDeps) => {
           ),
         },
       };
+      const makerOf = draft?.maker ?? ((p?: string) => deps.entryMaker(c.task, p));
       const howMany = answeredHowMany(q.entries, taken);
-      const after = howMany === undefined ? set : withHowMany(set, howMany);
+      const counting = howMany === undefined ? set : withHowMany(set, howMany);
+      const page = yield* listedRowsOf(c);
+      const gone = draft?.gone ?? new Set<string>();
+      const takesOne = yield* answersOne(counting, l, q.entries, page, taken, o, (profile) =>
+        profile === undefined || gone.has(profile)
+          ? Effect.succeed(counting)
+          : Effect.map(makerOf(profile), (m) => underMaker(counting, m)),
+      );
       const kind = ownKindOf(c, l.list_site, listDataOf(l));
+      // A how-many answer lets go of what an earlier one took (`answer`).
+      const standsAlone =
+        takesOne ??
+        (howMany !== undefined && landsAlone(kind)
+          ? budgetIn(counting, { kind }) === 1
+          : undefined);
+      const after: WalkContext =
+        standsAlone === undefined ? counting : { ...counting, alone: standsAlone };
       const b = answeredBudget(after, kind, q.entries, taken, o.budget);
       const budget =
         b === undefined
@@ -5074,7 +5205,6 @@ export const makeLists = (deps: ListsDeps) => {
       // out takes a place of the
       // how many the draft's choices resolve to.  Without profiles the
       // listed records say it.
-      const gone = draft?.gone ?? new Set<string>();
       // Whether the draft's choices leave the walk other than as written:
       // then every shown entry is judged under them, not by the verdict
       // its page stored.
@@ -5087,7 +5217,14 @@ export const makeLists = (deps: ListsDeps) => {
       const shown = shownUnder(c).plan.choices;
       const asksItems = itemEntryKeys.some((k) => k in c.plan.choices && !(k in shown));
       // Read once for every row judged afresh, a look-up's whole page among them.
-      const away = differs || asksItems ? yield* awayOf(after) : undefined;
+      // And so is every one where the answer takes one entry of the search and
+      // its page was judged as taking several, or the other way round.
+      const own = { data: listDataOf(l) };
+      const alone = yield* takenAlone(after, q.list, own.data);
+      const turns =
+        after.plan.choices["filter.language"]?.value !== undefined &&
+        alone !== (yield* takenAlone(c, q.list, own.data));
+      const away = differs || asksItems || turns ? yield* awayOf(after) : undefined;
       const judging =
         away === undefined ? after : yield* withMaker(after, draft?.maker() ?? entryMakerOf(after));
       const givenAll = [
@@ -5121,8 +5258,6 @@ export const makeLists = (deps: ListsDeps) => {
       const entries: Array<Screened["entries"][number]> = [];
       // Each profile's walk and maker, read once.
       const unders = new Map<string, { readonly c: WalkContext; readonly m: EntryMaker }>();
-      const list = { data: listDataOf(l) };
-      const page = yield* listedRowsOf(c);
       const overlap = yield* overlapsOf(c);
       const edited = editedOf(taken.keep) !== undefined;
       // Each row as the answer reads it: judged under its profile, and its
@@ -5146,10 +5281,10 @@ export const makeLists = (deps: ListsDeps) => {
         let out: Why | undefined = d.out;
         if (
           profile === undefined &&
-          (differs || (asksItems && !d.row.isList)) &&
+          (differs || ((asksItems || turns) && !d.row.isList)) &&
           (edited || kept || screening)
         ) {
-          const said = yield* saysOf(judging, r, d, list, away);
+          const said = yield* saysOf(judging, r, d, own, away);
           out = said.out;
           if (screening && !isDeepStrictEqual([said.out, said.unsaid], [d.out, d.unsaid]))
             entries.push({
@@ -5171,16 +5306,16 @@ export const makeLists = (deps: ListsDeps) => {
         if (profile !== undefined && (edited || kept || screening)) {
           let under = unders.get(profile);
           if (under === undefined) {
-            const m = yield* (draft?.maker ?? ((p: string) => deps.entryMaker(c.task, p)))(profile);
+            const m = yield* makerOf(profile);
             under = { c: underMaker(after, m), m };
             unders.set(profile, under);
           }
-          const said = yield* saysOf(under.c, r, d, list);
+          const said = yield* saysOf(under.c, r, d, own);
           out = said.out;
           // A had mark only shows, so Library failing to judge leaves none.
           had =
             out === undefined && !d.row.isList
-              ? yield* Effect.map(libOf(under.m, r, d), (x) => x.had).pipe(
+              ? yield* Effect.map(libOf(under.m, r, d, alone), (x) => x.had).pipe(
                   Effect.catch(() => Effect.succeed(false)),
                 )
               : false;
@@ -5249,10 +5384,7 @@ export const makeLists = (deps: ListsDeps) => {
       if (b?.closed !== true) {
         const t = yield* beyond(c, l, room, {
           ...(taken.profile === undefined ? {} : { profile: taken.profile }),
-          maker: (p) =>
-            p === undefined || draft?.maker === undefined
-              ? deps.entryMaker(c.task, p)
-              : draft.maker(p),
+          maker: (p) => (p === undefined ? deps.entryMaker(c.task, p) : makerOf(p)),
         });
         rest.known = rest.known && t.known;
         rest.skipped += t.skipped;
@@ -6081,6 +6213,12 @@ export const makeLists = (deps: ListsDeps) => {
 
     // The list task whose walk added the task, if any.
     parentOf: (task: string) => Effect.map(decisionOfTask(task), (d) => d?.walk_task),
+    // `parentOf` as `list`, and whether the list took the task as one added by
+    // itself is (`takenAlone`); undefined for one no list added.
+    broughtBy: (task: string) =>
+      Effect.map(decisionOfTask(task), (d) =>
+        d === undefined ? undefined : { list: d.walk_task, alone: d.alone === 1 },
+      ),
     // `parentOf` of each of `tasks` a list added, in one read.
     parentsOf: (tasks: ReadonlyArray<string>) =>
       Effect.map(
@@ -6439,7 +6577,7 @@ export const makeLists = (deps: ListsDeps) => {
           const stopped = l.state === "stopped";
           yield* setListData(
             l,
-            { ...listDataOf(l), restAt: at, ...(stopped ? { noticed: false } : {}) },
+            { ...listDataOf(l), restAt: at, one: false, ...(stopped ? { noticed: false } : {}) },
             stopped ? "open" : undefined,
           );
           // Its kept_first goes as it lists on: the notice's own params.

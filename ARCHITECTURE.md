@@ -433,9 +433,14 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Removing the list's task keeps that pick, its task layer and the profile they read through it for them, each entry taking that profile as its own.
   Why: entries that expand an hour later follow the add, not a profile edited since, a Retry after fixing a profile picks the fix up for every task alike, and a retried entry keeps the list question's answers.
 - **Each entry filter is an ordinary choice:** the parts to keep (`filter.media`) judge an item's parts, one on an item field item entries, one on a list field nested lists, such as a channel tab's kind.
-  A language judges both: it narrows an item's tracks, and an item it would leave without its sound or its picture is left out whole, since only the parts to keep and the kind ask for one of them alone.
+  A language is a filter for lists alone: it narrows an entry's tracks, and an entry it would leave without its sound or its picture is left out whole, since only the parts to keep and the kind ask for one of them alone.
+  It never judges an item added by itself, nor what counts as one (`lists.ts`, `takenAlone`): a pasted post's videos, and the entry of a search that takes one, by its how many or as the person answered.
+  There `soundTracks`, the preference every download follows, picks the sound, and nothing fails.
+  A playlist such a search takes is judged as any playlist.
+  What an entry was taken as is kept with its decision, so Download the rest, a Retry or the list's removal never turns the one result away.
+  Why: people set the filter to say which language they prefer, and a link they pasted themselves then failed.
   A size judges what the item's download comes to, until it begins: a new look-up that says more never fails one that has files.
-  Under a list, an entry a language or a size leaves out is turned away like any other, and never fails; an item added by itself fails `filtered_out`, whose fix takes the filter off.
+  Under a list, an entry a language or a size leaves out is turned away like any other, and never fails; an item added by itself that a size or the parts to keep leave out fails `filtered_out`, whose fix takes the filter off.
   No listing says either, so under one each entry the budget takes is looked up; a question's page looks no entry up for them.
   What an entry's listing doesn't say of any filter's field is looked up, unless its site applied that filter, and what neither says keeps the entry: its row in the list's question names the filters that couldn't judge it once looked up, as do its decision and one notice on the list, `kept_unsaid`.
   An action on a file already here reads no such filter but its own.

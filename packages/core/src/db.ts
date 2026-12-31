@@ -47,6 +47,7 @@ import { isBusy, isFull, sqliteCode } from "@arroxy/os/lock";
 import { oweWhole, writeWhole } from "./erase.ts";
 import { accountAnswers } from "./migrations/account-answers.ts";
 import { accountTries } from "./migrations/account-tries.ts";
+import { alone } from "./migrations/alone.ts";
 import { appearance } from "./migrations/appearance.ts";
 import { askMarks } from "./migrations/ask-marks.ts";
 import { betterTold } from "./migrations/better-told.ts";
@@ -154,6 +155,7 @@ export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   gates,
   proofCounts,
   listFiles,
+  alone,
 ];
 export const SCHEMA = migrations.length;
 // The last schema of a version that only freed what it deleted

@@ -56,7 +56,7 @@ it("labels an action with its site's name and its languages by name in English, 
     params: { count: 2, filters: ["filter.language", "quality.height"], entryWord: "items" },
   };
   expect(text(t, "notice", nothingKept, paramWords("en", 0, nothingKept.params), name)).toBe(
-    "Nothing kept to download: “Languages” and “Highest quality” turned 2 items away",
+    "Nothing kept to download: “Only videos in these languages” and “Highest quality” turned 2 items away",
   );
 });
 

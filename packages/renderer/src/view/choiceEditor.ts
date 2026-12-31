@@ -264,7 +264,7 @@ const subtitles: Key = "subtitles.languages";
 /** Reasons that say no more than Automatic does. */
 const plain: ReadonlySet<string> = new Set(["library_type", "planner_pick", "layer"]);
 // The choices about a list's entries that judge an item's own parts too: they act on one item.
-const ofParts: ReadonlySet<Key> = new Set<Key>(["filter.media", "filter.size", "filter.language"]);
+const ofParts: ReadonlySet<Key> = new Set<Key>(["filter.media", "filter.size"]);
 const ofLists: ReadonlySet<Key> = new Set(
   choiceGroups.flatMap((g) => (g.id === "lists" ? g.rows.map((r) => r.key) : [])),
 );

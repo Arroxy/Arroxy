@@ -4332,7 +4332,7 @@
       },
       "filter.duration": {
         "text": "Entries stay in when their site doesn't say.",
-        "note": "Help text under the list filters Length, Date, Views, Size and Languages. An entry is one video or song of a playlist or channel. When the site doesn't give its length, date, views, size or language, the filter can't judge it, so it is downloaded."
+        "note": "Help text under the list filters Length, Date, Views and Size. An entry is one video or song of a playlist or channel. When the site doesn't give its length, date, views or size, the filter can't judge it, so it is downloaded."
       },
       "filter.date": {
         "text": "Entries stay in when their site doesn't say.",
@@ -4347,8 +4347,8 @@
         "note": "The same sentence as under Length."
       },
       "filter.language": {
-        "text": "Entries stay in when their site doesn't say.",
-        "note": "The same sentence as under Length."
+        "text": "Leaves the other videos of a playlist or channel out, unless their site doesn't say, and of a search you take several results from. One link by itself always downloads. For the sound you'd rather hear, use Sound tracks.",
+        "note": "Help text under the list filter 'Only videos in these languages'. 'One link by itself' is a single video the person adds, which this filter never leaves out. 'Sound tracks' is the name of another option, which prefers a language without leaving anything out: use its translation."
       },
       "embed.cover": {
         "text": "None for WebM and WAV files, which can't hold one.",

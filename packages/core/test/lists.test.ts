@@ -2281,6 +2281,8 @@ it.effect.each([
     fits: spoken("v2", "uk"),
     unsaid: spoken("v3"),
     code: "filter.language",
+    // One added by itself isn't judged by it, so nothing is taken off.
+    again: '"again":true',
   },
   {
     by: "a size",
@@ -2288,10 +2290,11 @@ it.effect.each([
     fits: spoken("v2", "en", 100),
     unsaid: spoken("v3", "en"),
     code: "filter.size",
+    again: '"filter.size":"none"',
   },
 ])(
-  "a list leaves out the entries $by keeps out and goes on until how many fit, looking up no more than it needs, and none for its question, and offers one it left out again without the filter",
-  ({ choices, fits, unsaid, code }) =>
+  "a list leaves out the entries $by keeps out and goes on until how many fit, looking up no more than it needs, and none for its question, and offers one it left out again where nothing keeps it out",
+  ({ choices, fits, unsaid, code, again }) =>
     Effect.gen(function* () {
       const h = yield* setup;
       const pl = header("PL");
@@ -2321,11 +2324,194 @@ it.effect.each([
       const calls = JSON.stringify(out, (k, v) =>
         k === "actions" ? (v as ReadonlyArray<Rec>).map((a) => a["call"]) : (v as unknown),
       );
-      expect(calls).toContain(`"${code}":"none"`);
+      expect(calls).toContain(again);
       // The rest are never looked up, nor the kept ones a second time.
       expect(yield* lookedUp).toEqual([]);
       expect((yield* h.started).some((x) => tasks.some((t) => t.id === x.step.task))).toBe(false);
     }),
+);
+
+// A search's one result is a video the person asked for, as a pasted link is
+// (contract, "filter.language"); several are a list's.  v1 is in English, the
+// others in Ukrainian.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  { takes: "its one result", choices: {}, looks: 1, kept: ["v1"] },
+  {
+    takes: "two of its results",
+    choices: { howMany: 2 },
+    looks: 3,
+    out: "1 left out: 1 in other languages",
+    kept: ["v2", "v3"],
+  },
+  {
+    takes: "the one result picked, beside one too long",
+    choices: { entries: "ask", "filter.duration": { max: 120_000 } },
+    long: "v2",
+    keep: ["v1"],
+    looks: 1,
+    out: "1 left out: 1 too long",
+    kept: ["v1"],
+  },
+  {
+    takes: "the two results picked",
+    choices: { entries: "ask" },
+    keep: ["v1", "v2"],
+    looks: 2,
+    out: "1 left out: 1 in other languages",
+    kept: ["v2"],
+  },
+  {
+    takes: "the one of two an answer leaves",
+    choices: { entries: "ask", howMany: 2 },
+    but: ["v2"],
+    looks: 1,
+    kept: ["v1"],
+  },
+] as ReadonlyArray<{
+  takes: string;
+  choices: Rec;
+  long?: string;
+  keep?: ReadonlyArray<string>;
+  but?: ReadonlyArray<string>;
+  looks: number;
+  out?: string;
+  kept: ReadonlyArray<string>;
+}>)(
+  "a search under Languages that takes $takes leaves out what is in another language only where it takes several",
+  ({ choices, long, keep, but, looks, out, kept }) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const sr = header("SR", { kind: "search" });
+      const { id, key } = yield* h.add(linkOf("SR"), {
+        choices: { "filter.language": ["uk"], ...choices },
+      });
+      const c = yield* h.probeOf(id);
+      yield* walk(c, "SR", sr, [
+        titled(1, 3).map((r) => (r.leadsTo.id === long ? { ...r, duration: 600_000 } : r)),
+      ]);
+      yield* c.end(listed("SR", sr));
+      if (choices["entries"] === "ask") {
+        const q = yield* openQuestion(h, id);
+        const page = yield* listedOf(h, q);
+        const idsOf = (vs: ReadonlyArray<string>) =>
+          vs.map((v) => page.find((e) => e["leadsTo"]["id"] === v)!["id"]);
+        const pick = but === undefined ? idsOf(keep!) : { preselected: { but: idsOf(but) } };
+        yield* send(h, answering(q, { keep: pick }));
+      }
+      for (let n = 1; n <= looks; n++) {
+        const probe = yield* h.nextStarted;
+        const v = linksOf([probe])[0]!;
+        yield* probe.end(spoken(v, v === "v1" ? "en" : "uk"));
+      }
+      yield* h.until(id, () => Effect.map(h.toJudge(id), (waiting) => waiting.length === 0));
+      expect((yield* h.record(id))["leftOut"]?.["message"]).toBe(out);
+      // One left out goes from Downloads once it is counted.
+      yield* h.until(id, () =>
+        Effect.map(h.entryTasks(key, id), (ts) => linksOf(ts).join() === kept.join()),
+      );
+      for (const t of yield* h.entryTasks(key, id)) {
+        const x = yield* h.until(t.id, (y) => y["item"] !== undefined);
+        expect(x["state"]["_tag"]).not.toBe("failed");
+      }
+    }),
+);
+
+it.effect(
+  "a search's one result under Languages stays wanted once Download the rest takes more, a Retry of it included, while the rest are judged",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const sr = header("SR", { kind: "search" });
+      const { id, key } = yield* h.add(linkOf("SR"), { choices: { "filter.language": ["uk"] } });
+      const list = Effect.gen(function* () {
+        const c = yield* h.probeOf(id);
+        yield* walk(c, "SR", sr, [titled(1, 3)]);
+        yield* c.end(listed("SR", sr));
+      });
+      yield* list;
+      const look = (language: string) =>
+        Effect.gen(function* () {
+          const probe = yield* h.nextStarted;
+          yield* probe.end(spoken(linksOf([probe])[0]!, language));
+        });
+      yield* look("en");
+      const [v1] = yield* h.entryTasks(key, id);
+      yield* h.until(v1!.id, (x) => x["item"] !== undefined);
+      yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      yield* h.write(id, { rest: { sizeOk: true }, retry: true });
+      yield* list;
+      yield* look("en");
+      yield* look("uk");
+      yield* h.until(id, () => Effect.map(h.entryTasks(key, id), (ts) => ts.length === 2));
+      expect(linksOf(yield* h.entryTasks(key, id))).toEqual(["v1", "v3"]);
+      const fetches = () => h.fetches.filter((f) => f.step.task === v1!.id);
+      yield* h.until(v1!.id, () => fetches().length === 1);
+      const failure = {
+        code: "engine_error" as const,
+        params: { engine: "fake", output: "it failed" },
+      };
+      yield* fetches()[0]!.end({ _tag: "failed", failure });
+      yield* h.until(v1!.id, (x) => x["state"]["_tag"] === "failed");
+      yield* h.write(v1!.id, { retry: true });
+      yield* look("en");
+      yield* h.until(v1!.id, () => fetches().length === 2);
+    }),
+);
+
+it.effect(
+  "a search's open question follows its How many under Languages: set to one, it no longer marks the top result as left out, and its Download takes that one",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const sr = header("SR", { kind: "search" });
+      const { id, key } = yield* h.add(linkOf("SR"), {
+        choices: {
+          entries: "ask",
+          howMany: 3,
+          "filter.language": ["uk"],
+          "filter.views": { min: 1 },
+        },
+      });
+      const c = yield* h.probeOf(id);
+      yield* walk(c, "SR", sr, [titled(1, 3)], true);
+      yield* c.end(listed("SR", sr));
+      yield* openQuestion(h, id);
+      for (const [n, e] of (yield* h.library.entriesOf({ site: SITE, id: "SR" })).entries())
+        yield* (yield* h.probeOf(id, e.id)).end(spoken(`v${n + 1}`, n === 0 ? "en" : "uk"));
+      const shows = (out: string) =>
+        h.until(id, (x) =>
+          Effect.map(
+            listedOf(h, x["state"]["question"] as Rec),
+            (rows) => rows.map((r) => r["out"]?.["params"]["filter"]).join() === out,
+          ),
+        );
+      yield* shows("filter.language,,");
+      yield* h.write(id, { choices: { howMany: 1 } });
+      yield* shows(",,");
+      yield* send(h, answering(yield* openQuestion(h, id), {}));
+      yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      expect(linksOf(yield* h.entryTasks(key, id))).toEqual(["v1"]);
+    }),
+);
+
+it.effect("a pasted post's videos all download, whatever languages a list's filter keeps", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const post = header("PO", { kind: "post" });
+    const { id, key } = yield* h.add(linkOf("PO"), { choices: { "filter.language": ["uk"] } });
+    const c = yield* h.probeOf(id);
+    yield* walk(c, "PO", post, [titled(1, 2)], true);
+    yield* c.end(listed("PO", post));
+    for (const _ of [1, 2]) {
+      const probe = yield* h.nextStarted;
+      yield* probe.end(spoken(linksOf([probe])[0]!, "en"));
+    }
+    yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+    const tasks = yield* h.entryTasks(key, id);
+    expect(linksOf(tasks)).toEqual(["v1", "v2"]);
+    for (const t of tasks) yield* h.until(t.id, () => h.fetches.some((f) => f.step.task === t.id));
+  }),
 );
 
 // Bug: a playlist under "at least 1,000 views" downloaded the videos its site

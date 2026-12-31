@@ -4769,8 +4769,8 @@
           "note": "Name of a list filter on a file's size in bytes, with a minimum and maximum. Row label."
         },
         "language": {
-          "text": "Languages",
-          "note": "Name of a list filter keeping only items in chosen spoken or written languages. Row label."
+          "text": "Only videos in these languages",
+          "note": "Name of a filter for playlists, channels and searches that several results are taken from: it downloads only the videos whose sound is in the languages the person picks, and leaves the others out. One link added by itself is downloaded whatever it is set to. Row label, and also named inside sentences such as 'Filtered out by “Only videos in these languages”'. Not a preference: that is the option Sound tracks."
         },
         "position": {
           "text": "Place in the list",
@@ -4868,7 +4868,7 @@
         }
       },
       "soundTracks": {
-        "text": "audio language dub dubbing",
+        "text": "audio language languages dub dubbing",
         "note": "Never shown: words people type in the search to find the option “Sound tracks” (which spoken languages to keep when a video has several) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
       },
       "container": {

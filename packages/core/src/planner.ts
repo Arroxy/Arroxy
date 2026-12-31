@@ -139,6 +139,11 @@ export interface Layers {
   readonly task?: Obj;
   readonly started?: Obj;
   readonly startedSources?: { readonly [key: string]: Source };
+  // They are a list's entry's (`forEntry`), so `filter.language` judges the
+  // item: it says which of a list's entries are wanted, and a person who adds
+  // one video by itself wants that one.  False for an entry taken as one added
+  // by itself is (lists.ts, `takenAlone`).
+  readonly ofList?: boolean;
 }
 
 // What the planner knows beyond the layers and the offer.
@@ -3364,6 +3369,16 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
   // The filters on parts say what to download: an action takes its file whole,
   // unless it sets one itself.
   if (known.beside !== undefined) for (const k of offerFilters) if (!ownGives(k)) delete choices[k];
+  // A link may turn out a list until its look-up, and an action that sets one
+  // itself asks for it.
+  if (
+    offer !== undefined &&
+    offer.list === undefined &&
+    known.list !== true &&
+    known.beside === undefined &&
+    all.ofList !== true
+  )
+    delete choices["filter.language"];
   const namer = subtitlesNamedIn(levels);
   if (namer !== undefined && choices["extras.subtitles"]?.value !== true)
     choices["extras.subtitles"] = {
@@ -5216,6 +5231,7 @@ export const forEntry = (layers: Layers, list: string): Layers => {
     types: Object.fromEntries(Object.entries(layers.types).map(([t, v]) => [t, clean(v) ?? {}])),
     ...(add === undefined ? {} : { add }),
     ...(lists.length === 0 ? {} : { list: lists }),
+    ofList: true,
   };
 };
 
@@ -5378,7 +5394,8 @@ export const itemEntryKeys: ReadonlyArray<string> = [
 /**
  * Those of them no listing can judge: what a task for the entry would make of
  * its offer does (`EntryMaker.judges`), so an entry with none is looked up.
- * An item added by itself is judged by them too.
+ * An item added by itself is judged by its size too, never by its language
+ * (`Layers.ofList`).
  */
 const byOffer: ReadonlyArray<ChoiceKey> = ["filter.language", "filter.size"];
 export const isByOffer = (key: unknown): boolean => byOffer.some((k) => k === key);
@@ -5603,25 +5620,29 @@ const madeFor = (
 // item, from the item's offer once known, the kind and parts its plan
 // takes; before, the kind the part kinds its listing holds make
 // (`madeFor`), of any parts.  `nothing` when it would make none;
-// undefined while neither says what the item holds.
+// undefined while neither says what the item holds.  `alone`: the entry is
+// taken as one added by itself is (`Layers.ofList`).
 export const entryMaker = (layers: Layers, known: Known) => {
   const blind = resolve(layers, undefined, known);
+  const taken = (offer: Offer, alone: boolean) =>
+    resolve(alone ? { ...layers, ofList: false } : layers, offer, known);
   return {
     choices: blind.choices,
     kind: blind.kind,
     makes: (
       offer: Offer | undefined,
       holds: ReadonlyArray<PartKind> | undefined,
+      alone: boolean,
     ): { readonly kind: Made; readonly parts?: ReadonlyArray<string> } | "nothing" | undefined => {
       if (offer === undefined) {
         const m = madeFor(holds, blind.kind, blind.choices);
         return m === undefined || m === "nothing" ? m : { kind: m };
       }
-      const p = resolve(layers, offer, known);
+      const p = taken(offer, alone);
       return p.made === undefined ? "nothing" : { kind: p.made, parts: p.parts ?? [] };
     },
-    judges: (offer: Offer): OfferJudged => {
-      const p = resolve(layers, offer, known);
+    judges: (offer: Offer, alone: boolean): OfferJudged => {
+      const p = taken(offer, alone);
       return { filteredBy: p.filteredOut?.filters ?? [], unsaid: p.unsaid ?? [] };
     },
   };

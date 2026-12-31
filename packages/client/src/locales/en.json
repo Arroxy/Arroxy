@@ -1358,7 +1358,7 @@
         "views": "Views",
         "media": "Parts to keep",
         "size": "Size",
-        "language": "Languages",
+        "language": "Only videos in these languages",
         "position": "Place in the list",
         "tab": "Channel tabs"
       },
@@ -1391,7 +1391,7 @@
         "sound": "audio kbps",
         "channels": "surround stereo 5.1"
       },
-      "soundTracks": "audio language dub dubbing",
+      "soundTracks": "audio language languages dub dubbing",
       "container": {
         "video": "format extension mp4 mkv webm",
         "audio": "format extension mp3 m4a aac flac wav opus ogg",

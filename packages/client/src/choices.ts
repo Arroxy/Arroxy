@@ -59,10 +59,10 @@ export const choiceGroups: ReadonlyArray<ChoiceGroup> = (
         "filter.duration",
         "filter.date",
         "filter.views",
+        "filter.language",
         "filter.tab",
         "filter.media",
         "filter.size",
-        "filter.language",
       ],
     ],
     [

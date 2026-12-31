@@ -1997,6 +1997,25 @@ describe("filters on parts", () => {
     [f("v", [picture.id], { height: 720 }), f("s", [en.id], { audioCodec: "aac" })],
   );
   const ukrainian = { "filter.language": ["uk"] };
+  const ofList = (l: Draft): Layers => ({ ...layers(l), ofList: true });
+
+  it("Languages judges what a list brings, and neither fails nor changes the sound of an item added by itself", () => {
+    const uk: Part = { ...en, id: "sound:uk", language: "uk" };
+    const dubbed = offer(
+      [picture, { ...en, original: true }, uk],
+      [
+        f("v", [picture.id], { height: 720 }),
+        f("s", [en.id], { audioCodec: "aac" }),
+        f("d", [uk.id], { audioCodec: "aac" }),
+      ],
+    );
+    const set = { profile: profile(ukrainian) };
+    const parts = (o: Offer, l: Layers) => resolve(l, o, known()).parts;
+    expect(parts(film, layers(set))).toEqual([picture.id, en.id]);
+    expect(parts(dubbed, layers(set))).toEqual([picture.id, en.id]);
+    expect(parts(film, ofList(set))).toBeUndefined();
+    expect(parts(dubbed, ofList(set))).toEqual([picture.id, uk.id]);
+  });
 
   // The picture and its sound together, both ends of the bounds included.
   it("a size judges what the download comes to, and one its site gives in part is never called too small, but unjudged where the rest could tell", () => {
@@ -2043,7 +2062,7 @@ describe("filters on parts", () => {
   ] as const)(
     "a language leaves a video in another out whole, never its picture without sound, naming each filter to take off: %s",
     (_what, layer, filters) => {
-      const left = plan(layer, film);
+      const left = resolve(ofList(layer), film, known());
       expect(left.parts).toBeUndefined();
       expect(left.filteredOut).toEqual({ filters });
     },

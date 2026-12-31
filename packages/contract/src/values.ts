@@ -1301,7 +1301,7 @@ export const choiceMessages = {
   "filter.size":
     "Keep items whose download is within this size, in bytes, a site's estimate included; one whose size no site says stays",
   "filter.language":
-    "Keep items with sound in these languages, and of their tracks only those; a track whose language no site says stays",
+    "Of a playlist, a channel or a search that takes several results, keep entries with sound in these languages, and of their tracks only those; one whose language no site says stays. A link added by itself, a post's videos and a search's one result download whatever this says: soundTracks picks the sound of every download",
   "filter.position":
     "Keep entries whose position in the listing, as it stands now, lies in this range",
   "filter.tab":
