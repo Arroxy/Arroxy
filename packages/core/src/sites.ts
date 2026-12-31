@@ -4656,6 +4656,9 @@ const wearsOut = (e: DownloaderError, noAnswer: boolean) =>
   (e.class._tag === "backoff"
     ? e.class.after === undefined
     : e.class._tag === "downloader" && (e.class.why === "too_many" || e.class.why === "too_slow"));
+// A key nobody wakes, which a step's own wait names beside others, so that it
+// holds back no other step (`Hold.keys`).
+const ownWait = (step: StepRef) => `own:${stepId(step)}`;
 // A step that failed the same way this often in a row and was held at least
 // this long between, as the first waits of its ladder make, is
 // `Hold.lasting`.  Why both: Try now, pressed often, makes it no sooner.  Why
@@ -4669,6 +4672,7 @@ const LASTING = { times: 4, over: 150 * 1_000_000 };
 // One its file's server refused holds as `cooldown`, `blocked` or `quota`, in no
 // line.
 const backoffHold = (
+  step: StepRef,
   site: string,
   b: Span,
   a: Attempt,
@@ -4680,7 +4684,7 @@ const backoffHold = (
   const rest = {
     since: b.since,
     until: b.until,
-    keys: [ROUTE_KEY],
+    keys: [ownWait(step), ROUTE_KEY],
     startNow: false,
     tryNow: a.identity === "anonymous",
   };
@@ -4711,12 +4715,12 @@ const backoffHold = (
 
 // A step waiting to try again after an error of its drive's own.  `work`: its
 // work folder.
-const driveHold = (work: string, b: Span, a: Attempt): Hold => ({
+const driveHold = (step: StepRef, work: string, b: Span, a: Attempt): Hold => ({
   code: "drive_error",
   params: { path: path.dirname(work) },
   since: b.since,
   until: b.until,
-  keys: [ROUTE_KEY],
+  keys: [ownWait(step), ROUTE_KEY],
   startNow: false,
   tryNow: a.identity === "anonymous",
 });
@@ -7203,7 +7207,7 @@ export const makeSites = Effect.fn(function* (deps: {
         yield* keepRetries(step, { ...kept, backoffs: n + 1, drive: 0, backoff: span }, at);
         return {
           _tag: "hold",
-          hold: backoffHold(site, span, a, quiet, same, tried),
+          hold: backoffHold(step, site, span, a, quiet, same, tried),
         } satisfies SiteEnded<never>;
       });
     // An error of the drive `work` is on: tried again after each wait of the
@@ -7223,7 +7227,7 @@ export const makeSites = Effect.fn(function* (deps: {
           { ...others, drive: met + 1, driveFolder: path.dirname(work), backoff: span },
           at,
         );
-        return { _tag: "hold", hold: driveHold(work, span, a) } satisfies SiteEnded<never>;
+        return { _tag: "hold", hold: driveHold(step, work, span, a) } satisfies SiteEnded<never>;
       });
     // When an allowance the downloader said resets, a quarter hour on where it
     // gave no time.
@@ -8703,8 +8707,9 @@ export const makeSites = Effect.fn(function* (deps: {
             _tag: "hold",
             hold:
               retries.drive > 0 && folder !== undefined
-                ? driveHold(folder, b, a)
+                ? driveHold(step, folder, b, a)
                 : backoffHold(
+                    step,
                     site,
                     b,
                     a,

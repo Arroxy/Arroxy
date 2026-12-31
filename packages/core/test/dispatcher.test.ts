@@ -864,6 +864,53 @@ it.effect(
 );
 
 it.effect(
+  "two downloads of one video whose site has no place come to rest, each held on its site, though each claims the video as it is looked at and lets it go again",
+  () =>
+    Effect.gen(function* () {
+      // One goes signed in, one signed out, so each waits in a line of its own.
+      const site = (task: string) =>
+        hold(
+          { code: "same_parts", params: { task: "other" } },
+          { keys: [`line ${task}`, "route"] },
+        );
+      const offers: Array<string> = [];
+      let claim: string | undefined;
+      const h: { d?: Effect.Success<ReturnType<typeof makeDispatcher>> } = {};
+      const d = yield* makeDispatcher((s, found, reply) =>
+        Effect.gen(function* () {
+          offers.push(s.task);
+          // One that would go on for ever is stopped, so that the test ends.
+          if (offers.length > 100) return waitAnswer;
+          if (found !== undefined) {
+            // The other's look ends while this one asks its site.
+            yield* Effect.sleep("10 millis");
+            claim = undefined;
+            yield* h.d!.wake("making");
+            return { _tag: "hold", hold: site(s.task) } as const;
+          }
+          yield* Effect.forkDetach(
+            Effect.gen(function* () {
+              yield* Effect.sleep("10 millis");
+              if (claim !== undefined && claim !== s.task)
+                return yield* reply({ _tag: "hold", hold: keyed("making") });
+              claim = s.task;
+              yield* reply({ _tag: "again", found: "folder" });
+            }),
+          );
+          return waitAnswer;
+        }),
+      );
+      h.d = d;
+      for (const task of ["a", "b"])
+        yield* d.ready(step(task), { turn: task, lane: "turn", hold: site(task) });
+      yield* d.wake("route");
+      yield* Effect.forEach(Array.from({ length: 300 }), () => TestClock.adjust("10 millis"));
+      expect(offers.length).toBeLessThan(10);
+      for (const task of ["a", "b"]) expect(d.lastHold(step(task))).toEqual(site(task));
+    }),
+);
+
+it.effect(
   "a key that wakes while one step is offered still brings the next step held on it, once the first is held again and then on something else",
   () =>
     Effect.gen(function* () {
@@ -883,6 +930,51 @@ it.effect(
       yield* Effect.andThen(d.reoffer(step("b")), rest);
       yield* answer("b", { _tag: "hold", hold: keyed("slot") });
       expect(offers).toContain("c");
+    }),
+);
+
+it.effect(
+  "of two steps held on one key that woke, the second goes once the first, held on it again, starts, is withdrawn or waits for something else, and at once where Try now passes what holds the first",
+  () =>
+    Effect.gen(function* () {
+      const key = keyed("route");
+      const same = { _tag: "hold", hold: key } as const;
+      const leaves: ReadonlyArray<readonly [string, Answer | undefined]> = [
+        ["starts", { _tag: "started" }],
+        ["is withdrawn", undefined],
+        ["waits for something else", { _tag: "hold", hold: keyed("site") }],
+      ];
+      // Whether the first was looked at away from its offer, or answered at once.
+      for (const first of [{ a: [Effect.succeed<Offered>(same)] }, {}])
+        for (const [how, leave] of leaves) {
+          const { d, offers, rest, answer } = yield* answered(first);
+          yield* d.ready(step("a"), { turn: "A", lane: "turn", hold: key });
+          yield* d.ready(step("b"), { turn: "B", lane: "turn", hold: key });
+          yield* Effect.andThen(d.wake("route"), rest);
+          // How another's run just ended says nothing of what an offer meets now.
+          const since = (yield* now) + 1;
+          yield* d.ready(step("ran"), { turn: "R", lane: "turn", hold: { ...key, since } });
+          if (first.a === undefined) yield* answer("a", same);
+          expect(offers, how).toEqual(["a"]);
+          if (leave === undefined)
+            yield* Effect.andThen(d.withdraw(step("a")), TestClock.adjust("30 seconds"));
+          else {
+            yield* Effect.andThen(d.reoffer(step("a")), rest);
+            yield* answer("a", leave);
+          }
+          expect(offers.at(-1), how).toBe("b");
+        }
+      const { d, offers, rest, answer } = yield* answered();
+      const passes = hold(
+        { code: "same_parts", params: { task: "other" } },
+        { keys: ["route"], tryNow: true },
+      );
+      yield* d.ready(step("a"), { turn: "A", lane: "turn", hold: passes });
+      yield* d.ready(step("b"), { turn: "B", lane: "turn", hold: passes });
+      yield* Effect.andThen(d.wake("route"), rest);
+      yield* answer("a", { _tag: "hold", hold: passes });
+      yield* answer("b", { _tag: "hold", hold: passes });
+      expect(offers).toEqual(["a", "b"]);
     }),
 );
 

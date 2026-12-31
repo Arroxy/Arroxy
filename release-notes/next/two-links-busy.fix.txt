@@ -1,0 +1,1 @@
+Two links to one video, added apart, no longer keep the processor busy while they wait for their turn.

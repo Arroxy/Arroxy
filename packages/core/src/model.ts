@@ -126,6 +126,9 @@ export type Hold = HoldReason & {
   readonly until?: Micros;
   // Contract `Hold.check`.
   readonly check?: Check;
+  // An owner wakes one once what it names changed.  A step held on these alone
+  // speaks for any held on them all: one whose hold says nothing of others
+  // names a key of its own too (Dispatcher, "An owed step isn't offered").
   readonly keys: ReadonlyArray<string>;
   readonly startNow: boolean;
   readonly tryNow: boolean;
@@ -138,7 +141,7 @@ export type Hold = HoldReason & {
   // so, or where a site other than the one asked blocks.
   readonly followsUse?: true;
   // Though Try now passes it, a step held on the same keys gets it again
-  // (Dispatcher, `spend`): Try now readies its own steps without their hold.
+  // (Dispatcher, "An owed step isn't offered"): Try now readies its own steps without their hold.
   readonly spends?: true;
   // Its owner wakes its keys at `until`, when one step may go, or, without a
   // time, once it is over: any other held on the same keys would get it again
