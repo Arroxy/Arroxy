@@ -16,7 +16,7 @@ import { useStore } from "@/store";
 import { useActionText } from "@/view/action";
 import { pasteIsOne } from "@/view/paste";
 import { questionOf } from "@/view/task";
-import { DayTip, useDayTip } from "./DayTip";
+import { DayTip, isViewTip, useDayTip } from "./DayTip";
 import { DownloadsList, useDownloadsList } from "./DownloadsList";
 import { GettingText } from "./GettingText";
 import { LinksOffer } from "./LinksOffer";
@@ -145,6 +145,7 @@ export function QueueScreen({
           of={shows}
           actions={ofAll}
           tip={tip ? <DayTip of={tip} /> : undefined}
+          points={tip && isViewTip(tip.id) ? tip.id : undefined}
           pasted={paste.length}
           quiet={buttonsComing}
         />

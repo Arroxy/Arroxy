@@ -1648,6 +1648,7 @@ const settingRecord = <K extends SK>(k: K) =>
       // (`unanswered`, gone once they do).  A setting this core doesn't act
       // on (`notBuilt`) has neither.
       unset: opt(UnsetMeaning),
+      automatic: opt(Schema.Int), // how many Automatic is now, on the settings that count what runs at once
       userSet: Schema.Boolean,
       notBuilt: opt(Yes), // this core knows the setting but doesn't act on it yet
       // Why the app can't apply it on this computer.

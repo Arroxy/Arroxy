@@ -49,6 +49,8 @@ import {
 } from "@/store";
 import { useTaskDetail } from "@/view/detail";
 import { useText } from "@/i18n";
+import { readView } from "@/view/tableColumns";
+import { hasLine, InLine } from "./InLine";
 import { cn } from "@/lib/utils";
 import { ChoiceEditor } from "@/screens/choices/ChoiceEditor";
 import { SetMark } from "@/screens/choices/SetMark";
@@ -177,8 +179,10 @@ const unread = new Set([
 ]);
 
 // The tab the person picked last, which the next download's details open on,
-// until the window closes.
-let pickedTab = "files";
+// until the window closes.  Before any is, beside the queue by site they open on In line, what
+// the person looks at there, and else on the files.
+let pickedTab: string | undefined;
+const firstTab = () => pickedTab ?? (readView() === "line" ? "line" : "files");
 
 /** The details' pane while the record it shows is read: its frame, with nothing of another's to press. */
 export function DetailsReading({ onClose }: { onClose: () => void }) {
@@ -296,7 +300,7 @@ export function TaskDetails({
   );
   const [opened, setOpened] = useState(false);
   // A kept edit's details, once it is let go, are the choices it changed.
-  const [tab, setTab] = useState(editing === undefined ? pickedTab : "choices");
+  const [tab, setTab] = useState(editing === undefined ? firstTab : "choices");
   const showTab = (to: string) => {
     setTab(to);
     pickedTab = to;
@@ -948,7 +952,9 @@ export function TaskDetails({
   return frame(
     <Tabs
       // One without the picked tab shows its files; the next with it shows it again.
-      value={tab === "transcript" && !transcript ? "files" : tab}
+      value={
+        (tab === "transcript" && !transcript) || (tab === "line" && !hasLine(t)) ? "files" : tab
+      }
       onValueChange={(v) => {
         showTab(String(v));
         setBack(false);
@@ -956,6 +962,7 @@ export function TaskDetails({
       className="px-4 pb-4"
     >
       <TabsList>
+        {hasLine(t) ? <TabsTrigger value="line">{x.t("details.tab.line")}</TabsTrigger> : null}
         <TabsTrigger value="files">{x.t("details.tab.files")}</TabsTrigger>
         <TabsTrigger value="choices">{x.t("details.tab.choices")}</TabsTrigger>
         <TabsTrigger value="steps">{x.t("details.tab.steps")}</TabsTrigger>
@@ -963,6 +970,11 @@ export function TaskDetails({
           <TabsTrigger value="transcript">{x.t("details.tab.transcript")}</TabsTrigger>
         ) : null}
       </TabsList>
+      {hasLine(t) ? (
+        <TabsContent value="line" className="pt-2">
+          <InLine t={t} />
+        </TabsContent>
+      ) : null}
       <TabsContent value="files" className="flex flex-col gap-3 pt-2">
         <Files t={t} />
         {t.result ? <SongLyrics key={t.result.ref.id} result={t.result.ref.id} /> : null}

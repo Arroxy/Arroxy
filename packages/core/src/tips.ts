@@ -49,11 +49,14 @@ const tips: { readonly [T in Tip]: { readonly since?: string } } = {
   change: {},
   sleep: { since: "1.2.0" },
   playlist: {},
+  line: { since: "1.4.0" },
   table: {},
 };
 const allTips = Object.keys(tips) as ReadonlyArray<Tip>;
 const isTip = (id: string): id is Tip => Object.hasOwn(tips, id);
-const isFeature = (id: Tip): id is FeatureId => id !== "table";
+const isFeature = (id: Tip): id is FeatureId => id !== "table" && id !== "line";
+/** A tip passed over, for those after it, while there is nothing to see of what it tells. */
+const toSee: { readonly [T in Tip]?: (beside: Beside) => boolean } = { line: (b) => b.inLine };
 
 /** The use of a feature a mark tells of by itself. */
 const ofMark = {
@@ -111,6 +114,8 @@ export interface Beside {
   readonly notices: ReadonlyArray<string>;
   /** Whether Downloads lists any. */
   readonly downloads: boolean;
+  /** Whether any waits in line. */
+  readonly inLine: boolean;
 }
 // The notices that hold no tip back.  The update has a bar of its own and the
 // asks a card.  The rest are lines a person can neither answer nor dismiss,
@@ -165,8 +170,8 @@ export const makeTips = (deps: {
 
   // The tip of `day`: the one shown on it until that is answered or its
   // feature used, and then none; else the first New one still open; else the
-  // first of the rest never shown.  None on a new person's first day.
-  const tipOf = (day: string) =>
+  // first of the rest never shown.  None on a new person's first day.  Only one that `may`.
+  const tipOf = (day: string, may: (id: Tip) => boolean) =>
     Effect.gen(function* () {
       const [first] = yield* sql`SELECT 1 FROM tips_since WHERE first_day = ${day}`;
       if (first !== undefined) return undefined;
@@ -176,7 +181,7 @@ export const makeTips = (deps: {
           r,
         ]),
       );
-      const open = (id: Tip) => rows.get(id)?.used !== 1 && rows.get(id)?.ended !== 1;
+      const open = (id: Tip) => rows.get(id)?.used !== 1 && rows.get(id)?.ended !== 1 && may(id);
       const fresh = (id: Tip) => rows.get(id)?.fresh === 1;
       const shown = [...rows.values()].find((r) => r.shown_day === day)?.tip;
       const id =
@@ -186,6 +191,10 @@ export const makeTips = (deps: {
             order.find((t) => open(t) && (rows.get(t)?.shown_day ?? null) === null));
       return id === undefined ? undefined : { id, fresh: fresh(id) };
     });
+  // For what a client says of the tips `named`, which it had from the record: one that waits for
+  // something to see counts there only if named.
+  const only = (named: ReadonlyArray<Tip>) => (id: Tip) =>
+    toSee[id] === undefined || named.includes(id);
   const spend = (id: Tip, day: string) =>
     sql`INSERT INTO tips (tip, shown_day) VALUES (${id}, ${day})
       ON CONFLICT (tip) DO UPDATE SET shown_day = excluded.shown_day`;
@@ -244,7 +253,7 @@ export const makeTips = (deps: {
         ? Effect.succeed([])
         : Effect.gen(function* () {
             const at = yield* now;
-            const tip = yield* tipOf(localDay(at));
+            const tip = yield* tipOf(localDay(at), (id) => toSee[id]?.(beside) ?? true);
             if (tip === undefined) return [];
             if (since?.id !== tip.id) since = { id: tip.id, at };
             return [
@@ -275,7 +284,7 @@ export const makeTips = (deps: {
       Effect.gen(function* () {
         if (audience !== "person") return false;
         const day = yield* today;
-        if ((yield* tipOf(day))?.id !== id) return false;
+        if ((yield* tipOf(day, only([id])))?.id !== id) return false;
         const known = yield* sql`SELECT 1 FROM tips WHERE tip = ${id} AND shown_day = ${day}`;
         if (known.length > 0) return false;
         yield* spend(id, day);
@@ -302,7 +311,7 @@ export const makeTips = (deps: {
         if (left.length === 0) return false;
         if (dryRun) return true;
         const day = yield* today;
-        const due = (yield* tipOf(day))?.id;
+        const due = (yield* tipOf(day, only(left)))?.id;
         if (due !== undefined && left.includes(due)) yield* spend(due, day);
         for (const id of left)
           yield* sql`INSERT INTO tips (tip, ended) VALUES (${id}, 1)

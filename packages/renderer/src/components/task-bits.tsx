@@ -21,7 +21,8 @@ import {
   SearchCheck,
 } from "lucide-react";
 import { type Task, useStoreNow } from "@/store";
-import { type Coded, type CodeKind, useText } from "@/i18n";
+import { type Coded, type CodeKind, useText, useWords } from "@/i18n";
+import { formatLength, formatNumber } from "@/lib/format";
 import { pathsIn } from "@arroxy/client/text";
 import { cn } from "@/lib/utils";
 import { type Status, statusText, type Tone } from "@/view/task";
@@ -136,7 +137,7 @@ export function Thumb({
   className?: string;
   length?: boolean;
 }) {
-  const x = useText();
+  const { lang } = useWords();
   const picture = useThumbnail(t);
   const taken = takenBy(t);
   const list = t.summary?.list !== undefined && taken === undefined;
@@ -198,12 +199,12 @@ export function Thumb({
               : "end-0.5 bottom-0.5 rounded-sm bg-black/70 px-1",
           )}
         >
-          {x.number(total)}
+          {formatNumber(lang, total)}
         </span>
       ) : length && !list && runs ? (
         // Narrower than the count's, so an hour's length clears a row's checkbox.
         <span className="absolute end-0.5 bottom-0.5 rounded-sm bg-black/70 px-0.5 text-2xs text-white tabular-nums">
-          {x.length(runs)}
+          {formatLength(lang, runs)}
         </span>
       ) : null}
     </div>

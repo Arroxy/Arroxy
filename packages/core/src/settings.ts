@@ -269,6 +269,20 @@ const allOf = (value: unknown): AllLimits => ({
   ...(value as Partial<AllLimits> | null | undefined),
 });
 
+// What each resource takes when its setting is unset: an automatic count, but probes', which ship
+// with 2.  Why: converting never stalls a weak NAS.
+const automaticSlots: Readonly<Record<string, number>> = {
+  "slots.network": 3,
+  "slots.cpu": 2,
+  "slots.gpu": 1,
+  "slots.upload": 3,
+};
+/** How many steps resource `r` runs at once while its setting is unset. */
+export const unsetSlots = (r: string): number => {
+  const shipped = shippedSettings[`slots.${r}`];
+  return typeof shipped === "number" ? shipped : (automaticSlots[`slots.${r}`] ?? 1);
+};
+
 // The code `who`'s `patch` of setting `key` is refused with, where only the
 // person may make it; none where `who` may.  Each names the command the person
 // runs.  A session on another device never sets a tool's own file, the
@@ -3297,6 +3311,9 @@ export const makeSettings = (
           : unsetMeaningOf(key) === undefined
             ? {}
             : { unset: unsetMeaningOf(key) }),
+        ...(automaticSlots[key] === undefined || notBuiltSettings.has(key)
+          ? {}
+          : { automatic: automaticSlots[key] }),
         userSet: now.value !== undefined,
         ...(notBuiltSettings.has(key) ? { notBuilt: true } : {}),
         ...(key === "start_at_login" && loginUnsupported !== undefined

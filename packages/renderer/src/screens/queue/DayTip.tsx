@@ -1,4 +1,4 @@
-// The day's tip, in a box above the downloads: what it tells of, Show me,
+// The day's tip, in a box above the downloads or on the control it is of: what it tells of, Show me,
 // which opens its feature on the page What Arroxy can do, and Got it.  The
 // core decides which tip is due (its `tip` notice on the queue's record);
 // this decides when it may appear.
@@ -8,6 +8,7 @@ import { Mascot } from "@/components/mascot";
 import { column } from "@/components/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverArrow, PopoverContent } from "@/components/ui/popover";
 import { useText } from "@/i18n";
 import { ofHotkey, usableHotkey } from "@/commands/keys";
 import { keysText } from "@/components/shortcut";
@@ -15,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { heldFor, useHotkeyReading } from "@/screens/settings/ThisComputer";
 import { type Action, useStore } from "@/store";
 import { useAct, useActionText } from "@/view/action";
-import { readHinted } from "@/view/tableColumns";
+import { readHinted, readLineSeen, type View } from "@/view/tableColumns";
 
 type Tip = typeof TipId.strict.Type;
 type Due = { readonly id: Tip; readonly fresh: boolean; readonly actions: ReadonlyArray<Action> };
@@ -28,8 +29,14 @@ const useDue = (): Due | undefined => {
   return { id: tip, fresh, actions: n.actions };
 };
 
+type ViewTip = Exclude<View, "cards">;
+/** Whether the tip is of another view of Downloads, which its button turns on. */
+export const isViewTip = (id: Tip): id is ViewTip => id === "line" || id === "table";
+
 /** Told only where Arroxy's own window is: a browser has no Explore, no shortcut for every app and no Sleep when done. */
 const inApp: ReadonlySet<Tip> = new Set(["explore", "shortcut", "sleep"]);
+
+const tried = { line: readLineSeen, table: readHinted } as const;
 
 /** For how long rows still settle as Downloads opens, in ms: a tip may push them down only until then. */
 const SETTLING = 1_000;
@@ -43,15 +50,15 @@ const today = () => new Date().toDateString();
  * was out of sight comes back.  One that comes due meanwhile waits for that,
  * so the rows never move under the pointer, and the one that shows stays
  * until it is answered.  One this window can never show it ends, or the core
- * would hold every later tip behind it.  `table`: whether the downloads stand
- * in it, what puts them there, undefined where there is no room for it, and
- * whether any row shows; undefined itself until the room is known.
+ * would hold every later tip behind it.  `views`: the
+ * view picked, what turns each other one on, undefined where there is no room
+ * for it, and whether any row shows; undefined itself until the room is known.
  */
 export function useDayTip(
-  table:
+  views:
     | {
-        readonly on: boolean;
-        readonly take: (() => void) | undefined;
+        readonly view: View;
+        readonly take: { readonly [V in ViewTip]: (() => void) | undefined };
         readonly rows: boolean;
       }
     | undefined,
@@ -68,9 +75,9 @@ export function useDayTip(
   // `not_now`: it may fit another time.  `unknown`: what decides it is still being read.
   const fitOf = ({ id, fresh }: Due): "fits" | "never" | "not_now" | "unknown" => {
     if (inApp.has(id) && s.shell === undefined) return "never";
-    // Who tried the table, or answered the older line about it, needs no tip on it.
-    if (id === "table" && (table?.on === true || readHinted())) return "never";
-    if (id === "table" && table?.take === undefined) return "not_now";
+    // Who tried a view, or answered the older line about the table, needs no tip on it.
+    if (isViewTip(id) && (views?.view === id || tried[id]())) return "never";
+    if (isViewTip(id) && views?.take[id] === undefined) return "not_now";
     if (id === "shortcut" && reading.state?._tag === "unavailable") return "never";
     if (id === "shortcut" && reading.state === undefined)
       return reading.failed ? "not_now" : "unknown";
@@ -83,12 +90,12 @@ export function useDayTip(
   };
   const fit = due && fitOf(due);
   // Until the counts are in, the record says of no tip.
-  const ready = table !== undefined && s.queue.sections.length > 0 && fit !== "unknown";
+  const ready = views !== undefined && s.queue.sections.length > 0 && fit !== "unknown";
   // Before the rows are drawn, so they are drawn once, in their place.
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- any draw may bring what it waits for, and `decided` lets it set the tip only once
   useLayoutEffect(() => {
     if (decided.current || document.hidden) return;
-    if (table?.rows) rowsSince.current ??= performance.now();
+    if (views?.rows) rowsSince.current ??= performance.now();
     if (!ready) return;
     decided.current = true;
     const late = performance.now() - (rowsSince.current ?? Infinity) > SETTLING;
@@ -119,7 +126,8 @@ export function useDayTip(
     ended.current = due?.id;
     void act(gotIt);
   });
-  if (shown === undefined || (shown.id === "table" && (table?.on || !table?.take)))
+  const turnOn = shown && isViewTip(shown.id) ? views?.take[shown.id] : undefined;
+  if (shown === undefined || (isViewTip(shown.id) && (views?.view === shown.id || !turnOn)))
     return undefined;
   const held = heldFor(reading.state, hotkey);
   return {
@@ -128,8 +136,10 @@ export function useDayTip(
       setShown(undefined);
       void act(a);
     },
-    // In the table, its tip is answered by itself.
-    toTable: table?.take,
+    /** Away for now, unanswered: a press beside its bubble, or Escape. A New one comes back another day. */
+    later: () => setShown(undefined),
+    /** Turns on the view the tip is of, which answers it by itself. */
+    turnOn,
     /** The shortcut's keys, where they work now. */
     keys:
       hotkeyOn && hotkey !== undefined && usableHotkey(hotkey) && held?._tag === "registered"
@@ -142,57 +152,95 @@ export function useDayTip(
 const toRows = () =>
   requestAnimationFrame(() => {
     if (document.activeElement === document.body)
-      document.querySelector<HTMLElement>('[role=row][data-key][tabindex="0"]')?.focus();
+      document
+        .querySelector<HTMLElement>('[role=row][data-key][tabindex="0"], [data-line-row]')
+        ?.focus();
   });
 
-/** The box, for what `useDayTip` shows. */
+/**
+ * What `useDayTip` shows.  A tip of one control on this screen, which another
+ * view's is, hangs on it as a bubble; one of anything else is a box over the
+ * downloads (DESIGN.md, Layout).
+ */
 export function DayTip({ of: tip }: { of: NonNullable<ReturnType<typeof useDayTip>> }) {
   const x = useText();
   const label = useActionText();
   const { keys } = tip;
   const showMe = tip.actions.find((a) => a.code === "show_tip");
   const gotIt = tip.actions.find((a) => a.code === "got_it");
+  const words = (
+    <>
+      {tip.fresh ? <Badge className="me-1.5">{x.t("tip.new")}</Badge> : null}
+      <span className="font-medium">{x.t(`tip.${tip.id}.lead`)}</span>{" "}
+      {tip.id === "shortcut" && keys === undefined
+        ? x.t("tip.shortcut.off")
+        : x.t(`tip.${tip.id}.text`, { keys })}
+    </>
+  );
+  const buttons = (
+    <>
+      {isViewTip(tip.id) ? (
+        <Button
+          size="xs"
+          onClick={() => {
+            tip.turnOn?.();
+            toRows();
+          }}
+        >
+          {x.t(`tip.${tip.id}.try`)}
+        </Button>
+      ) : showMe ? (
+        <Button size="xs" onClick={() => tip.end(showMe)}>
+          {label(showMe)}
+        </Button>
+      ) : null}
+      {gotIt ? (
+        <Button
+          size="xs"
+          variant="ghost"
+          onClick={() => {
+            tip.end(gotIt);
+            toRows();
+          }}
+        >
+          {label(gotIt)}
+        </Button>
+      ) : null}
+    </>
+  );
+  if (isViewTip(tip.id))
+    return (
+      <Popover open onOpenChange={(open) => (open ? undefined : tip.later())}>
+        <PopoverContent
+          aria-label={x.t("tip.label")}
+          anchor={pointedAt}
+          sideOffset={12}
+          // It comes by itself, so the keyboard stays where it is.
+          initialFocus={false}
+          finalFocus={false}
+          className="w-80 max-w-[calc(100vw-2rem)] gap-3 ring-2 ring-primary dark:ring-primary"
+        >
+          <PopoverArrow className="border-s-2 border-t-2 border-primary" />
+          <div className="flex items-center gap-3">
+            <Mascot pose="choosing" className="h-12" />
+            <p className="min-w-0 flex-1 text-pretty">{words}</p>
+          </div>
+          <div className="flex items-center justify-end gap-1.5">{buttons}</div>
+        </PopoverContent>
+      </Popover>
+    );
   return (
     <aside aria-label={x.t("tip.label")} className={cn("@container/tip pb-3", column)}>
       <div className="flex items-center gap-3 rounded-lg bg-update px-3 py-2.5 text-sm @max-lg/tip:flex-wrap">
         <Mascot pose="choosing" className="h-12 @max-lg/tip:h-10" />
-        <p className="min-w-0 flex-1 text-pretty @max-lg/tip:basis-[70%]">
-          {tip.fresh ? <Badge className="me-1.5">{x.t("tip.new")}</Badge> : null}
-          <span className="font-medium">{x.t(`tip.${tip.id}.lead`)}</span>{" "}
-          {tip.id === "shortcut" && keys === undefined
-            ? x.t("tip.shortcut.off")
-            : x.t(`tip.${tip.id}.text`, { keys })}
-        </p>
+        <p className="min-w-0 flex-1 text-pretty @max-lg/tip:basis-[70%]">{words}</p>
         <div className="flex shrink-0 items-center gap-1.5 @max-lg/tip:w-full @max-lg/tip:justify-end">
-          {tip.id === "table" ? (
-            <Button
-              size="xs"
-              onClick={() => {
-                tip.toTable?.();
-                toRows();
-              }}
-            >
-              {x.t("tip.table.try")}
-            </Button>
-          ) : showMe ? (
-            <Button size="xs" onClick={() => tip.end(showMe)}>
-              {label(showMe)}
-            </Button>
-          ) : null}
-          {gotIt ? (
-            <Button
-              size="xs"
-              variant="ghost"
-              onClick={() => {
-                tip.end(gotIt);
-                toRows();
-              }}
-            >
-              {label(gotIt)}
-            </Button>
-          ) : null}
+          {buttons}
         </div>
       </div>
     </aside>
   );
 }
+
+/** The control the tip is of, which the switch marks (`DownloadsBar`, `points`). */
+const pointedAt = () => document.querySelector("[data-points]");

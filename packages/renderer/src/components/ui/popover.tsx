@@ -100,6 +100,21 @@ function PopoverContent({
   );
 }
 
+/** Points at what the popup is about, in its content; `className` draws the edge of the two sides that show. */
+function PopoverArrow({ className, ...props }: PopoverPrimitive.Arrow.Props) {
+  if (useDrawn()) return null;
+  return (
+    <PopoverPrimitive.Arrow
+      data-slot="popover-arrow"
+      className={cn(
+        "size-3 rotate-45 bg-popover data-[side=bottom]:-top-1.5 data-[side=top]:-bottom-1.5 data-[side=top]:rotate-225",
+        className as string,
+      )}
+      {...props}
+    />
+  );
+}
+
 function PopoverHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -136,6 +151,7 @@ function PopoverDescription({ className, ...props }: PopoverPrimitive.Descriptio
 
 export {
   Popover,
+  PopoverArrow,
   PopoverClose,
   PopoverContent,
   PopoverDescription,

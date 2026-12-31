@@ -22,9 +22,10 @@ const features = {
  */
 export const Feature = enumOf("Feature", features);
 
-/** What a tip tells of: a feature, or the table Downloads turns into in a wide window, which is on no page. */
+/** What a tip tells of: a feature, or another view of Downloads, which is on no page. */
 export const TipId = enumOf("TipId", {
   ...features,
+  line: "Your downloads by site, in line",
   table: "Your downloads as a table",
 });
 export type Feature = (typeof Feature.strict)["Type"];

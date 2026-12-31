@@ -58,10 +58,13 @@ export const usePathWords = () => {
   );
 };
 
-/** The window's translator and `Intl` formatters, in its language, on its clock. */
-export function useText() {
+/**
+ * The window's translator, its language and its names, for what says nothing of how long ago or how
+ * soon: unlike `useText`, whose clock moves with every second the core is busy, it draws its caller
+ * again only as one of these changes.
+ */
+export function useWords() {
   const { t, i18n: inst } = useTranslation();
-  const now = useClock();
   // The language of the words shown, which a language with no catalog
   // falls back from, so lists, times and numbers read in it too.
   const lang = inst.resolvedLanguage ?? inst.language;
@@ -71,6 +74,14 @@ export function useText() {
     () => namer(t, withProfiles(names, profiles.values()), lang),
     [t, names, profiles, lang],
   );
+  return useMemo(() => ({ t, lang, name }), [t, lang, name]);
+}
+
+/** The window's translator and `Intl` formatters, in its language, on its clock. */
+export function useText() {
+  const { t, lang, name } = useWords();
+  const { i18n: inst } = useTranslation();
+  const now = useClock();
   const code = (kind: CodeKind, c: Coded, shown?: Record<string, unknown>) =>
     text(t, kind, c, { ...paramWords(lang, now, c.params), ...shown }, name);
   return {

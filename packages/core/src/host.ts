@@ -51,7 +51,7 @@ import {
   type RouteOffers,
 } from "./proxyApps.ts";
 import { linkHostMissing, type Unresolved } from "./hostNames.ts";
-import { type OwnToolCheck, type Route, shippedSettings, type ToolChoices } from "./settings.ts";
+import { type OwnToolCheck, type Route, type ToolChoices, unsetSlots } from "./settings.ts";
 import { folderAt, type Homes } from "./shipped.ts";
 import { makeAgents } from "./http.ts";
 import { type AskNotice, type Audience, makeAsks } from "./asks.ts";
@@ -176,20 +176,6 @@ export type { Readied, ToolFailure } from "./tools.ts";
 export type Resource = "network" | "probe" | "cpu" | "gpu" | "upload";
 export const resources: ReadonlyArray<Resource> = ["network", "probe", "cpu", "gpu", "upload"];
 
-// What each resource takes when its setting is unset: an automatic count
-// (3 for downloads, 2 for the CPU, 1 for the GPU, 3 for uploads), but
-// probes', which ship with 2 (Settings' shipped values); each slot setting
-// is at least 1 (`slots`).  Why: converting never stalls a weak NAS.
-const automaticSlots: Readonly<Partial<Record<Resource, number>>> = {
-  network: 3,
-  cpu: 2,
-  gpu: 1,
-  upload: 3,
-};
-const unsetSlots = (r: Resource): number => {
-  const shipped = shippedSettings[`slots.${r}`];
-  return typeof shipped === "number" ? shipped : (automaticSlots[r] ?? 1);
-};
 // The resources Start now may run past (ARCHITECTURE.md, Waits, "Start now
 // jumps the queue").
 const pastable: ReadonlySet<Resource> = new Set(["network", "probe"]);

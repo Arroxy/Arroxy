@@ -13,20 +13,23 @@ import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { type Action, useAhead, useStore } from "@/store";
 import { keepSort, readSort } from "@/view/doneSort";
-import { finishedRows, narrows, type Picked, withSpan } from "@/view/downloads";
+import { everything, finishedRows, narrows, type Picked, withSpan } from "@/view/downloads";
 import { pick, usePicked } from "@/view/picked";
 import { isPicked } from "@/view/selection";
 import {
   downloadsTable,
   keepHinted,
+  keepLineSeen,
   keepView,
   readView,
   type View,
+  views,
   WIDE_ROOM,
 } from "@/view/tableColumns";
 import { bareWords, valueText } from "@/view/value";
 import { DownloadsBar, PickedLine, showAll } from "./DownloadsBar";
 import { AnyFile } from "./AnyFile";
+import { ledTo, QueueView } from "./QueueView";
 import { firstAsks, useDownloads } from "./useDownloads";
 
 /**
@@ -83,8 +86,17 @@ export function useDownloadsList({
     setView(to);
     keepView(to);
     if (to === "table") keepHinted();
+    if (to === "line") keepLineSeen();
   };
   const table = view === "table" && room >= TABLE_ROOM;
+  // A download's details lead to its place in the line, whatever Downloads was narrowed to.
+  const lead = ledTo.use();
+  useEffect(() => {
+    if (lead === undefined) return;
+    onView("line");
+    if (narrows(picked)) pick(everything);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- once for each place led to
+  }, [lead]);
   const columns = useColumns(downloadsTable, room);
   const shows = useDownloads({ picked, sort, table, selected, onSelect });
   // Find's words as typed.  The core is asked for them at once, and the list changes with its
@@ -137,16 +149,25 @@ export function useDownloadsList({
     sort,
     onSort,
     view,
-    onView: room >= TABLE_ROOM ? onView : undefined,
+    onView,
+    /** Cards until this list closes, without changing what the person picked. */
+    showCards: () => setView("cards"),
+    offered: room >= TABLE_ROOM ? views : views.filter((v) => v !== "table"),
+    /** Whether the queue by site shows: under a chip that has some of it. */
+    line: view === "line" && (picked.chip === "all" || picked.chip === "inProgress"),
+    selected,
     table,
     columns,
-    /** For the tip about the table (`useDayTip`). */
+    /** For the tips about the other views (`useDayTip`). */
     forTip:
       width === 0
         ? undefined
         : {
-            on: view === "table",
-            take: room >= WIDE_ROOM ? () => onView("table") : undefined,
+            view,
+            take: {
+              line: () => onView("line"),
+              table: room >= WIDE_ROOM ? () => onView("table") : undefined,
+            },
             rows: shows.any,
           },
   };
@@ -155,18 +176,20 @@ export function useDownloadsList({
 /**
  * The filters, the lines under them and the rows, or the words for none.
  * `actions`: what the queue offers of every download, beside the filters.
- * `tip`: the day's, over the rows.  `pasted` and `quiet`: as `NoDownloads` has them.
+ * `tip`: the day's, over the rows, and `points`, the view it tells of, marked on the switch.  `pasted` and `quiet`: as `NoDownloads` has them.
  */
 export function DownloadsList({
   of: shows,
   actions,
   tip,
+  points,
   pasted,
   quiet = false,
 }: {
   of: ReturnType<typeof useDownloadsList>;
   actions: ReadonlyArray<Action>;
   tip?: ReactNode;
+  points?: View | undefined;
   pasted?: number | undefined;
   quiet?: boolean;
 }) {
@@ -215,6 +238,8 @@ export function DownloadsList({
         sorts={finishedRows(picked) !== undefined}
         view={shows.view}
         onView={shows.onView}
+        offered={shows.offered}
+        points={points}
         shows={table ? "table" : "cards"}
         bulk={
           list.bulk ? (
@@ -241,7 +266,17 @@ export function DownloadsList({
         refused={shows.refused !== undefined && shows.any}
       />
       {tip}
-      {shows.any ? (
+      {shows.line && (shows.counts.inProgress ?? 1) > 0 ? (
+        <QueueView
+          picked={picked}
+          onPick={onPick}
+          onList={shows.showCards}
+          selected={shows.selected}
+          open={list.openTask}
+          needYou={shows.counts.needsYou ?? 0}
+          coming={s.downloadsComing !== undefined}
+        />
+      ) : shows.any ? (
         <TaskGrid
           list={list}
           // Another pick starts at the top as another order does.

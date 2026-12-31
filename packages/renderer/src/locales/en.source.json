@@ -2383,6 +2383,10 @@
       "note": "Spoken name of a pair of buttons that switch the downloads list between cards and a table."
     },
     "viewAs": {
+      "line": {
+        "text": "In line",
+        "note": "Name and tooltip of the button that shows the downloads as the queue by site: who waits at each site, as people wait in a line."
+      },
       "cards": {
         "text": "Cards",
         "note": "Name and tooltip of the button that shows the downloads as cards: a picture and two lines each."
@@ -2510,6 +2514,206 @@
           "text": "On a web page, right-click the link to the PDF and copy it.",
           "note": "On the empty downloads screen. How to copy the link, once Document is pressed. It is copied from the web browser's own right-click menu, whose item each browser words its own way."
         }
+      }
+    },
+    "line": {
+      "here": {
+        "text": "This computer",
+        "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Heading in a site's place, for downloads that wait for this computer itself, such as to be converted."
+      },
+      "allSites": {
+        "text": "All sites",
+        "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Heading over the downloads that run now, followed by how many run of how many may, such as 3 / 3: that limit is shared by all sites."
+      },
+      "allLimits": {
+        "text": "All limits",
+        "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Button that opens the settings with every speed and number limit."
+      },
+      "freeSlot": {
+        "text": "Free slot",
+        "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. In an empty box that stands for a place where one more download could run now."
+      },
+      "next": {
+        "text": "Next",
+        "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Before the reason the first download of a site's line waits, as in: Next · All slots are taken. It means the one whose turn comes next."
+      },
+      "waiting": {
+        "text": "Waiting",
+        "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. In the place of Next where Arroxy doesn't know whose turn comes next: this download waits."
+      },
+      "after": {
+        "text": "After that",
+        "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Over the downloads whose turn comes after the next one."
+      },
+      "others": {
+        "text": "Also waiting",
+        "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Over the other downloads that wait at the site, in no known order."
+      },
+      "more": {
+        "text": "+{count} more",
+        "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Button that shows the rest of the site's downloads. {count} is how many more there are."
+      },
+      "showMore": {
+        "text": "Show more",
+        "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Button under some of a site's downloads that shows more of them; how many are left stands after it."
+      },
+      "paused": {
+        "text": "{count} paused",
+        "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Button, or words, saying how many of the site's downloads the person paused. {count} is the number."
+      },
+      "noMatch": {
+        "text": "Nothing in line matches “{text}”",
+        "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Shown when no download there matches what was typed into Find. {text} is what was typed."
+      },
+      "found": {
+        "text": "{count, plural, one {# found} other {# found}}",
+        "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Over a site's downloads that match what was typed into Find. {count} is how many do."
+      },
+      "place": {
+        "text": "Number {place} in line",
+        "note": "A download's place among those that wait at its site: 1 goes first. {place} is the number. Read by screen readers in the queue, shown in the download's details."
+      },
+      "lookedUp": {
+        "text": "Looked up",
+        "note": "In a download's details, on the tab In line, which shows its way through the queue as four steps in a row. Name of the step in which Arroxy asked the site what the link is, once it is done."
+      },
+      "lookingUp": {
+        "text": "Looking up",
+        "note": "A download's state in the queue: Arroxy asks the site what the link is now."
+      },
+      "door": {
+        "open": {
+          "text": "Open",
+          "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Under a site's name: the site takes Arroxy's requests, as an open door."
+        },
+        "trying": {
+          "text": "One download tries",
+          "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Under a site's name: the site had refused, and one download now tries whether it takes requests again."
+        },
+        "slow_down": {
+          "text": "Asked to slow down",
+          "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Under a site's name, in amber: the site asked Arroxy to send fewer requests, so its downloads wait."
+        },
+        "blocked": {
+          "text": "Blocked us",
+          "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Under a site's name, in red: the site refused Arroxy outright. Us is Arroxy."
+        },
+        "noAnswer": {
+          "text": "No answer",
+          "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Under a site's name: the site didn't answer the last request."
+        },
+        "of": {
+          "text": "{who}: {says}",
+          "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Under a site's name, when only one account is refused there. {who} is Your account or Signed out, {says} what the site did, such as: Your account: Blocked us."
+        },
+        "closed": {
+          "text": "Closed",
+          "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Under a site's name: the site takes no requests now, for a reason this version has no words for."
+        }
+      },
+      "holds": {
+        "closed": {
+          "text": "Waits for the next try",
+          "note": "Why the next download at a site waits: the site refused, and Arroxy tries it again later. The time left, such as 9:45, may stand after it."
+        },
+        "trying": {
+          "text": "Waits for the one that tries",
+          "note": "Why the next download at a site waits: one download tries whether the site takes requests again, and the rest wait for what comes of it."
+        },
+        "pause": {
+          "text": "Pause between requests",
+          "note": "Why the next download at a site waits: Arroxy leaves some seconds between its requests to a site. The time left may stand after it."
+        },
+        "hour": {
+          "text": "This hour's requests are used up",
+          "note": "Why the next download at a site waits: as many requests as are allowed in an hour were made. The time left may stand after it."
+        },
+        "full": {
+          "text": "As many at once as this site takes",
+          "note": "Why the next download at a site waits: as many run there at once as Arroxy lets run at that site."
+        },
+        "slot": {
+          "text": "All slots are taken",
+          "note": "Why the next download at a site waits: as many downloads run as may at once over all sites. A slot is one such place."
+        }
+      },
+      "limits": {
+        "site": {
+          "text": "Site",
+          "note": "Label of one of a site's limits, in a small box with its number. This one says whether the site itself takes requests."
+        },
+        "signedOut": {
+          "text": "Signed out",
+          "note": "Label of one of a site's limits, in a small box with its number. This one says whether the site takes requests made without an account."
+        },
+        "account": {
+          "text": "Your account",
+          "note": "Label of one of a site's limits, in a small box with its number. This one is of the account the person is signed in with at the site."
+        },
+        "accountOf": {
+          "text": "Your account {n}",
+          "note": "Label of one of a site's limits, in a small box with its number. This one is of one of the person's several accounts at the site. {n} is its number, from 1."
+        },
+        "atOnce": {
+          "text": "At once",
+          "note": "Label of one of a site's limits, in a small box with its number. How many downloads run at the site at the same time."
+        },
+        "pause": {
+          "text": "Pause",
+          "note": "Label of one of a site's limits, in a small box with its number. How long Arroxy waits between two requests to the site, such as 10 sec. A noun."
+        },
+        "hour": {
+          "text": "Per hour",
+          "note": "Label of one of a site's limits, in a small box with its number. How many requests may go to the site in an hour."
+        },
+        "of": {
+          "text": "{used} / {most}",
+          "note": "How many of a limit are used, such as 2 / 3. {used} is how many now, {most} how many may be, or No limit."
+        },
+        "noLimit": {
+          "text": "No limit",
+          "note": "In a site's limits, in the place of a number: any number may go."
+        },
+        "noPause": {
+          "text": "None",
+          "note": "In a site's limits, beside Pause: there is no pause between requests."
+        },
+        "named": {
+          "text": "Site's time",
+          "note": "Beside the time until Arroxy tries a site again, such as: Site's time 9:45. The site itself said how long to wait."
+        },
+        "guess": {
+          "text": "Our guess",
+          "note": "Beside the time until Arroxy tries a site again, such as: Our guess 9:45. The site didn't say how long to wait, so Arroxy guessed. Our is Arroxy's."
+        },
+        "less": {
+          "text": "{what}: less",
+          "note": "Name of the minus button of a limit, read by screen readers. {what} is the site and the limit, such as: Vimeo, At once."
+        },
+        "more": {
+          "text": "{what}: more",
+          "note": "Name of the plus button of a limit, read by screen readers. {what} is the site and the limit, such as: Vimeo, At once."
+        },
+        "own": {
+          "text": "Arroxy's own: {numbers}",
+          "note": "Under a site's limits the person changed: what the numbers are when Arroxy sets them. {numbers} is each limit with its number."
+        },
+        "reset": {
+          "text": "Reset",
+          "note": "Button under a site's limits the person changed: brings Arroxy's own numbers back."
+        },
+        "pushed": {
+          "text": "More than Arroxy would ask of this site: it may refuse sooner.",
+          "note": "Warning under a site's limits, once the person set one higher than Arroxy would."
+        },
+        "pushedAccount": {
+          "text": "More than Arroxy would ask with your account: the site may lock it.",
+          "note": "Warning under an account's limits at a site, once the person set one higher than Arroxy would."
+        }
+      },
+      "needYou": {
+        "text": "{count, plural, one {# needs you} other {# need you}}",
+        "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Button that shows the downloads that wait for something only the person can do. {count} is how many."
       }
     }
   },
@@ -4926,6 +5130,10 @@
       }
     },
     "tab": {
+      "line": {
+        "text": "In line",
+        "note": "Name of a tab in a download's details: how far it has come in the queue and what holds it, as people wait in a line."
+      },
       "files": {
         "text": "Files",
         "note": "Tab name in the download details showing the files this download makes or made."
@@ -5348,6 +5556,52 @@
     "remakeWaits": {
       "text": "The file doesn't have your latest choices yet.",
       "note": "Line in a finished download's details, over the button Make the download again, or over the reason why the file can't be made again: the person changed the download's settings after its file was made."
+    },
+    "line": {
+      "path": {
+        "text": "Its way through the queue",
+        "note": "In a download's details, on the tab In line, which shows its way through the queue as four steps in a row. Name of the row of steps, read by screen readers."
+      },
+      "started": {
+        "text": "Started",
+        "note": "In a download's details, on the tab In line, which shows its way through the queue as four steps in a row. The first step, once done: the download was started."
+      },
+      "paused": {
+        "text": "Paused",
+        "note": "In a download's details, on the tab In line, which shows its way through the queue as four steps in a row. In the place of the first step while the download is paused."
+      },
+      "lookUp": {
+        "text": "Look-up",
+        "note": "In a download's details, on the tab In line, which shows its way through the queue as four steps in a row. The step in which Arroxy asks the site what the link is, not begun yet. A noun."
+      },
+      "slot": {
+        "text": "Slot",
+        "note": "In a download's details, on the tab In line, which shows its way through the queue as four steps in a row. The step in which it waits for one of the places where downloads run at the same time. How many are taken stands under it, such as 3 / 3."
+      },
+      "downloading": {
+        "text": "Downloading",
+        "note": "In a download's details, on the tab In line, which shows its way through the queue as four steps in a row. The last step: its files are fetched."
+      },
+      "downloaded": {
+        "text": "Downloaded",
+        "note": "In a download's details, on the tab In line, which shows its way through the queue as four steps in a row. Its files are fetched already."
+      },
+      "converting": {
+        "text": "Converting",
+        "note": "In a download's details, on the tab In line, which shows its way through the queue as four steps in a row. The last step of a download whose file is being converted on this computer."
+      },
+      "waitsToConvert": {
+        "text": "Waits to convert",
+        "note": "In a download's details, on the tab In line, which shows its way through the queue as four steps in a row. The last step of a download that waits until this computer can convert its file."
+      },
+      "isNext": {
+        "text": "Next",
+        "note": "In a download's details, on the tab In line, which shows its way through the queue as four steps in a row. Beside the site's name: this download's turn there comes next."
+      },
+      "show": {
+        "text": "Show in line",
+        "note": "In a download's details, on the tab In line, which shows its way through the queue as four steps in a row. Button that shows the download at its place in the queue by site."
+      }
     }
   },
   "source": {
@@ -11101,6 +11355,20 @@
       "text": {
         "text": "Paste its link, and take all of it or only the videos you want.",
         "note": "In the tip above the downloads, one a day. Follows the bold words."
+      }
+    },
+    "line": {
+      "lead": {
+        "text": "Downloads are waiting. Want to see why?",
+        "note": "In the tip on the button that shows the queue by site, shown while downloads wait. Its first words, in bold."
+      },
+      "text": {
+        "text": "The queue by site shows who goes next, and what each site waits for.",
+        "note": "The rest of the tip on the button that shows the queue by site, after its bold words."
+      },
+      "try": {
+        "text": "Show the queue",
+        "note": "Button in the tip about the queue by site: switches the downloads list to it."
       }
     },
     "table": {

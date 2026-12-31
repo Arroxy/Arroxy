@@ -93,9 +93,12 @@ import { AddGone } from "./addGone";
 import { bridge } from "./bridge";
 import { liveExplore } from "./explore";
 import { playBase, reachOf } from "./reach";
+import { shared } from "../lib/shared";
 import { onlyAdded, sendAdd } from "../view/added";
 import { finishedUnder } from "../view/downloads";
+import { type Gate, type Queued, queuedOf, sameQueued } from "../view/queueSites";
 import { keyOf } from "../view/itemKey";
+import { readView } from "../view/tableColumns";
 import { skipsOf, unsaved, unsavedToast } from "../view/refused";
 import { heldPrefs } from "./heldPrefs";
 import { lastShown } from "../view/theme";
@@ -331,6 +334,7 @@ const core = () => {
   for (const [name, of] of Object.entries(base))
     l.follow(name, of, name === "tasks" ? "filling" : undefined);
   l.follow("quiet", quiet, "filling");
+  if (readView() === "line") readLineFirst(l);
   const uncounted = l.follow("queueFirst", base.queue, queueFirst);
   const off = l.subscribe(() => {
     if (l.get().sets["queue"] === undefined) return;
@@ -1579,6 +1583,150 @@ export function useCounts(of: object, by: string): ReadonlyArray<Counted> | unde
   return set?.refused === undefined
     ? (set?.groups as ReadonlyArray<Counted> | undefined)
     : undefined;
+}
+
+/**
+ * The first downloads that run or wait, asked for once as a window opens on
+ * the queue by site, until the window's own watch has them all: that one
+ * brings what needs the person first, and with hundreds of those the queue
+ * would stand empty meanwhile.
+ */
+const lineFirst = shared<ReadonlyMap<string, Task>>(new Map());
+const LINE_FIRST = 24;
+const readLineFirst = (l: Live) => {
+  const off = l.subscribe(() => {
+    if (l.get().connection._tag !== "ready") return;
+    off();
+    void l
+      .call("find", {
+        of: { _tag: "task", where: { section: ["downloading", "inLine"] } },
+        sort: "added",
+        page: { limit: LINE_FIRST },
+      })
+      .then((r) => {
+        const { records } = r as { readonly records: ReadonlyArray<Task> };
+        if (tasksAreIn(l.get())) return;
+        lineFirst.set(new Map(records.map((t) => [refKey(t.ref), t])));
+      })
+      // Its watch brings them all the same.
+      .catch(() => {});
+  });
+};
+const tasksAreIn = (s: LiveState) => s.sets["tasks"] !== undefined && !downloadsComing(s);
+const firstOf = (s: LiveState) => (tasksAreIn(s) ? undefined : lineFirst.get());
+const taskAt = (s: LiveState, key: string) =>
+  (s.sets["tasks"]?.records.get(key) as unknown as Task | undefined) ?? firstOf(s)?.get(key);
+// What the queue by site is drawn from, worked out once for each change of the tasks.
+const queuedNow = (() => {
+  let of: LiveState["sets"][string] | undefined;
+  let first: ReadonlyMap<string, Task> | undefined;
+  let by: ReadonlyMap<string, Queued> = new Map();
+  let all: ReadonlyArray<Queued> = [];
+  // By its record, which stays the same object until the core sends the task again.
+  const made = new WeakMap<object, { readonly q: Queued | undefined }>();
+  const now = (s: LiveState): ReadonlyArray<Queued> => {
+    const set = s.sets["tasks"];
+    if (set === of && first === firstOf(s)) return all;
+    of = set;
+    first = firstOf(s);
+    const held = (set?.records ?? new Map()) as unknown as ReadonlyMap<string, Task>;
+    const tasks = first === undefined || first.size === 0 ? held : new Map([...first, ...held]);
+    const next = new Map<string, Queued>();
+    let same = true;
+    for (const t of tasks.values()) {
+      let had = made.get(t);
+      if (had === undefined) {
+        const q = queuedOf(t);
+        const was = q && by.get(q.id);
+        made.set(t, (had = { q: q && was && sameQueued(q, was) ? was : q }));
+      }
+      if (had.q === undefined) continue;
+      next.set(had.q.id, had.q);
+      if (by.get(had.q.id) !== had.q) same = false;
+    }
+    if (same && next.size === by.size) return all;
+    by = next;
+    return (all = [...next.values()]);
+  };
+  return Object.assign(now, { of: (t: Task) => made.get(t)?.q });
+})();
+/**
+ * The downloads that run, wait or are paused, as the queue by site places
+ * them: the same list until one comes, goes or changes its place, so what
+ * draws it is not drawn again as files move.
+ */
+export function useQueued(): ReadonlyArray<Queued> {
+  const l = useCore();
+  lineFirst.use();
+  return useSyncExternalStore(l.subscribe, () => queuedNow(l.get()));
+}
+/** The download with this id as the window's own watch holds it, for a row that draws one: its caller is drawn again only as that one changes. */
+export function useTaskNow(id: string): Task | undefined {
+  const l = useCore();
+  const key = refKey({ _tag: "task", id });
+  return useSyncExternalStore(l.subscribe, () => taskAt(l.get(), key));
+}
+/** `useTaskNow`, but the same record while only its files' progress moves, for the parts of a row beside its bar. */
+export function useTaskStill(id: string): Task | undefined {
+  const l = useCore();
+  const key = refKey({ _tag: "task", id });
+  const last = useRef<{ readonly t: Task; readonly q: Queued | undefined }>(undefined);
+  return useSyncExternalStore(l.subscribe, () => {
+    const s = l.get();
+    queuedNow(s);
+    const t = taskAt(s, key);
+    if (t === undefined) return undefined;
+    const was = last.current;
+    const q = queuedNow.of(t);
+    if (
+      was === undefined ||
+      was.q !== q ||
+      was.t.name !== t.name ||
+      was.t.item?.id !== t.item?.id ||
+      was.t.steps.length !== t.steps.length ||
+      was.t.state._tag !== t.state._tag
+    )
+      last.current = { t, q };
+    return last.current!.t;
+  });
+}
+/** How many downloads run at once, and Arroxy's own count where the person set none; its caller is drawn again only as that changes. */
+export function useSlots(): {
+  readonly most: number | undefined;
+  readonly own: number | undefined;
+} {
+  const l = useCore();
+  const name = refKey({ _tag: "setting", key: "slots.network" });
+  const r = useSyncExternalStore(
+    l.subscribe,
+    () => l.get().sets["settings"]?.records.get(name) as unknown as Setting | undefined,
+  );
+  return useMemo(() => {
+    const own = (r as { readonly automatic?: number | undefined } | undefined)?.automatic;
+    return { most: (r?.spec as { readonly value?: number } | undefined)?.value ?? own, own };
+  }, [r]);
+}
+const noGates: ReadonlyArray<Gate> = [];
+/**
+ * What the sites' gates say, kept current while the calling screen shows
+ * them: of `site`, or of every site with something closed, under way or
+ * waiting. None until the core answers, and from one too old to have them.
+ */
+export function useGates(site?: string): ReadonlyArray<Gate> {
+  const l = useCore();
+  const name = `gates ${site ?? ""}`;
+  useEffect(
+    () => l.follow(name, { _tag: "gate", where: site === undefined ? {} : { sites: [site] } }),
+    [l, name, site],
+  );
+  const set = useSyncExternalStore(l.subscribe, () => l.get().sets[name]);
+  return useMemo(
+    () =>
+      set === undefined || set.refused !== undefined
+        ? noGates
+        : ([...set.records.values()] as unknown as ReadonlyArray<Gate>),
+    [set],
+  );
 }
 
 /** The device's text size, for what is laid out by it: its caller is drawn again only when that changes. */

@@ -631,6 +631,17 @@ Each column's edge is at its start, since the name takes what the others leave: 
 The Library has the same table in place of cards, with columns of its own beside its pictures: the pictures always go newest first, and the table by name, size or when added.
 Why: cards read best for a few downloads, and with thousands a person compares sizes, channels and dates.
 
+**In line shows the same downloads by the site they wait at.**
+It is Downloads' third view, beside cards and the table, on a phone too. Cards stay what everyone starts with, and a tip tells of it once downloads wait, marking its button on the switch.
+Each site is one box: whether it lets Arroxy in, who goes next and what holds that one, and under it, once unfolded, those after it and the site's limits. The download slots all sites share stand beside the sites, or over them as a strip where there is little room.
+A place in line shows only where the core says it; without it the oldest come first and nothing is called next.
+A site that asked Arroxy to slow down has an amber edge and words, and one that blocked it red ones: the first lets it in again by itself, the second refused outright. A site that is open has no colour. Whose time a closed site keeps, the site's or Arroxy's guess, is said in words.
+What needs the person isn't here: a button says how many and leads to Needs you.
+A row opens the download's details on their own In line tab, which shows how far it has come and what holds it.
+The step a download stands at, and the limit that holds it, wear the accent: they mark the place, not that it runs.
+Only a file's bar and a time left draw again as files move, since thousands may wait.
+Why: the cards say what each download waits for, never who goes before it, nor that one closed site holds two hundred.
+
 **Rows in view keep their place** when a download joins, ends or goes above them.
 At the very top nothing is held, so a new download shows at once; nor while the person scrolls, nor as another sort or filter starts from the top.
 Why: among thousands a person loses the row they were reading, and the pointer comes to rest on another download.
@@ -689,10 +700,13 @@ Where the core takes no feedback the line stays, since it needs no core.
 About has both links too, and so has the Mac's Help menu.
 Why: people who want to ask or to hear news look beside Feedback; two full entries would read as two more of Arroxy's screens and, in a low window, push two of the real ones out of sight.
 
-**The day's tip is a box over the downloads, between their filters and the first row**: the mascot, one or two sentences, Show me and Got it.
+**A tip of one control hangs on that control; any other is a box over the downloads.**
+Where what a tip tells of has a button on this screen, as another view of Downloads has on the switch, the tip is a bubble whose arrow points at that button, ringed in the accent: a box elsewhere would have to describe where to look.
+A bubble takes no focus as it comes, and a press beside it or Escape puts it away for the day, since it covers rows.
+A tip of what is on another screen, such as Explore, or has no one control, such as downloading any file, is a box between the filters and the first row, which stays until it is answered.
 It stands where a person looks as they open Downloads; at the list's foot it was missed.
-It comes only as Downloads opens or a window out of sight comes back, never while the list is in use, so no row moves under the pointer, and it stays until it is answered.
-Show me opens the feature on the page What Arroxy can do, its loop playing; the table's own button, Try it, turns the table on, since doing it says more than a loop.
+Both have the mascot, one or two sentences and Got it, and come only as Downloads opens or a window out of sight comes back, never while the list is in use, so no row moves under the pointer.
+Show me opens the feature on the page What Arroxy can do, its loop playing; a tip of another view has a button that turns that view on, since doing it says more than a loop.
 New marks one an update brought.
 Settings, Tips turns them off, beside the way to the page.
 

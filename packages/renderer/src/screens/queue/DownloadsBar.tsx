@@ -5,7 +5,17 @@
 // chip for each site and kind and the time picked, which its ✕ takes off, and what the
 // picks hide of what needs the person.
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
-import { ArrowDownUp, Moon, MoreHorizontal, Pause, Play, Rows3, Table2, ListX } from "lucide-react";
+import {
+  ArrowDownUp,
+  Moon,
+  MoreHorizontal,
+  Pause,
+  Play,
+  Rows3,
+  Table2,
+  ListX,
+  Workflow,
+} from "lucide-react";
 import {
   Chips,
   type FilterGroup,
@@ -53,7 +63,7 @@ import {
 import { showEverything } from "@/view/picked";
 import { takesAway } from "@/view/remake";
 import { type Span, spans } from "@/view/span";
-import type { View } from "@/view/tableColumns";
+import { type View, views } from "@/view/tableColumns";
 import { bareWords, valueText } from "@/view/value";
 
 // The icon a chip's rows have, which stands for its name in little room.
@@ -76,6 +86,8 @@ export function DownloadsBar({
   sorts,
   view,
   onView,
+  offered = views,
+  points,
   shows,
   bulk,
   actions,
@@ -99,10 +111,14 @@ export function DownloadsBar({
   onSort: (to: DoneSort) => void;
   /** Whether the finished part, which the order is for, shows. */
   sorts: boolean;
-  /** Cards or the table, as picked. */
+  /** The one picked. */
   view?: View;
-  /** Picks one; none where there is room for cards alone, which hides the switch. */
+  /** Picks one; none hides the switch. */
   onView?: ((to: View) => void) | undefined;
+  /** The view a tip tells of now, marked on the switch. */
+  points?: View | undefined;
+  /** Those there is room for. */
+  offered?: ReadonlyArray<View>;
   /** What the list shows now: the table takes the screen's width, and its headings are its order. */
   shows?: View;
   /** A bulk selection's bar, which takes the chips' place (DESIGN.md, Lists). */
@@ -174,6 +190,8 @@ export function DownloadsBar({
         <div
           className={cn(
             "ms-auto flex items-center justify-end gap-2 @max-lg/bar:has-data-open:[&>:not([data-slot=find-box])]:invisible",
+            // On a phone they share the line, however little is left between them, and take a second only past that.
+            "@max-[19.25rem]/bar:justify-between @max-[19.25rem]/bar:gap-x-0.5 @max-lg/bar:flex-wrap",
             short ? "flex-[1_1_16rem]" : "flex-[1_1_22.5rem]",
           )}
         >
@@ -229,20 +247,34 @@ export function DownloadsBar({
           {onView ? (
             <ToggleGroup
               value={[view ?? "cards"]}
-              onValueChange={(v) => v[0] && onView(v[0] as View)}
+              // Pressing the one that shows keeps it: it may show for now alone (`showCards`).
+              onValueChange={(v) => onView((v[0] as View | undefined) ?? view ?? "cards")}
               size="sm"
               variant="outline"
               spacing={0}
               aria-label={x.t("queue.view")}
               className="shrink-0"
             >
-              {(["cards", "table"] as const).map((v) => (
+              {offered.map((v) => (
                 <Hinted
                   key={v}
                   hint={x.t(`queue.viewAs.${v}`)}
-                  render={<ToggleGroupItem value={v} aria-label={x.t(`queue.viewAs.${v}`)} />}
+                  render={
+                    <ToggleGroupItem
+                      value={v}
+                      aria-label={x.t(`queue.viewAs.${v}`)}
+                      data-points={v === points || undefined}
+                      className="data-points:z-10 data-points:bg-update data-points:ring-2 data-points:ring-primary"
+                    />
+                  }
                 >
-                  {v === "cards" ? <Rows3 aria-hidden /> : <Table2 aria-hidden />}
+                  {v === "line" ? (
+                    <Workflow aria-hidden />
+                  ) : v === "cards" ? (
+                    <Rows3 aria-hidden />
+                  ) : (
+                    <Table2 aria-hidden />
+                  )}
                 </Hinted>
               ))}
             </ToggleGroup>

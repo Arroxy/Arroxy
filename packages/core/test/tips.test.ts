@@ -10,7 +10,7 @@ import { type Beside, makeTips } from "../src/tips.ts";
 import type { Downloaded } from "../src/uses.ts";
 import { openFresh } from "./fresh.ts";
 
-const quiet: Beside = { needPerson: 0, notices: [], downloads: true };
+const quiet: Beside = { needPerson: 0, notices: [], downloads: true, inLine: false };
 const plain: Downloaded = { choices: {}, ownProfile: false, fromList: false, ofResult: false };
 
 // The tips over the database in `dir`, started as version `version` starts;
@@ -135,6 +135,26 @@ it.effect(
       yield* noon(5);
       expect(yield* due()).toBe("shortcut");
     }),
+);
+
+it.effect("the tip of the queue by site waits for downloads in line, holding no other back", () =>
+  Effect.gen(function* () {
+    const dir = tempFolder("tips");
+    yield* noon(1);
+    yield* Effect.scoped(open(dir, "1.3.1"));
+    yield* noon(2);
+    const { tips, due } = yield* open(dir, "1.4.0");
+    expect(yield* due()).toBe("file");
+    expect(yield* due({ inLine: true })).toBe("line (new)");
+    // One the window shows after the line has emptied still spends its day.
+    expect(yield* tips.shown("person", "line")).toBe(true);
+    expect(yield* due()).toBeUndefined();
+    yield* noon(3);
+    yield* tips.dismiss(got("line"), false);
+    expect(yield* due({ inLine: true })).toBeUndefined();
+    yield* noon(4);
+    expect(yield* due({ inLine: true })).toBe("file");
+  }),
 );
 
 it.effect("a feature used already isn't New after the update", () =>

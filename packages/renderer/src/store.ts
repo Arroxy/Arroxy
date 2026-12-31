@@ -13,6 +13,7 @@ import type {
   DeviceRecord,
   EntryRecord,
   FeedbackRecord,
+  GateRecord,
   VoteRecord,
   ImportRecord,
   GoBackRecord,
@@ -82,6 +83,7 @@ export type Passage = Read<typeof PassageRecord>;
 /** One entry a list's question lists, as its walk listed it. */
 export type Listed = Read<typeof ListedRecord>;
 export type Queue = Read<typeof QueueRecord>;
+export type Gate = Read<typeof GateRecord>;
 export type Profile = Read<typeof ProfileRecord>;
 export type ProfileGroup = Read<typeof ProfileGroupRecord>;
 export type SignIn = Read<typeof SignInRecord>;
@@ -605,6 +607,11 @@ export {
   type Pages,
   usePages,
   useCounts,
+  useGates,
+  useQueued,
+  useTaskNow,
+  useTaskStill,
+  useSlots,
   useActedOn,
   useItems,
   useReadResult,

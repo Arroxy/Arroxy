@@ -270,11 +270,18 @@ export const readLibraryLook = (): LibraryLook => {
 };
 export const keepLibraryLook = (l: LibraryLook) => keep(libraryKey, l);
 
-export type View = "cards" | "table";
+export const views = ["line", "cards", "table"] as const;
+/** The queue by site, or every download as cards or as a table. */
+export type View = (typeof views)[number];
 const viewKey = "arroxy.downloads.view";
-/** Cards until the table is picked on this device. */
-export const readView = (): View => (read(viewKey) === "table" ? "table" : "cards");
+/** Cards until another is picked on this device. */
+export const readView = (): View => views.find((v) => v === read(viewKey)) ?? "cards";
 export const keepView = (v: View) => keep(viewKey, v);
+
+const lineKey = "arroxy.downloads.lineSeen";
+/** Whether the queue by site was ever opened on this device, so it needs no tip. */
+export const readLineSeen = (): boolean => read(lineKey) === true || readView() === "line";
+export const keepLineSeen = () => keep(lineKey, true);
 
 const hintKey = "arroxy.downloads.tableHint";
 /** Whether the table was tried on this device, or the line that offered it before its tip did was closed. */

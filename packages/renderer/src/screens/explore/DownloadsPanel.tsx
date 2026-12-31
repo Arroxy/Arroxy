@@ -22,6 +22,7 @@ import { PanelLeft, PanelRight } from "lucide-react";
 import { usePanelRef } from "react-resizable-panels";
 import { Hinted } from "@/components/hint";
 import { Covered } from "@/components/cover";
+import { UncoverCtx } from "@/view/nav";
 import { useMainEdge } from "@/components/main-foot";
 import { PopupRoom } from "@/components/portal-container";
 import { paneMin, Split, useMoving, useWidth } from "@/components/split";
@@ -261,21 +262,24 @@ function List({ selected, onSelect }: Pick<OpenDownload, "selected" | "onSelect"
   const shows = useDownloadsList({ selected, onSelect });
   // A download's details cover it in the panel's usual width.
   const covered = useContext(Covered) !== undefined;
+  const uncover = useCallback(() => onSelect(undefined), [onSelect]);
   useEffect(() => {
     listShows(!covered);
     return () => listShows(false);
   }, [covered]);
   return (
-    <div ref={shows.ref} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
-      <DownloadsList
-        of={shows}
-        // Downloads says over its list that the queue is paused, with the way back; here that
-        // stands with the rest of what the queue offers.
-        actions={s.queue.actions.filter((a) =>
-          ["resume_downloads", "resume_all", "pause_downloads"].includes(a.code),
-        )}
-      />
-      {shows.list.dialog}
-    </div>
+    <UncoverCtx.Provider value={uncover}>
+      <div ref={shows.ref} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+        <DownloadsList
+          of={shows}
+          // Downloads says over its list that the queue is paused, with the way back; here that
+          // stands with the rest of what the queue offers.
+          actions={s.queue.actions.filter((a) =>
+            ["resume_downloads", "resume_all", "pause_downloads"].includes(a.code),
+          )}
+        />
+        {shows.list.dialog}
+      </div>
+    </UncoverCtx.Provider>
   );
 }

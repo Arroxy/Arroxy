@@ -1630,6 +1630,7 @@ export const makeFront = (deps: {
                     ...(textEnded === undefined ? [] : [incompleteId]),
                   ],
                   downloads: q.sections.some((g) => g.count > 0),
+                  inLine: q.sections.some((g) => g.key.section === "inLine" && g.count > 0),
                 }),
             tips?.used(reader) ?? Effect.succeed(undefined),
           ]),

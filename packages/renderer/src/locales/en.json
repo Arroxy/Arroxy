@@ -651,6 +651,7 @@
     "hidden": "{count, plural, one {This filter hides # item that needs you} other {This filter hides # items that need you}}",
     "view": "Show as",
     "viewAs": {
+      "line": "In line",
       "cards": "Cards",
       "table": "Table"
     },
@@ -695,6 +696,62 @@
         "name": "Document",
         "how": "On a web page, right-click the link to the PDF and copy it."
       }
+    },
+    "line": {
+      "here": "This computer",
+      "allSites": "All sites",
+      "allLimits": "All limits",
+      "freeSlot": "Free slot",
+      "next": "Next",
+      "waiting": "Waiting",
+      "after": "After that",
+      "others": "Also waiting",
+      "more": "+{count} more",
+      "showMore": "Show more",
+      "paused": "{count} paused",
+      "noMatch": "Nothing in line matches “{text}”",
+      "found": "{count, plural, one {# found} other {# found}}",
+      "place": "Number {place} in line",
+      "lookedUp": "Looked up",
+      "lookingUp": "Looking up",
+      "door": {
+        "open": "Open",
+        "trying": "One download tries",
+        "slow_down": "Asked to slow down",
+        "blocked": "Blocked us",
+        "noAnswer": "No answer",
+        "of": "{who}: {says}",
+        "closed": "Closed"
+      },
+      "holds": {
+        "closed": "Waits for the next try",
+        "trying": "Waits for the one that tries",
+        "pause": "Pause between requests",
+        "hour": "This hour's requests are used up",
+        "full": "As many at once as this site takes",
+        "slot": "All slots are taken"
+      },
+      "limits": {
+        "site": "Site",
+        "signedOut": "Signed out",
+        "account": "Your account",
+        "accountOf": "Your account {n}",
+        "atOnce": "At once",
+        "pause": "Pause",
+        "hour": "Per hour",
+        "of": "{used} / {most}",
+        "noLimit": "No limit",
+        "noPause": "None",
+        "named": "Site's time",
+        "guess": "Our guess",
+        "less": "{what}: less",
+        "more": "{what}: more",
+        "own": "Arroxy's own: {numbers}",
+        "reset": "Reset",
+        "pushed": "More than Arroxy would ask of this site: it may refuse sooner.",
+        "pushedAccount": "More than Arroxy would ask with your account: the site may lock it."
+      },
+      "needYou": "{count, plural, one {# needs you} other {# need you}}"
     }
   },
   "table": {
@@ -1386,6 +1443,7 @@
       "drive": "The drive lost part of the file while it was being saved. You don't need to do anything."
     },
     "tab": {
+      "line": "In line",
       "files": "Files",
       "choices": "Choices",
       "steps": "Steps",
@@ -1504,7 +1562,20 @@
     "triedHeading": "What Arroxy tried",
     "tryWithoutSignIn": "Try without a sign-in",
     "trySameAccount": "Try again",
-    "remakeWaits": "The file doesn't have your latest choices yet."
+    "remakeWaits": "The file doesn't have your latest choices yet.",
+    "line": {
+      "path": "Its way through the queue",
+      "started": "Started",
+      "paused": "Paused",
+      "lookUp": "Look-up",
+      "slot": "Slot",
+      "downloading": "Downloading",
+      "downloaded": "Downloaded",
+      "converting": "Converting",
+      "waitsToConvert": "Waits to convert",
+      "isNext": "Next",
+      "show": "Show in line"
+    }
   },
   "source": {
     "set": "Your choice",
@@ -3170,6 +3241,11 @@
     "playlist": {
       "lead": "A playlist or a channel works too.",
       "text": "Paste its link, and take all of it or only the videos you want."
+    },
+    "line": {
+      "lead": "Downloads are waiting. Want to see why?",
+      "text": "The queue by site shows who goes next, and what each site waits for.",
+      "try": "Show the queue"
     },
     "table": {
       "lead": "You have room for the table.",

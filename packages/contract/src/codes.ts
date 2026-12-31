@@ -2084,7 +2084,7 @@ export const notices = {
   tip: c("config", "A tip about something Arroxy can do", {
     tip: TipId.strict,
     fresh: Schema.Boolean,
-  }), // actions show_tip (none on the table's), got_it
+  }), // actions show_tip (none on a view's), got_it
   // On a device's own record, while its window's first start is open:
   // `steps` the window walks in order before its last, Done, and `asks` the
   // core's own choices it asks within them, so a second device is asked
