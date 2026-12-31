@@ -7283,7 +7283,11 @@
       },
       "discord": {
         "text": "Discord community",
-        "note": "Name of a link in About to the project's Discord community chat."
+        "note": "Name of a link to the project's Discord community chat, in About, and in the sidebar as the link's hint."
+      },
+      "telegram": {
+        "text": "Telegram channel",
+        "note": "Name of a link to the project's Telegram channel, in About, and in the sidebar as the link's hint."
       },
       "donate": {
         "text": "Donate",

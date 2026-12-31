@@ -680,6 +680,13 @@ The page lists the features in groups named by what the person wants, not by whe
 Where the page has no room for both (under 45 rem), a feature unfolds under its own row.
 Smaller features stand under And more as buttons alone: a loop for each would bury the ones that need showing.
 
+**The community's links are one quiet line under Feedback**: Discord and Telegram side by side, each its mark and its name, small and muted as Coming soon is, in the sidebar's foot.
+They are links, so one click opens the page in the person's own browser; collapsed to icons they are two icons, named in their hints.
+A name is never cut: where a wider font leaves the line too narrow for both, Telegram goes under Discord.
+Where the core takes no feedback the line stays, since it needs no core.
+About has both links too, and so has the Mac's Help menu.
+Why: people who want to ask or to hear news look beside Feedback; two full entries would read as two more of Arroxy's screens and, in a low window, push two of the real ones out of sight.
+
 **The day's tip is a box over the downloads, between their filters and the first row**: the mascot, one or two sentences, Show me and Got it.
 It stands where a person looks as they open Downloads; at the list's foot it was missed.
 It comes only as Downloads opens or a window out of sight comes back, never while the list is in use, so no row moves under the pointer, and it stays until it is answered.
@@ -831,7 +838,7 @@ Why: when fields, selects and toggles took the buttons' pill too (the `base-rhea
 - A row's ⋯ menu begins with what it acts on, small and on one line: the download's or the list's name, or how many downloads.
   Why: the menu covers part of its row, and in the table the name is at the other end of a wide line, while Remove and Move to trash are in it.
 - Making a value your default, or several, is a bookmark, wherever it stands: the pin is a pinned choice's alone, so each means one thing.
-- The one exception is a service's or app's own mark, where a row or a button is about that service or app (About's GitHub and Discord, the browser tab of first start's demonstration, drawn as a browser draws one, and Agents' Add to an app buttons and its list of coding agents):
+- The one exception is a service's or app's own mark, where a row or a button is about that service or app (About's GitHub, Discord and Telegram, the sidebar's Discord and Telegram, the browser tab of first start's demonstration, drawn as a browser draws one, and Agents' Add to an app buttons and its list of coding agents):
   Lucide has no glyph for a brand, so it is the single-colour mark, 16 px, in the text's colour: muted in a row, the label's on a button.
 
 ## Components

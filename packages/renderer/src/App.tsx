@@ -50,7 +50,7 @@ import { SignInsScreen } from "@/screens/signins/SignInsScreen";
 import { pageMin } from "@/screens/explore/DownloadsPanel";
 import { ExploreScreen } from "@/screens/explore/ExploreScreen";
 import { QueueFigure } from "@/screens/nav/QueueFigure";
-import { CanDoEntry, ScreensNav, SettingsEntry } from "@/screens/nav/ScreensNav";
+import { CanDoEntry, CommunityLinks, ScreensNav, SettingsEntry } from "@/screens/nav/ScreensNav";
 import { AgentsScreen } from "@/screens/agents/AgentsScreen";
 import { ComingPage } from "@/screens/coming/ComingPage";
 import { bridge } from "@/live/bridge";
@@ -891,6 +891,7 @@ function Frame({
                             </NavButton>
                           </SidebarMenuItem>
                         ) : null}
+                        <CommunityLinks />
                         {DevScenariosItem === undefined ? null : (
                           <Suspense fallback={null}>
                             <DevScenariosItem

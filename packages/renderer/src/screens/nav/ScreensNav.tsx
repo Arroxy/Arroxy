@@ -1,6 +1,6 @@
 // The sidebar's top and its screens: the mascot and Arroxy's name, each
-// screen with its count, then the Coming group; and Settings, which the
-// sidebar's foot holds with What Arroxy can do.  The window draws them, and
+// screen with its count, then the Coming group; and, for the sidebar's foot,
+// What Arroxy can do, the community's links and Settings.  The window draws them, and
 // so do the demonstrations, which show the window as the user will see it.
 // Both sit inside a SidebarProvider.
 import {
@@ -14,6 +14,8 @@ import {
   Settings,
   SlidersHorizontal,
 } from "lucide-react";
+import { APP_LINKS } from "@arroxy/client/appLinks";
+import { DiscordMark, TelegramMark } from "@/components/brand-icons";
 import { Mascot } from "@/components/mascot";
 import { SidebarToggle } from "@/components/page";
 import {
@@ -142,6 +144,44 @@ export function CanDoEntry({ active, onClick }: { active: boolean; onClick: () =
         <Lightbulb aria-hidden />
         <span>{x.t("nav.canDo")}</span>
       </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}
+
+const COMMUNITY = [
+  { k: "discord", name: "Discord", icon: DiscordMark },
+  { k: "telegram", name: "Telegram", icon: TelegramMark },
+] as const;
+
+/**
+ * The community's links, side by side on one line of the sidebar's foot, or
+ * one over the other where the line is too narrow for both names; collapsed
+ * to icons, one icon each.  Links, so they open in the person's own browser
+ * from the app and from a browser's page alike.
+ */
+export function CommunityLinks() {
+  const x = useText();
+  return (
+    <SidebarMenuItem className="flex flex-wrap gap-0.5 group-data-[collapsible=icon]:flex-col">
+      {COMMUNITY.map(({ k, name, icon: Icon }) => (
+        <SidebarMenuButton
+          key={k}
+          size="sm"
+          className="w-auto flex-auto gap-1.5 pe-1 text-muted-foreground group-data-[collapsible=icon]:flex-none"
+          tooltip={x.t(`settings.aboutLink.${k}`)}
+          render={
+            <a
+              href={APP_LINKS[k]}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={x.t(`settings.aboutLink.${k}`)}
+            />
+          }
+        >
+          <Icon />
+          <span>{name}</span>
+        </SidebarMenuButton>
+      ))}
     </SidebarMenuItem>
   );
 }

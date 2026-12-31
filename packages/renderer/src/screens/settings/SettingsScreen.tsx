@@ -56,7 +56,7 @@ import {
 } from "@/components/find";
 import { SignInOptions } from "@/screens/signins/SignInsScreen";
 import { AppMark } from "@/components/app-mark";
-import { DiscordMark, GitHubMark } from "@/components/brand-icons";
+import { DiscordMark, GitHubMark, TelegramMark } from "@/components/brand-icons";
 import { Hinted } from "@/components/hint";
 import { ListGrid, useListRow } from "@/components/list-grid";
 import { ListPage } from "@/components/list-page";
@@ -1335,6 +1335,7 @@ function About() {
     { k: "github", icon: <GitHubMark /> },
     { k: "website", icon: <Globe aria-hidden /> },
     { k: "discord", icon: <DiscordMark /> },
+    { k: "telegram", icon: <TelegramMark /> },
     { k: "donate", icon: <Heart aria-hidden /> },
   ] as const;
   return (

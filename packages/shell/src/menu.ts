@@ -83,6 +83,7 @@ export const menuTemplate = (
       submenu: [
         ...(a.feedback ? [{ label: say("menu.feedback"), click: () => a.go("feedback") }] : []),
         { label: "Discord", click: () => a.open(APP_LINKS.discord) },
+        { label: "Telegram", click: () => a.open(APP_LINKS.telegram) },
         { label: say("menu.whatsNew"), click: () => a.go("notes") },
       ],
     },

@@ -84,8 +84,9 @@ const severalLinks = (locale: string) =>
     ) as { readonly several: { readonly button: string } }
   ).several.button;
 
+// Not the community's links: a click would open their real web pages.
 const screens = (p: Page) =>
-  p.locator("[data-slot=sidebar] [data-sidebar=menu-button]:not([data-coming-menu])");
+  p.locator("[data-slot=sidebar] [data-sidebar=menu-button]:not([data-coming-menu], a)");
 
 test.each(["en", "ar"])(
   "in %s, nothing on any screen lies under the window's buttons, whichever side they are on, with the sidebar open or as icons, in a wide window and a narrow one, a side pane open or not",
