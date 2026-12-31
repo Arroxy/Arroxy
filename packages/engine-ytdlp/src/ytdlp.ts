@@ -58,8 +58,10 @@
 //   info format's `hls_media_playlist_data`, byte ranges (`#EXT-X-BYTERANGE`)
 //   included, which is how a part's pieces are fetched (`fetchPart`).
 // - yt-dlp hands a stream its own HLS downloader can't take to FFmpeg, on the
-//   stream's own URL, unless FFmpeg can't be found: `--ffmpeg-location` at a
-//   path that is no file makes it fail, and stops yt-dlp looking on the PATH.
+//   stream's own URL, and takes its exit code for whether all came, though
+//   FFmpeg goes on after a piece it lost and exits 0 (`whileWhole`).  Only
+//   `--ffmpeg-location` at a path that is no file makes it fail instead, and
+//   stops yt-dlp looking for one on the PATH.
 // - YouTube lists, under `automatic_captions`, its speech recognition's
 //   track twice (as `<lang>-orig` and `<lang>`) and a machine translation
 //   into every language, each translation's URL carrying `tlang`; a
@@ -117,6 +119,7 @@ import {
   continues,
   isEmpty,
   look as lookAt,
+  textOf,
   type Looked,
   see,
   type Seen,
@@ -129,6 +132,7 @@ import {
   HEAD_BYTES,
   finalUrl,
   hlsPlan,
+  wholePlaylist,
   hopOf,
   mp4Index,
   nominalCover,
@@ -1169,7 +1173,10 @@ const withChecks = (tools: Tools, info: Obj): Obj => {
   const roots = tools.ytdlp.files["ca-certificates"];
   const checks = ["-tls_verify", "1", ...(roots === undefined ? [] : ["-ca_file", roots])];
   const checked = (f: Obj): Obj => {
-    if (!isPlaylist(f) || !/^https:/i.test(str(f, "url") ?? "")) return f;
+    const url = str(f, "url") ?? "";
+    // One with no protocol, as a subtitle, yt-dlp takes for a playlist by its name.
+    const playlist = isPlaylist(f) || (!str(f, "protocol") && /\.m3u8(?:[?#]|$)/i.test(url));
+    if (!playlist || !/^https:/i.test(url)) return f;
     // A format's own options take the place of the info's.
     const given = f["downloader_options"] ?? info["downloader_options"];
     const options = isObj(given) ? given : {};
@@ -1394,13 +1401,15 @@ export const probeFailed = (ran: {
   };
 };
 
-// `requests`: the probe's, raised by each request note.
+// `requests`: the probe's, raised by each request note.  `said`: given each line
+// of stderr, answers what is kept of it, if anything.
 const runOnce = <E>(
   spawner: Spawner["Service"],
   command: Command,
   onLine: (line: string) => Effect.Effect<void, E>,
   run?: Run,
   requests?: RequestCount,
+  said: (line: string) => Effect.Effect<string | undefined, E> = Effect.succeed,
 ) =>
   Effect.gen(function* () {
     const p = yield* spawner.spawn(command);
@@ -1445,7 +1454,9 @@ const runOnce = <E>(
               ? Effect.void
               : Effect.andThen(
                   requests !== undefined && REQUEST_NOTE.test(l) ? requests.one : Effect.void,
-                  Effect.sync(() => void stderr.push(l)),
+                  Effect.map(said(l), (kept) => {
+                    if (kept !== undefined) stderr.push(kept);
+                  }),
                 ),
         ),
         p.exit,
@@ -1491,9 +1502,10 @@ const runYtdlp = <E>(
   onLine: (line: string) => Effect.Effect<void, E>,
   run?: Run,
   requests?: RequestCount,
+  said?: (line: string) => Effect.Effect<string | undefined, E>,
 ) =>
   Effect.gen(function* () {
-    const first = yield* runOnce(spawner, command, onLine, run, requests);
+    const first = yield* runOnce(spawner, command, onLine, run, requests, said);
     if (
       run === undefined ||
       run.cookies !== undefined ||
@@ -1515,6 +1527,7 @@ const runYtdlp = <E>(
       onLine,
       run,
       requests,
+      said,
     );
     return again.exit !== 0 && errorLines(again.stderr).some((l) => /HTTP Error 403/.test(l))
       ? first
@@ -2912,6 +2925,9 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
     // every pause.
     const doubted = new Set<string>();
     const unsure = new Set<string>();
+    // The streams FFmpeg began and wasn't yet heard to end with no piece lost: it
+    // may go on after Arroxy dies, and its file then says nothing of a hole.
+    const unproven = new Set<string>();
     const read = yield* Effect.result(fs.readFileString(sizesFile));
     // Why it can't be read though it is there, as while antivirus holds it.
     const unread =
@@ -2938,6 +2954,7 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
       if (Array.isArray(no)) differs.set(id, new Set(no.filter((l) => typeof l === "string")));
       if (o["doubted"] === true) doubted.add(id);
       if (o["unsure"] === true) unsure.add(id);
+      if (o["unproven"] === true) unproven.add(id);
       const looked = isObj(o["looked"]) ? o["looked"] : {};
       const [from, date] = [str(looked, "at"), str(looked, "date")];
       if (from !== undefined && date !== undefined) dates[id] = { at: from, date };
@@ -2961,6 +2978,7 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
       differs.delete(id);
       doubted.delete(id);
       unsure.delete(id);
+      unproven.delete(id);
     };
     // Written beside it and renamed over it, so a crash mid-write never
     // loses a note made before.  A refused rename, as Windows refuses one
@@ -2988,6 +3006,7 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
               ...((differs.get(id)?.size ?? 0) > 0 ? { differs: [...differs.get(id)!] } : {}),
               ...(doubted.has(id) ? { doubted: true } : {}),
               ...(unsure.has(id) ? { unsure: true } : {}),
+              ...(unproven.has(id) ? { unproven: true } : {}),
               ...(dates[id] === undefined ? {} : { looked: dates[id] }),
             },
           ]),
@@ -3017,6 +3036,7 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
       differs,
       doubted,
       unsure,
+      unproven,
       unread,
       forget,
       keep,
@@ -3025,75 +3045,133 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
   });
 type Notes = Effect.Success<ReturnType<typeof notesIn>>;
 
-// The hosts `run`'s sign-in has cookies for, from its cookies file
-// (Netscape's format, a cookie a line, its host first).
-const cookieHosts = (fs: FileSystem.FileSystem, run: Run) =>
-  run.cookies === undefined
-    ? Effect.succeed([])
-    : fs.readFileString(run.cookies.file).pipe(
-        Effect.map((text) =>
-          text
-            .split(/\r?\n/)
-            .map((l) => l.replace(/^#HttpOnly_/, "").split("\t"))
-            .flatMap(([host, ...more]) =>
-              more.length < 6 || host!.startsWith("#") ? [] : [host!.replace(/^\./, "")],
-            ),
-        ),
-        Effect.mapError((e) => engineError("write", backoff, { raw: String(e) })),
-      );
-// The info with each stream of `ids` yt-dlp would hand to FFmpeg (`m3u8`), on a
-// host `run`'s sign-in has cookies for, marked as one yt-dlp reads itself, so the
-// cookies stay in yt-dlp.  Only one whose playlist, read first, its own
-// downloader can take: any other, such as one of playlists or with an encryption
-// it doesn't know, stays FFmpeg's, and so does one FFmpeg must cut or map
-// (`ffmpeg_args`, `ffmpeg_args_out`), since a download that fails would cost more.
-const readByYtdlp = (fs: FileSystem.FileSystem, run: Run, info: Obj, ids: ReadonlySet<string>) =>
-  Effect.gen(function* () {
-    const hosts = yield* cookieHosts(fs, run);
-    const cut = (o: Obj) => {
-      const options = o["downloader_options"];
-      return isObj(options) && Object.keys(options).some((k) => k.startsWith("ffmpeg_args"));
-    };
-    const theirs = objs(info, "formats").filter((f) => {
-      const at = URL.parse(str(f, "url") ?? "")?.hostname ?? "";
-      return (
-        ids.has(str(f, "format_id") ?? "") &&
-        protocolOf(f) === "m3u8" &&
-        !cut(f) &&
-        hosts.some((h) => at === h || at.endsWith(`.${h}`))
-      );
+// The info with each stream of `ids` an extractor marks for FFmpeg (`m3u8`)
+// marked as one yt-dlp reads itself.  It asks again for a piece that was lost and
+// fails when it stays so, goes on from the pieces it has after a pause, and keeps
+// a sign-in's cookies off a command line, where FFmpeg does none of it.  Only a
+// stream whose playlist yt-dlp's own downloader can take (`playlistFor`), which it
+// is given as it was read, since some sites give one once; or one it has pieces of
+// already (`held`) whose playlist Arroxy isn't given.  Any other stays FFmpeg's,
+// and so does one FFmpeg must cut or map (`ffmpeg_args`, `ffmpeg_args_out`), since
+// a download that fails would cost more.
+const readByYtdlp = (
+  run: Run,
+  info: Obj,
+  ids: ReadonlySet<string>,
+  held: (format: Obj) => boolean,
+) => {
+  const cut = (o: Obj) => {
+    const options = o["downloader_options"];
+    return isObj(options) && Object.keys(options).some((k) => k.startsWith("ffmpeg_args"));
+  };
+  const read = (f: Obj): Effect.Effect<Obj, DownloaderError> =>
+    Effect.gen(function* () {
+      if (!ids.has(str(f, "format_id") ?? "") || protocolOf(f) !== "m3u8" || cut(f)) return f;
+      const playlist = yield* playlistFor(run, f);
+      if (typeof playlist !== "string" && !playlist.fits) return { ...f, [LACKS]: playlist.lacks };
+      if (playlist === "not given" || playlist === "unfinished") {
+        if (!held(f)) return f;
+        // What yt-dlp would take for the whole stream, and end there.
+        if (playlist === "unfinished")
+          return yield* Effect.fail(
+            engineError("network", backoff, { raw: "the stream's playlist came without its end" }),
+          );
+      }
+      return {
+        ...f,
+        protocol: "m3u8_native",
+        // `m4a_dash` would have yt-dlp mend as an MP4 what may be sound with no
+        // container of its own (`repaired`).
+        container: null,
+        ...(typeof playlist === "string" ? {} : { hls_media_playlist_data: playlist.playlist }),
+      };
     });
-    if (theirs.length === 0 || cut(info)) return info;
-    const own = new Set(yield* Effect.filter(theirs, (f) => takenByYtdlp(run, f)));
-    return {
-      ...info,
-      formats: objs(info, "formats").map((f) =>
-        own.has(f) ? { ...f, protocol: "m3u8_native" } : f,
-      ),
-    };
-  });
-// Whether yt-dlp's own downloader takes the stream `f` whole, by its playlist
-// (`parseMedia`): it stops at an init that comes after a segment.  No, where the
-// site doesn't give the playlist.
-const takenByYtdlp = (run: Run, f: Obj): Effect.Effect<boolean> => {
-  const a = askedOf(run, f);
-  if (a === undefined) return Effect.succeed(false);
-  const headers = { ...a.headers, "accept-encoding": "identity" };
-  return a.http.execute(HttpClientRequest.get(a.url, { headers })).pipe(
-    Effect.flatMap((res) =>
-      res.status === 200 ? Effect.mapError(res.text, String) : Effect.fail("not given"),
-    ),
-    Effect.timeout("30 seconds"),
-    Effect.map((text) => {
-      const m = parseMedia(text, a.url);
-      return (
-        m._tag === "media" &&
-        m.segments.length > 0 &&
-        !m.segments.some((s) => s.tags.some((t) => t.startsWith("#EXT-X-MAP")))
+  return cut(info)
+    ? Effect.succeed(info)
+    : Effect.map(Effect.forEach(objs(info, "formats"), read), (formats) =>
+        info["formats"] === undefined ? info : { ...info, formats },
       );
-    }),
-    Effect.orElseSucceed(() => false),
-  );
+};
+// The sequence numbers of the segments a stream's playlist says it lacks.
+const LACKS = "arroxy_lacks";
+// The playlist of the stream `f` for yt-dlp's own downloader (`wholePlaylist`), and
+// whether that takes it: it stops at an init that comes after a segment, and joins
+// fragmented MP4 whose clock starts over as if it hadn't.  `unfinished`: with no
+// end, as of a stream still live, or a page or part of a playlist in its place.
+const playlistFor = (run: Run, f: Obj) =>
+  Effect.gen(function* () {
+    const asked = askedOf(run, f);
+    const got = asked === undefined ? undefined : yield* textOf(asked);
+    if (got === undefined) return "not given" as const;
+    const m = parseMedia(got.text, got.at);
+    if (m._tag === "none" && m.reason === "live" && !got.text.includes("#EXT-X-STREAM-INF"))
+      return "unfinished" as const;
+    const whole = wholePlaylist(got.text, got.at);
+    if (m._tag === "none") return { ...whole, fits: false };
+    const has = (tag: string) => m.segments.some((s) => s.tags.some((t) => t.startsWith(tag)));
+    const fits =
+      m.segments.length > whole.lacks.length &&
+      !has("#EXT-X-MAP") &&
+      (whole.playlist.match(/^#EXT-X-MAP/gm) ?? []).length <= 1 &&
+      !(m.segments[0]!.map !== undefined && has("#EXT-X-DISCONTINUITY"));
+    return { ...whole, fits };
+  });
+
+// What FFmpeg says where the file it makes lacks a stretch of the stream, though
+// it ends as if all came (FFmpeg 8.1 and 9.1, `http.c`, `hls.c` and
+// `ffmpeg_demux.c`): a piece that ended before the length its site gave; a piece,
+// or its key, that couldn't be had, after which it goes on with the next; an init,
+// after which it ends there, as at any other error in reading; and pieces a live
+// playlist dropped before it came to them.  Others may come with a whole file, such
+// as `keepalive request failed`, after which it asks again, or a corrupt
+// packet where a stream was joined from several.  A length of 2^64-1 is none
+// given: FFmpeg 8.1 says so at the end of every such piece.  It says nothing sure
+// where a piece with no length was cut short, or a connection was reset.
+const LOST =
+  /^(?:Stream ends prematurely at \d+, should be (?!18446744073709551615\b)\d+|Segment \d+ of playlist \d+ failed too many times, skipping|Failed to open an initialization section in playlist \d+|Error during demuxing: |skipping \d+ segments ahead, expired from playlists)/;
+// A line of FFmpeg's at the log level `level+info`: where in it, how bad, and
+// its words.
+const OF_FFMPEG = /^((?:\[[^\]]* @ [^\]]*\] )*)\[(info|warning|error|fatal|panic)\] (.*)$/;
+// For the stderr of one run: fails it at the first piece lost, and keeps no more
+// than FFmpeg's errors, since it may warn at every packet.  Of a stream in several
+// qualities (`Program`) or sound tracks FFmpeg first opens each, and only then
+// says which it takes (`Stream mapping:`), so a piece lost before that may be of
+// one it leaves out.  `lacks`: the pieces the playlist of the stream it is at says
+// aren't there, which FFmpeg asks for all the same.  `begins`: run as it starts on
+// a stream; `ends`: once it has written one with none lost (`video:`).
+const whileWhole = (on: {
+  readonly lacks: () => ReadonlyArray<Json>;
+  readonly begins: Effect.Effect<void>;
+  readonly ends: Effect.Effect<void>;
+}) => {
+  const none = { begun: false, qualities: 0, sounds: 0, mapped: false };
+  let at = { ...none };
+  let lost: string | undefined;
+  return (line: string): Effect.Effect<string | undefined, DownloaderError> => {
+    const [, where, level, words] = OF_FFMPEG.exec(line) ?? [];
+    if (words === undefined) return Effect.succeed(line);
+    // What it says once it has ended, as its last progress, comes from no part of it;
+    // FFmpeg 6.0 and older end a stream so too.
+    const first = !at.begun && (where !== "" || words.startsWith("video:"));
+    if (first) at.begun = true;
+    if (!at.mapped && /^\s*Program \d/.test(words)) at.qualities++;
+    if (!at.mapped && /^\s*Stream #\d+:\d+.*: Audio: /.test(words)) at.sounds++;
+    const skipped = /^Segment (\d+) of playlist 0 /.exec(words)?.[1];
+    if (LOST.test(words) && !(skipped !== undefined && on.lacks().includes(Number(skipped))))
+      lost ??= `${where}${words}`;
+    if (words.startsWith("Stream mapping:")) {
+      at.mapped = true;
+      if (at.qualities > 1 || at.sounds > 1) lost = undefined;
+    }
+    if (at.mapped && lost !== undefined)
+      return Effect.fail(engineError("network", backoff, { raw: lost }));
+    const ended = words.startsWith("video:");
+    if (ended) at = { ...none };
+    return (first ? on.begins : Effect.void).pipe(
+      Effect.andThen(ended ? on.ends : Effect.void),
+      Effect.as(level === "info" || level === "warning" ? undefined : `${where}${words}`),
+    );
+  };
 };
 
 const formatIn = (info: Obj, id: string): Obj =>
@@ -3359,28 +3437,54 @@ const runTool = (c: Call, tool: ToolRef, file: string, args: ReadonlyArray<strin
   );
 };
 
+// Whether a file is AAC sound alone, with no container, as some HLS streams'
+// pieces are: its first frame's sync, past the ID3 tags such a piece begins with.
+// FFprobe goes by the file's name there, and the tags between its frames make it
+// doubt what it finds.
+const isBareAac = (fs: FileSystem.FileSystem, file: string) =>
+  Effect.gen(function* () {
+    const { read } = yield* keptAs(fs, file);
+    for (let at = 0; ;) {
+      const b = yield* read(at, 10);
+      if (b.length < 10) return false;
+      if (Buffer.from(b.subarray(0, 3)).toString("latin1") !== "ID3")
+        return b[0] === 0xff && (b[1]! & 0xf6) === 0xf0;
+      // Its length, seven bits a byte, without its header and its footer.
+      at += 10 + b.subarray(6, 10).reduce((n, x) => n * 128 + (x & 0x7f), 0);
+      if ((b[5]! & 0x10) !== 0) at += 10;
+    }
+  }).pipe(Effect.orElseSucceed(() => false));
+
 // Makes the file of a playlist's format the MP4 its name says where its pieces
-// are MPEG-TS, joined as they came.  yt-dlp makes the same repair, but looks at
-// the file with an FFprobe that can't be told to read it as itself alone, so
-// that one is off (`--hls-use-mpegts`).  A file FFprobe can't read stays as it
-// is: whoever takes it next says so.
-const repaired = (c: Call, id: string, file: string) =>
+// are MPEG-TS, or sound with no container, joined as they came; and, of a stream
+// marked for FFmpeg (`forFfmpeg`), the one FFmpeg would have made, since
+// fragmented MP4 keeps the clock its site gave it, which may start hours on.
+// yt-dlp makes the first repair too, but looks at the file with an FFprobe that
+// can't be told to read it as itself alone, so that one is off
+// (`--hls-use-mpegts`).  A file FFprobe can't read stays as it is: whoever takes
+// it next says so.
+const repaired = (c: Call, id: string, file: string, forFfmpeg: boolean) =>
   Effect.gen(function* () {
     const ffmpeg = c.tools.ffmpeg;
     const [, stem, ending] = /^(.*)\.(mp4|m4a)$/i.exec(file) ?? [];
     if (ffmpeg === undefined || ending === undefined) return;
     if (!isPlaylist(formatIn(c.data, id))) return;
-    const { out } = yield* runTool(c, ffmpeg, "ffprobe", [
-      "-v",
-      "error",
-      "-show_entries",
-      "format=format_name",
-      "-of",
-      "csv=p=0",
-      ...ONLY_ITSELF,
-      `file:${file}`,
-    ]);
-    if (out.join("").trim() !== "mpegts") return;
+    const bare = yield* isBareAac(c.fs, file);
+    const { out } = bare
+      ? { out: ["aac"] }
+      : yield* runTool(c, ffmpeg, "ffprobe", [
+          "-v",
+          "error",
+          "-show_entries",
+          "format=format_name",
+          "-of",
+          "csv=p=0",
+          ...ONLY_ITSELF,
+          `file:${file}`,
+        ]);
+    const from = out.join("").trim();
+    const packed = from.split(",").includes("mp4");
+    if (!(packed ? forFfmpeg : ["mpegts", "aac", "mp3", "ac3", "eac3"].includes(from))) return;
     const made = `${stem}.temp.${ending}`;
     const ran = yield* runTool(c, ffmpeg, "ffmpeg", [
       "-nostdin",
@@ -3389,12 +3493,12 @@ const repaired = (c: Call, id: string, file: string) =>
       "error",
       "-y",
       ...ONLY_ITSELF,
+      "-f",
+      packed ? "mp4" : from,
       "-i",
       `file:${file}`,
-      "-map",
-      "0",
-      "-dn",
-      "-ignore_unknown",
+      // What yt-dlp's own repair takes; else what FFmpeg takes of a stream it reads.
+      ...(forFfmpeg ? [] : ["-map", "0", "-dn", "-ignore_unknown"]),
       "-c",
       "copy",
       "-movflags",
@@ -3471,13 +3575,14 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
     const names = call.fs
       .readDirectory(call.folder)
       .pipe(Effect.mapError((e) => engineError("write", backoff, { raw: String(e) })));
+    const here = yield* names;
     const c: Call = {
       ...call,
       data: yield* readByYtdlp(
-        call.fs,
         call.run,
-        withEndingHeld(call.data, yield* names),
+        withEndingHeld(call.data, here),
         new Set(picks.map((p) => p.format)),
+        (f) => heldOf(here, str(f, "format_id") ?? "", f).pieces !== undefined,
       ),
     };
     const parts = new Map<string, Set<string>>();
@@ -3511,10 +3616,11 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
       ...(once ? ["--retries", "0"] : []),
       // `-O` makes yt-dlp quiet, and it starts FFmpeg with `-loglevel quiet`;
       // FFmpeg's arguments given after win, so its reason for stopping,
-      // such as a certificate it can't verify, reaches stderr.
+      // such as a certificate it can't verify, reaches stderr, and so does what
+      // it left out (`whileWhole`), each line with its level.
       // Of a playlist it still makes an MP4, whatever `--hls-use-mpegts` says.
       "--downloader-args",
-      `ffmpeg:-loglevel error -nostats${ids.some((id) => isPlaylist(formatIn(c.data, id))) ? " -f mp4" : ""}`,
+      `ffmpeg:-loglevel repeat+level+info -nostats${ids.some((id) => isPlaylist(formatIn(c.data, id))) ? " -f mp4" : ""}`,
       "--hls-use-mpegts",
       ...REPAIRS,
       "-O",
@@ -3536,7 +3642,7 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
     // Without them a good part would read as one that can't be gone on from.
     if (notes.unread !== undefined && !fresh)
       return yield* Effect.fail(engineError("write", backoff, { raw: notes.unread }));
-    const { sizes, seen, dates, mixed, spent, doubted, unsure, forget } = notes;
+    const { sizes, seen, dates, mixed, spent, doubted, unsure, unproven, forget } = notes;
     const looks = yield* FiberSet.make<void>();
     const asked = (id: string) => askedOf(c.run, formatIn(c.data, id));
     // A person's own file is never begun again unsaid: the fetch fails with
@@ -3576,6 +3682,11 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
     // What the site is held to for those that go on unchecked.
     const conditions = new Map<string, string>();
     const left = yield* names;
+    // Noted before FFmpeg can finish its file.
+    const suspect = (id: string) => {
+      unproven.add(id);
+      sizes[id] ??= NO_LENGTH;
+    };
     // yt-dlp and FFmpeg may take turns at a stream, as it is fetched signed in and
     // out, and neither goes on from the other's: of a part with no note of its
     // pieces, FFmpeg's, yt-dlp would write its own after it; and with a note left
@@ -3593,6 +3704,14 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
         const names = left.filter((n) => part !== undefined && n.startsWith(part));
         for (const name of [...names, pieces]) yield* clear(c.fs, at(name));
       }
+      const { file } = heldOf(left, id, format);
+      if (unproven.has(id) && file !== undefined) {
+        lost = true;
+        yield* clear(c.fs, at(file));
+      }
+      if (protocol === "m3u8" && !beyondFfmpeg(c.route) && (file === undefined || unproven.has(id)))
+        suspect(id);
+      else if (unproven.has(id)) forget(id);
     }
     for (const id of whole) {
       const format = formatIn(c.data, id);
@@ -3729,8 +3848,37 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
       };
       let lines = 0;
       const heard = (l: string) => Effect.suspend(() => (lines++, onLine(l)));
+      // The one FFmpeg is at, and those it wrote whole.
+      let current: string | undefined;
+      const written = new Set<string>();
       const running = Effect.scoped(
-        runYtdlp(c.spawner, commandOf(c.tools, argsOf(infoFile), c.folder), heard, c.run),
+        runYtdlp(
+          c.spawner,
+          commandOf(c.tools, argsOf(infoFile), c.folder),
+          heard,
+          c.run,
+          undefined,
+          whileWhole({
+            // Its formats come in turn, so the first without a file is the one.  One
+            // yt-dlp hands over by itself is known only now.
+            lacks: () => {
+              const lacks = formatIn(c.data, current ?? "")[LACKS];
+              return Array.isArray(lacks) ? lacks : [];
+            },
+            begins: Effect.suspend(() => {
+              current = ids.find((id) => !files.has(id) && !written.has(id));
+              if (current === undefined || unproven.has(current)) return Effect.void;
+              suspect(current);
+              return notes.keep;
+            }),
+            ends: Effect.suspend(() => {
+              if (current === undefined) return Effect.void;
+              written.add(current);
+              forget(current);
+              return notes.keep;
+            }),
+          }),
+        ),
       );
       const ran = yield* (
         ids.every((id) => whole.has(id)) ? running : unlessSilent(c, running, spacing, () => lines)
@@ -3791,6 +3939,12 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
         return yield* Effect.fail(error);
       }
 
+      // yt-dlp found a file there that a run Arroxy didn't hear to its end made
+      // meanwhile: the next try clears it.
+      if (ids.some((id) => unproven.has(id) && protocolOf(formatIn(c.data, id)) === "m3u8"))
+        return yield* Effect.fail(
+          engineError("network", backoff, { raw: "a stream's file came from an earlier run" }),
+        );
       const missing = ids.filter((id) => !files.has(id));
       if (missing.length > 0)
         return yield* Effect.fail(
@@ -3839,7 +3993,11 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
         if (is !== "one") stitched.push(id);
       }
       if (stitched.length === 0) {
-        for (const id of ids) yield* repaired(c, id, files.get(id)!);
+        for (const id of ids) {
+          const marked = protocolOf(formatIn(call.data, id)) === "m3u8";
+          const read = protocolOf(formatIn(c.data, id)) !== "m3u8";
+          yield* repaired(c, id, files.get(id)!, marked && read);
+        }
         ids.forEach(forget);
         yield* notes.keep;
         return ids.map((id): Fetched => ({

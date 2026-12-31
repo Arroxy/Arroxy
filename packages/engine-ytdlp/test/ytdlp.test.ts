@@ -1688,19 +1688,13 @@ const fetchWith = (
 };
 
 describe("fetch", () => {
-  // X serves its recorded Spaces from another domain, some for FFmpeg alone.
   it.effect(
-    "yt-dlp reads a stream marked for FFmpeg itself only on a host the sign-in has cookies for, and never one FFmpeg must cut or whose playlist yt-dlp can't take",
+    "yt-dlp reads a stream marked for FFmpeg itself, by the playlist its site gave, but none FFmpeg must cut or whose playlist yt-dlp can't take, and of one whose playlist isn't given only one it has pieces of",
     () =>
       Effect.gen(function* () {
-        const cookies = path.join(yield* tempFolder, "cookies.txt");
-        nodeFs.writeFileSync(
-          cookies,
-          "# Netscape HTTP Cookie File\n#HttpOnly_.site.test\tTRUE\t/\tTRUE\t0\tsid\t1\n",
-        );
-        const stream = (id: string, host: string, more: object = {}) => ({
+        const stream = (id: string, more: object = {}) => ({
           format_id: id,
-          url: `https://${host}/${id}.m3u8`,
+          url: `https://site.test/${id}.m3u8`,
           ext: "mp4",
           protocol: "m3u8",
           ...more,
@@ -1709,40 +1703,181 @@ describe("fetch", () => {
           id: "x",
           title: "X",
           formats: [
-            stream("theirs", "video.site.test"),
-            stream("lookalike", "notsite.test"),
-            stream("elsewhere", "cdn.test"),
-            stream("cut", "site.test", { downloader_options: { ffmpeg_args_out: ["-vf", "x"] } }),
-            stream("of-playlists", "site.test"),
-            stream("late-init", "site.test"),
-            stream("encrypted", "site.test"),
-            stream("refused", "site.test"),
+            stream("whole"),
+            stream("moved"),
+            stream("with-a-gap"),
+            stream("cut", { downloader_options: { ffmpeg_args_out: ["-vf", "x"] } }),
+            stream("of-playlists"),
+            stream("late-init"),
+            stream("two-inits"),
+            stream("clock-restarts"),
+            stream("encrypted"),
+            stream("refused"),
+            stream("refused-later"),
           ],
         };
         const segment = "#EXTINF:2,\ns.ts\n";
         const playlists: Readonly<Record<string, string>> = {
+          "with-a-gap": `#EXT-X-GAP\n#EXTINF:2,\nlacking.ts\n${segment}${segment}`,
           "of-playlists": "#EXT-X-STREAM-INF:BANDWIDTH=1\nv.m3u8\n",
           "late-init": `${segment}#EXT-X-MAP:URI="i.mp4"\n${segment}`,
+          "two-inits": `#EXT-X-MAP:URI="i.mp4"\n#EXT-X-MAP:URI="j.mp4"\n${segment}`,
+          "clock-restarts": `#EXT-X-MAP:URI="i.mp4"\n${segment}#EXT-X-DISCONTINUITY\n${segment}`,
           encrypted: `#EXT-X-KEY:METHOD=SAMPLE-AES,URI="k"\n${segment}`,
         };
         const http = siteAnswering((_from, _to, url) => {
           const id = /([\w-]+)\.m3u8/.exec(url)![1]!;
-          return id === "refused"
+          return id.startsWith("refused")
             ? new Response(null, { status: 403 })
-            : new Response(`#EXTM3U\n${playlists[id] ?? segment}#EXT-X-ENDLIST\n`);
+            : id === "moved"
+              ? new Response(null, {
+                  status: 302,
+                  headers: { location: "https://cdn.test/there/now.m3u8" },
+                })
+              : new Response(`#EXTM3U\n${playlists[id] ?? segment}#EXT-X-ENDLIST\n`);
         });
         const picks = info.formats.map((f) => ({ format: f.format_id, parts: ["picture"] }));
-        const told = (signIn: object) =>
-          Effect.gen(function* () {
-            const folder = yield* tempFolder;
-            yield* fetchWith(folder, {}, picks, { info, http, ...signIn });
-            const { formats } = JSON.parse(nodeFs.readFileSync(`${folder}/info.json`, "utf8"));
-            return formats.map((f: { protocol: string }) => f.protocol);
-          });
-        const toFfmpeg = info.formats.slice(1).map(() => "m3u8");
-        expect(yield* told({ cookies })).toEqual(["m3u8_native", ...toFfmpeg]);
-        expect(yield* told({})).toEqual(["m3u8", ...toFfmpeg]);
+        const folder = yield* tempFolder;
+        nodeFs.writeFileSync(path.join(folder, "refused-later.mp4.ytdl"), "{}");
+        yield* fetchWith(folder, {}, picks, { info, http });
+        const { formats } = JSON.parse(nodeFs.readFileSync(`${folder}/info.json`, "utf8")) as {
+          formats: ReadonlyArray<{
+            format_id: string;
+            protocol: string;
+            hls_media_playlist_data?: string;
+          }>;
+        };
+        expect(
+          formats
+            .filter((f) => f.protocol === "m3u8_native")
+            .map((f) => [f.format_id, f.hls_media_playlist_data?.match(/^https:.*$/gm)]),
+        ).toEqual([
+          ["whole", ["https://site.test/s.ts"]],
+          ["moved", ["https://cdn.test/there/s.ts"]],
+          ["with-a-gap", ["https://site.test/s.ts", "https://site.test/s.ts"]],
+          ["refused-later", undefined],
+        ]);
       }),
+  );
+
+  // Its site may answer with a page, or lose the connection, in the middle.
+  it.effect(
+    "a stream yt-dlp has pieces of keeps them when its playlist comes without its end",
+    () =>
+      Effect.gen(function* () {
+        const folder = yield* tempFolder;
+        for (const end of ["", ".ytdl"])
+          nodeFs.writeFileSync(
+            path.join(folder, `hls.mp4.part${end}`.replace(".part.ytdl", ".ytdl")),
+            "{}",
+          );
+        const { result, commands } = yield* fetchWith(
+          folder,
+          {},
+          [{ format: "hls", parts: ["picture"] }],
+          {
+            info: {
+              id: "x",
+              title: "X",
+              formats: [
+                { format_id: "hls", url: "https://site.test/a.m3u8", ext: "mp4", protocol: "m3u8" },
+              ],
+            },
+            http: siteAnswering(() => new Response("#EXTM3U\n#EXTINF:2,\ns.ts\n")),
+          },
+        );
+        expect(errorOf(result)).toMatchObject({ code: "network" });
+        expect(commands).toEqual([]);
+        expect(nodeFs.readdirSync(folder)).toEqual(
+          expect.arrayContaining(["hls.mp4.part", "hls.mp4.ytdl"]),
+        );
+      }),
+  );
+
+  // FFmpeg's lines are hand-written, modeled on what 9.1 prints at `level+info`;
+  // the last of each stream comes after the one that says what it wrote.
+  it.effect(
+    "of streams FFmpeg reads in turn, one it wrote whole stays, and the one it was at is fetched again",
+    () =>
+      Effect.gen(function* () {
+        const folder = yield* tempFolder;
+        const file = (id: string) => `${folder}/${id}.mp4`;
+        const stream = (id: string) => ({
+          format_id: id,
+          url: `https://site.test/${id}.m3u8`,
+          ext: "mp4",
+          protocol: "m3u8",
+        });
+        const info = { id: "x", title: "X", formats: [stream("one"), stream("two")] };
+        const picks = info.formats.map((f) => ({ format: f.format_id, parts: ["picture"] }));
+        const begins = [
+          "[hls @ 0x1] [info] Opening 'https://site.test/0.ts' for reading",
+          "[info] Input #0, hls, from 'https://site.test/a.m3u8':",
+          "[info]   Program 0 ",
+          "[info] Stream mapping:",
+        ];
+        const { result } = yield* fetchWith(
+          folder,
+          {
+            stderr: [
+              ...begins,
+              "[out#0/mp4 @ 0x2] [info] video:9KiB audio:1KiB subtitle:0KiB other streams:0KiB",
+              "[info] frame=  360 fps=0.0 q=-1.0 Lsize=      10KiB time=00:00:12.00",
+              ...begins,
+              "[hls @ 0x1] [warning] Segment 2 of playlist 0 failed too many times, skipping",
+            ],
+          },
+          picks,
+          { info },
+        );
+        expect(errorOf(result)).toMatchObject({ code: "network" });
+        for (const id of ["one", "two"]) nodeFs.writeFileSync(file(id), "");
+        let there: ReadonlyArray<boolean> = [];
+        yield* fetchWith(
+          folder,
+          { started: () => (there = ["one", "two"].map((id) => nodeFs.existsSync(file(id)))) },
+          picks,
+          { info },
+        );
+        expect(there).toEqual([true, false]);
+      }),
+  );
+
+  // The tools go on when Arroxy dies, and FFmpeg finishes a file with a hole in it
+  // as a whole one, with nobody left to hear of the hole.
+  it.effect("a stream FFmpeg finished while Arroxy wasn't there is fetched again", () =>
+    Effect.gen(function* () {
+      const folder = yield* tempFolder;
+      const file = path.join(folder, "hls.mp4");
+      const info = {
+        id: "x",
+        title: "X",
+        formats: [
+          { format_id: "hls", url: "https://site.test/a.m3u8", ext: "mp4", protocol: "m3u8" },
+        ],
+      };
+      const picks = [{ format: "hls", parts: ["picture"] }];
+      const started = yield* Deferred.make<void>();
+      const first = yield* Effect.forkChild(
+        fetchWith(
+          folder,
+          {
+            started: () => Deferred.doneUnsafe(started, Effect.void),
+            ended: () => new Promise(() => {}),
+          },
+          picks,
+          { info },
+        ),
+      );
+      yield* Deferred.await(started);
+      yield* Fiber.interrupt(first);
+      nodeFs.writeFileSync(file, "with a hole");
+      let there: boolean | undefined;
+      yield* fetchWith(folder, { started: () => (there = nodeFs.existsSync(file)) }, picks, {
+        info,
+      });
+      expect(there).toBe(false);
+    }),
   );
 
   // yt-dlp raises a stream's number for each whole piece, joined or not, and
@@ -3328,9 +3463,7 @@ describe("fetch of a range, subtitles and a thumbnail", () => {
   );
 
   // FFmpeg 8.1 and older don't verify a certificate unless told to, and the
-  // build macOS ships is 8.1: the FFmpeg yt-dlp starts for a stream it hands
-  // over gets the option and the certificate authorities yt-dlp trusts as
-  // input options, beside the closed proxy where the route needs one.
+  // build macOS ships is 8.1; none knows the option at an http:// address.
   it.effect(
     "the FFmpeg yt-dlp hands a stream to checks its certificate over https alone, and has no way around a route it can't take",
     () =>

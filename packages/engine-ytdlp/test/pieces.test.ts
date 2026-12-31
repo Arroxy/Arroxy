@@ -11,6 +11,7 @@ import {
   rangesPlan,
   fragmentsPlan,
   trimPlaylist,
+  wholePlaylist,
   webmIndex,
   type Index,
   type Media,
@@ -142,6 +143,64 @@ it("trims an HLS playlist to the segments a part overlaps, keeping its key and m
     "https://cdn.example/v/a/seg2.m4s",
     "#EXT-X-ENDLIST",
     "",
+  ]);
+});
+
+it("gives yt-dlp a whole playlist in its site's order, with each segment's own number and bytes and none it says it lacks", () => {
+  const text = [
+    "#EXTM3U",
+    "#EXT-X-MEDIA-SEQUENCE:7",
+    '#EXT-X-MAP:URI="i.mp4"',
+    '#EXT-X-KEY:METHOD=AES-128,URI="k"',
+    "#EXTINF:2,",
+    "#EXT-X-BYTERANGE:100@50",
+    "a.m4s",
+    "#EXT-X-GAP",
+    "#EXTINF:2,",
+    "#EXT-X-BYTERANGE:30",
+    "a.m4s",
+    "#EXTINF:2,",
+    "#EXT-X-BYTERANGE:20",
+    "a.m4s",
+    "#EXT-X-ENDLIST",
+  ].join("\r\n");
+  expect(wholePlaylist(text, "https://a.test/x/list.m3u8")).toEqual({
+    lacks: [8],
+    playlist: [
+      "#EXTM3U",
+      "#EXT-X-MEDIA-SEQUENCE:7",
+      '#EXT-X-MAP:URI="https://a.test/x/i.mp4"',
+      '#EXT-X-KEY:METHOD=AES-128,URI="https://a.test/x/k"',
+      "#EXT-X-MEDIA-SEQUENCE:7",
+      "#EXTINF:2,",
+      "#EXT-X-BYTERANGE:100@50",
+      "https://a.test/x/a.m4s",
+      "#EXT-X-MEDIA-SEQUENCE:9",
+      "#EXTINF:2,",
+      "#EXT-X-BYTERANGE:20@180",
+      "https://a.test/x/a.m4s",
+      "#EXT-X-ENDLIST",
+      "",
+    ].join("\n"),
+  });
+});
+
+// Hand-written: RFC 8216 lets a segment's tags stand in any order before it.
+it("a part keeps the byte ranges of segments whose range comes before their length", () => {
+  const text = [
+    "#EXTM3U",
+    "#EXT-X-BYTERANGE:100@0",
+    "#EXTINF:2,",
+    "a.ts",
+    "#EXT-X-BYTERANGE:200",
+    "#EXTINF:2,",
+    "a.ts",
+    "#EXT-X-ENDLIST",
+  ].join("\n");
+  const plan = trimPlaylist(text, "https://a.test/list.m3u8", 0, 4);
+  expect(JSON.stringify(plan).match(/BYTERANGE:[\d@]+/g)).toEqual([
+    "BYTERANGE:100@0",
+    "BYTERANGE:200@100",
   ]);
 });
 

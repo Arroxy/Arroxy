@@ -187,6 +187,68 @@ beforeAll(async () => {
     path.join(hls, "again.m3u8"),
     joined.replace(/(#EXTINF[^\n]*\n)(clip3\.m4s)/, `${init}\n$1$2`),
   );
+  // And one with a piece its site doesn't have.
+  fs.writeFileSync(
+    path.join(hls, "missing.m3u8"),
+    fs.readFileSync(path.join(hls, "again.m3u8"), "utf8").replace("clip2.m4s", "gone.m4s"),
+  );
+  // And one whose second init its site doesn't have, where FFmpeg ends.
+  fs.writeFileSync(
+    path.join(hls, "noinit.m3u8"),
+    fs
+      .readFileSync(path.join(hls, "again.m3u8"), "utf8")
+      .replace(new RegExp(`(clip2\\.m4s\\n)${init}`), `$1${init.replace("init.mp4", "gone.mp4")}`),
+  );
+  // The clip in two qualities, of which the lower lacks its first piece.
+  fs.writeFileSync(path.join(hls, "lower.m3u8"), joined.replace("clip0.m4s", "gone.m4s"));
+  fs.writeFileSync(
+    path.join(hls, "qualities.m3u8"),
+    [
+      "#EXTM3U",
+      "#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=320x240",
+      "clip.m3u8",
+      "#EXT-X-STREAM-INF:BANDWIDTH=100000,RESOLUTION=160x120",
+      "lower.m3u8",
+      "",
+    ].join("\n"),
+  );
+  // The clip's sound as AAC with no container, each piece after an ID3 tag that
+  // says its time and with another between its frames, as X's recorded Spaces
+  // come.  Hand-written to what yt-dlp's issue 7536 shows of one.
+  const bare = path.join(media, "bare");
+  fs.mkdirSync(bare);
+  encode(
+    bare,
+    ..."-i ../clip.mp4 -vn -c copy -f segment -segment_time 2 -segment_format adts".split(" "),
+    ..."-segment_list clip.m3u8 -segment_list_type m3u8 clip%d.aac".split(" "),
+  );
+  const tag = (name: string, body: Buffer) =>
+    Buffer.concat([
+      Buffer.from([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, body.length + 10]),
+      Buffer.from(name),
+      Buffer.from([0, 0, 0, body.length, 0, 0]),
+      body,
+    ]);
+  fs.readdirSync(bare)
+    .filter((n) => n.endsWith(".aac"))
+    .forEach((n) => {
+      const sound = fs.readFileSync(path.join(bare, n));
+      const time = Buffer.alloc(8);
+      time.writeBigUInt64BE(BigInt(90_000 * 2 * Number(/\d+/.exec(n)![0])));
+      const first = ((sound[3]! & 3) << 11) | (sound[4]! << 3) | (sound[5]! >> 5);
+      fs.writeFileSync(
+        path.join(bare, n),
+        Buffer.concat([
+          tag(
+            "PRIV",
+            Buffer.concat([Buffer.from("com.apple.streaming.transportStreamTimestamp\0"), time]),
+          ),
+          sound.subarray(0, first),
+          tag("TIT3", Buffer.from("\u00033894606003.284")),
+          sound.subarray(first),
+        ]),
+      );
+    });
   // A picture of 6 s keyframe intervals, with B-frames, and a sound of 2 s
   // segments, as two playlists under one master: a part from 11 s needs the
   // picture's keyframe at 6 s and the sound from there, not from 10 s.
@@ -981,6 +1043,84 @@ it.live(
       if (theirs.got._tag !== "Success") return expect.unreachable();
       expect(framesOf(theirs.got.value[0]!.path)).toHaveLength(360);
     }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeFileSystem.layer, spawner))),
+);
+
+// Bug: FFmpeg goes on after a piece it lost, and ends as if all came, so a video
+// with a hole in it was shown as finished.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.live.each's Effect.gen
+it.live.each([
+  ["whose piece is cut short comes whole", "hls/clip", { cut: true, fails: false }],
+  [
+    "only FFmpeg reads, whose piece is cut short, fails, then comes whole",
+    "hls/again",
+    { cut: true, fails: true },
+  ],
+  [
+    "only FFmpeg reads, whose site lacks a piece, fails",
+    "hls/missing",
+    { cut: false, fails: true },
+  ],
+  [
+    "only FFmpeg reads, whose site lacks its second init, fails",
+    "hls/noinit",
+    { cut: false, fails: true },
+  ],
+  [
+    "comes whole though a quality it isn't fetched in lacks a piece",
+    "hls/qualities",
+    { cut: false, fails: false },
+  ],
+  ["of bare sound comes whole, as an MP4", "bare/clip", { cut: false, fails: false }],
+] as const)("a stream yt-dlp marks for FFmpeg %s", ([, name, { cut, fails }]) =>
+  Effect.gen(function* () {
+    const inst = yield* ytdlp.open({
+      identity: { _tag: "anonymous" },
+      route: { _tag: "proxy", url: site.proxy },
+    });
+    const sound = name.startsWith("bare");
+    const folder = tempFolder("marked");
+    const http = yield* viaProxy;
+    const fetch = Effect.exit(
+      inst.fetch({
+        data: keptData(
+          {
+            id: "marked",
+            title: "A stream",
+            extractor_key: "Site",
+            webpage_url: fixture.mediaLink(""),
+            formats: [
+              {
+                format_id: "hls",
+                protocol: "m3u8",
+                url: fixture.mediaLink(`${name}.m3u8`),
+                ...(sound
+                  ? { ext: "m4a", vcodec: "none", acodec: "aac", container: "m4a_dash" }
+                  : { ext: "mp4", vcodec: "avc1.4d401f", acodec: "mp4a.40.2" }),
+              },
+            ],
+          } as never,
+          { version: tools["yt-dlp"].version, signedIn: false },
+        ),
+        picks: [{ format: "hls", parts: [sound ? "sound" : "picture"] }],
+        folder,
+        run: { ...runOf(), http },
+        ending: Effect.never,
+        report: quiet,
+      }),
+    );
+    if (cut) site.misbehave("/media/hls/clip2.m4s", { _tag: "drop", at: 5_000 });
+    let got = yield* fetch;
+    if (fails) {
+      expect(JSON.stringify(got)).toContain('"code":"network"');
+      if (!cut) return;
+      got = yield* fetch;
+    }
+    if (got._tag !== "Success") return expect.unreachable(JSON.stringify(got));
+    const file = got.value[0]!.path;
+    expect(lengthOf(file)).toBeCloseTo(12, 0);
+    if (!sound) expect(framesOf(file)).toHaveLength(360);
+    else expect(fs.readFileSync(file).subarray(4, 8).toString()).toBe("ftyp");
+  }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeFileSystem.layer, spawner))),
 );
 
 // Every run of FFmpeg's programs on a file of the folder, yt-dlp's own repairs

@@ -1,0 +1,1 @@
+Streams at plain http:// addresses that only FFmpeg can read download again. Each of them failed.

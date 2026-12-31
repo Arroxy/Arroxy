@@ -826,7 +826,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **No command line Arroxy starts says what a person downloads:** links reach yt-dlp and gallery-dl, and a finished file's tags reach FFmpeg, in a file of the run's own that only its user may read, as a proxy's address does (`packages/engine/src/privateFile.ts`, `ffmpeg.ts`, `filedTags`).
   A downloader's lies in the attempt's scratch folder, deleted with it and at each start; FFmpeg's lies in the work folder and goes after its pass.
   gallery-dl takes an empty file for a link that holds nothing, so a run that never says it started on its link fails (`gallerydl.ts`, `unlinked`).
-  yt-dlp hands some streams to FFmpeg with their address and cookies as arguments, so a stream on a host the sign-in has cookies for is one yt-dlp reads itself, unless its playlist, read first, is one it can't (`ytdlp.ts`, `readByYtdlp`).
+  yt-dlp hands some streams to FFmpeg with their address and cookies as arguments, so yt-dlp reads each stream itself, unless its playlist, read first, is one it can't (`ytdlp.ts`, `readByYtdlp`).
   What stays is that last case, the address of any other stream it hands over, with the cookies its site gave a visitor, and the names of files and of their tracks.
   Why: any other user of a Mac, and by default of a Linux computer, can read a command line, and a link may carry a key its site gave the person.
 - **An error met while the step's route is down or its folder is offline or full becomes that hold and costs no attempt:** Sites checks the folder with Host's `folderState`, per step, as Media checks its folder, and its route with Host, which keeps whether each route answers for a site's attempts and Host's own setup of a tool alike (`routes.ts`).

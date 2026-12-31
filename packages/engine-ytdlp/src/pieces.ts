@@ -386,6 +386,17 @@ const absolute = (uri: string, base: string) => {
 const absoluteTag = (line: string, base: string) =>
   line.replace(uriAttr, (_, uri: string) => `URI="${absolute(uri, base)}"`);
 
+// The bytes a tag says its segment, of the file `uri`, is.  One that names no
+// offset goes on where the file's last ended (`ends`, kept up).
+const rangeIn = (tag: string, uri: string, ends: Map<string, number>) => {
+  const r = /^#EXT-X-BYTERANGE:(\d+)(?:@(\d+))?$/.exec(tag);
+  if (r === null) return undefined;
+  const size = Number(r[1]);
+  const start = r[2] === undefined ? (ends.get(uri) ?? 0) : Number(r[2]);
+  ends.set(uri, start + size);
+  return { start, size };
+};
+
 /** One segment of an HLS media playlist, as `parseMedia` reads it. */
 export interface Segment {
   readonly uri: string; // absolute
@@ -463,7 +474,8 @@ export const parseMedia = (text: string, base: string): Media | None => {
       // segment starts in, kept apart from the header.
       const isState = tag === key || tag === map;
       if (isState && !sawSegment) continue;
-      if (line.startsWith("#EXTINF")) inSegment = true;
+      // A segment's tags may come before its `#EXTINF`.
+      if (/^#EXT(?:INF|-X-BYTERANGE|-X-GAP)/.test(line)) inSegment = true;
       if (inSegment) pending.push(tag);
       else header.push(tag);
       continue;
@@ -476,12 +488,10 @@ export const parseMedia = (text: string, base: string): Media | None => {
     if (inf === null || inf === undefined) return none("unsupported");
     let range: Segment["range"];
     pending = pending.map((l) => {
-      const r = /^#EXT-X-BYTERANGE:(\d+)(?:@(\d+))?$/.exec(l);
-      if (r === null) return l;
-      const start = r[2] === undefined ? (ends.get(uri) ?? 0) : Number(r[2]);
-      ends.set(uri, start + Number(r[1]));
-      range = { start, size: Number(r[1]) };
-      return `#EXT-X-BYTERANGE:${r[1]}@${start}`;
+      const named = rangeIn(l, uri, ends);
+      if (named === undefined) return l;
+      range = named;
+      return `#EXT-X-BYTERANGE:${named.size}@${named.start}`;
     });
     segments.push({
       uri,
@@ -519,6 +529,46 @@ export const parseMedia = (text: string, base: string): Media | None => {
           },
         }),
   };
+};
+
+/**
+ * The whole media playlist `text` (fetched from `base`) for yt-dlp's own HLS
+ * downloader: as its site wrote it, its tags in their order, but every address
+ * whole, every byte range naming its offset, which yt-dlp counts from the start
+ * again after a pause, and without the segments it says it lacks (`#EXT-X-GAP`),
+ * whose sequence numbers are `lacks`.  Each segment's own number stands before it,
+ * and before an init, since an encrypted one with no IV is opened by it, and
+ * yt-dlp counts an init as a segment.
+ */
+export const wholePlaylist = (
+  text: string,
+  base: string,
+): { readonly playlist: string; readonly lacks: ReadonlyArray<number> } => {
+  const out: Array<string> = [];
+  const lacks: Array<number> = [];
+  const ends = new Map<string, number>();
+  let number = 0;
+  let own: Array<string> = [];
+  for (const line of text.split(/\r?\n/).filter((l) => l !== "")) {
+    const m = sequenceOf.exec(line);
+    if (m !== null) number = Number(m[1]);
+    else if (/^#EXT(?:INF|-X-BYTERANGE|-X-GAP)/.test(line)) own.push(line);
+    else if (line.startsWith("#")) {
+      if (line.startsWith("#EXT-X-MAP")) out.push(`#EXT-X-MEDIA-SEQUENCE:${number}`);
+      out.push(absoluteTag(line, base));
+    } else {
+      const uri = absolute(line, base);
+      const tags = own.map((l) => {
+        const range = rangeIn(l, uri, ends);
+        return range === undefined ? l : `#EXT-X-BYTERANGE:${range.size}@${range.start}`;
+      });
+      if (own.includes("#EXT-X-GAP")) lacks.push(number);
+      else out.push(`#EXT-X-MEDIA-SEQUENCE:${number}`, ...tags, uri);
+      own = [];
+      number++;
+    }
+  }
+  return { playlist: [...out, ""].join("\n"), lacks };
 };
 
 /**

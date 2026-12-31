@@ -24,7 +24,7 @@
 // the kept file's.
 
 import { Data, Effect, Result, Stream } from "effect";
-import { HttpClient, HttpClientRequest, Url } from "effect/http";
+import { HttpClient, type HttpClientError, HttpClientRequest, Url } from "effect/http";
 import type { Continues } from "./downloader.ts";
 
 /** What a site says of the file an address serves, as a downloader notes it. */
@@ -135,6 +135,56 @@ const withoutSecrets = (a: Asked) =>
     ),
   );
 
+// The answer to `a`, past the redirects it meets, and the address that gave it.
+// Each hop is a request of its own, so the client gives it the sign-in of its own
+// host, and the format's cookie stays with the host it was for.
+const follow = <R>(
+  http: HttpClient.HttpClient.With<HttpClientError.HttpClientError, R>,
+  a: Asked,
+  headers: Readonly<Record<string, string>>,
+) =>
+  Effect.gen(function* () {
+    const hop = (url: string) =>
+      http
+        .execute(
+          HttpClientRequest.get(url).pipe(
+            HttpClientRequest.setHeaders({
+              ...(originOf(url) === originOf(a.url) ? a.headers : withoutSecrets(a)),
+              "accept-encoding": "identity",
+              ...headers,
+            }),
+          ),
+        )
+        .pipe(Effect.mapError(noAnswer));
+    let address = a.url;
+    let res = yield* hop(address);
+    for (let hops = 0; hops < HOPS && REDIRECTED.has(res.status); hops++) {
+      const next = Url.fromString(res.headers["location"] ?? "", address);
+      if (Result.isFailure(next) || next.success.href === address) break;
+      address = next.success.href;
+      res = yield* hop(address);
+    }
+    return { res, address };
+  });
+
+/**
+ * A small text file its site gives whole, such as a stream's playlist, and the
+ * address it came from, which its own links are relative to; undefined where the
+ * site gives none within half a minute.
+ */
+export const textOf = (
+  a: Asked,
+): Effect.Effect<{ readonly text: string; readonly at: string } | undefined> =>
+  follow(a.http, a, {}).pipe(
+    Effect.flatMap(({ res, address }) =>
+      res.status === 200
+        ? Effect.map(res.text, (text) => ({ text, at: address }))
+        : Effect.succeed(undefined),
+    ),
+    Effect.timeout("30 seconds"),
+    Effect.orElseSucceed(() => undefined),
+  );
+
 // The bytes `from` to `to`, both included, and what the site says of the
 // file.  A site that answers with the whole file is hung up on.  `starting`:
 // asked for a file's first bytes, which such a site's answer has too, and of
@@ -149,28 +199,9 @@ const ask = (
   Effect.gen(function* () {
     const starting = how === "starting";
     const http = HttpClient.withScope(a.http);
-    // Each hop is a request of its own, so the client gives it the sign-in of
-    // its own host, and the format's cookie stays with the host it was for.
-    const hop = (url: string) =>
-      http
-        .execute(
-          HttpClientRequest.get(url).pipe(
-            HttpClientRequest.setHeaders({
-              ...(originOf(url) === originOf(a.url) ? a.headers : withoutSecrets(a)),
-              "accept-encoding": "identity",
-              range: `bytes=${from}-${how === "onward" ? "" : to}`,
-            }),
-          ),
-        )
-        .pipe(Effect.mapError(noAnswer));
-    let address = a.url;
-    let res = yield* hop(address);
-    for (let hops = 0; hops < HOPS && REDIRECTED.has(res.status); hops++) {
-      const next = Url.fromString(res.headers["location"] ?? "", address);
-      if (Result.isFailure(next) || next.success.href === address) break;
-      address = next.success.href;
-      res = yield* hop(address);
-    }
+    const { res, address } = yield* follow(http, a, {
+      range: `bytes=${from}-${how === "onward" ? "" : to}`,
+    });
     const { status, headers } = res;
     if (status !== 200 && status !== 206)
       return yield* new NotServed({
