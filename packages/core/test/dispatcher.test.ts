@@ -786,6 +786,131 @@ it.effect(
     }),
 );
 
+it.effect(
+  "two adds whose first downloads wait for different things are each looked at once as both may go, never in turns without end",
+  () =>
+    Effect.gen(function* () {
+      const offers: Array<string> = [];
+      const holds: Record<string, Hold> = { a: keyed("slot"), b: keyed("site") };
+      const d = yield* makeDispatcher((s, _found, reply) => {
+        offers.push(s.task);
+        // Its folder is looked at beside the pass, and then it is held as before;
+        // a look that never ends stops a Dispatcher that would go on for ever.
+        return offers.length > 20
+          ? Effect.succeed(waitAnswer)
+          : Effect.as(
+              Effect.forkDetach(
+                Effect.andThen(
+                  Effect.sleep("10 millis"),
+                  reply({ _tag: "hold", hold: holds[s.task]! }),
+                ),
+              ),
+              waitAnswer,
+            );
+      });
+      yield* d.ready(step("a"), { turn: "A", lane: "turn", hold: holds["a"]! });
+      yield* d.ready(step("b"), { turn: "B", lane: "turn", hold: holds["b"]! });
+      yield* Effect.andThen(d.wake("slot"), d.wake("site"));
+      // Each look that ends lets a pass run, which may begin the next.
+      yield* Effect.forEach(Array.from({ length: 30 }), () => TestClock.adjust("10 millis"));
+      expect(offers).toEqual(["a", "b"]);
+    }),
+);
+
+// A Dispatcher whose offers wait for the answer the test gives each step
+// (`answer`), but a step's first ones, which `first` answers.
+const answered = (first: { readonly [task: string]: ReadonlyArray<Effect.Effect<Offered>> } = {}) =>
+  Effect.gen(function* () {
+    const offers: Array<string> = [];
+    const replies = new Map<string, Parameters<Parameters<typeof makeDispatcher>[0]>[2]>();
+    const d = yield* makeDispatcher((s, _found, reply) =>
+      Effect.suspend(() => {
+        offers.push(s.task);
+        replies.set(s.task, reply);
+        const nth = offers.filter((o) => o === s.task).length - 1;
+        return first[s.task]?.[nth] ?? Effect.succeed(waitAnswer);
+      }),
+    );
+    // As long as it takes the passes one thing sets off to end.
+    const rest = Effect.forEach(Array.from({ length: 10 }), () => TestClock.adjust("10 millis"), {
+      discard: true,
+    });
+    type A = Parameters<NonNullable<ReturnType<typeof replies.get>>>[0];
+    const answer = (task: string, a: A) =>
+      Effect.andThen(
+        Effect.suspend(() => replies.get(task)!(a)),
+        rest,
+      );
+    return { d, offers, rest, answer };
+  });
+
+it.effect(
+  "two steps that wait for the same drive, each looked at as it changes, are offered again once for it, never in turns without end",
+  () =>
+    Effect.gen(function* () {
+      const { d, offers, rest, answer } = yield* answered();
+      const away = keyed("mounts");
+      yield* d.ready(step("a"), { turn: "A", lane: "turn", hold: away });
+      yield* d.ready(step("b"), { turn: "B", lane: "turn", hold: away });
+      yield* Effect.andThen(d.reoffer(step("a")), rest);
+      yield* Effect.andThen(d.reoffer(step("b")), rest);
+      yield* Effect.andThen(d.wake("mounts"), rest);
+      for (let i = 0; i < 10; i++) {
+        yield* answer("a", { _tag: "hold", hold: away });
+        yield* answer("b", { _tag: "hold", hold: away });
+      }
+      expect(offers.length).toBeLessThan(8);
+    }),
+);
+
+it.effect(
+  "a key that wakes while one step is offered still brings the next step held on it, once the first is held again and then on something else",
+  () =>
+    Effect.gen(function* () {
+      const h: { d?: Effect.Success<ReturnType<typeof makeDispatcher>> } = {};
+      const { d, offers, rest, answer } = yield* answered({
+        b: [
+          Effect.as(
+            Effect.suspend(() => h.d!.wake("slot")),
+            waitAnswer,
+          ),
+          Effect.succeed({ _tag: "hold", hold: keyed("site") }),
+        ],
+      });
+      h.d = d;
+      yield* d.ready(step("b"), { turn: "B", lane: "turn", hold: keyed("slot") });
+      yield* d.ready(step("c"), { turn: "C", lane: "turn", hold: keyed("slot") });
+      yield* Effect.andThen(d.reoffer(step("b")), rest);
+      yield* answer("b", { _tag: "hold", hold: keyed("slot") });
+      expect(offers).toContain("c");
+    }),
+);
+
+it.effect(
+  "a key that wakes while two steps of an add are looked at one after another still brings the add's third, held on it",
+  () =>
+    Effect.gen(function* () {
+      const gate = yield* Deferred.make<void>();
+      const { d, offers, rest, answer } = yield* answered({
+        gate: [Effect.as(Deferred.await(gate), started)],
+        third: [Effect.succeed(started)],
+      });
+      const add = { turn: "A", lane: "turn" as const };
+      yield* d.ready(step("first"), { ...add, order: 0 });
+      yield* d.ready(step("second"), { ...add, order: 1 });
+      yield* d.ready(step("third"), { ...add, order: 2, hold: keyed("k") });
+      yield* rest;
+      yield* Effect.andThen(d.wake("k"), rest);
+      // The first ends while a pass is under way, so that pass comes to the second.
+      yield* d.ready(step("gate"), { turn: "G", lane: "now" });
+      yield* rest;
+      yield* answer("first", { _tag: "ended" });
+      yield* Effect.andThen(Deferred.succeed(gate, undefined), rest);
+      yield* answer("second", { _tag: "ended" });
+      expect(offers).toEqual(["first", "gate", "second", "third"]);
+    }),
+);
+
 // A clock whose sleeps end on whole milliseconds, a fraction early, as
 // Node's timers do.
 const wholeMillis = Effect.map(Clock.clockWith(Effect.succeed), (base): Clock.Clock => ({

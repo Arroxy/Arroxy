@@ -82,9 +82,11 @@
 // answers otherwise, the hold it shows stays spent ("kept") and,
 // in the turn lane, its turn key offers none of its steps ordered after it;
 // the keys a pass runs with meanwhile, woken or given back, are kept for
-// that turn key ("missed") and run with once it goes on, as are the kept
-// keys its answer doesn't name again, or all of them where it names one
-// more.  Why: the offer never waits on that work, while a
+// that turn key ("missed") and, once it goes on, lift its steps alone.  The
+// kept keys its answer doesn't name again, or all of them where it names one
+// more or one woke since its offer began, are given back to every step held on
+// them, as no news of the key: two steps held on one would else each take the
+// other's for a wake, and be offered without end.  Why: the offer never waits on that work, while a
 // woken key still lifts one step at a time, no step held on a key misses
 // its wake, and a key's steps still go in order.
 //
@@ -209,7 +211,7 @@ interface Entry {
   found?: unknown; // for its next offer, from an `again` answer
   // The keys it keeps spent from its `wait` answer until it answers again.
   keeps?: ReadonlyArray<string>;
-  keptAt?: number; // the wake count when it began keeping them
+  keptAt?: number; // the wake count when the offer it began keeping them at began
 }
 
 const laneOrder: Readonly<Record<Lane, number>> = { now: 0, question: 1, turn: 2 };
@@ -318,9 +320,12 @@ export const makeDispatcher = Effect.fn(function* (
   const kept: HoldsByKey = new Map();
   const waitingIn = new Map<string, Set<Entry>>();
   // By turn key held back, the keys a pass ran with meanwhile, woken or
-  // replayed, which its steps held on them couldn't take: a pass runs with
-  // them once it goes on.
+  // replayed, which its steps held on them couldn't take.
   const missed = new Map<string, Set<string>>();
+  // Those of a turn key that goes on again, which the next pass replays to its
+  // steps alone.  Replayed to all, two turn keys would hand each other's key
+  // back and forth, their steps offered without end while nothing changed.
+  let replays = new Map<string, ReadonlySet<string>>();
   const miss = (turns: Iterable<string>, ks: Iterable<string>) => {
     for (const turn of turns) {
       const m = missed.get(turn) ?? new Set<string>();
@@ -463,6 +468,8 @@ export const makeDispatcher = Effect.fn(function* (
         readonly spend: (keys: ReadonlyArray<string>) => void;
         readonly heldUntil: (until: number) => void;
         readonly keys: ReadonlySet<string | undefined>;
+        // What it replays, by turn key (`replays`).
+        readonly replayed: ReadonlyMap<string, ReadonlySet<string>>;
       })
     | undefined;
   let offers = 0;
@@ -482,7 +489,7 @@ export const makeDispatcher = Effect.fn(function* (
     if (key !== undefined) inSet(waiters, key, e, true);
     if (e.keeps !== undefined) return;
     e.keeps = e.held?.keys ?? [];
-    e.keptAt = wakeCount;
+    e.keptAt = asked;
     keep(e.keeps, 1);
     if (e.lane === "turn") {
       // The rest of the pass's keys, which its turn's other steps can't
@@ -490,7 +497,7 @@ export const makeDispatcher = Effect.fn(function* (
       if (!waitingIn.has(e.turn))
         miss(
           [e.turn],
-          [...(running?.keys ?? [])].filter(
+          [...(running?.keys ?? []), ...(running?.replayed.get(e.turn) ?? [])].filter(
             (k): k is string => k !== undefined && !e.keeps!.includes(k),
           ),
         );
@@ -516,11 +523,12 @@ export const makeDispatcher = Effect.fn(function* (
       if (keeps === undefined) return Effect.void;
       delete e.keeps;
       keep(keeps, -1);
-      const goesOn: ReadonlyArray<string> = [];
       if (e.lane === "turn") {
         inSet(waitingIn, e.turn, e, false);
         if (!waitingIn.has(e.turn)) {
-          (goesOn as Array<string>).push(...(missed.get(e.turn) ?? []));
+          const own = missed.get(e.turn);
+          if (own !== undefined)
+            replays.set(e.turn, new Set([...(replays.get(e.turn) ?? []), ...own]));
           missed.delete(e.turn);
         }
       }
@@ -529,16 +537,14 @@ export const makeDispatcher = Effect.fn(function* (
         (k) => !same || !hold?.keys.includes(k) || (keyWoke.get(k) ?? 0) > (e.keptAt ?? 0),
       );
       return Effect.andThen(
-        Effect.forEach(freed, (k) => wake(k), { discard: true }),
-        Queue.offerAll(wakes, [undefined, ...goesOn]),
+        Effect.forEach(freed, giveOut, { discard: true }),
+        Queue.offer(wakes, undefined),
       );
     });
 
-  // An event key: lifts the steps held on it and the steps waiting on it.
-  const wake = (key: string) =>
-    Effect.flatMap(now, (at) => {
-      lastWake.set(key, at);
-      keyWoke.set(key, ++wakeCount);
+  // Lifts the steps held on `key` and the steps waiting on it.
+  const giveOut = (key: string) =>
+    Effect.suspend(() => {
       miss(waitingIn.keys(), [key]);
       for (const e of waiters.get(key) ?? []) {
         endWaiting(e);
@@ -546,6 +552,13 @@ export const makeDispatcher = Effect.fn(function* (
       }
       running?.woke(key);
       return Queue.offer(wakes, key);
+    });
+  // An event key: something it names changed.
+  const wake = (key: string) =>
+    Effect.flatMap(now, (at) => {
+      lastWake.set(key, at);
+      keyWoke.set(key, ++wakeCount);
+      return giveOut(key);
     });
   // Every write of a key's last turn, so the running pass moves the key.
   const setTurn = (turn: string, last: number | undefined) => {
@@ -589,10 +602,13 @@ export const makeDispatcher = Effect.fn(function* (
   const pass = (initial: ReadonlySet<string | undefined>) =>
     Effect.gen(function* () {
       const keys = new Set(initial);
+      const replayed = replays;
+      replays = new Map();
       miss(
         waitingIn.keys(),
         [...keys].filter((k): k is string => k !== undefined),
       );
+      for (const [turn, ks] of replayed) if (waitingIn.has(turn)) miss([turn], ks);
       let at = yield* now;
       const tried = new Set<string>();
       // Each key's holds got in this pass, as all the keys each names.
@@ -613,12 +629,15 @@ export const makeDispatcher = Effect.fn(function* (
         );
       // The keys on which each step is offered though its hold wakes.
       const each = new Set<string>();
-      const lifted = ({ held: h, on, again, waiting }: Entry) =>
+      const lifted = ({ held: h, on, again, waiting, turn, lane }: Entry) =>
         waiting === undefined &&
         (again === true ||
           h === undefined ||
           (h.until !== undefined && h.until <= at && (h.wakes !== true || each.has(on!))) ||
-          (h.keys.some((k) => keys.has(k)) && !spentOn(h.keys)));
+          (h.keys.some(
+            (k) => keys.has(k) || (lane === "turn" && replayed.get(turn)?.has(k) === true),
+          ) &&
+            !spentOn(h.keys)));
       const order = passOrder([...entries.values()], (x) => {
         const id = stepId(x.step);
         return entries.get(id) === x && !tried.has(id) && (lifted(x) || isNext(x));
@@ -733,7 +752,7 @@ export const makeDispatcher = Effect.fn(function* (
           spent.set(k, of.set(JSON.stringify(h), { keys: h, n: 1 }));
         }
       };
-      running = Object.assign(order, { woke, retry, spend, heldUntil, keys });
+      running = Object.assign(order, { woke, retry, spend, heldUntil, keys, replayed });
       comeDue(true);
       // The step offered last, and whether it started.
       let last: Entry | undefined;
