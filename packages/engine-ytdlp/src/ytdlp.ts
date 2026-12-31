@@ -5326,7 +5326,10 @@ const siteIdOf = (o: Obj): string | undefined => {
 // users and sets, Patreon's creators, VK's users and communities and
 // Odysee's channels, whose every row carries the list's id as
 // `playlist_id`.  By the list's own link, since a row's extractor may be
-// its item's.
+// its item's.  A TikTok profile's `playlist_id` is its `secUid`, so its account
+// is the number its videos carry, by which gallery-dl names the profile too:
+// from a video of the profile's own, and never the video's id, which yt-dlp
+// gives in its place where TikTok names no author (tiktok.py, 2026.12.12).
 const ACCOUNT_SITES =
   /^(?:[\w-]+\.)*(?:soundcloud\.com|patreon\.com|vk\.com|vk\.ru|vkvideo\.ru|odysee\.com|lbry\.tv)$/i;
 const accountOfList = (row: Obj, link: string): string | undefined => {
@@ -5334,7 +5337,12 @@ const accountOfList = (row: Obj, link: string): string | undefined => {
   try {
     host = new URL(link).hostname;
   } catch {}
-  return ACCOUNT_SITES.test(host) ? str(row, "playlist_id") : undefined;
+  const list = str(row, "playlist_id");
+  if (/^(?:[\w-]+\.)*tiktok\.com$/i.test(host)) {
+    const by = str(row, "uploader_id");
+    return str(row, "channel_id") === list && by !== str(row, "id") ? by : undefined;
+  }
+  return ACCOUNT_SITES.test(host) ? list : undefined;
 };
 // What a flat row with no extractor of its own leads to, by its link, on
 // the sites whose listings name none for their lists' rows (bandcamp.py's
@@ -5642,6 +5650,14 @@ interface Listing {
   readonly watching: boolean; // the probe's `watching`
   readonly dump: Dump; // what makes the walk's dumps
 }
+
+// `header`, unless its list is an account's page and it names no account, as of a
+// TikTok profile that listed no video of its own: Sites can't key it then
+// (`Walk.account`), and the next downloader may read the account elsewhere.
+const namingAccount = (l: Listing, header: ListHeader) =>
+  l.walk.account === true && header.account === undefined
+    ? Effect.fail(engineError("bad_output", nothing, { raw: "a listing that names no account" }))
+    : Effect.succeed(header);
 
 // A list's offer.  `info`: the list's own fields, as the closing print or
 // a -J dump gives them, whose thumbnails (a playlist's or a channel's
@@ -6005,7 +6021,10 @@ const listProbe = (l: Listing) =>
             if (header === undefined) {
               const own = headerOf(parsed, l.link);
               channel ??= channelIdOf(parsed);
-              header = tabbed === undefined ? own : tabHeaderOf(own, tabbed, channel);
+              header = yield* namingAccount(
+                l,
+                tabbed === undefined ? own : tabHeaderOf(own, tabbed, channel),
+              );
               yield* l.report.list(header);
             }
             const entry = entryOf(parsed, position, l.dump, l.route);
@@ -6104,7 +6123,10 @@ const listProbe = (l: Listing) =>
         return yield* Effect.fail(
           engineError("bad_output", notReadable, { raw: "nothing listed" }),
         );
-      header = tabbed === undefined ? empty : tabHeaderOf(empty, tabbed, channel);
+      header = yield* namingAccount(
+        l,
+        tabbed === undefined ? empty : tabHeaderOf(empty, tabbed, channel),
+      );
       yield* l.report.list(header);
     }
     return listOffer(header, range.applied, closing);

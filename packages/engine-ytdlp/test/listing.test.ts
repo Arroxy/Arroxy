@@ -602,6 +602,53 @@ it.effect("lists a hashtag's page as a playlist, never a search, from a captured
   }),
 );
 
+// Bug: a TikTok profile's listing named no account, which its list is keyed by, so no
+// profile could be downloaded.  yt-dlp ids the profile by its `secUid`, gallery-dl by
+// the account's number, which yt-dlp gives on each of its videos.  Hand-written to the
+// rows yt-dlp 2026.12.12 printed for a profile on 2026-12-31.
+it.effect(
+  "a TikTok profile is listed under its account's number, the id gallery-dl gives it, and is left to gallery-dl where no video says it",
+  () =>
+    Effect.gen(function* () {
+      const link = "https://www.tiktok.com/@fixture.wood";
+      const row = (id: string, n: number, by: object) => ({
+        _type: "url",
+        ie_key: "TikTok",
+        extractor_key: "TikTok",
+        id,
+        url: `${link}/video/${id}`,
+        webpage_url: `${link}/video/${id}`,
+        title: `a plank ${n}`,
+        playlist_id: "MS4wLjABAAAAfixture-wood",
+        playlist_title: "fixture.wood",
+        playlist_webpage_url: link,
+        playlist_index: n,
+        ...by,
+      });
+      const own = { channel_id: "MS4wLjABAAAAfixture-wood", uploader_id: "6900000000000000001" };
+      const listing = (rows: ReadonlyArray<object>) =>
+        Effect.exit(
+          Effect.map(
+            list(link, [{ stdout: lines(rows, { _type: "playlist", id: own.channel_id }) }], {
+              filters: [],
+              account: true,
+            }),
+            ({ headers }) => headers.map((h) => h.account),
+          ),
+        );
+      const by = (o: object) => listing([row("7600000000000000001", 1, { ...own, ...o })]);
+      expect(yield* by({})).toMatchObject({ _tag: "Success", value: ["6900000000000000001"] });
+      // Named by no other account's number, nor by the video's, which yt-dlp gives where
+      // TikTok names no author, a profile is left to gallery-dl, as an empty listing is.
+      for (const ended of [
+        yield* by({ channel_id: "MS4wLjABAAAAsomeone-else" }),
+        yield* by({ uploader_id: "7600000000000000001" }),
+        yield* listing([]),
+      ])
+        expect(JSON.stringify(ended)).toContain('"class":{"_tag":"downloader","why":"nothing"}');
+    }),
+);
+
 // yt-dlp reads no search page of SoundCloud's, only its own `scsearch`
 // address, which no browser opens and which would key the search apart from
 // its link.

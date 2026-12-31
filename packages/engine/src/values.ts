@@ -657,7 +657,8 @@ export interface Walk {
   readonly cursor?: Json;
   // The list is an account's page, which Sites keys by the account's own
   // id (`ListHeader.account`): a listing that names none, as an empty
-  // page's, asks the site for it.
+  // page's, asks the site for it, or fails with `nothing`, which leaves the
+  // page to the next downloader.
   readonly account?: true;
 }
 // What the fetch is asked for, from its own probe's data: a format and the
