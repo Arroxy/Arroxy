@@ -21,7 +21,8 @@ export const folders: ReadonlyArray<string> = [
 ) STRICT`,
   `CREATE TABLE library_found (
   id         TEXT PRIMARY KEY,
-  folder     TEXT NOT NULL REFERENCES library_folders (id),
+  -- NULL: a file a person opens by itself, which lies in no folder of theirs.
+  folder     TEXT REFERENCES library_folders (id),
   path       TEXT NOT NULL,                       -- from its folder
   size       INTEGER NOT NULL CHECK (size >= 0),
   mtime      INTEGER NOT NULL,                    -- ms
