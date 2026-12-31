@@ -5766,6 +5766,35 @@ export const makeLists = (deps: ListsDeps) => {
             AND d.task IS NOT NULL AND (t.id IS NULL OR t.ended IS NOT NULL OR f.task IS NOT NULL)`,
         (rows) => rows.map((r) => r.task),
       ),
+    // Those of `among` whose look-up the walk still waits for.
+    awaited: (task: string, epoch: number, among: ReadonlyArray<string>) =>
+      Effect.map(
+        sql<{ task: string }>`SELECT d.task AS task FROM json_each(${JSON.stringify(among)}) j
+          JOIN tasks_decisions d ON d.task = j.value AND d.walk_task = ${task}
+          JOIN tasks_walked w ON w.task = ${task} AND w.epoch = ${epoch} AND w.row = 'entry'
+            AND w.list_site = d.list_site AND w.list_id = d.list_id AND w.entry = d.entry
+          WHERE +w.state = 'checking'`,
+        (rows) => rows.map((r) => r.task),
+      ),
+    // The unended tasks the list task's walk added, in the order they take
+    // their turns.
+    unendedOf: (task: string) =>
+      Effect.map(
+        sql<{ id: string }>`SELECT t.id FROM tasks_decisions d JOIN tasks_tasks t ON t.id = d.task
+          WHERE d.walk_task = ${task} AND t.ended IS NULL ORDER BY t.turn_order`,
+        (rows) => rows.map((r) => r.id),
+      ),
+    // Whether one of `tasks` came from the list task `list`, at any depth.
+    anyFrom: (list: string, tasks: ReadonlyArray<string>) =>
+      Effect.map(
+        sql`WITH RECURSIVE up(id) AS (
+            SELECT d.walk_task FROM json_each(${JSON.stringify(tasks)}) j
+              JOIN tasks_decisions d ON d.task = j.value
+            UNION
+            SELECT d.walk_task FROM tasks_decisions d JOIN up ON d.task = up.id)
+          SELECT 1 FROM up WHERE id = ${list} LIMIT 1`,
+        (rows) => rows.length > 0,
+      ),
     // The look-ups of `tasks`, still to judge, came to an end: judged, those
     // that fit go on and the others leave the line.  Under the lock of their
     // list task `task`, never under a task's own: it readies and removes them.

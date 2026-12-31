@@ -532,6 +532,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   So the queue's `sections`, `find`'s `section` filter, the tray and the CLI count and list downloads, as each count's ref lists them, while a heading in Downloads counts the rows under it, a list as one, each where a record's section puts it; no client adds the two up or compares them.
   A list's download that needs a person never folds into its row: it stands for itself in Needs you, naming the list, and the row says how many of the list do, so Needs you, its filter and its count hold every one of them, and only them.
   Where nothing of the list moves, its row says what holds it instead of Downloading (`client`, `listStatusOf`); a moment's pause between a site's look-ups is no such hold, since the list goes on, but as many downloads as may run at once there and a full hour are.
+  A list that only waits for its downloads' look-ups, as once a pasted one's Download is pressed, shows among its steps the step of its downloads that goes on first (`tasks.ts`, `stepAwaited`), none while one of them runs but a look-up, so its record's wait gives that one's reason and time to every client and ends a `wait` as it does, while the trouble stays counted on the downloads alone.
+  It looks at them a few times a second at most, since a site that closes changes what holds each of thousands.
   While its walk goes, a Pause or Cancel of the list's task reaches every unended download under it (`tasks.ts`, `writeWant`); after it, its downloads' own set does.
   Removing the list's task leaves its downloads going.
   Why: sixty videos of one link, spread over three sections and moving between them every few seconds, never said how far the list was or gave one place to pause it.

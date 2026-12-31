@@ -1934,6 +1934,18 @@ const heldOn = (h: Hold | undefined) => {
   return typeof v === "string" ? v : undefined;
 };
 
+// When a step held so goes on by itself (whenDone.ts, `Due`), `dueOf` saying
+// it of a task it waits on.
+const dueOfHold = (h: Hold | undefined, dueOf: (task: string) => Due): Due => {
+  if (h === undefined) return "now";
+  const on = heldOn(h);
+  if (on !== undefined) return dueOf(on);
+  if (h.code === "starts_at") return "start";
+  return holds[h.code].fixed?.["movedBy"] === "person" || idleHolds.has(h.code)
+    ? "never"
+    : (h.until ?? "now");
+};
+
 // The earliest of the planned steps that `readers` name, in the order a
 // task's steps run, which `stepsOf` readies them in: what a question
 // about their choices holds back.  The outputs the plan makes and the
@@ -2859,6 +2871,9 @@ const choicesReachOf = (t: TaskFacts, takesItsList: boolean) =>
   isListTask(t) || (!probed(t) && takesItsList) ? "entries" : !probed(t) ? "unknown" : "task";
 
 const PROGRESS_EVERY = 200_000; // µs between a task's progress events
+// µs between two looks of a list at what its downloads wait for: a site that
+// closes changes what holds each of thousands, one after another.
+const AWAITED_EVERY = 200_000;
 const WALK_TOLD_EVERY = 5_000_000; // µs between two tellings that a list's look-ups go on
 const REMOVE_DONE_AFTER = 5_000_000; // µs from a task's done end to its removal
 // The notices that keep no download from Remove finished downloads: each
@@ -17199,6 +17214,92 @@ export const makeTasks = (
       else rests.delete(id);
       yield* Effect.orDie(listsAbove(id));
     });
+  // By list, when it last looked at what its downloads wait for, the step it
+  // found, what it told of it and the list's change (`changes`) that did, and
+  // whether one changed since, so that it looks again once `AWAITED_EVERY` is
+  // over.
+  const awaitedSaid = new Map<
+    string,
+    {
+      readonly at: Micros;
+      readonly step: StepRef | undefined;
+      readonly said: string | undefined;
+      readonly told: number | undefined;
+      readonly again?: true;
+    }
+  >();
+  // The step a download waits with, as its list shows it: its look-up, else
+  // what gets its file, never an extra beside that.
+  const awaitedKinds: ReadonlyArray<StepKind> = ["probe", "fetch", "subtitles"];
+  // The step of one of its downloads that a list shows as its own while its
+  // walk only waits for their look-ups (lists.ts, `checking`): a look-up that
+  // runs, else the step that goes on first, a download's own fetch too; none
+  // while another of them runs, so that the list goes on, or while each is
+  // paused.  The one the list last found is taken where none changed since
+  // (`awaitedSaid`), so a read seldom looks at them all, maybe thousands.
+  const stepAwaited = (l: { readonly id: string; readonly epoch: number }) =>
+    Effect.gen(function* () {
+      const running = [...sites().runningTasks(), ...media().runningTasks()];
+      if (running.length > 0) {
+        const [runs] = yield* lists.awaited(l.id, l.epoch, running);
+        const t = runs === undefined ? undefined : yield* taskRow(runs);
+        if (t !== undefined && runningStep(stepRef(t, "probe"))) return stepRef(t, "probe");
+        if (yield* lists.anyFrom(l.id, running)) return undefined;
+      }
+      const d = dispatcher();
+      const last = awaitedSaid.get(l.id);
+      if (last?.step !== undefined && last.again !== true && d.isReady(last.step)) return last.step;
+      let first: { readonly step: StepRef; readonly due: Due } | undefined;
+      for (const task of yield* lists.unendedOf(l.id)) {
+        const ready = d.readyOf(task);
+        const step = awaitedKinds.flatMap((k) => ready.find((s) => s.kind === k) ?? [])[0];
+        if (step === undefined) continue;
+        const hold = d.lastHold(step);
+        // Behind another task, that one's own row says why.
+        if (heldOn(hold) !== undefined) continue;
+        const due = dueOfHold(hold, () => "never");
+        if (due === "now") return step;
+        // Past its look-up, one that only a person moves asks for itself.
+        if (due === "never" && step.kind !== "probe") continue;
+        if (first === undefined || (due !== first.due && sooner(due, first.due) === due))
+          first = { step, due };
+      }
+      return first?.step;
+    });
+  const tellAwaited = (list: string) =>
+    Effect.gen(function* () {
+      const at = yield* now;
+      const was = awaitedSaid.get(list);
+      // With no step it looks at them all, and one that changes meanwhile has
+      // it look again.
+      awaitedSaid.set(list, { at, step: undefined, said: was?.said, told: was?.told });
+      const l = yield* taskRow(list);
+      if (l === undefined || l.ended !== null) return void awaitedSaid.delete(list);
+      const step = yield* stepAwaited(l);
+      const { code, params, until } =
+        (step === undefined ? undefined : dispatcher().lastHold(step)) ?? {};
+      const said =
+        step === undefined ? undefined : canon({ code, params, until, runs: runningStep(step) });
+      // Its record may have gone out since for something else, and said what no
+      // longer holds.
+      if (said !== was?.said || changes.get(list) !== was?.told) yield* publishTasks([list]);
+      const since = awaitedSaid.get(list);
+      if (since !== undefined)
+        awaitedSaid.set(list, { ...since, step, said, told: changes.get(list) });
+    });
+  // Tells `list`, one of whose downloads changed, where that changes what its
+  // record says of what they wait for.
+  const awaitedTold = (list: string) =>
+    Effect.gen(function* () {
+      const last = awaitedSaid.get(list);
+      if (last?.again === true) return;
+      const wait = last === undefined ? 0 : last.at + AWAITED_EVERY - (yield* now);
+      if (last === undefined || wait <= 0) return yield* tellAwaited(list);
+      awaitedSaid.set(list, { ...last, again: true });
+      yield* forkFree(
+        Effect.andThen(Effect.sleep(Duration.micros(BigInt(wait))), orLogged(tellAwaited(list))),
+      );
+    });
   const settles = onlyHeldOn(settlingHolds);
   const settlesWait = onlyHeld((h, at) => settlingHolds.has(h.code) || closedLong(h, at));
   const wouldEnd = onlyHeldOn(endingHolds);
@@ -18405,6 +18506,7 @@ export const makeTasks = (
       if (goes.length > 0) yield* forkFree(Effect.ignoreCause(leaveLine(goes)));
       yield* sites().taskRemoved(id);
       lastProgress.delete(id);
+      awaitedSaid.delete(id);
       walkTold.delete(id);
       olderKnown.delete(id);
       remakesKnown.delete(id);
@@ -23323,6 +23425,13 @@ export const makeTasks = (
     };
   };
 
+  // The hold of a download's step as its list `t` shows it: Try now is the
+  // download's own, which the list doesn't have.
+  const othersHold = (h: Hold, t: TaskRow, c: HoldCtx) => {
+    const { firstFix, ...view } = holdView(h, t, c);
+    return firstFix === undefined || firstFix === "try_now" ? view : { ...view, firstFix };
+  };
+
   // Another folder would throw away the file a running step's drive is writing.
   const againView = (h: Hold, t: TaskRow, c: HoldCtx) => {
     if (h.code !== "drive_writing") return holdView(h, t, c);
@@ -24475,8 +24584,20 @@ export const makeTasks = (
       const next = yield* nextSteps(t, w);
       const kept = yield* lists.decisionOf(t.id);
       const decision = kept === undefined ? undefined : yield* entries.decisionView(kept);
-      // Its walk's look-ups, which its steps show too.
-      const walkRows = isListTask(t) ? yield* lists.walkSteps(t.id, t.epoch) : undefined;
+      // Its walk's look-ups, which its steps show too, and, while none of them
+      // runs or waits, the step of its downloads it waits for.
+      const ownRows = isListTask(t) ? yield* lists.walkSteps(t.id, t.epoch) : undefined;
+      const awaited =
+        ownRows === undefined ||
+        t.ended !== null ||
+        d.readyOf(t.id).length > 0 ||
+        [...stepKeys.map((k) => stepRef(t, k)), ...ownRows.map((x) => x.ref)].some(runningStep)
+          ? undefined
+          : yield* stepAwaited(t);
+      const walkRows =
+        awaited === undefined
+          ? ownRows
+          : [...ownRows!, { ref: awaited, listing: false, state: "open" as const }];
       const refs = [...stepKeys.map((k) => stepRef(t, k)), ...(walkRows ?? []).map((x) => x.ref)];
       // The tasks its steps' holds wait on, each with its actions that move
       // it and who moves it next, which is its own wait's.
@@ -24678,7 +24799,11 @@ export const makeTasks = (
         const again = againOf(x.ref);
         return {
           id: stepId(x.ref),
-          kind: x.listing ? "probe" : "entry_probe",
+          kind: x.listing
+            ? "probe"
+            : x.ref.kind === "probe"
+              ? "entry_probe"
+              : contractStepOf(x.ref.kind).kind,
           state:
             x.state === "done"
               ? "done"
@@ -24690,11 +24815,13 @@ export const makeTasks = (
                     ? "waiting"
                     : "planned",
           outputs: [] as ReadonlyArray<string>,
-          resource: "probe",
+          ...(x.ref.kind === "probe" ? { resource: "probe" } : {}),
           ...(progress === undefined ? {} : { progress }),
           ...(attempt === undefined ? {} : { attempt }),
           ...(tried.length === 0 ? {} : { tried }),
-          ...(hold === undefined || running ? {} : { hold: holdView(hold, t, held) }),
+          ...(hold === undefined || running
+            ? {}
+            : { hold: x.ref.task === t.id ? holdView(hold, t, held) : othersHold(hold, t, held) }),
           ...(again === undefined ? {} : { again: againView(again, t, held) }),
           ref: x.ref,
           main: true,
@@ -24994,7 +25121,8 @@ export const makeTasks = (
                 : { _tag: state, ended, failure }
               : { _tag: state, ended };
       const asks = wait?._tag === "question" || wait?._tag === "looked_up";
-      const hold = t.ended === null ? waiting?.hold : undefined;
+      // What holds a download's look-up is that download's trouble, not one more.
+      const hold = t.ended === null && waiting?.ref.task === t.id ? waiting.hold : undefined;
       const stands: Placed = {
         quiet,
         ended: ended !== undefined,
@@ -26040,6 +26168,9 @@ export const makeTasks = (
     Effect.gen(function* () {
       const up = yield* ancestorsOf(id);
       const t = up.length === 0 ? undefined : yield* taskRow(id);
+      // One that ended or went on to its download, too, as its list heard of it.
+      if (up.length > 0 && (awaitedSaid.has(up[0]!) || (t?.to_judge === 1 && t.ended === null)))
+        yield* awaitedTold(up[0]!);
       const now_ = t === undefined ? undefined : (yield* standingOf(t)).section;
       const told = t === undefined || t.ended !== null ? undefined : `${now_} ${t.want ?? "go"}`;
       if (told === toldIn.get(id)) return;
@@ -26077,19 +26208,10 @@ export const makeTasks = (
       known.set(id, "never");
       const due = d
         .readyOf(id)
-        .map((step) => dueOfHold(d.lastHold(step)))
+        .map((step) => dueOfHold(d.lastHold(step), dueOf))
         .reduce(sooner, "never");
       known.set(id, due);
       return due;
-    };
-    const dueOfHold = (h: Hold | undefined): Due => {
-      if (h === undefined) return "now";
-      const on = heldOn(h);
-      if (on !== undefined) return dueOf(on);
-      if (h.code === "starts_at") return "start";
-      return holds[h.code].fixed?.["movedBy"] === "person" || idleHolds.has(h.code)
-        ? "never"
-        : (h.until ?? "now");
     };
     const all = [...new Set([...running, ...d.readyTasks()])].map(dueOf);
     return lookUpsLeft.length > 0 ? [...all, "now"] : all;
@@ -26262,12 +26384,24 @@ export const makeTasks = (
       r.state._tag === "queued" || r.state._tag === "active" ? r.state.wait : undefined;
     return w !== undefined && (w.movedBy ?? w.hold?.movedBy) === "person";
   };
+  // Whether what it waits on is another task's step (`stepAwaited`).
+  const waitsForOther = (r: TaskRead) =>
+    "wait" in r.state &&
+    r.state.wait !== undefined &&
+    "step" in r.state.wait &&
+    taskOfStepId(r.state.wait.step) !== r.ref.id;
   // Whether a `wait` that covers the task goes on for it: it hasn't ended,
   // and waits neither on a person nor for long (`settlingHolds`, `closedLong`).
   const keepsWaiting = (r: TaskRead) =>
     "ended" in r.state || waitsOnPerson(r)
       ? Effect.succeed(false)
-      : Effect.map(settlesWait(r.ref.id), (x) => !x);
+      : Effect.gen(function* () {
+          if (yield* settlesWait(r.ref.id)) return false;
+          // A list goes on as the download it only waits for does.
+          const t = r.downloads === undefined ? undefined : yield* taskRow(r.ref.id);
+          const step = t !== undefined && isListTask(t) ? yield* stepAwaited(t) : undefined;
+          return step === undefined || !(yield* settlesWait(step.task));
+        });
   const waitedFor = (id: string) =>
     Effect.flatMap(env.snapshot(taskRecord(id, false)), (r) =>
       r === undefined ? Effect.succeed(false) : keepsWaiting(r),
@@ -26474,7 +26608,8 @@ export const makeTasks = (
         // failed, which have no wait to say what for and whose failure does. The failed go last, so
         // that the first `limit` always hold the questions a client asks before it settles.
         const onPerson = [
-          ...recs.filter(waitsOnPerson),
+          // A list that waits for a download leaves it to that download.
+          ...recs.filter((r) => waitsOnPerson(r) && !waitsForOther(r)),
           ...recs.filter((r) => r.state._tag === "failed" && r.needsPerson),
         ];
         // Keyed by state and, where it has one, the failure's or hold's code,

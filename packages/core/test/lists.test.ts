@@ -4155,6 +4155,112 @@ it.effect(
     }),
 );
 
+// Bug: a pasted playlist, its Download pressed before its entries were looked
+// up, said Looking up for as long as its site stayed closed, and never why.
+it.effect(
+  "a list whose files all wait to be looked up says what holds the one that goes on first and until when, tells its watchers as that changes, ends a wait that would last as theirs does, and says nothing of it while one is looked up or downloads",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const at = yield* now;
+      const MINUTE = 60_000_000;
+      const closed = (site: string, minutes: number): Hold => ({
+        code: "cooldown",
+        params: { site },
+        since: at,
+        keys: [site],
+        until: (at + minutes * MINUTE) as Micros,
+        startNow: false,
+        tryNow: true,
+      });
+      h.down.set(linkOf("v1"), closed("one.test", 50));
+      h.down.set(linkOf("v2"), closed("two.test", 40));
+      h.down.set(linkOf("v3"), closed("three.test", 60));
+      yield* h.loadLimit(3);
+      const { key, ids } = yield* pasted(h, [linkOf("PL")]);
+      const id = ids[0]!;
+      const c = yield* h.probeOf(id);
+      // More of it is left than it takes, so its own listing may go on once one is left out.
+      const head = header("PL", { total: 6 });
+      yield* walk(c, "PL", head, [items(1, 5)]);
+      yield* c.end(listed("PL", head));
+      yield* openQuestion(h, id);
+      expect((yield* sendAdd(h, yield* addActionOf(h, key, "accept"))).outcome).toBe("changed");
+      const says = (r: Rec) => {
+        const hold = r["state"]["wait"]?.["hold"];
+        return [r["state"]["wait"]?.["_tag"], hold?.["params"]["site"], hold?.["until"]];
+      };
+      const until = (minutes: number) => rfc3339((at + minutes * MINUTE) as Micros);
+      // The next record its watchers are told of that says `what`.
+      const toldThat = (what: ReadonlyArray<unknown>, change: Effect.Effect<unknown, unknown>) =>
+        Effect.gen(function* () {
+          const changes = (yield* h.hub.since(h.hub.current()))!;
+          yield* change;
+          // A list looks at them a few times a second, so the clock goes on
+          // until it is told.
+          const told = yield* changes.pipe(
+            Stream.filter((e) => "change" in e && e.change.type === "task" && e.change.key === id),
+            Stream.mapEffect(() => h.record(id)),
+            Stream.filter((r) => JSON.stringify(says(r)) === JSON.stringify(what)),
+            Stream.runHead,
+            Effect.forkScoped,
+          );
+          while (told.pollUnsafe() === undefined) {
+            yield* TestClock.adjust("10 millis");
+            yield* Effect.promise(() => new Promise((r) => setImmediate(r)));
+          }
+          yield* Fiber.join(told);
+        }).pipe(Effect.scoped);
+      const first = yield* h.until(id, (r) => says(r)[1] === "two.test");
+      expect(says(first)).toEqual(["held", "two.test", until(40)]);
+      // Its files say it themselves, each counted once.
+      expect([first["needsPerson"], first["trouble"]]).toEqual([false, undefined]);
+      // Closed for half an hour more, it keeps a `wait` on the list no longer.
+      expect((yield* h.tasks().waitAnswer([id], 20)).settled).toBe(true);
+      // The site that opens first stays closed for longer than the other.
+      h.down.set(linkOf("v2"), closed("two.test", 90));
+      yield* toldThat(["held", "one.test", until(50)], h.wake("two.test"));
+      // One is looked up, then one after it, the first gone: the list goes on.
+      const all = yield* h.entryTasks(key, id);
+      const [v2, v3] = ["v2", "v3"].map((v) => all.find((x) => x.link === linkOf(v))!.id);
+      const nothing = [undefined, undefined, undefined];
+      h.down.delete(linkOf("v2"));
+      yield* toldThat(nothing, h.wake("two.test"));
+      yield* toldThat(
+        ["held", "one.test", until(50)],
+        Effect.flatMap(h.probeOf(v2!), (p) => p.end({ _tag: "gone" })),
+      );
+      // Its list has judged it, and told all it tells of that, before the next one starts.
+      yield* h.until(id, () =>
+        Effect.map(
+          h.sql`SELECT 1 FROM tasks_walked WHERE task = ${id} AND state = 'checking'`,
+          (rows) => rows.length === 2,
+        ),
+      );
+      yield* h.write(id, { want: "go" });
+      h.down.delete(linkOf("v3"));
+      yield* toldThat(nothing, h.wake("three.test"));
+      // Then what that one's download waits for, sooner over than the first's
+      // look-up, and nothing once it runs.
+      const probe = yield* h.probeOf(v3!);
+      const soon = (at + 30 * MINUTE) as Micros;
+      Object.assign(h.spaced, { on: true, last: soon - 6_000_000 });
+      yield* toldThat(["held", "fixture", rfc3339(soon)], probe.end(itemProbed("v3")));
+      yield* TestClock.adjust("30 minutes");
+      yield* h.wake("spacing");
+      yield* h.until(v3!, (r) =>
+        (r["steps"] as ReadonlyArray<Rec>).some(
+          (x) => x["kind"] === "fetch" && x["state"] === "running",
+        ),
+      );
+      // Its offer is over once its lock is free, and its step has left the line then.
+      yield* h.write(v3!, { want: "go" });
+      yield* Effect.promise(() => new Promise((r) => setImmediate(r)));
+      yield* TestClock.adjust("1 second");
+      expect(says(yield* h.record(id))).toEqual(nothing);
+    }),
+);
+
 it.effect(
   "a link added while a list is still to look its video up downloads, though the list then leaves that video out",
   () =>
