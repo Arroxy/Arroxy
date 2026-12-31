@@ -1,5 +1,6 @@
 // Holds half a file that its length says nothing of (engine/src/hold.ts), so
-// that no byte its drive lost is ever counted as there.
+// that no byte its drive lost, and none of a version its tool has left, is
+// counted as there.
 //
 // While the tool runs, every few seconds: what the tool says it has is read
 // first, then the file is flushed, then that is noted as safe.  In this order
@@ -7,44 +8,43 @@
 // note, not what the tool left, whose own notes may be ahead of the drive or,
 // after a power cut, behind it.
 //
+// A tool may empty the file and begin it anew at any moment, as when the site
+// has another version, and fill it to the same length.  A note made before that
+// counts holes, and nothing in the file's name, length or number says so.  So
+// the core writes a mark of random bytes just past the file's end, which goes
+// when the file is emptied, and the note names it: a run goes on only from a
+// file that has the mark still.  And a note is made only of what the tool says
+// once the mark is there: one that emptied the file before that had already
+// forgotten what it had, and one that empties it later takes the mark with it.  Why not samples of the file:
+// holes slip between them.  Why not the tool's own notes: after a power cut they
+// may be an older state, or gone.
+//
 // The flush goes through one handle held for the whole run, which is then asked
 // whether the name still leads to it.  On macOS, once a drive was pulled out and
 // put back, a flush through a new handle says "flushed" though megabytes are
 // gone; only the held one tells.  On Linux each handle hears of a lost write by
 // itself.
 //
-// A tool may empty the file and begin it anew at any moment, as when the site
-// has another version, and fill it to the same length.  The note made before
-// that then counts holes, and nothing in the file's name, length or number says
-// so.  So with each note goes a sum of samples spread over all it counts, and a
-// run goes on only from a file that still gives that sum.  A note made after it
-// is right by itself.  Why not the tool's own notes, which would say it too:
-// after a power cut they may be an older state, or gone.
-//
 // A drive that can't flush, or where a handle and its file's name give different
 // numbers, can't be told of at all.  There the hold refuses, and the file is
 // fetched as any other.
 
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import * as path from "node:path";
 import { Effect, Exit, Option, Scope } from "effect";
-import { type Finished, type Has, type Hold, HoldFailed, type Stretch } from "@arroxy/engine/hold";
+import { type Finished, type Has, type Held, type Hold, HoldFailed } from "@arroxy/engine/hold";
 import { type Files, isOffline, type Opened } from "./files.ts";
-import { isNote, KEPT } from "./partials.ts";
+import { isHeld as heldByAnother, KEPT, REFUSED } from "./partials.ts";
 
 // How often what a running tool has is made safe: what a crash or a power cut
 // costs at most, more on a drive slow to flush.
 const EVERY = "4 seconds";
 // How long the last note of a stopped run may take, since a pause waits for it.
 const LAST = "5 seconds";
-// The samples one sum is made of, and the bytes of each: a hole over a
-// thirtieth of what is counted is always seen, for 128 KB read.
-const SAMPLES = 32;
-const SAMPLE = 4096;
+const MARK = 32; // bytes
 
 interface Safe extends Has {
-  readonly samples: ReadonlyArray<Stretch>;
-  readonly sum: string;
+  readonly mark: string; // in hex
 }
 interface Note {
   // The held file's name, a new one each time it begins from nothing, so an
@@ -55,146 +55,165 @@ interface Note {
 
 const drive = (cause: unknown) => new HoldFailed({ why: "drive", cause });
 const cannot = new HoldFailed({ why: "cannot" });
+const isHoldFailed = (e: unknown): e is HoldFailed => e instanceof HoldFailed;
+const asFailed = (e: unknown) => (isHoldFailed(e) ? e : drive(e));
 
-// Evenly over what is counted, its first and last bytes included.
-const samplesOf = (stretches: ReadonlyArray<Stretch>): ReadonlyArray<Stretch> => {
-  const all = stretches.reduce((n, [from, to]) => n + to - from, 0);
-  const samples: Array<Stretch> = [];
-  let before = 0;
-  for (const [from, to] of stretches) {
-    for (let i = samples.length; i < SAMPLES; i++) {
-      const at = Math.floor((i * Math.max(0, all - SAMPLE)) / (SAMPLES - 1)) - before;
-      if (at >= to - from) break;
-      samples.push([from + at, Math.min(to, from + at + SAMPLE)]);
-    }
-    before += to - from;
-  }
-  return samples;
-};
-const sumOf = (file: Opened, samples: ReadonlyArray<Stretch>) =>
-  Effect.gen(function* () {
-    const h = createHash("sha256");
-    for (const [from, to] of samples) h.update(yield* file.read(from, to - from));
-    return h.digest("hex");
-  });
+const namesOf = (folder: string, name: string) => ({
+  note: path.join(folder, `${KEPT}hold.${name}.json`),
+  file: `${KEPT}hold.${name}.`,
+});
+const hasMark = (file: Opened, size: number, mark: string) =>
+  Effect.map(file.read(size, MARK), (b) => Buffer.from(b).toString("hex") === mark);
 
-const same = (a: Has, b: Has) =>
-  a.of === b.of && JSON.stringify(a.stretches) === JSON.stringify(b.stretches);
-// Whether a tool that had `was` has it all still, of the same version.
-const goesOnFrom = (is: Has | undefined, was: Has) =>
-  is !== undefined &&
-  is.of === was.of &&
-  was.stretches.every(([from, to]) => is.stretches.some(([a, b]) => a <= from && to <= b));
+/**
+ * What is safely kept of a held file, as the next run would be given it:
+ * undefined where that is nothing.  Never by the file's length.
+ */
+export const heldIn = (
+  files: Files,
+  folder: string,
+  name: string,
+): Effect.Effect<Required<Held> | undefined, unknown> =>
+  Effect.map(readSafe(files, folder, name), (note) =>
+    note === undefined ? undefined : { path: path.join(folder, note.file), has: hasOf(note.safe) },
+  );
+const hasOf = ({ of, size, stretches }: Has): Has => ({ of, size, stretches });
+const readSafe = (files: Files, folder: string, name: string) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const text = yield* files.read(namesOf(folder, name).note);
+      if (text === undefined) return undefined;
+      let note: Note;
+      try {
+        note = JSON.parse(text.toString("utf8")) as Note;
+      } catch {
+        // One that can't be read vouches for nothing.
+        return undefined;
+      }
+      const { file, safe } = note;
+      if (safe === undefined) return undefined;
+      const opened = yield* files.open(path.join(folder, file));
+      if (opened === undefined || !(yield* hasMark(opened, safe.size, safe.mark))) return undefined;
+      return { file, safe };
+    }),
+  );
 
 /** The hold on the files of one work folder. */
 export const holdsIn = (files: Files, folder: string): Hold => {
   const at = (name: string) => path.join(folder, name);
   return (o, run) => {
-    const noteFile = at(`${KEPT}hold.${o.name}.json`);
-    const madeFile = `${noteFile}.new`;
-    const isHeld = (name: string) =>
-      isNote(name) &&
-      name.startsWith(`${KEPT}hold.${o.name}.`) &&
-      /^[0-9a-f]{16}$/.test(name.slice(`${KEPT}hold.${o.name}.`.length));
-
-    // One that can't be read vouches for nothing.
-    const readNote = Effect.map(files.read(noteFile), (b): Note | undefined => {
-      try {
-        return b === undefined ? undefined : (JSON.parse(b.toString("utf8")) as Note);
-      } catch {
-        return undefined;
-      }
-    });
-    // Whole or not at all: a cut leaves the one before it.
-    const writeNote = (note: Note) =>
+    const names = namesOf(folder, o.name);
+    // Whole or not at all: a cut leaves the one before it.  Each kind has a
+    // temporary name of its own, since a stopped one's write may still be on its
+    // way.
+    const writeNote = (note: Note, when: "start" | "running" | "last") =>
       Effect.gen(function* () {
-        yield* files.write(madeFile, JSON.stringify(note));
-        if ((yield* files.sync(madeFile)) === "unable") return yield* cannot;
-        yield* files.rename(madeFile, noteFile);
+        const made = `${names.note}.${when}`;
+        yield* files.write(made, JSON.stringify(note));
+        const flushed = yield* files.syncOnceLetGo(made);
+        if (flushed === "unable") return yield* cannot;
+        if (flushed === "refused") return yield* Effect.fail({ code: "EBUSY" });
+        yield* files.rename(made, names.note);
       });
-    const isStill = (file: string, safe: Safe) =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          const opened = yield* files.open(file);
-          return opened !== undefined && (yield* sumOf(opened, safe.samples)) === safe.sum;
-        }),
-      );
     const dropAll = Effect.gen(function* () {
+      const own = /^(json(\.(start|running|last))?|[0-9a-f]{16})$/;
       for (const name of yield* files.readdir(folder))
-        if (isHeld(name) || at(name) === madeFile) yield* files.remove(at(name));
-      yield* files.remove(noteFile);
+        if (name.startsWith(names.file) && own.test(name.slice(names.file.length)))
+          yield* files.remove(at(name));
     });
 
     // Leaves in the folder only what the run may go on from.
     const begin = Effect.gen(function* () {
-      const note = o.fresh === true ? undefined : yield* readNote;
-      if (note?.safe !== undefined && isHeld(note.file))
-        if (yield* isStill(at(note.file), note.safe)) return note;
+      const kept = o.fresh === true ? undefined : yield* readSafe(files, folder, o.name);
+      if (kept !== undefined) return kept;
       yield* dropAll;
-      const anew: Note = { file: `${KEPT}hold.${o.name}.${randomBytes(8).toString("hex")}` };
-      yield* writeNote(anew);
+      const anew: Note = { file: `${names.file}${randomBytes(8).toString("hex")}` };
+      yield* writeNote(anew, "start");
       return anew;
-    });
+    }).pipe(Effect.retry({ while: heldByAnother, ...REFUSED }), Effect.mapError(asFailed));
 
     return Effect.acquireUseRelease(
       Scope.make(),
       (scope) =>
         Effect.uninterruptibleMask((restore) =>
           Effect.gen(function* () {
-            let note = yield* Effect.mapError(restore(begin), asFailed);
+            let note: Note = yield* restore(begin);
             const file = at(note.file);
+            // What can't be told of on this drive; where it could before, the
+            // drive has failed.
+            const untold = Effect.suspend(() =>
+              Effect.fail(note.safe === undefined ? cannot : drive("it can't be told of any more")),
+            );
             // Held from the moment the tool has made the file.
             let held: Opened | undefined;
             const opened = Effect.gen(function* () {
               if (held !== undefined) return held;
               const is = yield* Scope.provide(files.open(file), scope);
-              if (is !== undefined && !(yield* is.isNamed)) return yield* cannot;
+              if (is !== undefined && !(yield* is.isNamed)) return yield* untold;
               return (held = is);
             });
             const flush = (h: Opened) =>
               Effect.gen(function* () {
-                if ((yield* h.flush) === "unable") return yield* cannot;
+                if ((yield* h.flush) === "unable") return yield* untold;
                 if (!(yield* h.isNamed)) return yield* drive("another file is in its place");
               }).pipe(Effect.mapError((e) => (isOffline(e) ? e : asFailed(e))));
+            // The file's mark, written anew where the tool emptied it since.
+            const marked = (h: Opened, size: number) =>
+              Effect.gen(function* () {
+                const { safe } = note;
+                if (safe?.size === size && (yield* hasMark(h, size, safe.mark))) return safe.mark;
+                const mark = randomBytes(MARK);
+                yield* h.write(size, mark);
+                return mark.toString("hex");
+              });
             // Fails `HoldFailed` once the file can't be vouched for any more.  All
             // else, as a full drive that takes no note, costs only this note.
-            const save = Effect.gen(function* () {
-              const has = yield* o.look;
-              if (has === undefined || has.stretches.length === 0) return;
-              if (note.safe !== undefined && same(note.safe, has)) return;
-              const h = yield* opened;
-              if (h === undefined) return;
-              const samples = samplesOf(has.stretches);
-              const sum = yield* sumOf(h, samples);
-              // Begun anew since it was asked: the samples may be the new file's.
-              if (!goesOnFrom(yield* o.look, has)) return;
-              yield* flush(h);
-              const next: Note = { file: note.file, safe: { ...has, samples, sum } };
-              yield* writeNote(next);
-              note = next;
-            }).pipe(Effect.catch((e) => (isHoldFailed(e) ? Effect.fail(e) : Effect.void)));
-            const saving = Effect.forever(Effect.andThen(Effect.sleep(EVERY), save));
+            const save = (when: "running" | "last") =>
+              Effect.gen(function* () {
+                const size = (yield* o.look)?.size;
+                if (size === undefined) return;
+                const h = yield* opened;
+                // A mark past a file still being given its length would keep it
+                // from getting it.
+                if (h === undefined || (yield* h.size) < size) return;
+                const mark = yield* marked(h, size);
+                const has = yield* o.look;
+                if (has === undefined || has.size !== size || has.stretches.length === 0) return;
+                const next: Note = { file: note.file, safe: { ...hasOf(has), mark } };
+                if (JSON.stringify(next) === JSON.stringify(note)) return;
+                yield* flush(h);
+                yield* writeNote(next, when);
+                note = next;
+              }).pipe(Effect.catch((e) => (isHoldFailed(e) ? Effect.fail(e) : Effect.void)));
+            const saving = Effect.forever(Effect.andThen(Effect.sleep(EVERY), save("running")));
             const finish = ({ as, size }: Finished) =>
               Effect.gen(function* () {
                 const h = yield* restore(opened);
                 if (h === undefined) return yield* drive("the finished file is gone");
                 // However long a slow drive takes for the last of it.
                 yield* restore(Effect.retry(flush(h), { while: files.askAgain(folder) }));
-                if ((yield* h.size) !== size)
+                const is = yield* h.size;
+                if (is !== size && is !== size + MARK)
                   return yield* drive("it isn't as long as was written");
+                yield* h.truncate(size); // the mark
                 yield* h.close;
-                yield* files.rename(file, at(as));
-                yield* files.remove(noteFile);
+                yield* files.finish(file, at(as));
+                // One left behind names a file that is gone.
+                yield* Effect.ignore(files.remove(names.note));
                 return at(as);
               }).pipe(Effect.mapError(asFailed));
 
+            const given = note.safe === undefined ? {} : { has: hasOf(note.safe) };
             const exit = yield* Effect.exit(
-              restore(Effect.raceFirst(run({ path: file, ...keptBy(note) }), saving)),
+              restore(Effect.raceFirst(run({ path: file, ...given }), saving)),
             );
             if (Exit.isSuccess(exit)) return yield* finish(exit.value);
-            const failed = Option.getOrUndefined(Exit.findErrorOption(exit));
-            if (Exit.hasInterrupts(exit) || (!isHoldFailed(failed) && o.keeps(failed!)))
-              yield* Effect.timeoutOrElse(Effect.interruptible(save), {
+            const mayCount = Option.exists(
+              Exit.findErrorOption(exit),
+              (e) => !isHoldFailed(e) && o.keeps(e),
+            );
+            if (Exit.hasInterrupts(exit) || mayCount)
+              yield* Effect.timeoutOrElse(Effect.interruptible(save("last")), {
                 duration: LAST,
                 orElse: () => Effect.void,
               });
@@ -210,7 +229,3 @@ export const holdsIn = (files: Files, folder: string): Hold => {
     );
   };
 };
-const keptBy = ({ safe }: Note): { readonly has?: Has } =>
-  safe === undefined ? {} : { has: { of: safe.of, stretches: safe.stretches } };
-const isHoldFailed = (e: unknown): e is HoldFailed => e instanceof HoldFailed;
-const asFailed = (e: unknown) => (isHoldFailed(e) ? e : drive(e));

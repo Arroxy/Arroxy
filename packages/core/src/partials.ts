@@ -114,7 +114,7 @@ const LAST = "5 seconds";
 const FULL = 16 * 1024 * 1024;
 // The tries again, before a fetch, of a file the OS refuses: another program
 // may hold it for a moment, as a virus scanner on Windows does.
-const REFUSED = { times: 10, schedule: Schedule.spaced("500 millis") };
+export const REFUSED = { times: 10, schedule: Schedule.spaced("500 millis") };
 
 // How far a file counts: a length, with the downloader's own note that goes
 // with it, or, of a note of its own, what it said.
@@ -178,7 +178,8 @@ const isBusy = (e: unknown) => codeOf(e) === "EBUSY";
 // Whether a save's error may say that its drive is gone: an OS may tell of it
 // in any words for a while.  Not a file another program holds, nor a full drive.
 const mayBeGone = (e: unknown) => !isHeld(e) && codeOf(e) !== "ENOSPC" && codeOf(e) !== "EDQUOT";
-const isHeld = (e: unknown) => refusedByOs(e) || isBusy(e);
+/** Whether another program may hold the file for a moment. */
+export const isHeld = (e: unknown) => refusedByOs(e) || isBusy(e);
 const noteOf = (o: Folder) => path.join(o.folder, `${KEPT}${o.name}.json`);
 // One that can't be read vouches for nothing.
 const readNote = (o: Folder) =>

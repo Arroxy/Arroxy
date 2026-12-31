@@ -13,6 +13,12 @@ const SIZE = 400_000;
 const bytes = (version: number) =>
   Buffer.from(Array.from({ length: SIZE }, (_, i) => (i * 31 + (i >> 8) * 7 + version) % 251));
 
+const saying = (version: number, stretches: ReadonlyArray<Stretch>): Has => ({
+  of: `v${version}`,
+  size: SIZE,
+  stretches,
+});
+
 // A work folder, and a tool that writes as aria2-next does: the file at its full
 // length first, then wherever a connection is, with what it has kept in mind.
 const setup = () => {
@@ -21,22 +27,27 @@ const setup = () => {
   let has: Has | undefined;
   const write = (stretches: ReadonlyArray<Stretch>, version = 1) => {
     if (!fs.existsSync(at)) fs.writeFileSync(at, "");
-    if (fs.statSync(at).size !== SIZE) fs.truncateSync(at, SIZE);
+    if (fs.statSync(at).size < SIZE) fs.truncateSync(at, SIZE);
     const h = fs.openSync(at, "r+");
     for (const [from, to] of stretches) fs.writeSync(h, bytes(version), from, to - from, from);
     fs.closeSync(h);
   };
-  const empty = () => {
+  // It forgets what it had before it empties the file.
+  const beginAnew = () => {
+    has = undefined;
     fs.truncateSync(at, 0);
     fs.truncateSync(at, SIZE);
   };
   const tool = {
     write,
-    empty,
+    beginAnew,
+    says: (is: Has) => {
+      has = is;
+    },
     // Written, and the tool says so.
     got: (stretches: ReadonlyArray<Stretch>, version = 1) => {
       write(stretches, version);
-      has = { of: `v${version}`, stretches };
+      has = saying(version, stretches);
     },
   };
   // Tells each time a note was made.
@@ -46,7 +57,7 @@ const setup = () => {
     rename: (from, to) =>
       Effect.andThen(
         files.rename(from, to),
-        from.endsWith(".new") ? Queue.offer(noted, undefined) : Effect.void,
+        from.endsWith(".running") ? Queue.offer(noted, undefined) : Effect.void,
       ),
   });
   const run = (
@@ -120,26 +131,40 @@ describe("a file its tool fills in many places", () => {
   it.effect("after a power cut, goes on only from what its drive was known to have", () =>
     Effect.gen(function* () {
       const t = setup();
-      const fiber = yield* t.running();
+      const fiber = yield* t.running({
+        ...dataFolderFiles,
+        open: (p) =>
+          Effect.map(
+            dataFolderFiles.open(p),
+            (o) =>
+              o && {
+                ...o,
+                // What its tool gets from here on isn't in this flush.
+                flush: Effect.tap(o.flush, () =>
+                  Effect.sync(() => t.tool.says(saying(1, [[0, SIZE]]))),
+                ),
+              },
+          ),
+      });
       t.tool.got([first, third]);
       yield* t.save;
-      // Its tool counts these, but no flush has.
-      t.tool.got([[0, 400_000]]);
-      t.tool.empty();
-      t.tool.write([first, third]);
       yield* t.cut(fiber);
       expect(yield* t.next).toEqual({ of: "v1", stretches: [first, third], right: true });
     }),
   );
 
-  it.effect("begins from nothing when its tool had emptied it since, though it looks as long", () =>
+  it.effect("begins from nothing when its tool began it anew since, though it looks as long", () =>
     Effect.gen(function* () {
       const t = setup();
       const fiber = yield* t.running();
       t.tool.got([first, third]);
       yield* t.save;
-      t.tool.empty();
-      t.tool.write([first, [200_000, 280_000]]);
+      t.tool.beginAnew();
+      // All but a hole no larger than a disk's block.
+      t.tool.write([
+        [0, 50_000],
+        [54_096, SIZE],
+      ]);
       yield* t.cut(fiber);
       expect(yield* t.next).toEqual({ nothing: true });
     }),
@@ -187,11 +212,13 @@ describe("a file its tool fills in many places", () => {
       for (const [way, change] of Object.entries(ways)) {
         const t = setup();
         let round = 0;
+        let handles = 0;
         const files: Files = {
           ...dataFolderFiles,
+          // A new handle on the same file hears of nothing, as on macOS.
           open: (p) =>
             Effect.map(dataFolderFiles.open(p), (o) =>
-              o === undefined
+              o === undefined || ++handles > 1
                 ? o
                 : {
                     ...o,
@@ -234,30 +261,27 @@ describe("a file its tool fills in many places", () => {
     }),
   );
 
-  it.effect("counts nothing of a version its tool left while that was being made safe", () =>
+  it.effect("counts nothing its tool had before it began the file anew", () =>
     Effect.gen(function* () {
       const t = setup();
-      const looks = yield* Queue.unbounded<void>();
-      let n = 0;
+      let looks = 0;
       const fiber = yield* t.running(
         undefined,
         Effect.never,
-        Effect.suspend(() => {
-          // Between the two looks of one save the site's file changed, and all
-          // that was counted came again.
-          if (++n === 2) t.tool.write([first], 2);
-          return Effect.as(Queue.offer(looks, undefined), {
-            of: n === 1 ? "v1" : "v2",
-            stretches: [first],
-          });
+        Effect.sync(() => {
+          const had = saying(1, [first, third]);
+          if (++looks > 1) return saying(2, [third]);
+          // It does so once it was asked, before that is made safe.
+          t.tool.write(had.stretches);
+          t.tool.beginAnew();
+          t.tool.write([third], 2);
+          return had;
         }),
       );
-      t.tool.write([first]);
-      yield* TestClock.adjust("4 seconds");
-      yield* Queue.take(looks);
-      yield* Queue.take(looks);
+      t.tool.write([]);
+      yield* t.save;
       yield* t.cut(fiber);
-      expect(yield* t.next).toEqual({ nothing: true });
+      expect(yield* t.next).toEqual({ of: "v2", stretches: [third], right: true });
     }),
   );
 
@@ -286,25 +310,47 @@ describe("a file its tool fills in many places", () => {
               files,
             ),
           );
-          return [end._tag, fs.readdirSync(t.folder).filter((f) => !f.startsWith("."))];
+          const there = fs.readdirSync(t.folder).filter((f) => !f.startsWith("."));
+          return [end._tag, there.map((f) => fs.readFileSync(path.join(t.folder, f)))];
         });
-      expect(yield* finish(SIZE)).toEqual(["Success", ["137.mp4"]]);
-      expect(yield* finish(SIZE + 1)).toEqual(["Failure", []]);
+      expect(yield* finish(SIZE)).toEqual(["Success", [bytes(1)]]);
+      // Nothing of the core's own is left in one that was made safe before.
+      const t = setup();
+      const end = yield* Deferred.make<Finished>();
+      const fiber = yield* t.running(undefined, Deferred.await(end));
+      t.tool.got([[0, SIZE]]);
+      yield* t.save;
+      yield* Deferred.succeed(end, { as: "137.mp4", size: SIZE });
+      expect(fs.readFileSync(yield* Fiber.join(fiber))).toEqual(bytes(1));
+      expect(yield* finish(SIZE - 1)).toEqual(["Failure", []]);
       expect(yield* finish(SIZE, Effect.fail({ code: "EIO" }))).toEqual(["Failure", []]);
     }),
   );
 
-  it.effect("refuses a drive that can't tell what it has, and leaves nothing there", () =>
+  it.effect("refuses a drive that can't tell what it has, but drops nothing once it could", () =>
     Effect.gen(function* () {
+      const unable: Files = {
+        ...dataFolderFiles,
+        syncOnceLetGo: () => Effect.succeed("unable"),
+      };
       const t = setup();
-      const ran = yield* Effect.flip(
-        t.run(() => Effect.die("no tool may run"), {
-          ...dataFolderFiles,
-          sync: () => Effect.succeed("unable"),
-        }),
-      );
+      const ran = yield* Effect.flip(t.run(() => Effect.die("no tool may run"), unable));
       expect(ran).toMatchObject({ why: "cannot" });
       expect(fs.readdirSync(t.folder)).toEqual([]);
+
+      const fiber = yield* t.running();
+      t.tool.got([first]);
+      yield* t.save;
+      yield* Fiber.interrupt(fiber);
+      const goneOn = yield* t.running({
+        ...dataFolderFiles,
+        open: (p) =>
+          Effect.map(dataFolderFiles.open(p), (o) => o && { ...o, isNamed: Effect.succeed(false) }),
+      });
+      t.tool.got([first, third]);
+      yield* TestClock.adjust("4 seconds");
+      expect(yield* Effect.flip(Fiber.join(goneOn))).toMatchObject({ why: "drive" });
+      expect(yield* t.next).toEqual({ of: "v1", stretches: [first], right: true });
     }),
   );
 });

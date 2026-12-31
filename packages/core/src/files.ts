@@ -433,11 +433,13 @@ export interface Writer {
   readonly close: Effect.Effect<void>;
 }
 
-/** A file another program writes, held open to be flushed and read (`Files.open`). */
+/** A file another program writes too, held open (`Files.open`). */
 export interface Opened {
   readonly size: Effect.Effect<number, unknown>;
   // Up to `length` bytes from `at`: fewer where the file ends.
   readonly read: (at: number, length: number) => Effect.Effect<Uint8Array, unknown>;
+  readonly write: (at: number, bytes: Uint8Array) => Effect.Effect<void, unknown>;
+  readonly truncate: (size: number) => Effect.Effect<void, unknown>;
   // Flushes the file to its drive.  Once one failed, each later one fails too,
   // though its caller gave up on that one: an OS tells of lost bytes once.
   readonly flush: Effect.Effect<"flushed" | "unable", unknown>;
@@ -1206,20 +1208,44 @@ export const makeFiles = (
     // The file at `p`, held open until the scope ends; undefined when nothing
     // is there.  A program may write, rename or delete it meanwhile.
     open: (p: string): Effect.Effect<Opened | undefined, unknown, Scope.Scope> =>
-      Effect.map(
-        Effect.acquireRelease(
-          checked(
-            [p],
-            (h) => h === undefined,
-            on(p, () => fs.promises.open(p, "r+").catch(orAbsent<fs.promises.FileHandle>)),
-          ),
-          // Not waited for: a quiet drive may never answer.
-          (h) => Effect.sync(() => void h?.close().catch(() => undefined)),
-        ),
-        (h): Opened | undefined => {
+      Effect.gen(function* () {
+        let h: fs.promises.FileHandle | undefined;
+        let over = false;
+        // Not waited for: a quiet drive may never answer.  One that opens once
+        // the call was given up on is let go of at once.
+        const letGo = () => void h?.close().catch(() => undefined);
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            over = true;
+            letGo();
+          }),
+        );
+        yield* checked(
+          [p],
+          () => h === undefined,
+          on(p, async () => {
+            h = await fs.promises.open(p, "r+").catch(orAbsent<fs.promises.FileHandle>);
+            if (over) letGo();
+          }),
+        );
+        return h;
+      }).pipe(
+        Effect.map((h): Opened | undefined => {
           if (h === undefined) return undefined;
           const ask = <A>(call: () => Promise<A>) => checked([p], noEmptyAnswer, on(p, call));
+          // What changes the file goes one after another, in the order asked for:
+          // a write its caller gave up on never lands after a later cut.
+          let last: Promise<unknown> = Promise.resolve();
+          const inTurn = <A>(call: () => Promise<A>) => {
+            const done = last.then(call);
+            last = done.catch(() => undefined);
+            return done;
+          };
           let flushed: Promise<"flushed" | "unable"> = Promise.resolve("flushed");
+          const flushNow = () => {
+            const before = flushed;
+            return (flushed = inTurn(() => before.then(() => fileOps.flush(h))));
+          };
           return {
             size: ask(async () => (await h.stat()).size),
             read: (at, length) =>
@@ -1227,11 +1253,22 @@ export const makeFiles = (
                 const b = Buffer.alloc(length);
                 return b.subarray(0, (await h.read(b, 0, length, at)).bytesRead);
               }),
+            // As long as a flush may take: a drive that can't keep holes fills
+            // them with zeros first.
+            write: (at, bytes) =>
+              checked(
+                [p],
+                noEmptyAnswer,
+                on(p, () => inTurn(async () => void (await h.write(bytes, 0, bytes.length, at))), {
+                  within: FLUSH_MS,
+                }),
+              ),
+            truncate: (size) => ask(() => inTurn(() => h.truncate(size))),
             flush: flushes.withPermits(1)(
               checked(
                 [p],
                 noEmptyAnswer,
-                on(p, () => (flushed = flushed.then(() => fileOps.flush(h))), {
+                on(p, flushNow, {
                   within: FLUSH_MS,
                   flush: true,
                 }),
@@ -1247,7 +1284,7 @@ export const makeFiles = (
             ),
             close: Effect.ignore(on(p, () => h.close())),
           };
-        },
+        }),
       ),
     // A file written a piece at a time: from its start, or after what it
     // holds when `append`.  Each piece is a call of its own.
