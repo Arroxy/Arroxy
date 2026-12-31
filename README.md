@@ -222,7 +222,6 @@ And more:
 
 - **Sign in once** to download what your account can see, such as private videos. Arroxy can take the sign-in from a browser you use, from a cookies file or from Explore. A site can limit or ban an account that downloads a lot, so a spare account is the safer one to sign in with.
 - **Save any file.** Paste a link that leads straight to a disk image, an app, an archive or a document, and Arroxy saves it as it is, under its own name. If the link stops working midway, Arroxy keeps what it has: give it a new link to the same file, and it continues from there, or starts over where the site can't continue a file.
-- **Search by name, or paste a whole list of names.** Type what you're looking for where the link goes, and Arroxy searches YouTube, YouTube Music, SoundCloud, X or Bluesky and shows what it found, to pick from. Paste songs or videos, one per line, or open a song list saved as a file, such as a Spotify playlist saved with [Exportify](https://github.com/watsonbox/exportify). Arroxy finds each one on YouTube or another site, marks the ones to check, and lets you swap a wrong one before anything downloads.
 - **Stay in control.** Pause, resume and retry downloads. When a download needs a decision from you, it asks and waits.
 - **Use it from the command line**, from a script or from an AI agent's terminal, with the same downloads and the same choices as the app.
 

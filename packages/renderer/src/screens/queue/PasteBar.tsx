@@ -80,7 +80,15 @@ import {
 import { type Covers, ProfileWhy, useKeepFor, usePickFor } from "@/screens/queue/SiteProfile";
 import { linesNow } from "@/view/links";
 import { useForget } from "@/screens/signins/SiteProfiles";
-import { type Add, type Plan, type PlanPayload, type Task, useNamedTasks, useStore } from "@/store";
+import {
+  type Add,
+  type Plan,
+  type PlanPayload,
+  type Task,
+  useNamedTasks,
+  useSearches,
+  useStore,
+} from "@/store";
 import { codeKey } from "@arroxy/client/text";
 import { useText } from "@/i18n";
 import { type PlanWait, usePlanWait, useWaited } from "@/view/plan";
@@ -161,6 +169,7 @@ export function PasteBar({
 }) {
   const s = useStore();
   const x = useText();
+  const searching = useSearches();
   // The bar's work is the window's (`AddFlowProvider`): the bar shows it and passes it presses.
   const work = useAddFlow();
   const flowNow = useRef(work);
@@ -207,7 +216,7 @@ export function PasteBar({
     const drop = (e: DragEvent) => {
       if (e.defaultPrevented || !e.dataTransfer?.files.length || paneOpen()) return;
       e.preventDefault();
-      void readFiles([...e.dataTransfer.files]).then((read) => {
+      void readFiles([...e.dataTransfer.files], searching).then((read) => {
         flowNow.current.setSeveral((d) => withFiles(d, read));
         show("several");
       });
@@ -218,7 +227,7 @@ export function PasteBar({
       window.removeEventListener("dragover", over);
       window.removeEventListener("drop", drop);
     };
-  }, [show]);
+  }, [show, searching]);
   // What any paste into the bar held.  One with no text, as a clipboard shared
   // with another computer is until its text arrives, changes nothing and is
   // said in a toast, which the next paste takes away.
@@ -336,7 +345,7 @@ export function PasteBar({
   const oneInput = flow.mine ? paste[0]?.spec.inputs[0] : undefined;
   const shownLinks = typedNow
     ? typedNow.map((url) => ({ _tag: "link" as const, url }))
-    : oneInput?._tag === "search"
+    : searching && oneInput?._tag === "search"
       ? [oneInput]
       : // Planned once all its rows have come: the core plans the whole paste each time.
         rows.length && flow.known
@@ -474,7 +483,7 @@ export function PasteBar({
   return (
     <AddFrame
       root={{ ...box, ...press }}
-      icon={wordy ? Search : LinkIcon}
+      icon={wordy && searching ? Search : LinkIcon}
       field={
         <LinkField
           ref={ref}
@@ -488,7 +497,8 @@ export function PasteBar({
             const got = e.clipboardData.getData("text");
             // Words pasted among words go where the caret is, as in any box.
             const amongWords = words !== undefined || flow.text === "";
-            if (amongWords && got.trim() !== "" && !linksIn(got).length && namesIn(got).length < 2)
+            const listed = searching && namesIn(got).length > 1;
+            if (amongWords && got.trim() !== "" && !linksIn(got).length && !listed)
               return forgetEmpty();
             e.preventDefault();
             void pasted(got);
@@ -510,7 +520,7 @@ export function PasteBar({
           }}
           readOnly={work.looking && !work.mine}
           rows={1}
-          placeholder={x.t(narrow ? "add.placeholderNarrow" : "add.placeholder")}
+          placeholder={boxHint(x, searching, narrow)}
         />
       }
       trailing={
@@ -728,6 +738,12 @@ export function AddFrame({
   );
 }
 
+/** What the empty box says it takes: a link, or, where the core searches, words too. */
+export const boxHint = (x: ReturnType<typeof useText>, searching: boolean, narrow: boolean) =>
+  searching
+    ? x.t(narrow ? "add.placeholderNarrow" : "add.placeholder")
+    : x.t(narrow ? "add.links.placeholderNarrow" : "add.links.placeholder");
+
 /**
  * The bar's box for links: it grows with them to three lines,
  * then scrolls.
@@ -742,10 +758,11 @@ export function LinkField({
   wraps?: "anywhere" | "words";
 }) {
   const x = useText();
+  const searching = useSearches();
   return (
     <Textarea
       ref={ref}
-      aria-label={x.t("add.label")}
+      aria-label={x.t(searching ? "add.label" : "add.links.label")}
       dir="auto"
       className={cn(
         "max-h-[calc(3lh+0.75rem)] min-h-0 resize-none rounded-none border-0 bg-transparent px-0 py-1.5 text-md leading-[calc(4/3)] placeholder:break-normal placeholder:text-foreground shadow-none placeholder:indent-0.5 focus-visible:ring-0 dark:bg-transparent",
@@ -1000,10 +1017,11 @@ function Panel({
   // Words the core offers to search for. Until it has judged them, as it last judged what was
   // typed, so no letter swaps the tile and back; Search works at once, as Download does on a
   // link, and asks the core first.
+  const searching = useSearches();
   const judged = useRef(true);
   if (words === undefined) judged.current = true;
   else if (ip) judged.current = ip.actions.some((a) => a.code === "search");
-  const searches = words !== undefined && judged.current;
+  const searches = searching && words !== undefined && judged.current;
   // The searches the core has, as it last said, so Search's title holds while words are typed.
   const offers = useRef<InputPlan["searches"]>(undefined);
   if (ip?.searches) offers.current = ip.searches;
@@ -1524,7 +1542,8 @@ function Panel({
         </p>
       ) : null}
       {/* What works in its place: Several links takes a playlist saved as a file. */}
-      {typedOne?._tag === "notTaken" &&
+      {searching &&
+      typedOne?._tag === "notTaken" &&
       typedOne.why?.code === "copy_protected" &&
       side.shows !== "several" ? (
         <Button size="xs" variant="outline" className="mx-1 self-start" onClick={onSeveral}>
@@ -1588,7 +1607,7 @@ function Panel({
         <RowTile
           icon={ClipboardList}
           title={x.t("several.button")}
-          hint={x.t("several.buttonHint")}
+          hint={x.t(searching ? "several.buttonHint" : "several.links.buttonHint")}
           pressed={side.shows === "several"}
           onClick={onSeveral}
         />

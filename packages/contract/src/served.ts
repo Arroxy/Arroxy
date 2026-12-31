@@ -201,13 +201,15 @@ const isOff = (m: unknown, off: OffParts): boolean => {
   );
 };
 // The fields `off` owns of a record's schema, which its tag names, of a
-// removal's item, which its ref does, or of a write's report on one.
+// removal's item, which its ref does, of a write's report on one, or of a
+// plan's word on an input.
 const ownedFields = (node: Node, off: OffParts): ReadonlyArray<string> => {
   const p = node["properties"];
   if (!isNode(p)) return [];
   const own = off.fields.get(onlyTag(node) ?? "");
   if (own !== undefined) return own;
   if (isNode(p["ref"]) && p["ref"]["$ref"] === "#/$defs/RemovableRef") return off.removal;
+  if (p["taken"] !== undefined && p["repeatOf"] !== undefined) return [...off.planned];
   return p["outcome"] !== undefined && p["reach"] !== undefined ? off.report : [];
 };
 // Whether a value is an off ref, or can't be given without one, as what it needs is.
@@ -220,7 +222,7 @@ const needsOff = (v: unknown, off: OffParts): boolean => {
   );
 };
 // `node` without what `off` owns, within the definition named `name`: each
-// union member of an off ref, each property that needs one (`needsOff`), each property of an off choice or setting, an
+// union member of an off ref, each property that needs one (`needsOff`), each property of an off choice, setting or preference, an off input of an add, an
 // off field of a ref's `where`, of its record, of its edit's patch, of a
 // removal or of a report, and an off value of the enums `offValues` names.
 const strip = (node: unknown, off: OffParts, name: string): unknown => {
@@ -228,6 +230,8 @@ const strip = (node: unknown, off: OffParts, name: string): unknown => {
   if (!isNode(node)) return node;
   const out: Node = {};
   const fields = new Set([
+    ...off.settings,
+    ...off.preferences,
     ...[...off.where].flatMap(([tag, fs]) => (`${pascal(tag)}Where` === name ? fs : [])),
     ...ownedFields(node, off),
     ...(isNode(node["properties"])
@@ -238,7 +242,10 @@ const strip = (node: unknown, off: OffParts, name: string): unknown => {
     if (k === "anyOf" && Array.isArray(v)) {
       out[k] = v
         .filter(
-          (m) => !isOff(m, off) && !(name === "RemovableRef" && off.removes.has(onlyTag(m) ?? "")),
+          (m) =>
+            !isOff(m, off) &&
+            !(name === "RemovableRef" && off.removes.has(onlyTag(m) ?? "")) &&
+            !(name === "Input" && off.inputs.has(onlyTag(m) ?? "")),
         )
         .map((m) => withoutPatchFields(m, off))
         .filter((m) => m !== undefined)
@@ -246,11 +253,11 @@ const strip = (node: unknown, off: OffParts, name: string): unknown => {
     } else if (k === "properties" && isNode(v)) {
       out[k] = Object.fromEntries(
         Object.entries(v)
-          .filter(([p]) => !off.choices.has(p) && !off.settings.has(p) && !fields.has(p))
+          .filter(([p]) => !off.choices.has(p) && !fields.has(p))
           .map(([p, x]) => [p, strip(x, off, name)]),
       );
     } else if (k === "required" && Array.isArray(v)) {
-      out[k] = v.filter((p) => !off.choices.has(p) && !off.settings.has(p) && !fields.has(p));
+      out[k] = v.filter((p) => !off.choices.has(p) && !fields.has(p));
     } else if ((k === "enum" || k === "x-values") && offValues(name, off).size > 0) {
       const gone = offValues(name, off);
       out[k] = Array.isArray(v)
@@ -317,6 +324,9 @@ const servedCodes = (off: OffParts, schema: Node) => {
   const codes = [...codeInfos(), ...valueInfos()];
   if (off.none) return codes;
   const defs = schema["$defs"] as Node;
+  // A tag an input shares with something still served stays.
+  const document = JSON.stringify(schema);
+  const inputGone = (tag: string) => off.inputs.has(tag) && !document.includes(`"enum":["${tag}"]`);
   const gone = (name: string) =>
     Object.hasOwn(whole!["$defs"] as Node, name) && !Object.hasOwn(defs, name);
   return codes
@@ -324,7 +334,7 @@ const servedCodes = (off: OffParts, schema: Node) => {
       c.kind === "action"
         ? !off.actions.has(c.code)
         : c.kind === "tag"
-          ? !off.refs.has(c.code)
+          ? !off.refs.has(c.code) && !inputGone(c.code)
           : "enum" in c
             ? !gone(c.enum) && !offValues(c.enum, off).has(c.code)
             : !off.codes.has(c.code),

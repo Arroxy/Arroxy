@@ -738,6 +738,9 @@
       "label": "{count, plural, one {# link copiado, de {sites}} many {# de links copiados, de {sites}} other {# links copiados, de {sites}}}",
       "open": "Ver",
       "drop": "{count, plural, =1 {Ignorar o link copiado} one {Ignorar os links copiados} many {Ignorar os links copiados} other {Ignorar os links copiados}}"
+    },
+    "links": {
+      "label": "Links para baixar"
     }
   },
   "pastePane": {
@@ -820,7 +823,15 @@
     "empty": "Cole, digite ou abra um arquivo para começar",
     "left": "{count, plural, one {# link ficou desmarcado} many {# de links ficaram desmarcados} other {# links ficaram desmarcados}}",
     "replaces": "“Consultar” substitui {count, plural, =1 {o link que está aguardando} one {os # links que estão aguardando} many {# de links que estão aguardando} other {os # links que estão aguardando}}",
-    "lookUp": "{count, plural, =0 {Consultar} one {Consultar # link} many {Consultar # de links} other {Consultar # links}}"
+    "lookUp": "{count, plural, =0 {Consultar} one {Consultar # link} many {Consultar # de links} other {Consultar # links}}",
+    "links": {
+      "buttonHint": "Adicione uma lista de links, qualquer texto com links ou um arquivo com eles",
+      "title": "Adicionar vários links",
+      "box": "Links, ou qualquer texto com links",
+      "keysHint": "{enter} verifica os links; {shiftEnter} começa uma nova linha.",
+      "placeholder": "Um link por linha, ou qualquer texto com links: anotações, um e-mail, uma página que você salvou",
+      "fileTypes": ".txt, .csv, .html, favoritos: o Arroxy encontra os links no arquivo"
+    }
   },
   "folder": {
     "saveTo": "Salvar em",

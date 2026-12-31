@@ -738,6 +738,9 @@
       "label": "{count, plural, one {# lien copié ({sites})} many {# de liens copiés ({sites})} other {# liens copiés ({sites})}}",
       "open": "Afficher",
       "drop": "{count, plural, =1 {Ignorer le lien copié} one {Ignorer les liens copiés} many {Ignorer les liens copiés} other {Ignorer les liens copiés}}"
+    },
+    "links": {
+      "label": "Liens à télécharger"
     }
   },
   "pastePane": {
@@ -820,7 +823,15 @@
     "empty": "Collez ou saisissez des liens, ou ouvrez un fichier pour commencer",
     "left": "{count, plural, one {# lien non coché} many {# de liens non cochés} other {# liens non cochés}}",
     "replaces": "« Analyser » remplace {count, plural, one {# lien en attente} many {# de liens en attente} other {# liens en attente}}",
-    "lookUp": "{count, plural, =0 {Analyser} one {Analyser # lien} many {Analyser # de liens} other {Analyser # liens}}"
+    "lookUp": "{count, plural, =0 {Analyser} one {Analyser # lien} many {Analyser # de liens} other {Analyser # liens}}",
+    "links": {
+      "buttonHint": "Ajouter une liste de liens, un texte contenant des liens ou un fichier de liens",
+      "title": "Ajouter plusieurs liens",
+      "box": "Liens, ou tout texte contenant des liens",
+      "keysHint": "{enter} analyse les liens ; {shiftEnter} insère une nouvelle ligne.",
+      "placeholder": "Un lien par ligne, ou tout texte contenant des liens : notes, e-mail, page enregistrée",
+      "fileTypes": ".txt, .csv, .html, favoris : Arroxy y trouve les liens"
+    }
   },
   "folder": {
     "saveTo": "Enregistrer dans",

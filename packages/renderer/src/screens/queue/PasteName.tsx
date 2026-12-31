@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
 import { Picture, ToneIcon, useStatusText } from "@/components/task-bits";
-import { type Action, type Task, useListed } from "@/store";
+import { type Action, type Task, useListed, useSearches } from "@/store";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { useActionText } from "@/view/action";
@@ -219,6 +219,7 @@ export function NamesFar({
   others: boolean;
   does: Pick<NameDoes, "run" | "elsewhere">;
 }) {
+  const searching = useSearches();
   const x = useText();
   const actionText = useActionText();
   const { asking, nothing, count, wait } = far;
@@ -263,7 +264,7 @@ export function NamesFar({
           {actionText(fix)}
         </Button>
       ) : null}
-      {left.length ? (
+      {searching && left.length ? (
         <Button
           size="xs"
           variant="outline"

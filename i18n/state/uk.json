@@ -14660,6 +14660,20 @@
       },
       "review": "ok",
       "back": "Version {version} is being downloaded. When the installer has arrived, restart Arroxy from its own window to install the version. When the portable file has been saved, Arroxy {version} is already in Downloads on the machine running Arroxy. Open the new file there and remove the old one. For any oth"
+    },
+    "cli.follow.linkToAdd": {
+      "hash": "b6d43132361d414d",
+      "meaning": "2f890164929bebb7",
+      "terms": {
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "Specify a link you want to add, or a file with links via --from"
+    },
+    "cli.follow.cantReadLinks": {
+      "hash": "3ee76b8f23d3dced",
+      "review": "ok",
+      "meaning": "69eef5e90ce39a83"
     }
   },
   "renderer": {
@@ -30941,6 +30955,41 @@
       },
       "review": "ok",
       "back": "in the Transcripts section"
+    },
+    "add.links.label": {
+      "hash": "1fc9adc1734233aa",
+      "review": "ok",
+      "meaning": "1c2271a6476d3792"
+    },
+    "several.links.buttonHint": {
+      "hash": "8272e17c0d2aac9a",
+      "review": "ok",
+      "meaning": "0f51d6890d58048e"
+    },
+    "several.links.title": {
+      "hash": "b7a22f8c9933094e",
+      "review": "ok",
+      "meaning": "041f990732a8227a"
+    },
+    "several.links.box": {
+      "hash": "014d77f4c9fd3694",
+      "review": "ok",
+      "meaning": "73ea57d1de2bbbcc"
+    },
+    "several.links.keysHint": {
+      "hash": "ad3977484a0aae0b",
+      "review": "ok",
+      "meaning": "fa0d0263b4245efa"
+    },
+    "several.links.placeholder": {
+      "hash": "fb2d6960f9e86b6d",
+      "review": "ok",
+      "meaning": "d4cfa57ad46fb119"
+    },
+    "several.links.fileTypes": {
+      "hash": "6450a48dc515bae4",
+      "review": "ok",
+      "meaning": "86683665c3eabfed"
     }
   },
   "core": {

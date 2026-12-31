@@ -2615,7 +2615,9 @@
       "addedPaused": "Paused: start them with {command}",
       "reportsNotice": "Arroxy has a message for you about usage reports: read and answer it with {command}",
       "inDownloads": "see it with {show}, or add it again with --again",
-      "remakeUnderway": "see it with {show}"
+      "remakeUnderway": "see it with {show}",
+      "linkToAdd": "Name a link to add, or --from a file of links",
+      "cantReadLinks": "Can't read {from}: name a file of links, or - for links piped in"
     },
     "values": {
       "setTakes": "--set takes {form}, not {given}",

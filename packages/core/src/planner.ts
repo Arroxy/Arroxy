@@ -5677,7 +5677,7 @@ export const siteFilters = (choices: Plan["choices"]): ReadonlyArray<Filter> => 
 // (ARCHITECTURE.md, Questions, "Automatic, how many is all"), from the
 // list task's resolved choices and the `load_limit` setting.  What only
 // the caller knows of the list (`lists.ts`, `planned`):
-// `kind`: its kind as its listing gave it, none before its header.
+// `kind`: its kind as its listing gave it (shipped.ts, `landingKind`), none before its header.
 // `whole`: it is taken whole, as one whose question asks which entries or
 // that lies below a list the add answered which entries of is.
 // `page`: the count is the room of an asking walk's page, which a kind's

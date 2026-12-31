@@ -738,6 +738,9 @@
       "label": "{count, plural, one {Kopyalanan # bağlantı, kaynak: {sites}} other {Kopyalanan # bağlantı, kaynak: {sites}}}",
       "open": "Göster",
       "drop": "{count, plural, one {Kopyalanan bağlantıyı kaldır} other {Kopyalanan bağlantıları kaldır}}"
+    },
+    "links": {
+      "label": "İndirilecek bağlantılar"
     }
   },
   "pastePane": {
@@ -820,7 +823,15 @@
     "empty": "Başlamak için yapıştırın, yazın veya bir dosya açın",
     "left": "{count, plural, one {# bağlantı işaretsiz kaldı} other {# bağlantı işaretsiz kaldı}}",
     "replaces": "Sorgula, {count, plural, one {bekleyen # bağlantının} other {bekleyen # bağlantının}} yerini alır",
-    "lookUp": "{count, plural, =0 {Sorgula} one {# bağlantıyı sorgula} other {# bağlantıyı sorgula}}"
+    "lookUp": "{count, plural, =0 {Sorgula} one {# bağlantıyı sorgula} other {# bağlantıyı sorgula}}",
+    "links": {
+      "buttonHint": "Bağlantı listesi, içinde bağlantı olan herhangi bir metin ya da bağlantı içeren bir dosya ekleyin",
+      "title": "Birden çok bağlantı ekleme",
+      "box": "Bağlantılar veya içinde bağlantı olan herhangi bir metin",
+      "keysHint": "{enter} bağlantıları sorgular; {shiftEnter} yeni satır başlatır.",
+      "placeholder": "Her satıra bir bağlantı ya da içinde bağlantı olan herhangi bir metin: notlar, bir e-posta, kaydettiğiniz bir sayfa",
+      "fileTypes": ".txt, .csv, .html, yer işaretleri: Arroxy içindeki bağlantıları bulur"
+    }
   },
   "folder": {
     "saveTo": "Kaydetme yeri",

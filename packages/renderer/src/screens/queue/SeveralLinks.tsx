@@ -17,7 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Hinted } from "@/components/hint";
 import { Shortcut } from "@/components/shortcut";
 import { Pane } from "@/components/pane";
-import { type Plan, type PlanPayload, useStore } from "@/store";
+import { type Plan, type PlanPayload, useSearches, useStore } from "@/store";
 import { oneAtATime } from "@/view/oneAtATime";
 import { type Verdict, VerdictNote } from "@/screens/queue/PasteRow";
 import { NAMES_AT_ONCE, type PastedName } from "@arroxy/client/pasted-names";
@@ -69,7 +69,7 @@ export function SeveralLinksButton({
   const x = useText();
   return (
     <Hinted
-      hint={x.t("several.buttonHint")}
+      hint={x.t(useSearches() ? "several.buttonHint" : "several.links.buttonHint")}
       render={
         <Button
           size="sm"
@@ -195,6 +195,34 @@ export function useSitePlans(links: ReadonlyArray<string>): {
   };
 }
 
+/** How a playlist on Spotify becomes a file of names; one line, its link inside it wherever a language puts it. */
+function FromSpotify() {
+  const x = useText();
+  return (
+    <p className="-mt-1 text-xs text-muted-foreground">
+      {x
+        .t("several.fromSpotify", { exportify: "<exportify>" })
+        .split(/(<exportify>)/)
+        .map((part, i) =>
+          part === "<exportify>" ? (
+            <a
+              key={i}
+              className="rounded-sm underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+              href={EXPORTIFY}
+              target="_blank"
+              rel="noreferrer"
+              title={EXPORTIFY}
+            >
+              Exportify
+            </a>
+          ) : (
+            part
+          ),
+        )}
+    </p>
+  );
+}
+
 /** The names a Look up sends, the search they go to where the window knows it, and those left for the next one. */
 export type SeveralAsk = {
   readonly names: ReadonlyArray<PastedName>;
@@ -236,7 +264,8 @@ export function SeveralLinksPane({
   show: (task: string) => void;
 }) {
   const x = useText();
-  const found = useMemo(() => foundIn(draft), [draft]);
+  const searching = useSearches();
+  const found = useMemo(() => foundIn(draft, searching), [draft, searching]);
   const searches = useNameSearches(found.names.length > 0);
   const { plans, verdicts, failed, retry } = useSitePlans(found.links);
   const had = found.links.filter((l) => verdicts.get(l)?._tag === "had").length;
@@ -271,7 +300,7 @@ export function SeveralLinksPane({
   draftNow.current = draft;
   // The draft as it is once a file has been read, whatever was typed meanwhile.
   const addFiles = async (files: ReadonlyArray<File>) => {
-    const read = await readFiles(files);
+    const read = await readFiles(files, searching);
     setDraft(withFiles(draftNow.current, read));
   };
   const onDrop = (e: DragEvent) => {
@@ -325,7 +354,7 @@ export function SeveralLinksPane({
         ]) || undefined;
   return (
     <Pane
-      title={x.t("several.title")}
+      title={x.t(searching ? "several.title" : "several.links.title")}
       context={x.t("several.context")}
       closeLabel={x.t("several.close")}
       onClose={onClose}
@@ -353,8 +382,8 @@ export function SeveralLinksPane({
           value={draft.text}
           onChange={(e) => setDraft({ ...draft, text: e.target.value })}
           rows={6}
-          placeholder={x.t("several.placeholder")}
-          aria-label={x.t("several.box")}
+          placeholder={x.t(searching ? "several.placeholder" : "several.links.placeholder")}
+          aria-label={x.t(searching ? "several.box" : "several.links.box")}
           aria-describedby={keys}
           // Enter looks the links up, as the bar's box does; Shift+Enter starts a line.
           onKeyDown={(e) => {
@@ -368,7 +397,10 @@ export function SeveralLinksPane({
         />
         <p id={keys} className="-mt-1.5 text-xs text-muted-foreground">
           {x
-            .t("several.keysHint", { enter: "<enter>", shiftEnter: "<shiftEnter>" })
+            .t(searching ? "several.keysHint" : "several.links.keysHint", {
+              enter: "<enter>",
+              shiftEnter: "<shiftEnter>",
+            })
             .split(/(<enter>|<shiftEnter>)/)
             .map((part, i) =>
               part === "<enter>" ? (
@@ -422,13 +454,15 @@ export function SeveralLinksPane({
               </span>
             ))
           ) : (
-            <span className="text-xs text-muted-foreground">{x.t("several.fileTypes")}</span>
+            <span className="text-xs text-muted-foreground">
+              {x.t(searching ? "several.fileTypes" : "several.links.fileTypes")}
+            </span>
           )}
           <Input
             ref={file}
             type="file"
             multiple
-            accept=".txt,.csv,.tsv,.json,.zip,.html,.htm,text/plain,text/csv,text/html"
+            accept={`${searching ? ".tsv,.json,.zip," : ""}.txt,.csv,.html,.htm,text/plain,text/csv,text/html`}
             hidden
             onChange={(e) => {
               const files = [...(e.target.files ?? [])];
@@ -437,28 +471,7 @@ export function SeveralLinksPane({
             }}
           />
         </div>
-        {/* Said as one line, its link inside it wherever a language puts it. */}
-        <p className="-mt-1 text-xs text-muted-foreground">
-          {x
-            .t("several.fromSpotify", { exportify: "<exportify>" })
-            .split(/(<exportify>)/)
-            .map((part, i) =>
-              part === "<exportify>" ? (
-                <a
-                  key={i}
-                  className="rounded-sm underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-                  href={EXPORTIFY}
-                  target="_blank"
-                  rel="noreferrer"
-                  title={EXPORTIFY}
-                >
-                  Exportify
-                </a>
-              ) : (
-                part
-              ),
-            )}
-        </p>
+        {searching ? <FromSpotify /> : null}
         <div role="status" className="sr-only">
           {draft.files
             .filter((f) => f.unread || f.lacks !== undefined)

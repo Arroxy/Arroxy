@@ -21,6 +21,8 @@ const areaMessages = {
     "The media library: browsing results by their library type's levels, and the folders Arroxy looks in for moved files",
   own_folders:
     "Folders of the person's own: their video and music files in the Library, beside what Arroxy downloaded",
+  search:
+    "Searching a site for words in place of a link, and lists of names and songs to search for",
   transcripts:
     "Transcripts: what an item says, kept from the subtitles it comes with and read in Arroxy, or as a text file",
   transcript_search: "Finding a moment in what downloads say",
@@ -38,11 +40,17 @@ type RefTag = keyof typeof recordTypes;
 export interface Parts {
   // `found_file` is no record: only a write names one.
   readonly refs: ReadonlyArray<RefTag | "found_file">;
+  // What an add takes, by its tag (`Input`), and what a plan says of one
+  // (`InputPlan`).
+  readonly inputs: ReadonlyArray<string>;
+  readonly planned: ReadonlyArray<string>;
   readonly choices: ReadonlyArray<keyof typeof choiceMessages>;
   // Values of a choice that stays on without them, by its key (`valuesEnum`).
   readonly values: { readonly [K in keyof typeof choiceMessages]?: ReadonlyArray<string> };
   readonly builtIns: ReadonlyArray<(typeof BuiltInCode)["strict"]["Type"]>;
   readonly settings: ReadonlyArray<keyof typeof settingKeyMessages>;
+  // A device's own (`DeviceW`), in its record and in an edit's patch.
+  readonly preferences: ReadonlyArray<string>;
   // Fields of a record, by its tag.  An answer keeps one that is a list,
   // empty, since a client may need it to read the record at all.
   readonly fields: { readonly [tag in RefTag]?: ReadonlyArray<string> };
@@ -73,10 +81,13 @@ export const valuesEnum = (key: string) =>
     .join("");
 const nothing: Parts = {
   refs: [],
+  inputs: [],
+  planned: [],
   choices: [],
   values: {},
   builtIns: [],
   settings: [],
+  preferences: [],
   fields: {},
   where: {},
   patch: {},
@@ -130,6 +141,19 @@ export const areaParts: { readonly [S in Area]: Parts } = {
       "folder_holds",
       "folder_unreadable",
     ],
+  },
+  // A site's search link stays an add's link with it off: a list like any
+  // other, which keeps as many as the load limit in a folder of its own
+  // (the core's shipped.ts, `landsAlone`).  So does `not_a_link`, which
+  // says what is wrong with words given as a link.
+  search: {
+    ...nothing,
+    inputs: ["search"],
+    planned: ["on", "searches"],
+    preferences: ["searchOn", "namesOn"],
+    actions: ["search"],
+    codes: ["not_searchable", "check_match", "search_words", "search_words_at_most_characters"],
+    enums: { MatchDoubt: ["other_words", "other_version", "other_length", "much_longer"] },
   },
   transcripts: {
     ...nothing,
@@ -212,6 +236,7 @@ export const choicesNotBuilt: ReadonlyArray<keyof typeof choiceMessages> = [
 export const offInRelease: ReadonlyArray<Area> = [
   "library",
   "own_folders",
+  "search",
   "drop_extras",
   "file_packing",
   "youtube_view",
@@ -219,11 +244,15 @@ export const offInRelease: ReadonlyArray<Area> = [
 
 /** Everything the areas `off` own, as sets. */
 export interface OffParts {
+  readonly areas: ReadonlySet<Area>;
   readonly refs: ReadonlySet<string>;
+  readonly inputs: ReadonlySet<string>;
+  readonly planned: ReadonlySet<string>;
   readonly choices: ReadonlySet<string>;
   readonly values: ReadonlyMap<string, ReadonlyArray<string>>;
   readonly builtIns: ReadonlySet<string>; // their keys, `builtin.<code>`
   readonly settings: ReadonlySet<string>;
+  readonly preferences: ReadonlySet<string>;
   readonly fields: ReadonlyMap<string, ReadonlyArray<string>>;
   readonly where: ReadonlyMap<string, ReadonlyArray<string>>;
   readonly patch: ReadonlyMap<string, ReadonlyArray<string>>;
@@ -247,11 +276,15 @@ export const partsOff = (off: ReadonlyArray<Area>): OffParts => {
         new Map<string, ReadonlyArray<string>>(),
       );
   return {
+    areas: new Set(off),
     refs: new Set(ps.flatMap((p) => p.refs)),
+    inputs: new Set(ps.flatMap((p) => p.inputs)),
+    planned: new Set(ps.flatMap((p) => p.planned)),
     choices: new Set(ps.flatMap((p) => p.choices)),
     values: by((p) => p.values),
     builtIns: new Set(ps.flatMap((p) => p.builtIns.map((code) => `${BUILT_IN_PREFIX}${code}`))),
     settings: new Set(ps.flatMap((p) => p.settings)),
+    preferences: new Set(ps.flatMap((p) => p.preferences)),
     fields: by((p) => p.fields),
     where: by((p) => p.where),
     patch: by((p) => p.patch),
@@ -280,7 +313,8 @@ const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !
 
 /**
  * The first place in a call's payload, or in an action's call, that names
- * something an off area owns: a ref of one, a setting's ref, a field of
+ * something an off area owns: a ref of one, an input of an add, a setting's
+ * ref, a device's preference, a field of
  * a `where` or of an edit's patch, a group key, a sort, a choice, a value of
  * one or a built-in profile.  Undefined when it names none.
  */
@@ -305,8 +339,15 @@ export const offIn = (v: unknown, off: OffParts, at: Path = []): Path | undefine
   const ref = v["ref"];
   const patch = v["patch"];
   if (isObj(ref) && isObj(patch)) {
-    const field = off.patch.get(String(ref["_tag"]))?.find((f) => patch[f] !== undefined);
+    const owned =
+      ref["_tag"] === "device" ? [...off.preferences] : off.patch.get(String(ref["_tag"]));
+    const field = owned?.find((f) => patch[f] !== undefined);
     if (field !== undefined) return [...at, "patch", field];
+  }
+  const inputs = v["inputs"];
+  if (Array.isArray(inputs)) {
+    const i = inputs.findIndex((x) => isObj(x) && off.inputs.has(String(x["_tag"])));
+    if (i >= 0) return [...at, "inputs", i];
   }
   // An item of a removal names its ref with no patch.
   const batch = v["batch"];
@@ -368,7 +409,7 @@ const offRow = (v: unknown, off: OffParts) =>
  * wherever one is, in a list or alone, and without a choice one owns, or
  * one that holds a value it owns, wherever a record names it, in a row of
  * its own too, and without
- * the record's fields one owns.  `within`:
+ * the record's fields and a device's preferences one owns.  `within`:
  * the key `v` is under, since only a layer's `choices` hold bare values.
  */
 export const withoutOff = (v: unknown, off: OffParts, within?: string): unknown => {
@@ -383,6 +424,7 @@ export const withoutOff = (v: unknown, off: OffParts, within?: string): unknown 
     if (fields.includes(k)) {
       if (Array.isArray(x)) out[k] = [];
     } else if (
+      !off.preferences.has(k) &&
       !offChoice(off, k, isObj(x) ? x["value"] : within === "choices" ? x : undefined) &&
       !offAction(x, off)
     )

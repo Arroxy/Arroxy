@@ -81,11 +81,12 @@ const heldIn = (file: string, bytes: Uint8Array, lists: boolean): ReadonlyArray<
     listed: true,
   }));
 };
-const readOne = (f: File, bytes: Uint8Array): ReadonlyArray<SeveralFile> => {
-  const inside = mayList(f) ? unzipped(f.name, bytes) : undefined;
+const readOne = (f: File, bytes: Uint8Array, names: boolean): ReadonlyArray<SeveralFile> => {
+  const lists = names && mayList(f);
+  const inside = lists ? unzipped(f.name, bytes) : undefined;
   const held: ReadonlyArray<Held> =
     inside === undefined
-      ? heldIn(f.name, bytes, mayList(f))
+      ? heldIn(f.name, bytes, lists)
       : inside.flatMap((i) =>
           heldIn(i.file, i.bytes, true)
             .filter((h) => h.links.length > 0 || h.names !== undefined || h.lacks !== undefined)
@@ -108,14 +109,17 @@ const readOne = (f: File, bytes: Uint8Array): ReadonlyArray<SeveralFile> => {
  * What each file holds: its links, as `linksFoundIn` reads a text file, a CSV, a page or a
  * bookmarks export; or its songs by name (song-list.ts), each of its lists, and each table in a
  * ZIP, as a file of its own; none for one that can't be read, such as a dropped folder, which
- * costs the others nothing.
+ * costs the others nothing.  `names`: whether the core searches for names; else only links count.
  */
-export const readFiles = async (files: ReadonlyArray<File>): Promise<ReadonlyArray<SeveralFile>> =>
+export const readFiles = async (
+  files: ReadonlyArray<File>,
+  names: boolean,
+): Promise<ReadonlyArray<SeveralFile>> =>
   (
     await Promise.all(
       files.map((f) =>
         f.arrayBuffer().then(
-          (b) => readOne(f, new Uint8Array(b)),
+          (b) => readOne(f, new Uint8Array(b), names),
           (): ReadonlyArray<SeveralFile> => [{ name: f.name, links: [], unread: true }],
         ),
       ),
@@ -155,11 +159,15 @@ export type Found = {
   readonly tooLong: number;
 };
 
-export const foundIn = (d: SeveralDraft): Found => {
+/** What `d` holds; `searches`: whether the core searches for names, without which a line with no link is none. */
+export const foundIn = (d: SeveralDraft, searches: boolean): Found => {
   const typed = linksFoundIn(d.text);
   const links = [...new Set([...typed, ...d.files.flatMap((f) => f.links)])];
   const byWords = new Map(
-    [...namesIn(d.text), ...d.files.flatMap((f) => f.names ?? [])].map((n) => [n.words, n]),
+    (searches ? [...namesIn(d.text), ...d.files.flatMap((f) => f.names ?? [])] : []).map((n) => [
+      n.words,
+      n,
+    ]),
   );
   const names = [...byWords.values()].filter((n) => [...n.words].length <= SEARCH_WORDS_MAX);
   const listed = new Set(

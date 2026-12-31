@@ -41,7 +41,7 @@ import {
 import { readSchema, type SchemaView, SchemaUnreadable } from "@arroxy/client/schema";
 import { APP_VERSION } from "@arroxy/contract/handshake";
 import { Core, daemon, raw, refused } from "./fixed.ts";
-import { addCommand, planCommand } from "./follow.ts";
+import { addCommand, planCommand, searchesFor } from "./follow.ts";
 import { linksCommand } from "./links.ts";
 import { subtitlesCommand } from "./subtitles.ts";
 import { transcriptCommand } from "./transcript.ts";
@@ -96,10 +96,6 @@ const everyday = [
     description: "Download it, following it to the end",
   },
   {
-    command: 'arroxy add --search "lofi mix"',
-    description: "Search YouTube and download the top result",
-  },
-  {
     command: "arroxy plan --look-up <link>",
     description: "See what it holds, without downloading",
   },
@@ -114,9 +110,18 @@ const everyday = [
   },
   { command: "arroxy answer <id>", description: "Answer a download's question" },
 ];
-// Those of a core that keeps what videos say, which `view` says it does.
+// With those of a core that searches sites, and of one that keeps what videos say, as `view` says.
 const everydayOf = (view: SchemaView) => [
-  ...everyday,
+  ...everyday.slice(0, 1),
+  ...(searchesFor(view)
+    ? [
+        {
+          command: 'arroxy add --search "lofi mix"',
+          description: "Search YouTube and download the top result",
+        },
+      ]
+    : []),
+  ...everyday.slice(1),
   ...(view.types.some((t) => t.type === "passage")
     ? [
         {

@@ -983,6 +983,11 @@
       "label": "{count, plural, one {# copied link, from {sites}} other {# copied links, from {sites}}}",
       "open": "Open",
       "drop": "{count, plural, one {Dismiss the copied link} other {Dismiss the copied links}}"
+    },
+    "links": {
+      "label": "Links to download",
+      "placeholder": "Paste a link to nearly any file",
+      "placeholderNarrow": "Paste a link"
     }
   },
   "pastePane": {
@@ -1100,7 +1105,15 @@
     "replacesNames": "Look up replaces the {count, plural, one {# name} other {# names and links}} waiting: download what you want of them first",
     "lookUp": "{count, plural, =0 {Look up} one {Look up # link} other {Look up # links}}",
     "lookUpNames": "{count, plural, one {Look up # name} other {Look up # names}}",
-    "lookUpAll": "Look up {count, number}"
+    "lookUpAll": "Look up {count, number}",
+    "links": {
+      "buttonHint": "Add a list of links, any text with links in it, or a file of them",
+      "title": "Add several links",
+      "box": "Links, or any text with links in it",
+      "keysHint": "{enter} looks up the links; {shiftEnter} starts a new line.",
+      "placeholder": "One link per line, or any text with links in it: notes, an email, a page you saved",
+      "fileTypes": ".txt, .csv, .html, bookmarks: Arroxy finds the links in it"
+    }
   },
   "folder": {
     "saveTo": "Save to",

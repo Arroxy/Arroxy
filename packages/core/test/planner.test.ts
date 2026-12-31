@@ -25,7 +25,7 @@ import {
   type ScreenRow,
   transcriptTrack,
 } from "../src/planner.ts";
-import { levelsOf } from "../src/shipped.ts";
+import { landingKind, levelsOf } from "../src/shipped.ts";
 import { builtIns, resolveProfile } from "../src/settings.ts";
 
 // Home folders in this OS's own form, as `homesOf` makes them.
@@ -2174,6 +2174,21 @@ describe("an entry's name on a list that fills no level", () => {
       const alone = on(type, "added alone", song);
       expect(alone.name).toContain("One");
       expect(on(type, search, song)).toEqual(alone);
+    },
+  );
+  it.each([
+    ["youtube", "general"],
+    ["x", "pictures"],
+  ])(
+    "with searching off, a search link pasted from %s lands under %s in a folder of the list, and typed words' results as if added alone",
+    (site, type) => {
+      const off = partsOff(["search"]);
+      const under = (typed: boolean) => {
+        const kind = landingKind("search", { site, typed, off })!;
+        const plan = on(type, { kind, title: "ana one" }, { title: "One", uploader: "Ana" });
+        return plan.under?.name.map((g) => g.text).join("");
+      };
+      expect([under(false), under(true)]).toEqual(["ana one", undefined]);
     },
   );
 

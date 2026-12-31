@@ -2433,7 +2433,9 @@
       "addedPaused": "일시 중지됨: {command} 명령으로 시작하세요",
       "reportsNotice": "사용 현황 보고에 관한 Arroxy의 메시지가 있습니다. 읽고 답변하려면: {command}",
       "inDownloads": "{show} 명령으로 확인하거나 --again 옵션으로 다시 추가하세요",
-      "remakeUnderway": "{show} 명령으로 확인하세요"
+      "remakeUnderway": "{show} 명령으로 확인하세요",
+      "linkToAdd": "추가할 링크를 지정하거나 --from 옵션으로 링크 파일을 지정하세요",
+      "cantReadLinks": "파일을 읽을 수 없습니다: {from}. 링크가 담긴 파일을 지정하거나, 파이프로 전달된 링크에는 -를 지정하세요"
     },
     "values": {
       "setTakes": "--set 값은 {form} 형식이어야 합니다(입력한 값: {given})",

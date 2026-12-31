@@ -242,7 +242,7 @@
 // and a nested list is reached through the kept decision of the entry that
 // leads to it, so removing a list's task removes only it.
 
-import type { OffParts } from "@arroxy/contract/areas";
+import { nothingOff, type OffParts } from "@arroxy/contract/areas";
 import type { holds, TurnedAwayCode } from "@arroxy/contract/codes";
 import { listLevel } from "@arroxy/contract/choices";
 import { createHash } from "node:crypto";
@@ -296,7 +296,7 @@ import {
   convertCodecOf,
   wrongKindParams,
 } from "./planner.ts";
-import { landsAlone } from "./shipped.ts";
+import { landingKind, landsAlone } from "./shipped.ts";
 import type {
   FetchData,
   Probed,
@@ -347,6 +347,9 @@ export interface WalkContext {
   // that fits the name (match.ts), whatever how many its choices say, until
   // Download the rest lifts that budget.
   readonly match?: Named;
+  // Its task was made of words typed to search for (`Input.search`), not of a
+  // pasted link (shipped.ts, `landingKind`).
+  readonly typed?: true;
   // The how many it reads is the one the last how-many answer to the
   // task's question wrote, whose size that answer asked (`planned`); an
   // edit of how many since makes it false.
@@ -1631,7 +1634,11 @@ export const makeLists = (deps: ListsDeps) => {
       const of = (site: string, id: string) => asked.get(`${site}\0${id}`);
       return { of, newest: Math.max(-1, ...asked.values(), ...Object.values(own)) };
     });
-  const ownKindOf = (d: ListData) => (d.parent === undefined ? d.header?.kind : undefined);
+  const offParts = deps.off ?? nothingOff;
+  const landingOf = (c: Pick<WalkContext, "typed">, site: string, kind: string | undefined) =>
+    landingKind(kind, { site, typed: c.typed === true, off: offParts });
+  const ownKindOf = (c: Pick<WalkContext, "typed">, site: string, d: ListData) =>
+    d.parent === undefined ? landingOf(c, site, d.header?.kind) : undefined;
   // What a walked list's site calls its entries, by its kind and tab.  A
   // channel's own rows are its tabs and pages, never its videos: items.
   const entryWordOfList = (l: WalkedDb, data: ListData) =>
@@ -2531,7 +2538,7 @@ export const makeLists = (deps: ListsDeps) => {
       let found: ItemKey | undefined;
       for (let at: ItemKey | undefined = list; at !== undefined;) {
         const d: ListData | undefined = yield* listDataByKey(c, at);
-        if (!landsAlone(d?.header?.kind)) found = at;
+        if (!landsAlone(landingOf(c, at.site, d?.header?.kind))) found = at;
         at = d?.parent;
       }
       return found;
@@ -2541,7 +2548,9 @@ export const makeLists = (deps: ListsDeps) => {
   // nor for a list another list holds, which is part of what that list
   // lists.
   const kindOf = (c: WalkContext, list: ItemKey) =>
-    Effect.map(listDataByKey(c, list), (d) => (d === undefined ? undefined : ownKindOf(d)));
+    Effect.map(listDataByKey(c, list), (d) =>
+      d === undefined ? undefined : ownKindOf(c, list.site, d),
+    );
 
   // The entries an add takes alone, when Tasks made it to take a list's
   // skipped entries again (`facts.keepOnly`, the core's own, which no
@@ -2646,7 +2655,7 @@ export const makeLists = (deps: ListsDeps) => {
         screenRowOf(d, data, offer),
         c.plan.choices,
         d.atSite ?? [],
-        deps.off,
+        offParts,
         d.row.isList || offer === undefined || !readsOffer(c.plan.choices)
           ? undefined
           : (yield* entryMakerOf(c)).judges(offer),
@@ -4191,8 +4200,8 @@ export const makeLists = (deps: ListsDeps) => {
           : undefined);
       const budget =
         entries?._tag === "which"
-          ? preselecting(c, ownKindOf(data))
-          : budgetIn(c, { kind: ownKindOf(data), whole: false });
+          ? preselecting(c, ownKindOf(c, list.site, data))
+          : budgetIn(c, { kind: ownKindOf(c, list.site, data), whole: false });
       const unfit =
         entries?._tag === "which" && profileKind(c.plan.kind.layer)
           ? page.filter(
@@ -4758,7 +4767,7 @@ export const makeLists = (deps: ListsDeps) => {
       };
       const howMany = answeredHowMany(q.entries, taken);
       const after = howMany === undefined ? set : withHowMany(set, howMany);
-      const kind = ownKindOf(listDataOf(l));
+      const kind = ownKindOf(c, l.list_site, listDataOf(l));
       const b = answeredBudget(after, kind, q.entries, taken, o.budget);
       const budget =
         b === undefined

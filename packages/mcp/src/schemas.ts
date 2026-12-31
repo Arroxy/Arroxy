@@ -12,7 +12,8 @@
 // adds appears here with no change.
 
 import { byteTypes } from "@arroxy/client/typedBytes";
-import { contractJsonSchema } from "@arroxy/contract/served";
+import { offInRelease } from "@arroxy/contract/areas";
+import { served as servedWithout } from "@arroxy/contract/served";
 
 type Node = { readonly [k: string]: unknown };
 type Schema = { readonly [k: string]: unknown };
@@ -36,7 +37,7 @@ interface Notes {
   records: boolean;
 }
 
-// The served schema, read once, with its `$ref`s resolved and its record
+// The schema a release's core serves, without the areas it turns off, read once, with its `$ref`s resolved and its record
 // types' tags, which `describe` takes as a type.
 let reader:
   | {
@@ -47,7 +48,7 @@ let reader:
   | undefined;
 const read = () => {
   if (reader !== undefined) return reader;
-  const doc = contractJsonSchema() as Node;
+  const doc = servedWithout(offInRelease).jsonSchema as Node;
   const served = doc["$defs"] as { readonly [name: string]: Node };
   // A byte field takes a typed size too, which the adapter reads
   // (untrusted.ts, `sizesRead`); told as a number alone, a host would

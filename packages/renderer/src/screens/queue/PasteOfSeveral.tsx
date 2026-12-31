@@ -25,7 +25,15 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Pane } from "@/components/pane";
 import { RowsInSight } from "@/components/rows-in-sight";
-import { type Action, type Add, type Plan, type PlanPayload, type Task, useStore } from "@/store";
+import {
+  type Action,
+  type Add,
+  type Plan,
+  type PlanPayload,
+  type Task,
+  useSearches,
+  useStore,
+} from "@/store";
 import { useText } from "@/i18n";
 import { useAct } from "@/view/action";
 import { type Unsaved, unsavedBy, unsavedIn, unsavedToast, unsavedToasts } from "@/view/refused";
@@ -147,6 +155,7 @@ export function PastePane({
   /** What the core left out of the last Download, said over the rows, where no toast covers it. */
   said?: ReactNode;
 }) {
+  const searching = useSearches();
   const x = useText();
   const act = useAct();
   const s = useStore();
@@ -397,10 +406,14 @@ export function PastePane({
           : undefined
       }
       extra={
-        <Button size="sm" variant="outline" onClick={onEdit}>
-          <SquarePen aria-hidden />
-          {x.t(wordsFor("pastePane.edit"))}
-        </Button>
+        // Several links takes names and words only where the core searches for them.
+        !searching &&
+        paste.some((a) => a.spec.inputs.some((i) => i._tag === "search")) ? undefined : (
+          <Button size="sm" variant="outline" onClick={onEdit}>
+            <SquarePen aria-hidden />
+            {x.t(wordsFor("pastePane.edit"))}
+          </Button>
+        )
       }
       closeLabel={x.t("pastePane.close")}
       onClose={onClose}

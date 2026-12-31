@@ -252,6 +252,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   `order`, list order or reversed, sets only the turns kept entries take, never which are kept or their numbers (`lists.ts`, "Under `order: reversed`").
   Why: naming entries, or a position range with an end, says what the user wants, and a Download pressed without choosing keeps what a plain add of the link would and starts at once; getting the rest is one restart of the same add, which never takes an entry twice; and a channel downloads oldest first and still keeps its newest 100.
   A search means its top result, shown beside the rest before anything downloads, while a search inside another list is that list's content.
+  With the `search` area off (Contract and handshake, "A release serves the areas it turns on"), a pasted search link is one more list: it keeps the load limit, in a folder of its own, while one made of typed words before stays a search (`shipped.ts`, `landingKind`).
 - A list's walk asks which entries or how many at the first list with a choice to make, and its answer settles the lists around it (`lists.ts`, "A list asks while").
 - **A question holds back only the step that uses its answer, and any client can answer it.**
   That step waits outside the Dispatcher and is then readied in its normal lane.

@@ -407,7 +407,7 @@ import {
   type LinkLines,
   onlyLineFor,
 } from "./link-profiles.ts";
-import { landsAlone, STARTING_PROFILE } from "./shipped.ts";
+import { landingKind, landsAlone, STARTING_PROFILE } from "./shipped.ts";
 import type { Own } from "./shown.ts";
 import { isOwnTool } from "./tools.ts";
 import {
@@ -2698,6 +2698,14 @@ const nameInput = (t: Pick<TaskRow, "input_index">, a: Pick<AddRow, "inputs">) =
         readonly match: { readonly length?: number };
       });
 };
+// Whether task `t` was made of words typed to search for, by its add `a`.
+const typedSearch = (
+  t: Pick<TaskRow, "input_index">,
+  a: Pick<AddRow, "inputs"> | undefined,
+): boolean =>
+  t.input_index !== null &&
+  a?.inputs.includes('"search"') === true &&
+  parse<ReadonlyArray<Obj>>(a.inputs)?.[t.input_index]?.["_tag"] === "search";
 const inputUrl = (t: Pick<TaskRow, "input">) => parse<{ url?: string }>(t.input)?.url ?? "";
 // The result an action's task acts on, when its input is one.
 // Whether a call edits a task to run again: a Retry or a Start over.
@@ -4420,6 +4428,28 @@ export const makeTasks = (
         ofResult: resultOf(t) !== undefined,
       };
     });
+  // The kind a list that task `walk` walked lands as (shipped.ts, `landingKind`).
+  // `entry`: a task of the list's, whose add says it once the walk's task is
+  // removed; an add that also searched for words counts as those.
+  const landingOf = (
+    kind: string | undefined,
+    site: string,
+    walk: string | undefined,
+    entry?: string,
+  ) =>
+    Effect.gen(function* () {
+      if (kind !== "search" || !offParts.areas.has("search")) return kind;
+      const t = walk === undefined ? undefined : yield* taskRow(walk);
+      const e = t !== undefined || entry === undefined ? undefined : yield* taskRow(entry);
+      const add = e === undefined ? undefined : yield* addRow(e.add_key);
+      const typed =
+        t !== undefined
+          ? typedSearch(t, yield* addRow(t.add_key))
+          : (parse<ReadonlyArray<Obj>>(add?.inputs ?? null) ?? []).some(
+              (i) => i["_tag"] === "search",
+            );
+      return landingKind(kind, { site, typed, off: offParts });
+    });
   // The lists on a task's origin as its names read them (ARCHITECTURE.md,
   // Library types), outermost first: what Library keeps of each and the
   // entry's numbers in it.
@@ -4431,7 +4461,7 @@ export const makeTasks = (
         if (l === undefined) continue;
         out.push({
           list: o.list,
-          kind: l.kind,
+          kind: (yield* landingOf(l.kind, o.list.site, o.task, id)) ?? l.kind,
           newestFirst: l.newestFirst,
           ...(l.title === undefined ? {} : { title: l.title }),
           catalog: l.catalog,
@@ -6511,7 +6541,14 @@ export const makeTasks = (
           const cap =
             howMany ??
             budgetOf(blindPlan(l, knownOf(t, a)).choices, limit, {
-              kind: r._tag === "link" ? r.list?.kind : undefined,
+              kind:
+                r._tag === "link"
+                  ? landingKind(r.list?.kind, {
+                      site: r.site,
+                      typed: typedSearch(t, a),
+                      off: offParts,
+                    })
+                  : undefined,
               whole: false,
             });
           const cover: Cover = {
@@ -8649,13 +8686,16 @@ export const makeTasks = (
   // entries land alone.
   const typeOfEntry = (entry: string) =>
     Effect.gen(function* () {
+      let walk: string | undefined;
       for (const d of yield* lists.decisionsOf({ entries: [entry] })) {
+        walk = d.walk.task;
         const picked = (yield* taskRow(d.walk.task))?.library_type;
         if (picked != null) return picked;
       }
       const e = yield* library.entry(entry);
       const l = e === undefined ? undefined : yield* library.keptList(e.list);
-      return landsAlone(l?.kind) ? undefined : l?.libraryType;
+      if (e === undefined || l === undefined) return undefined;
+      return landsAlone(yield* landingOf(l.kind, e.list.site, walk)) ? undefined : l.libraryType;
     });
 
   const probeSlots = Effect.map(settings.read("slots.probe"), (r) =>
@@ -8706,6 +8746,7 @@ export const makeTasks = (
         loadLimit: yield* loadLimit,
         lookUp: markedLookUp(a),
         ...(asked.own === undefined ? {} : { askedAt: asked.at }),
+        ...(typedSearch(t, a) ? { typed: true as const } : {}),
         ...(named === undefined ? {} : { match: { ...named.match, words: named.words } }),
         howManyAnswered: howManyAnswered(a, t.id, choices["howMany"]?.value),
         pin: t.pin,
@@ -8994,17 +9035,21 @@ export const makeTasks = (
   // its kind's; none for a list whose entries each pick their own
   // (planner.ts, `listType`).
   const pickOfList = (
-    t: { readonly input: string },
+    t: { readonly id: string; readonly input: string },
     list: ItemKey,
     facts: Parameters<typeof listTypeOf>[0],
   ) =>
     Effect.gen(function* () {
       const delivered = yield* library.listType(list);
       const siteType = sites().rules.typeOfList(list, inputUrl(t), yield* library.holdersOf(list));
-      return listTypeOf(facts, {
-        ...(delivered === undefined ? {} : { delivered }),
-        ...(siteType === undefined ? {} : { siteType }),
-      });
+      const kind = (yield* landingOf(facts.kind, list.site, t.id)) ?? facts.kind;
+      return listTypeOf(
+        { ...facts, kind },
+        {
+          ...(delivered === undefined ? {} : { delivered }),
+          ...(siteType === undefined ? {} : { siteType }),
+        },
+      );
     });
   // The pick a link's task is stored with as it is added: the type a page
   // of the site's gave the list the link names, which a core started before
@@ -11118,7 +11163,10 @@ export const makeTasks = (
   const listsOfPlan = (id: string, plan: Plan) =>
     Effect.gen(function* () {
       const levels = yield* Effect.filter(yield* lists.originOf(id), (o) =>
-        Effect.map(library.keptList(o.list), (l) => !landsAlone(l?.kind)),
+        Effect.gen(function* () {
+          const l = yield* library.keptList(o.list);
+          return !landsAlone(yield* landingOf(l?.kind, o.list.site, o.task, id));
+        }),
       );
       if (levels.length === 0) return {};
       const under = plan.under;
@@ -20915,9 +20963,22 @@ export const makeTasks = (
     // What made the add a look-up isn't a choice of the new one.
     if (markedLookUp(a) && choices["*"] === "ask") delete choices["*"];
     if (choices["duplicates"] !== "skip_ever_had") choices["duplicates"] = "skip_present";
+    // With searching off no words can be asked for: its search's own link
+    // goes in their place, for the one result they stood for.
+    const unasked = offParts.inputs.has("search");
+    const set = (k: string) => choices[k] ?? layers.profile?.values[k] ?? layers.defaults?.[k];
+    const bounded = (set("filter.position") as { readonly max?: number } | undefined)?.max;
+    if (unasked && nameInput(t, a) !== undefined) choices["howMany"] = 1;
+    else if (unasked && typedSearch(t, a) && set("howMany") == null && bounded === undefined)
+      choices["howMany"] = 1;
     return {
       _tag: "add",
-      inputs: [nameInput(t, a) ?? { _tag: "link", url: listOffer(t)?.link ?? inputUrl(t) }],
+      inputs: [
+        (unasked ? undefined : nameInput(t, a)) ?? {
+          _tag: "link",
+          url: listOffer(t)?.link ?? inputUrl(t),
+        },
+      ],
       profile: profileOf(t, a),
       choices,
       again: true,
@@ -27555,7 +27616,7 @@ export const makeTasks = (
         const search =
           input["_tag"] === "search"
             ? searchesFrom(input["on"])
-            : t._tag === "ignored" && t.code === "not_a_link"
+            : t._tag === "ignored" && t.code === "not_a_link" && !offParts.inputs.has("search")
               ? searchesFrom(searchOn)
               : {};
         if (r === undefined) {
@@ -27682,14 +27743,18 @@ export const makeTasks = (
   // Text that is no link offers to search for it: a Look up of its words, on
   // the search `ip` names.  Nothing is asked of a site before it is sent, so
   // private text pasted by mistake goes nowhere.  None where the words are
-  // more than a search takes.
+  // more than a search takes, or searching is off (areas.ts).
   const searchOf = (
     ip: Obj,
     profile: string | undefined,
     pin: number,
     choices: Obj,
   ): ReadonlyArray<Obj> => {
-    if ((ip["ignored"] as { code?: string } | undefined)?.code !== "not_a_link") return [];
+    if (
+      offParts.inputs.has("search") ||
+      (ip["ignored"] as { code?: string } | undefined)?.code !== "not_a_link"
+    )
+      return [];
     const words = searchWordsOf(String((ip["input"] as Obj)["url"]));
     if ([...words].length > SEARCH_WORDS_MAX) return [];
     const params = { search: sites().rules.searches.find((s) => s.key === ip["on"])?.name };

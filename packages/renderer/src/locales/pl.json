@@ -738,6 +738,9 @@
       "label": "{count, plural, one {# skopiowany link z {sites}} few {# skopiowane linki z {sites}} many {# skopiowanych linków z {sites}} other {# skopiowanego linku z {sites}}}",
       "open": "Pokaż",
       "drop": "{count, plural, one {Odrzuć skopiowany link} few {Odrzuć skopiowane linki} many {Odrzuć skopiowane linki} other {Odrzuć skopiowane linki}}"
+    },
+    "links": {
+      "label": "Linki do pobrania"
     }
   },
   "pastePane": {
@@ -820,7 +823,15 @@
     "empty": "Wklej, wpisz lub otwórz plik, aby zacząć",
     "left": "{count, plural, one {# link pozostaje niezaznaczony} few {# linki pozostają niezaznaczone} many {# linków pozostaje niezaznaczonych} other {# linku pozostaje niezaznaczone}}",
     "replaces": "„Sprawdź” zastąpi {count, plural, one {# oczekujący link} few {# oczekujące linki} many {# oczekujących linków} other {# oczekującego linku}}",
-    "lookUp": "{count, plural, =0 {Sprawdź} one {Sprawdź # link} few {Sprawdź # linki} many {Sprawdź # linków} other {Sprawdź # linku}}"
+    "lookUp": "{count, plural, =0 {Sprawdź} one {Sprawdź # link} few {Sprawdź # linki} many {Sprawdź # linków} other {Sprawdź # linku}}",
+    "links": {
+      "buttonHint": "Dodaj listę linków, dowolny tekst z linkami lub plik zawierający linki",
+      "title": "Dodaj kilka linków",
+      "box": "Linki lub dowolny tekst z linkami",
+      "keysHint": "{enter} sprawdza linki; {shiftEnter} zaczyna nowy wiersz.",
+      "placeholder": "Jeden link w wierszu albo dowolny tekst z linkami: notatki, e-mail, zapisana strona",
+      "fileTypes": ".txt, .csv, .html, zakładki: Arroxy znajdzie w nich linki"
+    }
   },
   "folder": {
     "saveTo": "Zapisz w",

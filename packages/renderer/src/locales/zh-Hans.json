@@ -738,6 +738,9 @@
       "label": "{count, plural, other {# 个已复制的链接，来自 {sites}}}",
       "open": "查看",
       "drop": "{count, plural, other {忽略已复制的链接}}"
+    },
+    "links": {
+      "label": "要下载的链接"
     }
   },
   "pastePane": {
@@ -820,7 +823,15 @@
     "empty": "粘贴、输入或打开文件以开始",
     "left": "{count, plural, other {# 个链接未勾选}}",
     "replaces": "“查询”将替换 {count, plural, other {# 个等待中的链接}}",
-    "lookUp": "{count, plural, =0 {查询} other {查询 # 个链接}}"
+    "lookUp": "{count, plural, =0 {查询} other {查询 # 个链接}}",
+    "links": {
+      "buttonHint": "添加链接列表、任何包含链接的文本，或包含链接的文件",
+      "title": "添加多个链接",
+      "box": "链接，或任何包含链接的文本",
+      "keysHint": "{enter} 查询链接；{shiftEnter} 换行。",
+      "placeholder": "每行一个链接，或任何含有链接的文本：笔记、电子邮件、你保存的页面",
+      "fileTypes": ".txt、.csv、.html、书签：Arroxy 会从中找出链接"
+    }
   },
   "folder": {
     "saveTo": "保存到",

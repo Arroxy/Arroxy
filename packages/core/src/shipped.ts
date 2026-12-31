@@ -6,6 +6,7 @@
 // yet.  Data only: folders ship as places and the home folders come from
 // the caller, so nothing here reads the OS.
 
+import type { OffParts } from "@arroxy/contract/areas";
 import { BUILT_IN_PREFIX, type Place, parsePlace } from "@arroxy/contract/base";
 import type {
   catalogFields,
@@ -178,6 +179,7 @@ export interface ListKindValues {
   readonly automaticTabs?: true;
   readonly tab?: false;
 }
+type LandingKind = ListKind | "results";
 const listKinds = {
   playlist: {},
   album: {},
@@ -188,21 +190,40 @@ const listKinds = {
   channel: { automaticTabs: true },
   tab: {},
   search: { howMany: 1, folder: false, alone: true, automaticTabs: true },
+  // No kind a site has: a pasted search link's, with searching off (`landingKind`).
+  results: {},
   show: {},
   feed: {},
   gallery: {},
   post: { folder: false, tab: false },
-} as const satisfies { readonly [K in ListKind]: ListKindValues };
+} as const satisfies { readonly [K in LandingKind]: ListKindValues };
 // A kind of list a level can keep a folder for.
 type FolderKind = {
-  [K in ListKind]: (typeof listKinds)[K] extends { readonly folder: false } ? never : K;
-}[ListKind];
+  [K in LandingKind]: (typeof listKinds)[K] extends { readonly folder: false } ? never : K;
+}[LandingKind];
 // A kind's values; none for a kind this core doesn't know, as one a newer
 // downloader reports.
 export const kindValuesOf = (kind: string | undefined): ListKindValues =>
-  kind !== undefined && Object.hasOwn(listKinds, kind) ? listKinds[kind as ListKind] : {};
+  kind !== undefined && Object.hasOwn(listKinds, kind) ? listKinds[kind as LandingKind] : {};
 
-/** Whether a list of this kind leaves its entries to land as if each was added alone. */
+/**
+ * The kind whose how many and landing a list goes by: its own.  But with the
+ * `search` area off (areas.ts) a site's search link is one more list a person
+ * pasted, not words they `typed` for their top result: a gallery where the
+ * site's lists are galleries of posts, else `results`.  One made of typed
+ * words, as an earlier core with the area on stored it, stays a search.
+ */
+export const landingKind = (
+  kind: string | undefined,
+  o: { readonly site: string; readonly typed: boolean; readonly off: OffParts },
+): string | undefined =>
+  kind !== "search" || o.typed || !o.off.areas.has("search")
+    ? kind
+    : o.site === "x" || o.site === "bluesky"
+      ? "gallery"
+      : "results";
+
+/** Whether a list of this kind (`landingKind`) leaves its entries to land as if each was added alone. */
 export const landsAlone = (kind: string | undefined): boolean => kindValuesOf(kind).alone === true;
 
 // One level a library type names, outermost first, the item's last
@@ -221,7 +242,7 @@ export interface Level {
   readonly titleAs?: "uploader" | "album" | "show";
 }
 // Every kind of list a folder can stand for.
-const anyList = (Object.keys(listKinds) as ReadonlyArray<ListKind>).filter(
+const anyList = (Object.keys(listKinds) as ReadonlyArray<LandingKind>).filter(
   (k): k is FolderKind => kindValuesOf(k).folder !== false,
 );
 

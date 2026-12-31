@@ -1748,6 +1748,12 @@ export function useOff(): ReadonlySet<string> | undefined {
   return useLiveNames().off;
 }
 
+/**
+ * Whether the core searches sites for words and names, so what an add takes says so: not until a
+ * core first answers.
+ */
+export const useSearches = (): boolean => useOff()?.has("search") === false;
+
 /** What the areas the core turns off own (client `offParts`), for a control that lists choices or their values. */
 export function useOffParts(): OffParts {
   const { off } = useLiveNames();

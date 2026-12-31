@@ -53,6 +53,7 @@ import {
   exitOf,
   notFound,
   reportAdded,
+  searchesFor,
   restartLine,
   settle,
   timeoutFlag,
@@ -60,6 +61,7 @@ import {
 import { canAsk, confirmed, emit, exact, Exit, exitCodes, Json, secret, stdout } from "./out.ts";
 import {
   actionHelp,
+  searchActionHelp,
   appOnly,
   callCommand,
   entryFlagTable,
@@ -2436,6 +2438,7 @@ const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
           pick,
           refFlags,
           hasChoices ? view.choices : [],
+          searchesFor(view),
         ),
       );
   }
@@ -2472,6 +2475,7 @@ const actionCommand = (
   pick: (input: Obj) => ReturnType<typeof refOf>,
   refFlags: typeof entryFlags | {},
   unsettable: ReadonlyArray<Field>,
+  searches: boolean,
 ) => {
   const flags = actionFlags(t, a.params);
   // A result's action that is an add takes an add's choices, past what the
@@ -2751,7 +2755,13 @@ const actionCommand = (
           );
         if (failed !== undefined) return yield* failed;
       }).pipe(Effect.catchTag("Refused", refused)),
-  ).pipe(Command.withDescription(actionHelp[t.type]?.[a.code] ?? helpOf(a.message)));
+  ).pipe(
+    Command.withDescription(
+      (searches ? searchActionHelp[t.type]?.[a.code] : undefined) ??
+        actionHelp[t.type]?.[a.code] ??
+        helpOf(a.message),
+    ),
+  );
 };
 
 // An action's catalog message names each param as `{param}`, which the

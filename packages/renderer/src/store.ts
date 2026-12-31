@@ -615,6 +615,7 @@ export {
   usePopular,
   useOff,
   useOffParts,
+  useSearches,
   useKindUses,
   useEnumMessages,
   useFollowed,

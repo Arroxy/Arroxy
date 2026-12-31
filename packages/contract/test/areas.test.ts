@@ -30,12 +30,33 @@ test.each(Object.keys(areaParts) as ReadonlyArray<Area>)(
     const parts = areaParts[area];
     const on = names([]);
     const off = names([area]);
-    const own = [parts.refs, parts.choices, parts.settings, parts.actions, parts.codes].flat();
+    const own = [parts.refs, parts.choices, parts.settings, parts.preferences, parts.codes].flat();
     for (const name of own) {
       expect(on, name).toContain(`"${name}"`);
       expect(off, name).not.toContain(`"${name}"`);
     }
+    // By where it stands, since a kind of list or a page may have the name too.
+    const actions = (areas: ReadonlyArray<Area>) =>
+      servedWith(areas).codes.flatMap((c) => (c.kind === "action" ? [c.code] : []));
+    for (const code of parts.actions) {
+      expect(actions([])).toContain(code);
+      expect(actions([area])).not.toContain(code);
+    }
     const [onDefs, offDefs] = [defsOf([]), defsOf([area])];
+    const inputs = (defs: Node) =>
+      (defs["Input"]["anyOf"] as ReadonlyArray<Node>).map(
+        (m) => m["properties"]["_tag"]["enum"][0],
+      );
+    const planned = (defs: Node) =>
+      Object.keys(defs["Planned"]["properties"]["input"]["properties"]);
+    for (const f of parts.planned) {
+      expect(planned(onDefs)).toContain(f);
+      expect(planned(offDefs)).not.toContain(f);
+    }
+    for (const tag of parts.inputs) {
+      expect(inputs(onDefs)).toContain(tag);
+      expect(inputs(offDefs)).not.toContain(tag);
+    }
     for (const [tag, fields] of Object.entries(parts.where)) {
       const def = `${pascal(tag)}Where`;
       for (const f of fields ?? []) {
@@ -59,7 +80,7 @@ test.each(Object.keys(areaParts) as ReadonlyArray<Area>)(
     for (const [def, vs] of values)
       for (const v of vs) {
         expect(onDefs[def]["enum"]).toContain(v);
-        expect(offDefs[def]["enum"]).not.toContain(v);
+        expect(offDefs[def]?.["enum"] ?? []).not.toContain(v);
       }
     // Of whichever records they group.
     const groupKeys = (defs: Node) =>

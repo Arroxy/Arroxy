@@ -1486,6 +1486,10 @@ const inputOf = (arg: string) =>
     ? { _tag: "file", path: path.resolve(arg) }
     : { _tag: "link", url: typedLink(arg) ?? arg };
 
+/** Whether the core `view` serves searches a site for words, so commands offer it (areas.ts, `search`). */
+export const searchesFor = (view: SchemaView): boolean =>
+  view.meanings("search").some((m) => m.kind === "action");
+
 // How words typed where links go are searched for instead: the core's Search
 // of all of them together, since a shell splits a name typed without quotes,
 // as the command that adds it.  Nothing where the core offers none.
@@ -1532,12 +1536,14 @@ const searchesHint = (search: Obj) =>
 
 // `--search` and `--site`: the one search they make, or undefined without
 // them.  `named`: the arguments beside them, which a search takes none of.
+const typedIn = (i: Obj, flag: string) =>
+  Option.getOrUndefined((i[flag] ?? Option.none()) as Option.Option<string>);
 const searchOf = (i: Obj, named: ReadonlyArray<string>, from: boolean) =>
   Effect.gen(function* () {
-    const typed = Option.getOrUndefined(i["search"] as Option.Option<string>);
-    const on = Option.getOrUndefined(i["site"] as Option.Option<string>);
+    const typed = typedIn(i, "search");
+    const on = typedIn(i, "site");
     if (typed === undefined)
-      return on === undefined || Option.isSome(i["names"] as Option.Option<string>)
+      return on === undefined || typedIn(i, "names") !== undefined
         ? undefined
         : yield* usageSay("follow.siteNeedsSearch");
     const words = searchWordsOf(typed);
@@ -1557,13 +1563,17 @@ const searchOf = (i: Obj, named: ReadonlyArray<string>, from: boolean) =>
   });
 
 // What `file` holds, or what is piped in for `-`; `pipe`: what to say where
-// nothing is.
-const bytesFrom = (file: string, pipe: string) =>
+// nothing is, and `unread` where it can't be read.
+const bytesFrom = (
+  file: string,
+  pipe: Parameters<typeof usageSay>[0],
+  unread: Parameters<typeof usageSay>[0] = "follow.cantReadFile",
+) =>
   file === "-" && process.stdin.isTTY === true
     ? usageSay(pipe)
     : Effect.tryPromise(async () =>
         file === "-" ? stdinBytes() : new Uint8Array(fs.readFileSync(file)),
-      ).pipe(Effect.catch(() => usageSay("follow.cantReadFile", { from: file })));
+      ).pipe(Effect.catch(() => usageSay(unread, { from: file })));
 
 const songListHint = () =>
   say("follow.songList", { command: commandLine(["arroxy", "add", "--names", "playlist.csv"]) });
@@ -1573,11 +1583,11 @@ const songListHint = () =>
 // was named too, which names go without.
 const namesFrom = (i: Obj, beside: boolean) =>
   Effect.gen(function* () {
-    const file = Option.getOrUndefined(i["names"] as Option.Option<string>);
+    const file = typedIn(i, "names");
     if (file === undefined) return undefined;
     if (beside) return yield* usageSay("follow.namesAlone");
     const read = songsIn(file, yield* bytesFrom(file, "follow.pipeNames"));
-    const on = Option.getOrUndefined(i["site"] as Option.Option<string>);
+    const on = typedIn(i, "site");
     if (!("lists" in read))
       return yield* usageSay(
         read.lacks === undefined
@@ -1700,9 +1710,15 @@ const tellTaken = (ref: Obj) =>
 // download or that repeat one before them, which an add would skip too;
 // and of those it sends, how many you have and which are already in
 // Downloads (`InputPlan.verdict`), which the add still sends.
-const linksFrom = (from: string, all: boolean) =>
+const linksFrom = (from: string, all: boolean, searches: boolean) =>
   Effect.gen(function* () {
-    const text = textOf(yield* bytesFrom(from, "follow.pipeLinks"));
+    const text = textOf(
+      yield* bytesFrom(
+        from,
+        "follow.pipeLinks",
+        searches ? "follow.cantReadFile" : "follow.cantReadLinks",
+      ),
+    );
     // A plain list, one word to a line, means each line as a link, those
     // that hold none too, which the core says why it leaves out, as it does
     // an `add <word>`: anything else, a page, a CSV or notes, is read for
@@ -1828,6 +1844,8 @@ export const reportAdded = (
     // for the words, or which searches there are.
     readonly typed?: ReadonlyArray<string>;
     readonly search?: Obj | undefined;
+    // The core searches (`searchesFor`), so what a song list could do instead is said.
+    readonly searches?: boolean;
     // The inputs are names: once followed, what each took is said.
     readonly names?: boolean;
   },
@@ -1893,7 +1911,7 @@ export const reportAdded = (
     yield* searchHint(leftOut("not_a_link").flatMap((n) => o.typed?.[n] ?? [])).pipe(
       Effect.catch(() => Effect.void),
     );
-    if (leftOut("copy_protected").length > 0)
+    if (o.searches === true && leftOut("copy_protected").length > 0)
       yield* emit("status", { code: "song_list", params: {} }, songListHint);
     if (o.search !== undefined && leftOut("not_searchable").length > 0)
       yield* searchesHint(o.search).pipe(Effect.catch(() => Effect.void));
@@ -1918,7 +1936,44 @@ export const reportAdded = (
     if (code !== 0) return yield* new Exit({ code });
   });
 
+const searchExamples = [
+  {
+    command: 'arroxy add --search "lofi mix"',
+    description: "Search YouTube and download the top result",
+  },
+  {
+    command: 'arroxy add --search "lofi mix" --site youtube-music --ask',
+    description: "Search another site, and pick from its results",
+  },
+  {
+    command: "arroxy add --names songs.txt",
+    description: "Find each song of a list, one name a line, and download it",
+  },
+];
+// What an add takes where the core searches.
+const searchFlags = {
+  search: Flag.String("search").pipe(
+    Flag.withDescription(
+      "Search a site for these words in place of a link, and download the top result; --how-many takes more, --ask lists the results to pick from",
+    ),
+    Flag.optional,
+  ),
+  names: Flag.String("names").pipe(
+    Flag.withDescription(
+      "Search for each name in this file, one a line or a song list saved as a table, such as a Spotify playlist saved with Exportify or the ZIP of all of them, or - for stdin, and download the result that fits it best; the ones to check are listed at the end",
+    ),
+    Flag.optional,
+  ),
+  site: Flag.String("site").pipe(
+    Flag.withDescription(
+      "With --search or --names, where to search, such as youtube-music or bluesky (a name it doesn't know lists them all); else the site last picked in Arroxy's window, or YouTube",
+    ),
+    Flag.optional,
+  ),
+};
+
 export const addCommand = (view: SchemaView) => {
+  const searches = searchesFor(view);
   const flags = fieldFlags(
     view.choices,
     [
@@ -1950,24 +2005,7 @@ export const addCommand = (view: SchemaView) => {
         ),
         Flag.optional,
       ),
-      search: Flag.String("search").pipe(
-        Flag.withDescription(
-          "Search a site for these words in place of a link, and download the top result; --how-many takes more, --ask lists the results to pick from",
-        ),
-        Flag.optional,
-      ),
-      names: Flag.String("names").pipe(
-        Flag.withDescription(
-          "Search for each name in this file, one a line or a song list saved as a table, such as a Spotify playlist saved with Exportify or the ZIP of all of them, or - for stdin, and download the result that fits it best; the ones to check are listed at the end",
-        ),
-        Flag.optional,
-      ),
-      site: Flag.String("site").pipe(
-        Flag.withDescription(
-          "With --search or --names, where to search, such as youtube-music or bluesky (a name it doesn't know lists them all); else the site last picked in Arroxy's window, or YouTube",
-        ),
-        Flag.optional,
-      ),
+      ...(searches ? searchFlags : {}),
       allSites: Flag.Boolean("all-sites").pipe(
         Flag.withDescription(
           "With --from, also send links no site Arroxy knows claims, which it leaves out otherwise",
@@ -2046,7 +2084,7 @@ export const addCommand = (view: SchemaView) => {
           from !== undefined || named.length > 0 || search !== undefined,
         );
         if (from === undefined && named.length === 0 && search === undefined && names === undefined)
-          return yield* usageSay("follow.nameToAdd");
+          return yield* usageSay(searches ? "follow.nameToAdd" : "follow.linkToAdd");
         const found =
           from === undefined
             ? {
@@ -2057,7 +2095,7 @@ export const addCommand = (view: SchemaView) => {
                 inDownloads: [] as ReadonlyArray<string>,
                 inDownloadsAt: [] as ReadonlyArray<number>,
               }
-            : yield* linksFrom(from, i["allSites"] === true);
+            : yield* linksFrom(from, i["allSites"] === true, searches);
         const others = [...found.other.values()].reduce((a, b) => a + b, 0);
         if (from !== undefined && found.links.length === 0 && named.length === 0)
           return yield* usage(() =>
@@ -2133,6 +2171,7 @@ export const addCommand = (view: SchemaView) => {
         yield* reportAdded(json, {
           said: new Set(found.inDownloadsAt.map((j) => named.length + j)),
           typed: named,
+          searches,
           search: search ?? names?.[0],
           names: names !== undefined,
           noWait: i["noWait"] === true || i["paused"] === true,
@@ -2141,7 +2180,11 @@ export const addCommand = (view: SchemaView) => {
         });
       }).pipe(Effect.catchTag("Refused", (r) => refused(r, { inputs: "link" }))),
   ).pipe(
-    Command.withDescription("Add links or a search, and follow their tasks to the end"),
+    Command.withDescription(
+      searches
+        ? "Add links or a search, and follow their tasks to the end"
+        : "Add links, and follow their tasks to the end",
+    ),
     Command.withExamples([
       {
         command: "arroxy add <link>",
@@ -2152,18 +2195,7 @@ export const addCommand = (view: SchemaView) => {
         description: "Only the sound, and the same for this site's later links",
       },
       { command: "arroxy add <link> <link>", description: "Several links in one add" },
-      {
-        command: 'arroxy add --search "lofi mix"',
-        description: "Search YouTube and download the top result",
-      },
-      {
-        command: 'arroxy add --search "lofi mix" --site youtube-music --ask',
-        description: "Search another site, and pick from its results",
-      },
-      {
-        command: "arroxy add --names songs.txt",
-        description: "Find each song of a list, one name a line, and download it",
-      },
+      ...(searches ? searchExamples : []),
       {
         command: "arroxy add --from bookmarks.html",
         description: "Every link in a file that a site Arroxy knows claims",
@@ -2303,6 +2335,7 @@ const lookUp = <R>(
 
 // `plan`: what an add of these would make, without adding it.
 export const planCommand = (view: SchemaView) => {
+  const searches = searchesFor(view);
   const flags = fieldFlags(view.choices, ["profile", "set"], { ask: true });
   return Command.make(
     "plan",
@@ -2352,7 +2385,7 @@ export const planCommand = (view: SchemaView) => {
           p.input?.ignored !== undefined
             ? [
                 w.code("ignored", p.input.ignored),
-                ...(p.input.ignored.code === "copy_protected" ? [songListHint()] : []),
+                ...(searches && p.input.ignored.code === "copy_protected" ? [songListHint()] : []),
               ].join("\n")
             : p.input?.repeatOf !== undefined
               ? w.code("skip", {

@@ -738,6 +738,9 @@
       "label": "{count, plural, other {コピーしたリンク #件、サイトは{sites}}}",
       "open": "表示",
       "drop": "{count, plural, other {コピーしたリンクを非表示}}"
+    },
+    "links": {
+      "label": "ダウンロードするリンク"
     }
   },
   "pastePane": {
@@ -820,7 +823,15 @@
     "empty": "リンクを貼り付けるか入力するか、ファイルを開いて始めてください",
     "left": "{count, plural, other {#件のリンクが未選択です}}",
     "replaces": "{count, plural, other {「解析」を実行すると、待機中の#件のリンクが置き換えられます}}",
-    "lookUp": "{count, plural, =0 {解析} other {#件のリンクを解析}}"
+    "lookUp": "{count, plural, =0 {解析} other {#件のリンクを解析}}",
+    "links": {
+      "buttonHint": "リンクのリスト、リンクを含むテキスト、またはリンクを含むファイルを追加",
+      "title": "複数のリンクを追加",
+      "box": "リンク、またはリンクを含むテキスト",
+      "keysHint": "{enter}でリンクを解析、{shiftEnter}で改行します。",
+      "placeholder": "1行に1つのリンク、またはリンクを含む任意のテキスト（メモ、メール、保存したページなど）",
+      "fileTypes": ".txt、.csv、.html、ブックマーク：Arroxyがファイル内のリンクを見つけます"
+    }
   },
   "folder": {
     "saveTo": "保存先",

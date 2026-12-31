@@ -14536,6 +14536,61 @@ it.effect(
     }),
 );
 
+// A release that turns searching off keeps what an earlier core searched for,
+// and a site's search link is one more list a person pastes.
+it.effect(
+  "with searching off, a search, a name and the site they go to are refused, text that is no link is said to be none and offers no search, a pasted search link keeps as many as any list, and names searched for before still keep one result each",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const lookUp = (inputs: ReadonlyArray<Rec>) =>
+        h.call("add", { inputs, facts: { lookUp: true } });
+      const typed = { _tag: "search", on: "youtube", words: "lofi mix" };
+      const before = yield* lookUp([typed]);
+      const keeps = (r: Rec) =>
+        Effect.map(h.tasks.addRecord(r["add"]["key"]), (a) => (a as Rec)["paste"]["keeps"]);
+      expect(yield* keeps(before)).toBe(1);
+      const named = yield* h.call("add", {
+        inputs: ["Paper Moon", "Glass River"].map((words) => ({ ...typed, words, match: {} })),
+        facts: { lookUp: true },
+        key: "names",
+      });
+      yield* h.settingsWrite([
+        { ref: { _tag: "device", id: h.device }, patch: { searchOn: "youtube-music" } },
+      ]);
+      yield* h.turnOff(["search"]);
+      const device = { _tag: "device", id: h.device };
+      for (const [method, payload, path] of [
+        ["add", { inputs: [typed] }, ["inputs", 0]],
+        ["plan", { of: { _tag: "links", inputs: [{ ...typed, match: {} }] } }, ["of", "inputs", 0]],
+        [
+          "edit",
+          { batch: [{ ref: device, patch: { searchOn: "x" } }] },
+          ["batch", 0, "patch", "searchOn"],
+        ],
+      ] as const)
+        expect(yield* Effect.flip(h.call(method, payload)), method).toMatchObject({
+          _tag: "not_built",
+          problems: [{ path }],
+        });
+      const [words] = (yield* h.call("plan", {
+        of: { _tag: "links", inputs: [{ _tag: "link", url: "lofi mix" }] },
+      }))["planned"] as ReadonlyArray<Rec>;
+      expect(words!["input"]).toMatchObject({ taken: false, ignored: { code: "not_a_link" } });
+      expect(words!["input"]).not.toHaveProperty("searches");
+      expect(words!["input"]["actions"]).toEqual([]);
+      expect((yield* h.call("get", { ref: device }))["spec"]).not.toHaveProperty("searchOn");
+      expect(yield* keeps(named)).toBe(1);
+      const pasted = yield* lookUp([
+        { _tag: "link", url: "https://www.youtube.com/results?search_query=sea" },
+      ]);
+      expect(yield* keeps(pasted)).toBe(100);
+
+      yield* h.turnOff([]);
+      expect((yield* h.call("get", { ref: device }))["spec"]["searchOn"]).toBe("youtube-music");
+    }),
+);
+
 // Bug: the plan of a paste repeated for each link all that its links have in
 // common, so past some thousand it was too large to send.
 it.effect(

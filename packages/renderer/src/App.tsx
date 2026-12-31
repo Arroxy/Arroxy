@@ -34,7 +34,15 @@ import { EditPane } from "@/screens/profiles/EditPane";
 import { useEditHost } from "@/screens/profiles/useEditHost";
 import { EditLayerCtx } from "@/view/editLayer";
 import { MOBILE_BREAKPOINT, useIsMobile, useNarrower } from "@/hooks/use-mobile";
-import { type Action, StoreProvider, type Toast, useAdds, useNamedTasks, useStore } from "@/store";
+import {
+  type Action,
+  StoreProvider,
+  type Toast,
+  useAdds,
+  useNamedTasks,
+  useSearches,
+  useStore,
+} from "@/store";
 import { dirOf, useText } from "@/i18n";
 import { useTranslation } from "react-i18next";
 import { showLanguage } from "@/lib/i18n";
@@ -307,6 +315,7 @@ function Frame({
 }) {
   const s = useStore();
   const x = useText();
+  const searching = useSearches();
   usePrefs();
   const [chosen, setSelected] = useState<string>();
   // The screen whose download the details show: they stay with it, shown
@@ -704,7 +713,9 @@ function Frame({
                 : !picked && pasteShows
                   ? x.t(
                       pasteShows === "several"
-                        ? "several.title"
+                        ? searching
+                          ? "several.title"
+                          : "several.links.title"
                         : pasteShows === "paste"
                           ? "pastePane.label"
                           : "add.choicesLabel",

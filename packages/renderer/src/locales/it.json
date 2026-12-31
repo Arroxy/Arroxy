@@ -738,6 +738,9 @@
       "label": "{count, plural, one {# link copiato, da {sites}} many {# di link copiati, da {sites}} other {# link copiati, da {sites}}}",
       "open": "Mostra",
       "drop": "{count, plural, one {Ignora il link copiato} many {Ignora i link copiati} other {Ignora i link copiati}}"
+    },
+    "links": {
+      "label": "Link da scaricare"
     }
   },
   "pastePane": {
@@ -820,7 +823,15 @@
     "empty": "Incolla, digita o apri un file per iniziare",
     "left": "{count, plural, one {# link non selezionato} many {# di link non selezionati} other {# link non selezionati}}",
     "replaces": "“Analizza” sostituisce {count, plural, one {# link in attesa} many {i link in attesa (#)} other {i link in attesa (#)}}",
-    "lookUp": "{count, plural, =0 {Analizza} one {Analizza # link} many {Analizza # di link} other {Analizza # link}}"
+    "lookUp": "{count, plural, =0 {Analizza} one {Analizza # link} many {Analizza # di link} other {Analizza # link}}",
+    "links": {
+      "buttonHint": "Aggiungi un elenco di link, un testo qualsiasi con dei link o un file che li contiene",
+      "title": "Aggiungi più link",
+      "box": "Link o un testo qualsiasi con dei link",
+      "keysHint": "{enter} analizza i link; {shiftEnter} va a capo.",
+      "placeholder": "Un link per riga, o qualsiasi testo con link: note, un'email, una pagina salvata",
+      "fileTypes": ".txt, .csv, .html, segnalibri: Arroxy trova i link al loro interno"
+    }
   },
   "folder": {
     "saveTo": "Salva in",

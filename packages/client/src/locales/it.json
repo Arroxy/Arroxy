@@ -2433,7 +2433,9 @@
       "addedPaused": "In pausa: avviali con {command}",
       "reportsNotice": "Arroxy ha un messaggio per te sui report di utilizzo. Per leggerlo e rispondere: {command}",
       "inDownloads": "vedilo con {show} o aggiungilo di nuovo con --again",
-      "remakeUnderway": "vedila con {show}"
+      "remakeUnderway": "vedila con {show}",
+      "linkToAdd": "Indica un link da aggiungere, oppure un file di link con --from",
+      "cantReadLinks": "Impossibile leggere {from}: indica un file di link, oppure - per i link passati tramite pipe"
     },
     "values": {
       "setTakes": "--set accetta {form}, non {given}",

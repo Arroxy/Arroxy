@@ -2433,7 +2433,9 @@
       "addedPaused": "Gepauzeerd: start ze met {command}",
       "reportsNotice": "Arroxy heeft een bericht voor je over gebruiksrapporten. Om het te lezen en te beantwoorden: {command}",
       "inDownloads": "bekijk hem met {show}, of voeg hem opnieuw toe met --again",
-      "remakeUnderway": "bekijk hem met {show}"
+      "remakeUnderway": "bekijk hem met {show}",
+      "linkToAdd": "Geef een link op om toe te voegen, of --from een bestand met links",
+      "cantReadLinks": "Kan {from} niet lezen: geef een bestand met links op, of - voor links via een pipe"
     },
     "values": {
       "setTakes": "--set verwacht {form}, niet {given}",

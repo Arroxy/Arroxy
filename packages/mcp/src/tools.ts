@@ -138,12 +138,19 @@ const SEARCH_EXAMPLE = JSON.stringify({
   inputs: [{ _tag: "search", words: "lofi mix" }],
 });
 
+// Whether a release searches sites for words, so the tools speak of it.
+const searches = !offInRelease.includes("search");
+
 const JOBS = [
   `See what a link would download, without adding it: plan ${PLAN_EXAMPLE}.`,
   "See what a link holds, its title and a list's size, without downloading it: write plan's look_up action, wait on its add, then get its task. The look-up is this session's: a second replaces it, and it goes when the session ends.",
   `Download a link or a playlist: add ${ADD_EXAMPLE}. ${FOLLOW}`,
   `Download a list's first N, or all of it: add ${FIRST_N_EXAMPLE}, then wait as above; howMany takes a number or all; under all, a list no one has seen yet keeps at most 1,000, and its task then offers take_rest, which asks the person past that. For a link that doesn't say whether it is a list (plan's names: unsaid), howMany 1 takes just one item. A paste's Download, its add's accept action, takes it in its howMany slot.`,
-  `Find a video or song by its name: add ${SEARCH_EXAMPLE}, then wait as above: it takes the top result. choices {"entries":"ask"} lists the results as its task's question instead, to pick from, and howMany takes more of them. Its on names the site, by a key plan's searches lists. For a list of names, one input each with match {}: each takes the one result that fits its name, and a check_match notice says what to look at where none does. For a song list saved as a file, such as a Spotify playlist saved with Exportify, add's songs in place of inputs.`,
+  ...(searches
+    ? [
+        `Find a video or song by its name: add ${SEARCH_EXAMPLE}, then wait as above: it takes the top result. choices {"entries":"ask"} lists the results as its task's question instead, to pick from, and howMany takes more of them. Its on names the site, by a key plan's searches lists. For a list of names, one input each with match {}: each takes the one result that fits its name, and a check_match notice says what to look at where none does. For a song list saved as a file, such as a Spotify playlist saved with Exportify, add's songs in place of inputs.`,
+      ]
+    : []),
   "Answer what a download asks: get its task, then write the question's answer action with its slots filled.",
   "Find out why something is stuck or failed: find tasks, or get one task.",
   "Fix what holds many downloads at once: get the queue and read its troubles, each a hold or failure about one site, tool or folder with how many it holds; find a trouble's of, then write the fix action that set offers, which reaches every download in it. Retry all failed is the queue's own retry action.",
@@ -403,7 +410,7 @@ const neverFits = (args: Obj): boolean => {
 const planRead = read(
   "plan",
   "plan",
-  `Read what links are and what adding them would download, without adding anything: a dry run of add for a link, a video, a playlist, a channel or a search's words. Each link's input says what it names (unsaid: the link doesn't say whether it is one video or a list, known once looked up) and its verdict: the person has it, or it is already in Downloads, where its actions offer Download again, which makes another copy. For one link: plan ${PLAN_EXAMPLE}. Several links too big for one result come without each link's biggest parts, named in its omitted with the plan of that link alone, which reads them.`,
+  `Read what links are and what adding them would download, without adding anything: a dry run of add for a link, a video, a playlist, a channel${searches ? " or a search's words" : ""}. Each link's input says what it names (unsaid: the link doesn't say whether it is one video or a list, known once looked up) and its verdict: the person has it, or it is already in Downloads, where its actions offer Download again, which makes another copy. For one link: plan ${PLAN_EXAMPLE}. Several links too big for one result come without each link's biggest parts, named in its omitted with the plan of that link alone, which reads them.`,
   { omit: ["serverOk", "alike"] },
 );
 
@@ -539,6 +546,7 @@ const wait: Tool = {
 
 // ---- the writes
 
+const plainAdd = (o: Parameters<typeof shallow>[1]) => shallow("add", o);
 // `add`'s schema, with `songs`, which this adapter reads and the contract has
 // no field for.
 const withSongs = (o: Parameters<typeof shallow>[1]) => {
@@ -603,16 +611,17 @@ const songsRead = (args: Obj): { readonly payload: Obj; readonly told: Obj } => 
   };
 };
 
-const add: Tool = {
+/** The add tool; `searches`: with searches for words, and a song list's songs. */
+export const addTool = (searches: boolean): Tool => ({
   name: "add",
-  description: `Download links: add one or more links, a playlist or channel, or words to search a site for ({"_tag":"search","words":"…"}, with on for another site than the person's own), to Arroxy's queue. A key is required, so a retried call never adds twice. ${FOLLOW} A big add answers its first tasks, and made.of lists all of them through find. An action on a downloaded file (a result's trim, extract audio, convert) is an add too: one that would change the file itself, sending the old one to the OS trash, is refused would_delete: send that action's call through delete.`,
+  description: `Download links: add one or more links, a playlist or channel${searches ? `, or words to search a site for ({"_tag":"search","words":"…"}, with on for another site than the person's own)` : ""}, to Arroxy's queue. A key is required, so a retried call never adds twice. ${FOLLOW} A big add answers its first tasks, and made.of lists all of them through find. An action on a downloaded file (a result's trim, extract audio, convert) is an add too: one that would change the file itself, sending the old one to the OS trash, is refused would_delete: send that action's call through delete.`,
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,
     idempotentHint: true,
     openWorldHint: true,
   },
-  inputSchema: withSongs({
+  inputSchema: (searches ? withSongs : plainAdd)({
     required: ["key"],
     omit: ["noDelete", "serverOk"],
     say: {
@@ -637,7 +646,7 @@ const add: Tool = {
       ...told,
     }));
   },
-};
+});
 
 const FILL = {
   type: "array",
@@ -852,7 +861,16 @@ const del: Tool = {
 };
 
 /** The eight tools, in the order a host lists them. */
-export const tools: ReadonlyArray<Tool> = [describeTool, plan, add, get, find, wait, write, del];
+export const tools: ReadonlyArray<Tool> = [
+  describeTool,
+  plan,
+  addTool(searches),
+  get,
+  find,
+  wait,
+  write,
+  del,
+];
 
 // ---- results
 

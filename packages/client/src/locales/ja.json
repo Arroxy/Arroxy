@@ -2433,7 +2433,9 @@
       "addedPaused": "一時停止中：開始するには {command} を実行してください",
       "reportsNotice": "使用状況レポートについて、Arroxy からメッセージがあります。確認して回答するには：{command}",
       "inDownloads": "{show} で確認するか、--again でもう一度追加できます",
-      "remakeUnderway": "{show} で確認できます"
+      "remakeUnderway": "{show} で確認できます",
+      "linkToAdd": "追加するリンクを指定するか、--from でリンクを記載したファイルを指定してください",
+      "cantReadLinks": "{from} を読み取れません。リンクを記載したファイルを指定するか、パイプで渡す場合は - を指定してください。"
     },
     "values": {
       "setTakes": "--set には {given} ではなく {form} を指定してください",

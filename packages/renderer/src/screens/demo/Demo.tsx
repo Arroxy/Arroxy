@@ -23,13 +23,20 @@ import { cn } from "@/lib/utils";
 import { KeysPill } from "@/screens/firstStart/Rows";
 import { AddCard } from "@/screens/queue/AddCard";
 import { DownloadTile, PausedItem, RowTile } from "@/screens/queue/AddTiles";
-import { AddFoot, AddFrame, LinkField, PasteButton, TilesRow } from "@/screens/queue/PasteBar";
+import {
+  AddFoot,
+  AddFrame,
+  boxHint,
+  LinkField,
+  PasteButton,
+  TilesRow,
+} from "@/screens/queue/PasteBar";
 import { DownloadWith, useWithText } from "@/screens/queue/DownloadWith";
 import { PasteSummary } from "@/screens/queue/PasteOfSeveral";
 import { JustThisOnce, ProfilePicker } from "@/screens/queue/QuickSettings";
 import { ProfileWhy } from "@/screens/queue/SiteProfile";
 import { CanDoEntry, ScreensNav, SettingsEntry } from "@/screens/nav/ScreensNav";
-import { type Action, type Task, useStore } from "@/store";
+import { type Action, type Task, useSearches, useStore } from "@/store";
 import { activeProfileOf, downloadHint } from "@/view/profile";
 import type { ProfileLine } from "@/view/siteProfile";
 import { sidebarWidth } from "@/view/text";
@@ -301,6 +308,7 @@ export function DemoAddBar({
   picked?: string | undefined;
 }) {
   const x = useText();
+  const searching = useSearches();
   const s = useStore();
   const empty = link === undefined;
   const held = !empty || several !== undefined;
@@ -351,7 +359,7 @@ export function DemoAddBar({
           tabIndex={-1}
           rows={1}
           value={link ?? ""}
-          placeholder={x.t(narrow ? "add.placeholderNarrow" : "add.placeholder")}
+          placeholder={boxHint(x, searching, narrow)}
           onChange={none}
         />
       }
@@ -411,7 +419,7 @@ export function DemoAddBar({
           <RowTile
             icon={ClipboardList}
             title={x.t("several.button")}
-            hint={x.t("several.buttonHint")}
+            hint={x.t(searching ? "several.buttonHint" : "several.links.buttonHint")}
           />
         </div>
       </AddFoot>

@@ -738,6 +738,9 @@
       "label": "{count, plural, one {# kopierter Link von {sites}} other {# kopierte Links von {sites}}}",
       "open": "Anzeigen",
       "drop": "{count, plural, one {Kopierten Link verwerfen} other {Kopierte Links verwerfen}}"
+    },
+    "links": {
+      "label": "Links zum Herunterladen"
     }
   },
   "pastePane": {
@@ -820,7 +823,15 @@
     "empty": "Einfügen, eingeben oder eine Datei öffnen, um zu beginnen",
     "left": "{count, plural, one {# Link nicht angehakt} other {# Links nicht angehakt}}",
     "replaces": "„Abfragen“ ersetzt {count, plural, one {den # wartenden Link} other {die # wartenden Links}}",
-    "lookUp": "{count, plural, =0 {Abfragen} one {# Link abfragen} other {# Links abfragen}}"
+    "lookUp": "{count, plural, =0 {Abfragen} one {# Link abfragen} other {# Links abfragen}}",
+    "links": {
+      "buttonHint": "Eine Liste von Links, beliebigen Text mit Links oder eine Datei mit Links hinzufügen",
+      "title": "Mehrere Links hinzufügen",
+      "box": "Links oder beliebiger Text mit Links",
+      "keysHint": "{enter} fragt die Links ab; {shiftEnter} beginnt eine neue Zeile.",
+      "placeholder": "Ein Link pro Zeile oder beliebiger Text mit Links: Notizen, eine E-Mail, eine gespeicherte Seite",
+      "fileTypes": ".txt, .csv, .html, Lesezeichen: Arroxy findet die Links darin"
+    }
   },
   "folder": {
     "saveTo": "Speicherort",

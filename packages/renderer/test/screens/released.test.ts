@@ -1,7 +1,7 @@
 // The window on a core that turns off what a release turns off (areas.ts),
 // the `released` scenario: none of those areas shows, in a window with a
 // stand-in for the desktop app's shell (`shell.ts`).
-// Shows: explore, settings.
+// Shows: explore, queue, settings.
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
 import { journey } from "./journey.ts";
@@ -14,7 +14,7 @@ beforeAll(async () => {
 });
 afterAll(() => browser?.close());
 
-test("on a core that turns off what a release does, Explore shows a video's own page, which Download adds, with no Arroxy view to switch to and Home offers no Following, and Settings has no Library section and no Show related videos", async () => {
+test("on a core that turns off what a release does, Explore shows a video's own page, which Download adds, with no Arroxy view to switch to and Home offers no Following, the box where links go says words are no link and offers no search for them or for a list of names, and Settings has no Library section and no Show related videos", async () => {
   const { page: p } = await journey(browser, "released", { shell: true });
   await p.getByRole("button", { name: "Explore" }).first().click();
   const address = p.getByRole("textbox", { name: "Address" });
@@ -34,6 +34,18 @@ test("on a core that turns off what a release does, Explore shows a video's own 
   await expect(menu.getByRole("menuitem").first()).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "Following" })).toHaveCount(0);
   await p.keyboard.press("Escape");
+
+  await p.getByRole("button", { name: "Downloads" }).first().click();
+  const box = p.getByRole("textbox", { name: "Links to download", exact: true });
+  await expect(box).toHaveAttribute("placeholder", "Paste a link to nearly any file");
+  await box.fill("lofi mix");
+  await expect(p.getByText("No link found. A link starts with https://")).toBeVisible();
+  await expect(p.getByRole("button", { name: /Search/ })).toHaveCount(0);
+  await p.getByRole("button", { name: "Several links", exact: true }).click();
+  const several = p.getByRole("complementary", { name: "Add several links" });
+  await several.getByRole("textbox").fill("Paper Moon\nGlass River");
+  await expect(several.getByText("No link found. A link starts with https://")).toBeVisible();
+  await expect(several.getByText(/name|song/i)).toHaveCount(0);
 
   await p.getByRole("button", { name: "Settings" }).first().click();
   const sections = p.getByRole("listbox", { name: "Settings sections" });

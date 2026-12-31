@@ -16343,6 +16343,25 @@
       },
       "review": "ok",
       "back": "downloading: Version {version} is being downloaded. ready: The installer for version {version} has been downloaded. To install it, restart Arroxy in its own window. saved: Arroxy {version} is in the Downloads folder of the computer Arroxy runs on. Open the new file there and then delete the old one."
+    },
+    "cli.follow.linkToAdd": {
+      "hash": "b6d43132361d414d",
+      "meaning": "2f890164929bebb7",
+      "terms": {
+        "link": "Link"
+      },
+      "review": "ok",
+      "back": "Name a link to add, or name a file of links with --from",
+      "notes": "Drop the repeated „geben Sie“: „Geben Sie einen Link zum Hinzufügen an oder mit --from eine Datei mit Links“.",
+      "polished": true
+    },
+    "cli.follow.cantReadLinks": {
+      "hash": "3ee76b8f23d3dced",
+      "terms": {
+        "link": "Link"
+      },
+      "review": "ok",
+      "meaning": "69eef5e90ce39a83"
     }
   },
   "renderer": {
@@ -34477,6 +34496,64 @@
       },
       "review": "ok",
       "back": "in “Transcripts”"
+    },
+    "add.links.label": {
+      "hash": "1fc9adc1734233aa",
+      "terms": {
+        "download": "Download",
+        "link": "Link"
+      },
+      "review": "ok",
+      "meaning": "1c2271a6476d3792"
+    },
+    "several.links.buttonHint": {
+      "hash": "8272e17c0d2aac9a",
+      "terms": {
+        "list": "Liste",
+        "link": "Link"
+      },
+      "review": "ok",
+      "meaning": "0f51d6890d58048e"
+    },
+    "several.links.title": {
+      "hash": "b7a22f8c9933094e",
+      "terms": {
+        "link": "Link"
+      },
+      "review": "ok",
+      "meaning": "041f990732a8227a"
+    },
+    "several.links.box": {
+      "hash": "014d77f4c9fd3694",
+      "terms": {
+        "link": "Link"
+      },
+      "review": "ok",
+      "meaning": "73ea57d1de2bbbcc"
+    },
+    "several.links.keysHint": {
+      "hash": "ad3977484a0aae0b",
+      "terms": {
+        "link": "Link"
+      },
+      "review": "ok",
+      "meaning": "fa0d0263b4245efa"
+    },
+    "several.links.placeholder": {
+      "hash": "fb2d6960f9e86b6d",
+      "terms": {
+        "link": "Link"
+      },
+      "review": "ok",
+      "meaning": "d4cfa57ad46fb119"
+    },
+    "several.links.fileTypes": {
+      "hash": "6450a48dc515bae4",
+      "terms": {
+        "link": "Link"
+      },
+      "review": "ok",
+      "meaning": "86683665c3eabfed"
     }
   },
   "core": {

@@ -43,6 +43,7 @@ import {
   usePasteRead,
   useStore,
   type WriteReport,
+  useSearches,
 } from "@/store";
 import { linksOf, marksCopy, pasteActions, pasteIsOne, usePasteOptions } from "@/view/paste";
 import { usePasteTasks } from "@/view/pasteTasks";
@@ -411,6 +412,7 @@ export function AddFlowProvider({
   children: ReactNode;
 }) {
   const s = useStore();
+  const searching = useSearches();
   const hereNow = useRef(here);
   hereNow.current = here;
   const [text, keepText] = useState("");
@@ -1068,7 +1070,7 @@ export function AddFlowProvider({
     const found = linksIn(pasted);
     const waiting = copiedNow.current.filter((l) => !found.includes(l));
     // Several lines with no link are a list of names, which the person sees before any is asked for.
-    if (!found.length && namesIn(pasted).length > 1) {
+    if (searching && !found.length && namesIn(pasted).length > 1) {
       setCaret(intoSeveral(pasted.trim()) + pasted.trim().length);
       pane({ open: "several" });
       return false;
@@ -1930,7 +1932,7 @@ export function AddFlowProvider({
     // As the core keeps them, so the box holds what its paste says.
     const kept = searchWordsOf(typedWords);
     // More than a search takes, which may be cut text: the box keeps the whole.
-    if (onWay.current || [...kept].length > SEARCH_WORDS_MAX) return;
+    if (!searching || onWay.current || [...kept].length > SEARCH_WORDS_MAX) return;
     const waiting: Soon = { press: { choose: "one" }, lost: options.lost };
     setSoonBoth(waiting);
     void lookUp([kept], { searched: { words: kept, on } }).then(() => {

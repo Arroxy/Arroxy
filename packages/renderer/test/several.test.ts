@@ -43,11 +43,14 @@ const bc = (n: number) => `https://artist.bandcamp.com/track/t${n}`;
 
 describe("Several links", () => {
   it("finds each link once, typed ones first, then each file's, and each line with no link as a name, which starts unticked beside links and ticked where there are none, but for a sentence", () => {
-    const found = foundIn({
-      ...emptyDraft,
-      text: `Notes from Tuesday:\n${yt(1)}\n${yt(2)} (the long one)\n\n${bc(1)}`,
-      files: [{ name: "bookmarks.html", links: [yt(2), bc(2), "https://example.org/page/17"] }],
-    });
+    const found = foundIn(
+      {
+        ...emptyDraft,
+        text: `Notes from Tuesday:\n${yt(1)}\n${yt(2)} (the long one)\n\n${bc(1)}`,
+        files: [{ name: "bookmarks.html", links: [yt(2), bc(2), "https://example.org/page/17"] }],
+      },
+      true,
+    );
     expect(found).toEqual({
       links: [yt(1), yt(2), bc(1), bc(2), "https://example.org/page/17"],
       typed: 3,
@@ -58,7 +61,7 @@ describe("Several links", () => {
     expect(tickedNames(emptyDraft, found).names).toEqual([]);
     const sentence = "I heard these at the harbour last week and would like to have them all";
     const list = { ...emptyDraft, text: `${sentence}\nPaper Moon\nGlass River` };
-    const words = (d: SeveralDraft) => tickedNames(d, foundIn(d)).names.map((n) => n.words);
+    const words = (d: SeveralDraft) => tickedNames(d, foundIn(d, true)).names.map((n) => n.words);
     expect(words(list)).toEqual(["Paper Moon", "Glass River"]);
     expect(words(turn(list, ["Paper Moon"], false))).toEqual(["Glass River"]);
   });
@@ -75,37 +78,40 @@ describe("Several links", () => {
     };
     const harbour = [{ words: "Bo Li - Harbour" }];
     const long = "Symphony No. 5 in C Minor, Op. 67: I. Allegro con brio, as it was played";
-    const read = await readFiles([
-      file(
-        "road.csv",
-        `${songs}"spotify:track:2","${long}","spotify:artist:1","Bo Li",""\n"spotify:track:3","Harbour","spotify:artist:1","Bo Li","www.foorecords.com"\n`,
-      ),
-      file("Playlist1.json", JSON.stringify(playlists)),
-      file("videos.csv", `Title,Link\nPaper Moon,${yt(1)}\n`),
-      file("sales.csv", "Month,Sum\nMay,12\n"),
-      file("parts.m3u8", "#EXTM3U\n#EXTINF:9\n"),
-      // Its tables stored as they are, as Exportify's ZIP has them.
-      new File(
-        [
-          zipSync(
-            {
-              "rain.csv": new TextEncoder().encode(songs),
-              "b/rain.csv": new TextEncoder().encode(songs),
-              "videos.csv": new TextEncoder().encode(`Title,Link\nPaper Moon,${yt(2)}\n`),
-              "sales.csv": new TextEncoder().encode("Month,Sum\nMay,12\n"),
-            },
-            { level: 0 },
-          ),
-        ],
-        "all.zip",
-      ),
-      // In a computer's old letters, its links read all the same.
-      new File([new Uint8Array(Buffer.from(`M\xe4dchen ${yt(3)}\n`, "latin1"))], "old.txt"),
-    ]);
+    const read = await readFiles(
+      [
+        file(
+          "road.csv",
+          `${songs}"spotify:track:2","${long}","spotify:artist:1","Bo Li",""\n"spotify:track:3","Harbour","spotify:artist:1","Bo Li","www.foorecords.com"\n`,
+        ),
+        file("Playlist1.json", JSON.stringify(playlists)),
+        file("videos.csv", `Title,Link\nPaper Moon,${yt(1)}\n`),
+        file("sales.csv", "Month,Sum\nMay,12\n"),
+        file("parts.m3u8", "#EXTM3U\n#EXTINF:9\n"),
+        // Its tables stored as they are, as Exportify's ZIP has them.
+        new File(
+          [
+            zipSync(
+              {
+                "rain.csv": new TextEncoder().encode(songs),
+                "b/rain.csv": new TextEncoder().encode(songs),
+                "videos.csv": new TextEncoder().encode(`Title,Link\nPaper Moon,${yt(2)}\n`),
+                "sales.csv": new TextEncoder().encode("Month,Sum\nMay,12\n"),
+              },
+              { level: 0 },
+            ),
+          ],
+          "all.zip",
+        ),
+        // In a computer's old letters, its links read all the same.
+        new File([new Uint8Array(Buffer.from(`M\xe4dchen ${yt(3)}\n`, "latin1"))], "old.txt"),
+      ],
+      true,
+    );
     const road = [{ words: "Ana Vale - Paper Moon" }, { words: `Bo Li - ${long}` }, ...harbour];
     // A link among its songs takes nothing from them, however long a title reads.
     const links = ["https://www.foorecords.com"];
-    expect(tickedNames(emptyDraft, foundIn(withFiles(emptyDraft, read))).names).toEqual(road);
+    expect(tickedNames(emptyDraft, foundIn(withFiles(emptyDraft, read), true)).names).toEqual(road);
     expect(read).toEqual([
       { name: "road.csv", links, names: road, listed: true },
       {

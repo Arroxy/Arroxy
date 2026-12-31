@@ -738,6 +738,9 @@
       "label": "{count, plural, other {# 個已複製的連結，來自 {sites}}}",
       "open": "檢視",
       "drop": "{count, plural, other {忽略已複製的連結}}"
+    },
+    "links": {
+      "label": "要下載的連結"
     }
   },
   "pastePane": {
@@ -820,7 +823,15 @@
     "empty": "貼上、輸入或開啟檔案即可開始",
     "left": "{count, plural, other {# 個連結未勾選}}",
     "replaces": "「查詢」會取代 {count, plural, other {# 個等待中的連結}}",
-    "lookUp": "{count, plural, =0 {查詢} other {查詢 # 個連結}}"
+    "lookUp": "{count, plural, =0 {查詢} other {查詢 # 個連結}}",
+    "links": {
+      "buttonHint": "新增連結清單、任何含有連結的文字，或包含連結的檔案",
+      "title": "新增多個連結",
+      "box": "連結，或任何含有連結的文字",
+      "keysHint": "{enter} 查詢連結；{shiftEnter} 換行。",
+      "placeholder": "每行一個連結，或任何含有連結的文字：筆記、電子郵件、您儲存的網頁",
+      "fileTypes": ".txt、.csv、.html、書籤：Arroxy 會找出其中的連結"
+    }
   },
   "folder": {
     "saveTo": "儲存至",

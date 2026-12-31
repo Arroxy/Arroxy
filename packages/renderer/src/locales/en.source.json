@@ -3541,6 +3541,20 @@
         "text": "{count, plural, one {Dismiss the copied link} other {Dismiss the copied links}}",
         "note": "Name and hint of the ✕ button that takes the copied links waiting to be added out of the add panel. The links stay on the clipboard."
       }
+    },
+    "links": {
+      "label": {
+        "text": "Links to download",
+        "note": "Accessible name (read by screen readers) of the big text box where the person pastes links to download."
+      },
+      "placeholder": {
+        "text": "Paste a link to nearly any file",
+        "note": "Grey hint text inside the empty box where links are pasted."
+      },
+      "placeholderNarrow": {
+        "text": "Paste a link",
+        "note": "Grey hint text inside the empty paste box while a side pane is open beside the queue and the box is narrow. A shorter form of the box's usual hint."
+      }
     }
   },
   "pastePane": {
@@ -3992,6 +4006,32 @@
     "lookUpAll": {
       "text": "Look up {count, number}",
       "note": "The same button when both links and names are ticked. {count} is how many of both together."
+    },
+    "links": {
+      "buttonHint": {
+        "text": "Add a list of links, any text with links in it, or a file of them",
+        "note": "Tooltip for the button that opens the multi-link panel. Says what can be given: a list of links, any text containing links, or a file."
+      },
+      "title": {
+        "text": "Add several links",
+        "note": "Heading of the panel where the person adds many links at once."
+      },
+      "box": {
+        "text": "Links, or any text with links in it",
+        "note": "Accessible label of the large text box where links or text containing links are pasted. Not visible as text on screen."
+      },
+      "keysHint": {
+        "text": "{enter} looks up the links; {shiftEnter} starts a new line.",
+        "note": "Small hint under the large text box of the multi-link panel. {enter} and {shiftEnter} are the Enter key and the Shift and Enter keys together, shown as key caps; the first looks the links up, the second starts a new line in the box."
+      },
+      "placeholder": {
+        "text": "One link per line, or any text with links in it: notes, an email, a page you saved",
+        "note": "Greyed hint inside the empty text box. Explains that links may be one per line or buried in other text such as notes, an email or a saved web page."
+      },
+      "fileTypes": {
+        "text": ".txt, .csv, .html, bookmarks: Arroxy finds the links in it",
+        "note": "Small hint next to the open-file button. Lists file types it accepts (the extensions stay as they are) and says the app extracts the links from them. Arroxy is the app name."
+      }
     }
   },
   "folder": {

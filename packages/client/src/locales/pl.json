@@ -2433,7 +2433,9 @@
       "addedPaused": "Wstrzymane: uruchom je poleceniem {command}",
       "reportsNotice": "Arroxy ma dla Ciebie wiadomość o statystykach użytkowania. Aby ją przeczytać i odpowiedzieć: {command}",
       "inDownloads": "zobacz go poleceniem {show} albo dodaj ponownie z --again",
-      "remakeUnderway": "zobacz je poleceniem {show}"
+      "remakeUnderway": "zobacz je poleceniem {show}",
+      "linkToAdd": "Podaj link do dodania lub plik z linkami przez --from",
+      "cantReadLinks": "Nie można odczytać {from}: podaj plik z linkami lub - dla linków z potoku"
     },
     "values": {
       "setTakes": "--set przyjmuje {form}, nie {given}",

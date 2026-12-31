@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 import { ConnectError } from "@arroxy/client/session";
 import { CallFailed, type Core, failed } from "../src/core.ts";
 import type { CallToolResult } from "@modelcontextprotocol/server";
-import { Ask, call, type Host, RESULT_LIMIT, tools, WAIT_LIMIT_MS } from "../src/tools.ts";
+import { addTool, Ask, call, type Host, RESULT_LIMIT, tools, WAIT_LIMIT_MS } from "../src/tools.ts";
 import { PROGRESS_MS, type Response } from "../src/wait.ts";
 import { roundOf } from "../src/form.ts";
 import { pageWords } from "../src/pageWords.ts";
@@ -84,15 +84,15 @@ it("add searches for each song of a song list's file, says how many are too long
     return path.join(dir, name);
   };
   const { core, sent } = recording();
+  const adding = async (songs: object, key = "k") =>
+    (await call(addTool(true), { key, songs }, core, {})).result as CallToolResult & {
+      structuredContent: any;
+    };
   const road = file(
     "road.csv",
     "Title,Artist,Length\nPaper Moon,Ana Vale,3:41\n" + `${"x".repeat(300)},Bo,\n`,
   );
-  const { result: added } = await run(
-    "add",
-    { key: "k", songs: { file: road, on: "youtube-music" } },
-    core,
-  );
+  const added = await adding({ file: road, on: "youtube-music" });
   expect(sent.map((s) => s.payload)).toEqual([
     expect.objectContaining({
       key: "k",
@@ -109,8 +109,8 @@ it("add searches for each song of a song list's file, says how many are too long
   expect(sent[0]!.payload).not.toHaveProperty("songs");
   expect(added.structuredContent).toMatchObject({ songsTooLong: 1 });
   const all = zip("all.zip", { "road.csv": table, "contacts.csv": "Name,Phone\nAna,12\n" });
-  const zipped = await run("add", { key: "z", songs: { file: all } }, core);
-  expect(zipped.result.structuredContent).toMatchObject({ filesWithoutSongs: ["contacts.csv"] });
+  const zipped = await adding({ file: all }, "z");
+  expect(zipped.structuredContent).toMatchObject({ filesWithoutSongs: ["contacts.csv"] });
   expect(sent.pop()!.payload).toMatchObject({
     inputs: [{ _tag: "search", words: "Ana Vale - Paper Moon" }],
   });
@@ -124,7 +124,7 @@ it("add searches for each song of a song list's file, says how many are too long
     file("bands.csv", "Name,Band,Phone\nAna,3,12\n"),
     zip("mixed.zip", { "road.csv": table, "diary.csv": "Title,By\nFire Bob,Ana\n" }),
   ]) {
-    const { result } = await run("add", { key: "k", songs: { file: f } }, core);
+    const result = await adding({ file: f });
     expect(result.isError, f).toBe(true);
   }
   expect(sent).toHaveLength(1);
@@ -350,6 +350,21 @@ describe("the reads", () => {
     const keys = choices.map((c) => c.key);
     expect(keys).toContain("howMany");
     for (const unbuilt of ["files", "liveEnd", "seedLimit"]) expect(keys).not.toContain(unbuilt);
+  });
+
+  it("tell an agent it can search for a name only while a release searches", async () => {
+    const index = (await run("describe", {}, recording().core)).result.structuredContent;
+    const add = await run("describe", { type: "add" }, recording().core);
+    const told = JSON.stringify([
+      instructions,
+      index.jobs,
+      tools.map((t) => [t.description, t.inputSchema]),
+      add.result.structuredContent,
+    ]);
+    const speaks = /"search\\?"|words to search|song list|by its name|"songs"|searches lists/.test(
+      told,
+    );
+    expect(speaks).toBe(!offInRelease.includes("search"));
   });
 
   it("describe a section alone, a type's actions, filters or fields, as all that section holds, as the type's whole view shows it", async () => {
@@ -2072,7 +2087,7 @@ describe("what the adapter tells an agent", () => {
   it("shows an add, in the server's instructions and in describe's jobs, that the core takes once the add tool sends it", async () => {
     const jobs = (await run("describe", {}, recording().core)).result.structuredContent.jobs;
     const shown = [...adds(instructions), ...adds((jobs as ReadonlyArray<string>).join("\n"))];
-    expect(shown).toHaveLength(4);
+    expect(shown).toHaveLength(offInRelease.includes("search") ? 3 : 5);
     const required = tool("add").inputSchema["required"] as ReadonlyArray<string>;
     for (const args of shown) {
       // A host checks the tool's own schema before it calls.

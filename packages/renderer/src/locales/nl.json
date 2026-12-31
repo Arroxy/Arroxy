@@ -738,6 +738,9 @@
       "label": "{count, plural, one {# gekopieerde link van {sites}} other {# gekopieerde links van {sites}}}",
       "open": "Bekijken",
       "drop": "{count, plural, one {Gekopieerde link negeren} other {Gekopieerde links negeren}}"
+    },
+    "links": {
+      "label": "Links om te downloaden"
     }
   },
   "pastePane": {
@@ -820,7 +823,15 @@
     "empty": "Plak, typ of open een bestand om te beginnen",
     "left": "{count, plural, one {# link niet aangevinkt} other {# links niet aangevinkt}}",
     "replaces": "Opzoeken vervangt de {count, plural, one {# wachtende link} other {# wachtende links}}",
-    "lookUp": "{count, plural, =0 {Opzoeken} one {# link opzoeken} other {# links opzoeken}}"
+    "lookUp": "{count, plural, =0 {Opzoeken} one {# link opzoeken} other {# links opzoeken}}",
+    "links": {
+      "buttonHint": "Voeg een lijst met links toe, tekst met links erin of een bestand met links",
+      "title": "Meerdere links toevoegen",
+      "box": "Links, of tekst met links erin",
+      "keysHint": "{enter} zoekt de links op; {shiftEnter} begint een nieuwe regel.",
+      "placeholder": "Eén link per regel, of tekst met links erin: notities, een e-mail, een opgeslagen pagina",
+      "fileTypes": ".txt, .csv, .html, bladwijzers: Arroxy vindt de links erin"
+    }
   },
   "folder": {
     "saveTo": "Opslaan in",

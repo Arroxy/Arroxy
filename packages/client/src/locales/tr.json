@@ -2433,7 +2433,9 @@
       "addedPaused": "Duraklatıldı: {command} ile başlatın",
       "reportsNotice": "Arroxy'nin kullanım raporlarıyla ilgili size bir mesajı var. Okuyup yanıtlamak için: {command}",
       "inDownloads": "{show} ile görüntüleyin veya --again ile yeniden ekleyin",
-      "remakeUnderway": "{show} ile görüntüleyin"
+      "remakeUnderway": "{show} ile görüntüleyin",
+      "linkToAdd": "Eklenecek bir bağlantı belirtin veya --from ile bağlantı içeren bir dosya verin",
+      "cantReadLinks": "{from} okunamıyor: bağlantı içeren bir dosya ya da yönlendirilen bağlantılar için - belirtin"
     },
     "values": {
       "setTakes": "--set {form} bekler, {given} değil",

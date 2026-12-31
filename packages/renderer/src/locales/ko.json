@@ -738,6 +738,9 @@
       "label": "{count, plural, other {복사한 링크 #개, 사이트: {sites}}}",
       "open": "보기",
       "drop": "{count, plural, other {복사한 링크 무시}}"
+    },
+    "links": {
+      "label": "다운로드할 링크"
     }
   },
   "pastePane": {
@@ -820,7 +823,15 @@
     "empty": "시작하려면 링크를 붙여넣거나 입력하거나 파일을 여세요",
     "left": "{count, plural, other {선택하지 않은 링크 #개}}",
     "replaces": "“조회”를 누르면 {count, plural, other {대기 중인 링크 #개}}가 대체됩니다",
-    "lookUp": "{count, plural, =0 {조회} other {링크 #개 조회}}"
+    "lookUp": "{count, plural, =0 {조회} other {링크 #개 조회}}",
+    "links": {
+      "buttonHint": "링크 목록, 링크가 포함된 텍스트 또는 링크가 담긴 파일을 추가합니다",
+      "title": "여러 링크 추가",
+      "box": "링크 또는 링크가 포함된 텍스트",
+      "keysHint": "{enter} 키로 링크를 조회하고 {shiftEnter} 키로 줄을 바꿉니다.",
+      "placeholder": "한 줄에 링크 하나씩, 또는 링크가 포함된 아무 텍스트(메모, 이메일, 저장한 페이지)",
+      "fileTypes": ".txt, .csv, .html, 북마크: Arroxy에서 링크를 찾아냅니다"
+    }
   },
   "folder": {
     "saveTo": "저장 위치",

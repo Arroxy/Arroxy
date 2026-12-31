@@ -603,10 +603,7 @@ export const ResultW = writable(
 
 export const AddW = writable(
   {
-    inputs: req(
-      arr(Input),
-      "The links, files or library results to download, or words to search for",
-    ), // never changed once created
+    inputs: req(arr(Input), "What to download, such as a link"), // never changed once created
     // The profile the add resolved when it was made; `add` without one
     // gives each link its site's profile, else the session device's
     // (ARCHITECTURE.md, Adds and subscriptions, "Which profile a link

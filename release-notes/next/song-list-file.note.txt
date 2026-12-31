@@ -1,1 +1,0 @@
-Open a song list saved as a file, such as a Spotify playlist saved with Exportify, and Arroxy looks for each song on YouTube or another site.

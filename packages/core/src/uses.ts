@@ -542,7 +542,7 @@ export const usesOfChanged = (
       return name === undefined ? [] : [`setting.${name}`];
     }),
     ...c.device.flatMap(({ name: k }) =>
-      Object.hasOwn(deviceNames, k)
+      Object.hasOwn(deviceNames, k) && !parts.preferences.has(k)
         ? [`setting.${deviceNames[k as keyof typeof deviceNames]}`]
         : [],
     ),

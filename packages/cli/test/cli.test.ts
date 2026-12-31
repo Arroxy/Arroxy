@@ -9653,8 +9653,11 @@ it("on a core that turns areas off, the CLI has no command for what they own, wh
   expect(whole.printed).not.toMatch(/\n\s+passage\s/);
   // Nor a flag, a value or a verb of transcripts, or an example of one.
   for (const of of [[], ["add"], ["result"], ["task"], ["defaults", "set"]]) {
-    expect(await help(released, ...of), of.join(" ")).not.toMatch(/transcript|drop-extra/i);
+    expect(await help(released, ...of), of.join(" ")).not.toMatch(
+      /transcript|drop-extra|--search|--names\s|songs\.txt|top result/i,
+    );
   }
+  expect(await help(on, "add")).toMatch(/--search[^]*--names/);
   expect(await help(on, "add")).toMatch(/--extras\.transcript/);
   expect(await help(on, "result")).toMatch(/get-transcript/);
   expect(await help(on, "task")).toMatch(/drop-extra/);

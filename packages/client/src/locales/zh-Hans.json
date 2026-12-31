@@ -2433,7 +2433,9 @@
       "addedPaused": "已暂停：用 {command} 开始这些下载",
       "reportsNotice": "Arroxy 有一条关于使用情况报告的提示。要查看并回答：{command}",
       "inDownloads": "用 {show} 查看，或用 --again 重新添加",
-      "remakeUnderway": "用 {show} 查看"
+      "remakeUnderway": "用 {show} 查看",
+      "linkToAdd": "请指定要添加的链接，或用 --from 指定一个包含链接的文件",
+      "cantReadLinks": "无法读取 {from}：请指定一个链接文件，或用 - 读取管道传入的链接"
     },
     "values": {
       "setTakes": "--set 需要 {form}，而不是 {given}",

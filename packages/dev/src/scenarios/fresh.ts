@@ -14,7 +14,7 @@ export const fresh: Scenario = {
 
 export const released: Scenario = {
   about:
-    "a fresh core that turns off what a release turns off: the media library, transcripts and the YouTube Arroxy view",
+    "a fresh core that turns off what a release turns off, such as the media library, searching by name and the YouTube Arroxy view",
   releaseAreas: true,
   build: () => Effect.succeed({ refs: [] }),
 };

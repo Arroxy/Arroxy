@@ -93,6 +93,21 @@ export const showExamples: {
   ],
 };
 
+const DOWNLOAD_PASTE =
+  "Download what a paste looked up: each list its first entries, as many as --how-many says, else the load limit setting";
+const ADD_PASTE =
+  "Add what a paste looked up without starting it: each list its first entries, as many as --how-many says, else the load limit setting";
+// The same as `actionHelp`, for a core that searches sites for words.
+const TOP = ", and a search its top result";
+export const searchActionHelp: {
+  readonly [type: string]: { readonly [code: string]: string };
+} = {
+  add: {
+    accept: `${DOWNLOAD_PASTE}${TOP}`,
+    answer_paused: `${ADD_PASTE}${TOP}`,
+  },
+};
+
 // An action's line in the help where its message, written for one record,
 // says less than the command does, by type and code, in a user's words:
 // help has no record to fill a message's `{path}` or `{output}` from.
@@ -107,10 +122,8 @@ export const actionHelp: {
     clear: "Clear what a paste looked up, keeping the downloads it started",
     restore_paste: "Bring back the paste a new paste or Clear set aside",
     choose_list: "Open the list",
-    accept:
-      "Download what a paste looked up: each list its first entries, as many as --how-many says, else the load limit setting, and a search its top result",
-    answer_paused:
-      "Add what a paste looked up without starting it: each list its first entries, as many as --how-many says, else the load limit setting, and a search its top result",
+    accept: DOWNLOAD_PASTE,
+    answer_paused: ADD_PASTE,
   },
   queue: {
     retry: "Retry every download that failed, except those removed at their site",

@@ -2433,7 +2433,9 @@
       "addedPaused": "متوقف مؤقتًا: لبدء التنزيلات، يمكن تشغيل {command}",
       "reportsNotice": "لدى Arroxy رسالة لك بشأن تقارير الاستخدام. لقراءتها والإجابة عنها: {command}",
       "inDownloads": "للعرض: {show}، أو للإضافة مجددًا: --again",
-      "remakeUnderway": "للعرض: {show}"
+      "remakeUnderway": "للعرض: {show}",
+      "linkToAdd": "يجب تحديد رابط للإضافة، أو ملف روابط عبر --from",
+      "cantReadLinks": "تتعذّر قراءة {from}: يجب تحديد ملف روابط، أو - للروابط الممرّرة عبر أنبوب"
     },
     "values": {
       "setTakes": "يقبل --set الصيغة {form}، وليس {given}",

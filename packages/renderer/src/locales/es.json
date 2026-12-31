@@ -738,6 +738,9 @@
       "label": "{count, plural, one {# enlace copiado, de {sites}} many {# de enlaces copiados, de {sites}} other {# enlaces copiados, de {sites}}}",
       "open": "Ver",
       "drop": "{count, plural, one {Descartar el enlace copiado} many {Descartar los enlaces copiados} other {Descartar los enlaces copiados}}"
+    },
+    "links": {
+      "label": "Enlaces para descargar"
     }
   },
   "pastePane": {
@@ -820,7 +823,15 @@
     "empty": "Pega, escribe o abre un archivo para empezar",
     "left": "{count, plural, one {# enlace queda sin marcar} many {# de enlaces quedan sin marcar} other {# enlaces quedan sin marcar}}",
     "replaces": "«Consultar» reemplaza {count, plural, one {el enlace pendiente} many {los enlaces pendientes (#)} other {los # enlaces pendientes}}",
-    "lookUp": "{count, plural, =0 {Consultar} one {Consultar # enlace} many {Consultar # de enlaces} other {Consultar # enlaces}}"
+    "lookUp": "{count, plural, =0 {Consultar} one {Consultar # enlace} many {Consultar # de enlaces} other {Consultar # enlaces}}",
+    "links": {
+      "buttonHint": "Agrega una lista de enlaces, cualquier texto que contenga enlaces o un archivo con ellos",
+      "title": "Agregar varios enlaces",
+      "box": "Enlaces, o cualquier texto con enlaces",
+      "keysHint": "{enter} consulta los enlaces; {shiftEnter} empieza una línea nueva.",
+      "placeholder": "Un enlace por línea, o cualquier texto con enlaces: notas, un correo, una página que guardaste",
+      "fileTypes": ".txt, .csv, .html, marcadores: Arroxy encuentra los enlaces que contienen"
+    }
   },
   "folder": {
     "saveTo": "Guardar en",

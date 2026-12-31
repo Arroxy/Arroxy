@@ -311,7 +311,8 @@ export const makeShown = (
 
   // The list of `entry` holds what the entry leads to and `thing`; its own
   // entry leads to the list itself, which it never holds.  A search holds
-  // nothing: what it found is the person's own.
+  // nothing: what it found is the person's own, whatever areas are off, since
+  // what the Library keeps has to be right once they are on.
   const hold = (
     entry: string,
     thing: ItemKey | undefined,

@@ -9047,6 +9047,14 @@
       "remakeUnderway": {
         "text": "see it with {show}",
         "note": "Indented line of `arroxy add` under a remake of a file it left out because another remake of the same file, such as a conversion, hasn't ended. {show} is a command to type, such as arroxy task show t_abc, which stays as written."
+      },
+      "linkToAdd": {
+        "text": "Name a link to add, or --from a file of links",
+        "note": "Error of `arroxy add` when it is given nothing to add. Keep the flag name --from unchanged."
+      },
+      "cantReadLinks": {
+        "text": "Can't read {from}: name a file of links, or - for links piped in",
+        "note": "Error of `arroxy add --from` when the file cannot be read. {from} is the path the user typed."
       }
     },
     "values": {
