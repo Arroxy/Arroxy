@@ -667,6 +667,26 @@ describe.each(["1.0.0", "1.3.1"])("the database saved from %s", (version) => {
           path.join(dir, "arroxy.db"),
         );
         const S = 1_000_000;
+        // A download asked whether this is a bot, and one refused without a why.
+        const waiting = (site: string, bot: object) =>
+          `'${JSON.stringify({
+            why: "connection",
+            tried: [{ engine: "yt-dlp", identity: "anonymous", answer: "turned_away", ...bot }],
+            wait: {
+              held: true,
+              tools: {},
+              route: "direct",
+              rounds: 0,
+              stamp: 11,
+              pace: {
+                last: S,
+                at: 1801 * S,
+                waits: 2,
+                key: `again:turned_away:${site}:direct:yt-dlp`,
+              },
+            },
+          })}'`;
+        const [botWait, plainWait] = [waiting("tiktok", { bot: true }), waiting("x", {})];
         older(
           dir,
           `DELETE FROM sites_cooldowns; DELETE FROM sites_account_starts;
@@ -679,7 +699,15 @@ describe.each(["1.0.0", "1.3.1"])("the database saved from %s", (version) => {
               ('youtube', 'direct', NULL, 'thumbnail', NULL, ${3 * S}, ${950 * S}, 9, 0),
               ('youtube', 'direct', NULL, NULL, 'cobalt', ${S}, ${600 * S}, 10, 0);
             INSERT INTO sites_account_starts (site, at) VALUES
-              ('youtube', 11), ('youtube', 12), ('pixiv', 13)`,
+              ('youtube', 11), ('youtube', 12), ('pixiv', 13);
+            DELETE FROM sites_identities;
+            INSERT INTO sites_identities (task, epoch, item, identity, at, why) VALUES
+              ('bot', 1, 'i', 'signed_in', 1, ${botWait}),
+              ('plain', 1, 'i', 'signed_in', 1, ${plainWait});
+            PRAGMA ignore_check_constraints = 1;
+            INSERT INTO sites_identities (task, epoch, item, identity, at, why)
+              VALUES ('damaged', 1, 'i', 'signed_in', 1, '{"wh');
+            PRAGMA ignore_check_constraints = 0`,
         );
         const opened = yield* logging([], Effect.scoped(openDatabase(dir, 1, () => Effect.void)));
         expect(opened._tag).toBe("open");
@@ -687,17 +715,18 @@ describe.each(["1.0.0", "1.3.1"])("the database saved from %s", (version) => {
           read(
             dir,
             `SELECT g.site, g.route, coalesce(a.site, g.account) AS account, g.extras, g.why,
-                g.since / ${S} AS since, g.until / ${S} AS until, g.stamp, g.resets
+                g.since / ${S} AS since, g.until / ${S} AS until, g.wait / ${S} AS wait, g.stamp, g.resets
               FROM sites_gates g LEFT JOIN sites_accounts a ON a.id = g.account
               ORDER BY g.stamp`,
           ),
         ).toEqual(
           [
-            ["vimeo", "direct", null, 0, "blocked", 1, 900, 5, 0],
-            ["youtube", "http://p:1", "anonymous", 0, "slow_down", 1, 901, 6, 0],
-            ["youtube", "direct", "youtube", 0, "slow_down", 0, 7200, 7, 1],
-            ["youtube", "direct", null, 1, "slow_down", 3, 950, 9, 0],
-          ].map(([site, route, account, extras, why, since, until, stamp, resets]) => ({
+            ["vimeo", "direct", null, 0, "blocked", 1, 900, 899, 5, 0],
+            ["youtube", "http://p:1", "anonymous", 0, "slow_down", 1, 901, 900, 6, 0],
+            ["youtube", "direct", "youtube", 0, "slow_down", 0, 7200, 7200, 7, 1],
+            ["youtube", "direct", null, 1, "slow_down", 3, 950, 947, 9, 0],
+            ["tiktok", "direct", "anonymous", 0, "bot_check", 1, 1801, 7200, 11, 0],
+          ].map(([site, route, account, extras, why, since, until, wait, stamp, resets]) => ({
             site,
             route,
             account,
@@ -705,6 +734,7 @@ describe.each(["1.0.0", "1.3.1"])("the database saved from %s", (version) => {
             why,
             since,
             until,
+            wait,
             stamp,
             resets,
           })),

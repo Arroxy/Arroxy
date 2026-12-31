@@ -17,7 +17,10 @@
 // fill in an open question take turns too, as one more key per turn key,
 // though no turn key's waiting step holds them back.  A turn that came to
 // nothing, as a fetch whose links expired, is given back: the step that
-// redoes it takes none, and the key gets back its place.  Why: one big add
+// redoes it takes none, and the key gets back its place.  So does the key of
+// a look-up between two downloaders (`Hold.midway`), whose next start takes its
+// turn again: links added one by one are each looked up whole, so a site that
+// refuses them is known to after a few, not once each was asked for.  Why: one big add
 // never starves the rest, a list's look-ups filling in its question never
 // hold back a link added meanwhile nor wait out another add's burst, and a
 // download whose links expired never waits behind adds made after it.
@@ -1098,7 +1101,8 @@ export const makeDispatcher = Effect.fn(function* (
         const key = rotates ?? o.turn;
         if (!arrived.has(key)) arrived.set(key, ++seq);
         const took = lastStart.get(key);
-        if (o.redoes !== undefined && took?.step === stepId(o.redoes)) {
+        const again = o.redoes ?? (o.hold?.midway === true ? step : undefined);
+        if (again !== undefined && took?.step === stepId(again)) {
           setTurn(key, took.before);
           lastStart.delete(key);
         }

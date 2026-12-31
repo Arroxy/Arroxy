@@ -63,7 +63,10 @@ export const useDoorSays = () => {
       ? t("queue.line.door.open")
       : d.is === "trying"
         ? t("queue.line.door.trying")
-        : d.why === "slow_down" || d.why === "blocked"
+        : d.why === "slow_down" ||
+            d.why === "blocked" ||
+            d.why === "bot_check" ||
+            d.why === "unclear"
           ? t(`queue.line.door.${d.why}`)
           : t("queue.line.door.closed");
 };

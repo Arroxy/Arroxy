@@ -715,6 +715,8 @@
         "trying": "One download tries",
         "slow_down": "Asked to slow down",
         "blocked": "Blocked us",
+        "bot_check": "Asked if we're a bot",
+        "unclear": "Refused without a reason",
         "noAnswer": "No answer",
         "of": "{who}: {says}",
         "closed": "Closed"

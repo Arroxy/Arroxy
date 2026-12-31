@@ -1309,6 +1309,12 @@ const restingHolds: ReadonlySet<string> = new Set(["page_unread"]);
 const slowHolds: ReadonlySet<string> = new Set([...restingHolds, "turned_away"]);
 // Those and the start time the caller, or another, gave the add.
 const settlingHolds: ReadonlySet<string> = new Set([...slowHolds, "starts_at"]);
+// A closed site settles a `wait` too while it stays closed for about half an
+// hour more: a minute less, since the first look comes after it closed.
+const closedLong = (h: Hold, at: Micros) =>
+  (h.code === "cooldown" || h.code === "blocked" || h.code === "quota") &&
+  h.until !== undefined &&
+  h.until - at >= 29 * 60_000_000;
 // Those, and a site's limits that last hours or more: what ends work no list
 // shows waiting (`endsIfHeld`).
 const endingHolds: ReadonlySet<string> = new Set([...settlingHolds, "quota", "allowance"]);
@@ -13003,6 +13009,7 @@ export const makeTasks = (
           {
             ...(step.kind === "fetch" ? {} : { request: step.kind }),
             ...(range === undefined ? {} : { range }),
+            list: lists.parentOf(t.id).pipe(Effect.orElseSucceed(() => undefined)),
             ...(roleOf(w.plan, step.kind) === "main" ? {} : { role: "extra" as const }),
             ...(file
               ? {
@@ -17164,16 +17171,22 @@ export const makeTasks = (
     dispatcher()
       .readyOf(t.id)
       .filter((step) => step.epoch === t.epoch);
-  // Whether a task only waits on a hold of `codes`: every step it has
-  // waiting is on one, and none runs, a walk's look-up included.
-  const onlyHeldOn = (codes: ReadonlySet<string>) => (id: string) =>
+  // Whether a task only waits on holds `is` says: every step it has waiting
+  // is on one, and none runs, a walk's look-up included.
+  const onlyHeld = (is: (h: Hold, at: Micros) => boolean) => (id: string) =>
     Effect.gen(function* () {
       const steps = dispatcher().readyOf(id);
+      const at = yield* now;
+      const held = (s: StepRef) => {
+        const h = dispatcher().lastHold(s);
+        return h !== undefined && is(h, at);
+      };
       // Nearly every task answers here, with no read of its walk.
-      if (!steps.every((s) => codes.has(dispatcher().lastHold(s)?.code ?? ""))) return false;
+      if (!steps.every(held)) return false;
       const [first] = steps;
       return first !== undefined && !(yield* stepsAt(id, first.epoch)).some(runningStep);
     }).pipe(Effect.orDie);
+  const onlyHeldOn = (codes: ReadonlySet<string>) => onlyHeld((h) => codes.has(h.code));
   const resting = onlyHeldOn(restingHolds);
   // The tasks the lists above were last told rest, and tells them where `id`
   // does otherwise now.
@@ -17187,6 +17200,7 @@ export const makeTasks = (
       yield* Effect.orDie(listsAbove(id));
     });
   const settles = onlyHeldOn(settlingHolds);
+  const settlesWait = onlyHeld((h, at) => settlingHolds.has(h.code) || closedLong(h, at));
   const wouldEnd = onlyHeldOn(endingHolds);
   const tryable = (t: { readonly id: string; readonly epoch: number }) =>
     waitingSteps(t).some((step) => dispatcher().lastHold(step)?.tryNow === true);
@@ -26249,11 +26263,11 @@ export const makeTasks = (
     return w !== undefined && (w.movedBy ?? w.hold?.movedBy) === "person";
   };
   // Whether a `wait` that covers the task goes on for it: it hasn't ended,
-  // and waits neither on a person nor for long (`settlingHolds`).
+  // and waits neither on a person nor for long (`settlingHolds`, `closedLong`).
   const keepsWaiting = (r: TaskRead) =>
     "ended" in r.state || waitsOnPerson(r)
       ? Effect.succeed(false)
-      : Effect.map(settles(r.ref.id), (x) => !x);
+      : Effect.map(settlesWait(r.ref.id), (x) => !x);
   const waitedFor = (id: string) =>
     Effect.flatMap(env.snapshot(taskRecord(id, false)), (r) =>
       r === undefined ? Effect.succeed(false) : keepsWaiting(r),
@@ -26435,7 +26449,7 @@ export const makeTasks = (
       };
     });
   // Settled once each task has ended, waits on a person or waits for long
-  // (`settlingHolds`; `WaitAnswer`, contract calls.ts).  `goesOn`: the first
+  // (`keepsWaiting`; `WaitAnswer`, contract calls.ts).  `goesOn`: the first
   // task it isn't settled for.
   const waitLook = (ids: ReadonlyArray<string>, limit: number, within?: TaskWhere) =>
     // Read in one snapshot, as the front reads its records, so that what the

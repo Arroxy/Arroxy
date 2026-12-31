@@ -10,7 +10,8 @@
 // may go, and `told` hears when its words change.
 //
 // It hides what a refusal closes and for how long, how that grows as refusals
-// follow each other, and which one request tries for the rest; the limits, a person's own numbers among them, which kind
+// follow each other, when unclear ones close anything, and which one request
+// tries for the rest; the limits, a person's own numbers among them, which kind
 // of request each counts and how; what tells lines apart; what of these is
 // saved; and what a clock set back does to them.  It knows no link, no
 // download and no order: who goes first is the Dispatcher's, and what an
@@ -22,7 +23,7 @@ import type { SqlClient, SqlError } from "effect/sql";
 import type { Tried } from "./sites.ts";
 // How long one tries for all before the next may too: a download that hangs, or
 // a list of thousands still looked up, would hold everyone there.
-import { LEASE } from "./site-tries.ts";
+import { LEASE, SAME_IN_A_ROW, updated, type Versions } from "./site-tries.ts";
 import { type Micros, now } from "./time.ts";
 
 /** One site on one connection, by its route's key. */
@@ -49,6 +50,8 @@ export interface Ask {
   readonly by?: string;
   readonly kind: Kind;
   readonly as: Account;
+  /** The downloader a look-up goes out with, whose look-ups alone may be closed. */
+  readonly engine?: string | undefined;
   /** When the queue chose it, if earlier than now: a turn that came up since is another's. */
   readonly chosenAt?: Micros;
   /** A person waits on its answer, as on a link they just gave: a few such skip the pause. */
@@ -61,15 +64,30 @@ export interface Ask {
 
 /** What closed the site, for those `account` and `extras` name, or for all there. */
 export interface Refused {
-  /** `blocked`: it refuses this network, rather than asking to slow down. */
-  readonly why: "slow_down" | "blocked";
+  /**
+   * `blocked`: it refuses this network, rather than asking to slow down.
+   * `bot_check`: it asks whether this is a bot, which holds neither a video
+   * playing nor a page a person opens.  `unclear`: it refused several files in
+   * a row and never said why (`Pass.unclear`).
+   */
+  readonly why: "slow_down" | "blocked" | "bot_check" | "unclear";
   readonly account?: Account | undefined;
+  /** Look-ups by this downloader alone. */
+  readonly engine?: string | undefined;
+  /** What the downloaders it refused ran: a newer version may be let in (`newerTools`). */
+  readonly versions?: Versions | undefined;
   /** Extras alone. */
   readonly extras?: true | undefined;
   /** How long it said to wait; none, or 0, and Arroxy guesses. */
   readonly after?: Micros | undefined;
+  /** `after` is Arroxy's own reckoning, not the site's word. */
+  readonly reckoned?: true | undefined;
   /** The turn of the Try now that met it, which the wait names. */
   readonly tried?: ReadonlyArray<Tried> | undefined;
+  /** `Pass.unclear` alone: who with which downloader opens it, too (`unclearKey`). */
+  readonly next?: string | undefined;
+  /** `Pass.unclear` alone: the account the site has now. */
+  readonly siteAccount?: Account | undefined;
 }
 export type SiteAnswer =
   /** It let it in, which opens what this one tried for all. */
@@ -109,12 +127,15 @@ export interface Wait {
 export interface LineOf extends GateKey {
   readonly kind: Kind;
   readonly as: Account;
+  readonly engine?: string | undefined;
 }
 /** What closed a site to all on a connection, or to one account or extras alone there. */
 export interface ClosedPart {
   readonly route: string;
   readonly account: Account | undefined;
   readonly extras: boolean;
+  /** The downloader whose look-ups alone it closes. */
+  readonly engine: string | undefined;
   readonly why: Refused["why"];
   readonly since: Micros;
   /** When it may be tried again, which is past while one tries. */
@@ -175,6 +196,32 @@ export interface Pass {
    * past.
    */
   readonly refused: (r: Refused) => Effect.Effect<Wait>;
+  /**
+   * The site refused `item` and didn't say why, which says nothing sure of the
+   * rest: the third different item in a row closes that account's look-ups by
+   * the downloader it refused, or closes again what they tried for all.  Any
+   * look-up of theirs let in starts the count over.  `versions`: each
+   * downloader it refused, with what that ran, and `at` when, on the stamp
+   * clock: one told before, or from before the last let in, counts for nothing.  `until`: when another account
+   * may answer for them, which is how long it then closes.  `siteAccount`: the
+   * one the site has now, which `accountCame` tells another from.  Undefined
+   * where nothing closed.  A Try now is spent on it, by the turns in `tried`.
+   * `next`: the downloader the item goes on to, which can't be asked now: once
+   * that lets one in, what these closed is open and they count no more.
+   */
+  readonly unclear: (
+    item: string,
+    versions: Versions,
+    x: {
+      readonly siteAccount: Account | undefined;
+      readonly tried: ReadonlyArray<Tried>;
+      readonly at: { readonly [engine: string]: Micros };
+      readonly until?: Micros;
+      readonly next?: string;
+    },
+  ) => Effect.Effect<Wait | undefined>;
+  /** Whether the site is closed to the same look-up by `engine`, but for what it tries itself. */
+  readonly closedFor: (engine: string) => boolean;
   /** What closed the site to the same request as another account, but for what it tries itself. */
   readonly closedTo: (as: Account) => Effect.Effect<Wait | undefined>;
   /** Another site refused it, as where a page's video is that one's: what `ask` waits for there. */
@@ -230,6 +277,8 @@ const MINUTE = 60 * 1_000_000;
 // twice as long each time in a row, up to `LONGEST`.
 const COOLDOWN = 15 * MINUTE;
 const LONGEST = 6 * HOUR;
+const firstWait = (why: Refused["why"]) =>
+  why === "bot_check" || why === "unclear" ? 2 * COOLDOWN : COOLDOWN;
 // A site that names a shorter time and refuses again after it isn't asked
 // sooner than this.
 const LEAST_AGAIN = MINUTE;
@@ -260,7 +309,9 @@ const EXTRA_PAUSE = [1000, 3000] as const;
 interface Closed extends GateKey {
   readonly account?: Account | undefined;
   readonly extras?: true | undefined;
+  readonly engine?: string | undefined;
   readonly why: Refused["why"];
+  readonly versions?: Versions | undefined;
   readonly since: Micros;
   readonly until: Micros;
   // When it closed, on the stamp clock, which never goes back: a Try now gets
@@ -278,6 +329,10 @@ interface Closed extends GateKey {
   readonly resets: boolean;
   // Not saved: after a restart its wait says only what the site did.
   readonly tried?: ReadonlyArray<Tried> | undefined;
+  // The last account the site was known to have, from when it closed on.
+  readonly siteAccount?: Account | undefined;
+  // Not saved: `Refused.next`.
+  readonly next?: string | undefined;
   // The place of the one request that tries for all.
   trial?: Place | undefined;
 }
@@ -370,13 +425,23 @@ const changedBy = (had: OwnLimits | undefined, to: LimitsPatch | null): OwnLimit
   return { atOnce: of("atOnce"), pause: of("pause"), hour: of("hour") };
 };
 
-const closedKey = (c: GateKey & Pick<Refused, "account" | "extras">) =>
-  JSON.stringify([c.site, c.route, c.account ?? null, c.extras === true]);
+// None where a drive damaged them.
+const versionsIn = (kept: string | null): Versions | undefined => {
+  try {
+    return kept === null ? undefined : (JSON.parse(kept) as Versions);
+  } catch {
+    return undefined;
+  }
+};
+const closedKey = (c: GateKey & Pick<Refused, "account" | "extras" | "engine">) =>
+  JSON.stringify([c.site, c.route, c.account ?? null, c.extras === true, c.engine ?? null]);
 const covers = (c: Closed, at: Omit<LineOf, "key">) =>
   c.site === at.site &&
   c.route === at.route &&
   (c.account === undefined || c.account === at.as) &&
-  (c.extras !== true || at.kind === "extra");
+  (c.extras !== true || at.kind === "extra") &&
+  (c.engine === undefined || (looksUp(at.kind) && at.engine === c.engine)) &&
+  (c.why !== "bot_check" || isLimited(at.kind));
 // Whether it holds anyone at `at`, or one tries it for all.
 const isClosed = (c: Closed, at: Micros) =>
   c.opened === undefined && (c.trial !== undefined || c.until > at);
@@ -396,6 +461,9 @@ export const rebased = <S extends { readonly since: Micros; readonly until: Micr
  * `onKey`: wakes the steps waiting on a key.
  * `told`: those in a line would now say something else, other than a pause
  * that comes and goes.
+ * `goOn`: each who waits at a site as an account may go out as another now:
+ * `signedOut`, with an account; or as an account a bot check sent them on to,
+ * signed out again.
  * `changed`: something a site's `view` says did.
  */
 export const makeSiteGates = Effect.fn(function* (deps: {
@@ -404,11 +472,12 @@ export const makeSiteGates = Effect.fn(function* (deps: {
   readonly noted: (write: Effect.Effect<unknown, unknown>) => Effect.Effect<void>;
   readonly onKey: (key: string) => Effect.Effect<void>;
   readonly told: (line: string) => Effect.Effect<void>;
+  readonly goOn: (at: GateKey, as: Account) => Effect.Effect<void>;
   readonly changed: (site: string) => Effect.Effect<void>;
   /** Arroxy's own numbers for a site, and whether they are for all without a rule. */
   readonly ruleOf: (site: string) => Rule & { readonly shared?: true };
 }) {
-  const { sql, stamped, noted, onKey, told, changed, ruleOf } = deps;
+  const { sql, stamped, noted, onKey, told, goOn, changed, ruleOf } = deps;
   const monotonic = Effect.map(Clock.monotonicTimeNanos, (ns) => Number(ns / 1000n));
   const clocks = yield* Clock.Clock;
   const closed = new Map<string, Closed>();
@@ -488,7 +557,9 @@ export const makeSiteGates = Effect.fn(function* (deps: {
       readonly route: string;
       readonly account: string | null;
       readonly extras: number;
+      readonly downloader: string | null;
       readonly why: Refused["why"];
+      readonly versions: string | null;
       readonly since: number;
       readonly until: number;
       readonly wait: number;
@@ -496,14 +567,18 @@ export const makeSiteGates = Effect.fn(function* (deps: {
       readonly stamp: number;
       readonly named: number;
       readonly resets: number;
-    }>`SELECT site, route, account, extras, why, since, until, wait, opened, stamp, named, resets
+      readonly site_account: string | null;
+    }>`SELECT site, route, account, extras, downloader, why, versions, since, until, wait, opened,
+        stamp, named, resets, site_account
       FROM sites_gates`.pipe(Effect.orDie)) {
       const c: Closed = {
         site: r.site,
         route: r.route,
         account: r.account ?? undefined,
         extras: r.extras === 1 ? true : undefined,
+        engine: r.downloader ?? undefined,
         why: r.why,
+        versions: versionsIn(r.versions),
         since: r.since,
         until: r.until,
         wait: r.wait,
@@ -512,6 +587,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
         changed: changes,
         named: r.named === 1,
         resets: r.resets === 1,
+        siteAccount: r.site_account ?? undefined,
       };
       closed.set(closedKey(c), c);
     }
@@ -554,13 +630,16 @@ export const makeSiteGates = Effect.fn(function* (deps: {
 
   const save = (c: Closed) =>
     noted(sql`INSERT OR REPLACE INTO sites_gates
-      (site, route, account, extras, why, since, until, wait, opened, stamp, named, resets)
-      VALUES (${c.site}, ${c.route}, ${c.account ?? null}, ${c.extras === true ? 1 : 0}, ${c.why},
-        ${c.since}, ${c.until}, ${c.wait}, ${c.opened ?? null}, ${c.stamp}, ${c.named ? 1 : 0},
-        ${c.resets ? 1 : 0})`);
+      (site, route, account, extras, downloader, why, versions, since, until, wait, opened, stamp,
+        named, resets, site_account)
+      VALUES (${c.site}, ${c.route}, ${c.account ?? null}, ${c.extras === true ? 1 : 0},
+        ${c.engine ?? null}, ${c.why},
+        ${c.versions === undefined ? null : JSON.stringify(c.versions)}, ${c.since}, ${c.until}, ${c.wait}, ${c.opened ?? null}, ${c.stamp}, ${c.named ? 1 : 0},
+        ${c.resets ? 1 : 0}, ${c.siteAccount ?? null})`);
   const unsave = (c: Closed) =>
     noted(sql`DELETE FROM sites_gates WHERE site = ${c.site} AND route = ${c.route}
-      AND account IS ${c.account ?? null} AND extras = ${c.extras === true ? 1 : 0}`);
+      AND account IS ${c.account ?? null} AND extras = ${c.extras === true ? 1 : 0}
+      AND downloader IS ${c.engine ?? null}`);
 
   // Forgets what has been open by `at` for as long as its last wait, and has
   // what closed or opened later than that, while the clock ran ahead, do so now:
@@ -591,7 +670,11 @@ export const makeSiteGates = Effect.fn(function* (deps: {
   // Whether the answer to a request of `kind` is one of what closed `c`.  Its
   // files' own servers say nothing of a site.
   const answersFor = (c: Closed, kind: Kind) =>
-    c.extras === true ? kind === "extra" : asksSite(c.site, kind);
+    c.extras === true
+      ? kind === "extra"
+      : c.engine !== undefined
+        ? looksUp(kind)
+        : asksSite(c.site, kind);
   // Whether `c` holds `ask` at `at`.  Its time up, or by a Try now, one request
   // at a time tries it for all, and those it can't be told by go on.
   const holdsBack = (
@@ -795,7 +878,8 @@ export const makeSiteGates = Effect.fn(function* (deps: {
     const pressedAt = ask.tryAt ?? 0;
     const startNow = ask.startNow === true && kind === "download";
     const click = ask.click === true && looksUp(kind);
-    const key = `line:${JSON.stringify([site, route, kind, as, startNow, click, pressed])}`;
+    const engine = looksUp(kind) ? ask.engine : undefined;
+    const key = `line:${JSON.stringify([site, route, kind, as, engine ?? null, startNow, click, pressed])}`;
     const had = lines.get(key);
     if (had !== undefined) {
       had.pressedAt = Math.max(had.pressedAt, pressedAt);
@@ -807,6 +891,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
       route,
       kind,
       as,
+      engine,
       startNow,
       click,
       pressed,
@@ -884,6 +969,24 @@ export const makeSiteGates = Effect.fn(function* (deps: {
       yield* changed(site);
       yield* endsNext(site);
     });
+  // Those a bot check keeps from going signed out may go on with an account
+  // once nothing holds that: so once any of `its` opens, or its time is up and
+  // none tries it.
+  const mayGoOn = (its: ReadonlyArray<Closed>): Effect.Effect<void> =>
+    Effect.gen(function* () {
+      const at = yield* now;
+      const kept = [...closed.values()].filter(
+        (c) => c.account === signedOut && c.why === "bot_check" && isClosed(c, at),
+      );
+      const ends = its.filter((c) => c.account !== signedOut && !isClosed(c, at));
+      for (const c of kept)
+        if (ends.some((e) => e.site === c.site && e.route === c.route)) yield* goOn(c, signedOut);
+      // And those it sent on to an account may go signed out again.
+      for (const c of its)
+        if (c.account === signedOut && c.why === "bot_check" && !isClosed(c, at))
+          for (const as of new Set([...lines.values()].map((l) => l.as)))
+            if (as !== signedOut) yield* goOn(c, as);
+    });
   // Looks again once what closes a site next ends: those something else holds
   // on their way there hear of it, though no one waits for the site itself.
   const ends = new Map<string, Fiber.Fiber<void>>();
@@ -907,7 +1010,10 @@ export const makeSiteGates = Effect.fn(function* (deps: {
             Effect.suspend(() => {
               if (ends.get(site) !== own) return Effect.void;
               ends.delete(site);
-              return lookAt(site);
+              return Effect.andThen(
+                lookAt(site),
+                Effect.suspend(() => mayGoOn([...closed.values()].filter((c) => c.site === site))),
+              );
             }),
           ),
         );
@@ -937,7 +1043,8 @@ export const makeSiteGates = Effect.fn(function* (deps: {
   const close = (at: GateKey, ask: Ask, r: Refused, by: Place): Effect.Effect<Wait> =>
     Effect.gen(function* () {
       const account = r.account === undefined ? undefined : nowOf(r.account);
-      const what = { site: at.site, route: at.route, account, extras: r.extras };
+      const { extras, engine } = r;
+      const what = { site: at.site, route: at.route, account, extras, engine };
       const key = closedKey(what);
       const clock = yield* now;
       const stamp = yield* stamped;
@@ -950,10 +1057,16 @@ export const makeSiteGates = Effect.fn(function* (deps: {
         (had.trial !== undefined && had.trial === by) ||
         (!isClosed(had, clock) && by.sent >= had.changed);
       // The latest answer says whether it is a block, which never resets.
-      const resets = r.why !== "blocked" && asked !== undefined && asked > RESETS_FROM;
+      const named = asked !== undefined && r.reckoned !== true;
+      const resets = r.why !== "blocked" && named && asked > RESETS_FROM;
+      // Only what a newer downloader may change: never a cooldown or a block.
+      const versions =
+        r.why !== "bot_check" && r.why !== "unclear" ? undefined : (r.versions ?? had?.versions);
+      const first = firstWait(r.why);
       const closes = (length: Micros, wait: Micros, named: boolean): Closed => ({
         ...what,
         why: r.why,
+        versions,
         since: clock,
         until: clock + length,
         wait,
@@ -962,30 +1075,33 @@ export const makeSiteGates = Effect.fn(function* (deps: {
         named,
         resets,
         tried: r.tried,
+        next: r.next,
+        siteAccount: r.siteAccount ?? (had?.opened === undefined ? had?.siteAccount : undefined),
       });
       const next = ((): Closed => {
         if (had === undefined) {
-          const length = asked ?? COOLDOWN;
-          return closes(length, length, asked !== undefined);
+          const length = asked ?? first;
+          return closes(length, length, named);
         }
         if (isNew) {
           const length =
             asked === undefined
-              ? Math.min(LONGEST, Math.max(COOLDOWN, 2 * had.wait))
+              ? Math.min(LONGEST, Math.max(first, 2 * had.wait))
               : Math.max(LEAST_AGAIN, asked);
-          return closes(length, length, asked === length);
+          return closes(length, length, named && asked === length);
         }
-        const length = asked ?? COOLDOWN;
+        const length = asked ?? first;
         const wait = Math.max(had.wait, length);
         // It let one in since: closed again, but not as one more in a row.
-        if (had.opened !== undefined) return closes(length, wait, asked !== undefined);
+        if (had.opened !== undefined) return closes(length, wait, named);
         if (clock + length < had.until) return had;
         return {
           ...had,
           why: r.why,
+          versions,
           until: clock + length,
           wait,
-          named: asked !== undefined,
+          named,
           // The limit it named before hasn't reset yet.
           resets: resets || (had.resets && had.until > clock),
         };
@@ -994,6 +1110,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
       yield* Effect.forEach(moved, save, { discard: true });
       yield* save(next);
       yield* lookAt(at.site);
+      if (r.why === "bot_check" && account !== undefined) yield* goOn(at, account);
       // As it is closed, whatever more the asker's own line says.
       const l = lineOf(at, {
         ...ask,
@@ -1002,6 +1119,22 @@ export const makeSiteGates = Effect.fn(function* (deps: {
       });
       return yield* waitIn(l, closedStanding(next));
     });
+  // The files a site refused in a row without saying why, by who asked with
+  // which downloader.  In memory alone: a restart counts anew, and each file
+  // keeps its own wait.
+  // `from`: when one was last let in or the count last closed them, so what
+  // was refused by then is no part of it.
+  // `next`: the key of the downloader whose answer one of them was counted without.
+  const unclears = new Map<
+    string,
+    {
+      readonly from: Micros;
+      readonly items: ReadonlySet<string>;
+      readonly next?: string | undefined;
+    }
+  >();
+  const unclearKey = (at: GateKey, as: Account, engine: string | undefined) =>
+    JSON.stringify([at.site, at.route, nowOf(as), engine ?? null]);
   // Changes each closed state `which` says, by its key, as it stands once the
   // stamp is there, and tells its site's lines: whole, so none is left unwoken
   // by a try that is over.
@@ -1017,7 +1150,14 @@ export const makeSiteGates = Effect.fn(function* (deps: {
       for (const c of next) closed.set(closedKey(c), c);
       yield* Effect.forEach(next, save, { discard: true });
       yield* Effect.forEach(new Set(next.map((c) => c.site)), lookAt, { discard: true });
+      yield* mayGoOn(next);
     }).pipe(Effect.uninterruptible);
+  // One may try those closed ones `which` says at once.
+  const due = (which: (c: Closed) => boolean) =>
+    change(
+      (_, c) => c.opened === undefined && c.trial === undefined && which(c),
+      (c, at) => ({ ...c, since: Math.min(c.since, at), until: Math.min(c.until, at) }),
+    );
   // The Try now that `place` went out on is spent on all it got past: each
   // stays closed as long as it was, past that press.
   const spend = (place: Place, tried: ReadonlyArray<Tried>) =>
@@ -1027,10 +1167,10 @@ export const makeSiteGates = Effect.fn(function* (deps: {
         (place.pressedPast.has(key) && c.opened === undefined && c.changed <= place.sent),
       (c, _, stamp) => ({ ...c, trial: c.trial === place ? undefined : c.trial, stamp, tried }),
     );
-  // The site let `place` in, which opens those of what it tried `which` says.
-  const opens = (place: Place, which: (c: Closed) => boolean) =>
+  // The site let one in, which opens those `which` says.
+  const opens = (which: (c: Closed) => boolean) =>
     change(
-      (_, c) => c.trial === place && which(c),
+      (_, c) => which(c),
       (c, at, stamp) => ({ ...c, trial: undefined, opened: at, stamp, changed: ++changes }),
     );
 
@@ -1125,7 +1265,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
           const mine = [...closed.values()].filter((c) => c.trial === place);
           if (mine.length === 0) return Effect.void;
           for (const c of mine) c.trial = undefined;
-          return lookAt(site);
+          return Effect.andThen(lookAt(site), mayGoOn(mine));
         });
         const scope = yield* Effect.scope;
         yield* Scope.addFinalizer(scope, Effect.andThen(over, freeTries));
@@ -1214,7 +1354,14 @@ export const makeSiteGates = Effect.fn(function* (deps: {
               case "unanswered":
                 return yield* spend(place, a.tried);
               case "served":
-                return yield* opens(place, () => true);
+                if (looksUp(ask.kind)) {
+                  const key = unclearKey(at, ask.as, ask.engine);
+                  const begins = { from: yield* stamped, items: new Set<string>() };
+                  for (const [k, { next }] of unclears) if (next === key) unclears.set(k, begins);
+                  unclears.set(key, begins);
+                  yield* opens((c) => c.next === key && c.opened === undefined);
+                }
+                return yield* opens((c) => c.trial === place);
             }
           });
         const refused = (r: Refused) =>
@@ -1223,9 +1370,85 @@ export const makeSiteGates = Effect.fn(function* (deps: {
             // One refused as who it went out as was answered by the site, which
             // so takes this connection.  Else nobody could go and try it while
             // that account stays closed.
-            if (r.account !== undefined && r.extras !== true)
-              yield* opens(place, (c) => c.account === undefined && c.extras !== true);
+            if (r.account !== undefined && r.extras !== true && r.why !== "unclear")
+              yield* opens(
+                (c) => c.trial === place && c.account === undefined && c.extras !== true,
+              );
             if (r.tried !== undefined) yield* spend(place, r.tried);
+            return wait;
+          });
+        const unclear: Pass["unclear"] = (
+          item,
+          versions,
+          { siteAccount, tried, at: when, until, next: then },
+        ) =>
+          Effect.gen(function* () {
+            const stamp = yield* stamped;
+            const next = then === undefined ? undefined : unclearKey(at, ask.as, then);
+            const third = new Map<string, string | undefined>();
+            for (const engine of Object.keys(versions)) {
+              const key = unclearKey(at, ask.as, engine);
+              const had = unclears.get(key) ?? { from: 0, items: new Set<string>() };
+              const { from } = had;
+              if ((when[engine] ?? stamp) <= from) continue;
+              const all = new Set(had.items).add(item);
+              const without = next ?? had.next;
+              const closes = all.size >= SAME_IN_A_ROW;
+              if (closes) third.set(engine, without);
+              unclears.set(
+                key,
+                closes ? { from: stamp, items: new Set() } : { from, items: all, next: without },
+              );
+            }
+            // What it tried for all: the whole site's, or that downloader's own.
+            const mine =
+              third.size === 0
+                ? []
+                : [...closed.values()].filter(
+                    (c) => c.trial === place && (c.engine === undefined || third.has(c.engine)),
+                  );
+            const others = [...third].filter(
+              ([e]) => !mine.some((c) => c.engine === undefined || c.engine === e),
+            );
+            const closes: ReadonlyArray<Refused> = [
+              ...mine.map(({ why, account, extras, engine }) => ({
+                why,
+                account,
+                extras,
+                engine,
+                versions,
+                siteAccount,
+                next: engine === undefined ? undefined : third.get(engine),
+              })),
+              ...others.map(([engine, next]) => ({
+                why: "unclear" as const,
+                account: ask.as,
+                engine,
+                versions: { [engine]: versions[engine]! },
+                siteAccount,
+                next,
+              })),
+            ];
+            const reckoned =
+              until === undefined ? {} : { after: until - (yield* now), reckoned: true as const };
+            let wait: Wait | undefined;
+            for (const c of closes)
+              wait = yield* close(at, ask, c.why === "unclear" ? { ...c, ...reckoned } : c, place);
+            // What its Try now got past, in each downloader's turn, stays closed
+            // past that press: else it would go by it each time its own wait ends.
+            const its = { ...at, ...ask, as: nowOf(ask.as) };
+            yield* change(
+              (_, c) =>
+                c.opened === undefined &&
+                passes(c, its) &&
+                Object.keys(versions).some((engine) => covers(c, { ...its, engine })),
+              (c, _, stamp) => ({
+                ...c,
+                trial: c.trial === place ? undefined : c.trial,
+                stamp,
+                tried,
+              }),
+            );
             return wait;
           });
         let inTurn = ask.startNow !== true;
@@ -1259,6 +1482,16 @@ export const makeSiteGates = Effect.fn(function* (deps: {
               return c !== undefined && c.opened === undefined;
             }),
           refused,
+          unclear,
+          closedFor: (engine) =>
+            !Array.isArray(
+              past(
+                at,
+                { ...ask, engine, tryAt: undefined },
+                Number(clocks.currentTimeNanosUnsafe() / 1000n),
+                place,
+              ),
+            ),
           closedTo: (as) => shutTo(at, { ...ask, as }, place),
           refusedAt: (other, as, r) => close(other, as, r, place),
           answered,
@@ -1338,12 +1571,65 @@ export const makeSiteGates = Effect.fn(function* (deps: {
         yield* Effect.forEach(kept, save, { discard: true });
         yield* lookAt(site);
       }),
-    /** Offers again the first who waits at `at` as `as`: whether it may ask as that account changed. */
+    /**
+     * Offers again the first of each line at `at` as `as`: whether it may ask
+     * as that account changed, and the rest follow as it leaves.
+     */
     lookAgain: (at: GateKey, as: Account): Effect.Effect<void> =>
       Effect.forEach(
-        [...lines.values()].filter((l) => l.site === at.site && l.as === as),
+        [...lines.values()].filter(
+          (l) => l.site === at.site && l.route === at.route && l.as === nowOf(as),
+        ),
         (l) => onKey(l.key),
         { discard: true },
+      ),
+    /** Why the site is closed to `ask` now, for each thing that holds it.  Read at once, from memory. */
+    closedNow: (at: GateKey, ask: Ask): ReadonlyArray<Refused["why"]> => {
+      const clock = Number(clocks.currentTimeNanosUnsafe() / 1000n);
+      const l = { ...at, ...ask, as: nowOf(ask.as) };
+      return [...closed.values()].flatMap((c) =>
+        holdsBack(rebased(c, clock), l, clock) ? [c.why] : [],
+      );
+    },
+    /**
+     * `versions` are set up now: what refused an older one of them is due, so
+     * one tries it at once.
+     */
+    newerTools: (versions: Versions): Effect.Effect<void> =>
+      due((c) => !c.resets && c.versions !== undefined && updated(c.versions, versions)),
+    /**
+     * The account `site` has now.  Another than it had, or the first, may
+     * answer for look-ups the site refused signed out without saying why, which
+     * that refusal then says nothing of: one tries at once, or as soon as that
+     * account may be asked.  One that went and came back is no other.
+     */
+    accountCame: (site: string, as: Account): Effect.Effect<void> =>
+      change(
+        (_, c) =>
+          c.site === site &&
+          c.account === signedOut &&
+          c.why === "unclear" &&
+          c.siteAccount !== as &&
+          c.opened === undefined,
+        (c, at) => {
+          const held = standingOf(
+            lineOf(c, { kind: "look_up", as, engine: c.engine }),
+            at,
+            Number(clocks.monotonicTimeNanosUnsafe() / 1000n),
+          );
+          const from =
+            held?._tag === "closed" || held?._tag === "hour"
+              ? held.until
+              : held?._tag === "trying"
+                ? c.until
+                : at;
+          return {
+            ...c,
+            siteAccount: as,
+            since: Math.min(c.since, from),
+            until: Math.min(c.until, from),
+          };
+        },
       ),
     /** The line `ask` would wait in, for a step something else holds on its way to the site. */
     lineOf: (at: GateKey, ask: Ask): string => lineOf(at, ask).key,
@@ -1483,7 +1769,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
         total: numbers(),
         closed: [...closed.values()].flatMap((had) => {
           const c = rebased(had, at);
-          const { route, account, extras, why, since, until, named, trial } = c;
+          const { route, account, extras, engine, why, since, until, named, trial } = c;
           return c.site !== site || !isClosed(c, at)
             ? []
             : [
@@ -1491,6 +1777,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
                   route,
                   account,
                   extras: extras === true,
+                  engine,
                   why,
                   since,
                   until,

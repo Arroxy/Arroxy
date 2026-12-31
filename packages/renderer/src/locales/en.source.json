@@ -2588,6 +2588,14 @@
           "text": "Blocked us",
           "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Under a site's name, in red: the site refused Arroxy outright. Us is Arroxy."
         },
+        "bot_check": {
+          "text": "Asked if we're a bot",
+          "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Under a site's name, in amber: the site asked Arroxy to show that it isn't a bot, so its downloads wait. We is Arroxy."
+        },
+        "unclear": {
+          "text": "Refused without a reason",
+          "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Under a site's name, in amber: the site refused several downloads in a row and didn't say why, so the others wait."
+        },
         "noAnswer": {
           "text": "No answer",
           "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Under a site's name: the site didn't answer the last request."

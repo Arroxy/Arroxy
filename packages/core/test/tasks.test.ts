@@ -768,9 +768,11 @@ const setup = Effect.gen(function* () {
       _tryAt?: number,
       {
         speedLimit,
+        list: _list,
         ...more
       }: NonNullable<Call<unknown>["more"]> & {
         readonly speedLimit?: OwnLimit;
+        readonly list?: Effect.Effect<string | undefined>;
       } = {},
     ) =>
       Effect.gen(function* () {
@@ -4469,6 +4471,42 @@ it.effect(
         settled: true,
         groups: [{ key: { hold: "turned_away" }, count: 1 }],
       });
+      // So is one whose site lets nobody in for that long, but not for less.
+      const at = (yield* Clock.currentTimeMillis) * 1000;
+      const closed = (code: "cooldown" | "blocked" | "quota", minutes: number) =>
+        Effect.gen(function* () {
+          h.probeHolds.next = {
+            code,
+            params: {
+              site: "fake.test",
+              ...(code === "quota" ? { at: "1970-01-05T00:00:00Z" } : {}),
+            },
+            since: at,
+            until: at + minutes * 60_000_000,
+            keys: [],
+            startNow: false,
+            tryNow: true,
+          } as Hold;
+          const { id } = yield* h.add();
+          yield* h.until(id, (x) => x["state"]["wait"]?.["hold"]?.["code"] === code);
+          return id;
+        });
+      const short = { _tag: "task", id: yield* closed("cooldown", 15) };
+      const waited = yield* Effect.forkChild(h.call("wait", { ref: short }), {
+        startImmediately: true,
+      });
+      // Sent after it, so it has looked by the time these are answered.
+      for (const [code, minutes] of [
+        ["cooldown", 30],
+        ["blocked", 360],
+        ["quota", 300],
+      ] as const) {
+        const ref = { _tag: "task", id: yield* closed(code, minutes) };
+        expect(yield* h.call("wait", { ref })).toMatchObject({ groups: [{ key: { hold: code } }] });
+      }
+      expect(waited.pollUnsafe()).toBeUndefined();
+      yield* h.write(short.id, { want: "cancelled" });
+      yield* Fiber.join(waited);
       // Their own yt-dlp is theirs to update, or to give up for Arroxy's.
       h.probeHolds.next = unread({ own: true });
       const own = yield* h.add();

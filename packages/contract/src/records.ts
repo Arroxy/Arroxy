@@ -1722,6 +1722,8 @@ export const DeviceRecord = record("device", OwnText, DeviceOne, {
 export const GateWhy = enumOf("GateWhy", {
   slow_down: "It asked Arroxy to slow down",
   blocked: "It refused this network",
+  bot_check: "It asked whether Arroxy is a bot",
+  unclear: "It refused several downloads in a row and didn't say why",
 });
 /** What holds a line of downloads at a site. */
 export const GateHolds = enumOf("GateHolds", {
@@ -1786,7 +1788,10 @@ export const GateRecord = record("gate", OwnText, GateOne, {
       current: Schema.Boolean,
       closed: opt(GateClosed), // to all
       // To one account there; `anonymous`: signed out.
-      closedAccounts: arr(struct({ account: OwnText, closed: GateClosed })),
+      // `downloader`: only what that one looks up.
+      closedAccounts: arr(
+        struct({ account: OwnText, downloader: opt(OwnText), closed: GateClosed }),
+      ),
       extrasClosed: opt(GateClosed), // to subtitles and pictures alone
       lines: arr(
         struct({

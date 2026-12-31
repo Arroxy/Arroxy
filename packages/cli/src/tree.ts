@@ -1925,7 +1925,7 @@ const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
             const ofType =
               t.type === "gate"
                 ? {
-                    of: (r: Obj) => `${gateLines(r)[0]!.trim()}; ${gateLimits(r)[0]!}`,
+                    of: (r: Obj) => `${gateLines(r, w)[0]!.trim()}; ${gateLimits(r)[0]!}`,
                     ...(Object.keys(where).length === 0
                       ? { none: [say("tree.gatesIdle", { command: "arroxy limits list --every" })] }
                       : {}),
@@ -3150,15 +3150,17 @@ const nextInLine = (gate: Obj, w: Wording) =>
   });
 // Whether a site lets Arroxy in, how much of its limits is used and who waits
 // there for what (contract `GateRecord`).
-const gateLines = (r: Obj): ReadonlyArray<string> => {
+const gateLines = (r: Obj, w: Wording): ReadonlyArray<string> => {
   const time = (iso: unknown) => formatTime(language(), String(iso), Date.now());
   const connections = r["connections"] as ReadonlyArray<Obj>;
   const who = (account: unknown) => (account === "anonymous" ? "out" : "in");
   const proxied = (c: Obj) => (c["route"] === "proxy" ? "yes" : "no");
-  const shut = (c: Obj, of: unknown, to: string) => {
+  const shut = (c: Obj, of: unknown, to: string, downloader = "") => {
     const { why, until, named, tries } = of as Obj;
     return say("tree.gateClosed", {
       to,
+      by: downloader,
+      only: downloader === "" ? "no" : "yes",
       why: String(why),
       time: time(until),
       named: named === true ? "yes" : "no",
@@ -3170,7 +3172,12 @@ const gateLines = (r: Obj): ReadonlyArray<string> => {
   const shuts = (c: Obj) => [
     ...(c["closed"] === undefined ? [] : [shut(c, c["closed"], "all")]),
     ...(c["closedAccounts"] as ReadonlyArray<Obj>).map((a) =>
-      shut(c, a["closed"], who(a["account"])),
+      shut(
+        c,
+        a["closed"],
+        who(a["account"]),
+        a["downloader"] === undefined ? undefined : w.name.engine(String(a["downloader"])),
+      ),
     ),
     ...(c["extrasClosed"] === undefined ? [] : [shut(c, c["extrasClosed"], "extras")]),
   ];
@@ -3262,7 +3269,7 @@ const recordText = (
   if (hint !== undefined) lines.push(`  ${hint}`);
   const state = stateOf(r);
   // Cookies that may be a visit's alone are called no sign-in: its message says what they are.
-  if (r["_tag"] === "gate") lines.push(...gateLines(r));
+  if (r["_tag"] === "gate") lines.push(...gateLines(r, w));
   else if (r["_tag"] === "own_folder") lines.push(...folderLines(r, w));
   else if (state.name !== undefined && r["maybeVisit"] !== true)
     lines.push(`  state: ${state.name}`);

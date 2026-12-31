@@ -21,17 +21,20 @@ export const gates: ReadonlyArray<string> = [
   route     TEXT NOT NULL,                                -- 'direct' or the proxy's URL
   account   TEXT,                                         -- an account's id or 'anonymous'; NULL: all on the connection
   extras    INTEGER NOT NULL CHECK (extras IN (0, 1)),    -- 1: subtitles and pictures alone
-  why       TEXT NOT NULL,                                -- 'slow_down' or 'blocked'
+  downloader TEXT,                                        -- its look-ups alone; NULL: any downloader's
+  why       TEXT NOT NULL,                                -- 'slow_down', 'blocked', 'bot_check' or 'unclear'
+  versions  TEXT CHECK (versions IS NULL OR json_type(versions) = 'object'),  -- of the downloaders it refused
   since     INTEGER NOT NULL,
   until     INTEGER NOT NULL,
   wait      INTEGER NOT NULL,                             -- how long the last refusal closed it for
   opened    INTEGER,                                      -- when one got through since; NULL: still closed
   stamp     INTEGER NOT NULL,
   named     INTEGER NOT NULL CHECK (named IN (0, 1)),     -- 1: the site named the time
-  resets    INTEGER NOT NULL CHECK (resets IN (0, 1))
+  resets    INTEGER NOT NULL CHECK (resets IN (0, 1)),
+  site_account TEXT                                       -- the account the site had then; NULL: none, or not noted
 ) STRICT`,
   `CREATE UNIQUE INDEX sites_gates_by_scope
-  ON sites_gates (site, route, coalesce(account, ''), extras)`,
+  ON sites_gates (site, route, coalesce(account, ''), extras, coalesce(downloader, ''))`,
   // Subtitles and pictures refused apart become one, until the later time:
   // beside max(), SQLite takes the other columns from that same row.
   `INSERT INTO sites_gates
@@ -47,6 +50,28 @@ export const gates: ReadonlyArray<string> = [
     WHERE c.downloader IS NULL
     GROUP BY c.site, c.route, c.identity, c.request IS NOT NULL)`,
   `DELETE FROM sites_cooldowns WHERE downloader IS NULL`,
+  // A site that asked whether this is a bot, kept until now with each download
+  // it asked signed out, in `pace.key` as 'again:turned_away:<site>:…'.  A row a
+  // drive damaged is no JSON any more.
+  `INSERT OR IGNORE INTO sites_gates
+    (site, route, account, extras, why, versions, since, until, wait, stamp, named, resets)
+  SELECT site, route, 'anonymous', 0, 'bot_check', versions, since, max(until), wait, stamp, 0, 0 FROM (
+    SELECT substr(rest, 1, instr(rest, ':') - 1) AS site, route, since, until, stamp, versions,
+      -- The gap it was on: a Try now moved when it last tried, never the gap.
+      CASE waits WHEN 0 THEN 30 WHEN 1 THEN 60 WHEN 2 THEN 120 WHEN 3 THEN 240 ELSE 360 END
+        * 60000000 AS wait FROM (
+      SELECT substr(json_extract(why, '$.wait.pace.key'), 19) AS rest,
+        json_extract(why, '$.wait.route') AS route, json_extract(why, '$.wait.pace.last') AS since,
+        json_extract(why, '$.wait.pace.at') AS until, json_extract(why, '$.wait.stamp') AS stamp,
+        json_extract(why, '$.wait.pace.waits') AS waits,
+        CASE json_type(why, '$.wait.tools') WHEN 'object'
+          THEN json_extract(why, '$.wait.tools') END AS versions
+      FROM (SELECT CASE WHEN json_valid(why) THEN why ELSE '{}' END AS why FROM sites_identities)
+      WHERE json_extract(why, '$.wait.pace.key') LIKE 'again:turned_away:%'
+        AND json_extract(why, '$.wait.account') IS NULL
+        AND EXISTS (SELECT 1 FROM json_each(why, '$.tried') WHERE json_extract(value, '$.bot') = 1)))
+  WHERE site <> '' AND route IS NOT NULL AND until > since
+  GROUP BY site, route`,
   // The look-ups of the last hour.  Until now an account's downloads were
   // counted too, so its first hour is a little stricter.
   `CREATE TABLE sites_starts (

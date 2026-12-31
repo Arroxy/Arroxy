@@ -517,7 +517,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A list's entry decisions, final for its add, decide it, so removing the entries' tasks never brings it back.
   Why: the window and the tray never disagree, as a started task asking a question would read as downloading in one and Needs you in the other; and a finished list's own task would count one more finished than the window shows, which lists its entries in its place.
 - **A download waiting for a newer downloader (`page_unread`) is no work in progress:** it stays in line, but keeps no list going (`going`), is in no queue figure, is nothing a stop loses (`ifStopped`), and settles a `wait` as one that ended does (`tasks.ts`, `restingHolds`).
-  A `wait` settles on `turned_away` too, whose next try is half an hour off or more (`slowHolds`), and the CLI ends with a code of its own for both.
+  A `wait` settles on `turned_away` too, most often a wait of half an hour or more, and on a site that stays closed for another half hour or more (`slowHolds`, `closedLong`), and the CLI ends with a code of its own for each.
   Why: the newer version may take weeks, and a list, a batch, Quit's question or an agent's call that waited for it would read as busy with nothing running.
 - **A list's task its entries' tasks stand for stays done, and its record counts the downloads under it that haven't ended, at any depth, the lists under it left out, and how many downloads its own entries have in all (`going`), so every client says the list goes on while one does, never Finished, and the list's row says how many of those are done.**
   Its record's end is when the last task under it ended, at any depth, where that is later than its walk's end, which stays the task's stored end; `find`'s `ended` filter and order, its groups' latest and a watch's start read the record's end (`tasks.ts`, `shownEndsOf`).
@@ -598,7 +598,11 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: a hold copied into each step as it asked gave 43 files at one site five answers, and a site that closed had thousands offered again to learn it.
   Ruled out: a line for a whole site, since an account's hour says nothing of the files that go signed out; and the gate as a part of the queue's record, which goes out on every change of the queue.
 - **A site that turned Arroxy away is tried by one, and waits longer each time in a row** (`site-gates.ts`, `close`, `holdsBack`).
-  It stays closed for as long as it said, else for a guess of 15 minutes, twice as long after each refusal in a row, up to 6 hours; one within a minute of a time it named waits that minute.
+  What it says decides who waits: asked to slow down, or refusing this network, it is closed to all on that connection, or to an account alone where its rule says it counts by account;
+  asking whether Arroxy is a bot, to whoever it asked, signed out included;
+  refusing three different downloads in a row without saying why, to that account's look-ups by that downloader.
+  It stays closed for as long as it said, else for a guess of 15 minutes, or 30 after the last two, twice as long after each refusal in a row, up to 6 hours; one within a minute of a time it named waits that minute.
+  Closed for either of the last two, a newer version of a downloader it refused lets one try at once.
   Its time up, or by a Try now, the first request the site itself answers tries it for all, and the rest wait for that answer: let in, all go on at once, at the usual limits; refused, it is closed again; ended with no word of the site, or with none after ten minutes, the next one tries.
   A look-up is let in once it is through, a file by its first new bytes.
   A page a person opens in Explore tries it as a look-up does, and so does another site's page whose videos are known to be this one's, which opens it only by leading to one of them.
@@ -609,6 +613,26 @@ A few rules describe features designed but not built yet, such as subscriptions,
   An account that is closed there and its whole site are tried by one request together: refused as that account, the site did answer and opens; refused as the site, the account's own try is left to the next.
   Why: hundreds that wait at a site would all ask it the moment its time is up, and one refused again and again at the same gap keeps Arroxy shut out; four requests out at once are no four refusals; and with a try for each apart, a closed account would keep its site closed for good, since nobody could go and try it.
   Ruled out: a slow start after a site let one in, since one that tries first, the pause between look-ups and the longer waits already keep it from a rush.
+- **A site that asks whether Arroxy is a bot asks whoever it closed to, never the item** (`turned_away` with `bot`; `sites.ts`, `botChecked`, `pastBotCheck`).
+  No other downloader asks after it, and a download asked so has its link looked up again.
+  So has one whose link was looked up signed out before, once an account may go: a download goes out as its link was looked up, and would wait for signed out alone.
+  A look-up that would go signed out goes on with the person's account where it may use one that isn't closed too, and one alone tries signed out for all when its time comes.
+  Who it goes out as is worked out each time it is offered, so those in line change with the site; asked so with the account too, or waiting for a turn with it, one goes again as whichever opens first, while one that went out as the account from the start waits for that account.
+  No other refusal, pause or full hour ever moves a look-up to the account.
+  It holds neither a video playing nor a page a person opens in Explore, since a site that refuses videos so still serves pages; it holds a pasted link, a list's listing and a name's search as any look-up, and Try now is at hand.
+  What an adapter can't tell from the item's own refusal, a page's challenge (`bot_check`), holds the one download as before, and offers a sign-in.
+  Why: the question is about who asks, so asking it again for each of a playlist's hundreds learns nothing and may make the refusal last, and while it lasts each would go on to the account after its own refusal anyway.
+  The price: after one of a single video after all, the others wait up to half an hour or until Try now, or use the account that long where they could have gone without it.
+- **A refusal that doesn't say why holds the one download, until a site gives three different ones in a row** (`turned_away`; `site-gates.ts`, `Pass.unclear`).
+  Each waits by itself, half an hour, then an hour, up to six, through a restart too, and goes at once with a newer version of its downloader, on a route it hasn't been refused on or with another account; going back to one it was refused on, it waits out its wait there.
+  Any look-up let in starts the count over, and so does a restart, since the count is in memory alone; it is kept for each account and downloader apart, since three posts one can't read say nothing of the videos another does.
+  Where an account may still be asked, the account's answer alone counts: a site that shows things only to those signed in would else close to everyone.
+  While that account can't be asked, closed or out of look-ups for the hour, a refusal signed out counts as it stands, and the third closes those look-ups until the account may answer again, else each that waits would ask in vain; a sign-in that comes later lets one try at once, or as soon as that account may be asked; the same one going and coming back is no other.
+  A downloader's refusal counts as it stands, too, while the link's next downloader is closed or one tries that for all, and once that lets one in, what it closed is open again, since the links it can't read are read there.
+  Each refusal counts once.
+  A link between two downloaders goes before links added after it (`Hold.midway`): else each of many links would meet the first one's refusal before three had met them all.
+  Given by a request that tried a closed site for all, it opens nothing and closes nothing: the next one tries, and the third in a row closes again what they tried, for longer.
+  Why: nothing in it tells a dead or private item from a refused network, and one item's must not hold a site; three in a row are seldom all the items' own.
 - **An account's limits and refusals are kept by an id of Arroxy's own, which goes on with the next sign-in once the last one has ended** (`site-accounts.ts`; `account-tries.ts`, `sameSignIn`).
   It is the same while the sign-in keeps any of its cookies, and for its last few sign-ins that come back.
   A sign-in that keeps none goes on as the account whose sign-in ended there, one from the same source before any other: with its hour, what the site told it and the person's own numbers.
@@ -664,8 +688,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: a pasted link starts at once, and a long paste still goes at the site's pace.
   A person's own numbers go before Arroxy's, for one site, one account there, or, as the setting `other_sites`, every site Arroxy has no rule for; an AI agent makes a change that asks for more than now, taking back a person's stricter number included, only with the person's yes (`limitsOk`).
   An account's numbers go with its sign-in when that is reset, never on to the next account; a sign-in that ends otherwise leaves them to the next one there (see An account's limits and refusals).
-  Names are searched for at most 100 an hour at one site, all lists together, and once a site turns one away no other asks: they wait with it as one, and one goes first when its time comes (`sites.ts`, `namesTurn`).
-  Why: a pasted list is hundreds of requests at once, each found name costs more to download, and a site that has just refused this network refuses it for longer each time it is asked again.
+  Names are searched for at most 100 an hour at one site, all lists together, and wait at a closed site as any look-up does.
+  Why: a pasted list is hundreds of requests at once, and each found name costs more to download.
   Each attempt, a probe's or a fetch's, carries the least pause, a third of it where a person waits on the look-up, which the downloader applies to its tool's own requests, and the download connections setting, capped by the site rules and at one signed in.
   One exception: gallery-dl spaces every TikTok request at most 4 s apart, a post's, a profile's walk's and a list's, signed in too, since it answers TikTok's challenge with a cookie that lives 5 s and asks for the page again only after the spacing, so a page read under a longer one comes back empty (`gallerydl.ts`, TikTok's spacing).
   Why: a gallery's listing is spaced like its downloads, adapters never read the site rules, and no total can hammer one site or risk an account unless a person chose so.
@@ -700,30 +724,17 @@ A few rules describe features designed but not built yet, such as subscriptions,
   The failures that said so before (`age_restricted` and `members_only` after an account tried) stay in the contract, since a database an older core wrote keeps them: such a task reads and retries as it did, and no newer core makes one.
   Why: a person who signs in, or turns a site's sign-in on, has nothing more to do, however many downloads waited on it.
 - **A wait a newer downloader or time may lift goes on by itself, one download at a site first** (`site-tries.ts`).
-  A ladder whose downloaders broke on the page, but any that read it and found nothing, signed in or out, an entry's too, waits for a newer downloader (`page_unread`), and is tried again meanwhile at growing gaps of an hour to a day, but one an answer's code names a failure for, such as a post read with no file, ends in it where no sign-in is left to go on to;
-  one whose site turned the connection away waits for the site to take it again (`turned_away`), tried at growing gaps of half an hour to six hours, and at once when a newer downloader is set up.
-  Both keep their turns, each downloader's version tried and where their gaps stand, so a restart asks the site no sooner, in `sites_identities.why`, in the form a wait for a sign-in had, so one an older core kept reads as what its turns say;
+  A ladder whose downloaders broke on the page, but any that read it and found nothing, signed in or out, an entry's too, waits for a newer downloader (`page_unread`), and is tried again meanwhile at growing gaps of an hour to a day, but one an answer's code names a failure for, such as a post read with no file, ends in it where no sign-in is left to go on to.
+  One its site refused without saying why waits for time alone (`turned_away`, see A refusal that doesn't say why).
+  Both keep their turns, each downloader's version tried and when they go again, so a restart asks the site no sooner, in `sites_identities.why`, in the form a wait for a sign-in had, so one an older core kept reads as what its turns say;
   one kept before cores told a site's answer from a downloader's breakage is tried once more, at the site's pacing, so that one the site did answer ends saying so.
   A sign-in lifts either where the ladder would have gone on to it, and stays the smaller choice; a `turned_away` met signed in, at a site there is no way to ask whether it still knows the account, offers one too, since the sign-in may have ended.
   Entering `page_unread`, and Try now on it, look for a newer tools list at once (`lookForNewerTools`).
-  Of a site's downloads one tries first: read, it lets the rest go at the site's pacing; three in a row the new version can't read leave the rest for the next, and Try now passes that.
-  "First" is told apart by the site, the route and the downloaders that read the link, since a site's posts and profiles may go to different ones, and each has versions of its own, and for `turned_away` by the account it went out with, whose refusal says nothing of another's; another identity's downloaders are no newer version.
+  Of a site's downloads that wait for a newer downloader one tries first: read, it lets the rest go at the site's pacing; three in a row the new version can't read leave the rest for the next, and Try now passes that.
+  "First" is told apart by the site, the route and the downloaders that read the link, since a site's posts and profiles may go to different ones, and each has versions of its own; another identity's downloaders are no newer version.
   A page three newer versions couldn't read either ends as `not_read`; a list inside another ends so at once, so the list around it goes on without it.
   Each hold says when Arroxy last tried or looked for a newer list and when it next does (`Hold.check`), and a step trying again says what it is to get past (`Step.again`), so a client shows the wait and the try as one.
   `turned_away` isn't `blocked`, which holds every step at the site, signed in or not, until its time.
-  **Once a site asks one download whether it is a bot (`turned_away` with `bot`), its downloads that would go out the same way and haven't asked wait with it, as if each had been told so** (`sites.ts`, `joins`): on the same route, with the same downloaders and the same account or none.
-  Where the site has a sign-in they go out with it at once instead, until, past the same gaps, one that asks signed out for all gets through; asked so with the account too, they wait.
-  A download it let in, one already out when the other was asked included, lets them all go; those not out yet wait again once another is asked.
-  A fetch already begun goes on, and a look-up to watch and a list's own listing still ask, since a person waits for them and a listing is another request.
-  So does one the person pressed Try now or Retry on since.
-  A pasted link's look-up waits as a download does, since a paste may hold hundreds, and Try now is at hand.
-  So does a name's search, though it is a listing too: it waits with them as names do for any `turned_away` (see Sites paces each site's requests), is let go with them, and goes out with the sign-in where they do; but it lets them go only where it asked for them all, since a site may answer searches and still refuse its items.
-  What an adapter can't tell from the item's own refusal, a plain `turned_away` or a page's challenge (`bot_check`), holds the one download as before.
-  Those that wait keep nothing of their own: the site's answer to the one it asked says it all, so thousands wait at the cost of one, and after a restart that one's row brings the wait back.
-  The gap for a site with a sign-in is kept in memory alone, so a restart asks it once more, as it does where the one asked was deleted meanwhile.
-  Why: the question is about the connection, so asking it again for each of a playlist's hundreds learns nothing and may make the refusal last; and while it lasts each would go on to the account after its own refusal anyway.
-  The price: after a passing refusal, or one of a single video after all, the others wait up to half an hour or until Try now, or use the account that long where they could have gone without it.
-  Ruled out: stopping the others only after three such answers in a row, which is a second rule for the same words.
   A block on a look-up that went signed out, at a site the person has a sign-in for, offers to always use it, from the next try on, since a site that shows an item only signed in may refuse the same way.
   One on a fetch doesn't, since a fetch goes out as its data was looked up, nor does one whose next try would go signed out anyway (`Hold.followsUse`).
   Arroxy tries the account by itself at a block in one case, a site it has no rule for (see A bare refusal tries the sign-in once): at a site with rules, whose adapter tells a wall from a refused network, a block is the network's, and an account used from an address the site distrusts may be locked.
@@ -751,9 +762,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Ruled out too: the same at sites with rules, whose own words already say when an account helps; and asking the person each time, which "Always use your sign-in" did, and which leaves a list waiting for someone who may be away.
 - **A list stops asking with an account that doesn't help** (`list-accounts.ts`).
   Where a site refuses its entries signed out, each would go on to the person's account, so a refused profile of hundreds spent the account's hour, and those after it, on one and the same answer.
-  Once the site turned the connection away from one entry signed in too, the list's others wait with that one (`turned_away`), and one of them tries for all when its time comes;
-  once it refused three different ones in a row by name, as TikTok's of a post that may be removed, the rest end with what the site said signed out, offering a Retry signed in, since three posts may all be gone but a profile seldom is.
-  An entry the account opens begins the count anew, lets those that wait go on with it, and is never kept from it itself; another account, list or route has a count of its own.
+  Once the site refused three different ones in a row by name with the account too, as TikTok's of a post that may be removed, the rest end with what the site said signed out, offering a Retry signed in, since three posts may all be gone but a profile seldom is.
+  An entry the account opens begins the count anew, and is never kept from it itself; another account, list or route has a count of its own.
   Many are often in line for the account when the answer comes, so each is asked about again as its turn comes, one let go with others counting what came since.
   A person's press, Retry or Try now, on an entry or a Retry of its list, asks with the account again, and stops after three in a row too, however many it reached: all it reached carry one stamp, and only refusals since count.
   An entry kept from the account says nothing of it: its turns are its own, signed out.

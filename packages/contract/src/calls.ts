@@ -674,10 +674,11 @@ export const WaitPayload = struct({
 // (a task itself, or an add's tasks and the unfinished downloads its links
 // went on with, `AddRecord.repeats`; for a set of adds, the tasks of the
 // adds it names when the call arrives) and every task whose origin leads to
-// them (`where.under`) have ended, wait on a person, or wait for a newer
-// downloader (`page_unread`) or a site that refused this connection
-// (`turned_away`), which may take hours or weeks; unsettled once the
-// payload's `timeout` passes first.  Groups by state and the failure's or
+// them (`where.under`) have ended, wait on a person, or wait for what may
+// take hours or weeks: a newer downloader (`page_unread`), a site that
+// refused them (`turned_away`), or one that lets nobody in for another half
+// hour or more (`cooldown`, `blocked`, `quota`); unsettled once the payload's
+// `timeout` passes first.  Groups by state and the failure's or
 // hold's code, else the wait's kind ({state: done}, {state: failed,
 // failure: gone}, {state: active, hold: sign_in}, {state: queued, wait:
 // paused}), each with the ref that lists its tasks.  They count downloads: a

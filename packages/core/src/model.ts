@@ -147,6 +147,9 @@ export type Hold = HoldReason & {
   readonly line?: string;
   // It is the line that holds the step, not something on its way there.
   readonly byLine?: true;
+  // Of a look-up that asked its site with one downloader and waits for the turn
+  // of its link's next one: it goes on with the turn it took (Dispatcher).
+  readonly midway?: true;
   // On a step that keeps failing: it did for long enough that what can do
   // without it waits no more.
   readonly lasting?: true;

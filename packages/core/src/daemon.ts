@@ -754,7 +754,17 @@ export const runDaemon = (
       const newer = yield* Latch.make(false);
       const wake = (key: string) =>
         Effect.andThen(
-          key.startsWith(toolKey("")) ? newer.open : Effect.void,
+          key.startsWith(toolKey(""))
+            ? Effect.andThen(
+                newer.open,
+                Effect.suspend(
+                  () =>
+                    sites?.toolReplaced(
+                      key.slice(toolKey("").length) as Parameters<Sites["toolReplaced"]>[0],
+                    ) ?? Effect.void,
+                ),
+              )
+            : Effect.void,
           Effect.andThen(
             // Files that waited for FFmpeg to be read, and folders on a drive that came or went.
             personFolders === undefined || (key !== toolKey("ffmpeg") && key !== mountsKey)
