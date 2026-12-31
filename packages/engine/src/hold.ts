@@ -34,6 +34,7 @@ export interface Held {
 /** A file its tool finished. */
 export interface Finished {
   readonly as: string; // the name it gets in its folder
+  readonly of: string; // as `Has.of`
   readonly size: number;
 }
 
@@ -51,7 +52,8 @@ export class HoldFailed extends Data.TaggedError("HoldFailed")<{
 
 /**
  * Runs a tool that fetches one file, and gives the file its name once it is
- * whole and on its drive.
+ * whole and on its drive.  Runs nothing where the last run finished the file and
+ * only its name was still to be given.
  *
  * `name` tells the file apart in its folder.  `look` reads what the tool has
  * now, and answers undefined when that can't be told, as before its first byte

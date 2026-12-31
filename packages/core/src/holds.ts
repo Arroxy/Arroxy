@@ -51,7 +51,20 @@ interface Note {
   // older note that a power cut brings back finds no newer file.
   readonly file: string;
   readonly safe?: Safe;
+  // Its tool has ended with the whole of it, on its drive, so nothing empties it
+  // any more and it needs no mark: only its name is still to be given.
+  readonly ended?: Finished;
 }
+
+type Kept =
+  | { readonly file: string; readonly safe: Safe; readonly ended?: undefined }
+  | { readonly file: string; readonly ended: Finished; readonly safe?: undefined };
+// With the mark or without.
+const isWhole = (is: number, size: number) => is === size || is === size + MARK;
+// Whether `a` has all that `b` has, of the same version.
+const covers = (a: Has, b: Has) =>
+  a.of === b.of &&
+  b.stretches.every(([from, to]) => a.stretches.some(([x, y]) => x <= from && to <= y));
 
 const drive = (cause: unknown) => new HoldFailed({ why: "drive", cause });
 const cannot = new HoldFailed({ why: "cannot" });
@@ -74,11 +87,15 @@ export const heldIn = (
   folder: string,
   name: string,
 ): Effect.Effect<Required<Held> | undefined, unknown> =>
-  Effect.map(readSafe(files, folder, name), (note) =>
-    note === undefined ? undefined : { path: path.join(folder, note.file), has: hasOf(note.safe) },
+  Effect.map(readKept(files, folder, name), (note) =>
+    note === undefined ? undefined : { path: path.join(folder, note.file), has: keptBy(note) },
   );
+const keptBy = ({ safe, ended }: Kept): Has =>
+  ended === undefined
+    ? hasOf(safe)
+    : { of: ended.of, size: ended.size, stretches: [[0, ended.size]] };
 const hasOf = ({ of, size, stretches }: Has): Has => ({ of, size, stretches });
-const readSafe = (files: Files, folder: string, name: string) =>
+const readKept = (files: Files, folder: string, name: string) =>
   Effect.scoped(
     Effect.gen(function* () {
       const text = yield* files.read(namesOf(folder, name).note);
@@ -90,11 +107,15 @@ const readSafe = (files: Files, folder: string, name: string) =>
         // One that can't be read vouches for nothing.
         return undefined;
       }
-      const { file, safe } = note;
-      if (safe === undefined) return undefined;
+      const { file, safe, ended } = note;
+      if (safe === undefined && ended === undefined) return undefined;
       const opened = yield* files.open(path.join(folder, file));
-      if (opened === undefined || !(yield* hasMark(opened, safe.size, safe.mark))) return undefined;
-      return { file, safe };
+      if (opened === undefined) return undefined;
+      if (ended !== undefined)
+        return isWhole(yield* opened.size, ended.size) ? { file, ended } : undefined;
+      return safe !== undefined && (yield* hasMark(opened, safe.size, safe.mark))
+        ? { file, safe }
+        : undefined;
     }),
   );
 
@@ -124,7 +145,7 @@ export const holdsIn = (files: Files, folder: string): Hold => {
 
     // Leaves in the folder only what the run may go on from.
     const begin = Effect.gen(function* () {
-      const kept = o.fresh === true ? undefined : yield* readSafe(files, folder, o.name);
+      const kept = o.fresh === true ? undefined : yield* readKept(files, folder, o.name);
       if (kept !== undefined) return kept;
       yield* dropAll;
       const anew: Note = { file: `${names.file}${randomBytes(8).toString("hex")}` };
@@ -179,6 +200,10 @@ export const holdsIn = (files: Files, folder: string): Hold => {
                 const mark = yield* marked(h, size);
                 const has = yield* o.look;
                 if (has === undefined || has.size !== size || has.stretches.length === 0) return;
+                // The mark went, yet the tool says it has all it had: it couldn't
+                // delete its notes before it emptied the file.
+                const { safe } = note;
+                if (safe !== undefined && safe.mark !== mark && covers(has, safe)) return;
                 const next: Note = { file: note.file, safe: { ...hasOf(has), mark } };
                 if (JSON.stringify(next) === JSON.stringify(note)) return;
                 yield* flush(h);
@@ -186,23 +211,25 @@ export const holdsIn = (files: Files, folder: string): Hold => {
                 note = next;
               }).pipe(Effect.catch((e) => (isHoldFailed(e) ? Effect.fail(e) : Effect.void)));
             const saving = Effect.forever(Effect.andThen(Effect.sleep(EVERY), save("running")));
-            const finish = ({ as, size }: Finished) =>
+            const finish = (ended: Finished) =>
               Effect.gen(function* () {
-                const h = yield* restore(opened);
+                const h = yield* opened;
                 if (h === undefined) return yield* drive("the finished file is gone");
                 // However long a slow drive takes for the last of it.
-                yield* restore(Effect.retry(flush(h), { while: files.askAgain(folder) }));
-                const is = yield* h.size;
-                if (is !== size && is !== size + MARK)
+                yield* Effect.retry(flush(h), { while: files.askAgain(folder) });
+                if (!isWhole(yield* h.size, ended.size))
                   return yield* drive("it isn't as long as was written");
-                yield* h.truncate(size); // the mark
+                // Before the mark goes: what comes next may be cut short.
+                yield* Effect.ignore(writeNote({ file: note.file, ended }, "last"));
+                yield* h.truncate(ended.size);
                 yield* h.close;
-                yield* files.finish(file, at(as));
+                yield* files.finish(file, at(ended.as));
                 // One left behind names a file that is gone.
                 yield* Effect.ignore(files.remove(names.note));
-                return at(as);
-              }).pipe(Effect.mapError(asFailed));
+                return at(ended.as);
+              }).pipe(Effect.mapError(asFailed), restore);
 
+            if (note.ended !== undefined) return yield* finish(note.ended);
             const given = note.safe === undefined ? {} : { has: hasOf(note.safe) };
             const exit = yield* Effect.exit(
               restore(Effect.raceFirst(run({ path: file, ...given }), saving)),

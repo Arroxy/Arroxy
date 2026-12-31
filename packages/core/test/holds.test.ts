@@ -305,7 +305,7 @@ describe("a file its tool fills in many places", () => {
               () =>
                 Effect.sync(() => {
                   t.tool.got([[0, SIZE]]);
-                  return { as: "137.mp4", size };
+                  return { as: "137.mp4", of: "v1", size };
                 }),
               files,
             ),
@@ -320,10 +320,52 @@ describe("a file its tool fills in many places", () => {
       const fiber = yield* t.running(undefined, Deferred.await(end));
       t.tool.got([[0, SIZE]]);
       yield* t.save;
-      yield* Deferred.succeed(end, { as: "137.mp4", size: SIZE });
+      yield* Deferred.succeed(end, { as: "137.mp4", of: "v1", size: SIZE });
       expect(fs.readFileSync(yield* Fiber.join(fiber))).toEqual(bytes(1));
       expect(yield* finish(SIZE - 1)).toEqual(["Failure", []]);
       expect(yield* finish(SIZE, Effect.fail({ code: "EIO" }))).toEqual(["Failure", []]);
+    }),
+  );
+
+  it.effect("fetches nothing again of a finished file whose name couldn't be given", () =>
+    Effect.gen(function* () {
+      const t = setup();
+      const whole = Effect.sync(() => {
+        t.tool.got([[0, SIZE]]);
+        return { as: "137.mp4", of: "v1", size: SIZE };
+      });
+      const refused = { ...dataFolderFiles, finish: () => Effect.fail({ code: "EACCES" }) };
+      expect(yield* Effect.flip(t.run(() => whole, refused))).toMatchObject({ why: "drive" });
+      const named = yield* t.run(() => Effect.die("no tool may run"));
+      expect(fs.readFileSync(named)).toEqual(bytes(1));
+      expect(fs.readdirSync(t.folder)).toEqual(["137.mp4"]);
+    }),
+  );
+
+  it.effect("doesn't believe a tool that began the file anew and says it has what it had", () =>
+    Effect.gen(function* () {
+      const t = setup();
+      const asked = yield* Queue.unbounded<void>();
+      let has: Has | undefined;
+      const fiber = yield* t.running(
+        undefined,
+        Effect.never,
+        Effect.suspend(() => Effect.as(Queue.offer(asked, undefined), has)),
+      );
+      t.tool.write([first, third]);
+      has = saying(1, [first, third]);
+      yield* t.save;
+      yield* Queue.clear(asked);
+      t.tool.beginAnew();
+      t.tool.write([[0, 1000]], 2);
+      yield* TestClock.adjust("4 seconds");
+      // Asked for the save after that one: that one is over.
+      yield* Queue.take(asked);
+      yield* Queue.take(asked);
+      yield* TestClock.adjust("4 seconds");
+      yield* Queue.take(asked);
+      yield* t.cut(fiber);
+      expect(yield* t.next).toEqual({ nothing: true });
     }),
   );
 

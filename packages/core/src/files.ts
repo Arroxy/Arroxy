@@ -1261,6 +1261,7 @@ export const makeFiles = (
                 noEmptyAnswer,
                 on(p, () => inTurn(async () => void (await h.write(bytes, 0, bytes.length, at))), {
                   within: FLUSH_MS,
+                  flush: true,
                 }),
               ),
             truncate: (size) => ask(() => inTurn(() => h.truncate(size))),
