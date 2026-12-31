@@ -6536,8 +6536,8 @@ it("a link to YouTube's home is taken by no downloader, while a search's and a v
     expect(rules.recognize(home), home).toMatchObject({ taken: false });
   for (const link of [
     "https://www.youtube.com/results?search_query=desk+build",
-    "https://www.youtube.com/?v=dQw4w9WgXcQ",
-    "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "https://www.youtube.com/?v=dFx7mAdeUpZ",
+    "https://www.youtube.com/watch?v=dFx7mAdeUpZ",
   ])
     expect(rules.recognize(link), link).toMatchObject({ taken: true });
 });
@@ -7415,7 +7415,7 @@ it.each([
   ["http://fixture.test/list/abc", false],
   ["http://fixture.test/item/abc?list=xyz", false],
   ["https://www.twitch.tv/shroomztv", false],
-  ["https://www.youtube.com/watch?v=dQw4w9WgXcQ", false],
+  ["https://www.youtube.com/watch?v=dFx7mAdeUpZ", false],
 ] as const)("%s guesses what it names: %s", (link, guessed) => {
   const r = rules.recognize(link);
   expect(r._tag === "link" && r.guessed === true).toBe(guessed);

@@ -945,18 +945,18 @@ describe("probe", () => {
     [
       "a YouTube Music song's artists one by one, and its release day",
       {
-        title: "Burn Out",
-        track: "Burn Out",
-        artists: ["Ana", "Earth, Wind & Fire"],
-        artist: "Ana, Earth\uff0c Wind & Fire",
-        album: "Every Day",
+        title: "Slow Ash",
+        track: "Slow Ash",
+        artists: ["Ana", "Salt, Rain & Ember"],
+        artist: "Ana, Salt\uff0c Rain & Ember",
+        album: "Most Days",
         release_date: "20020513",
         release_year: 2023,
       },
       {
-        artists: ["Ana", "Earth, Wind & Fire"],
+        artists: ["Ana", "Salt, Rain & Ember"],
         releaseDate: "2002-05-13",
-        songTitle: "Burn Out",
+        songTitle: "Slow Ash",
       },
     ],
     [
@@ -973,10 +973,10 @@ describe("probe", () => {
       "a Bandcamp compilation's album artist, its line of artists never cut at a comma",
       {
         extractor_key: "Bandcamp",
-        title: "Earth, Wind & Fire - Safehouse",
+        title: "Salt, Rain & Ember - Safehouse",
         track: "Safehouse",
-        artist: "Earth, Wind & Fire",
-        artists: ["Earth", "Wind & Fire"],
+        artist: "Salt, Rain & Ember",
+        artists: ["Salt", "Rain & Ember"],
         album: "Winter Compilation",
         album_artist: "Diskotopia",
         album_artists: ["Diskotopia"],
@@ -5408,15 +5408,15 @@ it.effect(
         format("http_mp3_0_1_preview", "http"),
       ];
       const track = {
-        id: "315137496",
-        title: "HUMBLE.",
+        id: "315000496",
+        title: "MODEST.",
         duration: 30,
         extractor: "soundcloud",
         extractor_key: "Soundcloud",
-        webpage_url: "https://soundcloud.com/kendrick-lamar-music/humble",
+        webpage_url: "https://soundcloud.com/marlow-finch-music/modest",
         formats: previews,
       };
-      const ways = [{ own: "315137496" }, { walk: { filters: [] } }];
+      const ways = [{ own: "315000496" }, { walk: { filters: [] } }];
       const probed = (
         info: object,
         way: (typeof ways)[number],
@@ -5437,7 +5437,7 @@ it.effect(
             : offered,
         ).toEqual(["http_mp3_1_0"]);
         for (const said of [
-          "WARNING: [BiliBili] 315137496: This is a supporter-only video, only the preview will be extracted: 充电. Use --cookies-from-browser or --cookies for the authentication.",
+          "WARNING: [BiliBili] 315000496: This is a supporter-only video, only the preview will be extracted: 充电. Use --cookies-from-browser or --cookies for the authentication.",
           "WARNING: [BiliBiliBangumi] Only preview format is available, you have to become a premium member to access full video. Use --cookies-from-browser or --cookies for the authentication.",
         ])
           expect(errorOf(yield* probed(bilibili, way, [said]))).toMatchObject(refused);

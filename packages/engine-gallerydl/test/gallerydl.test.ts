@@ -1688,7 +1688,7 @@ describe("a walk", () => {
           ["https://x.com/carrotsprout_/status/1577924293023133696", "x-mixed"],
           ["https://bsky.app/profile/mikf.bsky.social/post/3l46q5glfex27", "bluesky-video"],
           ["https://www.instagram.com/p/CuZLd-iMknW/", "instagram-carousel"],
-          ["https://www.reddit.com/comments/wzqkxp", "reddit-embed"],
+          ["https://www.reddit.com/comments/zzmade", "reddit-embed"],
         ] as const) {
           const w = yield* walked(asked, captured(name));
           const offers = [
@@ -2818,23 +2818,23 @@ describe("a walk", () => {
     "reads a real MangaDex title as a list of its chapters, oldest first, and a real chapter as its pages in order, by its author, with no text of its own",
     () =>
       Effect.gen(function* () {
-        const manga = "https://mangadex.org/title/a96676e5-8ae2-425e-b549-7f15dd34a6d8";
+        const manga = "https://mangadex.org/title/f13162c2-2ef4-685a-c433-5f37fd41e1c4";
         const w = yield* walked(manga, captured("mangadex-manga"));
         expect(w.headers).toEqual([
           {
             link: manga,
             kind: "gallery",
             newestFirst: false,
-            title: "Komi-san wa Komyushou Desu.",
+            title: "Tobi-san wa Tobenaishou Desu.",
           },
         ]);
         // A chapter's number is an integer there, which the row carries as text.
         expect(w.batches.flat().map((r) => [r.position, r.link, r.siteNumber])).toEqual([
-          [1, "https://mangadex.org/chapter/c43f95dd-3a88-4828-8208-c842016bfe2d", "1"],
-          [2, "https://mangadex.org/chapter/7597975d-1ed2-4f55-af31-e8be02c83ac6", "2"],
-          [3, "https://mangadex.org/chapter/b1d49ad0-573e-456b-b504-fceef5cbc003", "3"],
+          [1, "https://mangadex.org/chapter/f89c71dc-8c98-4639-8644-b441876efa8b", "1"],
+          [2, "https://mangadex.org/chapter/2151384e-8ea3-8d11-fc26-a7aa15f43dc9", "2"],
+          [3, "https://mangadex.org/chapter/f6b42af5-793d-976a-f764-dbcac9ead766", "3"],
         ]);
-        const chapter = "https://mangadex.org/chapter/c43f95dd-3a88-4828-8208-c842016bfe2d";
+        const chapter = "https://mangadex.org/chapter/f89c71dc-8c98-4639-8644-b441876efa8b";
         const c = yield* walked(
           chapter,
           captured("mangadex-chapter"),
@@ -2851,8 +2851,8 @@ describe("a walk", () => {
             offer: {
               link: chapter,
               catalog: {
-                title: "Komi-san wa Komyushou Desu",
-                uploader: "Oda Tomohito",
+                title: "Tobi-san wa Tobenaishou Desu",
+                uploader: "Abe Norimaki",
                 date: "2025-06-22",
               },
               outputs: ["media"],

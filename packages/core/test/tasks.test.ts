@@ -2516,8 +2516,8 @@ it.effect(
       const edit = (ref: Obj, patch: Obj) => h.call("edit", { batch: [{ ref, patch }] });
       const site = (s: string, patch: Obj) => edit({ _tag: "site", site: s }, patch);
       yield* edit({ _tag: "device", id: h.device }, { activeProfile: "builtin.720p" });
-      const video = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
-      const song = "https://music.youtube.com/watch?v=lYBUbBu4W08";
+      const video = "https://www.youtube.com/watch?v=dFx7mAdeUpZ";
+      const song = "https://music.youtube.com/watch?v=lMaDeUp5WxZ";
       const says = (urls: ReadonlyArray<string>, more: Obj = {}) =>
         Effect.map(
           h.call("plan", {
@@ -10340,14 +10340,14 @@ it.effect(
         },
       ];
       const url =
-        "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf";
+        "https://www.youtube.com/watch?v=dFx7mAdeUpZ&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf";
       for (const { what, lookUps, ends, offer = separate, fetched = true, choices } of cases) {
         const h = yield* setup;
         const { id } = yield* h.add({
           inputs: [{ _tag: "link", url }],
           choices: { itemOrList: "item" },
         });
-        yield* h.probe(offer, "youtube", "dQw4w9WgXcQ");
+        yield* h.probe(offer, "youtube", "dFx7mAdeUpZ");
         const fetches = yield* takeFetches(
           h,
           offer === separate ? ["fetch"] : ["fetch", "thumbnail"],
@@ -10426,7 +10426,7 @@ it.effect.each([
   ([, choices]) =>
     Effect.gen(function* () {
       const h = yield* setup;
-      const url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+      const url = "https://www.youtube.com/watch?v=dFx7mAdeUpZ";
       const one = (title: string) =>
         video(
           [
@@ -10436,7 +10436,7 @@ it.effect.each([
           { link: url, catalog: { title } },
         );
       const { id } = yield* h.add({ inputs: [{ _tag: "link", url }] });
-      yield* h.probe(one("First"), "youtube", "dQw4w9WgXcQ");
+      yield* h.probe(one("First"), "youtube", "dFx7mAdeUpZ");
       h.gates.failDelivery = true;
       const fetch = yield* Queue.take(h.fetches);
       yield* h.fetched(fetch);
@@ -10448,7 +10448,7 @@ it.effect.each([
         (r) => r["epoch"] === 2 && ["done", "failed"].includes(r["state"]["_tag"]),
       );
       expect(yield* Queue.size(h.fetches)).toBe(0);
-      expect(ended["item"]).toMatchObject({ id: "dQw4w9WgXcQ" });
+      expect(ended["item"]).toMatchObject({ id: "dFx7mAdeUpZ" });
       if (!("kind" in choices)) {
         expect(path.basename(ended["outputs"][0]["files"][0])).toMatch(/^First/);
         return;
@@ -10472,13 +10472,13 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      const url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+      const url = "https://www.youtube.com/watch?v=dFx7mAdeUpZ";
       const one = (title: string) => rich({ link: url, catalog: { title } });
       const { id } = yield* h.add({
         inputs: [{ _tag: "link", url }],
         choices: { "embed.cover": false },
       });
-      yield* h.probe(one("First"), "youtube", "dQw4w9WgXcQ");
+      yield* h.probe(one("First"), "youtube", "dFx7mAdeUpZ");
       yield* h.fetched(yield* Queue.take(h.fetches));
       yield* h.until(id, (r) => r["state"]["_tag"] === "done");
       yield* h.write(id, { choices: { "embed.cover": true }, retry: true, rework: ["media"] });
@@ -10488,7 +10488,7 @@ it.effect(
         id,
         (r) => r["epoch"] === 2 && ["done", "failed"].includes(r["state"]["_tag"]),
       );
-      expect(ended["item"]).toMatchObject({ id: "dQw4w9WgXcQ" });
+      expect(ended["item"]).toMatchObject({ id: "dFx7mAdeUpZ" });
       expect(ended["summary"]["title"]).toBe("First");
       expect(noticeCodes(ended)).toEqual(["rework_not_made"]);
     }),
@@ -10923,8 +10923,8 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      const a = { _tag: "link", url: "https://www.youtube.com/watch?v=9bZkp7q19f0" };
-      const b = { _tag: "link", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" };
+      const a = { _tag: "link", url: "https://www.youtube.com/watch?v=9mAdeUp2xkZ" };
+      const b = { _tag: "link", url: "https://www.youtube.com/watch?v=dFx7mAdeUpZ" };
       const choices = { "quality.height": 720 };
       // The bar's Look up of the links, with the options it had.
       const look = (yield* h.call("plan", {
@@ -11441,7 +11441,7 @@ it.effect(
     Effect.gen(function* () {
       const h = yield* setup;
       const choices = { folder: h.drive.point, "embed.cover": false };
-      const video = "dQw4w9WgXcQ";
+      const video = "dFx7mAdeUpZ";
       const watch = `https://www.youtube.com/watch?v=${video}`;
       const had = yield* h.add({ inputs: [{ _tag: "link", url: watch }], choices });
       yield* h.probe(rich(), "youtube", video);
@@ -11494,14 +11494,14 @@ it.effect(
           yield* h.fetched(yield* Queue.take(h.fetches));
           yield* h.until(had.id, (r) => r["state"]["_tag"] === "done");
         });
-      yield* done(watch("dQw4w9WgXcQ"), "youtube", "dQw4w9WgXcQ");
+      yield* done(watch("dFx7mAdeUpZ"), "youtube", "dFx7mAdeUpZ");
       yield* done("https://fake.test/two", "fake.test", "/two");
       yield* h.call("add", {
         inputs: [{ _tag: "link", url: watch("aaaaaaaaaaa") }],
         want: "paused",
       });
       const links = [
-        watch("dQw4w9WgXcQ"),
+        watch("dFx7mAdeUpZ"),
         watch("aaaaaaaaaaa"),
         `${watch("aaaaaaaaaaa")}&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf`,
         watch("bbbbbbbbbbb"),
@@ -11534,7 +11534,7 @@ it.effect(
       )!;
       const { _tag, ...call } = again["call"] as Rec;
       const copy = (yield* h.call("add", call))["tasks"][0]["ref"]["id"] as string;
-      yield* h.probe(rich(), "youtube", "dQw4w9WgXcQ");
+      yield* h.probe(rich(), "youtube", "dFx7mAdeUpZ");
       yield* h.fetched(yield* Queue.take(h.fetches));
       expect(noticeCodes(yield* h.until(copy, (r) => r["state"]["_tag"] === "done"))).not.toContain(
         "duplicate",
@@ -11601,7 +11601,7 @@ it.effect(
     Effect.gen(function* () {
       const h = yield* setup;
       const url =
-        "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf";
+        "https://www.youtube.com/watch?v=dFx7mAdeUpZ&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf";
       const add = (itemOrList: string) =>
         h.call("add", { inputs: [{ _tag: "link", url }], choices: { itemOrList } });
       // The list first, waiting for its probe: no copy of the video.
@@ -11668,7 +11668,7 @@ it.effect(
       const h = yield* setup;
       const both = (v: string) =>
         `https://www.youtube.com/watch?v=${v}&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf`;
-      const url = both("dQw4w9WgXcQ");
+      const url = both("dFx7mAdeUpZ");
       const video = (yield* h.call("add", {
         inputs: [{ _tag: "link", url }],
         choices: { itemOrList: "item" },
@@ -11722,7 +11722,7 @@ it.effect(
     Effect.gen(function* () {
       const h = yield* setup;
       const url =
-        "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf";
+        "https://www.youtube.com/watch?v=dFx7mAdeUpZ&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf";
       const first = yield* h.call("add", {
         inputs: [{ _tag: "link", url }],
         choices: { itemOrList: "item" },
@@ -11883,7 +11883,7 @@ it.effect(
     Effect.gen(function* () {
       const h = yield* setup;
       const url =
-        "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf";
+        "https://www.youtube.com/watch?v=dFx7mAdeUpZ&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf";
       const video = (yield* h.call("add", {
         inputs: [{ _tag: "link", url }],
         choices: { itemOrList: "item" },
@@ -12021,7 +12021,7 @@ it.effect(
       // As the restart reads its choices: under its profile's current
       // version, which takes the video its link names beside its list.
       const url =
-        "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf";
+        "https://www.youtube.com/watch?v=dFx7mAdeUpZ&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf";
       yield* h.settingsWrite([
         {
           ref: { _tag: "profile" },
@@ -12061,7 +12061,7 @@ it.effect(
     Effect.gen(function* () {
       const h = yield* setup;
       const url =
-        "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf";
+        "https://www.youtube.com/watch?v=dFx7mAdeUpZ&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf";
       const video = (yield* h.call("add", {
         inputs: [{ _tag: "link", url }],
         choices: { itemOrList: "item" },
@@ -12190,7 +12190,7 @@ it.effect(
       expect((yield* ownOf(plain)) ?? {}).toEqual({});
       // Its list unset, so the profile taking the video another add's task makes shows through.
       const url =
-        "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf";
+        "https://www.youtube.com/watch?v=dFx7mAdeUpZ&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf";
       const video = (yield* h.call("add", {
         inputs: links(url),
         choices: { itemOrList: "item" },
@@ -12223,7 +12223,7 @@ it.effect(
     Effect.gen(function* () {
       const h = yield* setup;
       const url =
-        "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf";
+        "https://www.youtube.com/watch?v=dFx7mAdeUpZ&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf";
       const video = (yield* h.call("add", {
         inputs: [{ _tag: "link", url }],
         choices: { itemOrList: "item" },
@@ -12274,7 +12274,7 @@ it.effect(
       const h = yield* setup;
       const both = (v: string) =>
         `https://www.youtube.com/watch?v=${v}&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf`;
-      const url = both("dQw4w9WgXcQ");
+      const url = both("dFx7mAdeUpZ");
       const profileTaking = (itemOrList: string) =>
         Effect.gen(function* () {
           const name = `Takes ${itemOrList}`;
@@ -12472,7 +12472,7 @@ it.effect(
       expect(yield* offers).toBe(false);
       // A link naming both, its look-up taking the list, hears by the
       // video its link names.
-      const clip = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+      const clip = "https://www.youtube.com/watch?v=dFx7mAdeUpZ";
       const both = yield* paste(h.call, `${clip}&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf`);
       const starting = h.hub.current();
       const making = (yield* h.call("add", { inputs: [{ _tag: "link", url: clip }] }))["tasks"][0][
@@ -12688,7 +12688,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      const video = "dQw4w9WgXcQ";
+      const video = "dFx7mAdeUpZ";
       const plain = yield* h.add({
         inputs: [{ _tag: "link", url: `https://www.youtube.com/watch?v=${video}` }],
         choices: { folder: h.drive.point, "embed.cover": false },
@@ -12709,7 +12709,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      const video = "dQw4w9WgXcQ";
+      const video = "dFx7mAdeUpZ";
       const plain = yield* h.add({
         inputs: [{ _tag: "link", url: `https://www.youtube.com/watch?v=${video}` }],
         choices: { folder: h.drive.point, "embed.cover": false },
@@ -12742,7 +12742,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      const video = "dQw4w9WgXcQ";
+      const video = "dFx7mAdeUpZ";
       const other = (yield* h.call("add", {
         inputs: [{ _tag: "link", url: `https://www.youtube.com/watch?v=${video}` }],
         want: "paused",
@@ -12766,7 +12766,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      const video = "dQw4w9WgXcQ";
+      const video = "dFx7mAdeUpZ";
       const p = yield* lookedUpAsVideo(h, mixOf(video), video);
       const epoch = (yield* h.until(p.id, () => true))["epoch"];
       const add = { _tag: "add", key: p.key };
@@ -12807,7 +12807,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      const videos = ["dQw4w9WgXcQ", "bbbbbbbbbbb", "ccccccccccc"];
+      const videos = ["dFx7mAdeUpZ", "bbbbbbbbbbb", "ccccccccccc"];
       yield* h.call("edit", {
         batch: [{ ref: { _tag: "defaults" }, patch: { choices: { itemOrList: "item" } } }],
       });
@@ -14247,7 +14247,7 @@ it.effect(
       const h = yield* setup;
       const mix = {
         _tag: "link",
-        url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ",
+        url: "https://www.youtube.com/watch?v=dFx7mAdeUpZ&list=RDdFx7mAdeUpZ",
       };
       const p = yield* h.call("plan", { of: { _tag: "links", inputs: [mix] } });
       const { _tag, ...lookUp } = (p["actions"] as ReadonlyArray<Rec>)[0]!["call"];
@@ -14285,15 +14285,15 @@ it.effect(
   "a pasted video-in-a-list's Download this video, whose video is already in Downloads, is refused whole: the list stays chosen, its look-up isn't started over, and the same press with again downloads the video; Download the Mix from the video alone goes",
   () =>
     Effect.gen(function* () {
-      const rick = { _tag: "link", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" };
+      const clip = { _tag: "link", url: "https://www.youtube.com/watch?v=dFx7mAdeUpZ" };
       const mix = {
         _tag: "link",
-        url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ",
+        url: "https://www.youtube.com/watch?v=dFx7mAdeUpZ&list=RDdFx7mAdeUpZ",
       };
-      // Rick added paused, then his Mix pasted: its press of `code`.
+      // The video added paused, then its Mix pasted: its press of `code`.
       const pasted = Effect.gen(function* () {
         const h = yield* setup;
-        const first = yield* h.call("add", { inputs: [rick], want: "paused" });
+        const first = yield* h.call("add", { inputs: [clip], want: "paused" });
         const p = yield* h.call("plan", { of: { _tag: "links", inputs: [mix] } });
         const { _tag, ...lookUp } = (p["actions"] as ReadonlyArray<Rec>)[0]!["call"];
         const r = yield* h.call("add", lookUp);
@@ -14342,7 +14342,7 @@ it.effect(
       for (;;) {
         const c = yield* Queue.take(alone.h.probes);
         if (c.step.task !== alone.id || c.step.epoch !== 2) continue;
-        yield* alone.h.probed(c, separate, "youtube", "dQw4w9WgXcQ");
+        yield* alone.h.probed(c, separate, "youtube", "dFx7mAdeUpZ");
         break;
       }
       yield* alone.h.until(alone.id, (x) => x["state"]["question"]?.["pending"] !== true);
@@ -14361,7 +14361,7 @@ it.effect(
     Effect.gen(function* () {
       const h = yield* setup;
       h.untaken.add("untaken.test");
-      const video = { _tag: "link", url: "https://www.youtube.com/watch?v=9bZkp7q19f0" };
+      const video = { _tag: "link", url: "https://www.youtube.com/watch?v=9mAdeUp2xkZ" };
       const ftp = { _tag: "link", url: "ftp://example.com/talk.mp4" };
       const untaken = { _tag: "link", url: "https://untaken.test/talk" };
       const gopher = { _tag: "link", url: "gopher://example.com/talk" };
@@ -14611,7 +14611,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      const link = { _tag: "link", url: "https://www.youtube.com/watch?v=9bZkp7q19f0" };
+      const link = { _tag: "link", url: "https://www.youtube.com/watch?v=9mAdeUp2xkZ" };
       const file = { _tag: "file", path: path.join(os.tmpdir(), "talk.mp4") };
       const result = { _tag: "result", id: "r1" };
       for (const [method, payload, path_, code] of [
@@ -16388,8 +16388,8 @@ it.effect(
       const h = yield* setup;
       const folder = path.join(h.dir, "out");
       // A link the rules name the item of, before any probe.
-      const link = "https://www.youtube.com/watch?v=9bZkp7q19f0";
-      const ref = { _tag: "item", site: "youtube", id: "9bZkp7q19f0" };
+      const link = "https://www.youtube.com/watch?v=9mAdeUp2xkZ";
+      const ref = { _tag: "item", site: "youtube", id: "9mAdeUp2xkZ" };
       const one = yield* openedOn(h, ref);
       const none = yield* openedOn(h, { _tag: "item", where: { result: ["none"] } });
       expect([one.records, none.records]).toEqual([[], []]);
@@ -26080,7 +26080,7 @@ it.effect(
     Effect.gen(function* () {
       const h = yield* setup;
       const noted: Array<unknown> = [];
-      const video = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+      const video = "https://www.youtube.com/watch?v=dFx7mAdeUpZ";
       const ended = (minute: number) => ({ finishedAt: `1970-01-01T00:${minute}:00.000Z` });
       yield* oldList(
         h,
@@ -26099,7 +26099,7 @@ it.effect(
         undefined,
         (pictured) => Effect.sync(() => void noted.push(...pictured)),
       );
-      const item = { site: "youtube", id: "dQw4w9WgXcQ" };
+      const item = { site: "youtube", id: "dFx7mAdeUpZ" };
       expect(noted).toEqual([
         { item, url: "https://i.ytimg.com/newer.jpg", at: 40 * 60_000_000 },
         { item, url: "https://i.ytimg.com/older.jpg", at: 31 * 60_000_000 },

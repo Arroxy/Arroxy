@@ -2,7 +2,8 @@
 # link a line, <id> <link> <what it is>, tab-separated.  Each site with an
 # order of downloaders (scripts/tools/orders.json) has an item and a list
 # link as people name them (where its rule reads a list's link as an item,
-# its row says so), its video shape coming from a post's hand-off; a
+# its row says so; MangaDex has only a removed one), its video shape coming
+# from a post's hand-off; a
 # private, age-restricted or members' link where the site has one; and one
 # that reads as removed (an id no post has).  Most are the downloaders' own
 # test links (yt-dlp's _TESTS, gallery-dl's test/results), so each is also
@@ -61,7 +62,6 @@ im-01	https://imgur.com/21yMxCS	gallery-dl test
 im-02	https://imgur.com/0gybAXR	gallery-dl test: mp4
 im-03	https://imgur.com/a/TcBmP	gallery-dl test
 im-04	https://imgur.com/A61SaA1	yt-dlp test
-md-01	https://mangadex.org/chapter/f946ac53-0b71-4b5d-aeb2-7931b13c4aaa	gallery-dl test: 5 pages
 fl-01	https://www.flickr.com/photos/departingyyz/16089302239	gallery-dl test
 fl-02	https://www.flickr.com/photos/eliasroviello/52713899383/	gallery-dl test
 pi-01	https://www.pinterest.com/pin/858146903966145189/	gallery-dl test
@@ -98,7 +98,6 @@ px-05	https://www.pixiv.net/en/artworks/1	an id no artwork has, as a removed one
 da-06	https://www.deviantart.com/shimoda7/art/removed-1	an id no deviation has, as a removed one reads
 im-05	https://imgur.com/user/Miguenzo	gallery-dl test: a user's posts
 im-06	https://imgur.com/zzzzzzz	an id no image has, as a removed one reads
-md-02	https://mangadex.org/title/7c1e2742-a086-4fd3-a3be-701fd6cf0be9	gallery-dl test: a manga's chapters
 md-03	https://mangadex.org/chapter/00000000-0000-4000-8000-000000000000	an id no chapter has, as a removed one reads
 fl-03	https://www.flickr.com/photos/shona_s/albums/72157633471741607	gallery-dl test: an album
 fl-04	https://www.flickr.com/photos/departingyyz/1	an id no photo has, as a removed one reads

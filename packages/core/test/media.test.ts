@@ -2141,7 +2141,7 @@ describe("SponsorBlock and sections", () => {
   it("cuts a real video's SponsorBlock segments on its keyframes losing under 3 s of what it keeps and showing at most a quarter second at each segment edge", () => {
     const real = JSON.parse(
       fs.readFileSync(
-        path.join(import.meta.dirname, "fixtures/keyframes/0e3GPea1Tyg-394.json"),
+        path.join(import.meta.dirname, "fixtures/keyframes/real-video-394.json"),
         "utf8",
       ),
     ) as {

@@ -102,9 +102,9 @@ it.each([
   },
   {
     of: "YouTube links whose ids a mark or a | after them never belongs to",
-    text: "https://www.youtube.com/watch?v=dQw4w9WgXcQ!!\n(https://www.youtube.com/watch?v=aaaaaaaaaaa?)\nhttps://www.youtube.com/watch?v=bbbbbbbbbbb|Intro\nyoutu.be/a1|youtu.be/b2\nhttps://www.youtube.com/results?search_query=why?",
+    text: "https://www.youtube.com/watch?v=dFx7mAdeUpZ!!\n(https://www.youtube.com/watch?v=aaaaaaaaaaa?)\nhttps://www.youtube.com/watch?v=bbbbbbbbbbb|Intro\nyoutu.be/a1|youtu.be/b2\nhttps://www.youtube.com/results?search_query=why?",
     found: [
-      "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      "https://www.youtube.com/watch?v=dFx7mAdeUpZ",
       "https://www.youtube.com/watch?v=aaaaaaaaaaa",
       "https://www.youtube.com/watch?v=bbbbbbbbbbb",
       "https://youtu.be/a1",
@@ -129,9 +129,9 @@ it.each([
   },
   {
     of: "sentences, whose marks and 's aren't the link's",
-    text: "Can you get https://www.youtube.com/watch?v=dQw4w9WgXcQ? Or https://b.test/2's intro! (https://vimeo.com/search?q=cats)?",
+    text: "Can you get https://www.youtube.com/watch?v=dFx7mAdeUpZ? Or https://b.test/2's intro! (https://vimeo.com/search?q=cats)?",
     found: [
-      "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      "https://www.youtube.com/watch?v=dFx7mAdeUpZ",
       "https://b.test/2",
       "https://vimeo.com/search?q=cats",
     ],
@@ -164,14 +164,15 @@ it.each([
   expect(linksIn(text)).toEqual(links);
 });
 
-// Real links that hold what also parts links from text: the first ones are
-// test links of yt-dlp's extractors (tvn24, LBRY, Last.fm, Empflix, Teamcoco,
-// Yandex and, below, 20min), the rest hand-written.
+// Links that hold what also parts links from text: the first ones are test
+// links of yt-dlp's extractors (tvn24, LBRY, Last.fm, a film site, Teamcoco,
+// Yandex and, below, 20min), Last.fm's and the film site's with made-up names
+// and the same punctuation, the rest hand-written.
 it.each([
   "http://fakty.tvn24.pl/ogladaj-online,60/53-konferencja-bezpieczenstwa-w-monachium,716431.html",
   "https://lbry.tv/@lacajadepandora:a/TRUMP-EST%C3%81-BIEN-PUESTO-con-Pilar-Baselga,-Carlos-Senra,-Luis-Palacios-(720p_30fps_H264-192kbit_AAC):1",
-  "https://www.last.fm/music/Oasis/(What%27s+the+Story)+Morning+Glory%3F",
-  "http://www.empflix.com/videos/[AROMA][ARMD-718]-Aoi-Yoshino-Sawa-25826.html",
+  "https://www.last.fm/music/Ozira/(Who%27s+the+Baker)+Evening+Bread%3F",
+  "http://www.films.test/videos/[LEMON][ABCD-123]-Paper-Boat-Harbour-25826.html",
   "http://teamcoco.com/video/full-episode?playlist=x;eyJ0eXBlIjoidGFnIiwiaWQiOjl9",
   "https://yandex.ru/video/preview/?text=Le%20Bon%20Et%20Les%20MC)chants&path=wizard",
   "https://cdn.test/John's-video.mp4",

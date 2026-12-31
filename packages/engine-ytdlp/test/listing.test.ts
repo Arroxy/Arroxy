@@ -555,8 +555,8 @@ it.effect("lists a channel's root as its tabs, each its own link under the chann
       [
         artist.command.at(-1)!,
         { stdout: artist.stdout },
-        "https://www.youtube.com/channel/UCqECaJ8Gagnn7YCbPEzWH6g",
-        "Taylor Swift",
+        "https://www.youtube.com/channel/UCfixtureartistAAAAAAAAA",
+        "Marlow Finch",
       ],
     ] as const) {
       const { commands, headers, rows } = yield* list(link, [page]);

@@ -9,7 +9,7 @@ import { readOldList } from "../src/old-downloads.ts";
 
 const row = (more: object = {}) => ({
   id: "job-1",
-  url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+  url: "https://www.youtube.com/watch?v=dFx7mAdeUpZ",
   title: "A talk",
   thumbnail: "",
   outputDir: "/Users/ann/Movies",
@@ -31,7 +31,7 @@ const own = path.normalize;
 it("a finished row says its link, title, dates, folder, kind and files, in the object and the older bare array alike", () => {
   const talk = {
     id: "job-1",
-    link: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    link: "https://www.youtube.com/watch?v=dFx7mAdeUpZ",
     title: "A talk",
     added: at("2026-10-20T10:00:00Z"),
     kind: "video",
@@ -217,7 +217,7 @@ it.each<[string, object, object | undefined]>([
       title: "A/B: 100% {real}",
       job: {
         kind: "single-format",
-        filenameTemplate: "Ann - A_B_ 100% _real_ {resolution} [dQw4w9WgXcQ] [1m1s-1m30s]",
+        filenameTemplate: "Ann - A_B_ 100% _real_ {resolution} [dFx7mAdeUpZ] [1m1s-1m30s]",
         subtitles: {
           request: {
             kind: "tracks",
@@ -255,7 +255,7 @@ it.each<[string, object, object | undefined]>([
       "embed.cover": false,
       "extras.description": true,
       "extras.thumbnail": false,
-      "names.item": "Ann - {title} {resolution} [dQw4w9WgXcQ]",
+      "names.item": "Ann - {title} {resolution} [dFx7mAdeUpZ]",
     },
   ],
   [
@@ -264,7 +264,7 @@ it.each<[string, object, object | undefined]>([
       title: "a long titl\u0065\u0301 ".repeat(40),
       job: {
         kind: "single-format",
-        filenameTemplate: `${"a long titl\u00e9 ".repeat(15)}a [dQw4w9WgXcQ]`,
+        filenameTemplate: `${"a long titl\u00e9 ".repeat(15)}a [dFx7mAdeUpZ]`,
         sponsorBlock: { mode: "remove", categories: ["selfpromo", "sponsor"] },
         embed: {},
       },
@@ -274,7 +274,7 @@ it.each<[string, object, object | undefined]>([
       "embed.subtitles": false,
       "sponsorBlock.mode": "cut",
       "sponsorBlock.categories": ["sponsor", "selfpromo"],
-      "names.item": "{title} [dQw4w9WgXcQ]",
+      "names.item": "{title} [dFx7mAdeUpZ]",
     },
   ],
   [
@@ -283,7 +283,7 @@ it.each<[string, object, object | undefined]>([
       title: "Go",
       job: {
         kind: "single-format",
-        filenameTemplate: "Google [dQw4w9WgXcQ]",
+        filenameTemplate: "Google [dFx7mAdeUpZ]",
         subtitles: {
           request: { kind: "languages", languages: ["de"], source: "manual-and-auto" },
           mode: "embed",

@@ -9,10 +9,10 @@ const { linkForReport } = siteRules({ fixture: false });
 
 describe("on a site Arroxy knows, a report's link is the shortest that names the same video or list", () => {
   it.each([
-    ["https://youtu.be/dQw4w9WgXcQ?si=AbCdEfGhIjKlMnOp&t=42", "https://youtu.be/dQw4w9WgXcQ"],
+    ["https://youtu.be/dFx7mAdeUpZ?si=AbCdEfGhIjKlMnOp&t=42", "https://youtu.be/dFx7mAdeUpZ"],
     [
-      "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLxyz&pp=abc",
-      "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLxyz",
+      "https://www.youtube.com/watch?v=dFx7mAdeUpZ&list=PLxyz&pp=abc",
+      "https://www.youtube.com/watch?v=dFx7mAdeUpZ&list=PLxyz",
     ],
     ["https://www.youtube.com/@fixturewood/videos", "https://www.youtube.com/@fixturewood/videos"],
     [
@@ -38,8 +38,8 @@ describe("on a site Arroxy knows, a report's link is the shortest that names the
     ["https://x.com/ann/media", "https://x.com/ann/media"],
     ["https://www.instagram.com/fernando/", "https://www.instagram.com/fernando/"],
     [
-      "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=WL&index=3",
-      "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      "https://www.youtube.com/watch?v=dFx7mAdeUpZ&list=WL&index=3",
+      "https://www.youtube.com/watch?v=dFx7mAdeUpZ",
     ],
     [
       "https://www.reddit.com/r/formula1/comments/1abcde/a_title/",
