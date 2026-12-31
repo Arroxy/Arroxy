@@ -188,9 +188,9 @@ export type WallReason = "sign_in" | "age" | "members" | "premium" | "private" |
 //   Cloudflare's, which a sign-in passes only with the user agent it came
 //   with;
 // - `turned_away`: the site turned this connection away, not the account,
-//   as YouTube's "confirm you're not a bot" and Reddit's "blocked by network
-//   security", which any sign-in passes, whatever user agent it came with,
-//   or as YouTube refusing every request, which none may;
+//   as YouTube's "confirm you're not a bot", which any sign-in passes,
+//   whatever user agent it came with, or as YouTube refusing every request,
+//   which none may;
 // - `nothing`: it read the page and found nothing it can download;
 // - `answered`: it understood the site, which gave no item, for a reason no
 //   other answer stands for: the error's `said` holds the words, where it

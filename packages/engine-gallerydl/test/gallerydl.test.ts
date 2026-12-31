@@ -2496,10 +2496,10 @@ describe("a walk", () => {
           runOf(),
         );
         // Reddit's block is what an anonymous visitor meets from any address,
-        // and a sign-in passes: the account's to give.
+        // and a sign-in passes: the account's to give, never another network's.
         expect(failure(reddit.result)).toMatchObject({
           code: "sign_in",
-          class: { _tag: "downloader", why: "turned_away" },
+          class: { _tag: "wall", reason: "sign_in" },
           raw: expect.stringContaining("blocked by network security"),
           said: "You've been blocked by network security.",
         });
@@ -2794,9 +2794,12 @@ describe("a walk", () => {
           "https://www.reddit.com/r/aww/comments/1p0000/x/",
           "https://www.reddit.com/user/spez/submitted/",
         ])
-          for (const run of [signedIn, runOf()])
+          for (const [run, cls] of [
+            [signedIn, { _tag: "downloader", why: "turned_away" }],
+            [runOf(), { _tag: "wall", reason: "sign_in" }],
+          ] as const)
             expect(yield* met(link, run, true), link).toMatchObject({
-              failure: { code: "sign_in", class: { _tag: "downloader", why: "turned_away" } },
+              failure: { code: "sign_in", class: cls },
               asked: 0,
             });
       }),

@@ -6307,6 +6307,39 @@ it.effect(
     }),
 );
 
+// Bug: Reddit shows nobody anything signed out, and each of a list's links
+// asked it so first.
+it.effect(
+  "a Reddit link goes out with the account at once, and waits for it while its hour is full, never asking signed out",
+  () =>
+    Effect.gen(function* () {
+      const calls = yield* Queue.unbounded<Call>();
+      const h = yield* setupWith(undefined, [
+        { ...fake(calls), id: "gallery-dl", claims: () => "yes" },
+      ]);
+      yield* h.push("reddit", [
+        { name: "reddit_session", value: "v", domain: ".reddit.com", path: "/" },
+      ]);
+      const q = yield* queueOf(h, {
+        a: "https://www.reddit.com/gallery/1abcde",
+        b: "https://www.reddit.com/gallery/1abcdf",
+      });
+      yield* q.add("a");
+      const a = yield* Queue.take(calls);
+      expect(a.run.cookies).toBeDefined();
+      const { account } = (yield* h.sites.gate("reddit")).accounts[0]!;
+      yield* h.sites.setLimits("reddit", account, { hour: 1 });
+      yield* h.finish(a, { ok: probed(a.link) });
+      yield* q.add("b");
+      yield* TestClock.adjust("30 minutes");
+      yield* q.settle;
+      expect([q.code("b"), yield* Queue.size(calls)]).toEqual(["pacing", 0]);
+      yield* TestClock.adjust("31 minutes");
+      yield* q.settle;
+      expect((yield* Queue.take(calls)).run.cookies).toBeDefined();
+    }),
+);
+
 it.effect(
   "a site that refuses look-ups signed out without saying why is asked by three while the account can't be asked, then by none until it can, and by one at once when a sign-in comes",
   () =>
@@ -9189,17 +9222,20 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const gdl = yield* Queue.unbounded<Call>();
-      const { set, probe, end, push } = yield* setupWith(undefined, [
+      const { set, probe, end, push, sites } = yield* setupWith(undefined, [
         { ...fake(gdl), id: "gallery-dl" },
       ]);
       const api = yield* proxiedSite;
       set.route = api.route;
-      yield* push("reddit", [
-        { name: "reddit_session", value: "s3cret", domain: ".reddit.com", path: "/" },
+      yield* push("fixture", [
+        { name: "fixture_session", value: "s3cret", domain: "fixture.test", path: "/" },
       ]);
-      const post = "https://www.reddit.com/r/pics/comments/abc123/a_title/";
+      const { account } = (yield* sites.gate("fixture")).accounts[0]!;
+      yield* sites.setLimits("fixture", undefined, { pause: 60_000 });
+      yield* sites.setLimits("fixture", account, { pause: 60_000 });
+      const post = "http://fixture.test/item/abc";
       api.answers.push({ status: 200 }, { status: 301, headers: { location: post } });
-      const share = "http://www.reddit.com/r/pics/s/abc456GHIJ";
+      const share = "http://fixture.test/share/abc";
       const paced = { e: { _tag: "hold", hold: { code: "pacing" } } };
       // Anonymous, the share gives no redirect: the step switches to the
       // sign-in, whose request waits out the site's spacing.
@@ -9215,7 +9251,7 @@ it.effect(
       expect(c.link).toBe(post);
       expect(c.run.cookies).toBeDefined();
       // Anonymous, then as the sign-in.
-      expect(api.cookies).toEqual([undefined, "reddit_session=s3cret"]);
+      expect(api.cookies).toEqual([undefined, "fixture_session=s3cret"]);
     }),
 );
 

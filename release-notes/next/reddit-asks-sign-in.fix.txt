@@ -1,0 +1,1 @@
+A Reddit link asks you to sign in to Reddit when it needs that. Before, it advised another network and kept trying again by itself, which never helped.

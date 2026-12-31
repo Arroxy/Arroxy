@@ -1526,7 +1526,9 @@ const runJsonRaw = <E>(
       );
   });
 
-// `runJsonRaw`, but a block on a list Reddit refuses is that list's own
+// `runJsonRaw`, but what Reddit's block page means follows from who met it.
+// Every anonymous visitor does, on any network, so to one it asks for a
+// sign-in.  On a list Reddit refuses to every account it is that list's own
 // failure: for a person signed in only when a list that passes still does
 // (else the sign-in is stale, and its error stands).
 const runJson = <E>(
@@ -1543,7 +1545,13 @@ const runJson = <E>(
     Effect.catch((error: E | DownloaderError) =>
       Effect.gen(function* () {
         const e = error as DownloaderError;
-        if (!isRedditBlock(e) || !refusedLink(target.at(-1))) return yield* Effect.fail(error);
+        if (!isRedditBlock(e)) return yield* Effect.fail(error);
+        if (!refusedLink(target.at(-1)))
+          return yield* Effect.fail(
+            run.cookies === undefined
+              ? { ...e, class: { _tag: "wall", reason: "sign_in" } as const }
+              : error,
+          );
         const raw = (e as { readonly raw?: string }).raw;
         if (run.cookies === undefined)
           return yield* Effect.fail(engineError("reddit_list_refused", final, raw));

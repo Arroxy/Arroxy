@@ -1781,8 +1781,10 @@ const gallerySites: ReadonlyArray<SiteRule> = [
     subdomains: true,
     names: redditNames,
     // Not measured; yt-dlp's Reddit extractor tells a signed-in session by
-    // this cookie.  Every visitor gets `loid`, `csv` and `token_v2`.
-    signIn: { session: ["reddit_session"] },
+    // this cookie.  Every visitor gets `loid`, `csv` and `token_v2`.  With no
+    // account it answers each page and post with its block (31 December 2026),
+    // so to ask signed out first is in vain.
+    signIn: { session: ["reddit_session"], startSignedIn: true },
   },
   {
     site: "tiktok",
