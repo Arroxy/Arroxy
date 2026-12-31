@@ -1186,10 +1186,8 @@ it("task show says what a list left out and for what, with a command that finds 
   };
   const shown = await run(["task", "show", "t_7"], () => ({ ...task7, leftOut }));
   expect(shown.printed).toContain("12 left out: 8 too short, 4 too old");
-  const command = /See them: arroxy (entry list .*)/.exec(shown.printed)![1]!;
-  // As a shell splits it.
-  const words = command.match(/'[^']*'|\S+/g)!.map((x) => x.replace(/^'(.*)'$/, "$1"));
-  const found = await run(words, () => ({ records: [] }));
+  const command = /See them: (arroxy entry list .*)/.exec(shown.printed)![1]!;
+  const found = await run(shellWords(command).slice(1), () => ({ records: [] }));
   expect(found.calls[0]!.payload["of"]).toEqual(of);
 
   const waited = await run(["task", "wait", "t_a"], () => ({
