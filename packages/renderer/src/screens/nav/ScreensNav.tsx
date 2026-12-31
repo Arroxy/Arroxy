@@ -169,14 +169,8 @@ export function CommunityLinks() {
           size="sm"
           className="w-auto flex-auto gap-1.5 pe-1 text-muted-foreground group-data-[collapsible=icon]:flex-none"
           tooltip={x.t(`settings.aboutLink.${k}`)}
-          render={
-            <a
-              href={APP_LINKS[k]}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={x.t(`settings.aboutLink.${k}`)}
-            />
-          }
+          aria-label={x.t(`settings.aboutLink.${k}`)}
+          render={<a href={APP_LINKS[k]} target="_blank" rel="noopener noreferrer" />}
         >
           <Icon />
           <span>{name}</span>
