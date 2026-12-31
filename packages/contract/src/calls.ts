@@ -159,6 +159,7 @@ import {
   LyricsOne,
   DiagnosticsOne,
   FeedbackOne,
+  FoundFileOne,
   ImportOne,
   GoBackOne,
   ResetOne,
@@ -224,6 +225,9 @@ export const Refusal = annotate(
 
 // ---- Reports.
 
+// A ref a write named: any ref, or a found file, which only a write names.
+const Named = anyOf([Ref, FoundFileOne]);
+
 // What one ref of a write didn't do: a code, how many records it covers and
 // the ref that lists them, whatever the code; an add's own skip, of an
 // input or of the call, lists none.  A one ref is the same with count 1, so
@@ -240,10 +244,10 @@ export const Skip = annotate(
     path: opt(PathIn),
     inputs: opt(arr(Schema.Int)),
     count: Tallied,
-    of: CoreRef,
+    of: opaque(Named),
     // not_found, on every one: the record that isn't there, `of` itself
     // when it is the one named.
-    missing: opt(CoreRef),
+    missing: opt(opaque(Named)),
     nearest: opt(arr(CoreRef)), // not_found: the keys closest to `missing`
     // changed_since, on every one: the record that changed since it was
     // read, `of` itself when it is the one written.
@@ -276,8 +280,8 @@ export const PlaybackPaths = struct({
   captions: arr(struct({ language: SiteText, label: SiteText, path: OwnText })),
 });
 
-// The ref an item named: any ref, or a create under a generated key.
-const ItemRef = opaque(anyOf([Ref, ProfileNew, ProfileGroupNew, DeviceNew, OwnFolderNew]));
+// The ref an item named: as `Named`, or a create under a generated key.
+const ItemRef = opaque(anyOf([Named, ProfileNew, ProfileGroupNew, DeviceNew, OwnFolderNew]));
 
 // The question before an item's files go to the trash, a list's among them
 // (core, standing.ts): how many files go, of how many things, with those no

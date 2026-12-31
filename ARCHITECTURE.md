@@ -1095,6 +1095,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **Arroxy looks through an own folder only when the person adds it or presses Sync,** in steps, each its own transaction, so a restart goes on where it was and others are answered between.
   Nothing it couldn't see counts as gone: not a part it couldn't read, not a drive mounted inside, nothing at all once the folder or its drive is away.
   Why: a folder may hold tens of thousands of files on a disk that sleeps, and a list that empties itself as a drive is unplugged loses the person's trust.
+- **An agent takes a folder out only on the person's yes,** though no file goes: the adapter asks in the host's form and drops a yes the agent wrote, and tells an agent whose host shows no form to ask (`packages/mcp/src/ownFolders.ts`).
 - **A found file names its thing by the link in its tags, as Arroxy and yt-dlp write it, so a video had both ways shows once;** without one it is a thing by itself, by its name, gone with its last file.
   A link in a comment alone counts only for a site Arroxy knows, since a song's comment often names its label's site, which would make one thing of a whole folder.
 - **A found file counts as had, by its kind alone, as an old Arroxy download's result does:** `begin` looks first whether that one file is still there, and the task ends with a notice that names it.

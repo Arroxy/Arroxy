@@ -1756,6 +1756,7 @@ const setup = Effect.gen(function* () {
       tools: () => toolRows,
       retryTool: (tool) => Effect.sync(() => void toolsRetried.push(tool)),
       open: host.open,
+      folders: persons,
       encoders: () => encoderRows,
       testEncoder: (encoder) => Effect.sync(() => void encodersTested.push(encoder)),
       encoderNumbers: Effect.map(settings.media, (m) => m.numbers),
@@ -13772,6 +13773,39 @@ it.effect(
       expect(yield* add("sound", "video")).toBe("downloads");
       const [folder] = yield* h.persons.folders;
       expect(folder).toMatchObject({ files: 5, notFound: 1 });
+    }),
+);
+
+it.effect(
+  "Open and Open with… on a file in a folder of the person's own open it, and say why not once it, or its folder, is gone",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const own = yield* inOwnFolder(h, { "One.mp4": ["fake.test /one", 120] });
+      const item = { _tag: "item", site: "fake.test", id: "/one" };
+      const [file] = (yield* h.call("get", { ref: item }))["found"];
+      const press = (code: string) => {
+        const { _tag: method, ...payload } = file["actions"].find(
+          (a: Rec) => a["code"] === code,
+        ).call;
+        return Effect.map(h.call(method, payload), (r) => r["results"][0]);
+      };
+      expect(yield* press("open_file")).toMatchObject({ ref: file["ref"], outcome: "changed" });
+      expect(h.opener.started).toEqual([path.join(own, "One.mp4")]);
+      expect(yield* press("open_with")).toMatchObject({ ref: file["ref"], outcome: "unchanged" });
+
+      fs.rmSync(path.join(own, "One.mp4"));
+      expect(yield* press("open_file")).toMatchObject({
+        outcome: "refused",
+        skipped: [{ code: "not_opened", params: { why: "no_file" }, of: file["ref"] }],
+      });
+      const [folder] = yield* h.persons.folders;
+      yield* h.persons.act(folder!.id, "remove");
+      yield* h.persons.settled;
+      expect(yield* press("open_file")).toMatchObject({
+        outcome: "refused",
+        skipped: [{ code: "not_found", missing: file["ref"] }],
+      });
     }),
 );
 

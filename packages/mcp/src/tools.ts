@@ -38,6 +38,7 @@ import {
 } from "./trash.ts";
 import { answerOf, unwrap, wrap, wrapPlanPayload } from "./untrusted.ts";
 import { answeredForGood, forGoodForm, noOwnForGood } from "./forGood.ts";
+import { answeredTakeOut, takeOutWith, takesOut } from "./ownFolders.ts";
 import { resets, resetWith } from "./reset.ts";
 import { shortened } from "./shortened.ts";
 import { answeredLinks, linksAmongOthers, linksForm, linksSkip, noOwnYes } from "./links.ts";
@@ -179,11 +180,12 @@ const libraryJobs = (view: SchemaView): ReadonlyArray<string> =>
       ]
     : [];
 
-// The job of the person's own folders, where the core serves them.
+// Whether the core whose schema is `view` serves the person's own folders.
+const servesFolders = (view: SchemaView) => view.types.some((t) => t.type === "own_folder");
 const folderJobs = (view: SchemaView): ReadonlyArray<string> =>
-  view.types.some((t) => t.type === "own_folder")
+  servesFolders(view)
     ? [
-        `Show videos and music the person already has in the Library: write ${FOLDER_EXAMPLE} with a folder they named, which Arroxy reads and changes nothing in; find own_folder lists them, each with how far its reading is (toRead, subtitlesToRead). Get one for its actions: sync_folder looks through it again, forget_not_found forgets files no longer there, and remove_folder, sent through delete, takes it out of the Library and keeps its files. A thing's files there are its item's found, each with its path and an open_file action; find items by inFolder, or by text with textIn transcript for what the files say, whose said tells where.`,
+        `Show videos and music the person already has in the Library: write ${FOLDER_EXAMPLE} with a folder they named, which Arroxy reads and changes nothing in; find own_folder lists them, each with how far its reading is (toRead, subtitlesToRead). Get one for its actions: sync_folder looks through it again, forget_not_found forgets files no longer there, and remove_folder, sent through delete, takes it out of the Library and keeps its files: that is the person's to say, so a host with forms asks them itself; elsewhere the answer's askPerson.folders names each, and only on their yes send it again with those ids as foldersOk. A thing's files there are its item's found, each with its path and an open_file action; find items by inFolder, or by text with textIn transcript for what the files say, whose said tells where.`,
       ]
     : [];
 
@@ -699,7 +701,9 @@ const writes =
     // An answer about servers is `withServers`' alone: the call goes on as if no other form had been asked.
     const { round: _, ...first } = host;
     const rest = askedServers(host.round?.state) ? first : host;
-    return withServers(payload, host, (p) => written(method, p, destroys, core, rest));
+    return withServers(payload, host, (p) =>
+      written(method, p, destroys, core, rest, args["foldersOk"]),
+    );
   };
 const written = async (
   method: string,
@@ -707,8 +711,23 @@ const written = async (
   destroys: boolean,
   core: Core,
   host: Host,
+  foldersOk: unknown,
 ): Promise<Obj | Ask> => {
   const { signal, forms, round } = host;
+  const find = async (p: Obj) => (await core.call("find", p, signal)) as Obj;
+  // Whether a folder leaves the Library is the person's to say (ownFolders.ts).
+  const out = method === "remove" && given["dryRun"] !== true && takesOut(given);
+  if (out !== false) {
+    if (!destroys)
+      throw new Bad(
+        "taking a folder out of the Library keeps its files, but is the person's to say: send it through the delete tool, which asks them",
+      );
+    if (out === "mixed") throw new Bad("take folders out of the Library in a call of its own");
+    const remove = (p: Obj) => answer(core, "remove", p, signal);
+    const yes = round === undefined ? undefined : answeredTakeOut(round.state, round.response);
+    if (yes === "kept") return { asked: { outcome: "kept" } };
+    return yes === undefined ? takeOutWith(given, foldersOk, host, find, remove) : remove(yes);
+  }
   // What a reset takes is the person's to say too (reset.ts); `write` is refused one below.
   if (destroys && method === "edit" && resets(given) && given["dryRun"] !== true) {
     if ((given["batch"] as ReadonlyArray<Obj>).length > 1)
@@ -739,7 +758,6 @@ const written = async (
   const asking = things ? trashAsked(own) : undefined;
   if (asking === "mixed")
     throw new Bad("move things of the Library to the trash in a call of its own");
-  const find = async (p: Obj) => (await core.call("find", p, signal)) as Obj;
   if (asking !== undefined) {
     const found = await answer(core, "remove", asking, signal);
     const form = trashForm(unwrap(found) as Obj, await thingsNamed(asking, find));
@@ -854,6 +872,16 @@ const del: Tool = {
       fill: FILL,
       edit: { type: "object", description: `An edit's payload. ${payloadWords("edit")}` },
       remove: { type: "object", description: `A remove's payload. ${payloadWords("remove")}` },
+      ...(servesFolders(schema())
+        ? {
+            foldersOk: {
+              type: "array",
+              items: { type: "string" },
+              description:
+                "Taking folders out of the Library: the id of each the person agreed to, asked about since the answer's askPerson.folders named it.",
+            },
+          }
+        : {}),
     },
     required: [],
   },
