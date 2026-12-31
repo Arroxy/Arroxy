@@ -92,6 +92,7 @@ const tables = new Set([
   "FailureCode",
   "TurnedAwayCode",
   "DraftTurnedAwayCode",
+  "LeftOutCode",
   "WaitCode",
   "ActionCode",
   "SkipCode",

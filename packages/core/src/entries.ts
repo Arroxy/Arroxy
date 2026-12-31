@@ -56,7 +56,7 @@ import {
 import { english } from "./english.ts";
 import { type Change, itemKeyOf, itemOfKey } from "./hub.ts";
 import { meant } from "./ids.ts";
-import { type DecisionRow, type Lists, type NotThere, sized } from "./lists.ts";
+import { type DecisionRow, leftOutAs, type Lists, type NotThere, sized } from "./lists.ts";
 import { isByOffer, joinLayers, type Layers } from "./planner.ts";
 import { type Micros, rfc3339 } from "./time.ts";
 import type { ItemWhere } from "./library-page.ts";
@@ -747,6 +747,7 @@ export const makeEntries = (deps: EntriesDeps) => {
       const decidedOnly =
         (w.decision !== undefined && !w.decision.includes("undecided")) ||
         w.reason !== undefined ||
+        w.leftOut !== undefined ||
         w.duplicate !== undefined ||
         w.result !== undefined ||
         w.taskRemoved !== undefined ||
@@ -794,6 +795,11 @@ export const makeEntries = (deps: EntriesDeps) => {
                 .flatMap((d) => (d.task === undefined ? [] : [d.task])),
             );
 
+      const left =
+        w.leftOut === undefined
+          ? new Map<string, NonNullable<DecisionRow["reason"]>>()
+          : yield* lists.leftUndecided(adds);
+
       const out: Array<string> = [];
       const seen = new Set<string>();
       for (const e of candidates) {
@@ -817,6 +823,14 @@ export const makeEntries = (deps: EntriesDeps) => {
         }
         if (w.reason !== undefined && !ds.some((d) => has(w.reason, d.reason?.code ?? "")))
           continue;
+        if (w.leftOut !== undefined) {
+          const undecided = left.get(e.id);
+          const whys = [
+            ...(e.isList ? [] : ds.flatMap((d) => (d.reason === undefined ? [] : [d.reason]))),
+            ...(undecided === undefined ? [] : [undecided]),
+          ];
+          if (!whys.some((r) => has(w.leftOut, leftOutAs(r) ?? ""))) continue;
+        }
         const kept = ds.filter((d) => d.decision === "kept");
         if (w.taskRemoved !== undefined && kept.some(removedWithout) !== w.taskRemoved) continue;
         if (w.kind !== undefined && !kept.some((d) => has(w.kind, d.kind ?? ""))) continue;

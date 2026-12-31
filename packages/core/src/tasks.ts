@@ -78,6 +78,7 @@ import {
   folderStates,
   holds,
   draftTurnedAway,
+  leftOutFor,
   ignored as ignoredCodes,
   needs,
   notices,
@@ -174,6 +175,7 @@ import {
   sumSizes,
   type WalkContext,
   type WalkStep,
+  waitedOut,
 } from "./lists.ts";
 import {
   type Delivered,
@@ -887,6 +889,7 @@ interface LightRow {
   readonly covered: string | null;
   readonly unticked: number | null; // 1 when unticked in its paste (`ticked`)
   readonly speed_limit: number | null; // its own, in bytes per second (`speedLimitOf`)
+  readonly to_judge: number | null; // 1 until its list has judged what its look-up found (lists.ts, `checking`), 2 while it goes with its removed list
 }
 interface TaskRow extends LightRow {
   readonly offer: string | null;
@@ -1007,6 +1010,7 @@ const lightColumns = Object.keys({
   covered: 0,
   unticked: 0,
   speed_limit: 0,
+  to_judge: 0,
 } satisfies Record<keyof LightRow, 0>);
 // What a search matches of a task, beside its ids and its site.
 interface Words {
@@ -7318,6 +7322,9 @@ export const makeTasks = (
       if (t === undefined || t.ended !== null) return;
       if (t.want === "cancelled") return yield* cancel(id);
       if (isListTask(t)) return yield* advanceList(t);
+      // Looked up, it waits for its list to say whether it fits.
+      if (t.to_judge === 1 && probed(t)) return yield* judgeSoon(id);
+      if (t.to_judge === 2) return;
       let w = probed(t) ? yield* workOf(t) : undefined;
       while (w !== undefined && (yield* settleCarried(t, w))) {
         t = (yield* taskRow(id))!;
@@ -7395,6 +7402,11 @@ export const makeTasks = (
           undefined
         ) {
           yield* takeBack(step);
+          // Its list goes on past it (lists.ts, `toProbeOf`).
+          if (t.to_judge === 1 && t.want === "paused") {
+            const list = (yield* lists.decisionOf(id))?.walk.task;
+            if (list !== undefined) yield* judgeIn(list, []);
+          }
           if (runningStep(step) && kind !== "deliver") {
             yield* stopStep(step);
             // One that ended just before the stop still lands, with its file:
@@ -7506,10 +7518,95 @@ export const makeTasks = (
         ),
       ),
     );
+  // What a list left out, as its record says it (contract `TaskRecord.leftOut`).
+  const leftOutOf = (t: Pick<TaskFacts, "id" | "epoch" | "add_key">) =>
+    Effect.gen(function* () {
+      const whys = yield* lists.leftOut(t.id);
+      const list = whys.length === 0 ? undefined : yield* lists.ownList(t.id, t.epoch);
+      if (list === undefined) return undefined;
+      const of = (codes: ReadonlyArray<string>) => ({
+        _tag: "entry",
+        where: { add: [t.add_key], list: [list], leftOut: codes },
+      });
+      const reasons = whys.map(({ code, count, kind }) => ({
+        ...coded(leftOutFor, code, { count, ...(kind === undefined ? {} : { kind }) }),
+        of: of([code]),
+      }));
+      const count = whys.reduce((n, w) => n + w.count, 0);
+      return {
+        count,
+        message: `${count} left out: ${reasons.map((r) => r.message).join(", ")}`,
+        of: of([...new Set(whys.map((w) => w.code))]),
+        reasons,
+      };
+    });
+  // Has a list judge its downloads whose look-ups came to an end (lists.ts,
+  // `judgeLookedUp`), in a fiber of its own: that takes the list's lock and
+  // then theirs, so a task's landing, which holds its own, never waits for
+  // it.  Those that end meanwhile are judged together.  What a crash leaves
+  // is judged as the list goes on (`advanceList`).
+  const toJudge = new Map<string, Set<string>>();
+  // Those whose look-up ended in a hold their list waits for no longer
+  // (lists.ts, `waitedOut`).  One held before its look-up starts, as by a
+  // route that is down, isn't among them: it is judged once it is looked up.
+  const waitsLong = new Set<string>();
+  // `ids`: none has the list go on past a file paused by itself.
+  const judgeIn = (list: string, ids: ReadonlyArray<string>): Effect.Effect<void> =>
+    Effect.suspend(() => {
+      const waiting = toJudge.get(list);
+      if (waiting !== undefined) {
+        for (const id of ids) waiting.add(id);
+        return Effect.void;
+      }
+      toJudge.set(list, new Set(ids));
+      return Effect.asVoid(
+        forkFree(
+          Effect.andThen(
+            letOthers,
+            locked(list)(
+              Effect.suspend(() => {
+                const all = [...(toJudge.get(list) ?? [])];
+                toJudge.delete(list);
+                return Effect.andThen(
+                  lists.judgeLookedUp(list, all).pipe(failOnDefect(list)),
+                  advanceOwed(list),
+                );
+              }),
+            ),
+          ),
+        ),
+      );
+    });
+  const judgeSoon = (id: string): Effect.Effect<void> =>
+    Effect.gen(function* () {
+      if ((yield* taskRow(id))?.to_judge !== 1) return;
+      const list = (yield* lists.decisionOf(id))?.walk.task;
+      if (list !== undefined && (yield* taskRow(list)) !== undefined)
+        return yield* judgeIn(list, [id]);
+      // Left out already, it is on its way out of the line.
+      if ((yield* lists.leftOf(id)) !== undefined) return;
+      // Its list is gone, and with it what would judge it.
+      yield* sql`UPDATE tasks_tasks SET to_judge = NULL WHERE id = ${id}`;
+      yield* forkFree(advance(id));
+    }).pipe(Effect.orDie, Effect.asVoid);
+  // Takes a list's downloads that don't fit it out of the line, each under its
+  // own lock, so never under the list's: a date bound may take thousands, which
+  // a Pause of the list would wait for.  What a stop leaves goes at the start
+  // (`lists.leftBehind`).
+  const leaveLine = (ids: ReadonlyArray<string>): Effect.Effect<void, unknown> =>
+    Effect.forEach(ids, (id) => locked(id)(removeNow(id)), { discard: true });
+  // The walks whose downloads a crash left looked up but not judged were looked for.
+  const sweptWalks = new Set<string>();
   const advanceList = (t: TaskFacts) =>
     Effect.gen(function* () {
       const c = yield* walkContext(t.id);
       if (c === undefined) return;
+      const walkId = `${t.id}/${t.epoch}`;
+      if (!sweptWalks.has(walkId)) {
+        sweptWalks.add(walkId);
+        const left = yield* lists.unjudged(t.id, t.epoch);
+        if (left.length > 0) yield* judgeIn(t.id, left);
+      }
       const began = performance.now();
       const walk = yield* lists.steps(c);
       // Its shown rows' verdicts, judged after the walk's write.
@@ -8016,12 +8113,10 @@ export const makeTasks = (
   // either unended, its making record and work folder its own, or ended
   // without them: a work folder it no longer owns goes at the next start.
   // What Library does to files as the record goes waits for the commit.
-  const end = (
-    id: string,
-    ...[ending, failed]:
-      | readonly ["done" | "cancelled"]
-      | readonly ["failed", Failed | ReworkRefused]
-  ) =>
+  type Ending = readonly ["done" | "cancelled"] | readonly ["failed", Failed | ReworkRefused];
+  // One its list was still to judge stays the list's, however it ended.
+  const end = (id: string, ...how: Ending) => Effect.ensuring(endOf(id, ...how), judgeSoon(id));
+  const endOf = (id: string, ...[ending, failed]: Ending) =>
     Effect.gen(function* () {
       const at = yield* now;
       const before = yield* taskRow(id);
@@ -8852,7 +8947,7 @@ export const makeTasks = (
         INSERT INTO tasks_tasks (id, add_key, input, want, want_at, want_device, want_client, added,
           pin, library_type, turn_order,
           ended, end_state, failure_code, failure_params, profile, profile_own, choices, choices_at,
-          link_item)
+          link_item, to_judge)
         VALUES (${id}, ${l.add_key}, ${JSON.stringify({ _tag: "link", url: e.link })},
           ${l.want === "cancelled" ? null : l.want}, ${l.want === "cancelled" ? null : l.want_at},
           ${l.want === "cancelled" ? null : l.want_device},
@@ -8861,7 +8956,7 @@ export const makeTasks = (
           ${failed?.code ?? null}, ${failed === undefined ? null : JSON.stringify(failed.params)},
           ${own ?? null}, ${own === undefined ? 0 : 1},
           ${e.again === true ? JSON.stringify({ duplicates: "again" }) : null}, ${e.again === true ? at : null},
-          ${linkItemIn({ url: e.link })})`;
+          ${linkItemIn({ url: e.link })}, ${e.toJudge === true ? 1 : null})`;
       const t = yield* taskRow(id);
       if (t === undefined) return yield* Effect.die(new Error(`entry task ${id} went`));
       if (probed !== undefined) yield* storeProbed(t, e.item, probed.offer, probed.fetchData);
@@ -9154,6 +9249,38 @@ export const makeTasks = (
         owedAdvance.add(id);
       }),
     entryMaker: (id, profile) => entryMakerOf(id, profile),
+    runs: (step) => runningStep(step),
+    lookedUp: (id) =>
+      Effect.gen(function* () {
+        const t = yield* taskRow(id);
+        if (t === undefined) return { _tag: "kept", ended: true } as const;
+        if (t.end_state === "failed" && t.failure_code === "site_refused")
+          return {
+            _tag: "refused",
+            failure: {
+              code: "site_refused",
+              params: parse<{ readonly site: string }>(t.failure_params) ?? { site: "" },
+            },
+          } as const;
+        if (t.end_state === "cancelled") return { _tag: "cancelled" } as const;
+        if (t.ended !== null) return { _tag: "kept", ended: true } as const;
+        const offer = parse<SiteOffer>(t.offer);
+        const fetchData = parse<FetchData>(t.fetch_data);
+        // One that found a list walks it as its own (`becameList`).
+        if (offer?.list !== undefined) return { _tag: "kept", ended: false } as const;
+        if (offer !== undefined && fetchData !== undefined && t.item_site && t.item_id)
+          return {
+            _tag: "offer",
+            probed: { item: { site: t.item_site, id: t.item_id }, offer, fetchData },
+          } as const;
+        return waitsLong.has(id) ? ({ _tag: "kept", ended: false } as const) : undefined;
+      }),
+    judged: (id) =>
+      Effect.andThen(
+        sql`UPDATE tasks_tasks SET to_judge = NULL WHERE id = ${id}`,
+        Effect.sync(() => void waitsLong.delete(id)),
+      ),
+    leave: (ids) => (ids.length === 0 ? Effect.void : forkFree(Effect.ignoreCause(leaveLine(ids)))),
     ...(env.oldFiles === undefined ? {} : { oldFiles: env.oldFiles }),
   });
 
@@ -9684,6 +9811,7 @@ export const makeTasks = (
           return yield* probedTop(t.id);
         }
         if (e._tag === "hold") {
+          if (t.to_judge === 1 && !waitedOut(e.hold.code)) waitsLong.add(t.id);
           // Paused or failed since, it takes another link as it did here.
           if (refusesLink(e.hold)) yield* writeLinkState(t, { ...linkStateOf(t), first: true });
           return yield* readyHeld(t, step, e.hold);
@@ -9697,7 +9825,7 @@ export const makeTasks = (
           (failure.code !== "host_not_found" && causeOfReason(failure) === "site");
         if (refused && (yield* goesOnWithout(t, failure))) return;
         yield* end(t.id, "failed", failure);
-      }).pipe(failOnDefect(step.task), Effect.asVoid),
+      }).pipe(failOnDefect(step.task), Effect.andThen(judgeSoon(step.task)), Effect.asVoid),
     );
 
   // A task whose own probe the site refused, or that waits for a sign-in,
@@ -16422,14 +16550,14 @@ export const makeTasks = (
   // it: Pause to each not paused already, Cancel to all, and a want lifting
   // its pause to those that copied that pause (`pausedOf`).
   // `pressed`: the stamp of the set's write it is part of (`wantOver`).
-  // `write` writes it on each of them, by default at once, under its lock.
+  // `write` writes it on each of them, by default its want, all in one
+  // transaction, then what follows, under each one's lock.
   const writeWant = (
     id: string,
     want: TaskWant,
     session: Session,
     pressed?: Effect.Effect<Micros, unknown>,
-    write: (id: string, by: Stamped) => Effect.Effect<void, unknown> = (u, by) =>
-      u === id ? setWant(u, want, by) : locked(u)(setWant(u, want, by)),
+    write?: (id: string, by: Stamped) => Effect.Effect<void, unknown>,
   ) =>
     Effect.gen(function* () {
       const was = yield* taskRow(id);
@@ -16451,12 +16579,29 @@ export const makeTasks = (
         press,
         pressed !== undefined,
       );
-      if (!keeps) yield* write(id, by);
-      for (const u of under.filter(reaches)) {
-        // Read again: the writes before it may have ended or changed it.
-        const t = yield* taskRow(u.id);
-        if (t !== undefined && t.ended === null && reaches(t)) yield* write(u.id, by);
-      }
+      const follow: Array<Effect.Effect<void, unknown>> = [];
+      const writes =
+        write ??
+        ((u: string, by: Stamped) =>
+          Effect.map(storeWant(u, want, by), (was) => {
+            const stored = wantStored(u, want, was);
+            // Read again: what followed before it may have ended or changed it.
+            const still = Effect.flatMap(wantRow(u), (t) =>
+              t !== undefined && t.ended === null && t.want === want ? stored : Effect.void,
+            );
+            follow.push(u === id ? stored : locked(u)(still));
+          }));
+      // Together: a list going on before its files would read them as paused
+      // by themselves (lists.ts, `toProbeOf`).
+      yield* sql.withTransaction(
+        Effect.gen(function* () {
+          if (!keeps) yield* writes(id, by);
+          for (const u of under.filter(reaches)) yield* writes(u.id, by);
+        }),
+      );
+      // Each, though one fails: stored already, none is reached by a second press.
+      const ends = yield* Effect.forEach(follow, Effect.exit);
+      yield* Effect.forEach(ends, (e) => e, { discard: true });
     });
   type Wanted = Pick<TaskRow, "id" | "epoch" | "rest_at" | "ended"> &
     Pick<TaskRow, "want" | "want_at" | "want_device" | "want_client">;
@@ -18196,11 +18341,23 @@ export const makeTasks = (
           RETURNING id`;
         yield* publishTasks(kept.map((k) => k.id));
       }
+      // Never known to fit it, its files still to judge go with a list.
+      const goes = yield* lists.stillToJudge(id);
+      const judges = t.to_judge === 1 ? (yield* lists.decisionOf(id))?.walk.task : undefined;
       yield* lists.removing(id, made);
       // Gone before a person had it to read, it leaves what it said to the next.
       if (t.ended === null || t.quiet === 1)
         yield* sql`DELETE FROM tasks_better_told WHERE task = ${id}`;
-      yield* sql`DELETE FROM tasks_tasks WHERE id = ${id}`;
+      // In one transaction: a stop between them would leave files no list judges.
+      yield* sql.withTransaction(
+        Effect.andThen(
+          sql`UPDATE tasks_tasks SET to_judge = 2
+            WHERE id IN (SELECT value FROM json_each(${JSON.stringify(goes)}))`,
+          sql`DELETE FROM tasks_tasks WHERE id = ${id}`,
+        ),
+      );
+      if (judges !== undefined) yield* judgeIn(judges, [id]);
+      if (goes.length > 0) yield* forkFree(Effect.ignoreCause(leaveLine(goes)));
       yield* sites().taskRemoved(id);
       lastProgress.delete(id);
       walkTold.delete(id);
@@ -24855,6 +25012,7 @@ export const makeTasks = (
             0);
       const counts = adds ? yield* lists.downloadsUnder(t.id, walked) : undefined;
       const far = settled || counts === undefined ? counts : { done: counts.done };
+      const leftOut = isListTask(t) ? yield* leftOutOf(t) : undefined;
       const rowIn = far && (yield* listSection(t.id, section, far.done));
       // An ended list its downloads stand for, nothing of which is to come.
       const ofRow =
@@ -25163,6 +25321,7 @@ export const makeTasks = (
               },
             }),
         ...(downloads === undefined ? {} : { downloads }),
+        ...(leftOut === undefined ? {} : { leftOut }),
         ...(quiet ? { quietLookUp: true as const } : {}),
         ...(quiet && t.unticked === 1 ? { unticked: true as const } : {}),
         added: stampOf(t.added, a.device, a.client),
@@ -27117,6 +27276,7 @@ export const makeTasks = (
           readonly add: string;
           readonly shown: boolean;
           readonly stopped: boolean;
+          readonly toJudge: boolean; // its list may still leave it out
         }>
       >();
       if (items.length > 0)
@@ -27129,6 +27289,7 @@ export const makeTasks = (
           quiet: number;
           stopped: number | null;
           link: string | null;
+          to_judge: number | null;
         }>(
           `WITH asked(site, id, link) AS (
             SELECT k.value ->> '$[0]', k.value ->> '$[1]', k.value ->> '$[2]' FROM json_each(?) k),
@@ -27149,7 +27310,7 @@ export const makeTasks = (
           SELECT t.id, t.add_key, t.input, t.item_site, t.item_id, ${quietWhere} AS quiet,
             CASE WHEN t.want IS NOT 'paused' AND json_extract(t.link_state, '$.tries') IS NULL
               THEN json_extract(t.link_state, '$.stopped') END AS stopped,
-            json_extract(t.link_state, '$.link') AS link
+            json_extract(t.link_state, '$.link') AS link, t.to_judge
           FROM named CROSS JOIN tasks_tasks t ON t.rowid = named.at
           WHERE t.ended IS NULL AND t.of_result IS NULL
           ORDER BY t.added, t.rowid`,
@@ -27171,6 +27332,7 @@ export const makeTasks = (
               add: t.add_key,
               shown: t.quiet !== 1 && !(yield* notItsItemYet(t)),
               stopped: t.stopped !== null,
+              toJudge: t.to_judge !== null,
             });
             tasks.set(k, list);
           }
@@ -27222,7 +27384,8 @@ export const makeTasks = (
   const verdictsOf = (items: ReadonlyArray<Lasting>, except?: string) =>
     Effect.gen(function* () {
       const tasks = yield* unendedOf(items);
-      const shown = (i: ItemKey) => tasks(i).find((t) => t.shown && t.add !== except);
+      // One its list may still leave out is no download to count on.
+      const shown = (i: ItemKey) => tasks(i).find((t) => t.shown && !t.toJudge && t.add !== except);
       const had = yield* library.hadItems(items.filter((i) => shown(i) === undefined));
       return {
         tasks: (i: ItemKey) => tasks(i).map((t) => t.id),
@@ -29417,6 +29580,21 @@ export const makeTasks = (
           ? got.value
           : yield* Effect.flatMap(idsOf, (xs) => waitAnswer(xs, limit, within));
       }).pipe(Effect.scoped),
+    // For a wait on one download that its list left out (contract
+    // `WaitAnswer.leftOut`), also while it is still to go; none for any other.
+    leftOutTask: (id: string) =>
+      Effect.gen(function* () {
+        const left = yield* lists.leftOf(id);
+        const entry = left && (yield* library.entry(left.entry));
+        if (left === undefined || entry === undefined) return undefined;
+        const { code, params } = left.reason;
+        return {
+          title: titleOfEntry(entry) ?? entry.leadsTo.id,
+          list: { _tag: "task", id: left.list },
+          entry: { _tag: "entry", list: entry.list, at: { id: entry.id } },
+          ...(Object.hasOwn(turnedAway, code) ? { reason: coded(turnedAway, code, params) } : {}),
+        };
+      }),
     taskIdsOf: waitIds,
     exists: (
       ref:
@@ -30232,9 +30410,12 @@ export const makeTasks = (
         );
         yield* dropAddIfDone(r.key);
       }
+      // Nor is what a list left out just before the core stopped offered one.
+      const out = new Set(yield* lists.leftBehind);
+      yield* leaveLine([...out]);
       // No client sees a cancelled download wait, nor resumes it.
-      yield* resumeEach(rows.filter((r) => r.want === "cancelled"));
-      const rest = rows.filter((r) => r.want !== "cancelled");
+      yield* resumeEach(rows.filter((r) => r.want === "cancelled" && !out.has(r.id)));
+      const rest = rows.filter((r) => r.want !== "cancelled" && !out.has(r.id));
       const mine = { goes: true };
       const toCome = (id: string) => inLineBy.get(id) === mine;
       for (const r of rest) inLineBy.set(r.id, mine);

@@ -317,6 +317,9 @@ const setup = Effect.gen(function* () {
   // does, held while every slot (and the `extra` its lane may run past
   // them) is taken; off, every probe starts.
   const slotted = { on: false };
+  // By link, what holds its probe before it starts, as a route that is down
+  // does.
+  const down = new Map<string, Hold>();
   // `members.on`: the site has a working sign-in, whose account gets whole
   // what others get a preview of.
   const members = { on: false };
@@ -337,6 +340,9 @@ const setup = Effect.gen(function* () {
       since: at,
       keys: ["spacing"],
       until,
+      // As a site's own: as it ends its keys are woken, and the first in order
+      // goes (dispatcher.ts, "a hold that wakes").
+      wakes: true,
       startNow: false,
       tryNow: false,
     };
@@ -387,6 +393,8 @@ const setup = Effect.gen(function* () {
       extra = 0,
     ) =>
       Effect.gen(function* () {
+        const waits = down.get(link);
+        if (waits !== undefined) return { _tag: "hold", hold: waits } as const;
         const lease = slotted.on ? yield* host.lease("probe", yield* now, extra, step) : undefined;
         if (lease !== undefined && !("release" in lease))
           return { _tag: "hold", hold: lease } as const;
@@ -667,19 +675,35 @@ const setup = Effect.gen(function* () {
   yield* db.sql`UPDATE settings_devices SET active_profile = 'plain' WHERE id = ${device}`;
 
   // The next probe of `task` (its own link's when `on` is absent), of
-  // `epoch` when given; one of another epoch stays for later takes.
+  // `epoch` when given; one of another epoch stays for later takes.  The
+  // look-up of an entry, `on`, is its own task's once it is in line, else a
+  // step of the walk.
   const probeOf = (task: string, on?: string, epoch?: number) =>
     Effect.gen(function* () {
       const match = (c: ProbeCall) =>
-        c.step.task === task && c.step.on === on && (epoch === undefined || c.step.epoch === epoch);
-      const i = stash.findIndex(match);
-      if (i >= 0) return stash.splice(i, 1)[0]!;
+        Effect.gen(function* () {
+          if (c.step.task === task && c.step.on === on)
+            return epoch === undefined || c.step.epoch === epoch;
+          if (on === undefined || c.step.on !== undefined) return false;
+          const its = yield* db.sql`SELECT 1 FROM tasks_decisions
+            WHERE walk_task = ${task} AND entry = ${on} AND task = ${c.step.task}`;
+          return its.length > 0;
+        });
+      for (const [i, c] of stash.entries()) if (yield* match(c)) return stash.splice(i, 1)[0]!;
       for (;;) {
         const c = yield* Queue.take(calls);
-        if (match(c)) return c;
+        if (yield* match(c)) return c;
         stash.push(c);
       }
     });
+  // The downloads of list task `task` still to say, by their look-ups,
+  // whether they fit it, in the order they take their turns.
+  const toJudge = (task: string) =>
+    Effect.map(
+      db.sql<{ id: string }>`SELECT t.id FROM tasks_decisions d JOIN tasks_tasks t ON t.id = d.task
+        WHERE d.walk_task = ${task} AND t.to_judge = 1 AND t.ended IS NULL ORDER BY t.turn_order`,
+      (rows) => rows.map((r) => r.id),
+    );
   // The next probe to start, of any task, kept for later takes.
   const nextStarted = Effect.map(Queue.take(calls), (c) => {
     stash.push(c);
@@ -786,6 +810,8 @@ const setup = Effect.gen(function* () {
     record,
     until,
     probeOf,
+    toJudge,
+    wake,
     nextStarted,
     started,
     entryTasks,
@@ -796,6 +822,7 @@ const setup = Effect.gen(function* () {
     refusing,
     toolVersion,
     slotted,
+    down,
     useSettings: host.useSettings,
     members,
     spaced,
@@ -2161,11 +2188,9 @@ it.effect(
       yield* c.end(listed("PL", pl));
       const es = yield* h.library.entriesOf({ site: SITE, id: "PL" });
       const probes = yield* Effect.forEach(es, (e) => h.probeOf(id, e.id));
-      // An entry probe probes the item alone.
-      expect(probes.map((p) => [p.link, p.walk])).toEqual(
-        range(1, 5).map((v) => [linkOf(v), undefined]),
-      );
-      expect(yield* h.entryTasks(key, id)).toEqual([]);
+      expect(probes.map((p) => p.link)).toEqual(range(1, 5).map(linkOf));
+      // Each is in line already, while its look-up is still to say whether it fits.
+      expect(linksOf(yield* h.entryTasks(key, id))).toEqual(range(1, 5));
       yield* probes[0]!.end(itemProbed("v1", { date: "2026-07-01" }));
       yield* probes[1]!.end(itemProbed("v2", { date: "2026-01-01" }));
       yield* probes[2]!.end({ _tag: "gone" });
@@ -2448,7 +2473,10 @@ it.effect(
       // parse in the process is left out, such as the test runner reading a
       // module's source map the first time a stack through it is formatted,
       // which a loaded runner may do inside the window.
-      const large = (text: string) => text.includes('"track-') || text.includes("xxxxxxxxxx");
+      // Such a map holds this file's text, and with it what tells a large part.
+      const large = (text: string) =>
+        !text.startsWith('{"version":3') &&
+        (text.includes('"track-') || text.includes("xxxxxxxxxx"));
       const parsedIn = <A, E, R>(f: Effect.Effect<A, E, R>) =>
         Effect.gen(function* () {
           let parsed = 0;
@@ -2590,7 +2618,7 @@ it.effect(
       };
       yield* c.end(probed);
       // The offer's handling adds the images' task and probes the video's entry.
-      yield* h.until(id, (x) => x["steps"].some((st: Rec) => st["kind"] === "entry_probe"));
+      yield* h.until(id, () => Effect.map(h.entryTasks(key, id), (all) => all.length === 2));
       const self = (yield* h.entryTasks(key, id)).find((t) => t.link === linkOf("post"))!;
       const fetchesOf = () => h.fetches.filter((f) => f.step.task === self.id);
       yield* h.until(self.id, () => fetchesOf().length > 0);
@@ -3712,11 +3740,9 @@ it.effect(
     Effect.gen(function* () {
       const h = yield* setup;
       const old = { date: "2025-01-01" };
-      // Landed once the walk shows no entry probe.
+      // Landed once its list has judged each.
       const looked = (id: string) =>
-        h.until(id, (x) =>
-          (x["steps"] as ReadonlyArray<Rec>).every((st) => st["kind"] !== "entry_probe"),
-        );
+        h.until(id, () => Effect.map(h.toJudge(id), (left) => left.length === 0));
       const after = { choices: { "filter.date": { after: "2026-06-01" } } };
       // Five entries the listing gives no date, older than the bound by their look-ups.
       const a = yield* h.add(linkOf("LA"), after);
@@ -3775,20 +3801,21 @@ it.effect(
           (st) => st["kind"] === "probe" && st["state"] === "done",
         ),
       );
-      expect(yield* h.entryTasks(two.key, two.id)).toEqual([]);
+      expect(linksOf(yield* h.entryTasks(two.key, two.id))).toEqual(["w1"]);
       yield* h.write(two.id, { want: "go" });
-      // So does the entry probe of w1, which its listing gave no date.
+      // The look-up of w1, which its listing gave no date, lands paused too:
+      // it is known to fit, and waits for Resume.
       const w1 = (yield* h.library.entriesOf({ site: SITE, id: "PL2" })).find(
         (e) => e.leadsTo.id === "w1",
       );
       const p = yield* h.probeOf(two.id, w1!.id);
       yield* h.write(two.id, { want: "paused" });
       yield* p.end(itemProbed("w1", { date: "2026-07-01" }));
-      // Landed once the walk shows no entry probe.
-      yield* h.until(two.id, (x) =>
-        (x["steps"] as ReadonlyArray<Rec>).every((st) => st["kind"] !== "entry_probe"),
-      );
-      expect(linksOf(yield* h.entryTasks(two.key, two.id))).toEqual(["PL2"]);
+      yield* h.until(two.id, () => Effect.map(h.toJudge(two.id), (left) => left.length === 0));
+      expect((yield* h.entryTasks(two.key, two.id)).map((e) => e.want)).toEqual([
+        "paused",
+        "paused",
+      ]);
       yield* h.write(two.id, { want: "go" });
       yield* h.until(two.id, () =>
         Effect.map(h.entryTasks(two.key, two.id), (all) => all.length === 2),
@@ -3820,6 +3847,320 @@ it.effect(
       expect(linksOf(ownTasks)).toEqual(["PL3"]);
       expect(ownTasks[0]!.want === "go" || ownTasks[0]!.want === null).toBe(true);
       yield* h.until(three.id, (x) => x["state"]["_tag"] === "done");
+    }),
+);
+
+// A video that runs `seconds`, dated `date`, as its look-up finds it.
+const runs = (id: string, seconds: number, date = "2026-07-01"): SiteEnded<Probed> => {
+  const p = itemProbed(id, { date });
+  if (p._tag !== "done") throw new Error("not done");
+  return { ...p, value: { ...p.value, offer: { ...p.value.offer, duration: seconds * 1000 } } };
+};
+// A list whose rows don't say how long their videos run, listed to its end,
+// under a filter that takes a minute and more: its files, by their entries.
+const unsaidList = (h: Effect.Success<typeof setup>, count: number, choices: Obj = {}) =>
+  Effect.gen(function* () {
+    const { id, key } = yield* h.add(linkOf("PL"), {
+      choices: { "filter.duration": { min: 60_000 }, ...choices },
+    });
+    const c = yield* h.probeOf(id);
+    yield* walk(c, "PL", header("PL"), [items(1, count)], true);
+    yield* c.end(listed("PL", header("PL")));
+    const es = yield* h.library.entriesOf({ site: SITE, id: "PL" });
+    const fileOf = (v: string) =>
+      Effect.map(h.entryTasks(key, id), (all) => all.find((t) => t.link === linkOf(v))!.id);
+    const look = (v: string, seconds: number, date?: string) =>
+      Effect.gen(function* () {
+        const e = es.find((x) => x.leadsTo.id === v)!;
+        yield* (yield* h.probeOf(id, e.id)).end(runs(v, seconds, date));
+      });
+    const judged = (n: number) =>
+      h.until(id, () => Effect.map(h.toJudge(id), (left) => left.length === n));
+    return { id, key, fileOf, look, judged, files: Effect.map(h.entryTasks(key, id), linksOf) };
+  });
+
+it.effect(
+  "a list says how many files it left out and for what, the commonest first, and finds them, and a wait on one says why it left",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const l = yield* unsaidList(h, 5, { "filter.date": { after: "2026-01-01" } });
+      const v2 = yield* l.fileOf("v2");
+      expect((yield* h.record(l.id))["leftOut"]).toBeUndefined();
+      yield* l.look("v1", 90);
+      yield* l.look("v2", 8);
+      yield* l.look("v3", 90, "2025-05-01");
+      yield* l.look("v4", 9);
+      yield* h.until(l.id, () => Effect.map(l.files, (all) => all.length === 2));
+      // It counts up while the last is still to look up.
+      const left = (yield* h.record(l.id))["leftOut"] as Rec;
+      expect([left["count"], left["message"]]).toEqual([3, "3 left out: 2 too short, 1 too old"]);
+      const found = (of: Rec) =>
+        Effect.gen(function* () {
+          const ids = yield* h.tasks().entries.select(of["where"] as never);
+          const es = yield* Effect.forEach(ids, (e) => h.library.entry(e));
+          return es.map((e) => e!.leadsTo.id);
+        });
+      expect(yield* found(left["of"])).toEqual(["v2", "v3", "v4"]);
+      expect(yield* found(left["reasons"][0]["of"])).toEqual(["v2", "v4"]);
+      expect(yield* h.tasks().leftOutTask(v2)).toMatchObject({
+        list: { id: l.id },
+        reason: { code: "filter", params: { filter: "filter.duration", miss: "short" } },
+      });
+      expect(yield* l.files).toEqual(["v1", "v5"]);
+    }),
+);
+
+it.effect(
+  "files past a date limit leave the line once the look-ups of a newest-first list reach it, and count as too old",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id, key } = yield* h.add(linkOf("NF"), {
+        choices: { "filter.date": { after: "2026-06-01" } },
+      });
+      const nf = header("NF", { newestFirst: true });
+      const c = yield* h.probeOf(id);
+      yield* walk(c, "NF", nf, [items(1, 9)], true);
+      yield* c.end(listed("NF", nf));
+      const es = yield* h.library.entriesOf({ site: SITE, id: "NF" });
+      // The first is new; five in a row are too old.
+      for (const [i, e] of es.slice(0, 6).entries())
+        yield* (yield* h.probeOf(id, e.id)).end(
+          itemProbed(`v${i + 1}`, { date: i === 0 ? "2026-07-01" : "2025-01-01" }),
+        );
+      const r = yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      yield* h.until(id, () => Effect.map(h.entryTasks(key, id), (all) => all.length === 1));
+      expect(linksOf(yield* h.entryTasks(key, id))).toEqual(["v1"]);
+      expect(r["leftOut"]["message"]).toBe("8 left out: 8 too old");
+      expect(yield* h.tasks().entries.select(r["leftOut"]["of"]["where"])).toHaveLength(8);
+    }),
+);
+
+it.effect(
+  "a list's files that wait to be looked up, as while a VPN is down, are still judged by its filters once they are",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.down.set(linkOf("v1"), {
+        code: "route_down",
+        params: { route: "vpn" },
+        since: 0,
+        keys: ["route"],
+        startNow: false,
+        tryNow: false,
+      });
+      const l = yield* unsaidList(h, 2);
+      const v1 = yield* l.fileOf("v1");
+      yield* h.until(v1, (x) => x["state"]["wait"]?.["hold"]?.["code"] === "route_down");
+      yield* l.look("v2", 90);
+      yield* l.judged(1);
+      h.down.clear();
+      yield* h.wake("route");
+      yield* l.look("v1", 8);
+      yield* h.until(l.id, () => Effect.map(l.files, (all) => all.length === 1));
+      expect(yield* l.files).toEqual(["v2"]);
+    }),
+);
+
+it.effect(
+  "a link added while a list is still to look its video up downloads, though the list then leaves that video out",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const l = yield* unsaidList(h, 2);
+      const own = yield* h.add(linkOf("v1"), { again: false });
+      yield* (yield* h.probeOf(own.id)).end(runs("v1", 8));
+      yield* l.look("v1", 8);
+      yield* h.until(l.id, () => Effect.map(l.files, (all) => all.length === 1));
+      yield* h.until(own.id, (x) =>
+        (x["steps"] as ReadonlyArray<Rec>).some(
+          (st) => st["kind"] === "fetch" && st["state"] === "running",
+        ),
+      );
+      expect(yield* l.files).toEqual(["v2"]);
+    }),
+);
+
+// A newest-first list whose rows say no date, under a date filter, with its
+// entries by their names.
+const undatedList = (h: Effect.Success<typeof setup>, count: number) =>
+  Effect.gen(function* () {
+    const { id, key } = yield* h.add(linkOf("CL"), {
+      choices: { "filter.date": { after: "2025-01-01" } },
+    });
+    const cl = header("CL", { newestFirst: true });
+    const c = yield* h.probeOf(id);
+    yield* walk(c, "CL", cl, [items(1, count)], true);
+    yield* c.end(listed("CL", cl));
+    const entryOf = (v: string) =>
+      Effect.map(h.library.entriesOf({ site: SITE, id: "CL" }), (es) =>
+        es.find((e) => e.leadsTo.id === v)!,
+      );
+    const look = (v: string, date: string) =>
+      Effect.gen(function* () {
+        yield* (yield* h.probeOf(id, (yield* entryOf(v)).id)).end(itemProbed(v, { date }));
+      });
+    const countOf = (v: string) => Effect.map(entryOf(v), (e) => e.numbers.date?.count);
+    const fileOf = (v: string) =>
+      Effect.map(h.entryTasks(key, id), (all) => all.find((t) => t.link === linkOf(v))!.id);
+    return { id, look, countOf, fileOf };
+  });
+
+it.effect(
+  "a file paused before its look-up holds up neither the day numbers of its newest-first list's other files nor the turns of a Reversed list's",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const l = yield* undatedList(h, 3);
+      const v2 = yield* l.fileOf("v2");
+      yield* l.look("v1", "2026-01-04");
+      yield* l.look("v3", "2026-01-03");
+      yield* h.write(v2, { want: "paused" });
+      yield* h.until(l.id, () => Effect.map(l.countOf("v1"), (n) => n !== undefined));
+      // Its own day is counted once it goes on, after those numbered already.
+      yield* h.write(v2, { want: "go" });
+      yield* l.look("v2", "2026-01-04");
+      yield* h.until(l.id, () => Effect.map(l.countOf("v2"), (n) => n !== undefined));
+      expect([yield* l.countOf("v1"), yield* l.countOf("v2")]).toEqual([1, 2]);
+
+      const { id, key } = yield* h.add(linkOf("PL"), {
+        choices: { order: "reversed", howMany: 2, "filter.duration": { min: 60_000 } },
+      });
+      const c = yield* h.probeOf(id);
+      const rows = items(1, 3, (n) => `r${n}`).map((r, i) =>
+        i === 0 ? { ...r, duration: 90_000 } : r,
+      );
+      yield* walk(c, "PL", header("PL"), [rows], true);
+      yield* c.end(listed("PL", header("PL")));
+      const files = Effect.map(h.entryTasks(key, id), linksOf);
+      yield* h.until(id, () => Effect.map(files, (all) => all.length === 1));
+      yield* h.write((yield* h.entryTasks(key, id))[0]!.id, { want: "paused" });
+      yield* h.until(id, () => Effect.map(files, (all) => all.includes("r1")));
+    }),
+);
+
+// Without its list nothing says any more what doesn't fit, so none of these
+// may go on to download.
+it.effect(
+  "a list removed while it still looks files up and others it left out are going takes both with it, though Arroxy stops before they are gone",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id, key } = yield* h.add(linkOf("NF"), {
+        choices: { "filter.date": { after: "2026-06-01" } },
+      });
+      const nf = header("NF", { newestFirst: true });
+      const c = yield* h.probeOf(id);
+      yield* walk(c, "NF", nf, [items(1, 9)], true);
+      yield* c.end(listed("NF", nf));
+      const es = yield* h.library.entriesOf({ site: SITE, id: "NF" });
+      const past = new Set(
+        (yield* h.entryTasks(key, id))
+          .filter((t) => ["v7", "v8", "v9"].includes(linksOf([t])[0]!))
+          .map((t) => t.id),
+      );
+      // v1 is still to look up; the five after it are too old, so the rest go,
+      // each being looked up.  The first of those never gets further.
+      const old = (n: number) =>
+        Effect.flatMap(h.probeOf(id, es[n - 1]!.id), (p) =>
+          p.end(itemProbed(`v${n}`, { date: "2025-01-01" })),
+        );
+      for (const n of [2, 3, 4, 5]) yield* old(n);
+      yield* h.until(id, () => Effect.map(h.entryTasks(key, id), (all) => all.length === 5));
+      for (const e of es.slice(6)) yield* h.probeOf(id, e.id);
+      const going = yield* h.holdLog((x) => x.type === "task" && past.has(x.key));
+      yield* old(6);
+      yield* Deferred.await(going.entered);
+      yield* h
+        .tasks()
+        .writeItem({ _tag: "task", id }, { remove: true }, undefined, h.session, false);
+      yield* h.restart;
+      expect(yield* h.sql`SELECT id FROM tasks_tasks WHERE ended IS NULL`).toEqual([]);
+    }),
+);
+
+// What a stop or a crash leaves: a file looked up that its list hadn't
+// judged, one its list had left out and that still stood, and, from before a
+// list's files were in line at once, an entry with no file yet.
+it.effect(
+  "a list goes on after a crash where its files stood: one looked up is judged without asking its site again, one left out or whose list was removed is gone, and one an older Arroxy was still to look up joins the line",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const l = yield* unsaidList(h, 5);
+      yield* l.look("v1", 90);
+      yield* l.look("v2", 8);
+      yield* l.look("v3", 90);
+      yield* h.until(l.id, () => Effect.map(l.files, (all) => all.length === 4));
+      yield* l.judged(2);
+      const [v1, v3, v4] = [yield* l.fileOf("v1"), yield* l.fileOf("v3"), yield* l.fileOf("v4")];
+      const v5 = yield* l.fileOf("v5");
+      // v1 again as just looked up, and v3 as left out, neither landed.
+      const row = (v: string, state: string) => h.sql`INSERT INTO tasks_walked
+          (task, add_key, epoch, row, list_site, list_id, entry, seq, position, state, data)
+        SELECT ${l.id}, d.add_key, 1, 'entry', d.list_site, d.list_id, d.entry, d.position,
+          d.position, ${state}, json_object('link', d.link, 'row', json_object('leadsTo',
+            json_object('site', d.leads_site, 'id', d.leads_id), 'isList', json('false'),
+            'position', d.position, 'link', d.link))
+        FROM tasks_decisions d WHERE d.link = ${linkOf(v)}`;
+      // At once, since the core that stops here still works.
+      yield* h.sql.withTransaction(
+        Effect.gen(function* () {
+          yield* row("v1", "checking");
+          yield* h.sql`UPDATE tasks_tasks SET to_judge = 1 WHERE id = ${v1}`;
+          yield* h.sql`INSERT INTO tasks_left (task, list, entry, reason)
+            SELECT ${v3}, ${l.id}, entry, '{"code":"filter","params":{"filter":"filter.duration"}}'
+            FROM tasks_decisions WHERE task = ${v3}`;
+          yield* h.sql`UPDATE tasks_decisions SET decision = 'turned_away', kind = NULL, task = NULL,
+              about = 'item', reason = '{"code":"filter","params":{"filter":"filter.duration"}}'
+            WHERE task = ${v3}`;
+          // v4 as an older core kept it: its row alone.
+          yield* h.sql`DELETE FROM tasks_decisions WHERE task = ${v4}`;
+          yield* h.sql`DELETE FROM tasks_tasks WHERE id = ${v4}`;
+          yield* h.sql`UPDATE tasks_walked SET state = 'probing' WHERE state = 'checking'
+            AND entry IN (SELECT id FROM library_entries WHERE leads_id = 'v4')`;
+          // v5 as its list was removed under it.
+          yield* h.sql`DELETE FROM tasks_decisions WHERE task = ${v5}`;
+          yield* h.sql`DELETE FROM tasks_walked WHERE state = 'checking'
+            AND entry IN (SELECT id FROM library_entries WHERE leads_id = 'v5')`;
+          yield* h.sql`UPDATE tasks_tasks SET to_judge = 2 WHERE id = ${v5}`;
+        }),
+      );
+      yield* h.restart;
+      yield* l.judged(1);
+      expect((yield* l.files).toSorted()).toEqual(["v1", "v4"]);
+      expect(yield* h.sql`SELECT id FROM tasks_tasks WHERE id = ${v5}`).toEqual([]);
+      expect((yield* h.started).some((x) => x.step.task === v1)).toBe(false);
+      yield* l.look("v4", 9);
+      yield* h.until(l.id, (x) => x["state"]["_tag"] === "done");
+      expect(yield* l.files).toEqual(["v1"]);
+    }),
+);
+
+it.effect(
+  "a file cancelled before its look-up holds its list no longer, and retried later it is still judged by the list's filters; one its list was removed before is gone with it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const l = yield* unsaidList(h, 2);
+      const v2 = yield* l.fileOf("v2");
+      yield* h.write(v2, { want: "cancelled" });
+      yield* l.look("v1", 90);
+      yield* h.until(l.id, (x) => x["state"]["_tag"] === "done");
+      yield* h.write(v2, { retry: true });
+      yield* (yield* h.probeOf(v2, undefined, 2)).end(runs("v2", 8));
+      yield* h.until(l.id, () => Effect.map(l.files, (all) => all.length === 1));
+      expect((yield* h.tasks().leftOutTask(v2))?.reason).toMatchObject({ code: "filter" });
+
+      const other = yield* unsaidList(h, 2);
+      yield* other.look("v1", 90);
+      yield* other.judged(1);
+      yield* h
+        .tasks()
+        .writeItem({ _tag: "task", id: other.id }, { remove: true }, undefined, h.session, false);
+      yield* h.until(l.id, () => Effect.map(other.files, (all) => all.length === 1));
+      expect(yield* other.files).toEqual(["v1"]);
     }),
 );
 
@@ -8908,23 +9249,31 @@ const spacedOut = (r: Rec, kind: string) =>
     (x) => x["kind"] === kind && x["hold"]?.["code"] === "pacing",
   );
 // The site's next request, once its spacing lets one go.  The clock moves
-// only when every look-up a list has ready (at most five: the probe slots
-// and Start now's three) runs or waits for a spacing still to end: one not
-// offered yet would find it over, and go before the earlier ones.
+// only when every look-up of the lists' files runs or waits for the spacing,
+// the first that waits for one still to end: one not offered yet would find
+// it over, and go before the earlier ones.
 const nextRequest = (h: Effect.Success<typeof setup>, lists: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     const at = yield* Clock.currentTimeMillis;
     for (const id of lists)
-      yield* h.until(id, (r) => {
-        const looks = (r["steps"] as ReadonlyArray<Rec>).filter((x) => x["kind"] === "entry_probe");
-        const offered = looks.filter(
-          (x) =>
-            x["state"] === "running" ||
-            (x["hold"]?.["code"] === "pacing" && Date.parse(x["hold"]["until"]) > at),
-        );
-        return offered.length >= Math.min(5, looks.length);
-      });
+      yield* h.until(id, () =>
+        Effect.gen(function* () {
+          const looks: Array<Rec> = [];
+          for (const t of yield* h.toJudge(id)) {
+            const look = ((yield* h.record(t))?.["steps"] as ReadonlyArray<Rec> | undefined)?.find(
+              (x) => x["kind"] === "probe",
+            );
+            if (look !== undefined) looks.push(look);
+          }
+          const waits = looks.filter((x) => x["state"] !== "running");
+          return (
+            waits.every((x) => x["hold"]?.["code"] === "pacing") &&
+            (waits.length === 0 || Date.parse(waits[0]!["hold"]["until"]) > at)
+          );
+        }),
+      );
     yield* TestClock.adjust("6 seconds");
+    yield* h.wake("spacing");
     return yield* Queue.take(h.requests);
   });
 // Ends an entry's look-up with an image, and answers its task once its
@@ -8966,7 +9315,12 @@ const spacedLists = (
       const rows = items(1, count, (n) => `${l.toLowerCase()}${n}`);
       yield* walk(c, l, header(l, head), [rows], choices["howMany"] === undefined);
       yield* c.end(listed(l, header(l, head)));
-      yield* h.until(id, (r) => spacedOut(r, "entry_probe"));
+      yield* h.until(id, () =>
+        Effect.gen(function* () {
+          const [first] = yield* h.toJudge(id);
+          return first !== undefined && spacedOut(yield* h.record(first), "probe");
+        }),
+      );
     }
     return listing.map((x) => x.id);
   });
@@ -9046,7 +9400,7 @@ it.effect(
 );
 
 it.effect(
-  "a Reversed list's kept entry waits only for the look-ups of entries listed after it, and one its how many takes in place of an entry turned away joins those already added",
+  "a Reversed list's files are in line, its last first, once it is listed to its how many, and one that doesn't fit leaves the line, the next entry joining it in its place",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -9057,23 +9411,18 @@ it.effect(
       yield* walk(c, "PL", header("PL"), [items(1, 5)], true);
       yield* c.end(listed("PL", header("PL")));
       const entries = yield* h.library.entriesOf({ site: SITE, id: "PL" });
-      // Ends an entry's look-up, and waits until its walk took it.
+      const added = Effect.map(h.entryTasks(key, id), linksOf);
+      expect(yield* added).toEqual(["v3", "v2", "v1"]);
       const look = (v: string, end: SiteEnded<Probed>) =>
         Effect.gen(function* () {
           const entry = entries.find((e) => e.leadsTo.id === v)!.id;
           yield* (yield* h.probeOf(id, entry)).end(end);
-          yield* h.until(id, (x) =>
-            (x["steps"] as ReadonlyArray<Rec>).every((st) => !`${st["id"]}`.endsWith(entry)),
-          );
         });
-      const added = Effect.map(h.entryTasks(key, id), linksOf);
-      yield* look("v2", imageProbed("v2", "v2"));
-      expect(yield* added).toEqual([]);
-      yield* look("v3", imageProbed("v3", "v3"));
-      expect((yield* added).toSorted()).toEqual(["v2", "v3"]);
       // No image: the fourth takes its place, and the fifth is left.
       yield* look("v1", itemProbed("v1"));
-      yield* look("v4", imageProbed("v4", "v4"));
+      yield* h.until(id, () => Effect.map(added, (all) => !all.includes("v1")));
+      expect((yield* added).toSorted()).toEqual(["v2", "v3", "v4"]);
+      for (const v of ["v2", "v3", "v4"]) yield* look(v, imageProbed(v, v));
       const r = yield* h.until(id, (x) => x["state"]["_tag"] === "done");
       expect((yield* added).toSorted()).toEqual(["v2", "v3", "v4"]);
       expect(notice(r, "kept_first")?.["params"]).toMatchObject({ count: 3 });
@@ -9238,6 +9587,7 @@ it.effect(
         const [s1, s2] = yield* h.entryTasks(key, id);
         for (const s of [s1!, s2!]) yield* h.until(s.id, (r) => spacedOut(r, "probe"));
         yield* TestClock.adjust("6 seconds");
+        yield* h.wake("spacing");
         yield* (yield* h.probeOf(s1!.id)).end(avProbed("s1"));
         yield* h.until(s1!.id, (r) => r["state"]["_tag"] === "done");
         expect((yield* h.record(s2!.id))!["section"]).toBe("inLine");

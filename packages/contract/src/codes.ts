@@ -2281,8 +2281,24 @@ export const listEndingNotices = [
 // items, carries that decision's own code, with `params.sameItemAs`.  "Already had" is no decision: the kept entry's
 // task ends as a duplicate.
 const same = { sameItemAs: Schema.optionalKey(OwnText) };
+// How an entry missed a filter with two ends; absent for the others, and for
+// one turned away before Arroxy 1.4.
+export const FilterMiss = phrasesOf("FilterMiss", {
+  short: "Shorter than the filter takes",
+  long: "Longer than the filter takes",
+  old: "Dated before the filter's days",
+  new: "Dated after the filter's days",
+  few: "Seen fewer times than the filter takes",
+  many: "Seen more times than the filter takes",
+  live: "Live now or to come, which the filter leaves out",
+  recorded: "Not live, which is all the filter takes",
+});
 export const turnedAway = {
-  filter: e("Filtered out by “{filter}”", { filter: ChoiceKey.strict, ...same }),
+  filter: e("Filtered out by “{filter}”", {
+    filter: ChoiceKey.strict,
+    miss: Schema.optionalKey(FilterMiss.strict),
+    ...same,
+  }),
   before_start: e("Dated before the subscription's start", same),
   wrong_kind: e("Has no {kind} part", { ...kind, ...has, ...same }),
   not_picked: e("Not picked", same),
@@ -2292,6 +2308,32 @@ export const turnedAway = {
   // A paste's entry that another ticked link of the paste, `input` (its
   // index), downloads alone, which no answer picked.
   pasted_as: e("Another link of the paste downloads it", { input: Schema.Int, ...same }),
+};
+// How many entries a list left out, by why (`TaskRecord.leftOut`): a
+// turn-away in few enough words to stand beside the others in one line.  Never
+// what a person's own pick left out.
+const left = { count: Tallied };
+export const leftOutFor = {
+  too_short: e("{count} too short", left),
+  too_long: e("{count} too long", left),
+  length: e("{count} of another length", left),
+  too_old: e("{count} too old", left),
+  too_new: e("{count} too new", left),
+  date: e("{count} from other days", left),
+  few_views: e("{count} with too few views", left),
+  many_views: e("{count} with too many views", left),
+  views: e("{count} by views", left),
+  live: e("{count} live", left),
+  not_live: e("{count} not live", left),
+  title: e("{count} by title", left),
+  position: e("{count} by place in the list", left),
+  language: e("{count} in other languages", left),
+  size: e("{count} of another size", left),
+  before_start: e("{count} from before the subscription", left),
+  wrong_kind: e("{count} without {kind}", { ...left, ...kind }),
+  preview_only: e("{count} only a preview", left),
+  // By a filter this list has no words for.
+  other: e("{count} by other filters", left),
 };
 // Why a draft answer to a list's question would turn an entry away
 // (`Planned.screened`): the screen's reasons.  No decision carries these.
@@ -3934,6 +3976,7 @@ export const updateHow = {
 export const NoticeCode = enumOf("NoticeCode", messagesOf(notices));
 export const TurnedAwayCode = enumOf("TurnedAwayCode", messagesOf(turnedAway));
 export const DraftTurnedAwayCode = enumOf("DraftTurnedAwayCode", messagesOf(draftTurnedAway));
+export const LeftOutCode = enumOf("LeftOutCode", messagesOf(leftOutFor));
 export const WaitCode = enumOf("WaitCode", messagesOf(waits));
 export const ActionCode = enumOf("ActionCode", messagesOf(actions));
 export const SkipCode = enumOf("SkipCode", messagesOf(skips));
@@ -4051,6 +4094,7 @@ export const catalog = {
   extra_end: extraEnds,
   turned_away: turnedAway,
   draft_turned_away: draftTurnedAway,
+  left_out: leftOutFor,
   wait: waits,
   action: actions,
   skip: skips,
@@ -4081,6 +4125,7 @@ export const CatalogKind = enumOf("CatalogKind", {
   extra_end: "Why an extra wasn't made, with no hold or failure in the way",
   turned_away: "Why an entry was turned away",
   draft_turned_away: "Why a draft answer would turn an entry away",
+  left_out: "How many entries a list left out, by why",
   wait: "Why a task isn't moving",
   action: "An action",
   skip: "Why a write skipped a ref",

@@ -1343,6 +1343,84 @@
       "note": "Reason in the preview that an item is excluded: another link in the same paste downloads it."
     }
   },
+  "left_out": {
+    "too_short": {
+      "text": "{count, number} too short",
+      "note": "One part of a quiet line under a playlist or channel that says what was left out of it, such as '12 left out: 8 too short, 4 too old'. {count} is how many videos or other items. Keep it very short, with no full stop. They are shorter than the length filter the person set takes."
+    },
+    "too_long": {
+      "text": "{count, number} too long",
+      "note": "One part of a quiet line under a playlist or channel that says what was left out of it, such as '12 left out: 8 too short, 4 too old'. {count} is how many videos or other items. Keep it very short, with no full stop. They are longer than the length filter the person set takes."
+    },
+    "length": {
+      "text": "{count, number} of another length",
+      "note": "One part of a quiet line under a playlist or channel that says what was left out of it, such as '12 left out: 8 too short, 4 too old'. {count} is how many videos or other items. Keep it very short, with no full stop. Their length is outside the length filter the person set."
+    },
+    "too_old": {
+      "text": "{count, number} too old",
+      "note": "One part of a quiet line under a playlist or channel that says what was left out of it, such as '12 left out: 8 too short, 4 too old'. {count} is how many videos or other items. Keep it very short, with no full stop. They were published before the days the person's date filter takes."
+    },
+    "too_new": {
+      "text": "{count, number} too new",
+      "note": "One part of a quiet line under a playlist or channel that says what was left out of it, such as '12 left out: 8 too short, 4 too old'. {count} is how many videos or other items. Keep it very short, with no full stop. They were published after the days the person's date filter takes."
+    },
+    "date": {
+      "text": "{count, number} from other days",
+      "note": "One part of a quiet line under a playlist or channel that says what was left out of it, such as '12 left out: 8 too short, 4 too old'. {count} is how many videos or other items. Keep it very short, with no full stop. They were published on days outside the person's date filter."
+    },
+    "few_views": {
+      "text": "{count, number} with too few views",
+      "note": "One part of a quiet line under a playlist or channel that says what was left out of it, such as '12 left out: 8 too short, 4 too old'. {count} is how many videos or other items. Keep it very short, with no full stop. They were watched fewer times than the views filter takes."
+    },
+    "many_views": {
+      "text": "{count, number} with too many views",
+      "note": "One part of a quiet line under a playlist or channel that says what was left out of it, such as '12 left out: 8 too short, 4 too old'. {count} is how many videos or other items. Keep it very short, with no full stop. They were watched more times than the views filter takes."
+    },
+    "views": {
+      "text": "{count, number} by views",
+      "note": "One part of a quiet line under a playlist or channel that says what was left out of it, such as '12 left out: 8 too short, 4 too old'. {count} is how many videos or other items. Keep it very short, with no full stop. The person's filter on the number of views left them out."
+    },
+    "live": {
+      "text": "{count, number} live",
+      "note": "One part of a quiet line under a playlist or channel that says what was left out of it, such as '12 left out: 8 too short, 4 too old'. {count} is how many videos or other items. Keep it very short, with no full stop. They are live streams or premieres, which the person's filter leaves out."
+    },
+    "not_live": {
+      "text": "{count, number} not live",
+      "note": "One part of a quiet line under a playlist or channel that says what was left out of it, such as '12 left out: 8 too short, 4 too old'. {count} is how many videos or other items. Keep it very short, with no full stop. They aren't live streams, and the person's filter takes only live ones."
+    },
+    "title": {
+      "text": "{count, number} by title",
+      "note": "One part of a quiet line under a playlist or channel that says what was left out of it, such as '12 left out: 8 too short, 4 too old'. {count} is how many videos or other items. Keep it very short, with no full stop. The person's filter on words in the title left them out."
+    },
+    "position": {
+      "text": "{count, number} by place in the list",
+      "note": "One part of a quiet line under a playlist or channel that says what was left out of it, such as '12 left out: 8 too short, 4 too old'. {count} is how many videos or other items. Keep it very short, with no full stop. Their place in the list, such as the 60th, is outside the range the person set."
+    },
+    "language": {
+      "text": "{count, number} in other languages",
+      "note": "One part of a quiet line under a playlist or channel that says what was left out of it, such as '12 left out: 8 too short, 4 too old'. {count} is how many videos or other items. Keep it very short, with no full stop. They are spoken in languages the person's filter doesn't take."
+    },
+    "size": {
+      "text": "{count, number} of another size",
+      "note": "One part of a quiet line under a playlist or channel that says what was left out of it, such as '12 left out: 8 too short, 4 too old'. {count} is how many videos or other items. Keep it very short, with no full stop. Their file size is outside the size filter the person set."
+    },
+    "before_start": {
+      "text": "{count, number} from before the subscription",
+      "note": "One part of a quiet line under a playlist or channel that says what was left out of it, such as '12 left out: 8 too short, 4 too old'. {count} is how many videos or other items. Keep it very short, with no full stop. They were published before the person subscribed to this list."
+    },
+    "wrong_kind": {
+      "text": "{count, number} without {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}}",
+      "note": "One part of a quiet line under a playlist or channel that says what was left out of it, such as '12 left out: 8 too short, 4 too old'. {count} is how many videos or other items. Keep it very short, with no full stop. They lack the kind of content the person asked for. {kind} selects what they lack."
+    },
+    "preview_only": {
+      "text": "{count, number} only a preview",
+      "note": "One part of a quiet line under a playlist or channel that says what was left out of it, such as '12 left out: 8 too short, 4 too old'. {count} is how many videos or other items. Keep it very short, with no full stop. The website gives only a short preview of them."
+    },
+    "other": {
+      "text": "{count, number} by other filters",
+      "note": "One part of a quiet line under a playlist or channel that says what was left out of it, such as '12 left out: 8 too short, 4 too old'. {count} is how many videos or other items. Keep it very short, with no full stop. Another filter the person set left them out."
+    }
+  },
   "wait": {
     "question": {
       "text": "Waiting for an answer",
@@ -6415,6 +6493,10 @@
       "text": "{count, plural, one {# download left} other {# downloads left}}",
       "note": "Status line of a playlist, channel or other list whose videos were all added as downloads of their own, while some of them haven't finished yet (they may be downloading, waiting or paused). {count} is how many haven't finished, at least one. Shown instead of 'Finished' until the last one ends."
     },
+    "leftOut": {
+      "text": "{count, number} left out: {reasons}",
+      "note": "Quiet line under a playlist, channel or other list: how many of its videos or other items aren't downloaded because the person's filters leave them out. {reasons} lists why, already in the user's language and each with its number, such as '8 too short, 4 too old'."
+    },
     "conversionFailed": {
       "text": "Converting the picture failed",
       "note": "Status line at the top of the pane of a download whose video conversion failed. The step under it and the failure say why; the downloaded file is kept."
@@ -8501,6 +8583,10 @@
       "stateCount": {
         "text": "{count} {state}",
         "note": "Line of the summary printed when waiting for downloads ends: how many tasks are in one state. {count} is the number and {state} the state's name as the core words it, such as failed or done."
+      },
+      "leftByList": {
+        "text": "{titled, select, true {“{title}” was} other {It was}} left out of its list{known, select, true {: {why}} other {}}",
+        "note": "Printed when waiting for a download ends because the playlist or channel it came from left it out, so nothing was downloaded. {titled} is true when its title {title} is known, {known} is true when the reason is known, and {why} is that reason, already in the user's language, such as Filtered out by “Length”."
       },
       "taskNeedsYou": {
         "text": "task {id}{titled, select, true { \"{title}\"} other {}} needs you{waiting, select, true {: {why}} other {}}",

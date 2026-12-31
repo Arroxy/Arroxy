@@ -32,6 +32,7 @@ import {
   offChoice,
   type OffParts,
 } from "@arroxy/contract/areas";
+import type { FilterMiss } from "@arroxy/contract/codes";
 import { choiceFields, choiceOptions, profileHolds, takesNone } from "@arroxy/contract/choices";
 import type { In } from "@arroxy/contract/codec";
 import {
@@ -5331,13 +5332,32 @@ const tabOf = (row: ScreenRow): string | undefined => {
 };
 
 const fold = (s: string) => s.normalize("NFKC").toLowerCase();
-type Verdict = "ok" | "fail" | "unsaid" | Exclude<ScreenField, "kind" | "offer">;
+// How a value misses a filter with two ends (contract `FilterMiss`).
+type Miss = (typeof FilterMiss.strict)["Type"];
+type Verdict =
+  | "ok"
+  | "fail"
+  | { readonly miss: Miss }
+  | "unsaid"
+  | Exclude<ScreenField, "kind" | "offer">;
 interface Bounds {
   readonly min?: number;
   readonly max?: number;
 }
 const within = (v: number, b: Bounds) =>
   (b.min === undefined || v >= b.min) && (b.max === undefined || v <= b.max);
+const between = <A extends number | string>(
+  v: A,
+  least: A | undefined,
+  most: A | undefined,
+  less: Miss,
+  more: Miss,
+) =>
+  least !== undefined && v < least
+    ? { miss: less }
+    : most !== undefined && v > most
+      ? { miss: more }
+      : ("ok" as const);
 
 // The choices `screen` judges a list entry by: the tab filter alone.
 // Keep it to what its list-entry branch reads.
@@ -5404,10 +5424,10 @@ export const screen = (
   made: OfferJudged = { filteredBy: [], unsaid: [] },
 ): Screened => {
   const valueOf = <A>(key: string) => choices[key]?.value as A | undefined;
-  const filter = (key: ChoiceKey): Screened => ({
+  const filter = (key: ChoiceKey, miss?: Miss): Screened => ({
     _tag: "turned_away",
     code: "filter",
-    params: { filter: key },
+    params: { filter: key, ...(miss === undefined ? {} : { miss }) },
     about: key === "filter.position" || key === "filter.tab" ? "entry" : "item",
   });
   if (row.isList) {
@@ -5473,7 +5493,9 @@ export const screen = (
           !holds.some((h) => h === "picture" || h === "sound")
         )
           return "ok";
-        return d === undefined ? lacking("duration", "length") : within(d, b) ? "ok" : "fail";
+        return d === undefined
+          ? lacking("duration", "length")
+          : between(d, b.min, b.max, "short", "long");
       },
     ],
     [
@@ -5483,9 +5505,7 @@ export const screen = (
         if (b === undefined) return "ok";
         const d = o?.catalog.date ?? row.date;
         if (d === undefined) return lacking("date", "date");
-        return (b.after === undefined || d >= b.after) && (b.before === undefined || d <= b.before)
-          ? "ok"
-          : "fail";
+        return between(d, b.after, b.before, "old", "new");
       },
     ],
     [
@@ -5494,7 +5514,9 @@ export const screen = (
         const b = valueOf<Bounds>("filter.views");
         if (b === undefined) return "ok";
         const n = o?.views ?? row.views;
-        return n === undefined ? lacking("views", "views") : within(n, b) ? "ok" : "fail";
+        return n === undefined
+          ? lacking("views", "views")
+          : between(n, b.min, b.max, "few", "many");
       },
     ],
     [
@@ -5509,7 +5531,7 @@ export const screen = (
               ? o.live !== undefined
               : undefined;
         if (live === undefined) return "live";
-        return live === (l === "only") ? "ok" : "fail";
+        return live === (l === "only") ? "ok" : { miss: live ? "live" : "recorded" };
       },
     ],
   ];
@@ -5518,6 +5540,7 @@ export const screen = (
   for (const [key, check] of checks) {
     const v = check();
     if (v === "fail") return filter(key);
+    if (typeof v === "object") return filter(key, v.miss);
     if (v === "unsaid") unsaid.push(key);
     else if (v !== "ok") needs.push(v);
   }

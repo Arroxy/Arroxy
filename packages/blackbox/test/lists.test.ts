@@ -100,7 +100,10 @@ beforeAll(async () => {
     [
       ...playlist,
       ...videos,
-      ...restarted.map((id) => ({ ...fixture.item(id), probeStalls: id === "r1" })),
+      ...restarted.map((id) => ({
+        ...fixture.item(id),
+        ...(id === "r1" ? { probeStalls: true, catalog: { date: "1999-01-01" } } : {}),
+      })),
       twice,
       ...named,
       episode,
@@ -412,28 +415,36 @@ describe("a list", () => {
       }),
   );
 
-  it.live("walks on across a daemon restart", () =>
-    Effect.gen(function* () {
-      // A date filter its listing can't judge: each entry gets an entry probe.
-      const task = yield* add(fixture.listLink("rs"), { "filter.date": { after: "2000-01-01" } });
-      yield* Effect.promise(() => site.held("r1"));
-      // The walk is still going: r1's entry probe holds it.
-      const walking = yield* get(task);
-      expect(walking["state"]["ended"]).toBeUndefined();
-      expect(
-        (walking["steps"] as ReadonlyArray<Obj>).some(
-          (x) => x["kind"] === "entry_probe" && x["state"] === "running",
-        ),
-      ).toBe(true);
-      daemon.process.kill("SIGTERM");
-      yield* Effect.promise(() => daemon.exited);
-      site.release("r1");
-      daemon = startDaemon(data);
-      yield* Effect.promise(() => daemon.next("ready"));
-      expect(yield* settled(task)).toEqual({ done: restarted.length });
-      // Its listing ended before the restart: the walk went on from there.
-      expect(site.requests.filter((r) => r.startsWith("GET /list/rs")).length).toBe(1);
-    }),
+  it.live(
+    "walks on across a daemon restart, and a wait on a file it then leaves out says why",
+    () =>
+      Effect.gen(function* () {
+        // A date filter its listing can't judge: each entry's download is in line
+        // at once, and looked up in its turn.
+        const task = yield* add(fixture.listLink("rs"), { "filter.date": { after: "2000-01-01" } });
+        yield* Effect.promise(() => site.held("r1"));
+        // The list is still going: r1's look-up holds it.
+        expect((yield* get(task))["state"]["ended"]).toBeUndefined();
+        const inLine = yield* call("find", {
+          of: { _tag: "task", where: { origin: [task["id"]] } },
+        });
+        const files = inLine["records"] as ReadonlyArray<Obj>;
+        expect(files.length).toBe(restarted.length);
+        const r1 = files.find((r) => `${r["name"]}`.endsWith("r1"))!["ref"] as Obj;
+        daemon.process.kill("SIGTERM");
+        yield* Effect.promise(() => daemon.exited);
+        site.release("r1");
+        daemon = startDaemon(data);
+        yield* Effect.promise(() => daemon.next("ready"));
+        const left = yield* call("wait", { ref: r1 });
+        expect(left["leftOut"]).toMatchObject({
+          list: task,
+          reason: { code: "filter", params: { filter: "filter.date", miss: "old" } },
+        });
+        expect(yield* settled(task)).toEqual({ done: restarted.length - 1 });
+        // Its listing ended before the restart: the walk went on from there.
+        expect(site.requests.filter((r) => r.startsWith("GET /list/rs")).length).toBe(1);
+      }),
   );
 
   it.live(
@@ -443,8 +454,8 @@ describe("a list", () => {
         const task = yield* add(fixture.listLink("fl"), {
           "filter.title": { excludes: ["trailer"] },
         });
-        // f3's entry probe is held, and its decision waits for it: until then the entry
-        // has none, and the add is not complete, whatever its kept entries have.
+        // f3's look-up is held: until it says whether f3 fits, its download is in line
+        // and the add is not complete, whatever its other entries have.
         yield* Effect.promise(() => site.held("f3"));
         const key = (yield* get(task))["add"] as string;
         const before = yield* get({ _tag: "add", key });
@@ -453,8 +464,10 @@ describe("a list", () => {
         const f3 = (listed["records"] as ReadonlyArray<Obj>).find(
           (r) => r["catalog"]["title"] === "Clip f3",
         );
-        expect(f3).toBeDefined();
-        expect(f3?.["decisions"] ?? []).toEqual([]);
+        expect(f3?.["decisions"][0]["decision"]).toMatchObject({
+          _tag: "kept",
+          taskState: { _tag: "queued" },
+        });
         expect(before["completeness"]["complete"]).toBe(false);
         site.release("f3");
         expect(yield* settled(task)).toEqual({ done: 2 });

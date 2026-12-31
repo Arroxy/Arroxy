@@ -1851,10 +1851,10 @@ const kept = { _tag: "kept" };
 // and for a nested list's kind, which
 // depends on where the list sits; about the item for every other filter.
 const aboutEntry: ReadonlySet<string> = new Set(["filter.position", "filter.tab"]);
-const away = (filter: string) => ({
+const away = (filter: string, miss?: string) => ({
   _tag: "turned_away",
   code: "filter",
-  params: { filter },
+  params: { filter, ...(miss === undefined ? {} : { miss }) },
   about: aboutEntry.has(filter) ? "entry" : "item",
 });
 
@@ -1866,15 +1866,15 @@ describe("screening an entry", () => {
   it.each([
     ["filter.duration", { min: 60_000, max: 600_000 }, { duration: 60_000 }, true],
     ["filter.duration", { min: 60_000, max: 600_000 }, { duration: 600_000 }, true],
-    ["filter.duration", { min: 60_000, max: 600_000 }, { duration: 59_999 }, false],
-    ["filter.duration", { min: 60_000, max: 600_000 }, { duration: 600_001 }, false],
+    ["filter.duration", { min: 60_000, max: 600_000 }, { duration: 59_999 }, "short"],
+    ["filter.duration", { min: 60_000, max: 600_000 }, { duration: 600_001 }, "long"],
     ["filter.date", { after: "2026-01-01", before: "2026-01-31" }, { date: "2026-01-01" }, true],
     ["filter.date", { after: "2026-01-01", before: "2026-01-31" }, { date: "2026-01-31" }, true],
-    ["filter.date", { after: "2026-01-01", before: "2026-01-31" }, { date: "2025-12-31" }, false],
-    ["filter.date", { after: "2026-01-01", before: "2026-01-31" }, { date: "2026-02-01" }, false],
+    ["filter.date", { after: "2026-01-01", before: "2026-01-31" }, { date: "2025-12-31" }, "old"],
+    ["filter.date", { after: "2026-01-01", before: "2026-01-31" }, { date: "2026-02-01" }, "new"],
     ["filter.views", { min: 1000 }, { views: 1000 }, true],
-    ["filter.views", { min: 1000 }, { views: 999 }, false],
-    ["filter.views", { max: 10 }, { views: 11 }, false],
+    ["filter.views", { min: 1000 }, { views: 999 }, "few"],
+    ["filter.views", { max: 10 }, { views: 11 }, "many"],
     ["filter.position", { min: 51, max: 100 }, { position: 50 }, false],
     ["filter.position", { min: 51, max: 100 }, { position: 51 }, true],
     ["filter.position", { min: 51, max: 100 }, { position: 100 }, true],
@@ -1885,13 +1885,13 @@ describe("screening an entry", () => {
     ["filter.title", { excludes: ["trailer"] }, { title: "Episode 1" }, true],
     ["filter.title", { excludes: ["ＴＲＡＩＬＥＲ"] }, { title: "Official trailer" }, false],
     ["filter.live", "exclude", { live: "was_live" }, true],
-    ["filter.live", "only", { live: "was_live" }, false],
-    ["filter.live", "exclude", { live: "upcoming" }, false],
+    ["filter.live", "only", { live: "was_live" }, "recorded"],
+    ["filter.live", "exclude", { live: "upcoming" }, "live"],
     ["filter.live", "only", { live: "live" }, true],
     ["filter.live", "include", { live: "live" }, true],
-  ] as const)("%s %j: %j kept is %s", (key, value, fields, keeps) => {
+  ] as const)("%s %j: %j kept is %s, or how it misses", (key, value, fields, keeps) => {
     expect(screen(row(fields), walkOf({ add: { [key]: value } }))).toEqual(
-      keeps ? kept : away(key),
+      keeps === true ? kept : away(key, keeps === false ? undefined : keeps),
     );
   });
 });
@@ -1919,7 +1919,10 @@ it("a post of images is never unjudged by a length, which it has none of", () =>
 it("a look-up's views judge an entry whose listing gave none", () => {
   const choices = walkOf({ add: { "filter.views": { min: 1000 } } });
   const seen = (views: number) => row({ offer: { ...offer([picture], []), views } });
-  expect([999, 1000].map((n) => screen(seen(n), choices))).toEqual([away("filter.views"), kept]);
+  expect([999, 1000].map((n) => screen(seen(n), choices))).toEqual([
+    away("filter.views", "few"),
+    kept,
+  ]);
 });
 
 // Bug: a list's row under its title in the user's language passed, and its look-up,

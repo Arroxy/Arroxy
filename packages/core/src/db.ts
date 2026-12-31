@@ -87,6 +87,7 @@ import { subtitleBatches } from "./migrations/subtitle-batches.ts";
 import { tips } from "./migrations/tips.ts";
 import { folders } from "./migrations/folders.ts";
 import { gates } from "./migrations/gates.ts";
+import { listFiles } from "./migrations/list-files.ts";
 import { transcriptWork } from "./migrations/transcript-work.ts";
 import { unkeyed } from "./migrations/unkeyed.ts";
 import { waitingLinks } from "./migrations/waiting-links.ts";
@@ -152,6 +153,7 @@ export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   folders,
   gates,
   proofCounts,
+  listFiles,
 ];
 export const SCHEMA = migrations.length;
 // The last schema of a version that only freed what it deleted

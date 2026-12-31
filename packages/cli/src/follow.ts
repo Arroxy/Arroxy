@@ -84,7 +84,7 @@ const joined = (key: string, parts: ReadonlyArray<string>) =>
 // The exit code an add and its wait end with: the first that applies of
 // failed (1), timed out (5), waiting on a person (3), settled while it still
 // waits for what may take hours or weeks (6), cancelled or removed, which
-// leave no file (1), and done (0), as waiting for the start time asked for is.
+// leave no file (1), as one its list left out doesn't, and done (0), as waiting for the start time asked for is.
 export type Wait = Read<typeof WaitAnswer>;
 
 type Outcome = Read<typeof AddReport>["outcome"];
@@ -93,7 +93,8 @@ const addFailed = (outcome: Outcome | undefined) => outcome === "refused" || out
 // `wait` as `settle` gives it, none when what it waited for was removed;
 // `outcome`: the add's, when the wait follows one.
 export const exitOf = (wait: Wait | undefined, outcome?: Outcome): number => {
-  if (addFailed(outcome) || wait === undefined) return exitCodes.failed;
+  if (addFailed(outcome) || wait === undefined || wait.leftOut !== undefined)
+    return exitCodes.failed;
   const any = (state: string) =>
     wait.groups.some((g) => (g.key as Obj)["state"] === state && g.count > 0);
   if (any("failed")) return exitCodes.failed;
@@ -282,9 +283,20 @@ export const waitText = (wait: Wait, ref: Obj, w: Wording) => {
   // Settled with none to count: a list whose downloads were all removed, or a
   // set, chosen again as the wait ends, that no longer matches any.
   const none = wait.settled && counts.size === 0;
-  if (none && !isSet(ref)) counts.set("done", 0);
+  if (none && !isSet(ref) && wait.leftOut === undefined) counts.set("done", 0);
   const lines = [...counts].map(([state, n]) => say("follow.stateCount", { count: n, state }));
   if (none && isSet(ref)) lines.push(say("tree.noMatch", { words: wordsOf("task") }));
+  if (wait.leftOut !== undefined) {
+    const { title, reason } = wait.leftOut;
+    lines.push(
+      say("follow.leftByList", {
+        titled: title !== "",
+        title,
+        known: reason !== undefined,
+        why: reason === undefined ? "" : w.code("turned_away", reason as Coded),
+      }),
+    );
+  }
   // Each by its id and title, with what it waits for in its wait's words, or, with no wait, as
   // a failed task has, its failure's, worded as everywhere in this CLI.
   for (const t of wait.onPerson.tasks) {

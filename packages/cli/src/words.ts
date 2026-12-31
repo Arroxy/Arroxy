@@ -33,6 +33,8 @@ import {
   triedText,
   skipText,
   noticeWhy,
+  leftOutText,
+  type LeftOut,
 } from "@arroxy/client/text";
 import { formatBytes, formatSpeed } from "@arroxy/client/bytes";
 import type { BytesKind } from "@arroxy/client/typedBytes";
@@ -66,6 +68,8 @@ type Obj = { readonly [k: string]: unknown };
 export type Wording = {
   /** A coded thing's words, naming a `site`, `tool` or `engine` param as `name` does. */
   readonly code: (kind: CodeKind, c: Coded) => string;
+  /** What a list left out, in one line (`leftOutText`). */
+  readonly leftOut: (left: LeftOut) => string;
   /** Why a write or an add skipped something (`skipText`): an input left out says its reason. */
   readonly skip: (s: {
     readonly code: string;
@@ -222,6 +226,7 @@ export const wordingOf = (
   };
   return {
     code: (kind, c) => text(en, kind, c, timeParams(language(), Date.now(), c.params), named()),
+    leftOut: (left) => leftOutText(en, left, named()),
     folder: (f) =>
       folderStanding(en, f as unknown as Parameters<typeof folderStanding>[1], (iso) =>
         formatTime(language(), iso, Date.now()),

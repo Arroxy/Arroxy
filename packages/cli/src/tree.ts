@@ -25,7 +25,13 @@ import {
   triesSameAccount,
   troubleFixes,
 } from "@arroxy/client/status";
-import { codeKey, type Coded, profileFromText, routeFixIn } from "@arroxy/client/text";
+import {
+  codeKey,
+  type Coded,
+  type LeftOut,
+  profileFromText,
+  routeFixIn,
+} from "@arroxy/client/text";
 import { FindPage } from "@arroxy/contract/calls";
 import { placeNames, recordedStates } from "@arroxy/contract/base";
 import { skips } from "@arroxy/contract/codes";
@@ -3311,6 +3317,13 @@ const recordText = (
         }: ${commandText(noun, r["ref"] as Obj, n, tryNow, acts)}`,
       );
   }
+  // What a list left out, and the command that lists it.
+  const left = r["_tag"] === "task" ? (r["leftOut"] as LeftOut | undefined) : undefined;
+  if (left !== undefined)
+    lines.push(
+      `  ${w.leftOut(left)}`,
+      `  ${say("report.seeThem", { command: list(left.of as Obj) })}`,
+    );
   // What a download is to get.
   const toGet = r["_tag"] === "task" ? r["size"] : undefined;
   if (typeof toGet === "number") lines.push(`  size: ${formatBytes("en-US", toGet)}`);

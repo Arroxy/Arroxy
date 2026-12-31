@@ -71,7 +71,15 @@ import {
   OwnText,
   SiteText,
 } from "./codec.ts";
-import { FailureCode, HoldCode, NoticeCode, SignInWhy, TurnedAwayCode, WaitCode } from "./codes.ts";
+import {
+  FailureCode,
+  HoldCode,
+  LeftOutCode,
+  NoticeCode,
+  SignInWhy,
+  TurnedAwayCode,
+  WaitCode,
+} from "./codes.ts";
 import {
   CatalogIs,
   CatalogWhere,
@@ -313,6 +321,11 @@ export const EntryWhere = where("Entry", EntryId, {
     "Kept, turned away or not decided yet",
   ),
   reason: optDescribed(arr(TurnedAwayCode), "Turned away for this reason"),
+  // records.ts, TaskRecord.leftOut
+  leftOut: optDescribed(
+    arr(LeftOutCode),
+    "Left out of its list for this, as the list's leftOut counts it",
+  ),
   duplicate: optDescribed(Schema.Boolean, "Kept, and its download ended as a duplicate"),
   result: optDescribed(arr(ResultState), "Its kept item's files are in this state"),
   gone: itemGone,

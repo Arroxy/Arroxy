@@ -89,6 +89,8 @@ import {
   coded,
   ifStopped,
   turnedAway,
+  leftOutFor,
+  LeftOutCode,
   TurnedAwayCode,
   IfStoppedCode,
   updateHow,
@@ -475,7 +477,9 @@ export const ListedTaskState = annotate(stateForms({ wait: opt(Wait) }, {}), {
 });
 
 // What one add decided about one entry, final for that add, naming the walk
-// or check that made it.
+// or check that made it.  One kept before its look-up, as its list's page
+// doesn't say what a filter reads, has its download at once and is turned away
+// after all where the look-up shows that it doesn't fit (`TaskRecord.leftOut`).
 const decided = { walk: WalkKey, check: Schema.Boolean, at: Instant };
 export const Decision = annotate(
   oneOf([
@@ -778,6 +782,22 @@ export const TaskRecord = record("task", SiteText, TaskOne, {
       section: opt(TaskSection),
       size: opt(Bytes),
       folder: opt(SitePath),
+    }),
+  ),
+  // On a list's task: how many entries it left out, and why, counting up as
+  // its files are looked up; absent while there are none.  An entry counts
+  // that its filters, its kind or its subscription's start turned away, and,
+  // where a date ended the list, a file in line past that date, as too old.
+  // One a person's own pick left out doesn't, nor a list among its entries.
+  // `reasons`: the commonest first, each counted in words (codes.ts,
+  // `leftOutFor`); `message`: the whole in one line, such as "12 left out:
+  // 8 too short, 4 too old".  Each `of` finds the entries it counts.
+  leftOut: opt(
+    struct({
+      count: Tallied,
+      message: OwnText,
+      of: CoreRef,
+      reasons: arr(coded("LeftOutCode", leftOutFor, LeftOutCode, { of: CoreRef })),
     }),
   ),
   // Its trouble (GLOSSARY.md, trouble): on a held task, the hold it waits

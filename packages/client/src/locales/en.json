@@ -362,6 +362,27 @@
     "preview_only": "Only a preview",
     "pasted_as": "Another link of the paste downloads it"
   },
+  "left_out": {
+    "too_short": "{count, number} too short",
+    "too_long": "{count, number} too long",
+    "length": "{count, number} of another length",
+    "too_old": "{count, number} too old",
+    "too_new": "{count, number} too new",
+    "date": "{count, number} from other days",
+    "few_views": "{count, number} with too few views",
+    "many_views": "{count, number} with too many views",
+    "views": "{count, number} by views",
+    "live": "{count, number} live",
+    "not_live": "{count, number} not live",
+    "title": "{count, number} by title",
+    "position": "{count, number} by place in the list",
+    "language": "{count, number} in other languages",
+    "size": "{count, number} of another size",
+    "before_start": "{count, number} from before the subscription",
+    "wrong_kind": "{count, number} without {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}}",
+    "preview_only": "{count, number} only a preview",
+    "other": "{count, number} by other filters"
+  },
   "wait": {
     "question": "Waiting for an answer",
     "looked_up": "Looked up, not started",
@@ -1906,6 +1927,7 @@
     "done": "Finished {ended}",
     "listDone": "{count, number} of {of, number} done",
     "listGoing": "{count, plural, one {# download left} other {# downloads left}}",
+    "leftOut": "{count, number} left out: {reasons}",
     "conversionFailed": "Converting the picture failed",
     "doneMade": "Finished {ended} · {height}p {to}, {size}",
     "doneMadeSdr": "Finished {ended} · {height}p {to} SDR, {size}",
@@ -2478,6 +2500,7 @@
     },
     "follow": {
       "stateCount": "{count} {state}",
+      "leftByList": "{titled, select, true {“{title}” was} other {It was}} left out of its list{known, select, true {: {why}} other {}}",
       "taskNeedsYou": "task {id}{titled, select, true { \"{title}\"} other {}} needs you{waiting, select, true {: {why}} other {}}",
       "linkStopped": "{known, select, yes {{why} ({kept} kept)} other {{why}}}",
       "getNewLink": "get a new link, then: {command}",

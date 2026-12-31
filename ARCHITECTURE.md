@@ -435,18 +435,21 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **Each entry filter is an ordinary choice:** the parts to keep (`filter.media`) judge an item's parts, one on an item field item entries, one on a list field nested lists, such as a channel tab's kind.
   A language judges both: it narrows an item's tracks, and an item it would leave without its sound or its picture is left out whole, since only the parts to keep and the kind ask for one of them alone.
   A size judges what the item's download comes to, until it begins: a new look-up that says more never fails one that has files.
-  Under a list, an entry a language or a size leaves out is turned away like any other, before it is a download; an item added by itself fails `filtered_out`, whose fix takes the filter off.
-  No listing says either, so under one each entry is looked up as the walk comes to it, within the budget, its task taking that look-up as its own; a question's page looks no entry up for them.
+  Under a list, an entry a language or a size leaves out is turned away like any other, and never fails; an item added by itself fails `filtered_out`, whose fix takes the filter off.
+  No listing says either, so under one each entry the budget takes is looked up; a question's page looks no entry up for them.
   What an entry's listing doesn't say of any filter's field is looked up, unless its site applied that filter, and what neither says keeps the entry: its row in the list's question names the filters that couldn't judge it once looked up, as do its decision and one notice on the list, `kept_unsaid`.
   An action on a file already here reads no such filter but its own.
   Sites gets every filter, its downloader applies at the site those it can, and Sites reports which it applied; the planner screens with the rest.
   What a restart carries of each list's listing, and when a change to the filters the site applies lists a list again, are the walk's (`lists.ts`, "A restart is a new walk" and "A list's rows and cursor belong to the site filters").
-  An entry its listing can't judge, by a filter or the binding kind, gets an entry probe, a probe step of the list's task that Sites runs like any probe, and the screen decides it once that probe ends, unless the walk keeps it without an offer (`lists.ts`, "An entry probe that ends").
+  An entry its listing can't judge, by a filter or the binding kind, is in line at once all the same: it has its download, whose own look-up says whether it fits (`lists.ts`, "A row to look up is in line at once"; under a question, or in a Reversed list still being listed, the look-up is an entry probe of the walk).
+  One that doesn't fit leaves the line, its task removed and its place given to the next entry; the list says how many it left out and why, on its record while its files are looked up and after (`TaskRecord.leftOut`), and a `wait` on such a file settles with the reason.
+  Why: a list of thousands shows whole as soon as it is read, though its site takes hours to look up, so each of its files can be paused, moved or cancelled before its turn, and nothing that was never going to download stays as a row.
   Why: one vocabulary reaches every level whichever engine runs, a filter at the site saves walking a busy account, what a listing doesn't show is still screened, and ten asked for are ten that fit.
   Why an entry nothing is said of stays, and is told: some sites never say an item's views, date or size, so leaving it out would empty whole lists, and keeping it without a word reads as a filter that doesn't work.
   Ruled out: refusing an edit of a site filter while a link's first listing runs, since the core can't tell an item from a list until its header comes and every link gets a walk, so it refused every link; reopen if a downloader's first page becomes costly;
-  a language or a size judged only by each entry's own download, which left a failed row for every entry kept out and counted it toward how many;
-  a download that ends as left out, a state every client would have to show, for entries no one asked for.
+  an entry's own download judging a language or a size without its list, which left a failed row for every entry kept out and counted it toward how many;
+  a download that ends as left out, a state every client would have to show, for entries no one asked for;
+  and an entry given its download only once it is looked up, a few at a time, which kept most of a long list out of sight and out of reach.
 - **An answer may name entries its question doesn't show:** the core applies what it says of each when the walk lists it, kept, left out or downloaded again, a kept one still turned away by its filters, and the edited preselection's places worked out then as for the page (`lists.ts`, `RowData.unshown`).
   After a filter change or a profile switch lists the list again from its top, the walk lists on for the entries an answer keeps as far as the listings before it reached, whatever the budget; a name past that waits, kept if the walk ever lists it.
   Download again naming one that Library recorded as a list when a listing gave it its id is refused, as for a list the page shows, since a list has no download of its own to repeat.

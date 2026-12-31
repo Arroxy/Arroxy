@@ -69,13 +69,15 @@ export class Ask {
 /**
  * The next call, as data: `wait` again while unsettled; else `find` on the
  * tasks that wait on a person when there are any; else none, since the
- * answer's `made` says all there is to tell.  Without it, as from an older
+ * answer's `made`, or its `leftOut`, says all there is to tell.  Without it, as from an older
  * core or where it didn't fit, `find` on the waited ref's tasks, for their
  * files.  An add's are named where they are few: some may be another add's,
  * which went on with its links, and no filter finds those by this add.
  */
 export const nextOf = (answer: Obj, ref: Obj): Obj | undefined => {
   if (answer["settled"] !== true) return { tool: "wait", arguments: { ref } };
+  // Its list left it out: `leftOut` says why, and it has no files.
+  if (answer["leftOut"] !== undefined) return undefined;
   // Its transcript, or why there is none.
   if (ref["_tag"] === "result") return { tool: "get", arguments: { ref } };
   const on = answer["onPerson"] as Obj | undefined;

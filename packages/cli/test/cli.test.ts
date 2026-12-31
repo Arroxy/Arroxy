@@ -1170,6 +1170,47 @@ it("add --start-at sends a day and time on this computer as the add's start time
   }
 });
 
+it("task show says what a list left out and for what, with a command that finds those files, and task wait on one of them says why it was left out and ends as one that brought no file", async () => {
+  const list = { site: "youtube", id: "PL1" };
+  const where = { add: ["k"], list: [list], leftOut: ["too_short", "too_old"] };
+  const of = { _tag: "entry", where };
+  // Hand-written, modeled on TaskRecord.leftOut (records.ts) and WaitAnswer.leftOut (calls.ts).
+  const leftOut = {
+    count: 12,
+    message: "from the core",
+    of,
+    reasons: [
+      { code: "too_short", message: "8", params: { count: 8 }, of },
+      { code: "too_old", message: "4", params: { count: 4 }, of },
+    ],
+  };
+  const shown = await run(["task", "show", "t_7"], () => ({ ...task7, leftOut }));
+  expect(shown.printed).toContain("12 left out: 8 too short, 4 too old");
+  const command = /See them: arroxy (entry list .*)/.exec(shown.printed)![1]!;
+  // As a shell splits it.
+  const words = command.match(/'[^']*'|\S+/g)!.map((x) => x.replace(/^'(.*)'$/, "$1"));
+  const found = await run(words, () => ({ records: [] }));
+  expect(found.calls[0]!.payload["of"]).toEqual(of);
+
+  const waited = await run(["task", "wait", "t_a"], () => ({
+    settled: true,
+    leftOut: {
+      title: "One",
+      list: { _tag: "task", id: "t_7" },
+      entry: { _tag: "entry", list, at: { id: "e_1" } },
+      reason: {
+        code: "filter",
+        message: "from the core",
+        params: { filter: "filter.duration", miss: "short" },
+      },
+    },
+    groups: [],
+    onPerson: { count: 0, of: { _tag: "task", id: "t_a" }, tasks: [] },
+  }));
+  expect(waited.printed).toMatch(/“One” was left out of its list: Filtered out by “.+”/);
+  expect(waited.code).toBe(1);
+});
+
 it("add --speed-limit 2M gives the downloads it adds a limit of 2000000 bytes per second, and refuses a speed in bits, adding nothing", async () => {
   // Hand-written, modeled on AddReport (calls.ts) for one link added.
   const reply = () => ({

@@ -353,6 +353,20 @@ export const text = (
     ? words
     : t(`code.action_on.${record}.${c.code}`, { ...params, defaultValue: words });
 };
+/** Contract `TaskRecord.leftOut`. */
+export interface LeftOut {
+  readonly count: number;
+  readonly message: string;
+  readonly of: unknown; // a ref for `find`
+  readonly reasons: ReadonlyArray<Coded & { readonly of: unknown }>;
+}
+/** What a list says it left out, in one line: “12 left out: 8 too short, 4 too old”. */
+export const leftOutText = (t: Translate, left: LeftOut, name: Namer = namer(t, noNames)): string =>
+  t("code.status.leftOut", {
+    count: left.count,
+    reasons: left.reasons.map((r) => text(t, "left_out", r, undefined, name)).join(", "),
+    defaultValue: left.message,
+  });
 /**
  * Why it happened, which a notice's words don't say.  The coded reason it
  * carries in its `reason` param, such as why an extra wasn't made, and the catalog kind that words it: a hold's code reads

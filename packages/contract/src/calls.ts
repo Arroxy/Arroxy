@@ -54,6 +54,8 @@ import {
   SkipCode,
   skips,
   Takes,
+  turnedAway,
+  TurnedAwayCode,
 } from "./codes.ts";
 import { takesNote } from "./takes.ts";
 import { FileSort } from "./values.ts";
@@ -699,8 +701,21 @@ export const WaitPayload = struct({
 // `made`, once settled: what the downloads that are done brought, for whoever
 // waited to say with no record read, in a size that doesn't grow with their
 // number.  Its counts leave out a list's own task, as it makes no file.
+//
+// `leftOut`: the one task waited for was a list's file that turned out not to
+// fit it, so its list left it out: settled, with no group and no file.
+// `list` is the list's task, `entry` what it was there, and `reason` why;
+// absent where the entry leads to a site Arroxy doesn't download from.
 export const WaitAnswer = struct({
   settled: Schema.Boolean,
+  leftOut: opt(
+    struct({
+      title: SiteText,
+      list: TaskOne,
+      entry: CoreRef,
+      reason: opt(coded("TurnedAwayCode", turnedAway, TurnedAwayCode)),
+    }),
+  ),
   groups: arr(Group),
   onPerson: struct({
     count: Schema.Int,

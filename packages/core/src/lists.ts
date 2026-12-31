@@ -60,6 +60,19 @@
 //    is listed to its budget or its end and no row after it is still probed,
 //    then is decided, with its task, so its last entries take their turns
 //    first and none waits for the look-ups of entries that go after it.
+//  * A row to look up is in line at once: it is kept with its task, as any
+//    kept row is, and stays `checking` while that task looks itself up,
+//    counted toward the budget and holding the walk open.  Then the row is
+//    judged by what the look-up found (`judgeChecked`): it fits, and its
+//    task goes on; or it doesn't, and it is turned away after all, its task
+//    leaving the line, which gives its place to the next row.  A look-up
+//    that ends without an offer, or in a long wait (`waitedOut`), keeps it.  A
+//    date bound takes the rows past it that aren't judged yet out of the
+//    line, undecided again.  Under `order: reversed` that waits until the
+//    list is listed to its budget or its end; until then, and for a look-up
+//    that fills in a question, the look-up is an entry probe of the walk.
+//    Why: a list of thousands shows whole as soon as it is read, and each of
+//    its files can be paused, moved or cancelled before its look-up.
 //  * An entry probe that ends without an offer, failed or gone, or gets a
 //    hold that doesn't pass by itself soon whatever the item (`waitedOut`),
 //    keeps its entry, whose task then ends or waits the same way: the
@@ -243,7 +256,7 @@
 // leads to it, so removing a list's task removes only it.
 
 import { nothingOff, type OffParts } from "@arroxy/contract/areas";
-import type { holds, TurnedAwayCode } from "@arroxy/contract/codes";
+import type { holds, LeftOutCode, TurnedAwayCode } from "@arroxy/contract/codes";
 import { listLevel } from "@arroxy/contract/choices";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
@@ -573,6 +586,8 @@ export interface NewEntryTask {
   // when every one does: the list whose library type it takes where the list
   // task has no pick.
   readonly landsIn: Effect.Effect<ItemKey | undefined, unknown>;
+  // Its own look-up is still to say whether it fits its list (`judgeChecked`).
+  readonly toJudge?: true;
   readonly probe?: EntryOutcome;
   // The profile an answer gave its entry, read in place of the add's,
   // under the choices that answer changed.
@@ -607,6 +622,11 @@ export interface Added {
   readonly hold?: Hold;
 }
 
+export type LookedUp =
+  | { readonly _tag: "offer"; readonly probed: Probed }
+  | { readonly _tag: "kept"; readonly ended: boolean }
+  | { readonly _tag: "cancelled" }
+  | { readonly _tag: "refused"; readonly failure: Failed };
 export interface ListsDeps {
   readonly sql: SqlClient.SqlClient;
   readonly library: Library;
@@ -673,6 +693,17 @@ export interface ListsDeps {
   // what the list's answers set.  What the screen judges a row an answer
   // gave a profile by, and every row's had mark.
   readonly entryMaker: (task: string, profile?: string) => Effect.Effect<EntryMaker, unknown>;
+  // Whether the step runs now.
+  readonly runs: (step: StepRef) => boolean;
+  // What the look-up of a task still to judge came to, as `judgeChecked`
+  // reads it: `kept`, one that ended with no offer or in a long wait;
+  // `cancelled`, before it had one; `refused`, at a site the manifest
+  // refuses; undefined while it goes on.
+  readonly lookedUp: (task: string) => Effect.Effect<LookedUp | undefined, unknown>;
+  // The task is its list's for good: it goes on past its look-up once readied.
+  readonly judged: (task: string) => Effect.Effect<void, unknown>;
+  // Removes tasks their list took out of the line, once that is written.
+  readonly leave: (tasks: ReadonlyArray<string>) => Effect.Effect<void, unknown>;
   // Under the list task's lock: brings its steps in line after a write.
   readonly advance: (task: string) => Effect.Effect<void, unknown>;
   // The same as a step's end lands, but once for all those ended by now: it
@@ -748,7 +779,22 @@ type ListState = "open" | "ended" | "stopped" | "bounded" | "failed";
 // `refused`: at a site the manifest refuses, left undecided (see the walk's
 // rules above).
 // `kept`: decided so, its task not made yet (`MADE_AT_ONCE`).
-type RowState = "unscreened" | "probing" | "waiting" | "shown" | "refused" | "kept";
+// `checking`: kept, its task in line, until that task's look-up says whether
+// it fits (`judgeChecked`).
+// `off`: as `checking`, but its task was cancelled: the walk no longer waits
+// for it, and should a Retry look it up after all, it is judged then.
+type RowState =
+  | "unscreened"
+  | "probing"
+  | "waiting"
+  | "shown"
+  | "refused"
+  | "kept"
+  | "checking"
+  | "off";
+// Whether a row's decision is written: a restart and a new listing leave it.
+const decidedRow = (r: { readonly state: string }) =>
+  r.state === "kept" || r.state === "checking" || r.state === "off";
 // As rows are counted: `out`, a shown row its filters would leave out
 // (`RowData.out`), which counts toward its page, a load limit's listed
 // entries, but not toward its budget, as a row they turned away doesn't;
@@ -955,6 +1001,48 @@ const saidOf = (
 ): Said => (s._tag === "turned_away" ? { out: s.reason } : s._tag === "kept" ? unsaidOf(s) : {});
 // Why an entry was turned away, as a decision is written: a known code,
 // with `params` always.  Rows written before may lack `params`.
+type LeftOut = (typeof LeftOutCode.strict)["Type"];
+// How a list words what each filter left out (contract `leftOutFor`).
+const leftOutByMiss: { readonly [miss: string]: LeftOut } = {
+  short: "too_short",
+  long: "too_long",
+  old: "too_old",
+  new: "too_new",
+  few: "few_views",
+  many: "many_views",
+  live: "live",
+  recorded: "not_live",
+};
+const leftOutByFilter: { readonly [filter: string]: LeftOut } = {
+  "filter.duration": "length",
+  "filter.date": "date",
+  "filter.views": "views",
+  "filter.title": "title",
+  "filter.position": "position",
+  "filter.language": "language",
+  "filter.size": "size",
+};
+/**
+ * What a list says it left an entry out for (contract `TaskRecord.leftOut`), from
+ * its turn-away's reason; none where a person's own pick left it out, or for one
+ * at a refused site, which has a notice of its own.
+ */
+export const leftOutAs = (reason: {
+  readonly code: string;
+  readonly params?: Obj | undefined;
+}): LeftOut | undefined => {
+  const { filter, miss } = reason.params ?? {};
+  switch (reason.code) {
+    case "filter":
+      return leftOutByMiss[String(miss)] ?? leftOutByFilter[String(filter)] ?? "other";
+    case "before_start":
+    case "wrong_kind":
+    case "preview_only":
+      return reason.code;
+    default:
+      return undefined;
+  }
+};
 type TurnedAway = { readonly code: (typeof TurnedAwayCode.strict)["Type"]; readonly params: Obj };
 interface WalkedDb {
   readonly task: string;
@@ -1047,7 +1135,7 @@ const waitsOut = {
   day_open: false,
   processor_backoff: false,
 } satisfies { readonly [code in keyof typeof holds]: boolean };
-const waitedOut = (code: Hold["code"]) => waitsOut[code];
+export const waitedOut = (code: Hold["code"]) => waitsOut[code];
 
 // A probe's end as a probe can end: Sites' type admits `reprobe`, which no
 // probe answers (until Sites types it so, a defect of Sites' own).
@@ -1588,13 +1676,19 @@ export const makeLists = (deps: ListsDeps) => {
       ORDER BY seq`;
   // Where the rows of `list` whose look-up is still to come stand, those
   // an open question shows included, since its answer may ask for one: their
-  // first and last position and their last `seq`, none when no row does.
-  const toProbeOf = (task: string, epoch: number, list: ItemKey) =>
+  // first and last position and their last `seq`, none when no row does.  One
+  // paused while the list isn't, maybe for weeks, isn't waited for: the others'
+  // days are counted and their turns come, and its own day is once it is judged.
+  const toProbeOf = (c: WalkContext, list: ItemKey) =>
     Effect.map(
       sql<{ first: number | null; last: number | null; seq: number | null }>`
         SELECT min(position) AS first, max(position) AS last, max(seq) AS seq FROM tasks_walked
-        WHERE task = ${task} AND epoch = ${epoch} AND row = 'entry' AND state IN ('probing', 'shown')
-          AND list_site = ${list.site} AND list_id = ${list.id}`,
+        WHERE task = ${c.task} AND epoch = ${c.epoch} AND row = 'entry'
+          AND state IN ('probing', 'checking', 'shown')
+          AND list_site = ${list.site} AND list_id = ${list.id}
+          AND NOT ((SELECT want FROM tasks_tasks WHERE id = ${c.task}) IS NOT 'paused' AND state = 'checking' AND entry IN (SELECT d.entry FROM tasks_tasks t
+            JOIN tasks_decisions d ON d.task = t.id
+            WHERE t.to_judge = 1 AND t.want = 'paused' AND d.walk_task = ${c.task}))`,
       ([r]) => ({
         first: r?.first ?? undefined,
         last: r?.last ?? undefined,
@@ -1972,11 +2066,14 @@ export const makeLists = (deps: ListsDeps) => {
   // once an answer closed it.
   const leftOf = (c: WalkContext, list: ItemKey) =>
     Effect.gen(function* () {
-      const kept = yield* keptOf(c.add, list);
-      const pending = yield* countRows(c.task, c.epoch, list, ["probing", "waiting", "shown"]);
+      // One still to judge has its kept decision, but may yet be turned away.
+      const checking = yield* countRows(c.task, c.epoch, list, ["checking"]);
+      const kept = (yield* keptOf(c.add, list)) - checking;
+      const pending =
+        checking + (yield* countRows(c.task, c.epoch, list, ["probing", "waiting", "shown"]));
       const closed = (yield* budgetRow(c.add, list))?.closed === 1;
       const budget = yield* budgetFor(c, list);
-      return { left: closed ? 0 : budget - kept - pending, kept, pending };
+      return { left: closed ? 0 : budget - kept - pending, kept, pending, checking };
     });
   // Whether there is room for one row more, asked of rows screened or shown
   // one after another: `free` answers it, and `after` follows each row done,
@@ -2356,6 +2453,8 @@ export const makeLists = (deps: ListsDeps) => {
           readonly _tag: "kept";
           readonly probe?: EntryOutcome;
           readonly unsaid?: ReadonlyArray<string>;
+          // Its task's look-up is still to say whether it fits.
+          readonly check?: true;
         }
       // `about`: whether the reason is about the item, which another entry
       // of the add leading to it shares, or about this entry (the planner's).
@@ -2402,6 +2501,10 @@ export const makeLists = (deps: ListsDeps) => {
           yield* library.own(keyOf(own.list_site, own.list_id), "added", c.askedAt);
       }
       if (!d.row.isList && added.length >= MADE_AT_ONCE) return void (yield* setRow(r, "kept", d));
+      if (decision.check === true) {
+        yield* setRow(r, "checking", d);
+        return yield* makeTask(c, r, d, undefined, added, true);
+      }
       yield* dropRow(r);
       if (!d.row.isList) yield* makeTask(c, r, d, decision.probe, added);
     });
@@ -2412,6 +2515,7 @@ export const makeLists = (deps: ListsDeps) => {
     d: RowData,
     probe: EntryOutcome | undefined,
     added: Array<Added>,
+    toJudge = false,
   ) =>
     Effect.gen(function* () {
       const task = yield* deps.addTask({
@@ -2423,13 +2527,38 @@ export const makeLists = (deps: ListsDeps) => {
         ...(probe === undefined ? {} : { probe }),
         ...(d.profile === undefined ? {} : { profile: d.profile }),
         ...(d.again === true ? { again: true as const } : {}),
+        ...(toJudge ? { toJudge: true as const } : {}),
       });
       yield* sql`UPDATE tasks_decisions SET task = ${task} WHERE add_key = ${c.add} AND entry = ${r.entry}`;
       added.push({ id: task, ...(probe?._tag === "hold" ? { hold: probe.hold } : {}) });
     });
-  // Makes the tasks of entries kept before, in the order their list takes
-  // them, up to `MADE_AT_ONCE` with those `added` holds, and answers whether
-  // more are left.  Under a pause too: each copies it, as those the answer
+  // The entries whose entry probe the walk runs now, not filling in a question.
+  const probesOn = (c: WalkContext) =>
+    Effect.map(probedRows(c.task, c.epoch), (rows) =>
+      rows.flatMap((r) =>
+        r.state === "probing" &&
+        deps.runs({ task: c.task, epoch: c.epoch, kind: "probe", on: r.entry })
+          ? [r.entry]
+          : [],
+      ),
+    );
+  // The lists of the walk whose rows to look up may go in line: under
+  // `reversed`, only one listed to its budget or its end, so its last
+  // entries take their turns first.
+  const inLineNow = (c: WalkContext) =>
+    Effect.gen(function* () {
+      const lists = yield* listRowsOf(c.task, c.epoch);
+      if (!reversed(c.plan.choices)) return lists;
+      return yield* Effect.filter(lists, (l) =>
+        Effect.map(leftOf(c, keyOf(l.list_site, l.list_id)), ({ left }) =>
+          listedEnough(l.state as ListState, left),
+        ),
+      );
+    });
+  // Makes the tasks of entries kept before, then of those to look up
+  // (`checking`), but one whose entry probe runs, which that decides; each in
+  // the order their list takes them, up to `MADE_AT_ONCE` with those `added`
+  // holds; and answers whether more are left.  Under a pause too: each copies it, as those the answer
   // made did.
   const makeKept = (c: WalkContext, added: Array<Added>) =>
     Effect.gen(function* () {
@@ -2443,7 +2572,163 @@ export const makeLists = (deps: ListsDeps) => {
         yield* dropRow(r);
         yield* makeTask(c, r, d, probe, added);
       }
-      return rows.length > room;
+      if (c.ended || rows.length > room) return rows.length > room;
+      const free = Math.max(0, MADE_AT_ONCE - added.length);
+      const order = sql.literal(reversed(c.plan.choices) ? "seq DESC" : "seq");
+      const toCheck = yield* sql<WalkedDb>`SELECT * FROM tasks_walked
+        WHERE task = ${c.task} AND epoch = ${c.epoch} AND row = 'entry' AND state = 'probing'
+          AND entry NOT IN (SELECT value FROM json_each(${JSON.stringify(yield* probesOn(c))}))
+          AND (list_site, list_id) IN (SELECT value ->> 'site', value ->> 'id'
+            FROM json_each(${JSON.stringify(
+              (yield* inLineNow(c)).map((l) => keyOf(l.list_site, l.list_id)),
+            )}))
+        ORDER BY ${order} LIMIT ${free + 1}`;
+      const unpaused = { ...c, paused: false };
+      for (const r of toCheck.slice(0, free)) {
+        const { answered: _a, ...d } = rowDataOf(r);
+        yield* decide(
+          d.profile === undefined ? unpaused : yield* underProfile(unpaused, d.profile),
+          r,
+          d,
+          { _tag: "kept", check: true },
+          added,
+        );
+      }
+      return toCheck.length > free;
+    });
+  const leftTheLine = (task: string) =>
+    Effect.map(sql`SELECT 1 FROM tasks_left WHERE task = ${task}`, (rows) => rows.length > 0);
+  // Judges the rows whose tasks looked themselves up, as an entry probe's end
+  // judges its row (the walk's rules, "A row to look up is in line at once"),
+  // whether or not the walk is paused or ended: the look-up ran.  Tasks that
+  // leave the line go into `out`, for `ListsDeps.leave`; answers whether a
+  // date bound stopped a listing.
+  const judgeChecked = (
+    c: WalkContext,
+    tasks: ReadonlyArray<string>,
+    added: Array<Added>,
+    out: Array<string>,
+  ) =>
+    Effect.gen(function* () {
+      let stops = false;
+      const leaves = (
+        task: string,
+        r: WalkedDb,
+        reason: { readonly code: string; readonly params: Obj },
+      ) =>
+        Effect.andThen(
+          sql`INSERT OR IGNORE INTO tasks_left (task, list, entry, reason)
+            VALUES (${task}, ${c.task}, ${r.entry}, ${JSON.stringify(reason)})`,
+          Effect.sync(() => void out.push(task)),
+        );
+      const undecide = (r: WalkedDb) =>
+        Effect.andThen(
+          sql`DELETE FROM tasks_decisions WHERE add_key = ${c.add} AND entry = ${r.entry}`,
+          library.entryChanged(r.entry),
+        );
+      for (const task of tasks) {
+        const [r] = yield* sql<WalkedDb>`SELECT w.* FROM tasks_decisions d
+          JOIN tasks_walked w ON w.task = d.walk_task AND w.epoch = ${c.epoch} AND w.row = 'entry'
+            AND w.list_site = d.list_site AND w.list_id = d.list_id AND w.entry = d.entry
+          WHERE d.task = ${task} AND d.walk_task = ${c.task} AND w.state IN ('checking', 'off')`;
+        // Out of the line already, past a date bound another met.
+        if (r === undefined && (yield* leftTheLine(task))) continue;
+        const found = yield* deps.lookedUp(task);
+        if (found === undefined) continue;
+        if (found._tag === "cancelled") {
+          if (r !== undefined) yield* setRow(r, "off", rowDataOf(r));
+          continue;
+        }
+        if (r === undefined || found._tag === "kept") {
+          if (r !== undefined) yield* dropRow(r);
+          yield* deps.judged(task);
+          if (found._tag !== "kept" || !found.ended) added.push({ id: task });
+          continue;
+        }
+        const d = rowDataOf(r);
+        if (found._tag === "refused") {
+          yield* undecide(r);
+          yield* setRow(r, "unscreened", {
+            ...d,
+            outcome: { _tag: "failed", failure: found.failure },
+          });
+          yield* leaves(task, r, { code: "site_refused", params: {} });
+          continue;
+        }
+        const { offer } = found.probed;
+        yield* library.fillEntry(r.entry, {
+          ...(offer.catalog.date === undefined ? {} : { date: offer.catalog.date }),
+          ...(offer.catalog.title === undefined ? {} : { title: offer.catalog.title }),
+          ...(offer.duration === undefined ? {} : { duration: offer.duration }),
+          catalog: offer.catalog,
+        });
+        yield* keepProbe(r, found.probed);
+        const judgedRow: RowData = {
+          ...d,
+          row: {
+            ...d.row,
+            ...(offer.catalog.date === undefined ? {} : { date: offer.catalog.date }),
+            ...(offer.duration === undefined ? {} : { duration: offer.duration }),
+          },
+          outcome: { _tag: "offer", probed: rowProbedOf(found.probed) },
+        };
+        const under = d.profile === undefined ? c : yield* underProfile(c, d.profile);
+        const s = yield* judge(under, r, judgedRow);
+        if (s._tag === "turned_away") {
+          yield* sql`UPDATE tasks_decisions SET decision = 'turned_away', kind = NULL, task = NULL,
+              at = ${yield* now}, reason = ${JSON.stringify(s.reason)}, about = ${s.about},
+              judged_under = ${s.about === "item" ? judgedUnderOf(under) : null}
+            WHERE add_key = ${c.add} AND entry = ${r.entry}`;
+          if (d.outside === true) yield* moveBudget(c.add, keyOf(r.list_site, r.list_id), -1);
+          yield* leaves(task, r, s.reason);
+        } else {
+          if (s._tag === "kept" && s.unsaid !== undefined)
+            yield* sql`UPDATE tasks_decisions SET unsaid = ${JSON.stringify(s.unsaid)}
+              WHERE add_key = ${c.add} AND entry = ${r.entry}`;
+          yield* deps.judged(task);
+          added.push({ id: task });
+        }
+        yield* library.entryChanged(r.entry);
+        yield* dropRow(r);
+        const l = yield* listByKey(c, keyOf(r.list_site, r.list_id));
+        // No later walk may come to count an ended one's day.
+        if (c.ended && offer.catalog.date !== undefined)
+          yield* library.fixDay(
+            keyOf(r.list_site, r.list_id),
+            (yield* library.entry(r.entry))?.numbers.date?.day ?? offer.catalog.date,
+          );
+        if (l === undefined || (l.state !== "open" && l.state !== "ended")) continue;
+        // The walk went on without one cancelled, whose turn is past.
+        if (r.state === "off") continue;
+        const walked = extendTrail(c, l, judgedRow);
+        stops ||= walked.stop && l.state === "open";
+        yield* setListData(
+          l,
+          { ...listDataOf(l), trail: walked.trail },
+          walked.stop ? "bounded" : undefined,
+        );
+        if (!walked.stop) continue;
+        // Those past the bound leave the line too, their look-ups unasked.
+        for (const x of yield* sql<WalkedDb & { of: string | null }>`SELECT w.*, d.task AS of
+          FROM tasks_walked w LEFT JOIN tasks_decisions d
+            ON d.add_key = w.add_key AND d.entry = w.entry
+          WHERE w.task = ${c.task} AND w.epoch = ${c.epoch} AND w.row = 'entry'
+            AND w.list_site = ${r.list_site} AND w.list_id = ${r.list_id}
+            AND w.state IN ('checking', 'probing') AND w.position > ${r.position}`) {
+          const { of, ...past } = x;
+          const data = rowDataOf(past);
+          if (namedBy(data)) continue;
+          if (of !== null) {
+            yield* undecide(past);
+            yield* leaves(of, past, {
+              code: "filter",
+              params: { filter: "filter.date", miss: "old" },
+            });
+          }
+          yield* setRow(past, "unscreened", data);
+        }
+      }
+      return stops;
     });
 
   // The lists on the list task's own origin, and its own list: a list
@@ -3100,7 +3385,7 @@ export const makeLists = (deps: ListsDeps) => {
       }
       yield* sql`DELETE FROM tasks_walked WHERE task = ${c.task} AND epoch = ${c.epoch}
         AND row = 'entry' AND list_site = ${l.list_site} AND list_id = ${l.list_id}
-        AND state <> 'kept'`;
+        AND state NOT IN ('kept', 'checking', 'off')`;
       leaving.add(c.task);
       const entry = l.entry === "" ? undefined : l.entry;
       yield* deps.dismiss(c.task, c.epoch, "sites_refused", { entry });
@@ -3288,7 +3573,7 @@ export const makeLists = (deps: ListsDeps) => {
       if (state === "open" && data.toEnd === true && unscreened === 0 && pending === 0)
         state = "ended";
       if (reversed(c.plan.choices) && listedEnough(state, left)) {
-        const { lastSeq } = yield* toProbeOf(c.task, c.epoch, list);
+        const { lastSeq } = yield* toProbeOf(c, list);
         // The last first, as they take their turn.
         for (const r of (yield* entryRowsOf(
           c.task,
@@ -3672,7 +3957,16 @@ export const makeLists = (deps: ListsDeps) => {
       const listed = new Map(lists.map((l) => [l.entry, l]));
       const rows = yield* probedRows(c.task, c.epoch);
       const shown = rows.filter((r) => r.state === "shown");
-      const probing = rows.filter((r) => r.state === "probing");
+      // The others wait for their tasks (`makeKept`).
+      const running = new Set(yield* probesOn(c));
+      const going = new Set(
+        (yield* inLineNow(c)).map((l) => nearKey(keyOf(l.list_site, l.list_id))),
+      );
+      const probing = rows.filter(
+        (r) =>
+          r.state === "probing" &&
+          (running.has(r.entry) || !going.has(nearKey(keyOf(r.list_site, r.list_id)))),
+      );
       if (reversed(c.plan.choices)) probing.reverse();
       for (const r of [...shown, ...probing]) {
         const own = listed.get(r.entry) ?? r;
@@ -3692,7 +3986,7 @@ export const makeLists = (deps: ListsDeps) => {
         JOIN tasks_walked l ON l.task = e.task AND l.epoch = e.epoch AND l.row = 'list'
           AND l.list_site = e.list_site AND l.list_id = e.list_id
         WHERE e.task = ${c.task} AND e.epoch = ${c.epoch} AND e.row = 'entry'
-          AND (e.state IN ('waiting', 'shown', 'kept')
+          AND (e.state IN ('waiting', 'shown', 'kept', 'checking')
             OR (e.state = 'unscreened' AND l.state IN ('open', 'ended')))`;
       return {
         steps,
@@ -4057,7 +4351,7 @@ export const makeLists = (deps: ListsDeps) => {
         const { header, listing, reach = 0 } = listDataOf(l);
         if (header?.newestFirst !== true || listing === undefined) continue;
         const list = keyOf(l.list_site, l.list_id);
-        const toProbe = yield* toProbeOf(c.task, c.epoch, list);
+        const toProbe = yield* toProbeOf(c, list);
         if (!reversed(c.plan.choices))
           yield* library.fixPassedDays(list, listing.id, {
             // Library may already hold a page this walk is yet to take.
@@ -5327,6 +5621,38 @@ export const makeLists = (deps: ListsDeps) => {
           more,
         };
       }),
+    // The tasks of the walk's rows still to judge whose look-up came to an
+    // end, or that went, as a core that stopped in between leaves them.
+    unjudged: (task: string, epoch: number) =>
+      Effect.map(
+        sql<{ task: string }>`SELECT d.task AS task FROM tasks_walked w
+          JOIN tasks_decisions d ON d.add_key = w.add_key AND d.entry = w.entry
+          LEFT JOIN tasks_tasks t ON t.id = d.task
+          LEFT JOIN tasks_offers f ON f.task = t.id AND f.epoch = t.epoch
+          WHERE w.task = ${task} AND w.epoch = ${epoch} AND w.row = 'entry' AND w.state = 'checking'
+            AND d.task IS NOT NULL AND (t.id IS NULL OR t.ended IS NOT NULL OR f.task IS NOT NULL)`,
+        (rows) => rows.map((r) => r.task),
+      ),
+    // The look-ups of `tasks`, still to judge, came to an end: judged, those
+    // that fit go on and the others leave the line.  Under the lock of their
+    // list task `task`, never under a task's own: it readies and removes them.
+    judgeLookedUp: (task: string, tasks: ReadonlyArray<string>) =>
+      Effect.gen(function* () {
+        const c = yield* deps.context(task);
+        if (c === undefined || (tasks.length === 0 && (c.ended || c.paused))) return;
+        const out: Array<string> = [];
+        let stops = false;
+        yield* writing(
+          task,
+          (added) =>
+            Effect.gen(function* () {
+              stops = yield* judgeChecked(c, tasks, added, out);
+              if (!c.ended) yield* settleAll(c, added);
+            }),
+          (id) => (c.ended ? Effect.void : stops ? deps.advance(id) : deps.advanceLanded(id)),
+        );
+        yield* deps.leave(out);
+      }),
     // Makes a part of the tasks still to make (`makeKept`) for a list that
     // ended meanwhile, readies them, and answers whether more are left.
     makeRest: (c: WalkContext) =>
@@ -5498,8 +5824,9 @@ export const makeLists = (deps: ListsDeps) => {
         if (walking > 0) return { done };
         let toCome = 0;
         for (const l of c === undefined ? [] : yield* listRowsOf(c.task, c.epoch)) {
-          const { left, pending } = yield* leftOf(c!, keyOf(l.list_site, l.list_id));
-          const more = yield* beyond(c!, l, Math.max(0, left) + pending);
+          // Those still to judge are among the kept.
+          const { left, pending, checking } = yield* leftOf(c!, keyOf(l.list_site, l.list_id));
+          const more = yield* beyond(c!, l, Math.max(0, left) + pending - checking);
           // A how many alone is a most, not a count.
           if (
             more.count === undefined ||
@@ -6168,12 +6495,13 @@ export const makeLists = (deps: ListsDeps) => {
             const { outcome: _o, probe: _p, ...undecided } = d;
             const kind = kinds.get(JSON.stringify([r.list_site, r.list_id]));
             // Judged afresh, as after a sign-in, but one kept already.
-            const kept: RowData =
-              r.state === "kept" ? d : { ...undecided, row: yield* asListed(d.row, kind) };
+            const kept: RowData = decidedRow(r)
+              ? d
+              : { ...undecided, row: yield* asListed(d.row, kind) };
             yield* sql`
               INSERT OR IGNORE INTO tasks_walked (task, add_key, epoch, row, list_site, list_id, entry, seq, position, state, data)
               VALUES (${task}, ${r.add_key}, ${to}, 'entry', ${r.list_site}, ${r.list_id}, ${r.entry}, ${r.seq},
-                ${r.position}, ${r.state === "kept" ? "kept" : "unscreened"}, ${JSON.stringify(kept)})`;
+                ${r.position}, ${decidedRow(r) ? r.state : "unscreened"}, ${JSON.stringify(kept)})`;
             // The whole offer its listing gave stays its look-up.
             if (kept.probed !== undefined)
               yield* sql`INSERT OR IGNORE INTO tasks_walked_probes
@@ -6208,6 +6536,9 @@ export const makeLists = (deps: ListsDeps) => {
         if (date === undefined) return;
         const d = yield* decisionOfTask(task);
         if (d === undefined || d.is_list !== 0) return;
+        // Its list dates it as it judges it, and counts its day in turn.
+        const [judging] = yield* sql`SELECT 1 FROM tasks_tasks WHERE id = ${task} AND to_judge = 1`;
+        if (judging !== undefined) return;
         if ((yield* library.entry(d.entry))?.numbers.date !== undefined) return;
         const numbers = yield* library.fillEntry(d.entry, { date });
         if (numbers?.date !== undefined)
@@ -6397,6 +6728,86 @@ export const makeLists = (deps: ListsDeps) => {
       sql`INSERT OR IGNORE INTO tasks_list_layers (task, add_key, layer, layer_at, saved)
         VALUES (${task}, ${add}, ${layer}, ${at}, ${saved})`,
 
+    // What the list task left out, the commonest first (contract
+    // `TaskRecord.leftOut`): the entries its walks turned away, and those a date
+    // bound took out of the line undecided.
+    leftOut: (task: string) =>
+      Effect.map(
+        sql<{
+          code: string;
+          filter: string | null;
+          miss: string | null;
+          kind: string | null;
+          n: number;
+        }>`
+          SELECT reason ->> '$.code' AS code, reason ->> '$.params.filter' AS filter,
+            reason ->> '$.params.miss' AS miss, reason ->> '$.params.kind' AS kind, count(*) AS n
+          FROM (
+            SELECT reason FROM tasks_decisions
+            WHERE walk_task = ${task} AND decision = 'turned_away' AND is_list = 0
+            UNION ALL
+            SELECT min(l.reason) FROM tasks_left l JOIN tasks_tasks t ON t.id = l.list
+            WHERE l.list = ${task} AND NOT EXISTS (SELECT 1 FROM tasks_decisions d
+              WHERE d.add_key = t.add_key AND d.entry = l.entry)
+            GROUP BY l.entry)
+          GROUP BY 1, 2, 3, 4`,
+        (rows) => {
+          const by = new Map<string, { code: LeftOut; kind?: string; count: number }>();
+          for (const r of rows) {
+            const code = leftOutAs({ code: r.code, params: { filter: r.filter, miss: r.miss } });
+            if (code === undefined) continue;
+            const kind = code === "wrong_kind" && r.kind !== null ? { kind: r.kind } : {};
+            const k = JSON.stringify([code, kind]);
+            by.set(k, { code, ...kind, count: (by.get(k)?.count ?? 0) + r.n });
+          }
+          return [...by.values()].toSorted((a, b) => b.count - a.count);
+        },
+      ),
+    // The entries a date bound took out of the line, which no add decided, by
+    // why: of the lists of these adds, or of every one.
+    leftUndecided: (adds?: ReadonlyArray<string>) =>
+      Effect.map(
+        sql<{ entry: string; reason: string }>`
+          SELECT l.entry, l.reason FROM tasks_left l JOIN tasks_tasks t ON t.id = l.list
+          WHERE (${adds === undefined ? null : JSON.stringify(adds)} IS NULL
+              OR t.add_key IN (SELECT value FROM json_each(${JSON.stringify(adds ?? [])})))
+            AND NOT EXISTS (SELECT 1 FROM tasks_decisions d
+              WHERE d.add_key = t.add_key AND d.entry = l.entry)`,
+        (rows) => new Map(rows.map((r) => [r.entry, JSON.parse(r.reason) as TurnedAway] as const)),
+      ),
+    // The list that took this download out of the line, what entry it was and
+    // why; none for one that never left one, or whose list was removed.
+    leftOf: (task: string) =>
+      Effect.map(
+        sql<{ list: string; entry: string; reason: string }>`
+          SELECT list, entry, reason FROM tasks_left WHERE task = ${task}`,
+        ([r]) =>
+          r === undefined
+            ? undefined
+            : {
+                list: r.list,
+                entry: r.entry,
+                reason: JSON.parse(r.reason) as { readonly code: string; readonly params: Obj },
+              },
+      ),
+    // Those taken out of the line, or gone with their list, whose task a stop
+    // of the core left there.
+    leftBehind: Effect.map(
+      sql<{ id: string }>`SELECT t.id FROM tasks_left l CROSS JOIN tasks_tasks t ON t.id = l.task
+        UNION SELECT id FROM tasks_tasks WHERE to_judge = 2`,
+      (rows) => rows.map((r) => r.id),
+    ),
+    // The unended tasks of the list task's files still to judge, which go with
+    // it, since no one is left to judge them, and of those it left out that
+    // are still to go.
+    stillToJudge: (task: string) =>
+      Effect.map(
+        sql<{ id: string }>`SELECT t.id FROM tasks_decisions d JOIN tasks_tasks t ON t.id = d.task
+          WHERE d.walk_task = ${task} AND t.to_judge = 1 AND t.ended IS NULL
+          UNION ALL SELECT t.id FROM tasks_left l CROSS JOIN tasks_tasks t ON t.id = l.task
+          WHERE l.list = ${task} AND t.ended IS NULL`,
+        (rows) => rows.map((r) => r.id),
+      ),
     // A task is about to be removed: a kept decision naming it says it
     // went, and whether it left a result.
     removing: (task: string, withResult: boolean) =>

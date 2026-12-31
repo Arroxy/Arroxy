@@ -6626,13 +6626,28 @@ export const makeFront = (deps: {
               where: { add: yield* tasks.addKeys(yield* addSetOf(ref["where"] as Obj, ["ref"])) },
             }
           : { _tag: "task" as const, where: yield* plainTaskWhere(ref["where"] as Obj, ["ref"]) };
-      if (!("where" in r) && !(yield* tasks.exists(r)))
+      // Its list left it out: it is gone, or about to be.
+      const leftOut = Effect.map(
+        "id" in r ? tasks.leftOutTask(r.id) : Effect.succeed(undefined),
+        (left) =>
+          left && {
+            settled: true,
+            leftOut: left,
+            groups: [],
+            onPerson: { count: 0, of: ref, tasks: [] },
+          },
+      );
+      if (!("where" in r) && !(yield* tasks.exists(r))) {
+        const left = yield* leftOut;
+        if (left !== undefined) return left;
         return yield* refuse({
           _tag: "invalid",
           message: refusals.invalid.message,
           problems: [{ path: ["ref"], ...said("not_found") }],
         });
-      return yield* tasks.waitOn(r, limit, timeout);
+      }
+      const answer = yield* tasks.waitOn(r, limit, timeout);
+      return (answer.settled ? yield* leftOut : undefined) ?? answer;
     }).pipe(Effect.scoped);
 
   // The counts of a set of items or results kept live (`watch` with
