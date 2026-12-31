@@ -22,6 +22,8 @@ export const gates: ReadonlyArray<string> = [
   why       TEXT NOT NULL,                                -- 'slow_down' or 'blocked'
   since     INTEGER NOT NULL,
   until     INTEGER NOT NULL,
+  wait      INTEGER NOT NULL,                             -- how long the last refusal closed it for
+  opened    INTEGER,                                      -- when one got through since; NULL: still closed
   stamp     INTEGER NOT NULL,
   named     INTEGER NOT NULL CHECK (named IN (0, 1)),     -- 1: the site named the time
   resets    INTEGER NOT NULL CHECK (resets IN (0, 1))
@@ -30,8 +32,9 @@ export const gates: ReadonlyArray<string> = [
   ON sites_gates (site, route, coalesce(account, ''), extras)`,
   // Subtitles and pictures refused apart become one, until the later time:
   // beside max(), SQLite takes the other columns from that same row.
-  `INSERT INTO sites_gates (site, route, account, extras, why, since, until, stamp, named, resets)
-  SELECT site, route, account, extras, why, since, until, stamp, resets, resets FROM (
+  `INSERT INTO sites_gates
+    (site, route, account, extras, why, since, until, wait, stamp, named, resets)
+  SELECT site, route, account, extras, why, since, until, until - since, stamp, resets, resets FROM (
     SELECT c.site, c.route,
       CASE c.identity WHEN 'signed_in' THEN a.id ELSE c.identity END AS account,
       c.request IS NOT NULL AS extras,

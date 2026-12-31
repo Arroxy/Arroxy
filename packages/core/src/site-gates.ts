@@ -9,8 +9,8 @@
 // memory, so they all give one answer.  A line's key is woken when its first
 // may go, and `told` hears when its words change.
 //
-// It hides the cooldowns and blocks, how long each lasts and which one request
-// tries for the rest; the limits, a person's own numbers among them, which kind
+// It hides what a refusal closes and for how long, how that grows as refusals
+// follow each other, and which one request tries for the rest; the limits, a person's own numbers among them, which kind
 // of request each counts and how; what tells lines apart; what of these is
 // saved; and what a clock set back does to them.  It knows no link, no
 // download and no order: who goes first is the Dispatcher's, and what an
@@ -19,6 +19,9 @@
 import { Clock, Duration, Effect, Fiber, Random, Scope } from "effect";
 import type { SqlClient, SqlError } from "effect/sql";
 import type { Tried } from "./sites.ts";
+// How long one tries for all before the next may too: a download that hangs, or
+// a list of thousands still looked up, would hold everyone there.
+import { LEASE } from "./site-tries.ts";
 import { type Micros, now } from "./time.ts";
 
 /** One site on one connection, by its route's key. */
@@ -34,9 +37,11 @@ export const signedOut: Account = "anonymous";
  * keep a pause between them and count in the hour; downloads count at once, and
  * keep the pause only where the site itself serves the files.  An `extra`,
  * subtitles or a picture, has light limits of its own, and may be refused
- * alone.  `play`, a video playing, takes no place in any.
+ * alone.  Two take no place in any: `play`, a video playing, and `page`, which
+ * the site itself answers, as one a person opens, or another site's that shows
+ * its videos.
  */
-export type Kind = "look_up" | "search" | "download" | "extra" | "play";
+export type Kind = "look_up" | "search" | "download" | "extra" | "play" | "page";
 
 export interface Ask {
   /** Who asks, as `GateView` names the one that tries for all. */
@@ -60,12 +65,13 @@ export interface Refused {
   readonly account?: Account | undefined;
   /** Extras alone. */
   readonly extras?: true | undefined;
-  /** How long it said to wait. */
+  /** How long it said to wait; none, or 0, and Arroxy guesses. */
   readonly after?: Micros | undefined;
   /** The turn of the Try now that met it, which the wait names. */
   readonly tried?: ReadonlyArray<Tried> | undefined;
 }
 export type SiteAnswer =
+  /** It let it in, which opens what this one tried for all. */
   | { readonly _tag: "served" }
   /** An error, or no answer: a Try now is spent on it, and what is closed stays so. */
   | { readonly _tag: "unanswered"; readonly tried: ReadonlyArray<Tried> }
@@ -86,8 +92,8 @@ export type Standing =
       /** The Try now that closed it again, by whom it went out as. */
       readonly tried?: ReadonlyArray<Tried> | undefined;
     }
-  /** Closed, while one tries for all. */
-  | { readonly _tag: "trying"; readonly since: Micros; readonly until: Micros }
+  /** Closed, while one tries for all: until its answer. */
+  | { readonly _tag: "trying"; readonly since: Micros }
   /** The pause since the last start, or the look-ups of the last hour: the site's or the account's. */
   | { readonly _tag: "pause" | "hour"; readonly since: Micros; readonly until: Micros }
   /** As many run as may at once: until one ends. */
@@ -110,6 +116,7 @@ export interface ClosedPart {
   readonly extras: boolean;
   readonly why: Refused["why"];
   readonly since: Micros;
+  /** When it may be tried again, which is past while one tries. */
   readonly until: Micros;
   readonly named: boolean;
   /** Who tries for all now (`Ask.by`). */
@@ -150,16 +157,23 @@ export interface Pass {
   /**
    * The request goes out now, which counts it from here on.  A look-up's
    * start is written first, so a crash counts one too many, never too few:
-   * where it can't be, this fails, and nothing may be sent.
+   * where it can't be, this fails, and nothing may be sent.  Nor where it
+   * answers what to wait for: the site closed since it took its place, as
+   * while it waited for a slot.
    */
-  readonly sending: Effect.Effect<void, SqlError.SqlError>;
-  /** Whether it tries for all who wait, until its answer is told or its scope closes. */
-  readonly tries: () => boolean;
+  readonly sending: Effect.Effect<Wait | undefined, SqlError.SqlError>;
+  /** Whether a Try now let it past what is closed still. */
+  readonly pressed: () => boolean;
   /**
    * The site refused it, which closes what `r` names: what waits there from
-   * now on.  Where it met a Try now (`r.tried`), that is spent on all it tried.
+   * now on.  Where it met a Try now (`r.tried`), that is spent on all it got
+   * past.
    */
   readonly refused: (r: Refused) => Effect.Effect<Wait>;
+  /** What closed the site to the same request as another account, but for what it tries itself. */
+  readonly closedTo: (as: Account) => Effect.Effect<Wait | undefined>;
+  /** Another site refused it, as where a page's video is that one's: what `ask` waits for there. */
+  readonly refusedAt: (at: GateKey, ask: Ask, r: Refused) => Effect.Effect<Wait>;
   /** What else came of it. */
   readonly answered: (a: SiteAnswer) => Effect.Effect<void>;
   /** It is through with the site, which gives its place back; a try waits on for its answer. */
@@ -207,8 +221,16 @@ export type LimitsPatch = { readonly [K in keyof OwnLimits]?: number | null | un
 
 const HOUR = 60 * 60 * 1_000_000;
 const MINUTE = 60 * 1_000_000;
-// How long a site that asks to slow down, or blocks, without saying how long.
-const COOLDOWN = 15 * 60 * 1_000_000;
+// How long a site that asks to slow down, or blocks, without saying how long:
+// twice as long each time in a row, up to `LONGEST`.
+const COOLDOWN = 15 * MINUTE;
+const LONGEST = 6 * HOUR;
+// A site that names a shorter time and refuses again after it isn't asked
+// sooner than this.
+const LEAST_AGAIN = MINUTE;
+// How long a site nobody has asked since its wait was over stays one that a
+// first request tries.
+const KEEP: Micros = 30 * 24 * HOUR;
 /** A limit set for longer than this is a quota: waiting until it resets is all that helps. */
 export const RESETS_FROM: Micros = HOUR;
 // How many of Start now's may run past what may at once, as many as run past
@@ -227,7 +249,9 @@ const SEARCHES_HOURLY = 100;
 const EXTRAS = 3;
 const EXTRA_PAUSE = [1000, 3000] as const;
 
-// What a refusal closed, until it ends.
+// What a refusal closed.  Once its time is up it stays closed until one request
+// gets through for all, which opens it; open, it is kept for as long as the last
+// wait was, since a refusal in that time is one more in a row.
 interface Closed extends GateKey {
   readonly account?: Account | undefined;
   readonly extras?: true | undefined;
@@ -237,6 +261,14 @@ interface Closed extends GateKey {
   // When it closed, on the stamp clock, which never goes back: a Try now gets
   // past it only if newer.
   readonly stamp: Micros;
+  // `changes` when it last closed or opened: a request sent before then was
+  // refused as part of what is known already.  Not saved, as no request
+  // outlives the core.
+  readonly changed: number;
+  // How long the last refusal closed it for.
+  readonly wait: Micros;
+  // When one got through since.
+  readonly opened?: Micros | undefined;
   readonly named: boolean;
   readonly resets: boolean;
   // Not saved: after a restart its wait says only what the site did.
@@ -255,6 +287,9 @@ interface Place extends Start {
   readonly account: Account;
   readonly skips: boolean; // the pause
   past: boolean; // of what may run at once
+  sent: number; // `changes` as it went out
+  // The keys of what was closed still when a Try now let it past.
+  readonly pressedPast: ReadonlySet<string>;
 }
 interface Line extends LineOf {
   readonly key: string;
@@ -306,6 +341,7 @@ interface Hour {
 
 const hourKey = (of: Hour["of"]) =>
   "account" in of ? JSON.stringify([of.account]) : JSON.stringify([of.site, of.route, of.searches]);
+const isLimited = (kind: Kind) => kind !== "play" && kind !== "page";
 const looksUp = (kind: Kind) => kind === "look_up" || kind === "search";
 const middle = ([min, max]: Limits["pause"]) => (min + max) / 2;
 const ownKey = (site: string, account: Account | undefined) =>
@@ -343,6 +379,9 @@ const covers = (c: Closed, at: Omit<LineOf, "key">) =>
   c.route === at.route &&
   (c.account === undefined || c.account === at.as) &&
   (c.extras !== true || at.kind === "extra");
+// Whether it holds anyone at `at`, or one tries it for all.
+const isClosed = (c: Closed, at: Micros) =>
+  c.opened === undefined && (c.trial !== undefined || c.until > at);
 /**
  * A wait begun while the clock ran ahead, as a wrong RTC or a restored
  * snapshot sets it, begins at `at` instead, for as long as it was to last
@@ -375,6 +414,8 @@ export const makeSiteGates = Effect.fn(function* (deps: {
   const monotonic = Effect.map(Clock.monotonicTimeNanos, (ns) => Number(ns / 1000n));
   const clocks = yield* Clock.Clock;
   const closed = new Map<string, Closed>();
+  // How often any of them closed or opened.
+  let changes = 0;
   const paced = new Map<string, Paced>();
   // Each account's last start that began its pause.
   const lastAs = new Map<Account, Start>();
@@ -440,7 +481,9 @@ export const makeSiteGates = Effect.fn(function* (deps: {
   };
   {
     const at = yield* now;
-    yield* sql`DELETE FROM sites_gates WHERE until <= ${at}`.pipe(Effect.orDie);
+    yield* sql`DELETE FROM sites_gates
+      WHERE CASE WHEN opened IS NULL THEN until <= ${at - KEEP}
+        ELSE opened + wait <= ${at} END`.pipe(Effect.orDie);
     yield* sql`DELETE FROM sites_starts WHERE at <= ${at - HOUR}`.pipe(Effect.orDie);
     for (const r of yield* sql<{
       readonly site: string;
@@ -450,10 +493,12 @@ export const makeSiteGates = Effect.fn(function* (deps: {
       readonly why: Refused["why"];
       readonly since: number;
       readonly until: number;
+      readonly wait: number;
+      readonly opened: number | null;
       readonly stamp: number;
       readonly named: number;
       readonly resets: number;
-    }>`SELECT site, route, account, extras, why, since, until, stamp, named, resets
+    }>`SELECT site, route, account, extras, why, since, until, wait, opened, stamp, named, resets
       FROM sites_gates`.pipe(Effect.orDie)) {
       const c: Closed = {
         site: r.site,
@@ -463,7 +508,10 @@ export const makeSiteGates = Effect.fn(function* (deps: {
         why: r.why,
         since: r.since,
         until: r.until,
+        wait: r.wait,
+        opened: r.opened ?? undefined,
         stamp: r.stamp,
+        changed: changes,
         named: r.named === 1,
         resets: r.resets === 1,
       };
@@ -508,24 +556,27 @@ export const makeSiteGates = Effect.fn(function* (deps: {
 
   const save = (c: Closed) =>
     noted(sql`INSERT OR REPLACE INTO sites_gates
-      (site, route, account, extras, why, since, until, stamp, named, resets)
+      (site, route, account, extras, why, since, until, wait, opened, stamp, named, resets)
       VALUES (${c.site}, ${c.route}, ${c.account ?? null}, ${c.extras === true ? 1 : 0}, ${c.why},
-        ${c.since}, ${c.until}, ${c.stamp}, ${c.named ? 1 : 0}, ${c.resets ? 1 : 0})`);
+        ${c.since}, ${c.until}, ${c.wait}, ${c.opened ?? null}, ${c.stamp}, ${c.named ? 1 : 0},
+        ${c.resets ? 1 : 0})`);
   const unsave = (c: Closed) =>
     noted(sql`DELETE FROM sites_gates WHERE site = ${c.site} AND route = ${c.route}
       AND account IS ${c.account ?? null} AND extras = ${c.extras === true ? 1 : 0}`);
 
-  // Forgets what ended by `at`, and has what closed later than that, while the
-  // clock ran ahead, begin now: the ones to save again.
+  // Forgets what has been open by `at` for as long as its last wait, and has
+  // what closed or opened later than that, while the clock ran ahead, do so now:
+  // the ones to save again.
   const settledBy = (at: Micros): ReadonlyArray<Closed> => {
     const moved: Array<Closed> = [];
     for (const [key, c] of closed) {
-      const r = rebased(c, at);
+      const began = rebased(c, at);
+      const r = began.opened !== undefined && began.opened > at ? { ...began, opened: at } : began;
       if (r !== c) {
         closed.set(key, r);
         moved.push(r);
       }
-      if (r.until <= at) closed.delete(key);
+      if (r.opened !== undefined && r.opened + r.wait <= at) closed.delete(key);
     }
     return moved;
   };
@@ -533,22 +584,34 @@ export const makeSiteGates = Effect.fn(function* (deps: {
     const { why, since, until, named, resets, tried } = c;
     return c.trial === undefined
       ? { _tag: "closed", why, since, until, named, resets, tried }
-      : { _tag: "trying", since, until };
+      : { _tag: "trying", since };
   };
   // Never signed in: a site that told an account to stop gets no request from
   // it until the time is up.
   const passes = (c: Closed, ask: Pick<Ask, "as" | "tryAt">) =>
     ask.as === signedOut && !c.resets && ask.tryAt !== undefined && ask.tryAt > c.stamp;
-  // What closed state holds `ask`, or those it gets past by its Try now, whose
-  // trial it would be: one request at a time.
-  const past = (at: GateKey, ask: Ask): Closed | Array<Closed> => {
-    const tries: Array<Closed> = [];
-    for (const c of closed.values()) {
-      if (!covers(c, { ...at, ...ask, as: nowOf(ask.as) })) continue;
-      if (c.trial !== undefined || !passes(c, ask)) return c;
-      tries.push(c);
-    }
-    return tries;
+  // Whether the answer to a request of `kind` is one of what closed `c`.  Its
+  // files' own servers say nothing of a site.
+  const answersFor = (c: Closed, kind: Kind) =>
+    c.extras === true ? kind === "extra" : asksSite(c.site, kind);
+  // Whether `c` holds `ask` at `at`.  Its time up, or by a Try now, one request
+  // at a time tries it for all, and those it can't be told by go on.
+  const holdsBack = (
+    c: Closed,
+    l: GateKey & Pick<Ask, "kind" | "as" | "tryAt">,
+    at: Micros,
+  ): boolean =>
+    c.opened === undefined &&
+    covers(c, l) &&
+    ((c.until > at && !passes(c, l)) || (c.trial !== undefined && answersFor(c, l.kind)));
+  // What closed state holds `ask`, or those it gets past.  `mine`: a place whose
+  // tries don't hold it.
+  const past = (key: GateKey, ask: Ask, at: Micros, mine?: Place): Closed | Array<Closed> => {
+    const l = { ...key, ...ask, as: nowOf(ask.as) };
+    const its = [...closed.values()].filter(
+      (c) => c.opened === undefined && covers(c, l) && (c.trial === undefined || c.trial !== mine),
+    );
+    return its.find((c) => holdsBack(c, l, at)) ?? its;
   };
 
   // The starts `a` counts within the hour before `chosenAt`, soonest first, with
@@ -625,11 +688,11 @@ export const makeSiteGates = Effect.fn(function* (deps: {
     const [min, max] = limitsAt(site).pause;
     return [Math.min(min, EXTRA_PAUSE[0]), Math.min(max, EXTRA_PAUSE[1])];
   };
-  // Whether a start of `kind` begins an account's pause and waits it out: an
-  // extra too where the site itself serves the files, since a downloader may
-  // read the whole page again for it, as the account.
-  const pacesAccount = (site: string, kind: Kind) =>
-    paces(site, kind) || (kind === "extra" && ruleOf(site).filesApart !== true);
+  // Whether the site itself answers a request of `kind`, which so begins an
+  // account's pause and waits it out: an extra's too where the site serves the
+  // files, since a downloader may read the whole page again for it.
+  const asksSite = (site: string, kind: Kind) =>
+    paces(site, kind) || kind === "page" || (kind === "extra" && ruleOf(site).filesApart !== true);
   const accountPause = (
     p: Paced,
     site: string,
@@ -642,7 +705,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
     if (last !== undefined) lastAs.set(as, last);
     const starts = [
       last,
-      ...[...p.unsent].filter((x) => pacesAccount(site, x.kind) && nowOf(x.account) === as),
+      ...[...p.unsent].filter((x) => asksSite(site, x.kind) && nowOf(x.account) === as),
     ];
     const until = nextAfter(starts, at, mine.pause);
     return until > chosenAt ? { _tag: "pause", since: lastOf(starts, at), until } : undefined;
@@ -658,7 +721,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
     asked = false,
   ): { readonly held?: Standing; readonly forget: ReadonlyArray<Hour> } => {
     const { site, route, kind } = l;
-    if (kind === "play") return { forget: [] };
+    if (!isLimited(kind)) return { forget: [] };
     const p = pacedAt(site);
     const as = l.as === signedOut ? undefined : nowOf(l.as);
     const total = limitsAt(site);
@@ -673,7 +736,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
       if (until > chosenAt)
         return { held: { _tag: "pause", since: lastOf(starts, at), until }, forget: [] };
       const held =
-        as === undefined || !pacesAccount(site, kind)
+        as === undefined || !asksSite(site, kind)
           ? undefined
           : accountPause(p, site, as, mine!, at, chosenAt);
       return { ...(held === undefined ? {} : { held }), forget: [] };
@@ -716,10 +779,11 @@ export const makeSiteGates = Effect.fn(function* (deps: {
     return { ...(held === undefined ? {} : { held }), forget };
   };
   const closedTo = (l: Line, at: Micros) => {
-    const ask = { as: nowOf(l.as), tryAt: l.pressed ? l.pressedAt : undefined };
-    for (const c of closed.values())
-      if (covers(c, { ...l, ...ask }) && c.until > at && (c.trial !== undefined || !passes(c, ask)))
-        return rebased(c, at);
+    const its = { ...l, as: nowOf(l.as), tryAt: l.pressed ? l.pressedAt : undefined };
+    for (const c of closed.values()) {
+      const now_ = rebased(c, at);
+      if (holdsBack(now_, its, at)) return now_;
+    }
     return undefined;
   };
   const standingOf = (l: Line, at: Micros, mono: Micros): Standing | undefined => {
@@ -807,7 +871,8 @@ export const makeSiteGates = Effect.fn(function* (deps: {
       const at = yield* now;
       const s = standingOf(l, at, yield* monotonic);
       yield* tell(l, s, at);
-      if (!l.waiting) return;
+      // The end of a try looks again.
+      if (!l.waiting || s?._tag === "trying") return;
       if (s !== undefined && s._tag !== "full") return yield* wakeAt(l, s.until);
       // Its last place may be one not sent yet, which goes unused.
       if (s !== undefined) return void pacedAt(l.site).turnedAway++;
@@ -830,7 +895,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
         const at = yield* now;
         const until = Math.min(
           ...[...closed.values()]
-            .filter((c) => c.site === site)
+            .filter((c) => c.site === site && c.opened === undefined)
             .map((c) => rebased(c, at).until)
             .filter((t) => t > at),
         );
@@ -860,59 +925,75 @@ export const makeSiteGates = Effect.fn(function* (deps: {
       l.waiting = true;
       yield* tell(l, standing, yield* now);
       if (standing._tag === "full") pacedAt(l.site).turnedAway++;
+      // The try may have ended while this one was on its way here.
+      else if (standing._tag === "trying") yield* look(l);
       else yield* wakeAt(l, standing.until);
       return { _tag: "wait", line: l.key, standing } satisfies Wait;
     });
 
-  // Closes what `r` names, or closes it for longer: the trial that met it
-  // starts it again from now, at least twice as long, under a new stamp; any
-  // other request only extends it.  Answers the wait of `ask`, whom it refused.
-  const close = (at: GateKey, ask: Ask, r: Refused, by?: Place): Effect.Effect<Wait> =>
+  // Closes what `r` names, or closes it for longer.  Answers the wait of `ask`,
+  // whom it refused.  A refusal of the one that tried for all, or of one sent
+  // since it opened, is one more in a row; any other, as of one sent before it
+  // last closed or opened, is part of what is known: it may lengthen the wait,
+  // but never doubles it nor ends a try.
+  const close = (at: GateKey, ask: Ask, r: Refused, by: Place): Effect.Effect<Wait> =>
     Effect.gen(function* () {
       const account = r.account === undefined ? undefined : nowOf(r.account);
       const what = { site: at.site, route: at.route, account, extras: r.extras };
       const key = closedKey(what);
       const clock = yield* now;
       const stamp = yield* stamped;
+      // Whether it is one more in a row goes by when it comes.
+      const moved = settledBy(clock);
       const had = closed.get(key);
-      const length = r.after ?? COOLDOWN;
-      const tried = r.tried;
-      const named = r.after !== undefined;
+      const asked = r.after !== undefined && r.after > 0 ? r.after : undefined;
+      const isNew =
+        had === undefined ||
+        (had.trial !== undefined && had.trial === by) ||
+        (!isClosed(had, clock) && by.sent >= had.changed);
       // The latest answer says whether it is a block, which never resets.
-      const resets = (before: boolean) => r.why !== "blocked" && (length > RESETS_FROM || before);
-      const fails = had !== undefined && had.until > clock && by !== undefined && had.trial === by;
-      const again = had === undefined ? 0 : 2 * (had.until - had.since);
-      const next: Closed =
-        had === undefined || had.until <= clock
-          ? {
-              ...what,
-              why: r.why,
-              since: clock,
-              until: clock + length,
-              stamp,
-              named,
-              resets: resets(false),
-              tried,
-            }
-          : fails
-            ? {
-                ...what,
-                why: r.why,
-                since: clock,
-                until: clock + Math.max(length, again),
-                stamp,
-                named: named && length >= again,
-                resets: resets(had.resets),
-                tried,
-              }
-            : {
-                ...had,
-                why: r.why,
-                until: Math.max(had.until, clock + length),
-                named: clock + length >= had.until ? named : had.named,
-                resets: resets(had.resets),
-              };
+      const resets = r.why !== "blocked" && asked !== undefined && asked > RESETS_FROM;
+      const closes = (length: Micros, wait: Micros, named: boolean): Closed => ({
+        ...what,
+        why: r.why,
+        since: clock,
+        until: clock + length,
+        wait,
+        stamp,
+        changed: ++changes,
+        named,
+        resets,
+        tried: r.tried,
+      });
+      const next = ((): Closed => {
+        if (had === undefined) {
+          const length = asked ?? COOLDOWN;
+          return closes(length, length, asked !== undefined);
+        }
+        if (isNew) {
+          const length =
+            asked === undefined
+              ? Math.min(LONGEST, Math.max(COOLDOWN, 2 * had.wait))
+              : Math.max(LEAST_AGAIN, asked);
+          return closes(length, length, asked === length);
+        }
+        const length = asked ?? COOLDOWN;
+        const wait = Math.max(had.wait, length);
+        // It let one in since: closed again, but not as one more in a row.
+        if (had.opened !== undefined) return closes(length, wait, asked !== undefined);
+        if (clock + length < had.until) return had;
+        return {
+          ...had,
+          why: r.why,
+          until: clock + length,
+          wait,
+          named: asked !== undefined,
+          // The limit it named before hasn't reset yet.
+          resets: resets || (had.resets && had.until > clock),
+        };
+      })();
       closed.set(key, next);
+      yield* Effect.forEach(moved, save, { discard: true });
       yield* save(next);
       yield* lookAt(at.site);
       // As it is closed, whatever more the asker's own line says.
@@ -923,17 +1004,48 @@ export const makeSiteGates = Effect.fn(function* (deps: {
       });
       return yield* waitIn(l, closedStanding(next));
     });
-  // The Try now that `place` went out on is spent on all it still tries: each
-  // stays closed as long as it was, past that press.
-  const spend = (site: string, place: Place, tried: ReadonlyArray<Tried>) =>
+  // Changes each closed state `which` says, by its key, as it stands once the
+  // stamp is there, and tells its site's lines: whole, so none is left unwoken
+  // by a try that is over.
+  const change = (
+    which: (key: string, c: Closed) => boolean,
+    to: (c: Closed, at: Micros, stamp: Micros) => Closed,
+  ) =>
     Effect.gen(function* () {
-      const mine = [...closed].filter(([, c]) => c.trial === place);
-      for (const [key, c] of mine) {
-        const next = { ...c, trial: undefined, stamp: yield* stamped, tried };
-        closed.set(key, next);
-        yield* save(next);
-      }
-      if (mine.length > 0) yield* lookAt(site);
+      if (![...closed].some(([key, c]) => which(key, c))) return;
+      const at = yield* now;
+      const stamp = yield* stamped;
+      const next = [...closed].flatMap(([key, c]) => (which(key, c) ? [to(c, at, stamp)] : []));
+      for (const c of next) closed.set(closedKey(c), c);
+      yield* Effect.forEach(next, save, { discard: true });
+      yield* Effect.forEach(new Set(next.map((c) => c.site)), lookAt, { discard: true });
+    }).pipe(Effect.uninterruptible);
+  // The Try now that `place` went out on is spent on all it got past: each
+  // stays closed as long as it was, past that press.
+  const spend = (place: Place, tried: ReadonlyArray<Tried>) =>
+    change(
+      (key, c) =>
+        c.trial === place ||
+        (place.pressedPast.has(key) && c.opened === undefined && c.changed <= place.sent),
+      (c, _, stamp) => ({ ...c, trial: c.trial === place ? undefined : c.trial, stamp, tried }),
+    );
+  // The site let `place` in, which opens those of what it tried `which` says.
+  const opens = (place: Place, which: (c: Closed) => boolean) =>
+    change(
+      (_, c) => c.trial === place && which(c),
+      (c, at, stamp) => ({ ...c, trial: undefined, opened: at, stamp, changed: ++changes }),
+    );
+
+  // One that `c` holds back waits for it.
+  const waitsFor = (at: GateKey, ask: Ask, c: Closed) =>
+    waitIn(lineOf(at, ask, c.trial !== undefined && passes(c, ask)), closedStanding(c));
+  const shutTo = (at: GateKey, ask: Ask, mine?: Place): Effect.Effect<Wait | undefined> =>
+    Effect.gen(function* () {
+      const clock = yield* now;
+      const moved = settledBy(clock);
+      const c = past(at, ask, clock, mine);
+      yield* Effect.forEach(moved, save, { discard: true });
+      return Array.isArray(c) ? undefined : yield* waitsFor(at, ask, c);
     });
 
   /**
@@ -955,7 +1067,8 @@ export const makeSiteGates = Effect.fn(function* (deps: {
         const p = pacedAt(site);
         const line = lineOf(at, ask);
         const moved = settledBy(clock);
-        const shut = past(at, ask);
+        const shut = past(at, ask, clock);
+        const got = Array.isArray(shut) ? shut : [];
         const place: Place = {
           by: ask.by,
           at: clock,
@@ -965,14 +1078,21 @@ export const makeSiteGates = Effect.fn(function* (deps: {
           account: ask.as,
           skips: skipsNow(line, p, clock),
           past: goesPast(p, line.startNow),
+          sent: changes,
+          pressedPast: new Set(got.filter((c) => c.until > clock).map(closedKey)),
         };
         const limited = Array.isArray(shut)
           ? limitOf(line, clock, mono, chosenAt, true)
           : { forget: [] };
         const goes = Array.isArray(shut) && limited.held === undefined;
+        const takesTries = (its: ReadonlyArray<Closed>) => {
+          const mine = its.filter((c) => c.trial === undefined && answersFor(c, ask.kind));
+          for (const c of mine) c.trial = place;
+          return mine.length > 0;
+        };
+        const tries = goes && takesTries(got);
         if (goes) {
-          for (const c of shut) c.trial = place;
-          if (ask.kind !== "play") {
+          if (isLimited(ask.kind)) {
             p.places.add(place);
             p.unsent.add(place);
           }
@@ -986,13 +1106,12 @@ export const makeSiteGates = Effect.fn(function* (deps: {
               : sql`DELETE FROM sites_starts WHERE site = ${of.site} AND route = ${of.route}
                   AND at > ${clock} AND search >= ${of.searches ? 1 : 0}`,
           );
-        if (!Array.isArray(shut))
-          return yield* waitIn(
-            lineOf(at, ask, shut.trial !== undefined && passes(shut, ask)),
-            closedStanding(shut),
-          );
+        if (!Array.isArray(shut)) return yield* waitsFor(at, ask, shut);
         if (limited.held !== undefined)
-          return yield* waitIn(shut.length === 0 ? line : lineOf(at, ask, true), limited.held);
+          return yield* waitIn(
+            place.pressedPast.size === 0 ? line : lineOf(at, ask, true),
+            limited.held,
+          );
         const turnedAway = p.turnedAway;
         // Puts back what its start changed, for a request that never went out.
         let unsend: Effect.Effect<void> | undefined;
@@ -1010,10 +1129,40 @@ export const makeSiteGates = Effect.fn(function* (deps: {
           for (const c of mine) c.trial = undefined;
           return lookAt(site);
         });
-        yield* Scope.addFinalizer(yield* Effect.scope, Effect.andThen(over, freeTries));
-        if (shut.length > 0) yield* lookAt(site);
+        const scope = yield* Effect.scope;
+        yield* Scope.addFinalizer(scope, Effect.andThen(over, freeTries));
+        // Its Try now is spent, as on one that got no answer.
+        const lapses = change(
+          (_, c) => c.trial === place,
+          (c, _, stamp) => ({ ...c, trial: undefined, stamp }),
+        );
+        const trying = Effect.andThen(
+          lookAt(site),
+          Effect.forkIn(
+            Effect.andThen(Effect.sleep(Duration.micros(BigInt(LEASE))), lapses),
+            scope,
+          ),
+        );
+        if (tries) yield* trying;
         const sending = Effect.gen(function* () {
-          if (ask.kind === "play") return;
+          if (isLimited(ask.kind)) yield* counts;
+          // Read once and at once, so nothing closes between the look and the
+          // start; its time may have come since, which makes this one the try.
+          const clock = yield* now;
+          const moved = settledBy(clock);
+          const got = past(at, ask, clock, place);
+          place.sent = changes;
+          if (!Array.isArray(got)) {
+            yield* Effect.forEach(moved, save, { discard: true });
+            yield* unsend ?? Effect.void;
+            return yield* waitsFor(at, ask, got);
+          }
+          const isTry = takesTries(got);
+          yield* Effect.forEach(moved, save, { discard: true });
+          if (isTry) yield* trying;
+          return undefined;
+        });
+        const counts = Effect.gen(function* () {
           const as = nowOf(ask.as);
           const startedAt = yield* now;
           const search = ask.kind === "search" ? 1 : 0;
@@ -1033,7 +1182,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
             p.skips = Math.max(0, skipsAt(site, p, startedAt) - (place.skips ? 1 : 0));
             p.last = start;
           }
-          if (signedIn && pacesAccount(site, ask.kind)) lastAs.set(as, start);
+          if (signedIn && asksSite(site, ask.kind)) lastAs.set(as, start);
           for (const h of counted)
             // A clock set back may have made some of them later than this one.
             h.starts = [...h.starts.filter((x) => x > startedAt - HOUR), startedAt].toSorted(
@@ -1065,21 +1214,22 @@ export const makeSiteGates = Effect.fn(function* (deps: {
               case "not_asked":
                 return yield* unsend ?? Effect.void;
               case "unanswered":
-                return yield* spend(site, place, a.tried);
-              case "served": {
-                const mine = [...closed].filter(([, c]) => c.trial === place);
-                for (const [key, c] of mine) {
-                  closed.delete(key);
-                  yield* unsave(c);
-                }
-                if (mine.length > 0) yield* lookAt(site);
-              }
+                return yield* spend(place, a.tried);
+              case "served":
+                return yield* opens(place, () => true);
             }
           });
         const refused = (r: Refused) =>
-          Effect.tap(close(at, ask, r, place), () =>
-            r.tried === undefined ? Effect.void : spend(site, place, r.tried),
-          );
+          Effect.gen(function* () {
+            const wait = yield* close(at, ask, r, place);
+            // One refused as who it went out as was answered by the site, which
+            // so takes this connection.  Else nobody could go and try it while
+            // that account stays closed.
+            if (r.account !== undefined && r.extras !== true)
+              yield* opens(place, (c) => c.account === undefined && c.extras !== true);
+            if (r.tried !== undefined) yield* spend(place, r.tried);
+            return wait;
+          });
         let inTurn = ask.startNow !== true;
         const backInLine = (slot: Effect.Effect<boolean>) =>
           Effect.gen(function* () {
@@ -1105,8 +1255,14 @@ export const makeSiteGates = Effect.fn(function* (deps: {
             ) * (waitedOn ? CLICK_SHARE : 1),
           connections: ruleOf(site).connections,
           sending,
-          tries: () => [...closed.values()].some((c) => c.trial === place),
+          pressed: () =>
+            [...place.pressedPast].some((key) => {
+              const c = closed.get(key);
+              return c !== undefined && c.opened === undefined;
+            }),
           refused,
+          closedTo: (as) => shutTo(at, { ...ask, as }, place),
+          refusedAt: (other, as, r) => close(other, as, r, place),
           answered,
           over,
           backInLine,
@@ -1150,23 +1306,27 @@ export const makeSiteGates = Effect.fn(function* (deps: {
      * What closed the site to `ask` now, as `enter` would say, if anything.
      * It takes nothing: it only spares work for what can't go.
      */
-    closedTo: (at: GateKey, ask: Ask): Effect.Effect<Wait | undefined> =>
-      Effect.gen(function* () {
-        const moved = settledBy(yield* now);
-        const c = past(at, ask);
-        yield* Effect.forEach(moved, save, { discard: true });
-        if (Array.isArray(c)) return undefined;
-        const pressed = c.trial !== undefined && passes(c, ask);
-        return yield* waitIn(lineOf(at, ask, pressed), closedStanding(c));
-      }),
-    /**
-     * A refusal met by a request that has no pass there, as when a page's
-     * video is another site's: what `ask` waits for there from now on.
-     */
-    told: (at: GateKey, ask: Ask, r: Refused): Effect.Effect<Wait> => close(at, ask, r),
+    closedTo: (at: GateKey, ask: Ask) => shutTo(at, ask),
     /** `from` turned out to be `to`, or may be: what was counted of either holds both. */
     sameAccount: (site: string, from: Account, to: Account): Effect.Effect<void> =>
       Effect.gen(function* () {
+        // All in one go, a try under way included, so nobody asks meanwhile.
+        const at = Number(clocks.currentTimeNanosUnsafe() / 1000n);
+        const gone = [...closed.values()].filter((c) => c.account === from);
+        const ends = (c: Closed) => (c.opened === undefined ? c.until : 0);
+        const kept = gone.map((c): Closed => {
+          closed.delete(closedKey(c));
+          const moved = { ...c, account: to };
+          const had = closed.get(closedKey(moved));
+          const stays = had === undefined || ends(had) < ends(moved) ? moved : had;
+          // Both due, whoever tries either tries what they are now.
+          const next =
+            stays.opened === undefined && stays.until <= at
+              ? { ...stays, trial: had?.trial ?? moved.trial }
+              : stays;
+          closed.set(closedKey(next), next);
+          return next;
+        });
         const [a, b] = [hourAt({ account: from }), hourAt({ account: to })];
         b.starts = [...a.starts, ...b.starts].toSorted((x, y) => x - y);
         hours.delete(hourKey(a.of));
@@ -1176,16 +1336,8 @@ export const makeSiteGates = Effect.fn(function* (deps: {
         renamed.set(from, to);
         if (accountsAt.get(site)?.delete(from) === true) asksAs(site, to);
         yield* noted(sql`UPDATE sites_starts SET account = ${to} WHERE account = ${from}`);
-        const its = [...closed].filter(([, c]) => c.account === from);
-        for (const [key, c] of its) {
-          closed.delete(key);
-          yield* unsave(c);
-          const moved = { ...c, account: to, trial: undefined };
-          const had = closed.get(closedKey(moved));
-          if (had !== undefined && had.until >= moved.until) continue;
-          closed.set(closedKey(moved), moved);
-          yield* save(moved);
-        }
+        yield* Effect.forEach(gone, unsave, { discard: true });
+        yield* Effect.forEach(kept, save, { discard: true });
         yield* lookAt(site);
       }),
     /** Offers again the first who waits at `at` as `as`: whether it may ask as that account changed. */
@@ -1201,7 +1353,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
     sites: (): ReadonlySet<string> => {
       const at = Number(clocks.currentTimeNanosUnsafe() / 1000n);
       return new Set([
-        ...[...closed.values()].filter((c) => rebased(c, at).until > at).map((c) => c.site),
+        ...[...closed.values()].filter((c) => isClosed(rebased(c, at), at)).map((c) => c.site),
         ...[...paced].filter(([, p]) => p.places.size > 0).map(([site]) => site),
       ]);
     },
@@ -1304,7 +1456,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
         closed: [...closed.values()].flatMap((had) => {
           const c = rebased(had, at);
           const { route, account, extras, why, since, until, named, trial } = c;
-          return c.site !== site || until <= at
+          return c.site !== site || !isClosed(c, at)
             ? []
             : [
                 {

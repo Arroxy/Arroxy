@@ -155,6 +155,7 @@ import {
   type Pass,
   rebased,
   type Refused,
+  type SiteAnswer,
   RESETS_FROM,
   type Rule,
   signedOut,
@@ -5513,8 +5514,7 @@ export const makeSites = Effect.fn(function* (deps: {
         : onEnd(e);
 
   // What a step that goes out as `identity` waits for at the gate of `site`.
-  // Never Try now on a limit that resets: a trial that fails holds twice as
-  // long, past the time the site named.  Nor on a signed-in step: a site that
+  // Never Try now on a limit that resets: a try sooner can only fail.  Nor on a signed-in step: a site that
   // told an account to stop gets no request from it until the time is up.
   // A block says only that the site refused this network, or, at a site
   // that demands a site proof, this network or the request: the tool's
@@ -5554,14 +5554,12 @@ export const makeSites = Effect.fn(function* (deps: {
           tryNow: false,
           ...waits,
         };
-      // It waits on the trial, or on the time it would have had, and nothing
-      // passes it.
+      // It waits on the trial, and nothing passes it.
       case "trying":
         return {
           code: "after_trial",
           params: { site },
           since: now.since,
-          until: now.until,
           startNow: false,
           tryNow: false,
           ...waits,
@@ -6808,9 +6806,18 @@ export const makeSites = Effect.fn(function* (deps: {
     Effect.gen(function* () {
       const tried = turns.get(id);
       turns.delete(id);
-      if (end === "through") yield* pass.answered({ _tag: "served" });
-      else if (end === "turned" && tried !== undefined)
-        yield* pass.answered({ _tag: "unanswered", tried });
+      const theirs = passToo.get(id)?.pass;
+      passToo.delete(id);
+      const says: SiteAnswer | undefined =
+        end === "through"
+          ? { _tag: "served" }
+          : end === "turned" && tried !== undefined
+            ? { _tag: "unanswered", tried }
+            : undefined;
+      if (says !== undefined) {
+        yield* pass.answered(says);
+        if (theirs !== undefined) yield* theirs.answered(says);
+      }
       yield* Scope.close(place, Exit.void);
       // Its silence or its answer has already said so (`outcomeOf`), so this
       // frees only one that ended otherwise.
@@ -6882,15 +6889,26 @@ export const makeSites = Effect.fn(function* (deps: {
   // same error, is no answer, so its ladder climbs.  The most is kept
   // while the core runs, and with the count of a step that keeps failing:
   // after a restart another step's first progress answers.
-  const report = (step: StepRef, answered: Effect.Effect<void>): ProbeReport => {
-    // The bytes, or what it counts, this attempt last had.
+  // `came`: this attempt's first progress past where it began, on whatever an
+  // earlier one had.
+  const report = (
+    step: StepRef,
+    answered: Effect.Effect<void>,
+    came?: Effect.Effect<void>,
+  ): ProbeReport => {
+    // The bytes, or what it counts, this attempt last had, and began with.
     let last: number | undefined;
+    let began: number | undefined;
+    let comes = came;
     return {
       progress: (p) =>
         Effect.flatMap(now, (at) => {
           const id = stepId(step);
           const most = reached.get(id);
           const done = p.done ?? 0;
+          if (p.done !== undefined) began ??= done;
+          const first = began !== undefined && done > began ? comes : undefined;
+          if (first !== undefined) comes = undefined;
           const further = done > (most === undefined || most.unit !== p.unit ? 0 : most.done);
           if (further) {
             reached.set(id, { unit: p.unit, done });
@@ -6916,7 +6934,8 @@ export const makeSites = Effect.fn(function* (deps: {
           if (shown.unit === "bytes")
             if (shown.total !== undefined) sized.set(id, { bytes: shown.total, ...estimate });
             else sized.delete(id);
-          return further ? Effect.andThen(answered, onProgress(step)) : onProgress(step);
+          const says = further ? Effect.andThen(answered, onProgress(step)) : onProgress(step);
+          return first === undefined ? says : Effect.andThen(first, says);
         }),
       notice: () => Effect.void,
       strategy: (strategy) =>
@@ -7043,7 +7062,10 @@ export const makeSites = Effect.fn(function* (deps: {
       } satisfies SiteEnded<never>);
     // The step is a trial still: Try now let it past its backoff and no
     // bytes have come, or it tries for all at its site, bytes or not.
-    const tryingNow = () => signed.trying?.() === true || signed.pass.tries();
+    const tryingNow = () =>
+      signed.trying?.() === true ||
+      signed.pass.pressed() ||
+      passToo.get(id)?.pass.pressed() === true;
     // What Arroxy expects to lift is a hold, never a failure, until the same
     // error says otherwise (giving-up.ts): past the last step of the ladder
     // it keeps trying at the longest wait.  From its second request in a row
@@ -7226,10 +7248,12 @@ export const makeSites = Effect.fn(function* (deps: {
     // site is another's, by word of it.
     const closes = ({ site: on, ...l }: SiteRefused): Effect.Effect<Wait> => {
       const mine = l.account === undefined ? {} : { account: signed.ask.as };
+      const too = passToo.get(id);
+      if (too?.site === on && l.account === undefined) return too.pass.refused(l);
       return on === site
         ? signed.pass.refused({ ...l, ...mine })
         : Effect.flatMap(accountAt(on, a.identity), (as) =>
-            gates.told(
+            signed.pass.refusedAt(
               { site: on, route: a.route },
               { ...signed.ask, as },
               { ...l, ...(l.account === undefined ? {} : { account: as }) },
@@ -7337,7 +7361,7 @@ export const makeSites = Effect.fn(function* (deps: {
         if (turn._tag === "no")
           return alone ? yield* waitsAsFile(who, tried, turn.told) : undefined;
         const account = yield* accounts.idOf(st.credential);
-        const shut = yield* gates.closedTo(a, { ...signed.ask, as: account });
+        const shut = yield* signed.pass.closedTo(account);
         if (shut !== undefined) {
           yield* accountTries.left((s) => s === id);
           return alone ? { _tag: "hold", hold: inLine(shut) } : undefined;
@@ -8677,7 +8701,38 @@ export const makeSites = Effect.fn(function* (deps: {
         if (waits !== undefined) return yield* held(quietHostHold(site, waits, a, lastTry(waits)));
         const pass = yield* Scope.provide(gates.enter(a, ask), place);
         if (pass._tag === "wait") return yield* held(inLine(pass));
-        if (pass.tries()) {
+        // The start at the site of its page's videos, there as long as `place`.
+        let sendingToo: Effect.Effect<Hold | undefined> = Effect.succeed(undefined);
+        const too = request === "probe" ? asksToo.get(id) : undefined;
+        if (too !== undefined) {
+          const there = { by: step.task, as: yield* accountAt(too.site, a.identity) };
+          const its = { ...there, tryAt: too.tryAt };
+          // It waits with the site's own look-ups.
+          const waitsThere = (w: Wait) => {
+            const ask: Ask = { ...its, kind: "look_up" };
+            return Effect.gen(function* () {
+              const mine = yield* gates.closedTo(too, ask);
+              if (mine !== undefined) return inLine(mine);
+              // Open again already: woken as it waits, it is offered once more.
+              const line = gates.lineOf(too, ask);
+              yield* gates.lookAgain(too, its.as);
+              return inLine({ ...w, line });
+            });
+          };
+          const theirs = yield* Scope.provide(gates.enter(too, { ...its, kind: "page" }), place);
+          if (theirs._tag === "wait") return yield* held(yield* waitsThere(theirs));
+          passToo.set(id, { site: too.site, pass: theirs });
+          yield* Scope.addFinalizer(
+            place,
+            Effect.sync(() => {
+              if (passToo.get(id)?.pass === theirs) passToo.delete(id);
+            }),
+          );
+          sendingToo = Effect.flatMap(Effect.orDie(theirs.sending), (w) =>
+            w === undefined ? Effect.succeed(undefined) : waitsThere(w),
+          );
+        }
+        if (pass.pressed() || passToo.get(id)?.pass.pressed() === true) {
           turns.delete(id);
           trying = true;
         }
@@ -8841,7 +8896,15 @@ export const makeSites = Effect.fn(function* (deps: {
           });
         // The account's hour is counted from what is written, so a start that
         // can't be written isn't made either.
-        yield* Effect.onError(Effect.orDie(pass.sending), () => cleanup);
+        const since = yield* Effect.onError(Effect.orDie(pass.sending), () => cleanup);
+        // The site of its page's videos may have closed since, too.
+        const shutSince =
+          since === undefined ? yield* Effect.onError(sendingToo, () => cleanup) : inLine(since);
+        if (shutSince !== undefined) {
+          if (since === undefined) yield* pass.answered({ _tag: "not_asked" });
+          yield* cleanup;
+          return yield* held(shutSince);
+        }
         // The user's own key, for the downloader that takes one.
         const siteKey = yield* siteKeyOf(site, runner.engine);
         const work = Effect.gen(function* () {
@@ -8910,7 +8973,16 @@ export const makeSites = Effect.fn(function* (deps: {
           }
           return yield* runner.attempt(
             { ...run, rate: share?.rate ?? unset },
-            { ...report(step, answered), ...(share === undefined ? {} : { used: share.used }) },
+            {
+              // A site that sends a file lets it in, however long the file takes;
+              // a look-up may be refused on its next page.
+              ...report(
+                step,
+                answered,
+                request === "probe" ? undefined : pass.answered({ _tag: "served" }),
+              ),
+              ...(share === undefined ? {} : { used: share.used }),
+            },
             route,
             identity,
             makeBrowser(routed, credential),
@@ -9972,15 +10044,8 @@ export const makeSites = Effect.fn(function* (deps: {
     const item = r._tag !== "link" ? undefined : (r.item ?? r.list?.key);
     return item === undefined ? row : { ...row, item };
   };
-  const refusedPage = (site: string, route: string, after: number | undefined) =>
-    Effect.gen(function* () {
-      const shut = yield* gates.told({ site, route }, shown, {
-        why: "slow_down",
-        after:
-          after === undefined ? undefined : Math.min(Math.ceil(after * 1_000_000), RESETS_FROM),
-      });
-      return { ...inLine(shut), tryNow: false };
-    });
+  // A page a person opens, which the site answers as it does a look-up.
+  const opened: Ask = { kind: "page", as: signedOut };
   // The reader of the site at `address`, and what the address is to it.
   const readerAt = (address: string) => {
     const linkHost = (() => {
@@ -10019,7 +10084,7 @@ export const makeSites = Effect.fn(function* (deps: {
         const at = yield* now;
         const down = yield* host.routeGate(route, at);
         if (down !== undefined) return down;
-        const shut = yield* gates.closedTo(a, shown);
+        const shut = yield* gates.closedTo(a, opened);
         return shut === undefined ? undefined : { ...inLine(shut), tryNow: false };
       });
       const before = yield* gated;
@@ -10028,43 +10093,49 @@ export const makeSites = Effect.fn(function* (deps: {
         const held = yield* gated;
         if (held !== undefined) return { held } as const;
         const http = yield* clientFor(route);
-        return {
-          result: yield* Effect.result(
-            // A site that stalls is one that isn't answering for now.
-            read(http).pipe(
-              Effect.timeoutOrElse({
-                duration: PAGE_STALL,
-                orElse: () => Effect.fail({ _tag: "empty" } as PageFailure),
-              }),
-            ),
+        const pass = yield* gates.enter(a, opened);
+        if (pass._tag === "wait") return { held: { ...inLine(pass), tryNow: false } } as const;
+        const result = yield* Effect.result(
+          // A site that stalls is one that isn't answering for now.
+          read(http).pipe(
+            Effect.timeoutOrElse({
+              duration: PAGE_STALL,
+              orElse: () => Effect.fail({ _tag: "empty" } as PageFailure),
+            }),
           ),
-        } as const;
-      });
+        );
+        if (result._tag === "Success") {
+          yield* pass.answered({ _tag: "served" });
+          return { ok: result.success } as const;
+        }
+        const { failure } = result;
+        if (failure._tag === "gone") yield* pass.answered({ _tag: "served" });
+        if (failure._tag === "refused") {
+          const { after } = failure;
+          const shut = yield* pass.refused({
+            why: "slow_down",
+            after:
+              after === undefined ? undefined : Math.min(Math.ceil(after * 1_000_000), RESETS_FROM),
+          });
+          return { held: { ...inLine(shut), tryNow: false } } as const;
+        }
+        return { failure } as const;
+      }).pipe(Effect.scoped);
       const attempt = inTurn(`pages:${site}`, PAGE_RULE, once, {
         wanted,
         instead: { stale: true } as const,
       });
       let went = yield* attempt;
-      if (
-        "result" in went &&
-        went.result._tag === "Failure" &&
-        went.result.failure._tag === "empty"
-      ) {
+      if ("failure" in went && went.failure._tag === "empty") {
         yield* Effect.sleep(Duration.micros(BigInt(EMPTY_WAIT)));
         went = yield* attempt;
       }
       if ("stale" in went) return { stale: true } as const;
       if ("held" in went) return { problem: { _tag: "held", hold: went.held } } as const;
-      const result = went.result;
-      if (result._tag === "Success") return { ok: result.success } as const;
-      const failure: PageFailure = result.failure;
+      if (went.failure === undefined) return { ok: went.ok } as const;
+      const { failure } = went;
       const problem = (p: PageProblem) => ({ problem: p }) as const;
       switch (failure._tag) {
-        case "refused":
-          return problem({
-            _tag: "held",
-            hold: yield* refusedPage(site, a.route, failure.after),
-          });
         case "empty":
           return problem({ _tag: "empty" });
         case "gone":
@@ -10337,14 +10408,24 @@ export const makeSites = Effect.fn(function* (deps: {
       const t = trying.get(id);
       return t === undefined ? Effect.void : tryEnded(id, t, "other");
     });
+  // The site each page's look-up, by step, asks for its videos as well: while
+  // it is closed, that look-up tries it for all who wait there too.
+  const asksToo = new Map<
+    string,
+    { readonly site: string; readonly route: string; readonly tryAt: Micros | undefined }
+  >();
+  // The pass each such look-up has there while it runs.
+  const passToo = new Map<string, { readonly site: string; readonly pass: Pass }>();
   // The hold of such a page while that limit stands, unless Try now since the
   // site last asked passes it.
   const videoHold = (
+    id: string,
     key: string,
     route: string,
     identity: Identity["_tag"],
     tryAt: Micros | undefined,
   ): Effect.Effect<Hold | undefined> => {
+    asksToo.delete(id);
     const to = videosAt.get(key);
     if (to === undefined || to.route !== route) return Effect.succeed(undefined);
     const pressed = tryAt !== undefined && tryAt > to.stamp ? tryAt : undefined;
@@ -10354,11 +10435,9 @@ export const makeSites = Effect.fn(function* (deps: {
         { site: to.site, route },
         { kind: "look_up", as, tryAt: pressed },
       );
-      // Try now gets it past, whichever other tries that site: this one asks
-      // the page's own first.
-      return w === undefined || (w.standing._tag === "trying" && pressed !== undefined)
-        ? undefined
-        : inLine(w);
+      if (w !== undefined) return inLine(w);
+      asksToo.set(id, { site: to.site, route, tryAt: pressed });
+      return undefined;
     });
   };
 
@@ -10711,13 +10790,19 @@ export const makeSites = Effect.fn(function* (deps: {
               yield* givesUpTry(stepId(step));
             }),
           );
-          videosAt.delete(videos);
           if (p._tag === "unchanged")
             return yield* Effect.die("a link's probe was answered unchanged");
           // A list is keyed by its header's link, an item by the one it was
           // asked for, else by its offer's link.
           const header = p.probed.offer.list;
           const own = header === undefined ? p.probed.offer.link : header.link;
+          // A page that showed none of the videos it was to try their site for
+          // says nothing of that site: the next one tries it.
+          const read = readLink(own);
+          const too = passToo.get(stepId(step));
+          if (too === undefined || (!("_tag" in read) && read.site === too.site))
+            videosAt.delete(videos);
+          else passToo.delete(stepId(step));
           const key =
             header !== undefined
               ? listKeyOf(own, false, header.account)
@@ -11251,6 +11336,7 @@ export const makeSites = Effect.fn(function* (deps: {
                 const videos = fromPage
                   ? undefined
                   : yield* videoHold(
+                      id,
                       videosKey(step, what.fromList, site),
                       routeKey(route),
                       as.identity,
@@ -12335,7 +12421,7 @@ export const makeSites = Effect.fn(function* (deps: {
                           held: {
                             by: held._tag,
                             since: rfc3339(held.since),
-                            ...(held._tag === "full" ? {} : { until: rfc3339(held.until) }),
+                            ...("until" in held ? { until: rfc3339(held.until) } : {}),
                           },
                         }),
                   };

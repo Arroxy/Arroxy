@@ -1713,7 +1713,7 @@ export const GateHolds = enumOf("GateHolds", {
 const GateClosed = struct({
   why: GateWhy,
   since: Instant,
-  until: Instant,
+  until: Instant, // when it may be tried, which is past while one tries it then
   named: Schema.Boolean, // the site named the time; else Arroxy guessed it
   tries: opt(TaskId), // the download that tries it now for all who wait
 });

@@ -3108,7 +3108,8 @@ const gateLines = (r: Obj): ReadonlyArray<string> => {
       time: time(until),
       named: named === true ? "yes" : "no",
       proxy: c["current"] === true ? "no" : proxied(c) === "yes" ? "proxy" : "direct",
-      trying: tries === undefined ? "no" : "yes",
+      // One with no download of its own, as a page opened in Explore, has no name.
+      trying: tries !== undefined || Date.parse(String(until)) <= Date.now() ? "yes" : "no",
     });
   };
   const shuts = (c: Obj) => [

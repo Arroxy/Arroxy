@@ -587,14 +587,26 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Clients read the same of the site itself (contract `GateRecord`), which counts who waits and never names a proxy.
   Why: a hold copied into each step as it asked gave 43 files at one site five answers, and a site that closed had thousands offered again to learn it.
   Ruled out: a line for a whole site, since an account's hour says nothing of the files that go signed out; and the gate as a part of the queue's record, which goes out on every change of the queue.
+- **A site that turned Arroxy away is tried by one, and waits longer each time in a row** (`site-gates.ts`, `close`, `holdsBack`).
+  It stays closed for as long as it said, else for a guess of 15 minutes, twice as long after each refusal in a row, up to 6 hours; one within a minute of a time it named waits that minute.
+  Its time up, or by a Try now, the first request the site itself answers tries it for all, and the rest wait for that answer: let in, all go on at once, at the usual limits; refused, it is closed again; ended with no word of the site, or with none after ten minutes, the next one tries.
+  A look-up is let in once it is through, a file by its first new bytes.
+  A page a person opens in Explore tries it as a look-up does, and so does another site's page whose videos are known to be this one's, which opens it only by leading to one of them.
+  One that got ready while its site closed, as while it waited for a slot, isn't sent.
+  Downloads that other servers send go on once the time is up, and one that Try now lets past the wait tries for no one, since those servers say nothing of the site.
+  A refusal counts as one more in a row when it comes sooner after the site opened than the last wait was long, so the site's last wait and when it opened are saved, and a restart starts nothing over.
+  A refusal of a request sent before the site last closed or opened is part of the same event: it may lengthen the wait, and never doubles it nor ends a try.
+  An account that is closed there and its whole site are tried by one request together: refused as that account, the site did answer and opens; refused as the site, the account's own try is left to the next.
+  Why: hundreds that wait at a site would all ask it the moment its time is up, and one refused again and again at the same gap keeps Arroxy shut out; four requests out at once are no four refusals; and with a try for each apart, a closed account would keep its site closed for good, since nobody could go and try it.
+  Ruled out: a slow start after a site let one in, since one that tries first, the pause between look-ups and the longer waits already keep it from a rush.
 - **An account's limits and refusals are kept by an id of Arroxy's own, the same while its sign-in keeps any of its cookies** (`site-accounts.ts`; `account-tries.ts`, `sameSignIn`).
   Why: another account signed in at the site starts with an hour of its own, and is never held by what the last one was told.
 - **Try now is `tryAt`, a stamp time on a task.**
   It passes a backoff or a cooldown on a step that goes out anonymous, and a processor's backoff, letting through once, one at a time, a step whose `tryAt` is newer than the hold's start: success ends the hold for every step on it;
-  a site that asks to slow down again starts it again, longer, and an error or no answer leaves it as long;
-  either spends every earlier Try now on each cooldown the trial passed, even after its first bytes and when the answer names another of the site's limits, so the step waits out its own wait and then the hold instead of going out again on the same press;
+  a site that refuses it again starts it again (see A site that turned Arroxy away), and an error or no answer leaves it as long;
+  either spends every earlier Try now on each cooldown the trial passed, even after a look-up's first rows and when the answer names another of the site's limits, so the step waits out its own wait and then the hold instead of going out again on the same press;
   a trial that ends any other way, as when a pause stops it, the site says the item can't be had, or its step goes on to its next downloader, passes to the next such step.
-  While one step is a cooldown's trial, every other step the cooldown holds says `after_trial`, that it follows if the trial gets through, so Try now on 80 downloads never reads as doing nothing for 79.
+  While one step is a cooldown's trial, after its time too, every other step the cooldown holds says `after_trial`, that it follows if the trial gets through, so Try now on 80 downloads never reads as doing nothing for 79.
   It also passes the wait for an ended live stream's recording (`live_processing`), which holds nothing else: each task pressed asks its site again at once.
   The hold a failed trial starts names the trial's turn in its `tried`, the site's answer to it (asked to slow down again, refused this network again, gave no answer, answered with an error), whether the trial was past a cooldown, a backoff or a quiet host that Try now let it out past as the host's trial, and whether it now waits on a cooldown, a backoff or a quiet host,
   which every client words first, as "Try now didn't get through: …", so a wait that grew after a Try now says why.

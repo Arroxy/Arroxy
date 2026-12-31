@@ -2793,19 +2793,18 @@ it.effect(
         _tag: "started",
       });
       // One trial at a time: another step Try now let up waits on it, and
-      // says so, still bound by the cooldown's end.
+      // says so.
       const waiting = yield* probe("c", "https://example.org/c", { tryAt: 30 * S });
       expect(waiting).toMatchObject({
         _tag: "hold",
         hold: {
           code: "after_trial",
           params: { site: "example.org" },
-          until: 600 * S,
           tryNow: false,
           startNow: false,
         },
       });
-      // It failed: the cooldown starts again, twice as long, spending every
+      // It failed: the cooldown starts again, as long as the site says, spending every
       // earlier Try now, and the step waiting on the trial hears it at once.
       told.length = 0;
       expect(
@@ -2818,14 +2817,14 @@ it.effect(
             code: "cooldown",
             params: { tried: [{ identity: "anonymous", answer: "slow_down" }] },
             since: 60 * S,
-            until: 1260 * S,
+            until: 660 * S,
           },
         },
       });
       expect(told).toContain((waiting as { hold: Hold }).hold.line);
       expect(yield* probe("c", "https://example.org/c", { tryAt: 30 * S })).toMatchObject({
         _tag: "hold",
-        hold: { until: 1260 * S, params: { tried: [{ answer: "slow_down" }] } },
+        hold: { until: 660 * S, params: { tried: [{ answer: "slow_down" }] } },
       });
       yield* TestClock.adjust("1 minute");
       expect(yield* probe("c", "https://example.org/c", { tryAt: 61 * S })).toEqual({
@@ -2838,6 +2837,269 @@ it.effect(
       yield* TestClock.adjust("5 seconds");
       expect(woke(keys, held)).toBe(true);
       expect(yield* probe("d", "https://example.org/d")).toEqual({ _tag: "started" });
+    }),
+);
+
+// ARCHITECTURE.md, Waits, "A site that turned Arroxy away is tried by one".
+it.effect(
+  "once a site's wait is over one look-up tries it for all, a site that refuses again waits twice as long as before, up to six hours and over a restart too, and one that let Arroxy in for as long as the last wait starts over",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.otherSites({ pause: 1000 });
+      const slow = failing({ _tag: "cooldown", on: "site" });
+      let n = 0;
+      const look = () => h.probe(`t${++n}`, `https://example.org/${n}`);
+      const next = Effect.andThen(TestClock.adjust("5 seconds"), Effect.suspend(look));
+      // How many minutes the site is closed for after this answer.
+      const refused = Effect.gen(function* () {
+        const at = Number(yield* Clock.currentTimeMillis) * 1000;
+        const { e } = yield* h.finish(yield* h.call, { error: slow });
+        const { hold } = e as { readonly hold: Hold };
+        expect(hold.code).toBe("cooldown");
+        return (hold.until! - at) / (60 * S);
+      });
+      const letIn = Effect.gen(function* () {
+        const c = yield* h.call;
+        yield* h.finish(c, { ok: probed(c.link) });
+      });
+      yield* look();
+      expect(yield* refused).toBe(15);
+      for (const [waited, then] of [
+        [15, 30],
+        [30, 60],
+        [60, 120],
+        [120, 240],
+        [240, 360],
+        [360, 360],
+      ] as const) {
+        if (waited === 60) yield* h.restart;
+        yield* TestClock.adjust(`${waited} minutes`);
+        expect(yield* look()).toEqual({ _tag: "started" });
+        expect(yield* next).toMatchObject({ _tag: "hold", hold: { code: "after_trial" } });
+        expect(yield* refused).toBe(then);
+      }
+      yield* TestClock.adjust("6 hours");
+      expect(yield* look()).toEqual({ _tag: "started" });
+      yield* letIn;
+      // In at full speed, two out at once; refused again sooner than the last
+      // wait was long.
+      for (let i = 0; i < 2; i++) expect(yield* next).toEqual({ _tag: "started" });
+      for (let i = 0; i < 2; i++) yield* letIn;
+      yield* h.restart;
+      expect(yield* next).toEqual({ _tag: "started" });
+      expect(yield* refused).toBe(360);
+      yield* TestClock.adjust("6 hours");
+      expect(yield* look()).toEqual({ _tag: "started" });
+      yield* letIn;
+      yield* TestClock.adjust("6 hours");
+      expect(yield* next).toEqual({ _tag: "started" });
+      expect(yield* refused).toBe(15);
+    }),
+);
+
+it.effect(
+  "look-ups a site refuses that went out before it closed or opened are one refusal: they never double its wait, nor end the try of the one that tries for all",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setupWith({ slots: { probe: 9 } });
+      yield* h.otherSites({ pause: 1000 });
+      const slow = failing({ _tag: "cooldown", on: "site" });
+      const calls: Array<Call> = [];
+      for (const task of ["a", "b", "c", "d"]) {
+        yield* TestClock.adjust("5 seconds");
+        yield* h.probe(task, `https://example.org/${task}`);
+        calls.push(yield* h.call);
+      }
+      const closedUntil = Effect.map(
+        h.sites.gate("example.org"),
+        (g) => Date.parse(g.connections[0]!.closed!.until) / 1000,
+      );
+      yield* h.finish(calls[0]!, { error: slow });
+      expect(yield* closedUntil).toBe(20 + 900);
+      yield* TestClock.adjust("10 seconds");
+      yield* h.finish(calls[1]!, { error: slow });
+      expect(yield* closedUntil).toBe(30 + 900);
+      // Those still out say something now and then, or they would be stopped.
+      for (let done = 1; done <= 15; done++) {
+        yield* TestClock.adjust("1 minute");
+        for (const c of calls.slice(2))
+          yield* (c.report as ProbeReport).progress({ unit: "bytes", done });
+      }
+      expect(yield* h.probe("e", "https://example.org/e")).toEqual({ _tag: "started" });
+      const tries = yield* h.call;
+      yield* h.finish(calls[2]!, { error: slow });
+      yield* TestClock.adjust("5 seconds");
+      const waits = yield* h.probe("f", "https://example.org/f");
+      expect(waits).toMatchObject({ hold: { code: "after_trial" } });
+      yield* h.finish(tries, { ok: probed(tries.link) });
+      expect(yield* h.probe("f", "https://example.org/f")).toEqual({ _tag: "started" });
+      const { e } = yield* h.finish(calls[3]!, { error: slow });
+      const at = Number(yield* Clock.currentTimeMillis) * 1000;
+      expect((e as { readonly hold: Hold }).hold.until).toBe(at + 900 * S);
+    }),
+);
+
+it.effect(
+  "a look-up that waited for its slot as its site closed is not sent, and a shorter refusal after one that named its reset leaves no Try now past it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setupWith({ slots: { probe: 9 } });
+      yield* h.otherSites({ pause: 1000 });
+      const link = (task: string) => `https://example.org/${task}`;
+      yield* h.probe("a", link("a"));
+      const a = yield* h.call;
+      yield* TestClock.adjust("5 seconds");
+      yield* h.probe("b", link("b"));
+      const b = yield* h.call;
+      yield* TestClock.adjust("5 seconds");
+      const lease = yield* h.pauseLease;
+      const waits = yield* Effect.forkChild(h.probe("c", link("c")));
+      yield* Deferred.await(lease.entered);
+      yield* h.finish(a, {
+        error: failing({ _tag: "cooldown", on: "site", after: 2 * 3_600_000 }),
+      });
+      yield* Deferred.succeed(lease.go, undefined);
+      expect(yield* Fiber.join(waits)).toMatchObject({ hold: { code: "quota" } });
+      expect(yield* Queue.size(h.calls)).toBe(0);
+      yield* h.finish(b, { error: failing({ _tag: "cooldown", on: "site", blocked: true }) });
+      yield* TestClock.adjust("1 minute");
+      const tryAt = yield* h.stamp;
+      yield* TestClock.adjust("1 second");
+      expect(yield* h.probe("c", link("c"), { tryAt })).toMatchObject({
+        hold: { code: "quota", tryNow: false, until: (10 + 7200) * S },
+      });
+    }),
+);
+
+it.effect(
+  "a download that tries a closed site and gets nothing for ten minutes holds the others no longer: the next one tries, and they still wait for its answer",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setupWith({ slots: { network: 9 } });
+      yield* h.otherSites({ pause: 1000, atOnce: 9 });
+      const data = yield* lookedUp(h);
+      const look = (task: string) => h.probe(task, `https://example.org/${task}`);
+      yield* look("a");
+      yield* h.finish(yield* h.call, { error: failing({ _tag: "cooldown", on: "site" }) });
+      yield* TestClock.adjust("15 minutes");
+      expect(yield* h.fetch("hangs", "example.org", data)).toEqual({ _tag: "started" });
+      yield* h.call;
+      yield* TestClock.adjust("9 minutes");
+      const waits = yield* look("b");
+      expect(waits).toMatchObject({ hold: { code: "after_trial" } });
+      const woken = yield* Effect.forkChild(h.wakes(waits), { startImmediately: true });
+      yield* TestClock.adjust("1 minute");
+      yield* Fiber.join(woken);
+      expect(yield* look("b")).toEqual({ _tag: "started" });
+      const b = yield* h.call;
+      yield* TestClock.adjust("5 seconds");
+      expect(yield* look("c")).toMatchObject({ hold: { code: "after_trial" } });
+      yield* h.finish(b, { ok: probed(b.link) });
+      expect(yield* look("c")).toEqual({ _tag: "started" });
+    }),
+);
+
+it.effect(
+  "one press of Try now on many sends one of them to a closed site, though that one gets no answer for ten minutes",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setupWith({ slots: { network: 9, probe: 1 } });
+      yield* h.otherSites({ pause: 1000, atOnce: 9 });
+      const data = yield* lookedUp(h);
+      const link = (task: string) => `https://example.org/${task}`;
+      yield* h.probe("a", link("a"));
+      yield* h.finish(yield* h.call, {
+        error: failing({ _tag: "cooldown", on: "site", after: 1_800_000 }),
+      });
+      yield* TestClock.adjust("1 minute");
+      const tryAt = yield* h.stamp;
+      yield* TestClock.adjust("1 second");
+      const press = (task: string) => h.fetch(task, "example.org", data, { tryAt });
+      expect(yield* press("hangs")).toEqual({ _tag: "started" });
+      yield* TestClock.adjust("10 minutes");
+      expect(yield* press("next")).toMatchObject({ hold: { code: "cooldown" } });
+    }),
+);
+
+// ARCHITECTURE.md, Waits, "A site that turned Arroxy away is tried by one".
+it.effect(
+  "one look-up signed in tries for the account and for the whole site: refused as that account, it opens the site for the rest; refused as the site, it leaves the account's try to the next",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.otherSites({ pause: 1000 });
+      yield* signedInAt(h, "example.org");
+      const slow = (on: "site" | "account") => ({ error: failing({ _tag: "cooldown", on }) });
+      const look = (task: string, use: "always" | "needed") =>
+        Effect.gen(function* () {
+          yield* TestClock.adjust("15 seconds");
+          h.signInSettings.use = use;
+          return yield* h.probe(task, `https://example.org/${task}`);
+        });
+      const started = { _tag: "started" };
+      const closeBoth = Effect.gen(function* () {
+        expect(yield* look("in", "always")).toEqual(started);
+        yield* h.finish(yield* h.call, slow("account"));
+        expect(yield* look("out", "needed")).toEqual(started);
+        yield* h.finish(yield* h.call, slow("site"));
+      });
+      yield* closeBoth;
+      yield* TestClock.adjust("20 minutes");
+      expect(yield* look("both", "always")).toEqual(started);
+      const both = yield* h.call;
+      expect(yield* look("rest", "needed")).toMatchObject({ hold: { code: "after_trial" } });
+      yield* h.finish(both, slow("account"));
+      expect(yield* look("rest", "needed")).toEqual(started);
+      const rest = yield* h.call;
+      // Open, not tried by the next alone.
+      expect(yield* look("beside", "needed")).toEqual(started);
+      const beside = yield* h.call;
+      yield* h.finish(beside, { ok: probed(beside.link) });
+      yield* h.finish(rest, { ok: probed(rest.link) });
+      expect(yield* look("both", "always")).toMatchObject({ hold: { code: "cooldown" } });
+
+      yield* TestClock.adjust("30 minutes");
+      expect(yield* look("again", "needed")).toEqual(started);
+      yield* h.finish(yield* h.call, slow("site"));
+      yield* TestClock.adjust("1 hour");
+      expect(yield* look("both", "always")).toEqual(started);
+      yield* h.finish(yield* h.call, slow("site"));
+      const gate = yield* h.sites.gate("example.org");
+      expect(gate.connections[0]).toMatchObject({ closed: {}, closedAccounts: [] });
+      yield* TestClock.adjust("2 hours");
+      expect(yield* look("both", "always")).toEqual(started);
+      const last = yield* h.call;
+      expect(yield* look("other", "always")).toMatchObject({ hold: { code: "after_trial" } });
+      yield* h.finish(last, { ok: probed(last.link) });
+      expect(yield* look("other", "always")).toEqual(started);
+    }),
+);
+
+it.effect(
+  "once a site's wait is over, downloads its own servers don't serve go on beside the look-up that tries it, and one of them that Try now lets past the wait tries it for no one",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setupWith({ slots: { network: 9 } });
+      const link = (v: string) => `https://vimeo.com/${v}`;
+      yield* h.probe("a", link("1"));
+      const { e } = yield* h.finish(yield* h.call, { ok: probed(link("1")) });
+      const data = (e as { readonly value: Probed }).value.fetchData;
+      yield* TestClock.adjust("1 minute");
+      yield* h.probe("b", link("2"));
+      yield* h.finish(yield* h.call, { error: failing({ _tag: "cooldown", on: "site" }) });
+      expect(yield* h.fetch("f", "vimeo", data)).toMatchObject({ hold: { code: "cooldown" } });
+      yield* TestClock.adjust("1 minute");
+      const tryAt = yield* h.stamp;
+      expect(yield* h.fetch("f", "vimeo", data, { tryAt })).toEqual({ _tag: "started" });
+      const f = yield* h.call;
+      expect(yield* h.probe("c", link("3"))).toMatchObject({ hold: { code: "cooldown" } });
+      yield* h.finish(f, { ok: [] });
+      expect(yield* h.probe("c", link("3"))).toMatchObject({ hold: { code: "cooldown" } });
+      yield* TestClock.adjust("15 minutes");
+      expect(yield* h.probe("c", link("3"))).toEqual({ _tag: "started" });
+      expect(yield* h.probe("d", link("4"))).toMatchObject({ hold: { code: "after_trial" } });
+      expect(yield* h.fetch("g", "vimeo", data)).toEqual({ _tag: "started" });
     }),
 );
 
@@ -11079,6 +11341,34 @@ it.effect(
 );
 
 it.effect(
+  "a page opened as its site's wait is over tries it for the downloads there, and waits while one of them does",
+  () =>
+    Effect.gen(function* () {
+      const go = yield* Deferred.make<void>();
+      const { reader, log } = pagesBy(() => Effect.as(Deferred.await(go), pageRead()));
+      const h = yield* inPages(reader);
+      const video = (n: number) => `https://www.youtube.com/watch?v=aBcDeFgHiJ${n}`;
+      const page = h.sites.page("https://www.youtube.com/@some/videos", "en");
+      const follows = { hold: { code: "after_trial" } };
+      const slow = { error: failing({ _tag: "cooldown", on: "site" }) };
+      yield* h.probe("a", video(1));
+      yield* h.finish(yield* h.call, slow);
+      yield* TestClock.adjust("15 minutes");
+      expect(yield* h.probe("b", video(2))).toEqual({ _tag: "started" });
+      expect(yield* page).toMatchObject({ problem: { _tag: "held", ...follows } });
+      expect(log.reads).toBe(0);
+      yield* h.finish(yield* h.call, slow);
+      yield* TestClock.adjust("30 minutes");
+      const reads = yield* Effect.forkChild(page, { startImmediately: true });
+      yield* TestClock.adjust("1 second");
+      expect(yield* h.probe("c", video(3))).toMatchObject(follows);
+      yield* Deferred.succeed(go, undefined);
+      expect(yield* Fiber.join(reads)).toMatchObject({ _tag: "page" });
+      expect(yield* h.probe("c", video(3))).toEqual({ _tag: "started" });
+    }),
+);
+
+it.effect(
   "a newer suggestions ask replaces one still waiting for its turn, which sends nothing, and the site's suggestions are kept per words",
   () =>
     Effect.gen(function* () {
@@ -11446,11 +11736,22 @@ it.effect(
       yield* TestClock.adjust("1 minute");
       for (const task of ["a", "b"]) expect(yield* entry(task, { tryAt })).toMatchObject(waits);
       yield* TestClock.adjust("11 minutes");
-      for (const task of ["a", "b"]) {
-        expect(yield* entry(task)).toEqual({ _tag: "started" });
-        yield* h.finish(yield* h.call, { ok: probed(link(task)) });
-        yield* TestClock.adjust("1 minute");
-      }
+      // One tries the video's site, for its own downloads too.
+      expect(yield* entry("a")).toEqual({ _tag: "started" });
+      const tries = yield* h.call;
+      yield* TestClock.adjust("1 minute");
+      const follows = { hold: { code: "after_trial", params: { site: "youtube" } } };
+      expect(yield* entry("b")).toMatchObject(follows);
+      expect(yield* h.probe("v", video)).toMatchObject(follows);
+      // With no video there after all, it says nothing of that site.
+      yield* h.finish(tries, { ok: probed(link("a")) });
+      expect(yield* entry("b")).toEqual({ _tag: "started" });
+      yield* TestClock.adjust("1 minute");
+      expect(yield* h.probe("v", video)).toMatchObject(follows);
+      yield* h.finish(yield* h.call, { ok: probed(video) });
+      expect(yield* h.probe("v2", video.replace("Jk", "Jm"))).toEqual({ _tag: "started" });
+      yield* h.call;
+      yield* TestClock.adjust("1 minute");
       // A site of the same company as its video's, which no rule names.
       expect(yield* h.probe("n", "https://newsroom.tiktok.com/n")).toEqual({ _tag: "started" });
       expect((yield* h.finish(yield* h.call, slow("www.tiktok.com"))).e).toMatchObject({
@@ -11941,7 +12242,7 @@ const fileSetup = Effect.gen(function* () {
         yield* refusedOut(name);
         yield* account(name, "refuses");
       }
-      yield* TestClock.adjust("15 minutes"); // the third holds the site
+      yield* TestClock.adjust("1 hour"); // the third holds the site
     });
   return {
     ...h,
@@ -12179,7 +12480,7 @@ it.effect(
           });
         });
       yield* signedOut(waiting[0]!, { tryAt: yield* h.stamp });
-      const later = TestClock.adjust("2 hours");
+      const later = TestClock.adjust("6 hours");
       yield* later;
       yield* signedOut(waiting[1]!);
       yield* later;

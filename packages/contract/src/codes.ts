@@ -565,8 +565,8 @@ export const holds = {
     "{proof, select, true {{site} refused Arroxy's requests} other {{site} refused this network}}",
     { ...site, proof: Schema.optionalKey(Schema.Boolean), ...triedMaybe },
   ),
-  // Try now let this step up to a cooldown whose one trial another step
-  // is: the trial's end decides for both.
+  // One download tries a site that turned Arroxy away, once its time is up or
+  // by a Try now: the trial's end decides for all who wait there.
   after_trial: h(
     "site",
     "arroxy",

@@ -1,0 +1,1 @@
+When a site turns Arroxy away, one download tries it again for all of them, so the others no longer make the wait longer.
