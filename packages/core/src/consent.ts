@@ -34,9 +34,9 @@ export type Verdict = "ask" | "notice" | "on";
  * The words about usage reports (`usageReportsSend`, values.ts) in force, by
  * number.  A new thing they name makes the next number, and no migration: 1,
  * 1.0's, named no use; 2, 1.1's, named what was used; 3, 1.2's, Arroxy's
- * requests and buttons; 4, 1.3's, what was downloaded; 5, the type of a file.
+ * requests and buttons; 4, 1.3's, what was downloaded; 5, the type of a file; 6, 1.4's, YouTube's codes.
  */
-export const WORDS = 5;
+export const WORDS = 6;
 
 // The European Economic Area, where ePrivacy Art. 5(3) asks consent for
 // what the app calls home with, and the territories an OS names as regions
@@ -114,7 +114,7 @@ export const makeConsent = (deps: ConsentDeps) => {
   /** Why reports may go out, or undefined when they may not. */
   const permit = (answer: ReportsAnswer | undefined): By | undefined =>
     answer === undefined ? byDefault() : answer.allow ? "answer" : undefined;
-  /** Why a mark that `words` were the first to name may be noted and go out, or undefined when it may not. */
+  /** Why a mark, or a count, that `words` were the first to name may be noted and go out, or undefined when it may not. */
   const permitMark = (answer: ReportsAnswer | undefined, words: number): By | undefined =>
     answer?.allow === true && answer.words < words ? byDefault() : permit(answer);
   return {

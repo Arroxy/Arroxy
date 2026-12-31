@@ -5172,18 +5172,29 @@ export const makeSites = Effect.fn(function* (deps: {
   // answer is counted under (`countAnswer`).
   const versions = new Map<string, string>();
   // Tells Host a downloader's answer to the step's turn, `ok` or the
-  // `TryAnswer`, for the day's usage report count.  Never a fixture site's.
-  const countAnswer = (id: string, a: Attempt, engine: string, answer: string) =>
-    FIXTURES.has(a.site)
+  // `TryAnswer`, for the day's usage report count, with what became of its
+  // site proof where the turn could ask for one, which a user's own yt-dlp
+  // may lack the provider for.  Never a fixture site's.
+  const countAnswer = (id: string, a: Attempt, engine: string, answer: string) => {
+    const attempt = attempts.get(id);
+    const version = versions.get(id) ?? "unknown";
+    const mayAsk =
+      attempt !== undefined &&
+      !version.startsWith("own:") &&
+      siteProofOf(a.site)?.identities.includes(a.identity) === true &&
+      engines.some((d) => d.id === engine && d.siteProofs === true);
+    return FIXTURES.has(a.site)
       ? Effect.void
       : host.answered({
           site: a.site,
           ruled: ruled(a.site),
           downloader: engine,
-          version: versions.get(id) ?? "unknown",
+          version,
           identity: a.identity,
           answer,
+          ...(mayAsk ? { siteProof: attempt.siteProof ?? "not_asked" } : {}),
         });
+  };
   const trailEnded = (id: string) => {
     const t = trails.get(id);
     if (t !== undefined) t.open = false;

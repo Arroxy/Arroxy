@@ -72,6 +72,7 @@ import { offersWords } from "./migrations/offers-words.ts";
 import { oldFiles } from "./migrations/old-files.ts";
 import { pickedFolders } from "./migrations/picked-folders.ts";
 import { removedShown } from "./migrations/removed-shown.ts";
+import { proofCounts } from "./migrations/proof-counts.ts";
 import { reportsWords } from "./migrations/reports-words.ts";
 import { namesSite } from "./migrations/names-site.ts";
 import { searches } from "./migrations/searches.ts";
@@ -150,6 +151,7 @@ export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   descriptions,
   folders,
   gates,
+  proofCounts,
 ];
 export const SCHEMA = migrations.length;
 // The last schema of a version that only freed what it deleted

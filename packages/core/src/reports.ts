@@ -11,7 +11,10 @@
 // downloader's answer (`Answer`), counted by day for a daily report: one
 // hit for each site, downloader, tool version, identity and answer of a
 // UTC day, sent after the day ends, so the collector can tell a reader that
-// broke for everyone from one user's bad day.  What was used on a day
+// broke for everyone from one user's bad day.  Beside it, for a site whose
+// tool may ask for a site proof (YouTube's codes), goes one hit for each
+// answer and whether a proof was asked for and sent, apart so that the
+// answers' own counts keep their meaning.  What was used on a day
 // (uses.ts) goes the same way, one hit for each mark, the day it is noted.
 //
 // The day's answers and marks go out a few a minute (`PACE`), after the
@@ -136,22 +139,42 @@ export interface Answer {
   readonly version: string;
   readonly identity: Identity["_tag"];
   readonly answer: string;
+  // Whether its tool asked for a site proof and was given one; absent where
+  // the turn had no way to ask, or ran a user's own tool, which may have none.
+  readonly siteProof?: ProofSaid;
 }
+/** `sent`, asked for and given; `none`, asked for and not given. */
+export type ProofSaid = "sent" | "none" | "not_asked";
 // A UTC day's count of one answer, under the Arroxy version that counted
 // it: counts go out after their day ends, so an update in between must not
 // move them to the new version.  `site` is as it goes out, bucketed.
-export interface AnswerCount extends Omit<Answer, "ruled"> {
+export interface AnswerCount extends Omit<Answer, "ruled" | "siteProof"> {
   readonly day: string; // 'YYYY-MM-DD'
   readonly app: string;
   readonly count: number;
 }
 
+// A UTC day's count of one answer and what became of its site proof.
+export interface ProofCount {
+  readonly day: string; // 'YYYY-MM-DD'
+  readonly app: string;
+  readonly site: string;
+  readonly proof: ProofSaid;
+  readonly answer: string;
+  readonly count: number;
+}
+/** The first words about usage reports that named site proofs (consent.ts, `WORDS`); they name YouTube's alone. */
+export const PROOF_WORDS = 6;
+
 export interface ReportsDeps {
-  readonly sql: SqlClient.SqlClient; // host_heartbeat, host_reports, host_answers
+  readonly sql: SqlClient.SqlClient; // host_heartbeat, host_reports, host_answers, host_proofs
   readonly route: CurrentRoute; // Host's own downloads' route
   // Whether reports may go out and why (consent.ts): the user's answer, else
   // what the computer's place makes of none; undefined when they may not.
   readonly permit: () => By | undefined;
+  // The same for the counts of site proofs, which only a yes to words that
+  // name them covers (`PROOF_WORDS`).
+  readonly permitProofs: () => By | undefined;
   // The OS's region, read once and shared with consent.
   readonly region: () => Promise<OsRegion>;
   readonly system?: System; // from `region` by default
@@ -329,6 +352,18 @@ export const moreAnswersQuery = (app: string, count: number, by: By): string =>
     ht: "1",
   }).toString();
 
+// One day's count of one answer by its site proof: the site, what became of
+// the proof and the answer in the path, the times as `r`.  Neither the tool's
+// version nor the identity, which `answerQuery` tells.  Its own `sid`, which a
+// collector that doesn't know it takes and counts as nothing.
+export const proofQuery = (p: ProofCount, by: By): string =>
+  new URLSearchParams({
+    sid: "arroxy-proofs",
+    p: `/${p.app}/${p.site}/${p.proof}/${p.answer}`,
+    r: timesBucket(p.count),
+    by,
+  }).toString();
+
 // One mark (uses.ts): its name, the day it is of and what let it go out, and
 // nothing of the install, which would help tell two marks are one's.
 export const markQuery = (m: Mark, by: By): string =>
@@ -474,6 +509,10 @@ export const makeReports = (config: ReportsConfig, deps: ReportsDeps) => {
     yield* Effect.gen(function* () {
       const at = yield* now;
       yield* sql`DELETE FROM host_answers WHERE day < ${utcDay(at - KEPT_FOR)}`;
+      yield* sql`DELETE FROM host_proofs WHERE day < ${utcDay(at - KEPT_FOR)}`;
+      // Those of an earlier yes, to words that no longer cover them, go, so no
+      // later answer sends them.
+      if (deps.permitProofs() === undefined) yield* sql`DELETE FROM host_proofs`;
       if (deps.permit() === undefined) return;
       const days = (yield* sql<{ day: string }>`
         SELECT DISTINCT day FROM host_answers WHERE day < ${utcDay(at)} ORDER BY day`).map(
@@ -521,6 +560,22 @@ export const makeReports = (config: ReportsConfig, deps: ReportsDeps) => {
             DO UPDATE SET count = count + excluded.count`;
           if (!(yield* sendPaced(query, deps.permit, take, giveBack))) return;
         }
+      }
+      const proofs = yield* sql<ProofCount>`
+        SELECT day, app, site, proof, answer, count FROM host_proofs
+        WHERE day < ${utcDay(at)} ORDER BY day, count DESC, app, site, proof, answer`;
+      for (const p of proofs) {
+        const by = deps.permitProofs();
+        if (by === undefined) return;
+        const take = Effect.map(
+          sql`DELETE FROM host_proofs WHERE day = ${p.day} AND app = ${p.app}
+            AND site = ${p.site} AND proof = ${p.proof} AND answer = ${p.answer} RETURNING count`,
+          (rows) => rows.length > 0,
+        );
+        const giveBack = sql`INSERT INTO host_proofs (day, app, site, proof, answer, count)
+          VALUES (${p.day}, ${p.app}, ${p.site}, ${p.proof}, ${p.answer}, ${p.count})
+          ON CONFLICT (day, app, site, proof, answer) DO UPDATE SET count = count + excluded.count`;
+        if (!(yield* sendPaced(proofQuery(p, by), deps.permitProofs, take, giveBack))) return;
       }
     }).pipe(Effect.ignoreCause, Effect.ensuring(Effect.sync(() => void (sendingAnswers = false))));
   });
@@ -599,6 +654,10 @@ export const makeReports = (config: ReportsConfig, deps: ReportsDeps) => {
             ${a.identity}, ${a.answer}, 1)
           ON CONFLICT (day, site, downloader, version, app, identity, answer)
           DO UPDATE SET count = count + 1`;
+        if (a.siteProof === undefined || deps.permitProofs() === undefined) return;
+        yield* sql`INSERT INTO host_proofs (day, app, site, proof, answer, count)
+          VALUES (${day}, ${APP_VERSION}, ${site}, ${a.siteProof}, ${a.answer}, 1)
+          ON CONFLICT (day, app, site, proof, answer) DO UPDATE SET count = count + 1`;
       }).pipe(Effect.ignore),
 
     // Every day's counts not yet dropped.
@@ -609,7 +668,7 @@ export const makeReports = (config: ReportsConfig, deps: ReportsDeps) => {
     heartbeat,
 
     // Sends the counts of the days that have ended: each day's most used
-    // answers, then one hit for the rest, each kept until the collector
+    // answers, then one hit for the rest, then the site proofs', each kept until the collector
     // answers 2xx and dropped after a week.
     sendAnswers,
 
@@ -628,6 +687,7 @@ export const makeReports = (config: ReportsConfig, deps: ReportsDeps) => {
             Effect.sync(() => void offs++),
             sql`DELETE FROM host_reports`,
             sql`DELETE FROM host_answers`,
+            sql`DELETE FROM host_proofs`,
             deps.uses?.kept.drop ?? Effect.void,
           ]).pipe(Effect.ignore),
     ),

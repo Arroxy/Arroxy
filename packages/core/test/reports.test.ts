@@ -25,6 +25,9 @@ import {
   makeReports,
   markQuery,
   moreAnswersQuery,
+  type ProofCount,
+  type ProofSaid,
+  proofQuery,
   setupQuery,
   siteLabel,
 } from "../src/reports.ts";
@@ -91,7 +94,7 @@ const harness = Effect.gen(function* () {
   const on = { yes: true, answered: true };
   const route: { now: Route } = { now: { _tag: "direct" } };
   // What was used, and whether the user's answer covers it.
-  const covers = { uses: false };
+  const covers = { uses: false, proofs: false };
   const mayUses = () => (on.yes && covers.uses ? ("answer" as const) : undefined);
   const uses = makeUses(db.sql, () => mayUses() !== undefined);
   const start = (routes: Routes = makeRoutes(() => Effect.void), sql: typeof db.sql = db.sql) =>
@@ -106,6 +109,7 @@ const harness = Effect.gen(function* () {
           Effect.sync(() => route.now),
         ),
         permit: () => (on.yes ? (on.answered ? "answer" : "default") : undefined),
+        permitProofs: () => (on.yes && covers.proofs ? "answer" : undefined),
         region: () => Promise.resolve(noRegion),
         system,
       },
@@ -280,6 +284,66 @@ it.effect(
     }).pipe(Effect.scoped),
 );
 
+it.effect(
+  "counts YouTube's codes by answer in hits of their own, each once, while the site's answers go as before, and sends and keeps none where the answer doesn't cover them or once reports are off",
+  () =>
+    Effect.gen(function* () {
+      const { srv, on, covers, start } = yield* harness;
+      const reports = start();
+      const turn = (siteProof: ProofSaid | undefined, answer: string) =>
+        reports.onAnswer({
+          site: "youtube",
+          ruled: true,
+          downloader: "yt-dlp",
+          version: "2026.12.12",
+          identity: "anonymous",
+          answer,
+          ...(siteProof === undefined ? {} : { siteProof }),
+        });
+      const proofs = () => srv.seen.filter((h) => h["sid"] === "arroxy-proofs");
+      const sentBy = (day: string) =>
+        Effect.andThen(at(day), Effect.andThen(reports.sendAnswers, Effect.sync(proofs)));
+      yield* at("2026-11-20T12:00:00Z");
+      yield* turn("sent", "ok");
+      covers.proofs = true;
+      expect(yield* sentBy("2026-11-21T12:00:00Z")).toEqual([]);
+      expect(srv.seen).toHaveLength(1);
+      yield* turn("sent", "ok");
+      yield* turn("sent", "ok");
+      yield* turn("none", "bot_check");
+      yield* turn("not_asked", "ok");
+      yield* turn(undefined, "ok");
+      yield* sentBy("2026-11-22T12:00:00Z");
+      const hit = (p: string, r: string) => ({
+        sid: "arroxy-proofs",
+        p: `/${APP_VERSION}/youtube/${p}`,
+        r,
+        by: "answer",
+      });
+      expect(proofs()).toEqual([
+        hit("sent/ok", "2-5"),
+        hit("none/bot_check", "1"),
+        hit("not_asked/ok", "1"),
+      ]);
+      expect(srv.seen.slice(1).filter((h) => h["sid"] === "arroxy-answers")).toMatchObject([
+        { p: `/${APP_VERSION}/youtube/yt-dlp/ok`, r: "2-5" },
+        { p: `/${APP_VERSION}/youtube/yt-dlp/bot_check`, r: "1" },
+      ]);
+      expect(yield* sentBy("2026-11-22T13:00:00Z")).toHaveLength(3);
+      yield* turn("sent", "ok");
+      on.yes = false;
+      yield* reports.settingChanged;
+      on.yes = true;
+      expect(yield* sentBy("2026-11-23T12:00:00Z")).toHaveLength(3);
+      // The place came to ask first: what waited goes, and no later yes sends it.
+      yield* turn("sent", "ok");
+      covers.proofs = false;
+      yield* sentBy("2026-11-24T12:00:00Z");
+      covers.proofs = true;
+      expect(yield* sentBy("2026-11-24T13:00:00Z")).toHaveLength(3);
+    }).pipe(Effect.scoped),
+);
+
 // An HTTP proxy recording each request it forwards, as undici sends one for
 // an http:// URL, on a port picked before it listens, so a route can name
 // it while nothing listens there.
@@ -353,7 +417,7 @@ it.effect(
 // The stats server's tests run against this same file under the same hash, so
 // a change to the query is made in both places or fails one of them.
 const USAGE_WIRE = new URL("./fixtures/usage-wire.json", import.meta.url);
-const USAGE_WIRE_SHA256 = "ecbe4e0331c79ce541dc62f873e52167340c213b75efd41b4f622eccf2dfb728";
+const USAGE_WIRE_SHA256 = "6e8127cfe92f1e1a0652369d459cea859637173a9d27dd7e158ecd80ebfac204";
 
 it("sends the hits the stats server's example shows, field for field", () => {
   const text = fs.readFileSync(USAGE_WIRE);
@@ -374,6 +438,15 @@ it("sends the hits the stats server's example shows, field for field", () => {
     answer: "ok",
     count: 1,
     ...a,
+  });
+  const proofed = (p: Partial<ProofCount>): ProofCount => ({
+    day: "2026-12-22",
+    app: "1.2.3",
+    site: "youtube",
+    proof: "sent",
+    answer: "ok",
+    count: 1,
+    ...p,
   });
   expect(example).toEqual({
     heartbeat: heartbeatQuery(system, "winget", "1-7d", "answer"),
@@ -418,6 +491,9 @@ it("sends the hits the stats server's example shows, field for field", () => {
       "answer",
     ),
     answersMore: moreAnswersQuery("1.2.3", 12, "answer"),
+    proofSent: proofQuery(proofed({ count: 3 }), "answer"),
+    proofNone: proofQuery(proofed({ proof: "none", answer: "bot_check" }), "default"),
+    proofNotAsked: proofQuery(proofed({ proof: "not_asked", count: 30 }), "answer"),
     marked: markQuery({ day: "2026-11-24", mark: "clip" }, "answer"),
     markedByDefault: markQuery({ day: "2026-11-25", mark: "agent.claude_code" }, "default"),
     // The server counts no other: a new one goes on its list first.

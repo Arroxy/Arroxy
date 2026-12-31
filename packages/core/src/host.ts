@@ -80,7 +80,7 @@ import {
 import { lookFor as lookOf, OldLook, type OldLookPart, tells as tellsLook } from "./old-look.ts";
 import { type Feedback, type FeedbackConfig, makeFeedback } from "./feedback.ts";
 import { machineNames, redactSecrets } from "./redaction.ts";
-import { type Answer, makeReports, type ReportsConfig, systemOf } from "./reports.ts";
+import { type Answer, makeReports, PROOF_WORDS, type ReportsConfig, systemOf } from "./reports.ts";
 import { makeConsent, noRegion, type ReportsAnswer } from "./consent.ts";
 import {
   type Call,
@@ -1496,6 +1496,7 @@ export const makeHost = (
           sql: machine.sql,
           route,
           permit: () => consent.permit(settings.usageReports),
+          permitProofs: () => consent.permitMark(settings.usageReports, PROOF_WORDS),
           region: consent.region,
           ...(uses === undefined
             ? {}

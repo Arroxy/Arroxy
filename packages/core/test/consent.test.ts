@@ -10,6 +10,7 @@ import { Effect } from "effect";
 import { makeConsent } from "../src/consent.ts";
 import { makeHub } from "../src/hub.ts";
 import { makeSettings } from "../src/settings.ts";
+import { PROOF_WORDS } from "../src/reports.ts";
 import { wordsOf } from "../src/uses.ts";
 import { openFresh } from "./fresh.ts";
 
@@ -69,7 +70,7 @@ it.effect.each(releases)(
 );
 
 // 1.1.0's words named what was used, 1.2.0's Arroxy's own asks too, 1.3.0's what
-// was downloaded, and none a file's type.
+// was downloaded, and none a file's type or YouTube's codes.
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
 it.effect.each([
   ["1.1.0", "default", "default"],
@@ -94,6 +95,7 @@ it.effect.each([
             type: consent.permitMark(yes, wordsOf("file_type.zip")),
             group: consent.permitMark(yes, wordsOf("file_group.archives")),
             typesOf: consent.permitMark(yes, wordsOf("file_done")),
+            codes: consent.permitMark(yes, PROOF_WORDS),
             notice: consent.notice(yes),
           },
           place,
@@ -107,6 +109,7 @@ it.effect.each([
           type: waits("default"),
           group: waits("default"),
           typesOf: waits("default"),
+          codes: waits("default"),
           notice: undefined,
         });
       }

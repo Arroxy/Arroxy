@@ -2223,6 +2223,42 @@ describe("usage reports", () => {
       }).pipe(Effect.scoped),
   );
 
+  it.effect(
+    "YouTube's codes are counted where the place asks first only from a yes to words that name them, and elsewhere unless the answer is no",
+    () =>
+      Effect.gen(function* () {
+        const srv = yield* collector;
+        for (const [place, answer, counted] of [
+          ["DE", undefined, 0],
+          ["DE", { allow: true, words: 5 }, 0],
+          ["DE", { allow: true, words: WORDS }, 1],
+          ["US", { allow: true, words: 5 }, 1],
+          ["US", { allow: false, words: WORDS }, 0],
+        ] as const) {
+          const { host, db } = yield* machine(srv.url);
+          const core = host(answer, [place]);
+          yield* Effect.scoped(
+            Effect.gen(function* () {
+              yield* core.start;
+              yield* core.answered({
+                site: "youtube",
+                ruled: true,
+                downloader: "yt-dlp",
+                version: "2026.12.12",
+                identity: "anonymous",
+                answer: "ok",
+                siteProof: "sent",
+              });
+              expect(
+                yield* db.sql`SELECT proof FROM host_proofs`,
+                `${place}, ${JSON.stringify(answer)}`,
+              ).toHaveLength(counted);
+            }),
+          );
+        }
+      }).pipe(Effect.scoped),
+  );
+
   // The share who say yes is what these marks are for, so a yes to the words
   // before them lets out neither half where the place asks.
   it.effect(

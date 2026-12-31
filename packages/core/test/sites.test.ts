@@ -9972,8 +9972,10 @@ const jsRuntimeRef: ToolRef = {
 const proofSetup = (
   minters: ReturnType<typeof minterProcesses>,
   bgutils: Readied = { _tag: "ready", ref: bgutilsRef },
+  hears: Partial<Pick<Host, "answered">> = {},
 ) =>
   setupWith(undefined, (calls) => [{ ...fake(calls), siteProofs: true }], undefined, {
+    ...hears,
     ensureTool: (tool) =>
       Effect.succeed<Readied>(
         tool === "bgutils"
@@ -10089,6 +10091,50 @@ it.effect(
       expect(sites.attemptOf(step("a", "probe"))?.n).toBe(2);
       yield* Deferred.await(m.spawned[0]!.closed);
       expect(yield* attempt("b", "network")).toEqual(Option.some("proof-2:visitor-1"));
+    }),
+);
+
+it.effect(
+  "each YouTube answer told for the usage reports says whether a code was asked for and given, and another site's says nothing of one",
+  () =>
+    Effect.gen(function* () {
+      const heard: Array<unknown> = [];
+      const youtube = (id: string) => `https://www.youtube.com/watch?v=${id.repeat(11)}`;
+      const core = (mode: "ready" | "fail") =>
+        Effect.gen(function* () {
+          const m = minterProcesses();
+          m.state.mode = mode;
+          const { probe, call, finish } = yield* proofSetup(m, undefined, {
+            answered: (a) => Effect.sync(() => void heard.push([a.site, a.answer, a.siteProof])),
+          });
+          return (task: string, link: string, asks: boolean, why?: "bot_check") =>
+            Effect.gen(function* () {
+              yield* TestClock.adjust("10 seconds");
+              yield* probe(task, link);
+              const c = yield* call;
+              if (asks) yield* c.run.siteProof!("visitor-1");
+              yield* finish(
+                c,
+                why === undefined
+                  ? { ok: probed(link) }
+                  : { error: failing({ _tag: "downloader", why }) },
+              );
+            });
+        });
+      const turn = yield* core("ready");
+      yield* turn("a", youtube("a"), true);
+      yield* turn("b", youtube("b"), false);
+      yield* turn("c", "https://example.org/c", false);
+      yield* turn("d", youtube("d"), true, "bot_check");
+      const unanswered = yield* core("fail");
+      yield* unanswered("e", youtube("e"), true);
+      expect(heard).toEqual([
+        ["youtube", "ok", "sent"],
+        ["youtube", "ok", "not_asked"],
+        ["example.org", "ok", undefined],
+        ["youtube", "bot_check", "sent"],
+        ["youtube", "ok", "none"],
+      ]);
     }),
 );
 

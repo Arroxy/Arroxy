@@ -1519,10 +1519,12 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Ruled out: telling a fork by its update feed, since a fork that puts its own address in `RELEASE_FEED` still passes as the shipping one.
   The `usage_reports` setting is the user's answer to one question and ships unset;
   what unset means comes from the places the OS names (`consent.ts`, "Three verdicts"), and when it is asked is in What Arroxy asks by itself.
-  What goes out is named in those words and nowhere else: the heartbeat, each tool setup, what was used that day, and, once a UTC day has ended, how often each downloader answered each site and with what (`reports.ts`, `answerQuery`):
+  What goes out is named in those words and nowhere else: the heartbeat, each tool setup, what was used that day, and, once a UTC day has ended, how often each downloader answered each site and with what (`reports.ts`, `answerQuery`), and how those answers fell by whether yt-dlp asked for YouTube's site proof and was given one (`proofQuery`):
   the site, the downloader and its tool's version, the identity, the answer and a bucket of how many times, never a link, an item, an account, a platform or a language.
   A site with a rule goes by its key, any other by its main domain by the public suffix list, so a name in a subdomain never leaves, and a host no public site can be (one label, an IP address, a port of its own, `.local`, `.lan`, `.internal`, `.home.arpa`, `.onion`) as `private`; a day's forty most used answers are hits of their own and the rest one `more`.
-  Why: the collector counts install-days, so one heavy user can't bend a site's numbers, and a reader that broke for everyone shows the next day as `ok` falling and `unreadable` rising for one tool version.
+  The site proofs go in hits of their own, with the site, the answer and the bucket alone, and only from a turn that could ask.
+  Why: as a field of the answers' hits they would split one answer into two, and every count of answers would mean something else from that version on.
+  Why the answers' form: the collector counts install-days, so one heavy user can't bend a site's numbers, and a reader that broke for everyone shows the next day as `ok` falling and `unreadable` rising for one tool version.
   What was used goes as usage marks, each at most once a day in a hit of its own, true or absent (`uses.ts`, which holds the one list of them).
   A mark is a way in, a feature, a changed setting's or default's name, an agent app, what sort of thing a finished download made, the type of a file it made, or the sort of cause one failed for;
   or it is one of the buttons that end the first start and answer the import, or what came of Arroxy's asks for a star and for feedback in a person's own window.
