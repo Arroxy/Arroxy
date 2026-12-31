@@ -5,8 +5,10 @@ import { describe, expect, it, vi } from "@effect/vitest";
 import { NodeFileSystem } from "@effect/platform-node";
 import {
   Cause,
+  Deferred,
   Effect,
   Exit,
+  Fiber,
   FileSystem,
   Layer,
   Option,
@@ -15,6 +17,7 @@ import {
   Stream,
 } from "effect";
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
+import { TestClock } from "effect/testing";
 import type { DownloaderReport, ProbeReport, Progress } from "@arroxy/engine/downloader";
 import { writeLinks } from "@arroxy/engine/privateFile";
 import {
@@ -3225,6 +3228,104 @@ describe("fetch", () => {
 describe("fetch of a range, subtitles and a thumbnail", () => {
   const readJson = (file: string) =>
     Effect.promise(() => fsp.readFile(file, "utf8")).pipe(Effect.map((t) => JSON.parse(t)));
+
+  // Bug: the FFmpeg yt-dlp hands a stream to waits on a silent site without end,
+  // so the download kept its slot, and everything behind it waited.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([
+    ["goes silent fails, to be tried again", false],
+    ["still brings something, however slowly, goes on", true],
+  ] as const)("a stream FFmpeg reads whose site %s", ([, comes]) =>
+    Effect.gen(function* () {
+      const folder = yield* tempFolder;
+      const part = path.join(folder, "hls.mp4.part");
+      let size = 1000;
+      const started = yield* Deferred.make<void>();
+      const info = {
+        id: "a",
+        title: "a",
+        extractor_key: "Site",
+        formats: [
+          { format_id: "hls", url: "https://site.test/a.m3u8", ext: "mp4", protocol: "m3u8" },
+        ],
+      };
+      const fetching = yield* Effect.forkChild(
+        fetchWith(
+          folder,
+          {
+            sized: [[part, size]],
+            started: () => Deferred.doneUnsafe(started, Effect.void),
+            ended: () => new Promise(() => {}),
+          },
+          [{ format: "hls", parts: ["video"] }],
+          {
+            info,
+            // Answered at once, so that the test's clock alone decides when.
+            fs: () => ({
+              readDirectory: (f) => Effect.sync(() => nodeFs.readdirSync(f)),
+              stat: (f) =>
+                f.endsWith(".part")
+                  ? Effect.sync(() => ({ size: BigInt(size), mtime: Option.none() }) as never)
+                  : Effect.sync(() => ({ size: 1n, mtime: Option.none() }) as never),
+            }),
+          },
+        ),
+      );
+      yield* Deferred.await(started);
+      for (let minute = 0; minute < 11; minute++) {
+        if (comes && minute % 9 === 0) size++;
+        yield* TestClock.adjust("1 minute");
+      }
+      if (comes) return expect(fetching.pollUnsafe()).toBeUndefined();
+      const { result } = yield* Fiber.join(fetching);
+      expect(result).toMatchObject({
+        _tag: "Failure",
+        cause: {
+          reasons: [{ error: { code: "network", class: { _tag: "backoff" }, format: "hls" } }],
+        },
+      });
+    }),
+  );
+  it.effect("a subtitles run that goes silent fails with the tracks that came", () =>
+    Effect.gen(function* () {
+      const folder = yield* tempFolder;
+      const fileOf = (tag: string) => path.join(folder, `subtitle.${tag}.vtt`);
+      const started = yield* Deferred.make<void>();
+      const track = (tag: string) => [{ url: `https://site.test/${tag}.vtt`, ext: "vtt" }];
+      const fetching = yield* Effect.forkChild(
+        fetchWith(
+          folder,
+          {
+            writes: [fileOf("de")],
+            started: () => Deferred.doneUnsafe(started, Effect.void),
+            ended: () => new Promise(() => {}),
+          },
+          ["de", "en"].map((tag) => ({ format: `sub:${tag}:vtt`, parts: [`subtitle:${tag}`] })),
+          {
+            info: {
+              id: "a",
+              title: "a",
+              extractor_key: "Site",
+              formats: [],
+              subtitles: { de: track("de"), en: track("en") },
+            },
+            // Answered at once, so that the test's clock alone decides when.
+            fs: () => ({
+              readDirectory: (f) => Effect.sync(() => nodeFs.readdirSync(f)),
+              stat: () => Effect.sync(() => ({ size: 1n, mtime: Option.none() }) as never),
+            }),
+          },
+        ),
+      );
+      yield* Deferred.await(started);
+      for (let minute = 0; minute < 11; minute++) yield* TestClock.adjust("1 minute");
+      const { result } = yield* Fiber.join(fetching);
+      expect(errorOf(result)).toMatchObject({
+        code: "network",
+        fetched: [{ parts: ["subtitle:de"], path: fileOf("de") }],
+      });
+    }),
+  );
 
   // FFmpeg 8.1 and older don't verify a certificate unless told to, and the
   // build macOS ships is 8.1: the FFmpeg yt-dlp starts for a stream it hands

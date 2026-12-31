@@ -3397,6 +3397,57 @@ const repaired = (c: Call, id: string, file: string) =>
       .pipe(Effect.mapError((e) => engineError("write", backoff, { raw: String(e) })));
   });
 
+// `running`, a run that may have yt-dlp hand a stream to FFmpeg, stopped as a
+// failure once it was silent for QUIET_LOOKS looks in a row: no progress
+// (`lines`, the lines it printed), and nothing written in its folder.  yt-dlp's
+// own requests have a time limit, but that FFmpeg waits on a silent site
+// without end.  FFmpeg's own limit (`-rw_timeout`) can't be used: it
+// takes a stretch cut off by it for one that ended, goes on with the next and
+// exits 0, with a hole in the file (FFmpeg 9.1); and `-xerror` ends as well a
+// good stream whose stretches were joined from several, as around an ad.
+// Looks are counted, not time, so that a computer that slept isn't taken for a
+// silent site.  Ten minutes, a starting value: FFmpeg writes nothing until it
+// has read up to 5 MB, which a slow line takes minutes for.  A run that keeps a
+// pause between its requests may take several in a row unseen, as when it looks
+// up a link that expired, so it is given PAUSES of them more.  A folder that
+// can't be read tells nothing.  It counts toward giving up, unlike a site that
+// gives no answer: each try of such a stream starts over, which could go on without end.
+const LOOK = Duration.seconds(30);
+const QUIET_LOOKS = 20;
+const PAUSES = 10;
+const unlessSilent = <A, E, R>(
+  c: Call,
+  running: Effect.Effect<A, E, R>,
+  spacing: number | undefined,
+  lines: () => number = () => 0,
+) => Effect.raceFirst(running, silence(c, spacing, lines));
+const silence = (c: Call, spacing: number | undefined, lines: () => number) =>
+  Effect.gen(function* () {
+    const looks = QUIET_LOOKS + Math.ceil((PAUSES * (spacing ?? 0)) / Duration.toMillis(LOOK));
+    const written = c.fs.readDirectory(c.folder).pipe(
+      Effect.flatMap((names) =>
+        Effect.forEach(names, (n) =>
+          Effect.map(c.fs.stat(`${c.folder}/${n}`), (i) => [
+            n,
+            String(i.size),
+            Option.match(i.mtime, { onNone: () => 0, onSome: Number }),
+          ]),
+        ),
+      ),
+      Effect.map((files) => JSON.stringify([lines(), files])),
+      Effect.option,
+    );
+    let last = yield* written;
+    for (let quiet = 0; quiet < looks;) {
+      yield* Effect.sleep(LOOK);
+      const now = yield* written;
+      const same = Option.isSome(now) && Option.isSome(last) && now.value === last.value;
+      quiet = same ? quiet + 1 : 0;
+      last = now;
+    }
+    return yield* Effect.fail(engineError("network", backoff, { raw: "the stream went silent" }));
+  });
+
 // The picked media formats, each whole, one file each, `<format_id>.<ext>`.
 // `fresh`: begun again, whatever is there.
 const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
@@ -3660,9 +3711,23 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
           Effect.asVoid,
         );
       };
-      const ran = yield* Effect.scoped(
-        runYtdlp(c.spawner, commandOf(c.tools, argsOf(infoFile), c.folder), onLine, c.run),
-      ).pipe(Effect.ensuring(notes.keepOwed)); // Stopped by a pause too.
+      let lines = 0;
+      const heard = (l: string) => Effect.suspend(() => (lines++, onLine(l)));
+      const running = Effect.scoped(
+        runYtdlp(c.spawner, commandOf(c.tools, argsOf(infoFile), c.folder), heard, c.run),
+      );
+      const ran = yield* (
+        ids.every((id) => whole.has(id)) ? running : unlessSilent(c, running, spacing, () => lines)
+      ).pipe(
+        // The first without a file, as below.
+        Effect.mapError((e) =>
+          ofFormat(
+            e,
+            ids.find((id) => !files.has(id)),
+          ),
+        ),
+        Effect.ensuring(notes.keepOwed), // Stopped by a pause too.
+      );
       // One still waiting would note a file already done with.
       yield* FiberSet.clear(looks);
       if (ran.exit !== 0) {
@@ -4626,12 +4691,10 @@ const fetchSubtitles = (c: Call, picks: ReadonlyArray<Pick>) =>
           "-o",
           `${c.folder.replace(/%/g, "%%")}/subtitle.%(ext)s`,
         ];
-        return yield* runYtdlp(
-          c.spawner,
-          commandOf(c.tools, args, c.folder),
-          () => Effect.void,
-          c.run,
+        const running = Effect.scoped(
+          runYtdlp(c.spawner, commandOf(c.tools, args, c.folder), () => Effect.void, c.run),
         );
+        return yield* unlessSilent(c, running, spacing);
       });
     const isHere = (t: (typeof tracks)[number]) =>
       c.fs.exists(t.file.path).pipe(Effect.orElseSucceed(() => false));
@@ -4642,11 +4705,17 @@ const fetchSubtitles = (c: Call, picks: ReadonlyArray<Pick>) =>
     let asked = tracks;
     let refused: DownloaderError | undefined;
     let inARow = 0;
-    let ran: Effect.Success<ReturnType<typeof runFor>>;
+    let stderr: ReadonlyArray<string> = [];
     let error: DownloaderError | undefined;
     for (;;) {
-      ran = yield* runFor(asked);
-      error = ran.exit === 0 ? undefined : classify(ran.stderr);
+      const ran = yield* Effect.result(runFor(asked));
+      if (Result.isFailure(ran)) {
+        // What came before it went silent, or its tool failed, stays.
+        error = ran.failure;
+        break;
+      }
+      stderr = ran.success.stderr;
+      error = ran.success.exit === 0 ? undefined : classify(stderr);
       if (error?._tag !== "engine_error" || error.code !== SUBTITLE_REFUSED) break;
       refused ??= error;
       const missing = yield* missingOf(asked);
@@ -4672,7 +4741,7 @@ const fetchSubtitles = (c: Call, picks: ReadonlyArray<Pick>) =>
     return yield* Effect.fail({
       ...engineError("files_missing", notReadable, {
         params: { formats: tracks.filter((t) => !here.includes(t)).map((t) => t.file.format) },
-        raw: ran.stderr.slice(-5).join("\n"),
+        raw: stderr.slice(-5).join("\n"),
       }),
       ...came,
     });

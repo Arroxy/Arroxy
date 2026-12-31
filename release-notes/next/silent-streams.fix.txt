@@ -1,0 +1,1 @@
+A video stream whose site stops sending is tried again after ten minutes. It could keep its place for good, and every download behind it waited.
