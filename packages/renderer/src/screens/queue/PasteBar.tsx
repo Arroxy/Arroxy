@@ -519,7 +519,7 @@ export function PasteBar({
             hint={x.t(flow.clearsPaste ? "add.clearPaste" : "add.clearBox")}
             render={
               <Button
-                size="icon-sm"
+                size="icon"
                 variant="ghost"
                 aria-label={x.t(flow.clearsPaste ? "add.clearPaste" : "add.clearBox")}
                 disabled={busy}
@@ -533,7 +533,12 @@ export function PasteBar({
             <X aria-hidden />
           </Hinted>
         ) : (
-          <PasteButton disabled={looking} onClick={() => void pasteClipboard()} />
+          <PasteButton
+            // While copied links wait, their Open is the filled one.
+            main={!flow.copied.length}
+            disabled={looking}
+            onClick={() => void pasteClipboard()}
+          />
         )
       }
     >
@@ -680,8 +685,6 @@ const CHOOSE = "arroxy-add-choose";
  * The bar's frame: the link field with what ends it, then what the bar
  * shows under it (`children`), in the one card the queue shows above its
  * list. The demonstration on first start's last screen draws this same frame.
- * It keeps old Arroxy's look, so DESIGN.md's rule against bare-text buttons
- * leaves it out (`data-add-bar`).
  */
 export function AddFrame({
   root,
@@ -702,16 +705,22 @@ export function AddFrame({
       {/* A container, so where the bar is narrow its tiles stack. */}
       <div
         data-ground="stage"
-        className="@container/paste flex flex-col gap-2 rounded-[10px] border bg-card p-2 pt-1"
+        className="@container/paste flex flex-col gap-2 rounded-[10px] border bg-card p-2"
       >
-        {/* The field pads itself, so what follows comes 4 px closer. */}
-        <div data-link-field className="-mb-1 flex items-start gap-2 ps-1.5">
+        {/* The frame is the whole box's, so its icon and its button lie in the field. */}
+        <div
+          data-link-field
+          className="group/link flex min-h-11 items-start gap-2 rounded-md border border-field bg-background p-[5px] ps-2.5 transition-[border-color,box-shadow] duration-150 has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-3 has-[textarea:focus-visible]:ring-ring/30"
+        >
           <Icon
-            className="mt-[calc(0.625rem*var(--text-scale,1)-0.25rem)] size-4 shrink-0 text-muted-foreground"
+            className="mt-[calc(0.625rem*var(--text-scale,1)-0.125rem)] size-4 shrink-0 text-muted-foreground group-has-[textarea:placeholder-shown]/link:text-primary"
             aria-hidden
           />
           {field}
-          {trailing}
+          {/* As tall as the first line, so what ends it is in that line's middle at any text size. */}
+          <div className="flex h-[calc(1.25rem*var(--text-scale,1)+0.75rem)] min-h-8 shrink-0 items-center gap-2">
+            {trailing}
+          </div>
         </div>
         {children}
       </div>
@@ -739,7 +748,7 @@ export function LinkField({
       aria-label={x.t("add.label")}
       dir="auto"
       className={cn(
-        "max-h-[calc(3lh+0.5rem)] min-h-0 resize-none rounded-none border-0 bg-transparent px-0 py-1 text-md leading-[calc(4/3)] placeholder:break-normal shadow-none placeholder:indent-0.5 focus-visible:ring-0 dark:bg-transparent",
+        "max-h-[calc(3lh+0.75rem)] min-h-0 resize-none rounded-none border-0 bg-transparent px-0 py-1.5 text-md leading-[calc(4/3)] placeholder:break-normal placeholder:text-foreground shadow-none placeholder:indent-0.5 focus-visible:ring-0 dark:bg-transparent",
         wraps === "words" ? "wrap-anywhere" : "break-all",
       )}
       {...props}
@@ -749,9 +758,18 @@ export function LinkField({
 
 /**
  * The bar's Paste button, which reads the clipboard. It takes ✕'s place, so the second click of
- * a double-click there pastes nothing.
+ * a double-click there pastes nothing. `main`: it is the bar's filled button, as nothing else waits
+ * for a press.
  */
-export function PasteButton({ disabled, onClick }: { disabled?: boolean; onClick: () => void }) {
+export function PasteButton({
+  main,
+  disabled,
+  onClick,
+}: {
+  main: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
   const x = useText();
   return (
     <Hinted
@@ -759,8 +777,8 @@ export function PasteButton({ disabled, onClick }: { disabled?: boolean; onClick
       keys="Mod+V"
       render={
         <Button
-          size="sm"
-          variant="ghost"
+          variant={main ? "default" : "outline"}
+          className="px-4.5"
           disabled={disabled}
           onClick={(e) => {
             if (e.detail < 2) onClick();
@@ -1257,6 +1275,7 @@ function Panel({
       hint={o.hint ?? hint}
       keys={o.keys ? keysOf("add.now") : undefined}
       main={o.main}
+      idle={kind === "none"}
       disabled={!can(o.pr)}
       // With a link typed over a paste of several, only the paste's own Download is on its way.
       sending={

@@ -329,7 +329,8 @@ export function DemoAddBar({
           activeProfileOf(s.profiles, picked ?? profile ?? s.prefs.activeProfile),
         )}
         main
-        disabled={empty && several === undefined}
+        idle={!held}
+        disabled={!held}
         note={withText(sends)}
         onClick={none}
         more={x.t("add.bar.more", { tile: title })}
@@ -359,11 +360,11 @@ export function DemoAddBar({
           {pasting ? <KeysPill keys="Mod+V" /> : null}
           <span data-aim="paste" className="flex">
             {held ? (
-              <Button size="icon-sm" variant="ghost">
+              <Button size="icon" variant="ghost">
                 <X aria-hidden />
               </Button>
             ) : (
-              <PasteButton onClick={none} />
+              <PasteButton main onClick={none} />
             )}
           </span>
         </>

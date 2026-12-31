@@ -844,7 +844,6 @@ One primary (filled) button per area.
 Secondary actions share one style, the outlined button.
 No bare-text button: an action that stands on its own, at a row's end or under a section, is an outlined button, and a link-styled one sits only inside a line of text, where it reads as part of the sentence.
 A row as wide as its list, a disclosure (a control that shows or hides what follows it), a choice in a list, menu or tabs, a place in a nav or a breadcrumb and a name that opens or edits what it names (a channel's name, a profile's name over its choices, the profile a picker shows) are not actions of this kind and keep their own look.
-One exception keeps bare text: the add bar keeps old Arroxy's look, so the people who come from it find its front door unchanged.
 The screen tests, run by hand with `ARROXY_BARE_TEXT=1`, fail on any other bare-text button in the states they check (`packages/renderer/test/screens/bareText.ts`).
 Every choice of one of several (a list's filters, first start's light or dark, a list's one profile or several) is one joined track of outlined toggles, the `ToggleGroup` with `variant="outline"`, so it reads as one choice rather than as actions; the selected one is tinted blue with a blue ring.
 What is picked by its looks, light or dark and a theme, is picked from small drawings in its own colours instead: the picked one has a blue ring and a mark beside it (a check, a sun, a moon), so colour isn't its only sign.
@@ -870,7 +869,15 @@ For one plain video, or a list taken whole, there is none.
 Every other button keeps the 32 px and the full rounding of Layout and Shapes.
 Why: adding a link is the app's one everyday job and the bar its front door, so its first press gets the biggest target, in the shape old Arroxy's users know; two tiles of one size side by side read as two ways to take the link, a video or its list, not an action and an extra; and a tile keeps its place and size while late facts change only its label (No button waits).
 The profile is picked for most links and decides what Download makes, so it is the one other thing as tall.
+While the box is empty, Download is grey (`foreground` at 7%, `muted-foreground` words) and not a faded blue, and turns blue as a link comes: the bar's one colour is on the next step.
 Ruled out: the profile and Just this once in one box beside Download, 24 px each, where the button used daily was no bigger than the one used now and then, and most of the box took no press.
+
+**The add bar's box is where a new person starts, so it reads as a box at first sight.**
+It has a field's frame, 44 px tall with an 8 px radius, `background` inside it and the focus ring round the whole of it, and its hint is in `foreground`.
+While it is empty its icon is blue and Paste at its end is the bar's filled button, 32 px; while a paste waits, ✕, which clears it, has Paste's place.
+It is as tall with a link in it as without, so Download doesn't move from under the pointer as a link comes.
+Why: with no frame, grey words and Paste as bare text it read as a heading over the blue Download, which couldn't be pressed yet, while Find and the profile under it had frames; people looked for the place to paste with it in front of them.
+Ruled out: the whole box in blue, loud every day and as if already focused; and a box that is large until the first download, which no one who updates would see.
 
 **The profile comes first, and Just this once stands by it**, under it on the add bar, beside it on Watch and, as its icon alone, on Explore's toolbar.
 The profile's picker lists the profiles and nothing else, by group, in three columns, or two where it is narrow, each read down, so all of them show at once.
@@ -885,7 +892,7 @@ Ruled out: both in the profile's picker, where the changes took more room than t
 
 **The add bar takes no more height than it needs**, since the downloads under it are what people came to watch: 8 px between its rows and around it, and a row's empty end is used before a new row is added.
 Its box holds one link, or the words of one search, a long one wrapped to three lines at most.
-Copied links waiting for the person are one 44 px row under the box, the same for two or twenty: how many, their sites, Open and ✕; Open is the filled button while the box is empty and no paste waits, the box's Download staying in its place, disabled.
+Copied links waiting for the person are one 44 px row under the box, the same for two or twenty: how many, their sites, Open and ✕; Open is the filled button while the box is empty and no paste waits, the box's Download staying in its place, disabled, and Paste outlined.
 What a pasted link's look-up found is a 52 px card, its picture beside two lines; where the bar is under 672 px it is 68 px, with a line more for its note.
 A link the person already has gets the same card before any look-up, with the title and picture of what they have, which stay until the look-up's own come.
 

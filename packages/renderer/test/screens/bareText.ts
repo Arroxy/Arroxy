@@ -13,9 +13,8 @@ import type { Page } from "playwright";
  * holds it), a disclosure (shows or hides what follows it, opening no
  * popup), a choice in a list, menu, tabs or group of radios, a place in a
  * nav or the sidebar, a name that opens or edits what it names
- * (`data-names`), a part of one filled shape that buttons share, as a main
- * button and its arrow do on glass, and DESIGN.md's one exception, the add bar
- * (`data-add-bar`).  A web link (`<a href>`) isn't a button and isn't
+ * (`data-names`), and a part of one filled shape that buttons share, as a main
+ * button and its arrow do on glass.  A web link (`<a href>`) isn't a button and isn't
  * judged.  A button the pointer rests on or the keyboard has focused draws
  * its hover fill or focus ring, so it passes in that state.  Each is named
  * by its words and the start of its markup.
@@ -115,7 +114,7 @@ export const bareTextButtons = (page: Page): Promise<ReadonlyArray<string>> =>
       if (el.closest("[aria-hidden=true], [inert]")) return [];
       if (roles.test(el.getAttribute("role") ?? "")) return [];
       if (el.hasAttribute("aria-current")) return [];
-      if (el.closest("nav, [role=navigation], [data-sidebar], [data-add-bar]")) return [];
+      if (el.closest("nav, [role=navigation], [data-sidebar]")) return [];
       if (el.hasAttribute("data-names")) return [];
       if (el.hasAttribute("aria-expanded") && !el.hasAttribute("aria-haspopup")) return [];
       const words = drawn(el, () => false)

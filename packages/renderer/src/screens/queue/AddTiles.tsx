@@ -33,7 +33,8 @@ import { cn } from "@/lib/utils";
  * A download tile: its icon, its title and, given a `menu`, its ▾, which
  * opens the menu in a popover. `main`: the filled one, the bar's one primary
  * action; else outlined. Disabled only while there is nothing to download:
- * a late fact changes its title, never whether it is there. `sending`: its
+ * a late fact changes its title, never whether it is there. `idle`: the box
+ * holds nothing to download yet, so the filled one is grey. `sending`: its
  * press, or its menu's, is on its way, which the core may take seconds over
  * for thousands of links; a spinner says so, but never for a moment's send.
  */
@@ -43,6 +44,7 @@ export function DownloadTile({
   hint,
   keys,
   main,
+  idle = false,
   disabled,
   sending = false,
   menuDisabled,
@@ -59,6 +61,7 @@ export function DownloadTile({
   hint: string;
   keys?: Keys | undefined;
   main: boolean;
+  idle?: boolean;
   disabled: boolean;
   sending?: boolean;
   onClick: () => void;
@@ -71,7 +74,10 @@ export function DownloadTile({
   buttonRef?: Ref<HTMLButtonElement>;
 }) {
   const [open, setOpen] = useState(false);
-  const look = main ? "default" : "outline";
+  const rests = main && idle;
+  const look = rests ? "secondary" : main ? "default" : "outline";
+  // Grey, not faded: its words stay as readable as any grey ones.
+  const grey = rests && "bg-foreground/7 text-muted-foreground disabled:opacity-100";
   const spins = useWaited(sending, 300);
   return (
     <div className="flex min-w-0 flex-1">
@@ -89,6 +95,7 @@ export function DownloadTile({
             className={cn(
               "h-12 min-h-[calc(2lh+0.5rem)] min-w-0 flex-1 justify-start gap-2.5 rounded-md px-3 text-start",
               menu && "rounded-e-none",
+              grey,
             )}
           />
         }
@@ -111,7 +118,8 @@ export function DownloadTile({
                 aria-label={more}
                 className={cn(
                   "h-12 min-h-[calc(2lh+0.5rem)] w-10 rounded-s-none rounded-e-md border-s-0 px-0",
-                  main && "border-s! border-primary-foreground/25",
+                  main && !rests && "border-s! border-primary-foreground/25",
+                  grey,
                 )}
               />
             }

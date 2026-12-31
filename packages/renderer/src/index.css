@@ -559,8 +559,6 @@
   }
   /* Where links go is a field, cut into the pane. */
   & [data-link-field] {
-    margin-bottom: 0;
-    border-radius: var(--radius-lg);
     background: var(--glass-field);
   }
   /* Words on a tint of their own colour, as a chip's, stand on a solid one: over light it would take them near black or white. */
