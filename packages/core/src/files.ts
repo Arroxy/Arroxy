@@ -32,7 +32,7 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { pipeline } from "node:stream/promises";
-import { Data, Effect, Exit, Semaphore } from "effect";
+import { Data, Effect, Exit, type Scope, Semaphore } from "effect";
 
 type Errno = NodeJS.ErrnoException;
 export const codeOf = (e: unknown) => (e as Errno | undefined)?.code ?? "";
@@ -235,11 +235,15 @@ export const fileOps = {
     await handle.close();
     return "flushed";
   },
-  // Flushes what was written through `handle`, on a drive that can.
-  flush: (handle: fs.promises.FileHandle): Promise<void> =>
-    handle.sync().catch((e: unknown) => {
-      if (!unsyncable.has(codeOf(e)) && codeOf(e) !== "EISDIR") throw e;
-    }),
+  // Flushes the file `handle` is open on, on a drive that can.
+  flush: (handle: fs.promises.FileHandle): Promise<"flushed" | "unable"> =>
+    handle.sync().then(
+      () => "flushed",
+      (e: unknown) => {
+        if (!unsyncable.has(codeOf(e)) && codeOf(e) !== "EISDIR") throw e;
+        return "unable";
+      },
+    ),
   // Flushes a folder's own list of names, which no flush of a file sees to.
   // `unable` wherever that says nothing of the files: a drive or a share that
   // can't, a folder this user may only write in.  Fails only as a drive does
@@ -426,6 +430,21 @@ export type Digest = "sha256" | "sha512";
 
 export interface Writer {
   readonly write: (chunk: Uint8Array) => Effect.Effect<void, unknown>;
+  readonly close: Effect.Effect<void>;
+}
+
+/** A file another program writes, held open to be flushed and read (`Files.open`). */
+export interface Opened {
+  readonly size: Effect.Effect<number, unknown>;
+  // Up to `length` bytes from `at`: fewer where the file ends.
+  readonly read: (at: number, length: number) => Effect.Effect<Uint8Array, unknown>;
+  // Flushes the file to its drive.  Once one failed, each later one fails too,
+  // though its caller gave up on that one: an OS tells of lost bytes once.
+  readonly flush: Effect.Effect<"flushed" | "unable", unknown>;
+  // Whether the name it was opened by still leads to it.  Fails where the
+  // handle no longer answers, as once its drive was pulled out.
+  readonly isNamed: Effect.Effect<boolean, unknown>;
+  // Closed too when its scope ends.
   readonly close: Effect.Effect<void>;
 }
 
@@ -1184,6 +1203,52 @@ export const makeFiles = (
           Effect.onError(() => Effect.sync(close)),
         );
       }),
+    // The file at `p`, held open until the scope ends; undefined when nothing
+    // is there.  A program may write, rename or delete it meanwhile.
+    open: (p: string): Effect.Effect<Opened | undefined, unknown, Scope.Scope> =>
+      Effect.map(
+        Effect.acquireRelease(
+          checked(
+            [p],
+            (h) => h === undefined,
+            on(p, () => fs.promises.open(p, "r+").catch(orAbsent<fs.promises.FileHandle>)),
+          ),
+          // Not waited for: a quiet drive may never answer.
+          (h) => Effect.sync(() => void h?.close().catch(() => undefined)),
+        ),
+        (h): Opened | undefined => {
+          if (h === undefined) return undefined;
+          const ask = <A>(call: () => Promise<A>) => checked([p], noEmptyAnswer, on(p, call));
+          let flushed: Promise<"flushed" | "unable"> = Promise.resolve("flushed");
+          return {
+            size: ask(async () => (await h.stat()).size),
+            read: (at, length) =>
+              ask(async () => {
+                const b = Buffer.alloc(length);
+                return b.subarray(0, (await h.read(b, 0, length, at)).bytesRead);
+              }),
+            flush: flushes.withPermits(1)(
+              checked(
+                [p],
+                noEmptyAnswer,
+                on(p, () => (flushed = flushed.then(() => fileOps.flush(h))), {
+                  within: FLUSH_MS,
+                  flush: true,
+                }),
+              ),
+            ),
+            isNamed: checked(
+              [p],
+              (is) => !is,
+              on(p, async () => {
+                const own = statOf(await h.stat({ bigint: true })).id;
+                return own === (await idOf(p));
+              }),
+            ),
+            close: Effect.ignore(on(p, () => h.close())),
+          };
+        },
+      ),
     // A file written a piece at a time: from its start, or after what it
     // holds when `append`.  Each piece is a call of its own.
     writer: (p: string, append: boolean): Effect.Effect<Writer, unknown> =>

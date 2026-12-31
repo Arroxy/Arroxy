@@ -8008,7 +8008,7 @@ const goesElsewhere = (far: boolean, cut: () => Promise<void> = async () => {}) 
     fs.mkdirSync(B, { recursive: true });
     const real = fileOps.flush;
     yield* Effect.addFinalizer(() => Effect.sync(() => void (fileOps.flush = real)));
-    fileOps.flush = cut;
+    fileOps.flush = () => cut().then(() => "flushed" as const);
     const { id } = yield* h.add({ choices: { folder: A } });
     yield* h.probe(separate);
     const step = { task: id, epoch: 1, kind: "pass" } as const;

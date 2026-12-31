@@ -179,7 +179,7 @@ const isBusy = (e: unknown) => codeOf(e) === "EBUSY";
 // in any words for a while.  Not a file another program holds, nor a full drive.
 const mayBeGone = (e: unknown) => !isHeld(e) && codeOf(e) !== "ENOSPC" && codeOf(e) !== "EDQUOT";
 const isHeld = (e: unknown) => refusedByOs(e) || isBusy(e);
-const noteOf = (o: Folder) => path.join(o.folder, `.kept.${o.name}.json`);
+const noteOf = (o: Folder) => path.join(o.folder, `${KEPT}${o.name}.json`);
 // One that can't be read vouches for nothing.
 const readNote = (o: Folder) =>
   Effect.map(o.files.read(noteOf(o)), (b): Note | undefined => {
@@ -197,8 +197,10 @@ const drop = (o: Folder, l: Left) =>
     l.beside === undefined ? Effect.void : o.files.remove(path.join(o.folder, l.beside.file)),
   );
 
-/** Whether a name in a work folder is this module's own, never a download's. */
-export const isNote = (name: string) => name.startsWith(".kept.");
+/** What the names of the core's own files in a work folder begin with. */
+export const KEPT = ".kept.";
+/** Whether a name in a work folder is the core's own, never a download's. */
+export const isNote = (name: string) => name.startsWith(KEPT);
 /**
  * Whether a work folder's file is some of the download, whole or not, rather
  * than what Arroxy or a downloader wrote there for itself: what the site said
