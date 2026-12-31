@@ -50,6 +50,7 @@ export const tagMessages: { readonly [tag: string]: string } = {
   site_page: "A page a site shows at an address, read as it is",
   site_page_row: "A row of a site page: a link with what the site shows of it",
   site_comment: "A comment on a video's page, as the site shows it",
+  site_answer: "What a site answered one request of Arroxy's",
   search_suggestions: "What a site's search box suggests for the words typed",
   diagnostics: "What a person sends to get help",
   feedback: "What a report to Arroxy's maintainers carries beside its words",

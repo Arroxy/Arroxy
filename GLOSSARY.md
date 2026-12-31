@@ -208,6 +208,9 @@ The limits Arroxy puts on its requests to a site: downloads at once, the pause b
 **gate**:
 What Arroxy keeps of one site: whether it lets Arroxy in, until when not, how much of the pacing is used, and who waits. People read "limits".
 
+**site's history**:
+What a site answered each of Arroxy's latest requests, the newest first: when, as whom, for which download, and until when it closed.
+
 **line**:
 Those that wait at a site for the same thing, such as its look-ups signed out: what holds one of them holds all.
 

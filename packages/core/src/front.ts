@@ -516,6 +516,7 @@ export const makeFront = (deps: {
     Sites,
     | "gate"
     | "gates"
+    | "history"
     | "known"
     | "limitsSet"
     | "setLimits"
@@ -1054,6 +1055,27 @@ export const makeFront = (deps: {
         ...gate,
       } satisfies Obj;
     });
+  // What a site answered one request, as its history says it.
+  const answerRecord = (
+    site: string,
+    a: Effect.Success<ReturnType<Sites["history"]>>[number],
+  ): Obj => ({
+    _tag: "site_answer",
+    ref: { _tag: "site_answer", site, id: String(a.id) },
+    revision: "1", // only its download's removal changes it
+    message: "What a site answered one request",
+    notices: [],
+    actions: [],
+    at: rfc3339(a.at),
+    answer: a.answer,
+    ...(a.until === undefined ? {} : { until: rfc3339(a.until) }),
+    ...(a.named ? { named: true } : {}),
+    route: a.route,
+    account: a.account,
+    ...(a.kind === "play" || a.kind === "page" ? {} : { kind: a.kind }),
+    ...(a.downloader === undefined ? {} : { downloader: a.downloader }),
+    ...(a.task === undefined ? {} : { task: a.task }),
+  });
   // Those something is closed at, under way or waiting, or with `every` all
   // Arroxy knows or has asked, or the ones named.
   const gatesIn = (where: Obj) =>
@@ -6541,6 +6563,20 @@ export const makeFront = (deps: {
           (yield* gatesIn(where ?? {})).map((site) => ({ key: site, at: [site] as const })),
           gateRecord,
         );
+      if (of["_tag"] === "site_answer") {
+        const site = settings.siteKeyOf(String(where?.["site"]));
+        const before = after === undefined ? undefined : Number(after);
+        if (before !== undefined && !Number.isSafeInteger(before)) return yield* notAPage();
+        // One more than the page holds says whether another follows.
+        const rows = yield* deps.gates?.history(site, limit + 1, before) ?? Effect.succeed([]);
+        const shown = rows.slice(0, limit);
+        const { records, next } = yield* fitting(
+          shown.map((r) => answerRecord(site, r)),
+          rows.length > limit ? String(shown.at(-1)!.id) : undefined,
+          (held) => Effect.succeed(String(shown[held - 1]!.id)),
+        );
+        return page(records, {}, next);
+      }
       if (of["_tag"] === "own_folder")
         return page((yield* foldersIn(where ?? {})).map(asFolder), {});
       if (of["_tag"] === "device") {

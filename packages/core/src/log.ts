@@ -17,6 +17,7 @@ import { LogLine as Line } from "@arroxy/contract/records";
 import { english, ownEngineWords } from "./english.ts";
 import type { Files } from "./files.ts";
 import { siteSaid } from "./knownSites.ts";
+import type { GateChange } from "./site-gates.ts";
 import { makeSizedLog } from "./sizedLog.ts";
 import { type Micros, now, rfc3339 } from "./time.ts";
 import { toolWords } from "./tools.ts";
@@ -35,6 +36,7 @@ export type Told =
       readonly version: string;
       readonly outcome: "ok" | "failed";
     }
+  | ({ readonly of: "site" } & GateChange)
   | { readonly of: "crash"; readonly client: string }
   | { readonly of: "start"; readonly version: string };
 
@@ -85,6 +87,19 @@ const windows: { readonly [client: string]: string } = {
   renderer: "Arroxy's window",
   phone: "Arroxy's phone app",
 };
+// For whom a site is closed or open, after what the line says of it.
+const closedTo = {
+  all: "",
+  signed_out: " signed out",
+  account: " with the account",
+  extras: " for subtitles and pictures",
+} as const satisfies Record<GateChange["who"], string>;
+const turnedAway = {
+  slow_down: "it asked Arroxy to slow down",
+  blocked: "it refused this network",
+  bot_check: "it asked whether Arroxy is a bot",
+  unclear: "it refused several downloads in a row and didn't say why",
+} as const satisfies Record<GateChange["why"], string>;
 const isTime = (v: string) => /^\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-]\d{2}:\d{2})$/.test(v);
 
 // An engine that is a tool or Arroxy itself; any other is a site.
@@ -155,6 +170,31 @@ export const lineOf = (
           outcome === "failed"
             ? `${name} ${version} couldn't be set up`
             : `${name} ${version} is set up`,
+      };
+    }
+    case "site": {
+      const { change, why, named, who } = what;
+      const site = siteOf(what.site) ?? HIDDEN;
+      const until = rfc3339(what.until);
+      const { downloader: d } = what;
+      const by = d === undefined || !isOurs(d) ? undefined : d;
+      const to = `${closedTo[who]}${by === undefined ? "" : ` to what ${toolWords[by as keyof typeof toolWords]?.name ?? by} looks up`}`;
+      const time = named ? "the time it named" : "Arroxy's guess";
+      return {
+        of: "site",
+        code: change,
+        params: {
+          site,
+          who,
+          ...(by === undefined ? {} : { downloader: by }),
+          ...(change === "opened" ? {} : { why, until, named }),
+        },
+        message:
+          change === "opened"
+            ? `${site} lets Arroxy in again${to}`
+            : change === "closed"
+              ? `${site} is closed${to} until ${until}, ${time}: ${turnedAway[why]}`
+              : `${site} stays closed${to} until ${until}, ${time}: a try didn't get through`,
       };
     }
     case "crash": {

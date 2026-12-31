@@ -617,6 +617,11 @@ A few rules describe features designed but not built yet, such as subscriptions,
   An account that is closed there and its whole site are tried by one request together: refused as that account, the site did answer and opens; refused as the site, the account's own try is left to the next.
   Why: hundreds that wait at a site would all ask it the moment its time is up, and one refused again and again at the same gap keeps Arroxy shut out; four requests out at once are no four refusals; and with a try for each apart, a closed account would keep its site closed for good, since nobody could go and try it.
   Ruled out: a slow start after a site let one in, since one that tries first, the pause between look-ups and the longer waits already keep it from a rush.
+- **A site's history is a read of its own, and nothing is decided by it** (`site-gates.ts`, `sites_answers`; the contract's `site_answer`).
+  Each request that went out has one row for each answer it got, the server of its file's included, so a person can see why a site is closed and what led to it: when, as whom, by which downloader, for which download, and until when it closed what.
+  The newest 1,000 of a site are kept, for 30 days, and a removed download's lose its id.
+  `find` reads it by site, a page at a time, and no watch follows it.
+  Why not a part of the `gate` record: that goes out on every change of the gate, and each request adds a row.
 - **A site that asks whether Arroxy is a bot asks whoever it closed to, never the item** (`turned_away` with `bot`; `sites.ts`, `botChecked`, `pastBotCheck`).
   No other downloader asks after it, and a download asked so has its link looked up again.
   So has one whose link was looked up signed out before, once an account may go: a download goes out as its link was looked up, and would wait for signed out alone.
@@ -1614,6 +1619,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: the setup log old Arroxy kept in a file is the core's to tell every client.
 - **The log is one small file and the full one before it** (`log.ts`, over `sizedLog.ts`), `logs/arroxy.log` in the data folder, which clients read as the diagnostics' `log`.
   A failure is told as its task ends, as a list adds an entry already failed, or as a notice says what an extra or a rework failed with; a hold as its step gets it; so a new failure or hold shows with nothing to add, and only the holds of normal running are listed, to be left out.
+  A site that closes, stays closed after a try, or opens again adds a line each time, since when it did is what the reader is after.
   `log.ts` alone decides what a line holds: a param stays only where its type has no room for words, or where it is a time, one of Arroxy's tools or a known site.
   Settings' Logs shows it, read once as the page opens by a `get` of that field alone, which is what marks the page as used.
   A report's form names the log's sites too (the feedback record's `sites`).

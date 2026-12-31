@@ -7613,6 +7613,26 @@
         "text": "Problems only",
         "note": "Button on the Logs page that stays pressed: shows only the lines of what went wrong, and hides the rest.",
         "limit": 25
+      },
+      "site": {
+        "text": "{change, select, opened {{site} lets Arroxy in again} still_closed {{site} stays closed until {time}, after a try} other {{site} is closed until {time}}}",
+        "note": "A line of Arroxy's log, in Settings: a website stopped answering Arroxy's requests (closed), still does after one more try (still_closed), or answers again (opened). {site} is the website's name; {time} is a date and time."
+      },
+      "closedTo": {
+        "text": "{who, select, signed_out {Signed out} account {With your account} other {Subtitles and pictures}}",
+        "note": "Under a line of Arroxy's log that says a website is closed, or open again: only for requests without an account, only for those with the person's account, or only for subtitles and pictures."
+      },
+      "lookedUpBy": {
+        "text": "Links {by} looks up",
+        "note": "Under a line of Arroxy's log that says a website is closed, or open again, only for links that one downloading tool looks up. {by} is the tool's name, such as yt-dlp."
+      },
+      "why": {
+        "text": "{why, select, blocked {It refused this network} bot_check {It asked if Arroxy is a bot} unclear {It refused several downloads in a row and didn't say why} other {It asked Arroxy to slow down}}",
+        "note": "Under a line of Arroxy's log that says a website is closed: why. 'It' is the website."
+      },
+      "guessed": {
+        "text": "The time is Arroxy's guess",
+        "note": "Under a line of Arroxy's log that says until when a website is closed: the website didn't say how long, so Arroxy guessed."
       }
     },
     "other": {

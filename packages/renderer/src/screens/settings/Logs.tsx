@@ -150,7 +150,15 @@ const Line = memo(function Line({ l, name, more, time }: Worded) {
           ) : l.of === "start" ? (
             <Info aria-hidden />
           ) : (
-            <ToneIcon tone={l.of === "hold" ? "waiting" : "failed"} />
+            <ToneIcon
+              tone={
+                l.of === "site" && l.code === "opened"
+                  ? "done"
+                  : l.of === "hold" || l.of === "site"
+                    ? "waiting"
+                    : "failed"
+              }
+            />
           )}
         </span>
         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
@@ -181,7 +189,8 @@ const Line = memo(function Line({ l, name, more, time }: Worded) {
 
 // A line's words, and what stands under them.
 const wordsOf = (x: ReturnType<typeof useText>, l: LogLine): Pick<Worded, "name" | "more"> => {
-  const { tool, version } = (l.params ?? {}) as { readonly [param: string]: unknown };
+  const params = (l.params ?? {}) as { readonly [param: string]: unknown };
+  const { tool, version, site, who, why, until } = params;
   if (l.of === "tool" && typeof tool === "string" && typeof version === "string")
     return {
       name: x.name.tool(tool),
@@ -192,6 +201,27 @@ const wordsOf = (x: ReturnType<typeof useText>, l: LogLine): Pick<Worded, "name"
     };
   if (l.of === "start" && typeof version === "string")
     return { name: x.t("app.name"), more: x.t("settings.version", { version }) };
+  if (l.of === "site" && typeof site === "string") {
+    const by = params["downloader"];
+    const more = [
+      ...(who === "all" ? [] : [x.t("settings.logs.closedTo", { who })]),
+      ...(typeof by === "string"
+        ? [x.t("settings.logs.lookedUpBy", { by: x.name.engine(by) })]
+        : []),
+      ...(typeof why === "string" ? [x.t("settings.logs.why", { why })] : []),
+      ...(typeof until !== "string" || params["named"] === true
+        ? []
+        : [x.t("settings.logs.guessed")]),
+    ];
+    return {
+      name: x.t("settings.logs.site", {
+        change: l.code,
+        site: x.name.site(site),
+        time: typeof until === "string" ? x.dateTime(until) : "",
+      }),
+      ...(more.length === 0 ? {} : { more: x.joined(more) }),
+    };
+  }
   const kind = l.of === "failure" ? "failure" : l.of === "hold" ? "hold" : undefined;
   if (kind !== undefined && l.code !== undefined) {
     const { code, message, params } = l;

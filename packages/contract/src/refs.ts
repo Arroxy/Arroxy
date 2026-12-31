@@ -455,6 +455,11 @@ export const SiteCommentWhere = struct({
   page: reqDescribed(OwnText, "The video's page, as any link to it may be written"),
   order: optDescribed(CommentOrder, "Top comments first, or the newest"),
 });
+// What a site answered Arroxy lately, the newest first, paged by find's
+// `page.after`.
+export const SiteAnswerWhere = struct({
+  site: reqDescribed(SiteKey, "The site, by its key"),
+});
 export const SitePageRowWhere = struct({
   page: optDescribed(OwnText, "The site page, as any link to it may be written"),
   following: optDescribed(Yes, "The followed channels' newest videos"),
@@ -554,6 +559,8 @@ export const FoundFileOne = tagged("found_file", { id: FoundFileId });
 export const SitePageOne = tagged("site_page", { address: OwnText, recognize: opt(Yes) });
 // One row of a site page, by the page's canonical address and the row's link.
 export const SitePageRowOne = tagged("site_page_row", { page: OwnText, link: OwnText });
+// What a site answered one request: its record's ref alone, as a comment's is.
+export const SiteAnswerOne = tagged("site_answer", { site: SiteKey, id: OwnText });
 // A comment of a watch page, by the site's own id for it: its record's ref
 // alone, since a comment is found with its page's, never got by itself.
 export const SiteCommentOne = tagged("site_comment", { page: OwnText, id: OwnText });
@@ -659,6 +666,7 @@ export const DeviceMany = tagged("device", { where: DeviceWhere });
 export const GateMany = tagged("gate", { where: GateWhere });
 export const OwnFolderMany = tagged("own_folder", { where: OwnFolderWhere });
 export const SitePageRowMany = tagged("site_page_row", { where: SitePageRowWhere });
+export const SiteAnswerMany = tagged("site_answer", { where: SiteAnswerWhere });
 export const SiteCommentMany = tagged("site_comment", { where: SiteCommentWhere });
 
 export const OneRef = annotate(

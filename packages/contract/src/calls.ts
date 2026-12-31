@@ -143,6 +143,7 @@ import {
   SignInGroupKey,
   SignInMany,
   SignInOne,
+  SiteAnswerMany,
   SiteCommentMany,
   SitePageRowMany,
   SiteGroupKey,
@@ -585,8 +586,23 @@ const commentsFind = struct({
   page: Paging,
 });
 
+// What a site answered lately: read as it stands and paged, never watched, since
+// each request to the site adds one.
+const answersFind = struct({
+  of: ofRecords(SiteAnswerMany),
+  page: Paging,
+});
+
 export const FindQuery = annotate(
-  anyOf([...finds, schemaFind, findOf(gateQuery), rowsFind, commentsFind, findOf(folderQuery)]),
+  anyOf([
+    ...finds,
+    schemaFind,
+    findOf(gateQuery),
+    rowsFind,
+    commentsFind,
+    findOf(folderQuery),
+    answersFind,
+  ]),
   {
     identifier: "FindQuery",
   },

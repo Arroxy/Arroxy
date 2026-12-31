@@ -2138,7 +2138,12 @@
     "diagnosticsHint": "Versions, this computer, the tools, their recent errors, how your last downloads went and the last lines of Arroxy's log, without titles, links or sign-ins.",
     "logs": {
       "hint": "The log names sites, but no titles or links. A feedback report carries its last lines, unless you turn diagnostics off.",
-      "problems": "Problems only"
+      "problems": "Problems only",
+      "site": "{change, select, opened {{site} lets Arroxy in again} still_closed {{site} stays closed until {time}, after a try} other {{site} is closed until {time}}}",
+      "closedTo": "{who, select, signed_out {Signed out} account {With your account} other {Subtitles and pictures}}",
+      "lookedUpBy": "Links {by} looks up",
+      "why": "{why, select, blocked {It refused this network} bot_check {It asked if Arroxy is a bot} unclear {It refused several downloads in a row and didn't say why} other {It asked Arroxy to slow down}}",
+      "guessed": "The time is Arroxy's guess"
     },
     "other": "Other",
     "movedFiles": "Moved files",

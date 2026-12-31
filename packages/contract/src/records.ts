@@ -146,6 +146,7 @@ import {
   SiteOne,
   SitePageOne,
   SitePageRowOne,
+  SiteAnswerOne,
   SiteCommentOne,
   SearchSuggestionsOne,
   Tally,
@@ -1806,6 +1807,33 @@ export const GateRecord = record("gate", OwnText, GateOne, {
   ),
 });
 
+/** What came of a request to a site. */
+export const SiteAnswer = enumOf("SiteAnswer", {
+  served: "It let Arroxy in",
+  slow_down: "It asked Arroxy to slow down",
+  blocked: "It refused this network",
+  bot_check: "It asked whether Arroxy is a bot",
+  unclear: "It refused and didn't say why",
+  file_refused: "The server of the file refused it, which holds that download alone",
+  error: "An error, or no answer",
+});
+// One request to a site and what came of it (core, site-gates.ts), for a person
+// who asks why a site is closed.  The newest 1,000 of a site are kept, for 30
+// days, and nothing is decided by them.
+export const SiteAnswerRecord = record("site_answer", OwnText, SiteAnswerOne, {
+  at: Instant,
+  answer: SiteAnswer,
+  // When what the answer holds may go on, and whether the site named that time;
+  // else Arroxy guessed it.  Absent where the answer held nothing.
+  until: opt(Instant),
+  named: opt(Yes),
+  route: RouteKind,
+  account: OwnText, // an account's id as in the site's `gate`, or `anonymous`
+  kind: opt(GateKind), // absent: a video played, or a page opened, in Arroxy
+  downloader: opt(OwnText),
+  task: opt(TaskId), // the download that asked, while it is there
+});
+
 /** What a folder of the person's own is doing. */
 export const OwnFolderState = enumOf("OwnFolderState", {
   idle: "Nothing",
@@ -2148,6 +2176,7 @@ export const LogLine = struct({
     hold: "A download waits on trouble, by its hold's code",
     tool: "A tool was set up or updated, or couldn't be",
     crash: "A part of a client crashed",
+    site: "A site closed to Arroxy, stayed closed after a try, or let it in again",
     start: "Arroxy started",
   }),
   problem: opt(Yes),
@@ -2473,6 +2502,7 @@ const known = [
   SitePageRecord,
   SitePageRowRecord,
   SiteCommentRecord,
+  SiteAnswerRecord,
   SearchSuggestionsRecord,
   DiagnosticsRecord,
   FeedbackRecord,
@@ -2551,6 +2581,7 @@ export const recordTypes = {
   site_page: [SitePageRecord],
   site_page_row: [SitePageRowRecord],
   site_comment: [SiteCommentRecord],
+  site_answer: [SiteAnswerRecord],
   search_suggestions: [SearchSuggestionsRecord],
   thumbnail: [ThumbnailRecord],
   lyrics: [LyricsRecord],
@@ -2584,6 +2615,7 @@ export const RecordType = enumOf("RecordType", {
   site_page: "A page a site shows at an address",
   site_page_row: "A row of a site page",
   site_comment: "A comment on a video's page",
+  site_answer: "What a site answered one request",
   search_suggestions: "What a site's search box suggests",
   thumbnail: "An item's thumbnail",
   lyrics: "A song's lyrics",

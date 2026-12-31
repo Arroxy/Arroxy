@@ -10097,6 +10097,43 @@ it("limits set takes a pause as a person types a time and changes only the limit
   ]);
 });
 
+it("site-answer list prints each request to a site on a line: when, as whom and by what, then what it answered, until when and for which download, and says so where there are none", async () => {
+  // Hand-written, modeled on records.ts, SiteAnswerRecord.
+  const answer = (id: string, x: Obj) => ({
+    _tag: "site_answer",
+    ref: { _tag: "site_answer", site: "youtube", id },
+    revision: "1",
+    message: "m",
+    notices: [],
+    actions: [],
+    at: "2026-07-01T12:00:00Z",
+    route: "direct",
+    ...x,
+  });
+  const page = (records: ReadonlyArray<Obj>) => () => ({ _tag: "records", records });
+  const list = ["site-answer", "list", "--site", "youtube"];
+  const { printed } = await run(
+    list,
+    page([
+      answer("2", {
+        answer: "slow_down",
+        until: "2026-07-01T12:15:00Z",
+        named: true,
+        account: "a1",
+        kind: "look_up",
+        downloader: "yt-dlp",
+        task: "t_1",
+      }),
+      answer("1", { answer: "served", account: "anonymous" }),
+    ]),
+  );
+  expect(printed).toMatch(
+    /link looked up, with your account, by yt-dlp: asked to slow down, until .+ as it said \(download t_1\)/,
+  );
+  expect(printed).toMatch(/video played or page opened, signed out: let in\n?/);
+  expect((await run(list, page([]))).printed).toContain("No answers from youtube are kept yet");
+});
+
 it("limits show names the downloads whose turn at the site comes next, in their order, and how many wait after them", async () => {
   // Hand-written, modeled on a site's `gate` record and a task's (records.ts).
   const task = (id: string) => ({

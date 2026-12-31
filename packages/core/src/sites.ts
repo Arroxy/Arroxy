@@ -139,6 +139,7 @@ import {
 import { type OrderFor, readOrders, type Shape } from "./orders.ts";
 import { makeMinters, MINTER_TOOLS, type Minters, type MinterTools } from "./minter.ts";
 import type { ItemKey, ListedRow } from "./library.ts";
+import type { Log } from "./log.ts";
 import { ChosenAt, type InLine } from "./dispatcher.ts";
 import { makeFeed } from "./feed.ts";
 import { type AccountWait, makeAccountTries } from "./account-tries.ts";
@@ -146,6 +147,7 @@ import { makeSiteAccounts } from "./site-accounts.ts";
 import { type ListAccount, makeListAccounts } from "./list-accounts.ts";
 import {
   type Account,
+  type Answer,
   type Ask,
   type GateKey,
   type LineOf,
@@ -4012,6 +4014,23 @@ const saysOfItem = (e: DownloaderError): boolean => {
     return !["too_many", "too_slow", "bot_check", "turned_away", "allowance"].includes(c.why);
   return c._tag === "wall" || c._tag === "final";
 };
+// What a site's history says of a request that ended in `e`; undefined where the
+// downloader sent none, as it has no reader for the link or never ran.
+const answerIn = (e: DownloaderError): Answer | undefined => {
+  if (e._tag === "gone") return "served";
+  if (e._tag !== "engine_error") return undefined;
+  if (e.class._tag === "cooldown") return refusedAs(e.class);
+  if (asksIfBot(e)) return "bot_check";
+  if (e.class._tag === "downloader")
+    switch (e.class.why) {
+      case "no_reader":
+        return undefined;
+      case "refused":
+      case "turned_away":
+        return "unclear";
+    }
+  return saysOfItem(e) ? "served" : "error";
+};
 // How an attempt's end settles what it tries for all at its site
 // (`Pass.tries`), the one place a trial's end is decided: it got
 // through, which ends each of them for every step; the site turned it
@@ -4984,6 +5003,8 @@ export const makeSites = Effect.fn(function* (deps: {
   // The ready steps held on a key, those readied first ahead, and the offer
   // of one of them again, whatever holds the others (Dispatcher).
   readonly heldOn: (key: string) => ReadonlyArray<StepRef>;
+  /** What a person reads of what Arroxy did (log.ts); absent, nothing is told. */
+  readonly log?: { readonly tell: Log["tell"] };
   /** What `gate` says of a site did change. */
   readonly gateChanged: (site: string) => Effect.Effect<void>;
   /** The steps that wait in a line, the next to go first. */
@@ -5400,6 +5421,7 @@ export const makeSites = Effect.fn(function* (deps: {
         });
       }),
     changed: deps.gateChanged,
+    log: (change) => deps.log?.tell({ of: "site", ...change }) ?? Effect.void,
     ruleOf: pacingOf,
   });
   const accountTries = yield* makeAccountTries({
@@ -7254,16 +7276,20 @@ export const makeSites = Effect.fn(function* (deps: {
     const closes = ({ site: on, ...l }: SiteRefused): Effect.Effect<Wait> => {
       const mine = l.account === undefined ? {} : { account: signed.ask.as };
       const too = passToo.get(id);
-      if (too?.site === on && l.account === undefined) return too.pass.refused(l);
-      return on === site
-        ? signed.pass.refused({ ...l, ...mine })
-        : Effect.flatMap(accountAt(on, a.identity), (as) =>
-            signed.pass.refusedAt(
-              { site: on, route: a.route },
-              { ...signed.ask, as },
-              { ...l, ...(l.account === undefined ? {} : { account: as }) },
+      if (on === site) return signed.pass.refused({ ...l, ...mine });
+      // The page's own site showed it.
+      return Effect.andThen(
+        signed.pass.ended("served"),
+        too?.site === on && l.account === undefined
+          ? too.pass.refused(l)
+          : Effect.flatMap(accountAt(on, a.identity), (as) =>
+              signed.pass.refusedAt(
+                { site: on, route: a.route },
+                { ...signed.ask, as },
+                { ...l, ...(l.account === undefined ? {} : { account: as }) },
+              ),
             ),
-          );
+      );
     };
     // The wait of a file whose own server refused it: no other's, until three
     // different ones were (`backoff`).
@@ -7273,10 +7299,14 @@ export const makeSites = Effect.fn(function* (deps: {
         had === undefined || last?.refused === undefined ? undefined : had.until - had.since;
       const asked = waitAsked(after);
       const resets = why !== "blocked" && asked !== undefined && asked > RESETS_FROM;
-      return backoffOnRoute(refusedFor(asked, before) / 1000, undefined, true, {
-        refused: why,
-        ...(resets ? { resets } : {}),
-      });
+      const wait = refusedFor(asked, before);
+      return Effect.andThen(
+        signed.pass.fileRefused(at + wait, wait === asked),
+        backoffOnRoute(wait / 1000, undefined, true, {
+          refused: why,
+          ...(resets ? { resets } : {}),
+        }),
+      );
     };
     const limited = (l: SiteRefused) => {
       const turn: Tried | undefined = tryingNow()
@@ -8896,7 +8926,10 @@ export const makeSites = Effect.fn(function* (deps: {
               return inLine({ ...w, line });
             });
           };
-          const theirs = yield* Scope.provide(gates.enter(too, { ...its, kind: "page" }), place);
+          const theirs = yield* Scope.provide(
+            gates.enter(too, { ...its, engine: runner.engine, kind: "page" }),
+            place,
+          );
           if (theirs._tag === "wait") return yield* held(yield* waitsThere(theirs));
           passToo.set(id, { site: too.site, pass: theirs });
           yield* Scope.addFinalizer(
@@ -9309,6 +9342,8 @@ export const makeSites = Effect.fn(function* (deps: {
                             : yield* viaFolder(folder, at, left, otherwise);
                         // The site turned the trial back, or the trial
                         // passes on, its step's next downloader included.
+                        const came = answerIn(e);
+                        if (came !== undefined) yield* pass.ended(came);
                         yield* settle(id, place, pass, turns.has(id) ? "turned" : "stopped");
                         // The next downloader's turn.  A link the downloader
                         // didn't read, which made no request, costs its site
@@ -10296,6 +10331,7 @@ export const makeSites = Effect.fn(function* (deps: {
           });
           return { held: { ...inLine(shut), tryNow: false } } as const;
         }
+        yield* pass.ended(failure._tag === "unreadable" ? "served" : "error");
         return { failure } as const;
       }).pipe(Effect.scoped);
       const attempt = inTurn(`pages:${site}`, PAGE_RULE, once, {
@@ -12546,6 +12582,14 @@ export const makeSites = Effect.fn(function* (deps: {
         ),
       ]),
     ],
+    /** What a site answered lately (`SiteGates.history`), on which connection as a record says it. */
+    history: (site: string, most: number, before?: number) =>
+      Effect.map(gates.history(site, most, before), (rows) =>
+        rows.map(({ route, ...r }) => ({
+          ...r,
+          route: route === "direct" ? ("direct" as const) : ("proxy" as const),
+        })),
+      ),
     /** A site's gate as its record says it (contract `GateRecord`). */
     gate: (site: string) =>
       Effect.gen(function* () {
@@ -12657,7 +12701,7 @@ export const makeSites = Effect.fn(function* (deps: {
     taskRemoved: (task: string) =>
       Effect.andThen(
         Effect.sync(() => void fetchedAs.delete(task)),
-        accountTries.removed(task),
+        Effect.andThen(accountTries.removed(task), gates.taskRemoved(task)),
       ),
     // Whether other downloads wait for how this step's try ends: one that
     // leaves its line stops, so the next has its turn.

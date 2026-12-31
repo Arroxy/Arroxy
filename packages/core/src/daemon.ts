@@ -1114,6 +1114,7 @@ export const runDaemon = (
         lineTold: (line) => dispatcher!.lineTold(line),
         inLines: () => dispatcher!.inLines(),
         offerLines: (of) => dispatcher!.offerLines(of),
+        log: activity,
         gateChanged: (site) => Effect.sync(() => gateChanged(site)),
         reoffer: (step) => dispatcher!.reoffer(step),
         dataFolder,

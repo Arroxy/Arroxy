@@ -60,6 +60,8 @@ export const nounHelp: { readonly [type: string]: string } = {
   own_folder:
     "Folders of videos and music you already have, which the Library shows beside your downloads: `arroxy folder add ~/Movies` adds one. Arroxy only reads them and never changes your files",
   gate: "Whether each site lets Arroxy in now, how much of its limits is used and what goes next there: `arroxy limits list` shows the sites in use, with `--every true` all, and `arroxy limits show youtube` one",
+  site_answer:
+    "What a site answered each of Arroxy's latest requests, the newest first, such as why it is closed: `arroxy site-answer list --site youtube`",
   profile: "Saved sets of choices, such as quality and folder",
   profile_group: "The groups your profiles are sorted in, such as Video and For TVs",
   defaults: "Your default choices",

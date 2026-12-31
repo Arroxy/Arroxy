@@ -1930,25 +1930,34 @@ const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
                       ? { none: [say("tree.gatesIdle", { command: "arroxy limits list --every" })] }
                       : {}),
                   }
-                : t.type === "signin" && json["_tag"] === "records" && !(yield* Json)
-                  ? yield* signInLines(json, where, w)
-                  : t.type === "own_folder"
-                    ? {
-                        of: (r: Obj) => `${String(r["path"])}  (${folderFacts(r, w)})`,
-                        ...(Object.keys(where).length === 0
-                          ? {
-                              none: [
-                                say("tree.folderEmpty", { command: "arroxy folder add ~/Movies" }),
-                              ],
-                            }
-                          : {}),
-                      }
-                    : shelf === undefined
-                      ? undefined
-                      : {
-                          of: shelf.line,
-                          ...(Object.keys(where).length === 0 ? { none: shelf.none() } : {}),
-                        };
+                : t.type === "site_answer"
+                  ? {
+                      of: (r: Obj) => siteAnswerLine(r, w),
+                      none: [
+                        say("tree.siteAnswersNone", { site: w.name.site(String(where["site"])) }),
+                      ],
+                    }
+                  : t.type === "signin" && json["_tag"] === "records" && !(yield* Json)
+                    ? yield* signInLines(json, where, w)
+                    : t.type === "own_folder"
+                      ? {
+                          of: (r: Obj) => `${String(r["path"])}  (${folderFacts(r, w)})`,
+                          ...(Object.keys(where).length === 0
+                            ? {
+                                none: [
+                                  say("tree.folderEmpty", {
+                                    command: "arroxy folder add ~/Movies",
+                                  }),
+                                ],
+                              }
+                            : {}),
+                        }
+                      : shelf === undefined
+                        ? undefined
+                        : {
+                            of: shelf.line,
+                            ...(Object.keys(where).length === 0 ? { none: shelf.none() } : {}),
+                          };
             // Counts by trouble say each in one of its tasks' words.
             const troubles =
               json["_tag"] === "groups" && countBy.includes("trouble") && !(yield* Json)
@@ -1973,7 +1982,9 @@ const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
             yield* emit("page", json, () =>
               [
                 pageText(noun, json, next, listOf(view, shelf?.noun), w, groups, troubles, lines),
-                ...(none && json["problem"] === undefined ? unmatched(noun, where) : []),
+                ...(none && json["problem"] === undefined && t.type !== "site_answer"
+                  ? unmatched(noun, where)
+                  : []),
               ].join("\n"),
             );
           }).pipe(Effect.catchTag("Refused", (r) => refused(r, { groupBy: "countBy" }))),
@@ -3202,6 +3213,23 @@ const gateLines = (r: Obj, w: Wording): ReadonlyArray<string> => {
   ].map((line) => `  ${line}`);
 };
 
+/** What a site answered one request (contract `SiteAnswerRecord`), as its history lists it. */
+const siteAnswerLine = (r: Obj, w: Wording): string => {
+  const time = (iso: unknown) => formatTime(language(), String(iso), Date.now());
+  return say("tree.siteAnswer", {
+    time: time(r["at"]),
+    // `search` is a kind of list too, which this isn't.
+    kind: r["kind"] === "search" ? "name_search" : String(r["kind"]),
+    account: r["account"] === "anonymous" ? "out" : "in",
+    proxy: r["route"] === "proxy" ? "yes" : "no",
+    by: r["downloader"] === undefined ? "none" : w.name.engine(String(r["downloader"])),
+    answer: String(r["answer"]),
+    until: r["until"] === undefined ? "none" : time(r["until"]),
+    named: r["named"] === true ? "yes" : "no",
+    task: String(r["task"] ?? "none"),
+  });
+};
+
 const recordText = (
   noun: string,
   n: NounCommands,
@@ -3269,7 +3297,19 @@ const recordText = (
   if (hint !== undefined) lines.push(`  ${hint}`);
   const state = stateOf(r);
   // Cookies that may be a visit's alone are called no sign-in: its message says what they are.
-  if (r["_tag"] === "gate") lines.push(...gateLines(r, w));
+  if (r["_tag"] === "gate")
+    lines.push(
+      ...gateLines(r, w),
+      `  ${say("tree.gateHistory", {
+        command: commandLine([
+          "arroxy",
+          "site-answer",
+          "list",
+          "--site",
+          String((r["ref"] as Obj)["site"]),
+        ]),
+      })}`,
+    );
   else if (r["_tag"] === "own_folder") lines.push(...folderLines(r, w));
   else if (state.name !== undefined && r["maybeVisit"] !== true)
     lines.push(`  state: ${state.name}`);

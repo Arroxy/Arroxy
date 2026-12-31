@@ -3375,6 +3375,127 @@ it.effect.each([["signed out"], ["signed in"]])(
     }),
 );
 
+it.effect(
+  "a site's history says of each request, the newest first, what the site answered, until when that closed it and whether the site named the time, as whom, by which downloader and for which download, a page at a time and across a restart; it keeps the newest 1,000, and a removed download's without its id",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* signedInAt(h, "youtube");
+      const link = (n: number) => `https://www.youtube.com/watch?v=aaaaaaaaa0${n}`;
+      const ask = (task: string, n: number, outcome: Parameters<typeof h.finish>[1]) =>
+        Effect.gen(function* () {
+          yield* TestClock.adjust("1 minute");
+          expect(yield* h.probe(task, link(n))).toEqual({ _tag: "started" });
+          yield* h.finish(yield* h.call, outcome);
+        });
+      yield* h.sql`INSERT INTO sites_answers (site, route, account, kind, at, answer, named)
+        WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1200)
+        SELECT 'youtube', 'direct', 'anonymous', 'look_up', 0, 'served', 0 FROM n`;
+      yield* ask("a", 1, { ok: probed(link(1)) });
+      yield* ask("b", 2, { error: failing({ _tag: "backoff" }) });
+      yield* ask("c", 3, {
+        error: failing({ _tag: "cooldown", on: "account", after: 600_000 }),
+      });
+      yield* h.sites.taskRemoved("a");
+      yield* h.restart;
+      const [account] = (yield* h.sites.gate("youtube")).accounts;
+      const its = {
+        account: account!.account,
+        kind: "look_up",
+        downloader: "fake",
+        route: "direct",
+      };
+      const newest = yield* h.sites.history("youtube", 2);
+      const c = { ...its, answer: "slow_down", named: true, task: "c" };
+      expect(newest).toMatchObject([c, { ...its, answer: "error", until: undefined, task: "b" }]);
+      expect(newest[0]!.until! - newest[0]!.at).toBe(600 * S);
+      const older = yield* h.sites.history("youtube", 5000, newest[1]!.id);
+      expect(older[0]).toMatchObject({ ...its, answer: "served", task: undefined });
+      // The 1,000 left as the first request was noted, but the two read already.
+      expect(older).toHaveLength(1000);
+      expect(yield* h.sites.history("vimeo", 10)).toEqual([]);
+    }),
+);
+
+it.effect(
+  "a site's history says why each try was refused that led to another, by the next downloader or with the account, nothing of a downloader that sent nothing, and of a page that shows another site's video what each of the two answered",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      const said = (site = "example.org") =>
+        Effect.map(h.sites.history(site, 50), (rows) =>
+          rows.map((r) => [
+            r.answer,
+            r.account === "anonymous" ? "out" : "in",
+            r.downloader,
+            r.kind,
+          ]),
+        );
+      // gallery-dl has no reader for it.
+      yield* h.tries("n", { ok: probed(h.at("n")) });
+      expect(yield* said()).toEqual([["served", "out", "yt-dlp", "look_up"]]);
+      yield* h.offered("a");
+      yield* Deferred.fail((yield* h.gdl).end, h.away.error);
+      yield* h.end;
+      yield* h.offered("a");
+      yield* h.finish(yield* h.ytd, { error: { _tag: "gone" } });
+      expect((yield* said()).slice(0, 2)).toEqual([
+        ["served", "out", "yt-dlp", "look_up"],
+        ["unclear", "out", "gallery-dl", "look_up"],
+      ]);
+      const slow = failing({
+        _tag: "cooldown",
+        on: "site",
+        after: 600_000,
+        host: "www.youtube.com",
+      });
+      const page = { link: "https://example.org/clip/p" };
+      for (const _ of [1, 2]) {
+        yield* h.offered("p", page);
+        yield* h.finish(yield* h.ytd, { error: slow });
+        yield* TestClock.adjust("11 minutes");
+      }
+      expect((yield* said()).slice(0, 2)).toEqual([
+        ["served", "out", "yt-dlp", "look_up"],
+        ["served", "out", "yt-dlp", "look_up"],
+      ]);
+      expect(yield* said("youtube")).toEqual([
+        ["slow_down", "out", "yt-dlp", "look_up"],
+        ["slow_down", "out", "yt-dlp", "look_up"],
+      ]);
+      yield* h.push("example.org", [
+        { name: "sid", value: "v", domain: ".example.org", path: "/" },
+      ]);
+      const clip = "https://example.org/clip/b";
+      yield* h.offered("b", { link: clip });
+      yield* Deferred.fail(
+        (yield* h.ytd).end,
+        failing({ _tag: "cooldown", on: "site", blocked: true }),
+      );
+      yield* h.end;
+      yield* h.offered("b", { link: clip });
+      yield* h.finish(yield* h.ytd, { ok: probed(clip) });
+      expect((yield* said()).slice(0, 2)).toEqual([
+        ["served", "in", "yt-dlp", "look_up"],
+        ["blocked", "out", "yt-dlp", "look_up"],
+      ]);
+      // A bare 401 or 403, and an anti-bot challenge.
+      for (const [task, why, answer] of [
+        ["c", "refused", "unclear"],
+        ["d", "bot_check", "bot_check"],
+      ] as const) {
+        yield* h.offered(task);
+        yield* Deferred.fail((yield* h.gdl).end, failing({ _tag: "downloader", why }));
+        yield* h.end;
+        expect((yield* said())[0]).toEqual([answer, "out", "gallery-dl", "look_up"]);
+        yield* h.offered(task);
+        yield* h.finish(yield* h.ytd, { ok: probed(h.at(task)) });
+      }
+      yield* TestClock.adjust("31 days");
+      expect(yield* said()).toEqual([]);
+    }),
+);
+
 // Bug: from a VPN exit, Rumble's 403 read "asked Arroxy to slow down" and
 // Vimeo's and Bilibili's refusals "Waiting for a sign-in": a block lifts
 // for neither, only for another network or the site letting up.

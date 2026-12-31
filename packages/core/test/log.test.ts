@@ -80,6 +80,39 @@ it.effect(
     }).pipe(Effect.scoped),
 );
 
+it("a site that closes, stays closed after a try or opens again adds a line that says for whom, until when, whose time that is and why, and names no server of a person's own", () => {
+  const line = (x: object, site = "youtube") =>
+    lineOf(
+      {
+        of: "site",
+        site,
+        change: "closed",
+        why: "slow_down",
+        until: 60_000_000,
+        named: true,
+        who: "account",
+        downloader: undefined,
+        ...x,
+      },
+      (s) => (s === "youtube" ? s : undefined),
+    );
+  const until = "until 1970-01-01T00:01:00.000000Z";
+  expect(line({})).toMatchObject({
+    code: "closed",
+    message: `youtube is closed with the account ${until}, the time it named: it asked Arroxy to slow down`,
+  });
+  expect(line({ change: "still_closed", named: false, who: "all" })?.message).toBe(
+    `youtube stays closed ${until}, Arroxy's guess: a try didn't get through`,
+  );
+  expect(line({ change: "opened", who: "signed_out" })?.message).toBe(
+    "youtube lets Arroxy in again signed out",
+  );
+  expect(line({ change: "opened", downloader: "yt-dlp" })?.message).toBe(
+    "youtube lets Arroxy in again with the account to what yt-dlp looks up",
+  );
+  expect(JSON.stringify(line({}, "nas.local"))).not.toContain("nas");
+});
+
 it.effect(
   "a disk with no room or no answer never holds up who tells the log, or a stop, and the lines after it are kept",
   () =>

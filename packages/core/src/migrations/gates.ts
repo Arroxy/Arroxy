@@ -97,4 +97,22 @@ export const gates: ReadonlyArray<string> = [
 ) STRICT`,
   `CREATE UNIQUE INDEX sites_limits_by_scope ON sites_limits (site, coalesce(account, ''))`,
   `DELETE FROM settings_values WHERE key = 'gentle'`,
+  // What came of each request to a site, for a person to read; nothing is
+  // decided by it.  The newest are those with the highest ids, whatever the
+  // clock said.
+  `CREATE TABLE sites_answers (
+  id        INTEGER PRIMARY KEY,
+  site      TEXT NOT NULL,
+  route     TEXT NOT NULL,                                -- as in sites_gates
+  account   TEXT NOT NULL,                                -- an account's id or 'anonymous'
+  kind      TEXT NOT NULL,                                -- a request's \`Kind\` (site-gates.ts)
+  downloader TEXT,
+  at        INTEGER NOT NULL,
+  answer    TEXT NOT NULL,                                -- \`Answer\` (site-gates.ts)
+  until     INTEGER,                                      -- when it may be asked again; NULL: nothing waits for that
+  named     INTEGER NOT NULL CHECK (named IN (0, 1)),     -- 1: the site named that time
+  task      TEXT                                          -- NULL: of no download, or of one removed since
+) STRICT`,
+  `CREATE INDEX sites_answers_by_site ON sites_answers (site)`,
+  `CREATE INDEX sites_answers_by_task ON sites_answers (task) WHERE task IS NOT NULL`,
 ];

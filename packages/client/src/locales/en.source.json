@@ -7252,6 +7252,18 @@
         "text": "{kind, select, look_up {{count, plural, one {# link to look up} other {# links to look up}}} name_search {{count, plural, one {# name to search for} other {# names to search for}}} download {{count, plural, one {# download} other {# downloads}}} other {{count, plural, one {# subtitle or picture} other {# subtitles or pictures}}}} {account, select, in {waiting, signed in} other {waiting}}{by, select, closed {, until {time}} trying {, while one tries the site} pause {, for the pause between requests} hour {, until {time}, as this hour's links are used up} full {, until another finishes} other {}}",
         "note": "Printed by the command line's `limits show <site>`, one line for each group that waits at the site for the same thing. {by}: what holds them: the site is closed, one of them tries it for all, the pause between two requests, the site's or the account's limit for an hour, or as many running as may. {time} is a time of day."
       },
+      "siteAnswer": {
+        "text": "{time}  {kind, select, look_up {link looked up} name_search {name searched for} download {download} extra {subtitles or a picture} other {video played or page opened}}{account, select, in {, with your account} other {, signed out}}{proxy, select, yes {, through the proxy} other {}}{by, select, none {} other {, by {by}}}: {answer, select, served {let in} slow_down {asked to slow down} blocked {this network refused} bot_check {asked if Arroxy is a bot} unclear {refused, without saying why} file_refused {refused by the file's own server} other {an error, or no answer}}{until, select, none {} other {, until {until} {named, select, yes {as it said} other {by Arroxy's guess}}}}{task, select, none {} other { (download {task})}}",
+        "note": "Printed by the command line's `site-answer list --site <site>`, one line for each request Arroxy made to that site lately, the newest first: when, what it was for, whether the person's account, a proxy and which downloader ({by}) it went out with, then after the colon what the site answered. {until}: when the site may be asked again, which the site said or Arroxy guessed. {task}: the id of the download that asked."
+      },
+      "siteAnswersNone": {
+        "text": "No answers from {site} are kept yet",
+        "note": "Printed by the command line's `site-answer list --site <site>` where no answer of that site is kept: Arroxy hasn't asked it in the last 30 days, or not since it began to keep them. {site} is the website's name."
+      },
+      "gateHistory": {
+        "text": "What it answered lately: {command}",
+        "note": "The last line of the command line's `limits show <site>`: the command that lists what the site answered Arroxy's latest requests. {command} is a command line."
+      },
       "gateNext": {
         "text": "Next in line:",
         "note": "Printed by the command line's `limits show <site>`, over a numbered list of the downloads whose turn at that site comes next, the first to go at the top."

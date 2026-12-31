@@ -102,6 +102,39 @@ export type SiteAnswer =
   /** No request went out after all: its start is counted no more. */
   | { readonly _tag: "not_asked" };
 
+/**
+ * What came of a request, as a site's history says it: it let it in, why it
+ * refused it, its file's own server did, or it ended in an error or without an
+ * answer.
+ */
+export type Answer = "served" | Refused["why"] | "file_refused" | "error";
+/** One request a site was asked, and what came of it. */
+export interface Answered extends GateKey {
+  /** Higher for a later one. */
+  readonly id: number;
+  readonly account: Account;
+  readonly kind: Kind;
+  readonly downloader: string | undefined;
+  readonly at: Micros;
+  readonly answer: Answer;
+  /** When it may be asked again, where the answer has something wait; `named`: the site said so. */
+  readonly until: Micros | undefined;
+  readonly named: boolean;
+  /** The download that asked, while it is there. */
+  readonly task: string | undefined;
+}
+/** A site closed, stays so though a Try now asked it, or lets Arroxy in again, for whom it did. */
+export interface GateChange {
+  readonly change: "closed" | "still_closed" | "opened";
+  readonly site: string;
+  readonly why: Refused["why"];
+  readonly until: Micros;
+  readonly named: boolean;
+  readonly who: "all" | "signed_out" | "account" | "extras";
+  /** The downloader whose look-ups alone it is about. */
+  readonly downloader: string | undefined;
+}
+
 /** What holds a request. */
 export type Standing =
   | {
@@ -233,6 +266,10 @@ export interface Pass {
   readonly refusedAt: (at: GateKey, ask: Ask, r: Refused) => Effect.Effect<Wait>;
   /** What else came of it. */
   readonly answered: (a: SiteAnswer) => Effect.Effect<void>;
+  /** Its file's own server refused it, which says nothing of the site: for the history alone. */
+  readonly fileRefused: (until: Micros, named: boolean) => Effect.Effect<void>;
+  /** What the history says came of it, where nothing told here has said it: that changes nothing else. */
+  readonly ended: (answer: Answer) => Effect.Effect<void>;
   /** It is through with the site, which gives its place back; a try waits on for its answer. */
   readonly over: Effect.Effect<void>;
   /**
@@ -445,6 +482,10 @@ const changedBy = (had: OwnLimits | undefined, to: LimitsPatch | null): OwnLimit
   return { atOnce: of("atOnce"), pause: of("pause"), hour: of("hour") };
 };
 
+// How many answers a site's history keeps, for how long, and how many more are
+// written before those past it go.
+const ANSWERS = { most: 1000, days: 30, slack: 100 };
+
 // None where a drive damaged them.
 const versionsIn = (kept: string | null): Versions | undefined => {
   try {
@@ -485,6 +526,7 @@ export const rebased = <S extends { readonly since: Micros; readonly until: Micr
  * `signedOut`, with an account; or as an account a bot check sent them on to,
  * signed out again.
  * `changed`: something a site's `view` says did.
+ * `log`: a site closed or opened, for the log a person reads.
  */
 export const makeSiteGates = Effect.fn(function* (deps: {
   readonly sql: SqlClient.SqlClient;
@@ -494,10 +536,11 @@ export const makeSiteGates = Effect.fn(function* (deps: {
   readonly told: (line: string) => Effect.Effect<void>;
   readonly goOn: (at: GateKey, as: Account) => Effect.Effect<void>;
   readonly changed: (site: string) => Effect.Effect<void>;
+  readonly log: (change: GateChange) => Effect.Effect<void>;
   /** Arroxy's own numbers for a site, and whether they are for all without a rule. */
   readonly ruleOf: (site: string) => Rule & { readonly shared?: true };
 }) {
-  const { sql, stamped, noted, onKey, told, goOn, changed, ruleOf } = deps;
+  const { sql, stamped, noted, onKey, told, goOn, changed, log, ruleOf } = deps;
   const monotonic = Effect.map(Clock.monotonicTimeNanos, (ns) => Number(ns / 1000n));
   const clocks = yield* Clock.Clock;
   const closed = new Map<string, Closed>();
@@ -1061,6 +1104,50 @@ export const makeSiteGates = Effect.fn(function* (deps: {
       return { _tag: "wait", line: l.key, standing } satisfies Wait;
     });
 
+  const logs = (change: GateChange["change"], c: Closed) =>
+    log({
+      change,
+      site: c.site,
+      why: c.why,
+      until: c.until,
+      named: c.named,
+      who:
+        c.extras === true
+          ? "extras"
+          : c.account === undefined
+            ? "all"
+            : c.account === signedOut
+              ? "signed_out"
+              : "account",
+      downloader: c.engine,
+    });
+  const keptFrom = Effect.map(now, (at) => at - ANSWERS.days * 24 * HOUR);
+  yield* noted(sql`DELETE FROM sites_answers WHERE at < ${yield* keptFrom}`);
+  // How many answers each site was given since those past the most went.
+  const unswept = new Map<string, number>();
+  const answers = (
+    at: GateKey,
+    ask: Ask,
+    answer: Answer,
+    waits?: { readonly until: Micros; readonly named: boolean },
+  ) =>
+    Effect.gen(function* () {
+      const { site, route } = at;
+      // A page that asks for another site's videos is looked up there too.
+      const kind = ask.kind === "page" && ask.engine !== undefined ? "look_up" : ask.kind;
+      const n = unswept.get(site) ?? ANSWERS.slack;
+      unswept.set(site, n >= ANSWERS.slack ? 1 : n + 1);
+      yield* noted(sql`INSERT INTO sites_answers
+        (site, route, account, kind, downloader, at, answer, until, named, task)
+        VALUES (${site}, ${route}, ${nowOf(ask.as)}, ${kind}, ${ask.engine ?? null},
+          ${yield* now}, ${answer}, ${waits?.until ?? null}, ${waits?.named === true ? 1 : 0},
+          ${ask.by ?? null})`);
+      if (n >= ANSWERS.slack)
+        yield* noted(sql`DELETE FROM sites_answers WHERE site = ${site} AND id <= (
+          SELECT id FROM sites_answers WHERE site = ${site}
+          ORDER BY id DESC LIMIT 1 OFFSET ${ANSWERS.most})`);
+    });
+
   // Closes what `r` names, or closes it for longer.  Answers the wait of `ask`,
   // whom it refused.  A refusal of the one that tried for all, or of one sent
   // since it opened, is one more in a row; any other, as of one sent before it
@@ -1128,6 +1215,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
       closed.set(key, next);
       yield* Effect.forEach(moved, save, { discard: true });
       yield* save(next);
+      if (next.changed !== had?.changed) yield* logs("closed", next);
       yield* lookAt(at.site);
       if (r.why === "bot_check" && account !== undefined) yield* goOn(at, account);
       // As it is closed, whatever more the asker's own line says.
@@ -1160,6 +1248,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
   const change = (
     which: (key: string, c: Closed) => boolean,
     to: (c: Closed, at: Micros, stamp: Micros) => Closed,
+    says?: GateChange["change"],
   ) =>
     Effect.gen(function* () {
       if (![...closed].some(([key, c]) => which(key, c))) return;
@@ -1168,6 +1257,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
       const next = [...closed].flatMap(([key, c]) => (which(key, c) ? [to(c, at, stamp)] : []));
       for (const c of next) closed.set(closedKey(c), c);
       yield* Effect.forEach(next, save, { discard: true });
+      if (says !== undefined) yield* Effect.forEach(next, (c) => logs(says, c), { discard: true });
       yield* Effect.forEach(new Set(next.map((c) => c.site)), lookAt, { discard: true });
       yield* mayGoOn(next);
     }).pipe(Effect.uninterruptible);
@@ -1185,14 +1275,19 @@ export const makeSiteGates = Effect.fn(function* (deps: {
         c.trial === place ||
         (place.pressedPast.has(key) && c.opened === undefined && c.changed <= place.sent),
       (c, _, stamp) => ({ ...c, trial: c.trial === place ? undefined : c.trial, stamp, tried }),
+      "still_closed",
     );
   // The site let one in, which opens those `which` says.
   const opens = (which: (c: Closed) => boolean) =>
     change(
       (_, c) => which(c),
       (c, at, stamp) => ({ ...c, trial: undefined, opened: at, stamp, changed: ++changes }),
+      "opened",
     );
 
+  // The time a refusal closed its site for, of the wait it answered with.
+  const closedBy = (w: Wait | undefined) =>
+    w?.standing._tag === "closed" ? w.standing : undefined;
   // One that `c` holds back waits for it.
   const waitsFor = (at: GateKey, ask: Ask, c: Closed) =>
     waitIn(lineOf(at, ask, c.trial !== undefined && passes(c, ask)), closedStanding(c));
@@ -1365,14 +1460,28 @@ export const makeSiteGates = Effect.fn(function* (deps: {
           });
           yield* changed(site);
         });
+        // Each answer once: one is told as its first bytes come and as it ends.
+        let last: Answer | undefined;
+        const history = (
+          answer: Answer,
+          waits?: { readonly until: Micros; readonly named: boolean },
+        ) =>
+          Effect.suspend(() => {
+            if (answer === last) return Effect.void;
+            last = answer;
+            return answers(at, ask, answer, waits);
+          });
         const answered = (a: SiteAnswer) =>
           Effect.gen(function* () {
             switch (a._tag) {
               case "not_asked":
+                last = "error"; // nothing to tell of it
                 return yield* unsend ?? Effect.void;
               case "unanswered":
+                yield* last === undefined ? history("error") : Effect.void;
                 return yield* spend(place, a.tried);
               case "served":
+                yield* history("served");
                 if (looksUp(ask.kind)) {
                   const key = unclearKey(at, ask.as, ask.engine);
                   const begins = { from: yield* stamped, items: new Set<string>() };
@@ -1386,6 +1495,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
         const refused = (r: Refused) =>
           Effect.gen(function* () {
             const wait = yield* close(at, ask, r, place);
+            yield* history(r.why, closedBy(wait));
             // One refused as who it went out as was answered by the site, which
             // so takes this connection.  Else nobody could go and try it while
             // that account stays closed.
@@ -1468,6 +1578,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
                 tried,
               }),
             );
+            yield* history("unclear", closedBy(wait));
             return wait;
           });
         let inTurn = ask.startNow !== true;
@@ -1512,8 +1623,14 @@ export const makeSiteGates = Effect.fn(function* (deps: {
               ),
             ),
           closedTo: (as) => shutTo(at, { ...ask, as }, place),
-          refusedAt: (other, as, r) => close(other, as, r, place),
+          refusedAt: (other, as, r) =>
+            Effect.tap(close(other, as, r, place), (wait) =>
+              answers(other, as, r.why, closedBy(wait)),
+            ),
           answered,
+          fileRefused: (until, named) => history("file_refused", { until, named }),
+          ended: (answer) =>
+            Effect.suspend(() => (last === undefined ? history(answer) : Effect.void)),
           over,
           backInLine,
         };
@@ -1586,6 +1703,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
         renamed.set(from, to);
         if (accountsAt.get(site)?.delete(from) === true) asksAs(site, to);
         yield* noted(sql`UPDATE sites_starts SET account = ${to} WHERE account = ${from}`);
+        yield* noted(sql`UPDATE sites_answers SET account = ${to} WHERE account = ${from}`);
         yield* Effect.forEach(gone, unsave, { discard: true });
         yield* Effect.forEach(kept, save, { discard: true });
         yield* lookAt(site);
@@ -1650,6 +1768,43 @@ export const makeSiteGates = Effect.fn(function* (deps: {
           };
         },
       ),
+    /** What a site answered lately, the newest first: at most `most` from before `before`. */
+    history: (
+      site: string,
+      most: number,
+      before: number = Number.MAX_SAFE_INTEGER,
+    ): Effect.Effect<ReadonlyArray<Answered>, SqlError.SqlError> =>
+      Effect.map(
+        Effect.flatMap(
+          keptFrom,
+          (from) => sql<{
+            readonly id: number;
+            readonly route: string;
+            readonly account: string;
+            readonly kind: Kind;
+            readonly downloader: string | null;
+            readonly at: number;
+            readonly answer: Answer;
+            readonly until: number | null;
+            readonly named: number;
+            readonly task: string | null;
+          }>`SELECT id, route, account, kind, downloader, at, answer, until, named, task
+          FROM sites_answers WHERE site = ${site} AND id < ${before} AND at >= ${from}
+          ORDER BY id DESC LIMIT ${most}`,
+        ),
+        (rows) =>
+          rows.map((r) => ({
+            ...r,
+            site,
+            downloader: r.downloader ?? undefined,
+            until: r.until ?? undefined,
+            named: r.named === 1,
+            task: r.task ?? undefined,
+          })),
+      ),
+    /** Its answers stay, as no download's. */
+    taskRemoved: (task: string): Effect.Effect<void> =>
+      noted(sql`UPDATE sites_answers SET task = NULL WHERE task = ${task}`),
     /** The line `ask` would wait in, for a step something else holds on its way to the site. */
     lineOf: (at: GateKey, ask: Ask): string => lineOf(at, ask).key,
     /** The sites where something is closed or under way. */
