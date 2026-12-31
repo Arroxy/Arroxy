@@ -87,8 +87,8 @@ export const showExamples: {
   ],
   search_suggestions: [
     {
-      command: "arroxy search-suggestions show veritasium --site youtube",
-      description: "What YouTube's search box suggests for veritasium",
+      command: "arroxy search-suggestions show blender --site youtube",
+      description: "What YouTube's search box suggests for blender",
     },
   ],
 };

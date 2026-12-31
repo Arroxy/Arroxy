@@ -7800,7 +7800,7 @@ it("a record named by more than one field takes a flag for each beside its word:
   expect(bare.calls).toEqual([]);
   expect(bare.printed).toMatch(/--site/);
   const help = await helpOf(["search-suggestions", "show", "--help"], newerOnce());
-  expect(help.printed).toContain("arroxy search-suggestions show veritasium --site youtube");
+  expect(help.printed).toContain("arroxy search-suggestions show blender --site youtube");
   const address = "https://www.youtube.com/@veritasium";
   const page = await run(["site-page", "show", address], () => ({
     _tag: "site_page",

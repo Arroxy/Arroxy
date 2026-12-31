@@ -2157,7 +2157,7 @@ export const addCommand = (view: SchemaView) => {
         description: "Search YouTube and download the top result",
       },
       {
-        command: 'arroxy add --search "daft punk" --site youtube-music --ask',
+        command: 'arroxy add --search "lofi mix" --site youtube-music --ask',
         description: "Search another site, and pick from its results",
       },
       {

@@ -707,7 +707,7 @@
     "not_media": "Not a page Arroxy downloads from",
     "not_a_link": "Not a link",
     "not_searchable": "Arroxy can't search {search}",
-    "copy_protected": "{service} serves this only with copy protection, which Arroxy can't download. Save a playlist as a file, and Arroxy looks for its songs on other sites",
+    "copy_protected": "Arroxy can't download from {service}",
     "unsupported_scheme": "Arroxy doesn't open {scheme} links",
     "local_unreachable": "The core can't reach this file",
     "site_refused": "Arroxy doesn't download from {site}",
@@ -1074,7 +1074,7 @@
       "newer": "Waiting for a {tool} update.",
       "own": "Update your {tool}, or use Arroxy's."
     },
-    "turned_away": "Try another network or VPN location.",
+    "turned_away": "Try another network, or turn your VPN off.",
     "allowance": {
       "shared": "{engine} reads {site} with a key everyone who uses it shares. The download goes on by itself when it resets. With a {site} key of your own, it goes on now.",
       "unkeyed": "{engine} reads {site} with a key everyone who uses it shares. The download goes on by itself when it resets.",
@@ -1094,8 +1094,8 @@
       "other": "{by, select, computer {This computer uses a proxy ({address}).} other {A proxy app is running on this computer ({address}).}}"
     },
     "site_failing": "Arroxy tries one from time to time by itself.",
-    "blocked_signed_out": "Arroxy tries again by itself. If you're signed in at {site} and it shows this only to signed-in people, choose to always use your sign-in: the next try goes with it. If the site refuses this network, try another one, or turn your VPN off or change its location.",
-    "blocked": "{proof, select, true {{site} may refuse VPNs, proxies, data centres or some countries, and requests it can't verify as coming from a real viewer. Arroxy tries again by itself; if it keeps refusing, try another network, or turn your VPN off or change its location.} other {{site} may refuse VPNs, proxies, data centres or some countries. Try another network, or turn your VPN off or change its location; Arroxy tries again by itself.}}",
+    "blocked_signed_out": "Arroxy tries again by itself. If you're signed in at {site} and it shows this only to signed-in people, choose to always use your sign-in: the next try goes with it. If the site refuses this network, try another one, or turn your VPN off.",
+    "blocked": "{proof, select, true {{site} may refuse VPNs, proxies, data centres or some countries, and requests it can't verify as coming from a real viewer. Arroxy tries again by itself; if it keeps refusing, try another network, or turn your VPN off.} other {{site} may refuse VPNs, proxies, data centres or some countries. Try another network, or turn your VPN off; Arroxy tries again by itself.}}",
     "cooldown": "Arroxy waits and goes on by itself. Trying again too soon makes the wait longer.",
     "folder_starts_over": "Another folder starts this download over from the beginning.",
     "quota": "{site} limits how much you can look up or download in a given time. Arroxy goes on by itself once it allows more.",

@@ -2644,8 +2644,8 @@
       "note": "Message about a search that was left out because Arroxy has no such search. {search} is the search's name or key."
     },
     "copy_protected": {
-      "text": "{service} serves this only with copy protection, which Arroxy can't download. Save a playlist as a file, and Arroxy looks for its songs on other sites",
-      "note": "Said of a pasted link to a music service, such as Spotify, whose songs no program can download as files. {service} is its name. The second sentence says what works: the person saves their playlist as a file with another tool, and Arroxy searches for each of its songs on sites such as YouTube. The words must not read as if Arroxy downloads from the service."
+      "text": "Arroxy can't download from {service}",
+      "note": "Said of a pasted link to a music service, such as Spotify, whose songs no program can download as files. {service} is its name. Say only that Arroxy can't download from it: no reason, and no other way to get the songs."
     },
     "unsupported_scheme": {
       "text": "Arroxy doesn't open {scheme} links",
@@ -3843,8 +3843,8 @@
       }
     },
     "turned_away": {
-      "text": "Try another network or VPN location.",
-      "note": "Help under a waiting download whose site refused this internet connection: use another internet connection, or another location in the VPN app. Keep it as short as the English. They may or may not use a VPN."
+      "text": "Try another network, or turn your VPN off.",
+      "note": "Help under a waiting download whose site refused this internet connection: use another internet connection, or turn the VPN off. Keep it as short as the English. They may or may not use a VPN."
     },
     "allowance": {
       "shared": {
@@ -3905,11 +3905,11 @@
       "note": "Help sentence under a waiting download whose status says that downloads from its website keep failing and go on once one works."
     },
     "blocked_signed_out": {
-      "text": "Arroxy tries again by itself. If you're signed in at {site} and it shows this only to signed-in people, choose to always use your sign-in: the next try goes with it. If the site refuses this network, try another one, or turn your VPN off or change its location.",
+      "text": "Arroxy tries again by itself. If you're signed in at {site} and it shows this only to signed-in people, choose to always use your sign-in: the next try goes with it. If the site refuses this network, try another one, or turn your VPN off.",
       "note": "Help sentence under a download whose status says the website refused this network, when Arroxy holds what may be the person's sign-in at the website and downloads go without it. Arroxy can't tell which it was: the website may show the item only to signed-in people, or may refuse this internet connection, as many do for VPNs. A button beside it reads 'Always use your {site} sign-in'. {site} is the website's name."
     },
     "blocked": {
-      "text": "{proof, select, true {{site} may refuse VPNs, proxies, data centres or some countries, and requests it can't verify as coming from a real viewer. Arroxy tries again by itself; if it keeps refusing, try another network, or turn your VPN off or change its location.} other {{site} may refuse VPNs, proxies, data centres or some countries. Try another network, or turn your VPN off or change its location; Arroxy tries again by itself.}}",
+      "text": "{proof, select, true {{site} may refuse VPNs, proxies, data centres or some countries, and requests it can't verify as coming from a real viewer. Arroxy tries again by itself; if it keeps refusing, try another network, or turn your VPN off.} other {{site} may refuse VPNs, proxies, data centres or some countries. Try another network, or turn your VPN off; Arroxy tries again by itself.}}",
       "note": "Help sentence under a download whose status says the website refused this network ('other') or refused Arroxy's requests ('true': a site such as YouTube that also checks each request for its own proof that it comes from a real viewer, and refuses both the same way). Arroxy can't be sure why the site refused it, so the first sentence stays conditional ('may'). 'data centres' are the server farms many VPNs and cloud computers use. A Settings button sits beside it in the app, where a proxy can be set. {site} is the website's name."
     },
     "cooldown": {

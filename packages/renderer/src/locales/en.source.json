@@ -3509,7 +3509,7 @@
       },
       "inMix": {
         "text": "In {title}{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {track} posts {post} items {item} other {video}}} other {# {word, select, tracks {tracks} posts {posts} items {items} other {videos}}}}} other {}}{had, plural, =0 {} other {{all, select, yes {, you have all {had, number}} other {, you have {had, number}}}}}",
-        "note": "Line on the card of a link to a video inside a Mix, a list the site builds from that video, whose title already says Mix, such as \"Mix - Rick Astley - Never Gonna Give You Up\": the Mix's title, its size, and how many of it the person already has. Keep the title as given, which may also be \"My Mix\"; don't add the word Mix."
+        "note": "Line on the card of a link to a video inside a Mix, a list the site builds from that video, whose title already says Mix, such as \"Mix - Rolf Apsley - Always Gonna Walk You Home\": the Mix's title, its size, and how many of it the person already has. Keep the title as given, which may also be \"My Mix\"; don't add the word Mix."
       },
       "useProfile": {
         "text": "Use {profile}",

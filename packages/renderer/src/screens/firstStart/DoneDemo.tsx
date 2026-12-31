@@ -29,7 +29,7 @@ import {
 import type { Action } from "@/store";
 import { everything } from "@/view/downloads";
 
-const LINK = "https://www.youtube.com/watch?v=0e3GPea1Tyg";
+const LINK = "https://www.youtube.com/watch?v=aqz-KE-bpKQ";
 const LOOP = 10_000;
 /** The frame reduced motion shows: the download finished. */
 const FINISHED = 9_500;
