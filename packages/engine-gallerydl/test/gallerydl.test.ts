@@ -3392,8 +3392,8 @@ describe("an attempt's sign-in, spacing and speed limit", () => {
         expect(offer).not.toHaveProperty("skipped");
 
         // Hand-written from its newgrounds.py, which marks a song's own page so.
-        const own = { category: "newgrounds", index: 1 };
-        const other = yield* walked("https://www.newgrounds.com/audio/listen/1", [
+        const own = { category: "newgrounds", index: 99999999999 };
+        const other = yield* walked("https://www.newgrounds.com/audio/listen/99999999999", [
           [2, own],
           [3, "https://cdn.example/a.jpg", { ...own, filename: "a", extension: "jpg" }],
           [
