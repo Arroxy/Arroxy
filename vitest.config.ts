@@ -157,9 +157,12 @@ const realToolsAt120 = [
  * There, where git and process starts are several times slower, they were a
  * large part of the suite's time.  Of the queue's, those of what a Windows job
  * runs too (ci-gate.ts) stay, and of the gate's, the one of how it drives a
- * Windows machine.
+ * Windows machine.  And the queue's whole stories: their clock stands still but
+ * for the story, and there the core has Windows hide a folder by a program of
+ * its own, which takes real time.
  */
 const notOnWindows = [
+  "packages/core/test/simulation/simulation.test.ts",
   "scripts/land*.test.ts",
   "scripts/gate/{answer,behind,carried,commands,config,cut,gate,github,hosted,judge,macos,race,record,vault}.test.ts",
   "scripts/queue/{added-links,decide,forgejo,public-scan,public-twin,quarantine-lift,rejoin,replay,store,tools-check,tools-passed,wake}.test.ts",
