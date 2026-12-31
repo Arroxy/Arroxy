@@ -273,7 +273,7 @@ export const makeCore = Effect.fn(function* (
       host: "orders" in model ? { ...host, orders: () => model.orders } : host,
       settings: { ...settings, routeTo: () => Effect.sync(() => net.route) },
       onProgress: tasks.onProgress,
-      onQuiet: (step) => Effect.asVoid(hub.publish({ type: "task", key: step.task })),
+      onQuiet: tasks.onQuiet,
       onNotice: tasks.onNotice,
       onKey: wake,
       heldOn: (key) => dispatcher!.heldOn(key),

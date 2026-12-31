@@ -9123,6 +9123,32 @@ it.effect("Start now on a list's task lets its walk run past a paused queue, its
   }),
 );
 
+// Bug: Start now on a playlist still being looked up said so on its row, and
+// left the videos it had added waiting where they were.
+it.effect(
+  "Start now on a list still being looked up starts the downloads it added already too, and Back in line puts those back, but neither moves one paused or started by itself",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id, key } = yield* h.add(linkOf("PL"), {
+        choices: { "filter.date": { after: "2026-06-01" } },
+      });
+      const c = yield* h.probeOf(id);
+      yield* walk(c, "PL", header("PL"), [items(1, 4)]);
+      yield* c.end(listed("PL", header("PL")));
+      yield* h.until(id, () => Effect.map(h.entryTasks(key, id), (its) => its.length === 4));
+      const its = yield* h.entryTasks(key, id);
+      const wants = Effect.map(h.entryTasks(key, id), (all) => all.map((t) => t.want));
+      yield* h.write(its[1]!.id, { want: "paused" });
+      yield* h.write(its[2]!.id, { want: "now" });
+      // Twice, as from two clients: Back in line still finds what it started.
+      for (let i = 0; i < 2; i++) yield* h.write(id, { want: "now" });
+      expect(yield* wants).toEqual(["now", "paused", "now", "now"]);
+      yield* h.write(id, { want: "go" });
+      expect(yield* wants).toEqual(["go", "paused", "now", "go"]);
+    }),
+);
+
 // A listed row leading to no page Arroxy downloads, such as a site's own
 // "about" page, can't be an entry, so no decision says why it isn't one:
 // a notice on the list's task counts them, growing with each batch, one
@@ -9532,6 +9558,54 @@ it.effect.each([
         yield* end(going.shift()!);
         yield* goOn;
       }
+    }),
+);
+
+// Bug: with Download pressed before a long paste was looked up, no other
+// add's link was looked up at that site until all of the paste was, and its
+// look-ups went on while downloads were paused.
+// The second: a default that asks at each playlist asks nothing of a video.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["", {}, "http://fixture.test/list/L"],
+  [", of videos where Your defaults ask which entries", { entries: "ask" }, VA],
+] as const)(
+  "once a paste's Download is pressed, its links still to be looked up take turns with other adds at their site, and wait while downloads are paused%s",
+  ([, choices, last]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const set = yield* h.settings.write([{ ref: { _tag: "defaults" }, patch: { choices } }], {
+        dryRun: false,
+        who: h.session,
+        at: 2_000_000,
+      });
+      expect(set._tag).toBe("done");
+      h.spaced.on = true;
+      const paste = yield* pasted(h, [
+        ...range(1, 4).map((n) => `http://fixture.test/item/p${n}`),
+        last,
+      ]);
+      const first = yield* Queue.take(h.requests);
+      const late = yield* h.add(linkOf("late"));
+      yield* sendAdd(h, yield* addActionOf(h, paste.key, "accept"));
+      const waits = [...paste.ids.filter((id) => id !== first.step.task), late.id];
+      const went: Array<string> = [];
+      for (let i = 0; i < 2; i++) {
+        const at = yield* Clock.currentTimeMillis;
+        for (const id of waits.filter((x) => !went.includes(x)))
+          yield* h.until(id, (r) =>
+            (r["steps"] as ReadonlyArray<Rec>).some(
+              (x) => x["hold"]?.["code"] === "pacing" && Date.parse(x["hold"]["until"]) > at,
+            ),
+          );
+        yield* TestClock.adjust("6 seconds");
+        yield* h.wake("spacing");
+        went.push((yield* Queue.take(h.requests)).step.task);
+      }
+      expect(went).toContain(late.id);
+      yield* h.tasks().writeGroupWant({ _tag: "queue" }, "paused", undefined, h.session, false);
+      for (const id of waits.filter((x) => !went.includes(x)))
+        yield* h.until(id, (r) => r["state"]["wait"]?.["_tag"] === "paused");
     }),
 );
 

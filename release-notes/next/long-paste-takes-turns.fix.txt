@@ -1,0 +1,1 @@
+After Download on many pasted links still being looked up, other links at that site no longer wait for all of them, and pausing all downloads holds them too.

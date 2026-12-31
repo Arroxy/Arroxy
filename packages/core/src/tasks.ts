@@ -2377,9 +2377,10 @@ const batchOf = (a: Pick<AddRow, "facts">): Obj | undefined => {
 // work folder, or has its waiting step withdrawn from the Dispatcher, and is
 // readied when nothing pauses it.  An entry's task copies its list's task's
 // want record, stamp included (`addEntryTask`); a list's task paused by its
-// own want doesn't end until it is resumed.  Its Pause and Cancel go to the
-// tasks under it too, and its Resume or Start now to each still holding the
-// pause it copied (`writeWant`).  A paused list still finishes looking up what its answer
+// own want doesn't end until it is resumed.  Its Pause, Cancel and Start now
+// go to the tasks under it too, but for one paused by itself where it is
+// started now, and its Resume or Back in line to each still holding the pause
+// or the Start now it copied (`writeWant`).  A paused list still finishes looking up what its answer
 // kept: the entry probes of the rows the answer kept run through the pause,
 // or start after it, and decide their entries when they end, since deciding
 // is not downloading; every other probe of the walk stays held until Resume.
@@ -6693,11 +6694,27 @@ export const makeTasks = (
       if (kind !== "probe" || probed(t)) return "turn" as const;
       return (ahead ?? (yield* questionAhead(t, a))) ? askingLane : ("turn" as const);
     });
+  // Whether the add's Download answers what a task would ask (`runCovered`):
+  // not once its answer was refused, nor where a layer sets a choice to ask,
+  // which that Download leaves to the person (`leftToPerson`).  A choice only a
+  // list's walk reads doesn't count for a link to one item: one that turns out
+  // a list counts it from its first rows on.
+  const answeredAhead = (t: TaskFacts, plan: Plan): boolean => {
+    const mark = parse<Covered>(t.covered);
+    if (mark === undefined || mark === null || mark.refused !== undefined) return false;
+    const r = sites().rules.recognize(inputUrl(t));
+    const isItem = !isListTask(t) && r._tag === "link" && r.names === "item";
+    return !Object.entries(plan.choices).some(
+      ([key, c]) => c.asked?.own === true && !(isItem && walkReaders.has(readerOf(key)!)),
+    );
+  };
   // Whether a task not probed yet has an ask its probe would open: one a
-  // layer sets on a choice, or a question its choices already make certain.
+  // layer sets on a choice, or a question its choices already make certain,
+  // unless its add's Download answers it (`answeredAhead`).
   const questionAhead = (t: TaskFacts, a: AddRow, plan?: Plan) =>
     Effect.gen(function* () {
       const p = plan ?? (yield* planOf(t, a));
+      if (answeredAhead(t, p)) return false;
       // A walk's asks are its question's, which a closed one no longer asks.
       if (yield* walksList(t, a, p)) return (yield* questionOfTask(t, a, p)) !== undefined;
       return (
@@ -8717,7 +8734,8 @@ export const makeTasks = (
       if (t.want === "now") return { ...own, lane: "now" };
       const found = (walk ?? (yield* walkStepsOf(t))).get(stepId(step));
       const question = found?.question;
-      if (question !== undefined) return { ...own, lane: askingLane, fills: question === "fills" };
+      if (question !== undefined && (t.covered === null || !answeredAhead(t, yield* planOf(t, a))))
+        return { ...own, lane: askingLane, fills: question === "fills" };
       if (firstProbe(t, step)) return { ...own, lane: yield* laneOf(t, a, "probe") };
       return found?.turnOrder === undefined
         ? { ...own, lane: "turn" }
@@ -16644,8 +16662,9 @@ export const makeTasks = (
   };
   const stampedBy = (at: Micros, { device, client }: Session): Stamped => ({ at, device, client });
   // A want written on a list's task also goes to the unended downloads under
-  // it: Pause to each not paused already, Cancel to all, and a want lifting
-  // its pause to those that copied that pause (`pausedOf`).
+  // it: Pause to each not paused already, Cancel to all, Start now to each not
+  // paused, and a want that lifts its pause or its Start now to those that
+  // copied that one (`pausedOf`).
   // `pressed`: the stamp of the set's write it is part of (`wantOver`).
   // `write` writes it on each of them, by default its want, all in one
   // transaction, then what follows, under each one's lock.
@@ -16722,8 +16741,8 @@ export const makeTasks = (
     asked?: ReadonlySet<string>,
   ) =>
     Effect.gen(function* () {
-      const holds = (t: Wanted, p: Stamped) =>
-        t.want === "paused" &&
+      const holds = (t: Wanted, p: Stamped, held: TaskWant = "paused") =>
+        t.want === held &&
         t.want_at === p.at &&
         t.want_device === p.device &&
         t.want_client === p.client;
@@ -16734,6 +16753,10 @@ export const makeTasks = (
       // One paused by itself stays paused past the list's Resume; one the
       // list paused takes each new pause of the list's, stamp included.
       const copied = (t: Wanted) => before !== undefined && holds(t, before);
+      const copiedNow = (t: Wanted) =>
+        was?.want === "now" &&
+        was.want_at !== null &&
+        holds(t, { at: was.want_at, device: was.want_device, client: was.want_client }, "now");
       const pausable = (t: Wanted) =>
         t.want !== "cancelled" && (t.want !== "paused" || t.want_at === press.at || copied(t));
       const keeps =
@@ -16748,7 +16771,7 @@ export const makeTasks = (
           ? t.want !== "cancelled"
           : want === "paused"
             ? pausable(t) && !holds(t, by)
-            : copied(t);
+            : copied(t) || copiedNow(t) || (want === "now" && (t.want === null || t.want === "go"));
       return { by, keeps, reaches };
     });
   // Whether the walk of any of `ts` was asked to list through a pause of `at`
@@ -16801,11 +16824,11 @@ export const makeTasks = (
     });
 
   // What is remembered of each of `tasks`, read before the write, that a
-  // Pause or a Resume over them leaves as it was (`changesOf`).  The pause
+  // Pause, a Resume or a Start now over them leaves as it was (`changesOf`).  The pause
   // over a waiting download is no part of its place (`Placed`) or its size.
   // But a Resume offers its step anew, whatever held it, and the steps of one
   // given Start now wait in another lane.
-  const keptUnder = (want: "go" | "paused", tasks: Iterable<LightFacts>) => {
+  const keptUnder = (want: "go" | "now" | "paused", tasks: Iterable<LightFacts>) => {
     const waits = new Map(
       [...tasks]
         .filter((t) => t.state === "queued" && t.found_list !== 1)
@@ -16815,11 +16838,12 @@ export const makeTasks = (
       place:
         waits.has(id) &&
         waits.get(id) !== "now" &&
+        want !== "now" &&
         (want === "paused" || places.get(id)?.held === undefined),
       size: waits.has(id),
     });
   };
-  // Pause or Resume of `members`, in their order, each written as `writeWant`
+  // Pause, Resume or Start now of `members`, in their order, each written as `writeWant`
   // writes it, but all judged and stored in one transaction and logged
   // together before any is brought in line, which goes on after the answer
   // (`bringInLine`).  So the answer says the wants are stored: a download
@@ -16835,7 +16859,7 @@ export const makeTasks = (
   // the next took a minute.
   const writeWants = (
     members: ReadonlyArray<{ readonly id: string; readonly revision?: number }>,
-    want: "go" | "paused",
+    want: "go" | "now" | "paused",
     verb: Verb | undefined,
     session: Session,
     named?: string,
@@ -16905,7 +16929,12 @@ export const makeTasks = (
                 };
               if (a.shelved_until !== null && t.quiet === 1)
                 return { _tag: "skipped", code: "not_settable" };
-              const f = factsOf(t, a, q);
+              const f = factsOf(
+                t,
+                a,
+                q,
+                want === "now" ? { ownStepRuns: ownStepRuns(t) } : undefined,
+              );
               const moves = t.ended === null && movesWant(f, want, a, q);
               if (m.revision !== undefined && m.revision !== t.revision)
                 return t.ended === null && !moves
@@ -16913,7 +16942,8 @@ export const makeTasks = (
                   : { _tag: "skipped", code: "changed_since" };
               if (verb !== undefined && !verb.applies(f))
                 return { _tag: "skipped", code: "no_longer_applies" };
-              if (t.ended !== null) return { _tag: "skipped", code: "ended" };
+              // One cancelled while its files move has ended to every want.
+              if (t.ended !== null || isCancelling(f)) return { _tag: "skipped", code: "ended" };
               return moves ? { _tag: "changed", paths: [["want"]] } : { _tag: "unchanged" };
             };
             const o = outcome();
@@ -16939,7 +16969,7 @@ export const makeTasks = (
               FROM json_each(${JSON.stringify(written.map((t) => [t.id, t.want_at, t.writes, t.want_device, t.want_client]))})) w
             WHERE tasks_tasks.id = w.id`;
           // Going, it no longer waits because it had failed (`addEarlier`).
-          if (want === "go")
+          if (want !== "paused")
             yield* sql`DELETE FROM tasks_notices WHERE code = 'failed_before'
               AND task IN (SELECT value FROM json_each(${JSON.stringify(written.map((t) => t.id))}))`;
           return written;
@@ -17039,14 +17069,14 @@ export const makeTasks = (
   // with a thousand waiting, told one by one, and an earlier press's still
   // under way, the queue's own record took half a minute to say it was paused.
   const bringInLine = (
-    want: "go" | "paused",
+    want: "go" | "now" | "paused",
     tasks: ReadonlyArray<LightFacts>,
     align: (id: string) => Effect.Effect<void, unknown>,
     tell: Effect.Effect<void, unknown>,
     last: Effect.Effect<void, unknown>,
     each: (ids: ReadonlyArray<string>) => Effect.Effect<void, unknown> = () => Effect.void,
   ) => {
-    const mine = { goes: want === "go" };
+    const mine = { goes: want !== "paused" };
     for (const t of tasks) inLineBy.set(t.id, mine);
     const newest = (t: LightFacts) => inLineBy.get(t.id) === mine;
     const cameTo = (t: LightFacts) => Effect.sync(() => newest(t) && inLineBy.delete(t.id));
@@ -20384,7 +20414,11 @@ export const makeTasks = (
       // A reach's call writes its own verb, and only that.
       if (verb !== undefined && !fits(verb, p)) return { outcomes, notBuilt };
 
-      if (!dry && Object.keys(p).length === 1 && (p.want === "go" || p.want === "paused")) {
+      if (
+        !dry &&
+        Object.keys(p).length === 1 &&
+        (p.want === "go" || p.want === "now" || p.want === "paused")
+      ) {
         const [only, ...more] = members;
         const many =
           more.length > 0 || (only !== undefined && (yield* lists.under([only.id])).length > 1);
@@ -22223,8 +22257,9 @@ export const makeTasks = (
       // want, which would pause what the first started.  That pause holds
       // what the Download adds, never a look-up it covers: each one still
       // looking up that no pause holds before this write is stamped as
-      // asked after the pause (`rest_at`), so it goes on, and one a pause
-      // already holds, its own included, stays held.
+      // asked after the pause (`rest_at`), so that pause never holds it,
+      // though the queue's does, and one a pause already holds, its own
+      // included, stays held.
       if (p.want !== undefined && !(p.accept !== undefined && covered.length === 0)) {
         const q = yield* queueRow;
         const lookingUp = new Set<string>();
@@ -25011,7 +25046,7 @@ export const makeTasks = (
       const tq = answered ? asPending(open!) : open;
       const shown = yield* pauseShown(t, a, q);
       const lane: Lane =
-        tq?.list !== undefined && t.want !== "now"
+        tq?.list !== undefined && t.want !== "now" && !answeredAhead(t, plan)
           ? "question"
           : t.ended === null && !probed(t)
             ? yield* laneOf(t, a, "probe", yield* questionAhead(t, a, plan))
@@ -29988,6 +30023,12 @@ export const makeTasks = (
     }).pipe(Effect.orDie),
 
     onProgress: tellProgress,
+
+    // A look-up went quiet or reported again: its task's record says so, and
+    // so do those of the lists above it, which show the step of theirs that
+    // goes on first (`stepAwaited`).
+    onQuiet: (step: StepRef) =>
+      Effect.andThen(publishTasks([step.task]), listsAbove(step.task)).pipe(Effect.orDie),
 
     // Waits, at most `within`, until each ready step of tasks `ids` that
     // shows no hold has been held, started, ended or withdrawn (Dispatcher

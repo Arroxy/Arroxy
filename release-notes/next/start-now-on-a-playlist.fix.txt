@@ -1,0 +1,1 @@
+Start now on a playlist still being looked up also starts the videos it has added already.
