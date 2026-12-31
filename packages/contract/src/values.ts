@@ -479,7 +479,7 @@ export const SubtitlesWhere = enumOf("SubtitlesWhere", {
   inside: "Inside the video",
   both: "Both",
   transcripts:
-    "Only in Studio, the app's page that finds what videos say: their text to read and search, no file",
+    "Only in Transcripts, the app's page that finds what videos say: their text to read and search, no file",
 });
 export const SubtitlePlace = enumOf("SubtitlePlace", {
   beside: "Beside the media",
@@ -1283,7 +1283,7 @@ export const choiceMessages = {
     "A song's lyrics, in a file beside it and in its tags; none for a part of one, one split into chapters or a podcast. Sends its title, artist and length to lrclib.net, so ask the person before turning it on",
   "extras.transcript": "A transcript: text of what's said, from the site's captions",
   "extras.subtitleText":
-    "Subtitles only in Studio, the app's page that finds what videos say: their text to read and search, no file; set extras.subtitles and embed.subtitles to false too, as either puts them elsewhere",
+    "Subtitles only in Transcripts, the app's page that finds what videos say: their text to read and search, no file; set extras.subtitles and embed.subtitles to false too, as either puts them elsewhere",
   "extras.listFiles":
     "A list's own files, such as tvshow.nfo or an album's cover; only the library types music, podcasts and shows have any",
   "extras.playlist": "A list's .m3u",

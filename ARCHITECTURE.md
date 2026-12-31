@@ -124,10 +124,10 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A save to your defaults leaves a subtitle choice where it was set when a download would get other subtitles without it there, which the planner judges by resolving both ways (`subtitlesHeld`).
   An edit that names languages, none included, also clears what its layer held against them: its switches set to off, unless another is on there and says where they go, and its exact tracks (`subtitlesWrite`), so languages picked always come.
   What all these choices come to is one fact, `subtitles` on the resolved languages, with the layer that decides and what taking the languages back gives: a client that read it from the switches would say Off where a newer core says German.
-  The fact's `where` says the same of the switches: files, inside, both, or only in Studio, which is what they come to with neither of the others on, with the layer of the first that is set and what unsetting them gives, and it is absent while subtitles are off.
+  The fact's `where` says the same of the switches: files, inside, both, or only in Transcripts, which is what they come to with neither of the others on, with the layer of the first that is set and what unsetting them gives, and it is absent while subtitles are off.
   So a client shows them as one choice that writes all of them at once in the layer it edits (`subtitlesWhere.ts`) and hides it while subtitles are off, since only the languages turn them on and off for a person.
   It has no Make this your default of its own, which would turn subtitles on in defaults that have them off; the review of every change saves it.
-  Ruled out: the switches side by side, which read as able to contradict each other; and Studio as a value of `subtitles.place`, which let one choice say files and another none.
+  Ruled out: the switches side by side, which read as able to contradict each other; and Transcripts as a value of `subtitles.place`, which let one choice say files and another none.
   They stay apart in the contract: saved profiles hold them, and a finished file's Embed is only the second.
   An empty list of languages is none: nothing is made, whatever a switch says.
   The switch stays Automatic, its reason naming the layer, and a save writes it as a row of its own where the layer it goes to sets a switch that would otherwise hold over the languages.
@@ -912,7 +912,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: having is one comparison of what a result holds against what its plan kept, a transcript is never had through its audio, and Arroxy can't have what the site no longer serves; a converted copy sits beside the earlier one, so a subscription under a TV built-in costs disk and CPU for videos already had in another codec, which its duplicates choice and the subscription's rule still govern.
 - **Arroxy records every result per item, and a new result never replaces an earlier one** (`library.ts`, "Arroxy records every result per item"), and Library's `state` says an item's state for a kind (`library.ts`, `state`).
   A result below its quality choice gets the notice of a choice the result couldn't honor.
-- **Every subtitle track a download takes is kept as text too, a transcript, so one set of choices says what is fetched:** which languages, and where they go, as files, inside the video, or only in Studio (`extras.subtitleText`), which makes no file (`planner.ts`, `Plan.texts`; `media-transcript.ts`).
+- **Every subtitle track a download takes is kept as text too, a transcript, so one set of choices says what is fetched:** which languages, and where they go, as files, inside the video, or only in Transcripts (`extras.subtitleText`), which makes no file (`planner.ts`, `Plan.texts`; `media-transcript.ts`).
   With subtitles off, nothing is asked of the site and nothing is kept.
   Sound taken alone gives its text only, never a file or a track in it; a song gives none, since its words are its lyrics.
   Text nobody asked for by itself never makes a request: a video added again whose subtitle files are had is had, its text or none.
@@ -925,7 +925,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   one module turns text into what is indexed, a user's words into a query and the index's marks into hits; nothing else writes a `MATCH` or chooses a hit.
   A search looks in every one a result keeps and in what its site says of it, its description, kept as its download is delivered.
   It answers results, each with the hits the core chose, from its current transcript or the next that says the words, and the words of its description, a page's all found in one read of the index; reading answers passages, the paragraphs every client breaks a transcript into the same way (`media-transcript.ts`).
-  A search of items answers each thing once, naming every file of it that says the words, a download or a found file, the one that says them most first (`library.ts`, `itemsSaid`): the Studio page lists things, as the Library does.
+  A search of items answers each thing once, naming every file of it that says the words, a download or a found file, the one that says them most first (`library.ts`, `itemsSaid`): the Transcripts page lists things, as the Library does.
   Why: rows per cue lose phrases across a cue break and answer a common word thirty times slower, measured, and user words are never query syntax.
   A read for each result goes through every place a common word is said again, which took a search of 5,000 most of a minute.
 - **A transcript is kept whole on its item's own clock, and placed on its file's as it is read** (`library.ts`, `stretchesOf`; `media-transcript.ts`, `placedLines`):

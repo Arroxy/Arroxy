@@ -34038,6 +34038,15 @@
       "review": "ok",
       "back": "(2 subtitles,) inside \"Transcripts\""
     },
+    "nav.transcripts": {
+      "hash": "025fdc6063bb80ed",
+      "meaning": "132fd23f45cefa37",
+      "terms": {
+        "transcript": "文字起こし"
+      },
+      "review": "ok",
+      "back": "Transcription"
+    },
     "add.links.label": {
       "hash": "1fc9adc1734233aa",
       "terms": {

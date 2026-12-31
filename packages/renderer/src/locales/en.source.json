@@ -17,8 +17,8 @@
       "limit": 15
     },
     "transcripts": {
-      "text": "Studio",
-      "note": "Sidebar item and heading of the screen that lists what the person's downloaded videos say, as text, and searches it. Studio is this page's name, as in a place where one works on videos, and work on their text is to join it later; never translate it as Transcripts, nor as a flat or a film company. Every other text that names the page uses the same word.",
+      "text": "Transcripts",
+      "note": "Sidebar item and heading of the screen that lists what the person's downloaded videos say, as text, and searches it. Names a screen: every other text that names the page uses the same word.",
       "limit": 15
     },
     "needYou": {
@@ -319,7 +319,7 @@
     },
     "saidIn": {
       "text": "Said in {count, plural, one {# video} other {# videos}}",
-      "note": "Button under the Library's search box once words are typed: in how many downloaded videos somebody says these words, by their transcripts. It opens the Studio screen with the search done."
+      "note": "Button under the Library's search box once words are typed: in how many downloaded videos somebody says these words, by their transcripts. It opens the Transcripts screen with the search done."
     },
     "inAll": {
       "text": "{count, number} in all",
@@ -741,7 +741,7 @@
   "transcripts": {
     "search": {
       "text": "Search what your videos say",
-      "note": "Placeholder and accessible name of the search box at the top of the Studio screen. It searches what is said in downloaded videos, and their names and descriptions."
+      "note": "Placeholder and accessible name of the search box at the top of the Transcripts screen. It searches what is said in downloaded videos, and their names and descriptions."
     },
     "searchNarrow": {
       "text": "Search transcripts",
@@ -749,7 +749,7 @@
     },
     "searching": {
       "text": "Searching…",
-      "note": "Line under the Studio screen's search box while the search is under way."
+      "note": "Line under the Transcripts screen's search box while the search is under way."
     },
     "found": {
       "text": "Found in {count, plural, one {# video} other {# videos}}",
@@ -775,7 +775,7 @@
     },
     "from": {
       "text": "A transcript comes with the subtitles you download.",
-      "note": "Line over the list on the Studio screen, saying how a video gets its transcript (its speech as text): Arroxy keeps the text of every subtitle track it downloads."
+      "note": "Line over the list on the Transcripts screen, saying how a video gets its transcript (its speech as text): Arroxy keeps the text of every subtitle track it downloads."
     },
     "fromFolders": {
       "text": "A transcript comes with the subtitles you download, and with those in your own folders.",
@@ -9965,8 +9965,8 @@
         "note": "Fragment completing the subtitles summary: subtitles are separate files, in a folder if {folder} is yes. {format} is a subtitle format such as SRT."
       },
       "inTranscripts": {
-        "text": "in Studio",
-        "note": "Fragment completing the subtitles summary, as in '2 subtitles in Studio': no subtitle file is saved, their text is kept inside Arroxy, to read in the download's Transcript tab and to search on the page Studio. Studio is that page's name: use the same word as its sidebar item (nav.transcripts)."
+        "text": "in Transcripts",
+        "note": "Fragment completing the subtitles summary, as in '2 subtitles in Transcripts': no subtitle file is saved, their text is kept inside Arroxy, to read in the download's Transcript tab and to search on the page Transcripts. Transcripts is that page's name: use the same word as its sidebar item (nav.transcripts)."
       }
     },
     "size": {
@@ -10673,8 +10673,8 @@
     },
     "studio": {
       "name": {
-        "text": "Editing in Studio",
-        "note": "Sidebar item and page name of a feature Arroxy does not have yet: editing videos on the page Studio, which today only finds what videos say. Studio is that page's name: use the same word as its sidebar item (nav.transcripts). To come: making GIFs from a download, cropping it, changing its speed and burning subtitles into the picture, and doing all this with files Arroxy did not download. Trimming, converting and extracting the sound are not part of it: a finished download's menu does them already. Shown in the Coming group; a short name, not a sentence.",
+        "text": "Studio",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: a page of its own where the person makes a new video or picture out of one they have, as in a place where one works on videos; not a flat or a film company. It is not the page Transcripts (nav.transcripts), which finds what videos say. To come: making GIFs from a download, cropping it, changing its speed and burning subtitles into the picture, and doing all this with files Arroxy did not download. Trimming, converting and extracting the sound are not part of it: a finished download's menu does them already. Shown in the Coming group; a short name, not a sentence.",
         "limit": 20
       },
       "heading": {
@@ -10683,7 +10683,7 @@
       },
       "body": {
         "text": "You can already trim, convert or pull out the sound from a finished download's “…” menu. Studio will add GIFs, cropping, speed changes and burnt-in subtitles, and will work on files Arroxy didn't download.",
-        "note": "Two plain sentences under the heading of the preview page for a feature Arroxy does not have yet: a studio: making GIFs from a download, cropping it, changing its speed and burning subtitles into the picture, and doing all this with files Arroxy did not download. Trimming, converting and extracting the sound are not part of it: a finished download's menu does them already. The first says what works today and where: the button with three dots on a finished download's row; keep the “…” as it is. The second says what is still to come. Studio is the name of a page Arroxy has: use the same word as its sidebar item (nav.transcripts). Written to the person."
+        "note": "Two plain sentences under the heading of the preview page for a feature Arroxy does not have yet: a studio: making GIFs from a download, cropping it, changing its speed and burning subtitles into the picture, and doing all this with files Arroxy did not download. Trimming, converting and extracting the sound are not part of it: a finished download's menu does them already. The first says what works today and where: the button with three dots on a finished download's row; keep the “…” as it is. The second says what is still to come. Studio is the coming page's name: use the same word as its sidebar item (coming.studio.name). Written to the person."
       },
       "point1": {
         "text": "You pick what to do and Arroxy does it; there are no commands to write",

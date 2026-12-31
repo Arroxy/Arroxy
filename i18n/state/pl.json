@@ -36201,6 +36201,15 @@
       "review": "ok",
       "back": "in the Transcripts section"
     },
+    "nav.transcripts": {
+      "hash": "025fdc6063bb80ed",
+      "meaning": "132fd23f45cefa37",
+      "terms": {
+        "transcript": "transkrypcja"
+      },
+      "review": "ok",
+      "back": "Transcriptions"
+    },
     "add.links.label": {
       "hash": "1fc9adc1734233aa",
       "meaning": "1c2271a6476d3792",

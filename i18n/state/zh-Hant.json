@@ -36218,6 +36218,15 @@
       "review": "ok",
       "back": "Within Transcripts."
     },
+    "nav.transcripts": {
+      "hash": "025fdc6063bb80ed",
+      "meaning": "132fd23f45cefa37",
+      "terms": {
+        "transcript": "轉錄稿"
+      },
+      "review": "ok",
+      "back": "Transcription texts."
+    },
     "add.links.label": {
       "hash": "1fc9adc1734233aa",
       "meaning": "1c2271a6476d3792",

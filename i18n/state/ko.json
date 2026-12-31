@@ -34173,6 +34173,15 @@
       "review": "ok",
       "back": "In Transcripts"
     },
+    "nav.transcripts": {
+      "hash": "025fdc6063bb80ed",
+      "meaning": "132fd23f45cefa37",
+      "terms": {
+        "transcript": "스크립트"
+      },
+      "review": "ok",
+      "back": "Transcripts"
+    },
     "add.links.label": {
       "hash": "1fc9adc1734233aa",
       "terms": {

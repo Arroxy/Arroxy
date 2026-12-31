@@ -98,7 +98,7 @@ export const KEPT: Readonly<Record<string, ReadonlyArray<string>>> = {
     "a profile picked for a link is that download's alone until",
     "a profile picked while a link is being looked up is the one",
   ],
-  transcripts: ["Studio finds the videos that say a word, and a press"],
+  transcripts: ["Transcripts finds the videos that say a word, and a press"],
   updateBar: ["an update shows in a bar on every screen and not as a line"],
   upgrade: ["after an earlier Arroxy, What's new asks in place of"],
 };

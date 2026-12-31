@@ -4,6 +4,7 @@
   },
   "nav": {
     "queue": "Завантаження",
+    "transcripts": "Транскрипції",
     "needYou": "{count, plural, one {# чекає на вас} few {# чекають на вас} many {# чекають на вас} other {# чекає на вас}}",
     "counted": "{screen}, {count}",
     "library": "Бібліотека",

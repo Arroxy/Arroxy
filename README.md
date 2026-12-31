@@ -332,7 +332,7 @@ And more:
 <summary><strong><a id="g-extras"></a>📝 Subtitles and extras</strong></summary>
 
 - Subtitles as SRT, WebVTT, ASS or LRC, made by people or automatic, in any language the video has, or exact tracks you tick.
-- **Where subtitles go**: inside the video, as separate files (beside it or in a subtitles folder), or both; **Only in Studio** keeps just their text, to read in the **Transcript** tab and search in **Studio**. **Subtitles only** downloads just them.
+- **Where subtitles go**: inside the video, as separate files (beside it or in a subtitles folder), or both; **Only in Transcripts** keeps just their text, to read in the **Transcript** tab and search in **Transcripts**. **Subtitles only** downloads just them.
 - **Play with subtitles on**: most players then show the first language inside the video by themselves.
 - **SponsorBlock**: leave sponsor segments, intros and other parts in, mark them as chapters, or cut them out.
 - Part of a video: pick chapters on a timeline or type the times; cut at the nearest keyframe, or exactly.

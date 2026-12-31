@@ -392,7 +392,7 @@ export interface SubtitlesGot {
   readonly source: Source;
 }
 // Whether subtitles that come go into files, inside the video, both or only in
-// Studio, as the switches and the languages named say together.  `layer`: the first that
+// Transcripts, as the switches and the languages named say together.  `layer`: the first that
 // sets a switch, `shipped` where none does.
 export interface SubtitlesPlaced {
   readonly value: "files" | "inside" | "both" | "transcripts";
@@ -940,7 +940,7 @@ export const planToAsk = (under: Layers, given: Obj, known: Known): Plan => {
     ...(wants ? { wantsSubtitles: true as const } : {}),
   });
 };
-// Whether subtitles go beside the file, inside it and in Studio by `l`, as
+// Whether subtitles go beside the file, inside it and in Transcripts by `l`, as
 // `subtitleSwitches` lists the three: under no library type's defaults first,
 // then under each that has some.
 const subtitlesGo = (l: Layers): ReadonlyArray<ReadonlyArray<boolean>> =>
@@ -1556,7 +1556,7 @@ export interface Plan {
   // while transcripts are off.
   readonly texts?: ReadonlyArray<TextTrack>;
   // Why text asked for by itself (the kind, the extra, or subtitles only in
-  // Studio) isn't planned: the item lists no captions, or none in the
+  // Transcripts) isn't planned: the item lists no captions, or none in the
   // languages asked.  Library records it on the result.
   readonly transcriptChecked?: "no_captions" | "no_spoken_captions";
   readonly subtitles?: Subtitles; // when any track is taken
@@ -3217,7 +3217,7 @@ const onLayers = (layers: Layers, off: OffParts): Layers => {
     ...(started === undefined ? {} : { started: on(started) }),
   };
 };
-// Subtitles only in Studio stay so while transcripts are off, and then
+// Subtitles only in Transcripts stay so while transcripts are off, and then
 // come to nothing: what lies beneath would make files nobody asked for.
 const onValues = (values: Obj, off: OffParts): Obj =>
   Object.fromEntries(

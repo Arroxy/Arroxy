@@ -1,4 +1,4 @@
-// The Studio page on a real core, as a user looks for what a video said.
+// The Transcripts page on a real core, as a user looks for what a video said.
 // Shows: transcripts, details.
 import type { Browser } from "playwright";
 import { Effect } from "effect";
@@ -16,7 +16,7 @@ beforeAll(async () => {
 });
 afterAll(() => browser?.close());
 
-test("Studio finds the videos that say a word, and a press on a place opens the text there, of one removed from Downloads too, the list staying where it was scrolled", async () => {
+test("Transcripts finds the videos that say a word, and a press on a place opens the text there, of one removed from Downloads too, the list staying where it was scrolled", async () => {
   // So little height that the two videos found don't fit.
   const { page: p, scenario, a11y } = await journey(browser, "fresh", { width: 1100, height: 240 });
   await withCore(scenario.data, (c) => {
@@ -37,7 +37,7 @@ test("Studio finds the videos that say a word, and a press on a place opens the 
       yield* call("remove", { batch: [{ ref: older }] });
     });
   });
-  await p.getByRole("button", { name: "Studio", exact: true }).click();
+  await p.getByRole("button", { name: "Transcripts", exact: true }).click();
   await p.getByRole("searchbox", { name: "Search what your videos say" }).fill("workshop");
   await expect(p.getByText("Found in 2 videos")).toBeVisible();
   const last = p.getByRole("list", { name: "Where it says it" }).last().getByRole("button");

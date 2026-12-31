@@ -4,6 +4,7 @@
   },
   "nav": {
     "queue": "İndirmeler",
+    "transcripts": "Transkriptler",
     "needYou": "{count, plural, one {# indirme sizi bekliyor} other {# indirme sizi bekliyor}}",
     "counted": "{screen}, {count}",
     "library": "Kitaplık",

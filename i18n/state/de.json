@@ -35399,6 +35399,15 @@
       "review": "ok",
       "back": "in “Transcripts”"
     },
+    "nav.transcripts": {
+      "hash": "025fdc6063bb80ed",
+      "meaning": "132fd23f45cefa37",
+      "terms": {
+        "transcript": "Transkript"
+      },
+      "review": "ok",
+      "back": "Written transcripts"
+    },
     "add.links.label": {
       "hash": "1fc9adc1734233aa",
       "terms": {

@@ -4,6 +4,7 @@
   },
   "nav": {
     "queue": "Téléchargements",
+    "transcripts": "Transcriptions",
     "needYou": "{count, plural, one {# a besoin de vous} many {# ont besoin de vous} other {# ont besoin de vous}}",
     "counted": "{screen}, {count}",
     "library": "Bibliothèque",

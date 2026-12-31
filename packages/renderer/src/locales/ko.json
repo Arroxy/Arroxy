@@ -4,6 +4,7 @@
   },
   "nav": {
     "queue": "다운로드",
+    "transcripts": "스크립트",
     "needYou": "{count, plural, other {조치가 필요한 다운로드 #개}}",
     "counted": "{screen}, {count}",
     "library": "라이브러리",

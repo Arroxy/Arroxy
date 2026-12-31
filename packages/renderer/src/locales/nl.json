@@ -4,6 +4,7 @@
   },
   "nav": {
     "queue": "Downloads",
+    "transcripts": "Transcripten",
     "needYou": "{count, plural, one {# heeft je nodig} other {# hebben je nodig}}",
     "counted": "{screen}, {count}",
     "library": "Bibliotheek",

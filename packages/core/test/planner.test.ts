@@ -1325,7 +1325,7 @@ describe("naming subtitle languages turns subtitles on", () => {
       undefined,
     ],
     [
-      "German for this download, over a profile that keeps them only in Studio",
+      "German for this download, over a profile that keeps them only in Transcripts",
       { profile: profileOf({ "extras.subtitleText": true }), add: german },
       "transcripts",
       { value: "transcripts", layer: "profile", beneath: { value: "files", layer: "shipped" } },
@@ -2448,7 +2448,7 @@ describe("a transcript, from the caption track in the spoken language", () => {
     }
   });
 
-  it("subtitles only in Studio make no file, so no format acts, and say nothing where the item has none but name each language asked for that it lacks", () => {
+  it("subtitles only in Transcripts make no file, so no format acts, and say nothing where the item has none but name each language asked for that it lacks", () => {
     const p = plan({ add: inTranscripts }, withCaptions());
     expect(made(p)).toEqual(["media", "transcript"]);
     expect(p.inactive?.["subtitles.format"]?.why).toEqual({
@@ -2484,7 +2484,7 @@ describe("a transcript, from the caption track in the spoken language", () => {
     expect(song.steps?.some((x) => x.step === "subtitles")).toBe(false);
   });
 
-  it("with Subtitles off, or transcripts off in this Arroxy, no text is kept, and subtitles only in Studio come to nothing", () => {
+  it("with Subtitles off, or transcripts off in this Arroxy, no text is kept, and subtitles only in Transcripts come to nothing", () => {
     const off = (add: NonNullable<Draft["add"]>) =>
       resolve(layers({ add }), withCaptions(), known({ off: partsOff(["transcripts"]) }));
     for (const p of [plan({}, withCaptions()), off(inTranscripts)]) {

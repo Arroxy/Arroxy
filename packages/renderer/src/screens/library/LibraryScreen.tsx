@@ -369,7 +369,7 @@ function PickedLine({ picked }: { picked: Picked }) {
   );
 }
 
-/** In how many videos the words searched here are spoken, which leads to them on the Studio screen; nothing for none. */
+/** In how many videos the words searched here are spoken, which leads to them on the Transcripts screen; nothing for none. */
 function SaidIn({ words }: { words: string }) {
   const x = useText();
   const go = useGo();

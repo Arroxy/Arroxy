@@ -4,6 +4,7 @@
   },
   "nav": {
     "queue": "下载",
+    "transcripts": "转写文稿",
     "needYou": "{count, plural, other {# 个下载需要你处理}}",
     "counted": "{screen}，{count}",
     "library": "媒体库",

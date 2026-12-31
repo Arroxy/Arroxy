@@ -4,6 +4,7 @@
   },
   "nav": {
     "queue": "下載",
+    "transcripts": "轉錄稿",
     "needYou": "{count, plural, other {# 項需要您處理}}",
     "counted": "{screen}，{count}",
     "library": "媒體櫃",

@@ -1,4 +1,4 @@
-// Studio: every video and sound with a transcript, downloaded or in a
+// Transcripts: every video and sound with a transcript, downloaded or in a
 // folder of the person's own, the downloads without one, and a search through
 // what they say, their names and their descriptions.  A thing with several
 // files stands once.  Which match, where, and in what order are the core's.

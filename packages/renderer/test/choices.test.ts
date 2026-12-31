@@ -372,7 +372,7 @@ describe("where subtitles go is one row over its switches", () => {
     ]);
     for (const [i, text] of [
       [1, "Inside the video"],
-      [3, "Only in Studio"],
+      [3, "Only in Transcripts"],
     ] as const)
       expect(editor(written[i]!, filesHere, "add").place).toMatchObject({ text });
   });

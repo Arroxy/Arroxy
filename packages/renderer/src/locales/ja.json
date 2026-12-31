@@ -4,6 +4,7 @@
   },
   "nav": {
     "queue": "ダウンロード",
+    "transcripts": "文字起こし",
     "needYou": "{count, plural, other {#件が操作待ちです}}",
     "counted": "{screen}、{count}",
     "library": "ライブラリ",

@@ -14,7 +14,7 @@
     "everyday": true,
     "names": ["renderer:signIns.title"]
   },
-  "Studio": {
+  "Transcripts": {
     "label": "renderer:nav.transcripts",
     "everyday": true
   },
