@@ -1156,27 +1156,44 @@ export const ISOLATION: ReadonlyArray<string> = [
 ];
 // Output in UTF-8 on Windows too (the facts above).
 const UTF8_OUTPUT: ReadonlyArray<string> = ["--encoding", "utf-8"];
-// The input options of the FFmpeg yt-dlp starts for a stream it hands over
-// (`ffmpeg_i`, before its `-i`): the closed proxy where the route needs one,
-// and, for a call that downloads, certificate checks.  FFmpeg 8.1 and older
-// check none unless told to (9.0 does), and the build macOS ships is 8.1, so
-// the option is given whatever the build, with the certificate authorities
-// yt-dlp trusts where its tool carries them (an own yt-dlp's, the build's or the
-// OS's), as FFmpeg finds none of its own
-// on macOS.  The value is split like a shell line, so a path is quoted.
-const ffmpegInput = (a: {
-  readonly route: Route;
-  readonly tools: Tools;
-  readonly downloads?: boolean;
-}): ReadonlyArray<string> => {
-  const roots = a.tools.ytdlp.files["ca-certificates"];
-  const options = [
-    ...(beyondFfmpeg(a.route) ? ["-http_proxy", "http://127.0.0.1:9"] : []),
-    ...(a.downloads === true && a.tools.ffmpeg !== undefined
-      ? ["-tls_verify", "1", ...(roots === undefined ? [] : ["-ca_file", quoted(roots)])]
-      : []),
-  ];
-  return options.length === 0 ? [] : ["--downloader-args", `ffmpeg_i:${options.join(" ")}`];
+// The info whose streams have certificate checks among the input options of the
+// FFmpeg yt-dlp may hand each to (`downloader_options.ffmpeg_args`).  FFmpeg 8.1
+// and older check none unless told to (9.0 does), and the build macOS ships is
+// 8.1, so the option is given whatever the build, with the certificate
+// authorities yt-dlp trusts where its tool carries them (an own yt-dlp's, the
+// build's or the OS's), as FFmpeg finds none of its own on macOS.  Only to a
+// stream at an `https://` address: at any other FFmpeg knows no such option, and
+// ends before it asks for anything.
+const withChecks = (tools: Tools, info: Obj): Obj => {
+  if (tools.ffmpeg === undefined) return info;
+  const roots = tools.ytdlp.files["ca-certificates"];
+  const checks = ["-tls_verify", "1", ...(roots === undefined ? [] : ["-ca_file", roots])];
+  const checked = (f: Obj): Obj => {
+    if (!isPlaylist(f) || !/^https:/i.test(str(f, "url") ?? "")) return f;
+    // A format's own options take the place of the info's.
+    const given = f["downloader_options"] ?? info["downloader_options"];
+    const options = isObj(given) ? given : {};
+    const args = options["ffmpeg_args"];
+    return {
+      ...f,
+      downloader_options: {
+        ...options,
+        ffmpeg_args: [...(Array.isArray(args) ? args : []), ...checks],
+      },
+    };
+  };
+  const subtitles = info["subtitles"];
+  return {
+    ...info,
+    ...(info["formats"] === undefined ? {} : { formats: objs(info, "formats").map(checked) }),
+    ...(isObj(subtitles)
+      ? {
+          subtitles: Object.fromEntries(
+            Object.keys(subtitles).map((tag) => [tag, objs(subtitles, tag).map(checked)]),
+          ),
+        }
+      : {}),
+  };
 };
 
 // The arguments every call starts with.  They shut out everything on the
@@ -1192,8 +1209,6 @@ const baseArgs = (a: {
   readonly listing?: boolean;
   /** The language the run asks YouTube in (`titlesBeside`); left out, yt-dlp's own, English. */
   readonly titles?: string | undefined;
-  /** The call downloads, so the FFmpeg yt-dlp starts for a stream gets TLS checks (`ffmpegInput`). */
-  readonly downloads?: boolean;
 }): ReadonlyArray<string> => [
   ...ISOLATION,
   ...UTF8_OUTPUT,
@@ -1209,8 +1224,9 @@ const baseArgs = (a: {
   // refuses, must fail rather than go out directly: FFmpeg's own proxy
   // option takes precedence over the environment variable yt-dlp sets, and
   // names loopback, never the site.
-  ...(beyondFfmpeg(a.route) ? ["--downloader", "native"] : []),
-  ...ffmpegInput(a),
+  ...(beyondFfmpeg(a.route)
+    ? ["--downloader", "native", "--downloader-args", "ffmpeg_i:-http_proxy http://127.0.0.1:9"]
+    : []),
   "--cache-dir",
   a.run.cacheDir,
   "--no-js-runtimes",
@@ -1275,7 +1291,7 @@ const answerProof = (run: Run | undefined, running: Running, line: string) =>
 // certificate authorities it trusts (`ca-certificates`, certifi's file) when
 // the build has them.  The FFmpeg yt-dlp starts for a part of a video, or an
 // HLS stream it can't download itself, inherits its environment, and a
-// download gives it `-tls_verify 1` and the same file (`ffmpegInput`): the
+// download gives it `-tls_verify 1` and the same file (`withChecks`): the
 // shipped build finds no certificate authorities on macOS, nor on a Linux
 // without `ca-certificates`, so given the file in `SSL_CERT_FILE` as well it
 // trusts what yt-dlp does, as does any OpenSSL FFmpeg of a user's own.
@@ -2788,7 +2804,7 @@ const writeInfo = (c: Call, info: Obj, name?: string) => {
 
 // The arguments every run of a fetch starts with, loading `infoFile`.
 const fetchArgs = (c: Call, infoFile: string, spacing: number | undefined) => [
-  ...baseArgs({ route: c.route, run: c.run, tools: c.tools, spacing, downloads: true }),
+  ...baseArgs({ route: c.route, run: c.run, tools: c.tools, spacing }),
   // A file another program holds for a moment, as a virus scanner on Windows
   // does, is refused in the words of a folder that may not be written to.
   "--file-access-retries",
@@ -3622,7 +3638,7 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
     // whose site says at its end that it is another version, was stitched
     // from two: one more run fetches it whole; a person's own stays, known as
     // mixed, until the core begins it again.
-    const infoFile = yield* writeInfo(c, withConditions(c.data, conditions));
+    const infoFile = yield* writeInfo(c, withChecks(c.tools, withConditions(c.data, conditions)));
     // Of a link straight to a file, those a run of this fetch brings from their
     // first byte: over a single connection, so of a single version, whatever
     // the site has by their end.
@@ -4673,7 +4689,11 @@ const fetchSubtitles = (c: Call, picks: ReadonlyArray<Pick>) =>
           automatic_captions: {},
         };
         // The words' run may go beside the subtitles' own, in the same folder.
-        const infoFile = yield* writeInfo(c, info, chosen.has(LYRICS) ? "lyrics" : "subtitles");
+        const infoFile = yield* writeInfo(
+          c,
+          withChecks(c.tools, info),
+          chosen.has(LYRICS) ? "lyrics" : "subtitles",
+        );
         const spacing = yield* c.run.spacing.get;
         const args = [
           ...fetchArgs(c, infoFile, spacing),

@@ -179,6 +179,14 @@ beforeAll(async () => {
     "clip%d.m4s",
     "clip.m3u8",
   );
+  // The same playlist naming its init again halfway, as one joined from several
+  // does: yt-dlp's own downloader stops at that, so FFmpeg reads it.
+  const joined = fs.readFileSync(path.join(hls, "clip.m3u8"), "utf8");
+  const init = /^#EXT-X-MAP.*$/m.exec(joined)![0];
+  fs.writeFileSync(
+    path.join(hls, "again.m3u8"),
+    joined.replace(/(#EXTINF[^\n]*\n)(clip3\.m4s)/, `${init}\n$1$2`),
+  );
   // A picture of 6 s keyframe intervals, with B-frames, and a sound of 2 s
   // segments, as two playlists under one master: a part from 11 s needs the
   // picture's keyframe at 6 s and the sound from there, not from 10 s.
@@ -916,7 +924,7 @@ it.live("fetches a part of an HLS playlist as the segments that cover it", () =>
 // FFmpeg would get the sign-in's cookies on its command line, which other users
 // of the computer can read.
 it.live(
-  "a signed-in stream yt-dlp marks for FFmpeg is read by yt-dlp itself, whole, over what FFmpeg left of it, and one whose playlist yt-dlp can't read still goes to FFmpeg",
+  "a signed-in stream yt-dlp marks for FFmpeg is read by yt-dlp itself, whole, over what FFmpeg left of it, and one whose playlist yt-dlp can't read still comes whole through FFmpeg",
   () =>
     Effect.gen(function* () {
       const inst = yield* ytdlp.open({
@@ -968,12 +976,10 @@ it.live(
       expect(whole.asked.filter((h) => !h.includes("sid=s3cret"))).toEqual([]);
       if (whole.got._tag !== "Success") return expect.unreachable();
       expect(lengthOf(whole.got.value[0]!.path)).toBeCloseTo(12, 0);
-      const playlist = fs.readFileSync(path.join(mediaDir, "hls", "clip.m3u8"), "utf8");
-      fs.writeFileSync(
-        path.join(mediaDir, "hls", "sample.m3u8"),
-        playlist.replace("#EXT-X-MAP", '#EXT-X-KEY:METHOD=SAMPLE-AES,URI="key"\n#EXT-X-MAP'),
-      );
-      expect((yield* fetch(fixture.mediaLink("hls/sample.m3u8"))).byFfmpeg).toBeGreaterThan(0);
+      const theirs = yield* fetch(fixture.mediaLink("hls/again.m3u8"));
+      expect(theirs.byFfmpeg).toBeGreaterThan(0);
+      if (theirs.got._tag !== "Success") return expect.unreachable();
+      expect(framesOf(theirs.got.value[0]!.path)).toHaveLength(360);
     }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeFileSystem.layer, spawner))),
 );
 

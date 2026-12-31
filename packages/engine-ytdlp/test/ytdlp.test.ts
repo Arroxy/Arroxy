@@ -3331,38 +3331,55 @@ describe("fetch of a range, subtitles and a thumbnail", () => {
   // build macOS ships is 8.1: the FFmpeg yt-dlp starts for a stream it hands
   // over gets the option and the certificate authorities yt-dlp trusts as
   // input options, beside the closed proxy where the route needs one.
-  it.effect("starts the FFmpeg yt-dlp hands a stream to with certificate checks on", () =>
-    Effect.gen(function* () {
-      const roots = "/data/tools/yt-dlp/2026.10.26/_internal/certifi/cacert.pem";
-      const withRoots = (file: string): ToolRef => ({
-        ...ytdlpRef,
-        files: { ...ytdlpRef.files, "ca-certificates": file },
-      });
-      const folder = yield* tempFolder;
-      const file = `ARXFILE "140" ${JSON.stringify(`${folder}/140.m4a`)}`;
-      const ran = (opts: { route?: Route; ytdlp?: ToolRef }) =>
-        fetchWith(folder, { stdout: [file] }, [{ format: "140", parts: ["sound:en"] }], opts).pipe(
-          Effect.map((r) => flag(r.commands[0]?.args, "--downloader-args")),
+  it.effect(
+    "the FFmpeg yt-dlp hands a stream to checks its certificate over https alone, and has no way around a route it can't take",
+    () =>
+      Effect.gen(function* () {
+        const roots = "/data/my tools/cacert.pem";
+        const folder = yield* tempFolder;
+        const stream = (id: string, url: string, more = {}) => ({
+          format_id: id,
+          ext: "mp4",
+          protocol: "m3u8",
+          url,
+          ...more,
+        });
+        const ran = (route: Route) =>
+          fetchWith(
+            folder,
+            { stdout: [`ARXFILE "s" ${JSON.stringify(`${folder}/s.mp4`)}`] },
+            [{ format: "s", parts: ["video"] }],
+            {
+              route,
+              ytdlp: { ...ytdlpRef, files: { ...ytdlpRef.files, "ca-certificates": roots } },
+              info: {
+                id: "a",
+                title: "a",
+                extractor_key: "Site",
+                formats: [
+                  stream("s", "https://site.test/a.m3u8"),
+                  stream("cut", "https://site.test/b.m3u8", {
+                    downloader_options: { ffmpeg_args: ["-ss", "5"] },
+                  }),
+                  stream("plain", "http://site.test/a.m3u8"),
+                ],
+              },
+            },
+          ).pipe(Effect.map((r) => flag(r.commands[0]?.args, "--downloader-args").join(" ")));
+        expect(yield* ran({ _tag: "direct" })).not.toContain("-http_proxy");
+        const { formats } = JSON.parse(nodeFs.readFileSync(`${folder}/info.json`, "utf8")) as {
+          formats: ReadonlyArray<{ downloader_options?: { ffmpeg_args: ReadonlyArray<string> } }>;
+        };
+        const checks = ["-tls_verify", "1", "-ca_file", roots];
+        expect(formats.map((f) => f.downloader_options?.ffmpeg_args)).toEqual([
+          checks,
+          ["-ss", "5", ...checks],
+          undefined,
+        ]);
+        expect(yield* ran({ _tag: "proxy", url: "socks5://127.0.0.1:1080" })).toContain(
+          "ffmpeg_i:-http_proxy http://127.0.0.1:9",
         );
-      const quiet = "ffmpeg:-loglevel error -nostats";
-      expect(yield* ran({ ytdlp: withRoots(roots) })).toEqual([
-        `ffmpeg_i:-tls_verify 1 -ca_file ${roots}`,
-        quiet,
-      ]);
-      // An own yt-dlp with no certificate file of its own is left to the system's.
-      expect(yield* ran({})).toEqual(["ffmpeg_i:-tls_verify 1", quiet]);
-      // A path with a space stays one argument.
-      expect(yield* ran({ ytdlp: withRoots("/data/my tools/cacert.pem") })).toEqual([
-        "ffmpeg_i:-tls_verify 1 -ca_file '/data/my tools/cacert.pem'",
-        quiet,
-      ]);
-      expect(
-        yield* ran({
-          route: { _tag: "proxy", url: "socks5://127.0.0.1:1080" },
-          ytdlp: withRoots(roots),
-        }),
-      ).toEqual([`ffmpeg_i:-http_proxy http://127.0.0.1:9 -tls_verify 1 -ca_file ${roots}`, quiet]);
-    }),
+      }),
   );
 
   // A fragmented MP4's start, as the box layout in the MP4 specification has
