@@ -4730,8 +4730,9 @@ const answeredBy = (e: DownloaderError) => {
 // What Sites asks Sign-ins (signins.ts): a site's sign-in as an attempt
 // starting now uses it, which looks at its sources first; whether it has a
 // working one, as its record shows it, which waits for no look; whether the
-// user chose its downloads use the sign-in; and that the site signed a
-// credential out, answered with the site's sign-in after.
+// user chose its downloads use the sign-in; every working sign-in a site has,
+// whichever source holds it; and that the site signed a credential out,
+// answered with the site's sign-in after.
 export interface SitesSignIns {
   readonly credential: (site: string) => Effect.Effect<SignInState>;
   readonly signedIn: (site: string) => Effect.Effect<boolean>;
@@ -4739,6 +4740,7 @@ export interface SitesSignIns {
   readonly isOff: (site: string) => Effect.Effect<boolean>;
   readonly expire: (credential: Credential) => Effect.Effect<SignInState>;
   readonly lastSeen: (site: string) => Effect.Effect<Credential | undefined>;
+  readonly standing: (site: string) => Effect.Effect<ReadonlyArray<Credential>>;
 }
 
 // A scratch folder of its own under `root`, in the data folder, named
@@ -5324,7 +5326,13 @@ export const makeSites = Effect.fn(function* (deps: {
     sql,
     noted,
     same: (site, from, to) => gates.sameAccount(site, from, to),
+    standing: signIns.standing,
+    works: signIns.signedIn,
+    maybeAnother: (site, id) => gates.dropRaised(site, id),
   });
+  // The site signed `credential` out.  Its sign-in after, as Sign-ins says it.
+  const signedOutBySite = (credential: Credential) =>
+    Effect.tap(signIns.expire(credential), () => accounts.ended(credential));
   const gates = yield* makeSiteGates({
     sql,
     stamped,
@@ -7624,7 +7632,7 @@ export const makeSites = Effect.fn(function* (deps: {
           // A site that didn't answer is asked again shortly.
           if (asks && check === undefined) return yield* backoff();
           if (check === false) {
-            const st = yield* signIns.expire(credential);
+            const st = yield* signedOutBySite(credential);
             if (st._tag !== "signed_in")
               return {
                 _tag: "hold",
@@ -12652,7 +12660,7 @@ export const makeSites = Effect.fn(function* (deps: {
           Effect.timeoutOption(STANDS_LIMIT),
         );
         if (Option.getOrUndefined(answer) !== false) return true;
-        yield* signIns.expire(st.credential);
+        yield* signedOutBySite(st.credential);
         return false;
       }),
     // Whether the site would give only a preview of an item its list of
@@ -12718,21 +12726,24 @@ export const makeSites = Effect.fn(function* (deps: {
     // every site without one: those in line as an account that is no longer
     // the site's go on as they would now.
     signInChanged: (site: string | undefined, use: boolean) =>
-      Effect.gen(function* () {
-        // Its gate names the account signed in as.
-        if (site !== undefined) yield* deps.gateChanged(site);
-        const now_ = new Map<string, Account | undefined>();
-        for (const line of new Set(deps.inLines().map((w) => w.line))) {
-          const { site: on } = gates.standing(line).of;
-          if ((site !== undefined && on !== site) || now_.has(on)) continue;
-          const st = yield* signIns.credential(on);
-          now_.set(on, st._tag === "signed_in" ? yield* accounts.idOf(st.credential) : undefined);
-        }
-        yield* deps.offerLines((line) => {
-          const { site: on, as } = gates.standing(line).of;
-          return now_.has(on) && (use || (as !== signedOut && as !== now_.get(on)));
-        });
-      }).pipe(Effect.forkIn(scope), Effect.asVoid),
+      Effect.andThen(
+        site === undefined ? Effect.void : accounts.changed(site),
+        Effect.gen(function* () {
+          // Its gate names the account signed in as.
+          if (site !== undefined) yield* deps.gateChanged(site);
+          const now_ = new Map<string, Account | undefined>();
+          for (const line of new Set(deps.inLines().map((w) => w.line))) {
+            const { site: on } = gates.standing(line).of;
+            if ((site !== undefined && on !== site) || now_.has(on)) continue;
+            const st = yield* signIns.credential(on);
+            now_.set(on, st._tag === "signed_in" ? yield* accounts.idOf(st.credential) : undefined);
+          }
+          yield* deps.offerLines((line) => {
+            const { site: on, as } = gates.standing(line).of;
+            return now_.has(on) && (use || (as !== signedOut && as !== now_.get(on)));
+          });
+        }).pipe(Effect.forkIn(scope), Effect.asVoid),
+      ),
     // An item's thumbnail for a client (see docs/adr/0011-every-request-on-the-users-route.md), from the cache or fetched
     // on the route; see `ThumbnailAnswer`.  The front's `get` of a
     // thumbnail ref.

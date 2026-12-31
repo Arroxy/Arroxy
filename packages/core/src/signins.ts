@@ -103,6 +103,7 @@ type PushSource = (typeof PushSourceSchema.strict.literals)[number];
 // "Sign-ins live in the core").
 const AUTO: ReadonlyArray<Source> = ["explore", "file"];
 const PUSHED: ReadonlyArray<PushSource> = ["explore"];
+const SOURCES: ReadonlyArray<Source> = ["explore", "file", "browser"];
 // What a site's mode may be set to, as its record lists them, in
 // the contract's order.  Every site offers every mode; a site that offers
 // fewer needs its mode edit to refuse the rest.
@@ -681,6 +682,30 @@ export const makeSignIns = Effect.fn(function* (deps: {
       (session.length === 0 || cookies.some((c) => session.includes(c.name)))
     );
   };
+  // One source's sign-in for a site, as of the last look, whether or not the
+  // site's mode reads it.  Why a source's cookies were left out counts only
+  // where what it kept doesn't sign the site in.
+  const signInOf = (site: string, source: Source) =>
+    Effect.gen(function* () {
+      const got = yield* sourceOf(site, source, lookedAt);
+      if (!signsIn(site, got.cookies))
+        return {
+          _tag: "none",
+          unreadable: "unreadable" in got ? got.unreadable : undefined,
+        } as const;
+      const hash = got.hash;
+      if ((yield* expiredHash(site, source)) === hash) return { _tag: "expired" } as const;
+      const credential: Credential = {
+        site,
+        source,
+        cookies: got.cookies,
+        ...("userAgent" in got && typeof got.userAgent === "string"
+          ? { userAgent: got.userAgent }
+          : {}),
+        hash,
+      };
+      return { _tag: "signed_in", credential } as const;
+    });
   // A site's sign-in as the view and the database say as of the last look,
   // and the browser's failure to read, when its mode reads it.  Pure: no
   // tool, no write, no event.
@@ -697,30 +722,16 @@ export const makeSignIns = Effect.fn(function* (deps: {
       let state: SignInState = { _tag: "none", ...ask };
       let unreadable: Unreadable | undefined;
       for (const source of sources) {
-        const got = yield* sourceOf(site, source, lookedAt);
-        // Why a source's cookies were left out shows only where what it
-        // kept doesn't sign the site in.
-        if (!signsIn(site, got.cookies)) {
-          if ("unreadable" in got) unreadable = got.unreadable;
+        const its = yield* signInOf(site, source);
+        if (its._tag === "none") {
+          if (its.unreadable !== undefined) unreadable = its.unreadable;
           continue;
         }
-        const hash = got.hash;
-        if ((yield* expiredHash(site, source)) === hash) {
+        if (its._tag === "expired") {
           if (state._tag === "none") state = { _tag: "expired", source, ...ask };
           continue;
         }
-        state = {
-          _tag: "signed_in",
-          credential: {
-            site,
-            source,
-            cookies: got.cookies,
-            ...("userAgent" in got && typeof got.userAgent === "string"
-              ? { userAgent: got.userAgent }
-              : {}),
-            hash,
-          },
-        };
+        state = its;
         break;
       }
       return {
@@ -1824,6 +1835,13 @@ export const makeSignIns = Effect.fn(function* (deps: {
         : Effect.map(stateOf(site), ({ state }) =>
             state._tag === "signed_in" ? state.credential : undefined,
           ),
+    // Every source's working sign-in for the site as of the last look, those
+    // its mode doesn't read included.  It looks nowhere, as `lastSeen`.
+    standing: (site: string): Effect.Effect<ReadonlyArray<Credential>> =>
+      Effect.map(
+        Effect.forEach(SOURCES, (source) => signInOf(site, source)),
+        (all) => all.flatMap((s) => (s._tag === "signed_in" ? [s.credential] : [])),
+      ),
     // The site signed `credential` out: its source's cookies stay expired
     // until they change, and the record says so.  Its sign-in after, as
     // `credential` gives it, which another source may still hold.

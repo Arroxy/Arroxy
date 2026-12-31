@@ -8,7 +8,9 @@ export const gates: ReadonlyArray<string> = [
   `CREATE TABLE sites_accounts (
   id        TEXT PRIMARY KEY,
   site      TEXT NOT NULL,
-  sign_in   TEXT CHECK (sign_in IS NULL OR json_type(sign_in) = 'array')  -- its cookies' hashes; NULL: not known yet
+  sign_in   TEXT CHECK (sign_in IS NULL OR json_type(sign_in) = 'array'),  -- its sign-ins' cookies' hashes, a list for each; NULL: not known yet
+  source    TEXT,                                         -- where it was last seen; NULL: not known, or another took its place there
+  ended     TEXT CHECK (ended IN ('site', 'gone'))        -- 'site': the site signed it out; 'gone': it was gone; NULL: neither seen
 ) STRICT`,
   `INSERT INTO sites_accounts (id, site)
   SELECT lower(hex(randomblob(16))), site FROM (

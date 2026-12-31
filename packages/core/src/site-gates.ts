@@ -1374,6 +1374,27 @@ export const makeSiteGates = Effect.fn(function* (deps: {
         yield* Effect.forEach(sites, limitsMoved, { discard: true });
       }),
     ),
+    /**
+     * Drops an account's own numbers that ask more of the site than Arroxy's:
+     * it may be another person's now, for whom nobody chose them.
+     */
+    dropRaised: (site: string, account: Account): Effect.Effect<void> =>
+      Effect.gen(function* () {
+        const key = ownKey(site, nowOf(account));
+        const mine = own.get(key);
+        if (mine === undefined) return;
+        const { atOnce, pause, hour } = limitsAt(site, account, {});
+        const usual = { atOnce, pause: middle(pause), hour };
+        const raised = limitNames.filter((k) => {
+          const set = mine[k];
+          return set !== undefined && asksMoreOf(k, set, usual[k]);
+        });
+        if (raised.length === 0) return;
+        const to = Object.fromEntries(raised.map((k) => [k, null]));
+        // At once, whether or not the database takes it.
+        own.set(key, { ...changedBy(mine, to), stamp: mine.stamp });
+        yield* noted(setLimits(site, account, to));
+      }).pipe(Effect.uninterruptible),
     /** A person's own numbers there, only those they set. */
     ownLimits: (site: string, account: Account | undefined): OwnLimits => {
       const { atOnce, pause, hour } = own.get(ownKey(site, account)) ?? {};

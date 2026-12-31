@@ -609,8 +609,14 @@ A few rules describe features designed but not built yet, such as subscriptions,
   An account that is closed there and its whole site are tried by one request together: refused as that account, the site did answer and opens; refused as the site, the account's own try is left to the next.
   Why: hundreds that wait at a site would all ask it the moment its time is up, and one refused again and again at the same gap keeps Arroxy shut out; four requests out at once are no four refusals; and with a try for each apart, a closed account would keep its site closed for good, since nobody could go and try it.
   Ruled out: a slow start after a site let one in, since one that tries first, the pause between look-ups and the longer waits already keep it from a rush.
-- **An account's limits and refusals are kept by an id of Arroxy's own, the same while its sign-in keeps any of its cookies** (`site-accounts.ts`; `account-tries.ts`, `sameSignIn`).
-  Why: another account signed in at the site starts with an hour of its own, and is never held by what the last one was told.
+- **An account's limits and refusals are kept by an id of Arroxy's own, which goes on with the next sign-in once the last one has ended** (`site-accounts.ts`; `account-tries.ts`, `sameSignIn`).
+  It is the same while the sign-in keeps any of its cookies, and for its last few sign-ins that come back.
+  A sign-in that keeps none goes on as the account whose sign-in ended there, one from the same source before any other: with its hour, what the site told it and the person's own numbers.
+  Ended means that the site said so, that it was gone when Arroxy looked, or that it wasn't seen again since Arroxy started.
+  Where it may well be another account, as when the site never said so, none of those numbers that ask more of the site than Arroxy's go along.
+  One that comes while all others still stand, or takes the place of one Arroxy never saw end, is another account, with an hour and numbers of its own.
+  Why: a new sign-in to the same account looks just like one to another, and a person's stricter numbers, set to keep an account safe, were lost each time its site asked them to sign in again.
+  So a second account signed in to after signing out of the first, Sign in with another account included, is held by the first one's hour: too strict for it, but never a risk to either.
 - **Try now is `tryAt`, a stamp time on a task.**
   It passes a backoff or a cooldown on a step that goes out anonymous, and a processor's backoff, letting through once, one at a time, a step whose `tryAt` is newer than the hold's start: success ends the hold for every step on it;
   a site that refuses it again starts it again (see A site that turned Arroxy away), and an error or no answer leaves it as long;
@@ -656,7 +662,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: a site counts what it is asked, not how many files come of it, and one number for all let long downloads hold back look-ups and an hour of 100 mean 50 videos.
   The first 3 look-ups a person waits on, one after another, skip the pause, and each pause that passes with none sent gives one back; they count in the hour all the same.
   Why: a pasted link starts at once, and a long paste still goes at the site's pace.
-  A person's own numbers go before Arroxy's, for one site, one account there, or, as the setting `other_sites`, every site Arroxy has no rule for; an AI agent makes a change that asks for more than now, taking back a person's stricter number included, only with the person's yes (`limitsOk`). An account's numbers go with its sign-in when that is reset, never on to the next account.
+  A person's own numbers go before Arroxy's, for one site, one account there, or, as the setting `other_sites`, every site Arroxy has no rule for; an AI agent makes a change that asks for more than now, taking back a person's stricter number included, only with the person's yes (`limitsOk`).
+  An account's numbers go with its sign-in when that is reset, never on to the next account; a sign-in that ends otherwise leaves them to the next one there (see An account's limits and refusals).
   Names are searched for at most 100 an hour at one site, all lists together, and once a site turns one away no other asks: they wait with it as one, and one goes first when its time comes (`sites.ts`, `namesTurn`).
   Why: a pasted list is hundreds of requests at once, each found name costs more to download, and a site that has just refused this network refuses it for longer each time it is asked again.
   Each attempt, a probe's or a fetch's, carries the least pause, a third of it where a person waits on the look-up, which the downloader applies to its tool's own requests, and the download connections setting, capped by the site rules and at one signed in.

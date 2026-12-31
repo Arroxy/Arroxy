@@ -484,7 +484,7 @@ const setupWith = (
               : (sites?.signInChanged(site, false) ?? Effect.void);
           }),
         ),
-      onMode: () => Effect.void,
+      onMode: (site) => Effect.suspend(() => sites?.signInChanged(site, true) ?? Effect.void),
       browsers: Effect.succeed([]),
       readBrowser: () =>
         Effect.gen(function* () {
@@ -10223,6 +10223,197 @@ it.effect(
         yield* h.otherSites({ pause: 0, hour });
         expect(h.told).not.toEqual([]);
       }
+    }),
+);
+
+// Bug: signed in anew, the same person's account was another to Arroxy, with
+// Arroxy's own numbers and an empty hour.
+it.effect(
+  "once a site ended a sign-in, the next one there goes on with the account's own numbers and the hour it used, a restart between them too, as one account",
+  () =>
+    Effect.gen(function* () {
+      const site = yield* fixtureSiteOf(["a", "b"].map((id) => gated(id)));
+      const h = yield* setupWith(undefined, [fixture]);
+      h.set.route = viaProxy(site);
+      h.signInSettings.use = "always";
+      const old = site.signIn("alice");
+      yield* h.push("fixture", [old]);
+      yield* h.probe("a", fixtureSite.link("a"));
+      yield* h.end;
+      const [{ account } = { account: "" }] = (yield* h.sites.gate("fixture")).accounts;
+      yield* h.sites.setLimits("fixture", account, { atOnce: 9, hour: 6 });
+      site.signOut(old);
+      yield* TestClock.adjust("1 minute");
+      yield* h.probe("b", fixtureSite.link("b"));
+      expect(yield* h.end).toMatchObject({
+        e: { hold: { code: "sign_in", params: { why: "expired" } } },
+      });
+      const { used } = (yield* h.sites.gate("fixture")).accounts[0]!.hour;
+      expect(used).toBeGreaterThan(0);
+      yield* h.restart;
+      yield* h.push("fixture", [site.signIn("alice")]);
+      const { accounts } = yield* h.sites.gate("fixture");
+      expect(accounts).toMatchObject([
+        { account, current: true, atOnce: { most: 9 }, hour: { used, most: 6 } },
+      ]);
+      expect(accounts).toHaveLength(1);
+    }),
+);
+
+it.effect(
+  "a sign-in that comes once the last one is gone, though the site never ended that, keeps to its hour and stricter numbers, and never to those raised for it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.otherSites({ pause: 1000 });
+      h.signInSettings.use = "always";
+      const cookies = (value?: string) =>
+        h.push(
+          "youtube",
+          value === undefined ? [] : [{ name: "SID", value, domain: ".youtube.com", path: "/" }],
+        );
+      yield* cookies("one");
+      yield* h.probe("a", "https://www.youtube.com/watch?v=aaaaaaaaaaa");
+      yield* h.call;
+      const { account, atOnce } = (yield* h.sites.gate("youtube")).accounts[0]!;
+      yield* h.sites.setLimits("youtube", account, { atOnce: 9, hour: 6 });
+      yield* cookies();
+      yield* cookies("two");
+      const { accounts } = yield* h.sites.gate("youtube");
+      expect(accounts).toMatchObject([
+        { account, atOnce: { most: atOnce.own }, hour: { used: 1, most: 6 } },
+      ]);
+      expect(accounts).toHaveLength(1);
+    }),
+);
+
+it.effect(
+  "of two accounts in two sources, each has an hour and numbers of its own, and its next sign-in there goes on with them, whether the site ended the last or it was gone",
+  () =>
+    Effect.gen(function* () {
+      const site = yield* fixtureSiteOf(["a", "b"].map((id) => gated(id)));
+      const h = yield* setupWith(undefined, [fixture]);
+      h.set.route = viaProxy(site);
+      h.signInSettings.use = "always";
+      const old = site.signIn("alice");
+      yield* h.push("fixture", [old]);
+      yield* h.probe("a", fixtureSite.link("a"));
+      yield* h.end;
+      const current = Effect.map(h.sites.gate("fixture"), (g) =>
+        g.accounts.find((a) => a.current === true),
+      );
+      const alice = (yield* current)!.account;
+      yield* h.sites.setLimits("fixture", alice, { hour: 6 });
+      const file = path.join(tempFolder("sites"), "cookies.txt");
+      fs.writeFileSync(file, cookiesTxt([site.signIn("bob")]));
+      h.signInSettings.cookiesFile = file;
+      site.signOut(old);
+      yield* TestClock.adjust("1 minute");
+      yield* h.probe("b", fixtureSite.link("b"));
+      yield* h.end;
+      const bob = (yield* current)!;
+      expect(bob.account).not.toBe(alice);
+      expect(bob.hour.by).toBeUndefined();
+      const hers = { account: alice, hour: { most: 6, by: "person" } };
+      yield* h.push("fixture", [site.signIn("alice")]);
+      expect(yield* current).toMatchObject(hers);
+      yield* h.push("fixture", []);
+      expect(yield* current).toMatchObject({ account: bob.account });
+      yield* h.push("fixture", [site.signIn("alice")]);
+      expect(yield* current).toMatchObject(hers);
+    }),
+);
+
+it.effect(
+  "a sign-in that comes back after another went on with its account still has the account's hour and stricter numbers, and never those raised for the other",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const signIn = (value: string) => ({
+        name: "SID",
+        value,
+        domain: ".youtube.com",
+        path: "/",
+        expires: 4_000_000_000,
+      });
+      const file = path.join(tempFolder("sites"), "cookies.txt");
+      fs.writeFileSync(file, cookiesTxt([signIn("bob")]));
+      h.signInSettings.cookiesFile = file;
+      yield* h.signIns.credential("youtube");
+      const { account, atOnce } = (yield* h.sites.gate("youtube")).accounts[0]!;
+      yield* h.sites.setLimits("youtube", account, { hour: 6 });
+      delete h.signInSettings.cookiesFile;
+      yield* h.signIns.credential("youtube");
+      yield* h.push("youtube", [signIn("carol")]);
+      expect((yield* h.sites.gate("youtube")).accounts).toMatchObject([{ account }]);
+      yield* h.sites.setLimits("youtube", account, { atOnce: 9 });
+      h.signInSettings.cookiesFile = file;
+      yield* h.push("youtube", []);
+      const { accounts } = yield* h.sites.gate("youtube");
+      expect(accounts).toMatchObject([
+        { account, current: true, atOnce: { most: atOnce.own }, hour: { most: 6 } },
+      ]);
+      expect(accounts).toHaveLength(1);
+    }),
+);
+
+it.effect(
+  "a site's late word that an old sign-in ended, once a new one took its place, leaves the account's numbers with the sign-ins after it",
+  () =>
+    Effect.gen(function* () {
+      const site = yield* fixtureSiteOf(["a", "b", "late"].map((id) => gated(id)));
+      const h = yield* setupWith({ slots: { probe: 9 } }, [fixture]);
+      h.set.route = viaProxy(site);
+      h.signInSettings.use = "always";
+      const old = site.signIn("alice");
+      yield* h.push("fixture", [old]);
+      yield* h.probe("a", fixtureSite.link("a"));
+      yield* h.end;
+      const { account } = (yield* h.sites.gate("fixture")).accounts[0]!;
+      yield* h.sites.setLimits("fixture", account, { hour: 6 });
+      yield* TestClock.adjust("1 minute");
+      const slow = yield* h.pauseNext;
+      const late = yield* Effect.forkChild(h.probe("late", fixtureSite.link("late")), {
+        startImmediately: true,
+      });
+      yield* Deferred.await(slow.entered);
+      site.signOut(old);
+      yield* h.probe("b", fixtureSite.link("b"));
+      yield* h.end;
+      yield* h.push("fixture", [site.signIn("alice")]);
+      yield* Deferred.succeed(slow.go, undefined);
+      yield* Fiber.join(late);
+      expect(yield* h.end).toMatchObject({ task: "late" });
+      yield* h.push("fixture", []);
+      yield* h.push("fixture", [site.signIn("alice")]);
+      const { accounts } = yield* h.sites.gate("fixture");
+      expect(accounts).toMatchObject([{ account, hour: { most: 6 } }]);
+      expect(accounts).toHaveLength(1);
+    }),
+);
+
+it.effect(
+  "an account an older version counted without keeping whose it was goes on with the hour it used where two sources are signed in",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.signInSettings.use = "always";
+      yield* fillHour(h.sql, "youtube", 0);
+      yield* h.restart;
+      const signIn = (value: string) => ({
+        name: "SID",
+        value,
+        domain: ".youtube.com",
+        path: "/",
+        expires: 4_000_000_000,
+      });
+      const file = path.join(tempFolder("sites"), "cookies.txt");
+      fs.writeFileSync(file, cookiesTxt([signIn("two")]));
+      h.signInSettings.cookiesFile = file;
+      yield* h.push("youtube", [signIn("one")]);
+      expect((yield* h.sites.gate("youtube")).accounts).toMatchObject([
+        { account: "known", current: true, hour: { used: 40 } },
+      ]);
     }),
 );
 
