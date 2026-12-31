@@ -106,6 +106,46 @@ it.effect(
     }),
 );
 
+it.effect(
+  "the steps in line are told in the order they then start in: Start now's first, then adds in turns, after one of them took its turn too",
+  () =>
+    Effect.gen(function* () {
+      let open = false;
+      const went: Array<string> = [];
+      const all = yield* Deferred.make<void>();
+      const d = yield* makeDispatcher((s) =>
+        Effect.gen(function* () {
+          if (!open && s.task !== "a1")
+            return {
+              _tag: "hold",
+              hold: {
+                ...hold({ code: "same_parts", params: { task: "other" } }, { keys: [s.task] }),
+                line: s.task.endsWith("3") ? "site 2" : "site 1",
+              },
+            } as const;
+          went.push(s.task);
+          if (went.length === 9) yield* Deferred.succeed(all, undefined);
+          return started;
+        }),
+      );
+      for (const turn of ["a", "b", "c"])
+        for (const order of [1, 2, 3]) {
+          const s = step(`${turn}${order}`);
+          yield* d.ready(s, { turn, lane: "turn", order });
+          yield* d.offered(s, "1 minute");
+        }
+      yield* d.ready(step("c3"), { turn: "c", lane: "now" });
+      yield* d.offered(step("c3"), "1 minute");
+      const inLine = d.inLines().map((w) => w.step.task);
+      expect(inLine).toHaveLength(8);
+      open = true;
+      yield* Effect.forEach(inLine.toReversed(), d.wake, { discard: true });
+      yield* Deferred.await(all);
+      expect(went).toEqual(["a1", ...inLine]);
+      expect(inLine).toEqual(["c3", "b1", "c1", "a2", "b2", "c2", "a3", "b3"]);
+    }),
+);
+
 // Bug: Start now on a download the pass had offered before waited until the
 // pass had offered every other one, seconds with thousands waiting.
 it.effect(

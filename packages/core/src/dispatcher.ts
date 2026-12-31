@@ -170,6 +170,11 @@ export interface Lines {
   /** One came to wait in it, or left. */
   readonly moved?: (line: string) => void;
 }
+/** A step that waits in a line. */
+export interface InLine {
+  readonly step: StepRef;
+  readonly line: string;
+}
 // A hold a step got, by each of its keys and then by all of them: it says a
 // step held on those keys, and maybe others, would get the same hold again.
 interface SpentHold {
@@ -237,10 +242,13 @@ export const makeDispatcher = Effect.fn(function* (
   // The same by task, since each record of a task, of a list above it and of
   // the queue reads its own, among 10,000 waiting.
   const ofTask = new Map<string, Set<Entry>>();
+  // The ready steps by `turnOrder`, until one joins, leaves or takes a turn.
+  let ordered: ReadonlyArray<Entry> | undefined;
   const drop = (id: string) => {
     const e = entries.get(id);
     if (e === undefined) return;
     entries.delete(id);
+    ordered = undefined;
     const own = ofTask.get(e.step.task)!;
     own.delete(e);
     if (own.size === 0) ofTask.delete(e.step.task);
@@ -249,6 +257,7 @@ export const makeDispatcher = Effect.fn(function* (
   const put = (e: Entry) => {
     drop(stepId(e.step));
     entries.set(stepId(e.step), e);
+    ordered = undefined;
     const own = ofTask.get(e.step.task);
     if (own === undefined) ofTask.set(e.step.task, new Set([e]));
     else own.add(e);
@@ -542,7 +551,25 @@ export const makeDispatcher = Effect.fn(function* (
   const setTurn = (turn: string, last: number | undefined) => {
     if (last === undefined) lastTurn.delete(turn);
     else lastTurn.set(turn, last);
+    ordered = undefined;
     running?.moved(turn);
+  };
+  // The order they would start in, were nothing to hold them: one of each turn
+  // key, then the next of each, as every start takes its key's turn.
+  const turnOrder = (): ReadonlyArray<Entry> => {
+    if (ordered !== undefined) return ordered;
+    const took = new Map<string, number>();
+    ordered = [...entries.values()]
+      .sort(inOrder)
+      .map((e) => {
+        if (e.rotates === undefined) return { e, round: -1 };
+        const round = took.get(e.rotates) ?? 0;
+        if (!e.redo) took.set(e.rotates, round + 1);
+        return { e, round };
+      })
+      .sort((a, b) => a.round - b.round)
+      .map(({ e }) => e);
+    return ordered;
   };
 
   // One pass: offers every step that isn't held, and every held one whose
@@ -1164,13 +1191,11 @@ export const makeDispatcher = Effect.fn(function* (
       }),
     /** The keys the step is held on, whatever its hold reads as now. */
     keysOf: (step: StepRef) => lastHolds.get(stepId(step))?.keys,
-    /** How many steps wait in each line, whatever holds them on their way there. */
-    inLines: (): ReadonlyMap<string, number> => {
-      const n = new Map<string, number>();
-      for (const { held: h } of entries.values())
-        if (h?.line !== undefined) n.set(h.line, (n.get(h.line) ?? 0) + 1);
-      return n;
-    },
+    /** The steps that wait in a line, whatever holds them on their way there, the next to go first. */
+    inLines: (): ReadonlyArray<InLine> =>
+      turnOrder().flatMap(({ step, held }) =>
+        held?.line === undefined ? [] : [{ step, line: held.line }],
+      ),
     // The hold the step last got; what its line says now, where that holds it
     // or is shut; one that wakes with the time of the last such hold on its
     // keys, whichever step got it.

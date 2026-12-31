@@ -278,6 +278,14 @@ export const Failure = annotate(
   { identifier: "Failure" },
 );
 
+/** What a request asks a site for, as its limits tell them apart. */
+export const GateKind = enumOf("GateKind", {
+  look_up: "Looking a link up",
+  search: "Searching for a name",
+  download: "Downloading a file",
+  extra: "Subtitles or a picture",
+});
+
 // What the module running a step answered.  `until` is when it lifts by
 // time, when known; the event keys it also lifts on stay inside the core.
 // A hold only a person lifts (a full folder, a missing sign-in) carries the
@@ -288,6 +296,9 @@ export const Hold = annotate(
     movedBy: Mover,
     since: Instant,
     until: opt(Instant),
+    // The line at its site that holds it, as the site's `gate` record names it,
+    // which says more: such as whether the pause does or the hour.
+    line: opt(struct({ kind: GateKind, account: OwnText })),
     // What Arroxy does by itself about a site it can't read or that turned it
     // away, which goes on in rounds while the hold stands: when it last tried
     // the site or looked for newer tools, when it next does, and whether it

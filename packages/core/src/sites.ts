@@ -139,7 +139,7 @@ import {
 import { type OrderFor, readOrders, type Shape } from "./orders.ts";
 import { makeMinters, MINTER_TOOLS, type Minters, type MinterTools } from "./minter.ts";
 import type { ItemKey, ListedRow } from "./library.ts";
-import { ChosenAt } from "./dispatcher.ts";
+import { ChosenAt, type InLine } from "./dispatcher.ts";
 import { makeFeed } from "./feed.ts";
 import { type AccountWait, makeAccountTries } from "./account-tries.ts";
 import { makeSiteAccounts } from "./site-accounts.ts";
@@ -3017,6 +3017,8 @@ const factorOf = (g: Gentle) =>
 // their route, so they also wake on the route setting changing.
 /** Wakes what waits for a drive to take what a fetch left in this work folder (`savingIn`). */
 export const savedKey = (folder: string) => `saved:${path.basename(folder)}`;
+// How many of the downloads in line at a site its record names.
+const IN_LINE_SHOWN = 100;
 // The names a site was asked for as many of as an hour allows (`namesHour`).
 const namesKey = (site: string) => `names:${site}`;
 // Every hold a probe or fetch answers wakes on it too, so a step held at a
@@ -4930,8 +4932,8 @@ export const makeSites = Effect.fn(function* (deps: {
   readonly heldOn: (key: string) => ReadonlyArray<StepRef>;
   /** What `gate` says of a site did change. */
   readonly gateChanged: (site: string) => Effect.Effect<void>;
-  /** How many steps wait in each line. */
-  readonly inLines: () => ReadonlyMap<string, number>;
+  /** The steps that wait in a line, the next to go first. */
+  readonly inLines: () => ReadonlyArray<InLine>;
   /** Offers again each step in a line `of` names, whatever holds it. */
   readonly offerLines: (of: (line: string) => boolean) => Effect.Effect<void>;
   /** Every step in this line (`Hold.line`) says something else now (`standing`). */
@@ -12272,11 +12274,18 @@ export const makeSites = Effect.fn(function* (deps: {
       };
     },
     siteOfLine: (line: string) => gates.standing(line).of.site,
+    /** Whom and what for a line waits, as contract `Hold.line` says it. */
+    lineOf: (line: string) => {
+      const { kind, as } = gates.standing(line).of;
+      return { kind, account: as };
+    },
     /** The sites with something closed, under way or waiting. */
     gates: (): ReadonlyArray<string> => [
       ...new Set([
         ...gates.sites(),
-        ...[...deps.inLines().keys()].map((line) => gates.standing(line).of.site),
+        ...[...new Set(deps.inLines().map((w) => w.line))].map(
+          (line) => gates.standing(line).of.site,
+        ),
       ]),
     ],
     /** A site's gate as its record says it (contract `GateRecord`). */
@@ -12284,7 +12293,16 @@ export const makeSites = Effect.fn(function* (deps: {
       Effect.gen(function* () {
         const slower = factorOf(yield* settings.gentle.pipe(Effect.orDie));
         const { running, closed, accounts: asked, lines } = gates.view(site);
-        const waiting = deps.inLines();
+        const waiting = new Map<string, { n: number; readonly next: string }>();
+        const here = new Set(lines.map((l) => l.key));
+        const queued = new Set<string>();
+        for (const { step, line } of deps.inLines()) {
+          if (!here.has(line)) continue;
+          queued.add(step.task);
+          const had = waiting.get(line);
+          if (had === undefined) waiting.set(line, { n: 1, next: step.task });
+          else had.n++;
+        }
         const rule = pacingOf(site);
         const own = accountOf(site);
         // About as long as it lasts: it is drawn from a range.
@@ -12303,17 +12321,18 @@ export const makeSites = Effect.fn(function* (deps: {
         // whom are one line to a person, held as the one with the most is.
         const shown = new Map<
           string,
-          { line: string; of: LineOf; most: number; waiting: number }
+          { line: string; of: LineOf; most: number; waiting: number; next: string }
         >();
-        for (const l of lines) {
-          const n = waiting.get(l.key) ?? 0;
-          if (n === 0 || l.kind === "play") continue;
+        for (const [line, { n, next }] of waiting) {
+          const l = lines.find((x) => x.key === line)!;
+          if (l.kind === "play") continue;
           const key = JSON.stringify([l.route, l.kind, l.as]);
           const had = shown.get(key);
-          if (had === undefined) shown.set(key, { line: l.key, of: l, most: n, waiting: n });
+          // `waiting` has the line of the next to go first.
+          if (had === undefined) shown.set(key, { line, of: l, most: n, waiting: n, next });
           else {
             had.waiting += n;
-            if (n > had.most) [had.line, had.most] = [l.key, n];
+            if (n > had.most) [had.line, had.most] = [line, n];
           }
         }
         const current = routeKey(yield* settings.routeTo(homeOf(site)).pipe(Effect.orDie));
@@ -12326,6 +12345,7 @@ export const makeSites = Effect.fn(function* (deps: {
           waiting: [...shown.values()].reduce((n, l) => n + l.waiting, 0),
           atOnce: { used: running, most: rule.requests, own: rule.requests },
           pause: pause(rule.spacing),
+          inLine: { count: queued.size, first: [...queued].slice(0, IN_LINE_SHOWN) },
           accounts: asked.map((a) => ({
             account: a.account,
             pause: pause(own.spacing),
@@ -12358,6 +12378,7 @@ export const makeSites = Effect.fn(function* (deps: {
                     kind: l.of.kind as Exclude<LineOf["kind"], "play">,
                     account: l.of.as,
                     waiting: l.waiting,
+                    next: l.next,
                     ...(held === undefined
                       ? {}
                       : {
@@ -12621,7 +12642,7 @@ export const makeSites = Effect.fn(function* (deps: {
     signInChanged: (site: string | undefined, use: boolean) =>
       Effect.gen(function* () {
         const now_ = new Map<string, Account | undefined>();
-        for (const line of deps.inLines().keys()) {
+        for (const line of new Set(deps.inLines().map((w) => w.line))) {
           const { site: on } = gates.standing(line).of;
           if ((site !== undefined && on !== site) || now_.has(on)) continue;
           const st = yield* signIns.credential(on);

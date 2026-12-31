@@ -23109,6 +23109,7 @@ export const makeTasks = (
       ...(on === undefined ? {} : { movedBy: on.movedBy }),
       passes: { startNow: h.startNow, tryNow: h.tryNow },
       ...((p) => (p === undefined ? {} : { progress: p }))(env.holdProgress?.(h)),
+      ...(h.byLine !== true || h.line === undefined ? {} : { line: sites().lineOf(h.line) }),
       ...(first === undefined ? {} : { firstFix: first }),
       actions: fixes,
     };

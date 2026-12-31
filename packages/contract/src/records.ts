@@ -108,7 +108,7 @@ import {
   Tried,
   TryAnswer,
 } from "./codes.ts";
-import { Action, Failure, Hold, Notice, Wait } from "./outcomes.ts";
+import { Action, Failure, GateKind, Hold, Notice, Wait } from "./outcomes.ts";
 import { EntryNumbers, Format, LinkLine, Offer, PartPick } from "./plan.ts";
 import { Question } from "./questions.ts";
 import {
@@ -1702,12 +1702,6 @@ export const GateWhy = enumOf("GateWhy", {
   slow_down: "It asked Arroxy to slow down",
   blocked: "It refused this network",
 });
-/** What a request asks a site for, as its limits tell them apart. */
-export const GateKind = enumOf("GateKind", {
-  look_up: "Looking a link up",
-  download: "Downloading a file",
-  extra: "Subtitles or a picture",
-});
 /** What holds a line of downloads at a site. */
 export const GateHolds = enumOf("GateHolds", {
   closed: "The site turned Arroxy away",
@@ -1723,7 +1717,8 @@ const GateClosed = struct({
   named: Schema.Boolean, // the site named the time; else Arroxy guessed it
   tries: opt(TaskId), // the download that tries it now for all who wait
 });
-// A limit now, and the one Arroxy sets by itself.
+// A limit now, and the one Arroxy sets by itself: they differ where a person
+// set their own.  An hour's is 0 where any number may go.
 const limit = { most: Schema.Int, own: Schema.Int };
 const GatePause = struct(limit); // milliseconds, about, from one request to the next
 const GateCount = struct({ used: Schema.Int, ...limit });
@@ -1734,9 +1729,16 @@ const GateCount = struct({ used: Schema.Int, ...limit });
 export const GateRecord = record("gate", OwnText, GateOne, {
   waiting: Schema.Int, // the steps of downloads in all its lines
   atOnce: GateCount, // Start now's and those a person waits on may go past `most`
-  pause: GatePause,
+  pause: GatePause, // between look-ups
+  // The look-ups of the last hour on the connection in use.
+  hour: opt(GateCount),
+  // The downloads that wait their turn there, the next first: `first` holds at
+  // most 100 of them.
+  inLine: opt(struct({ count: Schema.Int, first: arr(TaskId) })),
   // Those signed in as within the last hour, whose limits hold beside the site's.
-  accounts: arr(struct({ account: OwnText, pause: GatePause, hour: GateCount })),
+  accounts: arr(
+    struct({ account: OwnText, atOnce: opt(GateCount), pause: GatePause, hour: GateCount }),
+  ),
   // The one its requests go out on now, then any other, direct or through a
   // proxy, where the site is closed or some still wait.
   connections: arr(
@@ -1752,6 +1754,7 @@ export const GateRecord = record("gate", OwnText, GateOne, {
           kind: GateKind,
           account: OwnText, // or `anonymous`
           waiting: Schema.Int,
+          next: opt(TaskId), // the download that goes first
           held: opt(struct({ by: GateHolds, since: Instant, until: opt(Instant) })),
         }),
       ),

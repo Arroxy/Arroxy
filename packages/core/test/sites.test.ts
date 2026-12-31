@@ -545,7 +545,7 @@ const setupWith = (
         Effect.sync(() => void notices.push({ task: step.task, code, params })),
       onKey,
       heldOn: (key) => line.heldOn(key),
-      inLines: () => queued.by?.inLines() ?? new Map(),
+      inLines: () => queued.by?.inLines() ?? [],
       offerLines: (of) => Effect.suspend(() => queued.by?.offerLines(of) ?? Effect.void),
       gateChanged: () => Effect.void,
       lineTold: (l) =>
@@ -3778,6 +3778,30 @@ it.effect(
       expect(Date.parse(gate.connections[0]!.closed!.until)).toBe(600_000);
       expect(JSON.stringify(gate)).not.toMatch(/hush|127\.0\.0\.1/);
       expect(h.sites.gates()).toEqual(["example.org"]);
+    }),
+);
+
+it.effect(
+  "a site's gate names the downloads in line there, the next first, and the next of each line",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.set.gentle = "off";
+      yield* h.probe("first", "https://example.org/first");
+      yield* h.finish(yield* h.call, {
+        error: failing({ _tag: "cooldown", on: "site", after: 600_000 }),
+      });
+      const q = yield* queueOf(h, {
+        a: "https://example.org/a",
+        b: "https://example.org/b",
+        c: "https://example.org/c",
+      });
+      for (const task of ["a", "b", "c"]) yield* q.add(task);
+      const gate = yield* h.sites.gate("example.org");
+      expect(gate.inLine).toEqual({ count: 3, first: ["a", "b", "c"] });
+      expect(gate.connections[0]!.lines).toMatchObject([
+        { kind: "look_up", account: "anonymous", waiting: 3, next: "a", held: { by: "closed" } },
+      ]);
     }),
 );
 
