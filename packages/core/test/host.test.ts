@@ -2908,6 +2908,11 @@ it.effect(
         under(".bashrc.d"),
         under("AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup"),
         under("Documents/WindowsPowerShell"),
+        // Where a program runs what lies there as it opens
+        under(".config/mpv/scripts"),
+        under("AppData/Roaming/vlc/lua/extensions"),
+        under("AppData/Roaming/Microsoft/Excel/XLSTART"),
+        under(".local/lib/python3.14/site-packages"),
         ...(process.platform === "win32" ? [] : ["/etc/cron.d"]),
       ]) {
         const refused = { _tag: "failed", path: folder, state: "starts_things" };
@@ -2916,7 +2921,18 @@ it.effect(
       }
       expect(fs.readdirSync(agents)).toEqual([]);
       expect(fs.existsSync(under(".config"))).toBe(false);
-      for (const folder of ["Library", ".config", "Documents", "Startup", "LaunchAgents", "etc"])
+      for (const folder of [
+        "Library",
+        ".config",
+        "Documents",
+        "Startup",
+        "LaunchAgents",
+        "etc",
+        "mpv",
+        "scripts",
+        "Videos/vlc",
+        "nvim",
+      ])
         expect(yield* host.ensureFolder(under(folder), 0), folder).toMatchObject({ _tag: "ready" });
     }),
 );

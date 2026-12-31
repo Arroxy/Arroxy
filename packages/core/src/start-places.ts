@@ -1,8 +1,8 @@
 // The folders no download goes to: those a computer starts things from by
-// itself, at sign-in, on a timer or as a shell opens, and Arroxy's own. A site
-// names the files Arroxy saves, so none is ever saved in one (ARCHITECTURE.md,
-// Choices, profiles and settings, "No download goes where the computer starts
-// things from").
+// itself, at sign-in, on a timer or as a shell or another program opens, and
+// Arroxy's own. A site names the files Arroxy saves, so none is ever saved in
+// one (ARCHITECTURE.md, Choices, profiles and settings, "No download goes
+// where the computer starts things from").
 
 import * as path from "node:path";
 
@@ -41,6 +41,32 @@ const places: ReadonlyArray<ReadonlyArray<string>> = [
   ".zshrc.d",
   ".profile.d",
   ".oh-my-zsh",
+  // Programs that run every file of a folder with the right ending as they
+  // open. No list holds them all: these are those that people who download
+  // videos, or whose agents do, most often have, in folders they can write to.
+  // Video players' scripts
+  "mpv/scripts",
+  ".mpv/scripts",
+  "portable_config/scripts",
+  "vlc/lua",
+  "org.videolan.vlc/lua",
+  // Word's and Excel's templates and add-ins, on Windows and macOS
+  "microsoft/word/startup",
+  "xlstart",
+  "startup.localized",
+  // Python's packages, whose `.pth` files every Python program runs, and yt-dlp's plugins
+  "site-packages",
+  "dist-packages",
+  "yt-dlp/plugins",
+  ".yt-dlp/plugins",
+  "yt-dlp-plugins",
+  // Vim and Neovim
+  ".vim",
+  "vimfiles",
+  ".config/nvim",
+  "appdata/local/nvim",
+  "appdata/local/nvim-data",
+  ".local/share/nvim",
 ].map((p) => p.split("/"));
 
 /**
