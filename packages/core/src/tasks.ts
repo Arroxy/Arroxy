@@ -6982,18 +6982,23 @@ export const makeTasks = (
     });
   // A step that held, or ended, leaving no file: what its epoch's steps
   // started with is dropped with the empty work folder ("Started values",
-  // above).
+  // above), once no extra is being fetched into it.
   const settleEmpty = (step: StepRef) =>
     Effect.gen(function* () {
       const t = yield* current(step);
       if (t === undefined) return;
       yield* releaseIfEmpty(t.id, t.epoch);
-      if (yield* holdsFiles(t.id)) return;
       // An extra's step runs only once `begin` fixed the folder, which an
       // extra's hold leaves fixed.
       if (step.kind !== "fetch" && step.kind !== "subtitles") return;
       const w = yield* workOf(t);
       if (w !== undefined && w.main?.step !== step.kind) return;
+      // Its tool would make the folder again, and its file be lost there.
+      const writing = (["subtitles", "thumbnail"] as const).some(
+        (k) => k !== step.kind && runningStep(stepRef(t, k)),
+      );
+      if (writing) return void settlesLater.set(t.id, step);
+      if (yield* holdsFiles(t.id)) return;
       yield* dropWorkFolder(t.id);
       if (Object.keys(startedSteps(t)).length === 0) return;
       const { [CHANNELS]: channels } = keptOf(t);
@@ -7004,6 +7009,16 @@ export const makeTasks = (
       );
       yield* hub.publish({ type: "task", key: t.id });
       yield* listsAbove(t.id);
+    });
+  // The main steps whose empty work folder an extra was still fetched into, by
+  // task: settled as its steps are next brought in line with none (`advanceU`),
+  // unless the main step takes the folder again first (`lookAt`).
+  const settlesLater = new Map<string, StepRef>();
+  const settleLeft = (id: string) =>
+    Effect.suspend(() => {
+      const step = settlesLater.get(id);
+      settlesLater.delete(id);
+      return step === undefined ? Effect.void : settleEmpty(step);
     });
 
   // An extra's outputs that won't be made this epoch, each a notice whose
@@ -7351,6 +7366,8 @@ export const makeTasks = (
   // its plan has, which `tryable` reads instead of planning it.
   // `redoes`: the step whose turn the probe it readies redoes (a reprobe).
   const advanceU = (id: string, redoes?: StepRef): Effect.Effect<void, unknown> =>
+    Effect.andThen(stepsInLine(id, redoes), settleLeft(id));
+  const stepsInLine = (id: string, redoes?: StepRef): Effect.Effect<void, unknown> =>
     Effect.gen(function* () {
       let t = yield* taskRow(id);
       const fed = feeds.get(id);
@@ -12530,6 +12547,7 @@ export const makeTasks = (
               return { _tag: "ended" } as const;
             }
             const g = yield* workFolderFor(t, w, step, isMain);
+            if (isMain && g._tag === "go") settlesLater.delete(t.id);
             return g._tag === "go"
               ? ({
                   _tag: "looked",

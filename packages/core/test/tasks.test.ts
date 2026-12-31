@@ -21473,6 +21473,32 @@ it.effect(
     }),
 );
 
+// Bug: the hold dropped the video's work folder, empty so far, from under its
+// thumbnail's fetch, whose tool made it again: the video went to another, where
+// the thumbnail was looked for in vain, and the download failed.
+it.effect(
+  "a download whose site falls silent while its thumbnail is fetched ends with both once the site answers",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const { id } = yield* h.add({ choices: { folder, "extras.thumbnail": true } });
+      yield* h.probe(rich());
+      const [video, picture] = [yield* Queue.take(h.fetches), yield* Queue.take(h.fetches)];
+      expect([video.step.kind, picture.step.kind]).toEqual(["fetch", "thumbnail"]);
+      yield* video.end({ _tag: "hold", hold: { ...heldBy("no_answer", true), keys: ["site"] } });
+      yield* h.until(id, () => h.dispatcher.lastHold(video.step)?.code === "no_answer");
+      // As yt-dlp makes the folder it writes in where it is gone.
+      fs.mkdirSync(picture.work, { recursive: true });
+      yield* h.fetched(picture);
+      yield* TestClock.adjust("1 hour");
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      const ended = yield* h.until(id, (r) => "ended" in r["state"]);
+      expect(ended["state"]["_tag"]).toBe("done");
+      expect(tree(folder)).toEqual(["One [one]-thumb.jpg", "One [one].mp4"]);
+    }),
+);
+
 // A fetch that never started keeps no claim on its item while paused,
 // however briefly its site held it (ARCHITECTURE.md, Waits, "An offer never
 // waits on a step's look").
