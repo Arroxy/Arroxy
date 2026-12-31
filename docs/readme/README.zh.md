@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 10b2796c880356416f5721e5dda1ca8ed8ecabc1. -->
+<!-- Translated from README.md at c2c6e8789aae513d09f6bfa3398e719b44edc279. -->
 
 <div align="center">
 
@@ -350,7 +350,7 @@
 <details open>
 <summary><strong>🌐 网站</strong></summary>
 
-- 支持 [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) 和 [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) 列出的数千个网站，并对 YouTube、Bandcamp、Bluesky、DeviantArt、Facebook、Imgur、Instagram、MangaDex、Pixiv、Reddit、SoundCloud、TikTok、Tumblr、Vimeo 和 X 做了专门处理。
+- 支持 [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) 和 [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) 列出的数千个网站，并对 YouTube、Bandcamp、Bluesky、DeviantArt、Facebook、Imgur、Instagram、Pixiv、Reddit、SoundCloud、TikTok、Tumblr、Vimeo 和 X 做了专门处理。
 - **图片和帖子**，不再只有视频和音频：除了 yt-dlp，现在还有 gallery-dl，图片网站、图库和社交帖子也能下载。一个下载器读取不了链接时，会换另一个来试。
 - **按网站设置登录**：每个网站的登录来自哪里（浏览器配置文件、Cookie 文件或“探索”），以及何时使用：仅在要求时、也用于获取更好的文件，或用于每次下载。
 
@@ -488,7 +488,7 @@
 
 ### 💻 不只是给 yt-dlp 套个外壳
 
-大多数下载应用只是一个窗口，替你输入 yt-dlp 命令。Arroxy 不是这样。yt-dlp 命令运行一次就结束了，Arroxy 则把所有下载放在同一个队列里，重启后也不会丢失，应用、`arroxy` 命令和你的 AI 智能体共用这个队列。它会拉开请求的间隔，降低被网站屏蔽的可能；真被屏蔽了，也会自己等待并重试。yt-dlp 读取不了的链接，它会交给 gallery-dl；你下载过什么，它也都记得。出错时，它会告诉你原因和解决办法，而不是丢给你一大段看不懂的文字。同样是那数千个网站，却不用去学一整页的命令参数。
+大多数下载应用只是一个窗口，替你输入 yt-dlp 命令。Arroxy 不是这样。yt-dlp 命令运行一次就结束了，Arroxy 则把所有下载放在同一个队列里，重启后也不会丢失，应用、`arroxy` 命令和你的 AI 智能体共用这个队列。它会拉开请求的间隔，减轻网站的负担；网站要求放慢时，也会自己等待并重试。yt-dlp 读取不了的链接，它会交给 gallery-dl；你下载过什么，它也都记得。出错时，它会告诉你原因和解决办法，而不是丢给你一大段看不懂的文字。同样是那数千个网站，却不用去学一整页的命令参数。
 
 ## <a id="install"></a>📥 安装
 

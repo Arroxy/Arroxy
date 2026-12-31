@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 10b2796c880356416f5721e5dda1ca8ed8ecabc1. -->
+<!-- Translated from README.md at c2c6e8789aae513d09f6bfa3398e719b44edc279. -->
 
 <div align="center">
 
@@ -350,7 +350,7 @@ Dahası da var:
 <details open>
 <summary><strong>🌐 Siteler</strong></summary>
 
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) ve [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) listelerindeki binlerce site; YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo ve X için ayrıca özel destek.
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) ve [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) listelerindeki binlerce site; YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo ve X için ayrıca özel destek.
 - **Yalnızca video ve ses değil, görseller ve gönderiler de**: yt-dlp'ye gallery-dl eklendi; artık görsel sitelerinden, galerilerden ve sosyal medya gönderilerinden de indirebilirsiniz. Bir indirici bağlantıyı okuyamazsa sıra diğerine geçer.
 - **Siteye göre oturum seçimi**: her sitenin oturumunun nereden alınacağını (tarayıcı profili, çerez dosyası veya Keşfet) ve ne zaman kullanılacağını belirleyin: yalnızca gerektiğinde, daha iyi bir dosya için de veya her indirme için.
 
@@ -488,7 +488,7 @@ Dahası da var:
 
 ### 💻 Sıradan bir yt-dlp arayüzü değil
 
-İndirme uygulamalarının çoğu, sizin yerinize bir yt-dlp komutu yazan bir pencereden ibarettir. Arroxy öyle değil. Bir yt-dlp komutu bir kez çalışır ve biter. Arroxy ise tüm indirmeleri, kapatıp açsanız da kaybolmayan tek bir kuyrukta tutar; uygulama, `arroxy` komutu ve yapay zekâ ajanınız bu kuyruğu paylaşır. Sitelerin sizi engelleme olasılığını azaltmak için isteklerin arasını açar, engellendiğinde de bekleyip kendiliğinden yeniden dener. yt-dlp bir bağlantıyı okuyamazsa Arroxy onu gallery-dl'ye verir ve daha önce ne indirdiğinizi bilir. Bir şey başarısız olduğunda sizi bir metin yığınıyla baş başa bırakmaz, nedenini ve nasıl düzelteceğinizi söyler. Sayfalarca parametre öğrenmeden aynı binlerce siteye ulaşırsınız.
+İndirme uygulamalarının çoğu, sizin yerinize bir yt-dlp komutu yazan bir pencereden ibarettir. Arroxy öyle değil. Bir yt-dlp komutu bir kez çalışır ve biter. Arroxy ise tüm indirmeleri, kapatıp açsanız da kaybolmayan tek bir kuyrukta tutar; uygulama, `arroxy` komutu ve yapay zekâ ajanınız bu kuyruğu paylaşır. Siteleri yormamak için isteklerinin arasını açar, bir site yavaşlamasını istediğinde de bekleyip kendiliğinden yeniden dener. yt-dlp bir bağlantıyı okuyamazsa Arroxy onu gallery-dl'ye verir ve daha önce ne indirdiğinizi bilir. Bir şey başarısız olduğunda sizi bir metin yığınıyla baş başa bırakmaz, nedenini ve nasıl düzelteceğinizi söyler. Sayfalarca parametre öğrenmeden aynı binlerce siteye ulaşırsınız.
 
 ## <a id="install"></a>📥 Yükleme
 

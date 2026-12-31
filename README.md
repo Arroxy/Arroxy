@@ -417,7 +417,7 @@ And more:
 <details open>
 <summary><strong>🌐 Sites</strong></summary>
 
-- Thousands of sites, as [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) and [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) list them, with their own handling for YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo and X.
+- Thousands of sites, as [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) and [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) list them, with their own handling for YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo and X.
 - **Pictures and posts**, not only video and sound: gallery-dl joins yt-dlp, so image sites, galleries and social posts download too. When one downloader can't read a link, the next gets a turn.
 - **Sign-ins chosen per site**: where each site's sign-in comes from (a browser profile, a cookies file or Explore), and when it's used: only when required, also for a better file, or for every download.
 
@@ -576,7 +576,7 @@ And more:
 
 ### 💻 Not just another yt-dlp wrapper
 
-Most download apps are a window that types a yt-dlp command for you. Arroxy isn't. A yt-dlp command runs once and is gone. Arroxy keeps every download in one queue that survives a restart, and the app, the `arroxy` command and your AI agent all share it. It spaces out requests so sites are less likely to block you, and waits and tries again by itself when they do. It hands a link to gallery-dl when yt-dlp can't read it, and it knows what you've already downloaded. When something fails, it tells you why and how to fix it, instead of leaving you with a wall of text. You get the same thousands of sites, without learning a page of flags.
+Most download apps are a window that types a yt-dlp command for you. Arroxy isn't. A yt-dlp command runs once and is gone. Arroxy keeps every download in one queue that survives a restart, and the app, the `arroxy` command and your AI agent all share it. It spaces out its requests to go easy on sites, and waits and tries again by itself when one asks it to slow down. It hands a link to gallery-dl when yt-dlp can't read it, and it knows what you've already downloaded. When something fails, it tells you why and how to fix it, instead of leaving you with a wall of text. You get the same thousands of sites, without learning a page of flags.
 
 ## <a id="install"></a>📥 Install
 

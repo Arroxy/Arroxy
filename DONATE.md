@@ -1,8 +1,6 @@
 # Supporting Arroxy
 
-Arroxy is free software under the GNU AGPL v3 — no ads, no tracking, no account,
-no paid tier, and no usage limits. Donations are optional and buy no influence
-over the roadmap; feature priority is decided in [public issues](../../issues).
+Donations are optional and buy no influence over the roadmap; feature priority is decided in [public issues](../../issues).
 
 ## Free ways to help
 

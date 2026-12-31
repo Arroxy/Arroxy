@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 10b2796c880356416f5721e5dda1ca8ed8ecabc1. -->
+<!-- Translated from README.md at c2c6e8789aae513d09f6bfa3398e719b44edc279. -->
 
 <div align="center">
 
@@ -350,7 +350,7 @@ En verder:
 <details open>
 <summary><strong>🌐 Sites</strong></summary>
 
-- Duizenden sites uit de lijsten van [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) en [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md), met een eigen aanpak voor YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo en X.
+- Duizenden sites uit de lijsten van [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) en [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md), met een eigen aanpak voor YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo en X.
 - **Afbeeldingen en posts**, niet alleen video en audio: naast yt-dlp is er nu gallery-dl, dus je kunt ook downloaden van afbeeldingensites, uit galerijen en van sociale media. Kan de ene downloader een link niet lezen, dan is de volgende aan de beurt.
 - **Aanmeldingen per site**: kies waar de aanmelding van elke site vandaan komt (een browserprofiel, een cookiebestand of Verkennen) en wanneer die wordt gebruikt: alleen als het vereist is, ook voor een beter bestand of voor elke download.
 
@@ -488,7 +488,7 @@ En verder:
 
 ### 💻 Meer dan een schil om yt-dlp
 
-De meeste download-apps zijn een venster dat een yt-dlp-opdracht voor je typt. Arroxy niet. Een yt-dlp-opdracht wordt één keer uitgevoerd en is dan weg. Arroxy houdt alle downloads bij in één wachtrij die een herstart overleeft, en de app, de opdracht `arroxy` en je AI-agent delen die. Het spreidt verzoeken, zodat sites je minder snel blokkeren, en als ze dat toch doen, wacht het en probeert het vanzelf opnieuw. Het geeft een link door aan gallery-dl als yt-dlp die niet kan lezen, en het weet wat je al hebt gedownload. Gaat er iets mis, dan vertelt het je waarom en hoe je het oplost, in plaats van je met een lap tekst te laten zitten. Je krijgt dezelfde duizenden sites, zonder dat je een pagina vol opties hoeft te leren.
+De meeste download-apps zijn een venster dat een yt-dlp-opdracht voor je typt. Arroxy niet. Een yt-dlp-opdracht wordt één keer uitgevoerd en is dan weg. Arroxy houdt alle downloads bij in één wachtrij die een herstart overleeft, en de app, de opdracht `arroxy` en je AI-agent delen die. Het spreidt zijn verzoeken om sites te ontzien, en als een site vraagt om het rustiger aan te doen, wacht het en probeert het vanzelf opnieuw. Het geeft een link door aan gallery-dl als yt-dlp die niet kan lezen, en het weet wat je al hebt gedownload. Gaat er iets mis, dan vertelt het je waarom en hoe je het oplost, in plaats van je met een lap tekst te laten zitten. Je krijgt dezelfde duizenden sites, zonder dat je een pagina vol opties hoeft te leren.
 
 ## <a id="install"></a>📥 Installeren
 

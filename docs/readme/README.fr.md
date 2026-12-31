@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 10b2796c880356416f5721e5dda1ca8ed8ecabc1. -->
+<!-- Translated from README.md at c2c6e8789aae513d09f6bfa3398e719b44edc279. -->
 
 <div align="center">
 
@@ -350,7 +350,7 @@ Et aussi :
 <details open>
 <summary><strong>🌐 Sites</strong></summary>
 
-- Des milliers de sites, ceux des listes de [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) et de [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md), avec un traitement sur mesure pour YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo et X.
+- Des milliers de sites, ceux des listes de [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) et de [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md), avec un traitement sur mesure pour YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo et X.
 - **Des images et des publications**, pas seulement de la vidéo et de l'audio : gallery-dl rejoint yt-dlp, et les sites d'images, les galeries et les publications des réseaux sociaux se téléchargent aussi. Quand un téléchargeur ne sait pas lire un lien, le suivant prend le relais.
 - **Des connexions réglées site par site** : d'où vient la connexion (un profil de navigateur, un fichier de cookies ou « Explorer ») et quand elle sert : seulement si le site l'exige, aussi pour un meilleur fichier, ou pour chaque téléchargement.
 
@@ -488,7 +488,7 @@ Et aussi :
 
 ### 💻 Pas une simple interface de plus pour yt-dlp
 
-La plupart des applications de téléchargement sont une fenêtre qui tape une commande yt-dlp à votre place. Pas Arroxy. Une commande yt-dlp s'exécute une fois, puis disparaît. Arroxy garde tous les téléchargements dans une seule file d'attente, qui survit à un redémarrage et que partagent l'application, la commande `arroxy` et votre agent IA. Il espace les requêtes pour que les sites risquent moins de vous bloquer et, s'ils le font quand même, il attend et réessaie tout seul. Il confie un lien à gallery-dl quand yt-dlp ne sait pas le lire, et il sait ce que vous avez déjà téléchargé. En cas d'échec, il vous dit pourquoi et comment y remédier, au lieu de vous laisser devant un mur de texte. Vous avez les mêmes milliers de sites, sans apprendre une page entière d'options.
+La plupart des applications de téléchargement sont une fenêtre qui tape une commande yt-dlp à votre place. Pas Arroxy. Une commande yt-dlp s'exécute une fois, puis disparaît. Arroxy garde tous les téléchargements dans une seule file d'attente, qui survit à un redémarrage et que partagent l'application, la commande `arroxy` et votre agent IA. Il espace ses requêtes pour ménager les sites et, quand l'un d'eux lui demande de ralentir, il attend et réessaie tout seul. Il confie un lien à gallery-dl quand yt-dlp ne sait pas le lire, et il sait ce que vous avez déjà téléchargé. En cas d'échec, il vous dit pourquoi et comment y remédier, au lieu de vous laisser devant un mur de texte. Vous avez les mêmes milliers de sites, sans apprendre une page entière d'options.
 
 ## <a id="install"></a>📥 Installation
 

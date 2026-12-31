@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 10b2796c880356416f5721e5dda1ca8ed8ecabc1. -->
+<!-- Translated from README.md at c2c6e8789aae513d09f6bfa3398e719b44edc279. -->
 
 <div align="center">
 
@@ -350,7 +350,7 @@ Und außerdem:
 <details open>
 <summary><strong>🌐 Websites</strong></summary>
 
-- Tausende Websites aus den Listen von [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) und [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md), mit eigener Behandlung für YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo und X.
+- Tausende Websites aus den Listen von [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) und [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md), mit eigener Behandlung für YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo und X.
 - **Bilder und Beiträge**, nicht nur Video und Audio: Zu yt-dlp kommt gallery-dl hinzu, sodass Sie auch von Bilderseiten, aus Galerien und aus sozialen Netzwerken herunterladen können. Kann ein Downloader einen Link nicht lesen, ist der nächste an der Reihe.
 - **Anmeldungen je Website**: Legen Sie fest, woher die Anmeldung kommt (aus einem Browserprofil, einer Cookie-Datei oder „Erkunden“) und wann sie verwendet wird: nur wenn erforderlich, auch für eine bessere Datei oder für jeden Download.
 
@@ -488,7 +488,7 @@ Und außerdem:
 
 ### 💻 Mehr als eine Hülle um yt-dlp
 
-Die meisten Download-Apps sind ein Fenster, das einen yt-dlp-Befehl für Sie eintippt. Arroxy ist anders. Ein yt-dlp-Befehl läuft einmal und ist dann weg. Arroxy führt alle Downloads in einer Warteschlange, die einen Neustart übersteht, und die App, der Befehl `arroxy` und Ihr KI-Agent teilen sie sich. Es verteilt Anfragen zeitlich, damit Websites Sie seltener blockieren, und wenn sie es doch tun, wartet es und versucht es von selbst erneut. Kann yt-dlp einen Link nicht lesen, gibt Arroxy ihn an gallery-dl weiter, und es weiß, was Sie schon heruntergeladen haben. Schlägt etwas fehl, erfahren Sie, warum und wie Sie es beheben, statt vor einer Textwand zu sitzen. Sie haben Zugriff auf dieselben Tausenden Websites, ohne eine Seite voller Parameter lernen zu müssen.
+Die meisten Download-Apps sind ein Fenster, das einen yt-dlp-Befehl für Sie eintippt. Arroxy ist anders. Ein yt-dlp-Befehl läuft einmal und ist dann weg. Arroxy führt alle Downloads in einer Warteschlange, die einen Neustart übersteht, und die App, der Befehl `arroxy` und Ihr KI-Agent teilen sie sich. Es verteilt seine Anfragen zeitlich, um Websites zu schonen, und wenn eine darum bittet, langsamer zu machen, wartet es und versucht es von selbst erneut. Kann yt-dlp einen Link nicht lesen, gibt Arroxy ihn an gallery-dl weiter, und es weiß, was Sie schon heruntergeladen haben. Schlägt etwas fehl, erfahren Sie, warum und wie Sie es beheben, statt vor einer Textwand zu sitzen. Sie haben Zugriff auf dieselben Tausenden Websites, ohne eine Seite voller Parameter lernen zu müssen.
 
 ## <a id="install"></a>📥 Installieren
 

@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 10b2796c880356416f5721e5dda1ca8ed8ecabc1. -->
+<!-- Translated from README.md at c2c6e8789aae513d09f6bfa3398e719b44edc279. -->
 
 <div align="center">
 
@@ -350,7 +350,7 @@ I jeszcze więcej:
 <details open>
 <summary><strong>🌐 Witryny</strong></summary>
 
-- Tysiące witryn z list [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) i [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md), a do tego osobna obsługa YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo i X.
+- Tysiące witryn z list [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) i [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md), a do tego osobna obsługa YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo i X.
 - **Grafiki i posty**, nie tylko filmy i dźwięk: do yt-dlp dołącza gallery-dl, więc możesz pobierać też z witryn z grafikami, z galerii i z serwisów społecznościowych. Gdy jeden silnik pobierania nie radzi sobie z linkiem, próbuje następny.
 - **Logowanie ustawiane osobno dla każdej witryny**: skąd pochodzi (z profilu przeglądarki, pliku cookie lub „Odkrywaj”) i kiedy jest używane: tylko gdy jest wymagane, także dla lepszego pliku albo przy każdym pobieraniu.
 
@@ -488,7 +488,7 @@ I jeszcze więcej:
 
 ### 💻 To nie kolejna nakładka na yt-dlp
 
-Większość programów do pobierania to okno, które wpisuje za Ciebie polecenie yt-dlp. Arroxy działa inaczej. Polecenie yt-dlp wykonuje się raz i znika. Arroxy trzyma wszystkie pobierania w jednej kolejce, która przetrwa ponowne uruchomienie, a korzystają z niej wspólnie aplikacja, polecenie `arroxy` i Twój agent AI. Robi przerwy między żądaniami, żeby witryny rzadziej Cię blokowały, a gdy to zrobią, czeka i samo próbuje ponownie. Gdy yt-dlp nie radzi sobie z linkiem, Arroxy przekazuje go do gallery-dl. Pamięta też, co już zostało pobrane. Kiedy coś się nie uda, mówi, dlaczego i jak to naprawić, zamiast zostawiać Cię ze ścianą tekstu. Masz te same tysiące witryn, bez uczenia się całej strony parametrów.
+Większość programów do pobierania to okno, które wpisuje za Ciebie polecenie yt-dlp. Arroxy działa inaczej. Polecenie yt-dlp wykonuje się raz i znika. Arroxy trzyma wszystkie pobierania w jednej kolejce, która przetrwa ponowne uruchomienie, a korzystają z niej wspólnie aplikacja, polecenie `arroxy` i Twój agent AI. Robi przerwy między żądaniami, żeby nie obciążać witryn, a gdy któraś poprosi, by zwolniło, czeka i samo próbuje ponownie. Gdy yt-dlp nie radzi sobie z linkiem, Arroxy przekazuje go do gallery-dl. Pamięta też, co już zostało pobrane. Kiedy coś się nie uda, mówi, dlaczego i jak to naprawić, zamiast zostawiać Cię ze ścianą tekstu. Masz te same tysiące witryn, bez uczenia się całej strony parametrów.
 
 ## <a id="install"></a>📥 Instalacja
 

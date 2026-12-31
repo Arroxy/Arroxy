@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 10b2796c880356416f5721e5dda1ca8ed8ecabc1. -->
+<!-- Translated from README.md at c2c6e8789aae513d09f6bfa3398e719b44edc279. -->
 
 <div align="center">
 
@@ -350,7 +350,7 @@
 <details open>
 <summary><strong>🌐 網站</strong></summary>
 
-- 支援 [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) 和 [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) 列出的數千個網站，並針對 YouTube、Bandcamp、Bluesky、DeviantArt、Facebook、Imgur、Instagram、MangaDex、Pixiv、Reddit、SoundCloud、TikTok、Tumblr、Vimeo 和 X 做了專門處理。
+- 支援 [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) 和 [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) 列出的數千個網站，並針對 YouTube、Bandcamp、Bluesky、DeviantArt、Facebook、Imgur、Instagram、Pixiv、Reddit、SoundCloud、TikTok、Tumblr、Vimeo 和 X 做了專門處理。
 - **圖片和貼文**，不再只有影片和音訊：除了 yt-dlp，現在還加入 gallery-dl，圖片網站、圖庫和社群貼文也能下載。一個下載器無法讀取連結時，就換下一個試試。
 - **各網站的登入分開設定**：每個網站的登入來自哪裡（瀏覽器設定檔、Cookie 檔案或「探索」），以及何時使用：僅在需要時、也用於取得更好的檔案，或用於每次下載。
 
@@ -488,7 +488,7 @@
 
 ### 💻 不只是幫 yt-dlp 套個介面
 
-大多數下載應用程式只是一個視窗，替您輸入 yt-dlp 命令。Arroxy 不一樣。yt-dlp 命令執行一次就結束了，Arroxy 則把所有下載放在同一個佇列裡，重新啟動後也還在，應用程式、`arroxy` 命令和您的 AI 代理程式都共用這個佇列。它會拉開要求的間隔，降低被網站封鎖的機會；真的被封鎖時，也會自己等待再重試。yt-dlp 讀不了的連結，它會交給 gallery-dl；您下載過什麼，它也都知道。出錯時，它會告訴您原因和解決方法，而不是丟給您一大串看不懂的文字。同樣是那數千個網站，卻不必去學一整頁的命令參數。
+大多數下載應用程式只是一個視窗，替您輸入 yt-dlp 命令。Arroxy 不一樣。yt-dlp 命令執行一次就結束了，Arroxy 則把所有下載放在同一個佇列裡，重新啟動後也還在，應用程式、`arroxy` 命令和您的 AI 代理程式都共用這個佇列。它會拉開要求的間隔，減輕網站的負擔；網站要它放慢時，也會自己等待再重試。yt-dlp 讀不了的連結，它會交給 gallery-dl；您下載過什麼，它也都知道。出錯時，它會告訴您原因和解決方法，而不是丟給您一大串看不懂的文字。同樣是那數千個網站，卻不必去學一整頁的命令參數。
 
 ## <a id="install"></a>📥 安裝
 

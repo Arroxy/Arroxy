@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 10b2796c880356416f5721e5dda1ca8ed8ecabc1. -->
+<!-- Translated from README.md at c2c6e8789aae513d09f6bfa3398e719b44edc279. -->
 
 <div align="center">
 
@@ -350,7 +350,7 @@ Arroxy が時間の節約に役立ったら、⭐ を付けていただけると
 <details open>
 <summary><strong>🌐 サイト</strong></summary>
 
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) と [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) の一覧にある数千のサイトに対応しています。YouTube、Bandcamp、Bluesky、DeviantArt、Facebook、Imgur、Instagram、MangaDex、Pixiv、Reddit、SoundCloud、TikTok、Tumblr、Vimeo、X には、それぞれ専用の処理があります。
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) と [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) の一覧にある数千のサイトに対応しています。YouTube、Bandcamp、Bluesky、DeviantArt、Facebook、Imgur、Instagram、Pixiv、Reddit、SoundCloud、TikTok、Tumblr、Vimeo、X には、それぞれ専用の処理があります。
 - **動画と音声だけでなく、画像と投稿も。** yt-dlp に gallery-dl が加わり、画像サイト、ギャラリー、SNS の投稿もダウンロードできます。一方のダウンローダーで読み取れないリンクは、もう一方で試します。
 - **ログインをサイトごとに設定**：ログインの取得元（ブラウザーのプロファイル、Cookie ファイル、「探索」）と、使うタイミング（必要な場合のみ、より良いファイルにも使用、すべてのダウンロード）を選べます。
 
@@ -488,7 +488,7 @@ Arroxy が時間の節約に役立ったら、⭐ を付けていただけると
 
 ### 💻 ただの yt-dlp ラッパーではありません
 
-ダウンロードアプリの多くは、yt-dlp のコマンドを代わりに入力してくれるウィンドウにすぎません。Arroxy は違います。yt-dlp のコマンドは、一度実行すればそれで終わりです。Arroxy はすべてのダウンロードを、再起動しても消えない 1 つのキューで管理し、アプリ、`arroxy` コマンド、AI エージェントが同じキューを共有します。リクエストの間隔を空けてサイトにブロックされにくくし、ブロックされたときは待ってから自動で再試行します。yt-dlp で読み取れないリンクは gallery-dl に渡し、すでにダウンロードしたものも把握しています。失敗したときは、大量のログを見せて終わりにするのではなく、理由と直し方を伝えます。大量のオプションを覚えなくても、同じ数千のサイトを利用できます。
+ダウンロードアプリの多くは、yt-dlp のコマンドを代わりに入力してくれるウィンドウにすぎません。Arroxy は違います。yt-dlp のコマンドは、一度実行すればそれで終わりです。Arroxy はすべてのダウンロードを、再起動しても消えない 1 つのキューで管理し、アプリ、`arroxy` コマンド、AI エージェントが同じキューを共有します。サイトに負担をかけないようリクエストの間隔を空け、サイトからペースを落とすよう求められたときは、待ってから自動で再試行します。yt-dlp で読み取れないリンクは gallery-dl に渡し、すでにダウンロードしたものも把握しています。失敗したときは、大量のログを見せて終わりにするのではなく、理由と直し方を伝えます。大量のオプションを覚えなくても、同じ数千のサイトを利用できます。
 
 ## <a id="install"></a>📥 インストール
 

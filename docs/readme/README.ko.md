@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 10b2796c880356416f5721e5dda1ca8ed8ecabc1. -->
+<!-- Translated from README.md at c2c6e8789aae513d09f6bfa3398e719b44edc279. -->
 
 <div align="center">
 
@@ -350,7 +350,7 @@ Arroxy 덕분에 시간을 아꼈다면 ⭐를 눌러 주세요. 다른 사람�
 <details open>
 <summary><strong>🌐 사이트</strong></summary>
 
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md)와 [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md)의 지원 목록에 있는 수천 개 사이트에서 쓸 수 있습니다. YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo, X는 사이트마다 맞춤으로 처리합니다.
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md)와 [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md)의 지원 목록에 있는 수천 개 사이트에서 쓸 수 있습니다. YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo, X는 사이트마다 맞춤으로 처리합니다.
 - **동영상과 오디오뿐 아니라 이미지와 게시물까지.** yt-dlp에 gallery-dl이 더해져 이미지 사이트, 갤러리, 소셜 게시물도 다운로드합니다. 한 다운로더가 링크를 읽지 못하면 다른 다운로더가 이어서 시도합니다.
 - **사이트별 로그인 설정**: 사이트마다 로그인을 어디에서 가져올지(브라우저 프로필, 쿠키 파일, ‘탐색’), 언제 사용할지(사이트에서 요구할 때만, 더 나은 파일을 받을 수 있을 때도, 모든 다운로드에) 정합니다.
 
@@ -488,7 +488,7 @@ Arroxy 덕분에 시간을 아꼈다면 ⭐를 눌러 주세요. 다른 사람�
 
 ### 💻 흔한 yt-dlp 래퍼가 아닙니다
 
-다운로드 앱은 대부분 yt-dlp 명령을 대신 입력해 주는 창에 불과합니다. Arroxy는 다릅니다. yt-dlp 명령은 한 번 실행되면 그것으로 끝입니다. Arroxy는 모든 다운로드를 하나의 대기열에 보관하며, 이 대기열은 다시 시작해도 사라지지 않습니다. 앱과 `arroxy` 명령, AI 에이전트가 이 대기열을 함께 씁니다. 요청 간격을 띄워 사이트에 차단될 가능성을 줄이고, 차단되면 기다렸다가 알아서 다시 시도합니다. yt-dlp가 읽지 못하는 링크는 gallery-dl에 넘기고, 이미 다운로드한 것도 기억합니다. 실패하면 알아보기 힘든 로그만 잔뜩 보여 주는 대신 이유와 해결 방법을 알려 줍니다. 수많은 명령 옵션을 익히지 않아도 똑같은 수천 개 사이트를 이용할 수 있습니다.
+다운로드 앱은 대부분 yt-dlp 명령을 대신 입력해 주는 창에 불과합니다. Arroxy는 다릅니다. yt-dlp 명령은 한 번 실행되면 그것으로 끝입니다. Arroxy는 모든 다운로드를 하나의 대기열에 보관하며, 이 대기열은 다시 시작해도 사라지지 않습니다. 앱과 `arroxy` 명령, AI 에이전트가 이 대기열을 함께 씁니다. 사이트에 부담을 주지 않도록 요청 간격을 띄우고, 사이트가 속도를 늦춰 달라고 하면 기다렸다가 알아서 다시 시도합니다. yt-dlp가 읽지 못하는 링크는 gallery-dl에 넘기고, 이미 다운로드한 것도 기억합니다. 실패하면 알아보기 힘든 로그만 잔뜩 보여 주는 대신 이유와 해결 방법을 알려 줍니다. 수많은 명령 옵션을 익히지 않아도 똑같은 수천 개 사이트를 이용할 수 있습니다.
 
 ## <a id="install"></a>📥 설치
 

@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 10b2796c880356416f5721e5dda1ca8ed8ecabc1. -->
+<!-- Translated from README.md at c2c6e8789aae513d09f6bfa3398e719b44edc279. -->
 
 <div align="center" dir="rtl">
 
@@ -563,7 +563,7 @@
 <ul dir="rtl">
 <li>
 
-آلاف المواقع الواردة في قائمتَي [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) و[gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md)، مع معالجة خاصة لكل من YouTube وBandcamp وBluesky وDeviantArt وFacebook وImgur وInstagram وMangaDex وPixiv وReddit وSoundCloud وTikTok وTumblr وVimeo وX.
+آلاف المواقع الواردة في قائمتَي [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) و[gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md)، مع معالجة خاصة لكل من YouTube وBandcamp وBluesky وDeviantArt وFacebook وImgur وInstagram وPixiv وReddit وSoundCloud وTikTok وTumblr وVimeo وX.
 
 </li>
 <li>
@@ -848,7 +848,7 @@
 
 ### 💻 ليس مجرد واجهة أخرى لأداة yt-dlp
 
-معظم تطبيقات التنزيل نافذة تكتب أمر yt-dlp بدلًا منك. أما Arroxy فمختلف. أمر yt-dlp يعمل مرة واحدة ثم ينتهي، بينما يحتفظ Arroxy بكل التنزيلات في قائمة انتظار واحدة تبقى بعد إعادة التشغيل، ويتشاركها التطبيق والأمر <code dir="ltr">arroxy</code> ووكيل الذكاء الاصطناعي. وهو يباعد بين الطلبات كي يقلّ احتمال أن تحظرك المواقع، وإذا حظرتك انتظر ثم أعاد المحاولة من تلقاء نفسه. وعندما يعجز yt-dlp عن قراءة رابط، يسلّمه إلى gallery-dl، كما يعرف ما نزّلته من قبل. وإذا فشل شيء، أخبرك بالسبب وبطريقة الحل بدلًا من أن يتركك أمام سيل من النصوص. تحصل على آلاف المواقع نفسها، دون أن تتعلّم صفحة كاملة من خيارات الأوامر.
+معظم تطبيقات التنزيل نافذة تكتب أمر yt-dlp بدلًا منك. أما Arroxy فمختلف. أمر yt-dlp يعمل مرة واحدة ثم ينتهي، بينما يحتفظ Arroxy بكل التنزيلات في قائمة انتظار واحدة تبقى بعد إعادة التشغيل، ويتشاركها التطبيق والأمر <code dir="ltr">arroxy</code> ووكيل الذكاء الاصطناعي. وهو يباعد بين طلباته كي لا يثقل على المواقع، وإذا طلب منه أحدها التمهّل انتظر ثم أعاد المحاولة من تلقاء نفسه. وعندما يعجز yt-dlp عن قراءة رابط، يسلّمه إلى gallery-dl، كما يعرف ما نزّلته من قبل. وإذا فشل شيء، أخبرك بالسبب وبطريقة الحل بدلًا من أن يتركك أمام سيل من النصوص. تحصل على آلاف المواقع نفسها، دون أن تتعلّم صفحة كاملة من خيارات الأوامر.
 
 ## <a id="install"></a>📥 التثبيت
 
