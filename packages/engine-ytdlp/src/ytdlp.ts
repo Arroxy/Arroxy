@@ -2838,8 +2838,8 @@ const fetchArgs = (c: Call, infoFile: string, spacing: number | undefined) => [
 // as a single file uses one connection and the whole share.  Where one of its
 // formats is fetched in pieces, a single-file format beside it then gets the
 // split share, and fewer pieces than connections, as at a download's end, run
-// below the share for that while.  A format yt-dlp hands to FFmpeg (`m3u8`, a
-// live stream) keeps to no limit at all.
+// below the share for that while.  A stream only
+// FFmpeg can read (`readByYtdlp`) keeps to no limit at all.
 const rateArgs = (c: Call, pieces: boolean, rate: number | undefined) => {
   const connections =
     c.run.connections === undefined ? undefined : Math.max(1, Math.floor(c.run.connections));
