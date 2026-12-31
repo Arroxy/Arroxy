@@ -31,6 +31,7 @@ import type {
   ResultRecord,
   SettingRecords,
   SignInRecord,
+  SiteAnswerRecord,
   SiteCommentRecord,
   SitePageProblem,
   SitePageRecord,
@@ -98,6 +99,8 @@ export type PageRow = Read<typeof SitePageRow>;
 export type PageProblem = Read<typeof SitePageProblem>;
 /** A comment on a video's page, as the site shows it. */
 export type Comment = Read<typeof SiteCommentRecord>;
+/** What a site answered one request of Arroxy's. */
+export type SiteAnswer = Read<typeof SiteAnswerRecord>;
 /**
  * A read of a video's comments, as `PageRows` is of rows: `next` reads the
  * ones after them; `siteCount`, on a first read, how many the site says the

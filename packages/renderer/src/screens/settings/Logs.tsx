@@ -5,6 +5,7 @@
 // opens, never while finding, which draws every page.
 import { memo, useEffect, useMemo, useState } from "react";
 import { ChevronRight, Info, Wrench } from "lucide-react";
+import { formatTime } from "@arroxy/client/format";
 import { codeKey } from "@arroxy/client/text";
 import { CopyButton } from "@/components/copy-button";
 import { useSearching } from "@/components/find";
@@ -217,7 +218,8 @@ const wordsOf = (x: ReturnType<typeof useText>, l: LogLine): Pick<Worded, "name"
       name: x.t("settings.logs.site", {
         change: l.code,
         site: x.name.site(site),
-        time: typeof until === "string" ? x.dateTime(until) : "",
+        // Its date only where that isn't the day the line stands under.
+        time: typeof until === "string" ? formatTime(x.lang, until, Date.parse(l.at)) : "",
       }),
       ...(more.length === 0 ? {} : { more: x.joined(more) }),
     };

@@ -638,6 +638,7 @@ A place in line shows only where the core says it; without it the oldest come fi
 A site that asked Arroxy to slow down has an amber edge and words, and one that blocked it red ones: the first lets it in again by itself, the second refused outright. A site that is open has no colour. Whose time a closed site keeps, the site's or Arroxy's guess, is said in words.
 What needs the person isn't here: a button says how many and leads to Needs you.
 A row opens the download's details on their own In line tab, which shows how far it has come and what holds it.
+Under the site's limits there stands what the site answered lately, the newest first: when, what it said, what Arroxy asked for and as whom, for which download, and when the next try was due. Only a refusal by the site has a colour, its door's. A page shows at a time, as a site may have a thousand.
 The step a download stands at, and the limit that holds it, wear the accent: they mark the place, not that it runs.
 Only a file's bar and a time left draw again as files move, since thousands may wait.
 Why: the cards say what each download waits for, never who goes before it, nor that one closed site holds two hundred.

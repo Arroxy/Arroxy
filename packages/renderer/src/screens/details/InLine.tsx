@@ -1,6 +1,6 @@
 // A download's own way through the queue: started, looked up, a slot, its
-// files; what holds it there; and its site's door and numbers.  What happened
-// at the site before (its history) comes under them once the core keeps it.
+// files; what holds it there; its site's door and numbers; and what the site
+// answered lately.
 import {
   ArrowDown,
   type LucideIcon,
@@ -15,6 +15,7 @@ import { useMemo } from "react";
 import { Countdown } from "@/components/countdown";
 import { Button } from "@/components/ui/button";
 import { doorIcon, type Holds, limitIcon, SiteLimits } from "@/screens/queue/SiteLimits";
+import { SiteAnswers } from "./SiteAnswers";
 import { ledTo } from "@/screens/queue/QueueView";
 import { useWords } from "@/i18n";
 import { formatNumber, formatPercent } from "@/lib/format";
@@ -209,6 +210,7 @@ export function InLine({ t }: { t: Task }) {
           />
         )}
       </section>
+      {site === HERE || gate === undefined ? null : <SiteAnswers key={site} gate={gate} />}
     </div>
   );
 }

@@ -1577,7 +1577,17 @@
       "converting": "Converting",
       "waitsToConvert": "Waits to convert",
       "isNext": "Next",
-      "show": "Show in line"
+      "show": "Show in line",
+      "answers": {
+        "heading": "What it answered lately",
+        "served": "Let us in",
+        "file_refused": "The file's own server refused",
+        "error": "Error, or no answer",
+        "asked": "{kind, select, look_up {Look-up} name_search {Search} download {Download} extra {Subtitles or a picture} other {Video played or page opened}}{account, select, in {, with your account} other {, signed out}}{proxy, select, yes {, through the proxy} other {}}",
+        "next": "{named, select, yes {Next try: {time}, as it said} other {Next try: {time}, our guess}}",
+        "none": "No answers kept yet",
+        "unread": "Couldn't read its answers."
+      }
     }
   },
   "source": {

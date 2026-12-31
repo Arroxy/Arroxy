@@ -435,7 +435,10 @@ export function TaskDetails({
   // A wait Try now is the first way past: its card has Try now, the user's
   // own downloader given up where its words name that, and a sign-in as the
   // smaller choice; its other fixes are in the footer's menu.
-  const tryLeads = siteWait ? own.find((a) => a.code === "try_now") : undefined;
+  // Where the site is closed to the person's account, the try is the one that goes out as it.
+  const tryIt =
+    own.find((a) => a.code === "try_now") ?? own.find((a) => a.code === "try_with_account");
+  const tryLeads = siteWait ? tryIt : undefined;
   const signInToo =
     siteWait === undefined
       ? undefined
@@ -449,8 +452,7 @@ export function TaskDetails({
   // Try now only hurries the wait, so what may end it shows beside it, as a site's wait shows a sign-in.
   const beside = fix?.code === "try_now" ? otherFixes.shift() : undefined;
   // One the core names no first fix for has Try now last, outlined: it may make the wait longer.
-  const tryToo =
-    siteWait || !hold || first || tryOwn ? undefined : own.find((a) => a.code === "try_now");
+  const tryToo = siteWait || !hold || first || tryOwn ? undefined : tryIt;
   const inCard = [fix, beside, tryToo, ...otherFixes, tryLeads, ...siteFixes, signInToo, tryOwn];
   const retryOwn = failureCard ? own.find((a) => a.code === "retry") : undefined;
   // Beside the failure where it may be Arroxy's own; where the fix is the

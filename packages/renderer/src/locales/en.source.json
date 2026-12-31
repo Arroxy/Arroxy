@@ -5619,6 +5619,40 @@
       "show": {
         "text": "Show in line",
         "note": "In a download's details, on the tab In line, which shows its way through the queue as four steps in a row. Button that shows the download at its place in the queue by site."
+      },
+      "answers": {
+        "heading": {
+          "text": "What it answered lately",
+          "note": "In a download's details, on the tab In line, under its site's limits: a list of what the site answered Arroxy's latest requests, the newest first. The list's heading, under the site's name. It is the website."
+        },
+        "served": {
+          "text": "Let us in",
+          "note": "In a download's details, on the tab In line, under its site's limits: a list of what the site answered Arroxy's latest requests, the newest first. One answer: the site gave what was asked. Us is Arroxy."
+        },
+        "file_refused": {
+          "text": "The file's own server refused",
+          "note": "In a download's details, on the tab In line, under its site's limits: a list of what the site answered Arroxy's latest requests, the newest first. One answer: the site itself let Arroxy in, but the server that holds the download's file refused it."
+        },
+        "error": {
+          "text": "Error, or no answer",
+          "note": "In a download's details, on the tab In line, under its site's limits: a list of what the site answered Arroxy's latest requests, the newest first. One answer: the request ended in an error, or nothing came back."
+        },
+        "asked": {
+          "text": "{kind, select, look_up {Look-up} name_search {Search} download {Download} extra {Subtitles or a picture} other {Video played or page opened}}{account, select, in {, with your account} other {, signed out}}{proxy, select, yes {, through the proxy} other {}}",
+          "note": "In a download's details, on the tab In line, under its site's limits: a list of what the site answered Arroxy's latest requests, the newest first. Small line under an answer: what Arroxy asked for, then whether it went out with the person's account, and through a proxy. Look-up: a link looked up, before its download; Search: a name searched for."
+        },
+        "next": {
+          "text": "{named, select, yes {Next try: {time}, as it said} other {Next try: {time}, our guess}}",
+          "note": "In a download's details, on the tab In line, under its site's limits: a list of what the site answered Arroxy's latest requests, the newest first. Small line under a refusal: when Arroxy planned to ask the site again. Whoever refused, the site or the file's own server, named that time (it), or Arroxy guessed it; our is Arroxy's. {time} is a time of day, such as 14:30, with its date if it is another day."
+        },
+        "none": {
+          "text": "No answers kept yet",
+          "note": "In a download's details, on the tab In line, under its site's limits: a list of what the site answered Arroxy's latest requests, the newest first. In place of the list, where none is kept."
+        },
+        "unread": {
+          "text": "Couldn't read its answers.",
+          "note": "In a download's details, on the tab In line, under its site's limits: a list of what the site answered Arroxy's latest requests, the newest first. In place of the list, where reading it failed. Its: the website's."
+        }
       }
     }
   },
@@ -7616,7 +7650,7 @@
       },
       "site": {
         "text": "{change, select, opened {{site} lets Arroxy in again} still_closed {{site} stays closed until {time}, after a try} other {{site} is closed until {time}}}",
-        "note": "A line of Arroxy's log, in Settings: a website stopped answering Arroxy's requests (closed), still does after one more try (still_closed), or answers again (opened). {site} is the website's name; {time} is a date and time."
+        "note": "A line of Arroxy's log, in Settings: a website stopped answering Arroxy's requests (closed), still does after one more try (still_closed), or answers again (opened). {site} is the website's name; {time} is a time of day, such as 14:30, with its date if it is another day than the line's."
       },
       "closedTo": {
         "text": "{who, select, signed_out {Signed out} account {With your account} other {Subtitles and pictures}}",

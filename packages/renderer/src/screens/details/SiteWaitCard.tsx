@@ -17,9 +17,13 @@ export function SiteWaitCard({
   act,
 }: {
   wait: SiteWait;
-  /** None while a try runs: the button stays, off, and keeps focus. */
+  /**
+   * The try the core offers: Try now, or the one with the person's account. None while a try runs,
+   * when the button stays, off, and keeps focus, and where no press passes the wait, which then
+   * has none.
+   */
   tryNow: Action | undefined;
-  /** The other fixes, on Try now's arrow. */
+  /** The other fixes, on Try now's arrow, or by themselves without it. */
   more: ReadonlyArray<More>;
   signIn: Action | undefined;
   act: (a: Action) => void;
@@ -33,6 +37,13 @@ export function SiteWaitCard({
     readonly own?: boolean;
   };
   const mood = moodOf(wait);
+  const tries: Action | undefined =
+    tryNow ??
+    (!trying
+      ? undefined
+      : hold.passes?.tryNow === false
+        ? { code: "try_with_account", message: "Try now with your account", confirm: true }
+        : { code: "try_now", message: "Try now" });
   return (
     <div className="flex flex-col items-center rounded-lg border px-4 pt-5 pb-4 text-center">
       <WaitPicture mood={mood} trying={trying} rounds={roundsOf(wait)} site={site ?? ""} />
@@ -46,15 +57,23 @@ export function SiteWaitCard({
       </p>
       {/* A try can take a while, so its Try now is drawn off, not only marked busy. */}
       <div className="mt-4 flex flex-wrap items-center justify-center gap-2 [&_[aria-busy]]:opacity-50">
-        <SplitButton
-          label={label(tryNow ?? { code: "try_now", message: "Try now" })}
-          onClick={() => tryNow && act(tryNow)}
-          busy={trying || tryNow === undefined}
-          disabled={tryNow !== undefined && isHeld(tryNow)}
-          describedBy={tryNow && describedByHeld(tryNow)}
-          moreLabel={x.t("pane.more")}
-          more={more}
-        />
+        {tries ? (
+          <SplitButton
+            label={label(tries)}
+            onClick={() => tryNow && act(tryNow)}
+            busy={trying}
+            disabled={isHeld(tries)}
+            describedBy={describedByHeld(tries)}
+            moreLabel={x.t("pane.more")}
+            more={more}
+          />
+        ) : (
+          more.map((m) => (
+            <Button key={m.key} size="sm" onClick={m.onClick} disabled={m.disabled}>
+              {m.label}
+            </Button>
+          ))
+        )}
         {signIn ? (
           <Button size="sm" variant="outline" onClick={() => act(signIn)} disabled={isHeld(signIn)}>
             {label(signIn)}

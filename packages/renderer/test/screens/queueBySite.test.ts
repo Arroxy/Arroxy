@@ -5,7 +5,7 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
-import { withCore } from "./atScale.ts";
+import { untilEach, withCore } from "./atScale.ts";
 import { journey } from "./journey.ts";
 import { countRedraws } from "./redraws.ts";
 import { expect, launch } from "./window.ts";
@@ -16,7 +16,7 @@ beforeAll(async () => {
 });
 afterAll(() => browser?.close());
 
-test("In line shows each site with what holds its downloads and each one's place; a site's limit set with − is taken back by Reset, or set on Settings' page of every site's limits, which its box leads to, and where an account asks for more than Arroxy would only on the person's yes; a row opens the download's own way through the queue, whose Show in line leads back to it from the cards, whatever Find had left; Try now lets a site that asked to slow down in again once it answers; the view picked is kept, and a change at one site draws no row of another", async () => {
+test("In line shows each site with what holds its downloads and each one's place; a site's limit set with − is taken back by Reset, or set on Settings' page of every site's limits, which its box leads to, and where an account asks for more than Arroxy would only on the person's yes; a row opens the download's own way through the queue, whose Show in line leads back to it from the cards, whatever Find had left, and lists what the site answered lately, a new answer as it comes; Try now lets a site that asked to slow down in again once it answers; the view picked is kept, and a change at one site draws no row of another", async () => {
   const { page, scenario, a11y } = await journey(browser, "queue-at-scale", { width: 1400 });
   const view = (name: string) => page.getByRole("button", { name, exact: true });
   const site = (key: string) => page.locator(`[data-line-site="${key}"]`);
@@ -33,6 +33,9 @@ test("In line shows each site with what holds its downloads and each one's place
   await expect(rows).toHaveCount(7);
   await slow.getByRole("button", { name: /^Show more/ }).click();
   await expect(rows).toHaveCount(20);
+  const idsShown = () =>
+    rows.evaluateAll((all) => all.map((r) => (r as HTMLElement).dataset["lineRow"]!));
+  const waiting = await idsShown();
 
   await expect(rows.nth(1)).toContainText("Number 2 in line");
   await slow.getByRole("button", { name: "Bramble Clips, At once: less" }).click();
@@ -80,6 +83,11 @@ test("In line shows each site with what holds its downloads and each one's place
   const id = (await rows.nth(18).getAttribute("data-line-row"))!;
   const details = page.getByRole("tabpanel", { name: "In line" });
   await expect(details.locator("[aria-current=step]")).toHaveText(/Waits for the next try/);
+  const answers = details.getByRole("region", { name: "What it answered lately" });
+  await expect(answers.getByRole("listitem").first()).toContainText(
+    /Asked to slow down.*Look-up, signed out.*Next try: .+, as it said/,
+  );
+  await expect(answers).not.toContainText("Let us in");
   await a11y("the queue by site, a download's In line tab beside it");
 
   await view("Cards").click();
@@ -93,7 +101,15 @@ test("In line shows each site with what holds its downloads and each one's place
   await scenario.pull("rate-limit", "off", "--host", "b.fixture.test");
   await slow.getByRole("button", { name: "Try now" }).click();
   await expect(head).toHaveText(/Open/);
+  await expect(answers).toContainText("Let us in");
 
+  // Each look-up the opened site still ends moves rows of its own.
+  await untilEach(
+    scenario.data,
+    waiting,
+    (t) => t.state.wait?.hold?.code === "slot",
+    "looked up and waiting for a slot",
+  );
   // Loaded anew, on the view picked.
   const redraws = await countRedraws(page);
   await head.click();
@@ -102,9 +118,7 @@ test("In line shows each site with what holds its downloads and each one's place
     .getByRole("button", { name: /^Harrowdale/ })
     .click();
   await expect(others).toHaveCount(7);
-  const ids = await rows.evaluateAll((all) =>
-    all.map((r) => (r as HTMLElement).dataset["lineRow"]!),
-  );
+  const ids = await idsShown();
   const seen = Object.keys(await redraws.drawn());
   expect(ids.slice(1).filter((k) => !seen.includes(k))).toEqual([]);
   await redraws.forget();
