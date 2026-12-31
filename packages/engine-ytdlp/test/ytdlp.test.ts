@@ -3289,7 +3289,7 @@ describe("fetch of a range, subtitles and a thumbnail", () => {
   it.effect("a subtitles run that goes silent fails with the tracks that came", () =>
     Effect.gen(function* () {
       const folder = yield* tempFolder;
-      const fileOf = (tag: string) => path.join(folder, `subtitle.${tag}.vtt`);
+      const fileOf = (tag: string) => `${folder}/subtitle.${tag}.vtt`;
       const started = yield* Deferred.make<void>();
       const track = (tag: string) => [{ url: `https://site.test/${tag}.vtt`, ext: "vtt" }];
       const fetching = yield* Effect.forkChild(
