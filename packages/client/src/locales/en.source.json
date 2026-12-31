@@ -4342,10 +4342,10 @@
         "note": "What a tool does, shown under its name in Settings › Updates and tools: FFmpeg, the tool that processes video and sound files."
       }
     },
-    "aria2": {
+    "aria2-next": {
       "about": {
-        "text": "Downloads torrents and large files over several connections",
-        "note": "What a tool does, shown under its name in Settings › Updates and tools: aria2, the downloader for torrents and large files."
+        "text": "Downloads large files over several connections",
+        "note": "What a tool does, shown under its name in Settings › Updates and tools: aria2-next, which downloads a large file faster by fetching several parts of it at once."
       }
     },
     "bgutils": {

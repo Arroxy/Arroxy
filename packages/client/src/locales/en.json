@@ -1223,8 +1223,8 @@
     "ffmpeg": {
       "about": "Merges, converts and cuts video and sound"
     },
-    "aria2": {
-      "about": "Downloads torrents and large files over several connections"
+    "aria2-next": {
+      "about": "Downloads large files over several connections"
     },
     "bgutils": {
       "about": "Makes the site proofs YouTube asks for"

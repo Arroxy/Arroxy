@@ -69,7 +69,7 @@ export type ToolName =
   | "yt-dlp"
   | "gallery-dl"
   | "ffmpeg"
-  | "aria2"
+  | "aria2-next"
   | "bgutils"
   | "js-runtime"
   | "vibe-server";

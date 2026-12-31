@@ -1220,9 +1220,6 @@
     "ffmpeg": {
       "about": "Video ve sesi birleştirir, dönüştürür ve keser"
     },
-    "aria2": {
-      "about": "Torrentleri ve büyük dosyaları birden çok ağ bağlantısı üzerinden indirir"
-    },
     "bgutils": {
       "about": "YouTube'un istediği site kanıtlarını oluşturur"
     },

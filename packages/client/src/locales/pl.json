@@ -1220,9 +1220,6 @@
     "ffmpeg": {
       "about": "Łączy, konwertuje i przycina filmy oraz dźwięk"
     },
-    "aria2": {
-      "about": "Pobiera torrenty i duże pliki przez kilka połączeń"
-    },
     "bgutils": {
       "about": "Tworzy tokeny witryny, których wymaga YouTube"
     },

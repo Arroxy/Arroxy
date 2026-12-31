@@ -1797,5 +1797,16 @@
         "note": "python-build-standalone (MPL-2.0) at its 20261215 tag: the recipe and patches the runtime is built with, and in pythonbuild/downloads.json the pinned source of every library it links in."
       }
     ]
+  },
+  "aria2-next": {
+    "version": "3.1.5",
+    "note": "aria2-next's repository at its v3.1.5 tag, which holds the source of every library linked into it, with its changes to them, under third_party/; packaging/ and .github/workflows/release.yml are the recipe.",
+    "items": [
+      {
+        "git": "https://github.com/AnInsomniacy/aria2-next.git",
+        "commit": "86d0a1b18eb0637bf299ac45b37952b34ddff038",
+        "path": "aria2-next"
+      }
+    ]
   }
 }

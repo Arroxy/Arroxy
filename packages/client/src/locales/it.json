@@ -1220,9 +1220,6 @@
     "ffmpeg": {
       "about": "Unisce, converte e taglia video e audio"
     },
-    "aria2": {
-      "about": "Scarica torrent e file di grandi dimensioni tramite più connessioni"
-    },
     "bgutils": {
       "about": "Crea le prove del sito richieste da YouTube"
     },

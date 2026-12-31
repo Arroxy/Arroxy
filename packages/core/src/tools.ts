@@ -1,7 +1,7 @@
 // Host's tools: one signed manifest for every tool and model Host
 // installs, and the sites Arroxy refuses
 // (docs/adr/0012-tools-pinned-by-a-signed-list.md): yt-dlp, gallery-dl,
-// BgUtils, FFmpeg, aria2, `vibe-server` and the models, naming each one's
+// BgUtils, FFmpeg, aria2-next, `vibe-server` and the models, naming each one's
 // versions and checksums, signed by Arroxy and checked with a key built
 // into the app (manifest.ts).  Sites reads the refused sites from it
 // (`refuses`; ARCHITECTURE.md, Engines, "The core refuses the sites its
@@ -282,7 +282,7 @@ const ownOnly: {
 } = {
   bgutils: "site_proofs",
   "js-runtime": undefined,
-  aria2: undefined,
+  "aria2-next": undefined,
   "vibe-server": undefined,
 };
 
@@ -301,7 +301,10 @@ export const toolWords: {
     about: "Downloads pictures and posts from galleries and social sites",
   },
   ffmpeg: { name: ownToolWords.ffmpeg, about: "Merges, converts and cuts video and sound" },
-  aria2: { name: "aria2", about: "Downloads torrents and large files over several connections" },
+  "aria2-next": {
+    name: "aria2-next",
+    about: "Downloads large files over several connections",
+  },
   bgutils: { name: "BgUtils", about: "Makes the site proofs YouTube asks for" },
   "js-runtime": {
     name: "JavaScript runtime",

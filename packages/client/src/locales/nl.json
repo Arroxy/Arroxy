@@ -1220,9 +1220,6 @@
     "ffmpeg": {
       "about": "Combineert, converteert en knipt video en audio"
     },
-    "aria2": {
-      "about": "Downloadt torrents en grote bestanden via meerdere verbindingen"
-    },
     "bgutils": {
       "about": "Maakt de sitebewijzen waar YouTube om vraagt"
     },
