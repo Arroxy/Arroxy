@@ -1850,7 +1850,7 @@
     },
     "noCore": {
       "text": "Arroxy couldn't read what's new.",
-      "note": "Error shown when the app's background service did not respond and the list of changes could not be loaded."
+      "note": "Error shown when the list of changes couldn't be loaded, in the What's new pane or under what a newer version of the app brings."
     },
     "retry": {
       "text": "Try again",

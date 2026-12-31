@@ -712,9 +712,9 @@ An install that updates by hand, such as by a package manager's command, has How
 Windows' portable version never updates itself, so nothing there may read as if it did: the bar says so and offers Switch to the installed version…, whose dialog says what changes and what stays before anything downloads, and Download the new file; Settings says it even while nothing new is out, and the sidebar's item says "1.3.0 is available", then "Downloading · 54%".
 Downloads doesn't say it again.
 Under the pointer or with the keyboard's focus, the item and the bar's button show what the update brings in a card beside them, never over them, scrolled within a height, with Full changelog, a link to the release's page, always in sight at its foot; a press shuts it.
-The card holds nothing of its own: Settings, Updates and tools has the same text as a row, for a finger, the keyboard and a screen reader.
+The card opens at once, with no delay and whether or not its words have arrived, at one height, so nothing moves when they do: until then it says it is reading them, and where they can't be read it says so, with Try again.
+The card holds nothing of its own: Settings, Updates and tools has the same as a row, for a finger, the keyboard and a screen reader.
 While the update downloads or has failed, they show no card, since then the item says where it stands.
-There is none either where the release's page wasn't read: a button that says it can't tell would only be in the way of the update.
 A window that stays at Starting Arroxy… shows no bar, so after 5 seconds that screen offers the update itself, closed bar or not, and the tray has Download the update and then Restart to update: the newer version may be what mends the start.
 Why: as a grey line on Downloads nobody on another screen saw it, and once dismissed nothing outside Settings said there was an update.
 

@@ -723,8 +723,13 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
     },
     resetArroxy: async () =>
       read(ResetRecord, await call("get", { ref: { _tag: "reset_arroxy" } })) as ResetRead,
-    notes: async (language) =>
-      read(NotesRecord, await call("get", { ref: { _tag: "notes", language } })) as NotesRead,
+    notes: async (language, readOffered) =>
+      read(
+        NotesRecord,
+        await call("get", {
+          ref: { _tag: "notes", language, ...(readOffered ? { readOffered } : {}) },
+        }),
+      ) as NotesRead,
     logs: async () => {
       const r = read(
         GotProjected,

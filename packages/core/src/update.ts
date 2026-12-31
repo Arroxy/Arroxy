@@ -46,7 +46,7 @@
 
 import { execFile } from "node:child_process";
 import * as path from "node:path";
-import { Deferred, Duration, Effect, Fiber, Option, Queue, Scope } from "effect";
+import { Deferred, Duration, Effect, Fiber, Option, Queue, Scope, Semaphore } from "effect";
 import { updateHow } from "@arroxy/contract/codes";
 import { canReplaceFile, FLATPAK_ID, type Install } from "@arroxy/os/installKind";
 import { english } from "./english.ts";
@@ -921,10 +921,11 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
         const held = yield* deps.route.gate(feeds, at);
         if (held !== undefined) return untilLook(held, at);
         const answer = yield* firstAnswer(deps);
-        const said = yield* notesFor(deps, answer);
         // `took` may wait on the route's probe, which a route change cuts
         // short: until it ends, the look isn't finished.
-        const after = yield* took(deps, answer, said);
+        const noted = Effect.flatMap(notesFor(deps, answer), (said) => took(deps, answer, said));
+        // No answer has no page to read, and its probe may hang: a client's read never waits on it.
+        const after = yield* answer === undefined ? noted : reading.withPermits(1)(noted);
         if (settled.listed !== listed || settled.feedText !== feedText) {
           const now_ = { listed, feedText };
           // A settle cut short has changed what clients see all the same, so
@@ -941,6 +942,51 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
         yield* deps.onChange;
         return after;
       }).pipe(Effect.ensuring(Effect.sync(() => void (looking = false))));
+    // One read of the page at a time, a look's or a client's; `reads` counts those ended.
+    const reading = yield* Semaphore.make(1);
+    let reads = 0;
+    // `version`'s notes as its page now reads; the notes held where it doesn't answer.
+    const pageNotes = (deps: WatchDeps, version: string, url: string) =>
+      Effect.gen(function* () {
+        const read = yield* Effect.result(
+          Effect.flatMap(
+            Effect.mapError(deps.agents.request(url), (f) => f.reason),
+            (res) => readBody(res, RELEASES_LIMIT),
+          ).pipe(Effect.timeoutOption(NOTES_WAIT)),
+        );
+        reads++;
+        const without = (why: string) =>
+          Effect.logInfo(`What's new in ${version} wasn't read from ${url}: ${why}`).pipe(
+            Effect.annotateLogs("update", "notes"),
+          );
+        if (read._tag === "Failure") {
+          yield* without(read.failure);
+          return notes;
+        }
+        if (Option.isNone(read.success)) {
+          yield* without("no answer in time");
+          return notes;
+        }
+        const lines = offeredIn(new TextDecoder().decode(read.success.value), version);
+        if (lines === undefined) yield* without("it has none for that version");
+        return lines === undefined ? undefined : { version, lines };
+      });
+    // A client's read of the offered release's page, where no look has its
+    // notes; one that waited for another's read takes what that one found.
+    const readNotes = Effect.suspend(() => {
+      const before = reads;
+      return reading.withPermits(1)(
+        Effect.gen(function* () {
+          const version = offer();
+          const [folder] = folders;
+          if (reads !== before || deps === undefined || folder === undefined) return;
+          if (version === undefined || notes?.version === version) return;
+          const url = releasesBeside(folder);
+          if ((yield* deps.route.gate([url], yield* now)) !== undefined) return;
+          notes = yield* pageNotes(deps, version, url);
+        }),
+      );
+    });
     // What the page of the release `answer` lists says is new, where that is
     // an update; the notes held where it isn't or the page doesn't answer.
     // Read for a new version, and again once a day (`NOTES_FOR`), since a page may be edited
@@ -968,27 +1014,7 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
         const url = releasesBeside(folder);
         if ((yield* deps.route.gate([url], at)) !== undefined) return notes;
         asked = { version, at: before?.at ?? at, tries: (before?.tries ?? 0) + 1 };
-        const read = yield* Effect.result(
-          Effect.flatMap(
-            Effect.mapError(deps.agents.request(url), (f) => f.reason),
-            (res) => readBody(res, RELEASES_LIMIT),
-          ).pipe(Effect.timeoutOption(NOTES_WAIT)),
-        );
-        const without = (why: string) =>
-          Effect.logInfo(`What's new in ${version} wasn't read from ${url}: ${why}`).pipe(
-            Effect.annotateLogs("update", "notes"),
-          );
-        if (read._tag === "Failure") {
-          yield* without(read.failure);
-          return notes;
-        }
-        if (Option.isNone(read.success)) {
-          yield* without("no answer in time");
-          return notes;
-        }
-        const lines = offeredIn(new TextDecoder().decode(read.success.value), version);
-        if (lines === undefined) yield* without("it has none for that version");
-        return lines === undefined ? undefined : { version, lines };
+        return yield* pageNotes(deps, version, url);
       });
     // A feed other than the one the offer came from never lowers it: a feed
     // that lags would otherwise take back the offer, and the copy downloaded
@@ -1030,6 +1056,12 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
               ...(notes?.version === listed ? { notes: notes.lines } : {}),
             }
           : undefined,
+      /**
+       * Reads the offered release's page where Arroxy holds no notes of it,
+       * on the user's route and within 10 seconds.  It never fails: `current`
+       * then has `notes`, or still none.
+       */
+      readNotes,
       /** The queue record's `updateCheck`, from the latest finished look. */
       checked: (): UpdateCheckState | undefined =>
         looked === undefined || offer() !== undefined

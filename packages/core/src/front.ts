@@ -182,6 +182,7 @@ import type { Feedback } from "./feedback.ts";
 import { randomId } from "./ids.ts";
 import type { ToolRow } from "./tools.ts";
 import {
+  releaseNotesPage,
   type AppUpdate,
   type InstallStart,
   type Take,
@@ -577,7 +578,10 @@ export const makeFront = (deps: {
   // worded in the language whose catalog fits the one asked, which the
   // `notes` record carries with the name of that language; `offered`, what
   // the update the core offers brings.
-  readonly notes: (language?: string) => Effect.Effect<{
+  readonly notes: (
+    language?: string,
+    readOffered?: boolean,
+  ) => Effect.Effect<{
     readonly language: string;
     readonly releases: ReadonlyArray<ReleaseNotes>;
     readonly offered?: typeof NotesRecord.strict.Type.offered;
@@ -1140,6 +1144,7 @@ export const makeFront = (deps: {
   // The update's view on the queue's record.
   const updateView = (u: AppUpdate, st: UpdateState) => ({
     ...offerOf(u),
+    page: releaseNotesPage(u.version),
     state: st.phase,
     ...(st.phase === "downloading"
       ? { progress: { done: st.done, total: st.total, unit: "bytes" } }
@@ -2469,7 +2474,11 @@ export const makeFront = (deps: {
   const notesRecord = (ref: Obj) =>
     Effect.gen(function* () {
       const language = typeof ref["language"] === "string" ? ref["language"] : undefined;
-      const { language: answered, releases, offered } = yield* deps.notes(language);
+      const {
+        language: answered,
+        releases,
+        offered,
+      } = yield* deps.notes(language, ref["readOffered"] === true);
       return {
         _tag: "notes",
         ref: { _tag: "notes", ...(language === undefined ? {} : { language }) },

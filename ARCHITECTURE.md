@@ -2111,6 +2111,8 @@ Everyone means the window, on a line at the top of Downloads, under All, unless 
   The page is a network's text: the core makes plain lines of it, a heading, a point or a paragraph, some with first words that stand out, within a size, and follows no link; the page's address it makes from the version.
   The page is read before anything of the look counts, so an offer and its notes come at once and nobody can install one whose look goes on.
   A page that doesn't answer in 10 seconds keeps back nothing but these lines: the update is offered, downloaded and installed without them.
+  A client that shows them may have the core read a page it has no lines of (`readOffered` on the `notes` ref), and its answer waits for that read: the window does on each showing, so its Try again is a real one, which the looks' few tries a day couldn't give.
+  Every other read of the record answers from what is held, so What's new never waits for GitHub.
   They are on the `notes` record as `offered`, marked as a site's text, and not on the queue's record, which is sent at every change.
   The window shows them on the update's buttons and in Settings, the CLI in `arroxy notes show`, and an agent gets them with the notes.
   Why: the running build can't ship the notes of a release made after it, and read live the maintainer may still mend the page's words after the release.

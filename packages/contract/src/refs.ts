@@ -585,7 +585,10 @@ export const ResetOne = tagged("reset_arroxy", {});
 // been told, and of an update on offer: only `get` takes it.  Never found, watched or written.
 // `language`: the language the client shows, as a BCP 47 tag; the notes come
 // in the best of the languages the build has them in, else English.
-export const NotesOne = tagged("notes", { language: opt(OwnText) });
+// `readOffered`: where Arroxy holds no notes of the update on offer, it reads
+// its release's page before it answers, which takes up to 10 seconds; the
+// answer has no `offered` where that page didn't give them.
+export const NotesOne = tagged("notes", { language: opt(OwnText), readOffered: opt(Yes) });
 
 export const TaskMany = tagged("task", { where: TaskWhere });
 export const AddMany = tagged("add", { where: AddWhere });

@@ -65,22 +65,24 @@ export type Update = NonNullable<ReturnType<typeof useUpdate>>;
 export type Offered = NonNullable<NotesRead["offered"]>;
 
 /**
- * The offered update's own notes, undefined while there is no update or its page wasn't read, and
- * the way to read them again as they are shown: the page may be edited after its release, which
- * changes nothing the window hears of.
+ * The offered update's own notes: "loading" until the core has answered, and "failed" where it
+ * couldn't give them.  `read` asks again, as they are shown: the core tries a page it couldn't
+ * read once more, and a page may be edited after its release, which changes nothing the window
+ * hears of.  Notes already in hand stay while they are read anew.
  */
-export function useOffered(): readonly [Offered | undefined, () => void] {
+export function useOffered(): readonly [Offered | "loading" | "failed", () => void] {
   const s = useStore();
   const version = s.queue.update?.version;
-  const [got, setGot] = useState<Offered>();
+  const [got, setGot] = useState<{ readonly version: string; readonly offered?: Offered }>();
   const [round, setRound] = useState(0);
   useEffect(() => {
     if (version === undefined) return;
     let live = true;
     // They are English whatever the language asked.
-    s.notes("en").then(
-      (r) => live && setGot(r.offered),
-      () => {},
+    s.notes("en", true).then(
+      ({ offered }) =>
+        live && setGot({ version, ...(offered?.version === version ? { offered } : {}) }),
+      () => live && setGot((had) => (had?.version === version ? had : { version })),
     );
     return () => {
       live = false;
@@ -88,7 +90,14 @@ export function useOffered(): readonly [Offered | undefined, () => void] {
     // The store's identity changes with every record it holds.
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- read for each version offered and each time they are shown
   }, [version, round]);
-  return [got?.version === version ? got : undefined, () => setRound((n) => n + 1)];
+  const read = () => {
+    setGot((had) => (had?.offered === undefined ? undefined : had));
+    setRound((n) => n + 1);
+  };
+  return [
+    got === undefined || got.version !== version ? "loading" : (got.offered ?? "failed"),
+    read,
+  ];
 }
 
 /** Where the offered update stands, in a sentence; the portable version's own where it is no update of it. */

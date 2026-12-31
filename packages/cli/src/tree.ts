@@ -144,9 +144,13 @@ const withFolders = (where: Mutable) =>
 
 // A ref from its short form: one field takes the word, two `<first>/<second>`,
 // such as an item's `<site>/<id>` or a passage's `<result>/<start in ms>`.
+// A ref's fields that name nothing but say how the read is made, which only a
+// ref given as JSON takes here.
+const readOptions = new Set(["readOffered"]);
 const refFields = (t: TypeInfo) => {
   const seen = new Map<string, Field>();
-  for (const v of t.variants) for (const f of v.ref) if (!seen.has(f.key)) seen.set(f.key, f);
+  for (const v of t.variants)
+    for (const f of v.ref) if (!readOptions.has(f.key) && !seen.has(f.key)) seen.set(f.key, f);
   return [...seen.values()];
 };
 // Whether a type's ref, of several fields, takes a flag per field beside its

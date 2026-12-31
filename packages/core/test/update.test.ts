@@ -245,7 +245,7 @@ const untilLooking = (check: UpdateCheck) =>
 // What a release brings is its page's own text, which the maintainer may still
 // change after the release, and which a network may keep from the core.
 it.effect(
-  "an offered release brings what its page says is new, read once a day, or three times while it has no words for it, and is offered all the same when that page isn't there",
+  "an offered release brings what its page says is new, read once a day, or three times while it has no words for it and again when a client asks, and is offered all the same when that page isn't there",
   () =>
     Effect.gen(function* () {
       const page = (version: string, news: string) =>
@@ -269,7 +269,8 @@ it.effect(
       expect(yield* brought).toEqual(says("Better words"));
       expect(c.asks["/feed/releases.atom"]).toBe(2);
       for (const other of [undefined, page("1.1.0", "An older release's words")]) {
-        const w = yield* checking({ ...install, releases: () => other });
+        let served = other;
+        const w = yield* checking({ ...install, releases: () => served });
         yield* w.next;
         for (let look = 0; look < 4; look++) {
           yield* untilLooking(w.check);
@@ -278,6 +279,9 @@ it.effect(
         const { current } = yield* w.outcome;
         expect([current?.version, current?.notes]).toEqual(["1.2.0", undefined]);
         expect(w.asks["/feed/releases.atom"]).toBe(3);
+        served = page("1.2.0", "Late words");
+        yield* w.check.readNotes;
+        expect((yield* w.outcome).current?.notes).toEqual(says("Late words")[1]);
       }
     }),
 );

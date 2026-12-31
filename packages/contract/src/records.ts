@@ -1076,6 +1076,8 @@ export const QueueRecord = record("queue", OwnText, QueueOne, {
   update: opt(
     struct({
       version: OwnText,
+      // Its release's page.  Absent from a core that doesn't say.
+      page: opt(OwnText),
       how: coded("UpdateHowCode", updateHow, UpdateHowCode),
       // Where Install's download stands (see docs/adr/0011-every-request-on-the-users-route.md): its progress while it
       // runs, and its hold while the route is down.
@@ -2272,7 +2274,7 @@ export const GoBackRecord = record("rollback", OwnText, GoBackOne, {
 // in English whatever the language asked, a line at a time, each plain text
 // and a `lead` its first words, which stand out, a space between the two.  They come off the network,
 // so they are a site's text.  Absent while nothing is offered, or where the
-// page didn't answer.  They change with no change of the queue's, as when the
+// page didn't answer (`readOffered` on the ref asks for it again).  They change with no change of the queue's, as when the
 // page is edited, so a client reads them again as it shows them.
 export const NoteKind = enumOf("NoteKind", {
   highlight: "Highlights",

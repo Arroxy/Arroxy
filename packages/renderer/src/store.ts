@@ -495,7 +495,8 @@ export type Store = {
   /** What Reset Arroxy would take now, part by part. */
   resetArroxy: () => Promise<ResetRead>;
   /** What's new in `language`, as the window shows it: what changed since the version last seen. */
-  notes: (language: string) => Promise<NotesRead>;
+  /** `readOffered`: have the core read the offered update's page first, where it holds none of it. */
+  notes: (language: string, readOffered?: boolean) => Promise<NotesRead>;
   /** The log's newest lines, the newest first; none once its file was deleted. */
   logs: () => Promise<ReadonlyArray<LogLine>>;
   /** An item's picture as the core serves it, as a URL; undefined while it has none. */
