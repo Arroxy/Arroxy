@@ -147,12 +147,16 @@ import { type ListAccount, listAccountKey, makeListAccounts } from "./list-accou
 import {
   type Account,
   type Ask,
+  type GateKey,
   type LineOf,
   makeSiteGates,
+  OTHER_SITES,
+  type OwnLimits,
   type Pass,
   rebased,
   type Refused,
   RESETS_FROM,
+  type Rule,
   signedOut,
   type Standing,
   type Wait,
@@ -171,7 +175,7 @@ import {
   taskOfStepId,
 } from "./model.ts";
 import { asksOf, type Lyrics, lyricsAddress, lyricsIn, type Song } from "./lyrics.ts";
-import { type Gentle, type Route, shippedSettings } from "./settings.ts";
+import type { Route } from "./settings.ts";
 import {
   type BrowserRead,
   type BrowserSetting,
@@ -440,26 +444,14 @@ interface SignInRule {
   // says so.
   readonly account?: { readonly name: string; readonly hosts: ReadonlyArray<string> };
 }
-// How hard Arroxy may ask a site (ARCHITECTURE.md, Waits, "Sites paces each
-// site's requests").  The spacing is Gentle's Off, the floor every level
-// scales: each start draws its gap to the next from the range.
-interface Pacing {
-  readonly requests: number; // request cap: the site's requests at once, probes included
-  readonly spacing: readonly [min: number, max: number]; // ms between request starts
-  readonly connections: number; // connections cap: pieces of one file at once
-  // Signed in, on top: the account's own spacing between its requests'
-  // starts and how many may start in an hour, which neither Start now nor
-  // Try now passes.
-  readonly account?: {
-    readonly spacing: readonly [min: number, max: number];
-    readonly hourly: number;
-  };
-}
+// How hard Arroxy may ask a site by itself (ARCHITECTURE.md, Waits, "Sites
+// paces each site's requests"); without an account's numbers, those of a site
+// with no rule.
+type Pacing = Omit<Rule, "account"> & { readonly account?: Rule["account"] };
 // The allowance for a site's thumbnails, which Sites fetches itself for
 // clients to show (see docs/adr/0011-every-request-on-the-users-route.md), apart from the site's pacing, so a picker's
 // pictures never wait behind its downloads: how many at once, and the
-// spacing between their starts, Gentle's Off, which Gentle scales as it
-// does the site's.  `page`: the page the site shows its pictures on, which
+// milliseconds between their starts.  `page`: the page the site shows its pictures on, which
 // a thumbnail is asked for from; the home of its first host when unset, as
 // pixiv's image host refuses a picture asked for from nowhere.  `http`: its
 // own hosts may serve them over plain http, which only the fixture site's
@@ -472,13 +464,14 @@ interface ThumbnailRule {
 }
 // A site with no thumbnail allowance of its own: its pictures usually come
 // from a CDN, a few at a time.
-const unruledThumbnails: ThumbnailRule = { requests: 4, spacing: [100, 300] };
+const unruledThumbnails: ThumbnailRule = { requests: 4, spacing: [300, 900] };
 // A site with no rule of its own.
-const unruled: Pacing = {
-  requests: 2,
-  spacing: [1000, 1000],
+const unruled: Rule = {
+  atOnce: OTHER_SITES.atOnce,
+  pause: [OTHER_SITES.pause - 200, OTHER_SITES.pause + 200],
+  hour: OTHER_SITES.hour,
   connections: 4,
-  account: { spacing: [3000, 3000], hourly: 120 },
+  account: { atOnce: 2, pause: [8500, 9500], hour: 40 },
 };
 // An id that is a link's path and query, as the generic site's are, shown
 // as its last path segment without its extension: `clip` for
@@ -1719,16 +1712,16 @@ const mangadexNames = (u: URL): Named => {
     return gallery(`${a}/${b}`);
   return {};
 };
-// Instagram's.  Its spacing is gallery-dl's own default for Instagram
-// (`request_interval`, 1.32.20): the spacing Sites hands gallery-dl
-// replaces that default, so no Gentle level goes below its floor.  yt-dlp's
-// attempts get the same spacing, and each video it's handed extracts the
+// Instagram's.  Its pause is three times gallery-dl's own default for
+// Instagram (`request_interval`, 1.32.20), which the least of it replaces.
+// yt-dlp's attempts get the same, and each video it's handed extracts the
 // whole post again (a post with 3 videos is 4 fetches of it).
 const wary: Pacing = {
-  requests: 1,
-  spacing: [6000, 12000],
+  atOnce: 1,
+  pause: [18_000, 36_000],
+  hour: 0,
   connections: 1,
-  account: { spacing: [8000, 15000], hourly: 100 },
+  account: { atOnce: 1, pause: [24_000, 45_000], hour: 30 },
 };
 // The gallery sites, whose posts and lists gallery-dl reads and whose
 // videos, on X, Reddit, Bluesky, Instagram and TikTok, yt-dlp does, as their
@@ -1787,10 +1780,11 @@ const gallerySites: ReadonlyArray<SiteRule> = [
     // Not measured: gentler than a site with no rule, since TikTok blocks
     // a busy client.
     pacing: {
-      requests: 1,
-      spacing: [2000, 5000],
+      atOnce: 1,
+      pause: [6000, 15_000],
+      hour: 0,
       connections: 2,
-      account: { spacing: [6000, 12000], hourly: 150 },
+      account: { atOnce: 1, pause: [18_000, 36_000], hour: 50 },
     },
     // Not measured; the cookie both tools send for a signed-in session.
     signIn: { session: ["sessionid"] },
@@ -1826,7 +1820,7 @@ const gallerySites: ReadonlyArray<SiteRule> = [
     names: orPath(pixivClean, pixivNames),
     types: { "pixiv.net": "pictures", "pixiv.me": "pictures" },
     // Its image host (i.pximg.net) refuses a picture asked for from no page.
-    thumbnails: { requests: 2, spacing: [500, 1000], page: "https://www.pixiv.net/" },
+    thumbnails: { requests: 2, spacing: [1500, 3000], page: "https://www.pixiv.net/" },
     // gallery-dl's pixiv signs in with an OAuth refresh token and reads no
     // cookie, so no sign-in is offered for it.
     signIn: false,
@@ -1911,13 +1905,14 @@ const fixtureRule = (f: (typeof fixtureSites)[number]): SiteRule => ({
     : {}),
   start: ["t"],
   entries: "videos",
-  // Out of the journeys' way: no spacing, which only in-process tests
-  // on a clock they set may exercise, and a cap above the default slots.
+  // Out of the journeys' way: no pause, which only in-process tests on a
+  // clock they set may exercise, and more at once than the default slots.
   pacing: {
-    requests: 8,
-    spacing: [0, 0],
+    atOnce: 8,
+    pause: [0, 0],
+    hour: 0,
     connections: 4,
-    account: { spacing: [0, 0], hourly: 1000 },
+    account: { atOnce: 8, pause: [0, 0], hour: 1000 },
   },
   // Its own account page (fixture-site, site.ts): 200 signed in, 401 not.
   // The check reads its page as YouTube's rule does, so a page that says
@@ -1953,20 +1948,22 @@ const everyRule: ReadonlyArray<SiteRule> = [
     entries: "videos",
     types: { "music.youtube.com": "music" },
     profileHosts: { "music.youtube.com": "YouTube Music" },
-    // Old Arroxy's Off: 1–3 s before each download starts.  Signed in, well
-    // under the ~2000 videos an hour yt-dlp's wiki says gets an account
-    // limited, spaced as its own advice for accounts (5–10 s).
+    // 300 videos an hour is what yt-dlp's wiki says a guest gets.  An account
+    // is spaced past its advice (5–10 s) and stays well under the ~2000 an
+    // hour it says gets one limited.  The files come from googlevideo.com.
     pacing: {
-      requests: 2,
-      spacing: [1000, 3000],
+      atOnce: 2,
+      pause: [3000, 9000],
+      hour: 300,
       connections: 4,
-      account: { spacing: [5000, 10000], hourly: 300 },
+      filesApart: true,
+      account: { atOnce: 2, pause: [15_000, 30_000], hour: 100 },
     },
     sponsorBlock: "https://sponsor.ajay.app/api",
     // Signed in, YouTube refuses the anonymous minter's proof.
     siteProof: { home: "https://www.youtube.com/", identities: ["anonymous"] },
     // Served by its image CDN (i.ytimg.com), apart from its pages.
-    thumbnails: { requests: 6, spacing: [50, 150], page: "https://www.youtube.com/" },
+    thumbnails: { requests: 6, spacing: [150, 450], page: "https://www.youtube.com/" },
     // A signed-in page carries `"LOGGED_IN":true` in its config.
     signIn: {
       privateLooksGone: true,
@@ -1994,10 +1991,12 @@ const everyRule: ReadonlyArray<SiteRule> = [
     // Not measured: YouTube's, as for another video host yt-dlp downloads
     // whole files from.
     pacing: {
-      requests: 2,
-      spacing: [1000, 3000],
+      atOnce: 2,
+      pause: [3000, 9000],
+      hour: 300,
       connections: 4,
-      account: { spacing: [5000, 10000], hourly: 300 },
+      filesApart: true,
+      account: { atOnce: 2, pause: [15_000, 30_000], hour: 100 },
     },
   },
   {
@@ -2056,7 +2055,7 @@ const everyRule: ReadonlyArray<SiteRule> = [
     hosts: ["sponsor.ajay.app"],
     home: false,
     names: () => ({}),
-    pacing: { requests: 2, spacing: [200, 500], connections: 1 },
+    pacing: { atOnce: 2, pause: [600, 1500], hour: 0, connections: 1 },
     signIn: false,
   },
   {
@@ -2068,7 +2067,7 @@ const everyRule: ReadonlyArray<SiteRule> = [
     hosts: ["lrclib.net"],
     home: false,
     names: () => ({}),
-    pacing: { requests: 1, spacing: [1400, 1600], connections: 1 },
+    pacing: { atOnce: 1, pause: [4200, 4800], hour: 0, connections: 1 },
     signIn: false,
   },
 ];
@@ -2243,9 +2242,13 @@ const readerOf = (o: { readonly fixture: boolean }) => {
   // Whether SponsorBlock covers a site's items: the planner plans a
   // segments step only there, and is silent elsewhere.
   const sponsorBlockCovers = (site: string) => ruleOf(site)?.sponsorBlock !== undefined;
-  const pacingOf = (site: string) => ruleOf(site)?.pacing ?? unruled;
+  const pacingOf = (site: string): Rule & { readonly shared?: true } => {
+    const pacing = ruleOf(site)?.pacing;
+    return pacing === undefined
+      ? { ...unruled, shared: true }
+      : { ...pacing, account: pacing.account ?? unruled.account };
+  };
   const thumbnailRuleOf = (site: string) => ruleOf(site)?.thumbnails ?? unruledThumbnails;
-  const accountOf = (site: string) => pacingOf(site).account ?? unruled.account!;
   const signInRuleOf = (site: string) => {
     const r = ruleOf(site)?.signIn;
     return r === false ? undefined : r;
@@ -2592,7 +2595,6 @@ const readerOf = (o: { readonly fixture: boolean }) => {
     lyricsOf,
     pacingOf,
     thumbnailRuleOf,
-    accountOf,
     signInRuleOf,
     takesSignIn,
     siteProofOf,
@@ -3005,22 +3007,12 @@ const mainTool = (d: Downloader): ToolName | undefined => d.tools.probe[0];
 const unset = { get: Effect.succeed(undefined), changes: Stream.empty };
 const constant = <A>(a: A) => ({ get: Effect.succeed(a), changes: Stream.empty });
 
-// Gentle downloads' factor: it scales every spacing, anonymous included,
-// the site rules' and a thumbnail allowance's, never as values that
-// replace them; signed in, it also scales the account's spacing and
-// divides its hourly budget (site-gates.ts).  A look-up's own probe,
-// which a person waits on, keeps Off's (`lookUp`).
-const factorOf = (g: Gentle) =>
-  g === "off" ? 1 : g === "balanced" ? 3 : g === "careful" ? 8 : Math.max(1, g.factor);
-
 // Event keys Sites' holds wake on.  A cooldown and a backoff are bound to
 // their route, so they also wake on the route setting changing.
 /** Wakes what waits for a drive to take what a fetch left in this work folder (`savingIn`). */
 export const savedKey = (folder: string) => `saved:${path.basename(folder)}`;
 // How many of the downloads in line at a site its record names.
 const IN_LINE_SHOWN = 100;
-// The names a site was asked for as many of as an hour allows (`namesHour`).
-const namesKey = (site: string) => `names:${site}`;
 // Every hold a probe or fetch answers wakes on it too, so a step held at a
 // site a newer manifest refuses is offered again and meets its refusal.
 const REFUSALS_KEY = "refusals";
@@ -3085,7 +3077,8 @@ export type Started =
 export interface SitesSettings {
   // The route a request to `link` goes out on (settings.ts, `routeTo`).
   readonly routeTo: (link: string) => Effect.Effect<Route, unknown>;
-  readonly gentle: Effect.Effect<Gentle, unknown>; // what the user set, else what it ships as
+  // A person's own limits of every site without a rule (`otherSitesChanged`).
+  readonly otherSites: Effect.Effect<OwnLimits, unknown>;
   readonly connections: Effect.Effect<number | undefined, unknown>; // unset: each tool's own
   readonly giveUpAfter: Effect.Effect<GiveUpAfter, unknown>; // what the user set, else what it ships as
   // The language titles are asked in for a person at `device`, whose language is `asked`.
@@ -3263,9 +3256,9 @@ const runnerOf = <A>(
 // (Instagram's highlights), and a runaway about 270 (yt-dlp on a Reddit
 // gallery post, signed in); a TikTok profile through gallery-dl costs 16
 // requests a post, which a list's allowance must pass.  Silence rather
-// than total time, since Careful spaces a tool's requests at Instagram
-// 48 s apart signed out and 64 s signed in, more under a stricter Gentle
-// level, so any honest total would be too long to catch a hang.  All four
+// than total time, since a tool's requests at Instagram are 18 s apart signed
+// out and 24 s signed in, more where a person set a longer pause, so any
+// honest total would be too long to catch a hang.  All four
 // are starting values.
 // A fetch has neither: a download is thousands of requests by nature, and
 // a tool's own pass after one, such as yt-dlp's fixup of a large file,
@@ -3426,7 +3419,7 @@ export interface AloneProbe {
 // The census's probe (`pnpm census`): downloader `engine` reads `link` as
 // `identity`, with the tools and the run an attempt of Sites gets under the
 // settings Arroxy ships (the site's spacing floor for the tool's own
-// requests, scaled by the shipped Gentle level; its site proof where the
+// requests; its site proof where the
 // rule demands one and `minters` is given; signed in, the account's
 // cookies.txt, its `file` and its `text`) and the probe's ceilings, listing
 // up to `rows` entries of a list.  Unlike a step's attempt it is never
@@ -3464,11 +3457,7 @@ export const probeAlone = (a: {
             cookies: parseCookiesTxt(a.cookies.text),
             hash: "",
           } satisfies Credential);
-    const floor =
-      Math.max(
-        rule.spacing[0],
-        credential === undefined ? 0 : (rule.account ?? unruled.account!).spacing[0],
-      ) * factorOf(shippedSettings["gentle"] as Gentle);
+    const floor = Math.max(rule.pause[0], credential === undefined ? 0 : rule.account.pause[0]);
     const proof =
       d.siteProofs === true && site !== undefined ? reader.siteProofOf(site) : undefined;
     const { bgutils, "js-runtime": js } = a.tools;
@@ -3677,17 +3666,6 @@ interface Elsewhere {
 const identityOf = (tag: Identity["_tag"], site: string): Identity =>
   tag === "signed_in" ? { _tag: "signed_in", site } : { _tag: "anonymous" };
 const HOUR = 60 * 60 * 1_000_000;
-// How many names of lists a site is searched for in an hour.  What a site
-// bears isn't known: YouTube refused a connection after some 500 requests in
-// an evening, and each name found costs it two more to download.  Gentle
-// downloads as it ships keeps this number, since it is cautious already; one
-// set slower asks for as many fewer.
-const NAMES_HOURLY = 100;
-const namesHourly = (g: Gentle) =>
-  Math.max(
-    1,
-    Math.floor((NAMES_HOURLY * factorOf("balanced")) / Math.max(factorOf("balanced"), factorOf(g))),
-  );
 // How long a task keeps its steps' switched identity: a task quiet longer
 // starts anonymous again.
 const KEEP_IDENTITY = 30 * 24 * HOUR;
@@ -4876,8 +4854,8 @@ export type SuggestionsAnswer =
   // A newer ask of the site's took this one's place before it went out.
   | { readonly _tag: "replaced" }
   | { readonly _tag: "problem"; readonly problem: PageProblem };
-// Reads of one site's pages: at most two at once on a route, 250 ms apart.
-const PAGE_RULE: ThumbnailRule = { requests: 2, spacing: [250, 250] };
+// Reads of one site's pages: at most two at once on a route, 750 ms apart.
+const PAGE_RULE: ThumbnailRule = { requests: 2, spacing: [750, 750] };
 // How long a page read is kept for Back, in memory, and how many are.
 const PAGE_KEPT = 5 * 60 * 1_000_000;
 const PAGES_KEPT = 200;
@@ -4970,7 +4948,6 @@ export const makeSites = Effect.fn(function* (deps: {
     pacingOf,
     thumbnailRuleOf,
     homeOf,
-    accountOf,
     signInRuleOf,
     takesSignIn,
     siteProofOf,
@@ -5329,7 +5306,6 @@ export const makeSites = Effect.fn(function* (deps: {
     told: deps.lineTold,
     changed: deps.gateChanged,
     ruleOf: pacingOf,
-    accountRuleOf: accountOf,
   });
   const accountTries = yield* makeAccountTries({
     sql,
@@ -5618,6 +5594,8 @@ export const makeSites = Effect.fn(function* (deps: {
       }
     }
   };
+  const useOtherSites = Effect.flatMap(Effect.orDie(settings.otherSites), gates.setOthers);
+  yield* useOtherSites;
   const inLine = (w: Wait): Hold => lineHold(w.line, gates.standing(w.line).of, w.standing);
   // Whom a request to `site` goes out as there.
   const accountAt = (site: string, identity: Identity["_tag"]): Effect.Effect<Account> =>
@@ -5628,7 +5606,7 @@ export const makeSites = Effect.fn(function* (deps: {
         );
   // A page or a picture Arroxy shows, which has limits of its own elsewhere
   // and only stops while its site is closed.
-  const shown: Ask = { kind: "play", as: signedOut, slower: 1 };
+  const shown: Ask = { kind: "play", as: signedOut };
 
   // Whether the site has no working sign-in, for good as far as Sign-ins
   // knows: never while a read of the browser is still to say.
@@ -6187,7 +6165,7 @@ export const makeSites = Effect.fn(function* (deps: {
         // One the hour holds never takes the turn to ask, and Try now changes
         // when it goes, not as whom.
         return elsewhere &&
-          (yield* namesHour(site, at)) === undefined &&
+          namesHour({ site, route }, yield* accountAt(site, "signed_in")) === undefined &&
           tries.turned_away.spares(asks, { id, since: 0, elsewhere }, at)
           ? { _tag: "account" }
           : undefined;
@@ -6450,31 +6428,11 @@ export const makeSites = Effect.fn(function* (deps: {
         hold: yield* hold(turn._tag === "wait" ? turn.until : undefined),
       } as const;
     });
-  // When each site was asked for a name in the last hour, soonest first.  In
-  // memory alone: after a restart one hundred more may go at once.
-  const namesAsked = new Map<string, ReadonlyArray<Micros>>();
-  const namesIn = (site: string, at: Micros) =>
-    // A start the clock has since gone back past counts as made now.
-    (namesAsked.get(site) ?? []).map((x) => Math.min(x, at)).filter((x) => x > at - HOUR);
-  const nameStarted = (site: string, at: Micros) =>
-    void namesAsked.set(site, [...namesIn(site, at), at]);
-  // The hold of a name whose site was asked for as many as an hour allows.
-  const namesHour = (site: string, at: Micros) =>
-    Effect.gen(function* (): Effect.fn.Return<Hold | undefined> {
-      const asked = namesIn(site, at);
-      const most = namesHourly(yield* settings.gentle.pipe(Effect.orDie));
-      return asked.length < most
-        ? undefined
-        : {
-            code: "pacing",
-            params: { site, cap: false },
-            since: at,
-            until: asked[asked.length - most]! + HOUR,
-            keys: [namesKey(site)],
-            startNow: false,
-            tryNow: false,
-          };
-    });
+  // The line of a name whose site was asked for as many as an hour allows.
+  const namesHour = (at: GateKey, as: Account): string | undefined => {
+    const line = gates.lineOf(at, { kind: "search", as });
+    return gates.standing(line).now?._tag === "hour" ? line : undefined;
+  };
   // The last Try now that sent one of those a site turned away, by their
   // `triesKey`: it sends no other, however that one ends.
   const pressSent = new Map<string, Micros>();
@@ -6496,9 +6454,10 @@ export const makeSites = Effect.fn(function* (deps: {
     Effect.gen(function* (): Effect.fn.Return<Hold | undefined> {
       const id = stepId(step);
       const at = yield* now;
-      const hour = yield* namesHour(site, at);
+      const full = namesHour({ site, route }, yield* accountAt(site, who.identity));
       // First, so a name the hour holds never takes the turn to try.
-      if (hour !== undefined) return hour;
+      const hour = full === undefined ? undefined : yield* gates.join(full);
+      if (hour !== undefined) return inLine(hour);
       const st = who.identity === "signed_in" ? yield* signIns.credential(site) : undefined;
       const account = st?._tag === "signed_in" ? signInAccount(st.credential) : undefined;
       const readers = readersOf(link, who.identity, []);
@@ -8357,10 +8316,10 @@ export const makeSites = Effect.fn(function* (deps: {
       // the task again.
       readonly fromList?: string;
       readonly retriedAt?: Micros;
-      // A look-up's own probe, which a person waits on: Off's pacing,
-      // whatever Gentle says, and past the site's request cap
-      // (`mayPassAsWaitedOn`).
+      // A look-up's own probe, which a person waits on (`Ask.click`).
       readonly lookUp?: true;
+      // The search for one name of a list.
+      readonly named?: true;
       // Takes no slot and no share of the speed limit: a playback, which
       // plays in real time (ARCHITECTURE.md, Site pages).
       readonly noSlot?: true;
@@ -8646,16 +8605,19 @@ export const makeSites = Effect.fn(function* (deps: {
           kind:
             opts.noSlot === true
               ? "play"
-              : opts.role === "extra" || request === "subtitles" || request === "thumbnail"
-                ? "extra"
-                : request === "probe"
-                  ? "look_up"
-                  : "download",
+              : request === "segments" || request === "lyrics"
+                ? "look_up" // of an API of its own, apart from the item's site
+                : opts.role === "extra" || request === "subtitles" || request === "thumbnail"
+                  ? "extra"
+                  : request !== "probe"
+                    ? "download"
+                    : opts.named === true
+                      ? "search"
+                      : "look_up",
           as: credential === undefined ? signedOut : yield* accounts.idOf(credential),
-          slower: opts.lookUp === true ? 1 : factorOf(yield* settings.gentle.pipe(Effect.orDie)),
           chosenAt,
           tryAt,
-          ...(opts.lookUp === true || opts.role === "extra" ? { click: true } : {}),
+          ...(opts.lookUp === true ? { click: true } : {}),
           ...(extra > 0 ? { startNow: true } : {}),
         };
         // From here on it is in a line at the site, whatever holds it.
@@ -9692,9 +9654,8 @@ export const makeSites = Effect.fn(function* (deps: {
       const turn = a;
       return turn.permits.withPermits(1)(
         Effect.gen(function* () {
-          const factor = factorOf(yield* settings.gentle.pipe(Effect.orDie));
           const [min, max] = rule.spacing;
-          const gap = Math.round((yield* Random.nextBetween(min, max)) * 1000 * factor);
+          const gap = Math.round((yield* Random.nextBetween(min, max)) * 1000);
           for (;;) {
             if (unless !== undefined && !unless.wanted()) return unless.instead;
             const at = yield* now;
@@ -10391,7 +10352,7 @@ export const makeSites = Effect.fn(function* (deps: {
       const as = yield* accountAt(to.site, identity);
       const w = yield* gates.closedTo(
         { site: to.site, route },
-        { kind: "look_up", as, slower: 1, tryAt: pressed },
+        { kind: "look_up", as, tryAt: pressed },
       );
       // Try now gets it past, whichever other tries that site: this one asks
       // the page's own first.
@@ -10417,7 +10378,15 @@ export const makeSites = Effect.fn(function* (deps: {
     extra: number,
     tryAt: Micros | undefined,
     // The probe's own.
-    { fromList, retriedAt }: { readonly fromList?: string; readonly retriedAt?: Micros },
+    {
+      fromList,
+      retriedAt,
+      named,
+    }: {
+      readonly fromList?: string;
+      readonly retriedAt?: Micros;
+      readonly named?: boolean;
+    },
     // The probe's `watching`: a live stream answers with its live offer.
     watching: boolean,
     lookUp: boolean,
@@ -10782,6 +10751,7 @@ export const makeSites = Effect.fn(function* (deps: {
         ...(fromList === undefined ? {} : { fromList }),
         ...(retriedAt === undefined ? {} : { retriedAt }),
         ...(lookUp ? { lookUp: true as const } : {}),
+        ...(named === true ? { named: true as const } : {}),
         released,
         picked: on.route,
         who,
@@ -10921,13 +10891,11 @@ export const makeSites = Effect.fn(function* (deps: {
         readonly watching?: boolean;
         // The search for one name of a list (the contract's
         // `Input.search.match`), of which hundreds may come at once: the site
-        // is asked `namesHourly` an hour, Start now and Try now included, and
-        // none while it turns this connection away (`namesTurn`).
+        // takes only so many an hour (`Kind`), Start now and Try now included,
+        // and none while it turns this connection away (`namesTurn`).
         readonly named?: boolean;
-        // A look-up's own probe, which a person waits on: it keeps Off's
-        // pacing whatever Gentle says, and passes the site's request cap
-        // (`Ask.click`).  Never a list's entries': a person waits on none of
-        // them alone.
+        // A look-up's own probe, which a person waits on (`Ask.click`).  Never
+        // a list's entries': a person waits on none of them alone.
         readonly lookUp?: boolean;
       },
       onEnd_: (e: Ended<Probed>) => Effect.Effect<void>,
@@ -11567,12 +11535,9 @@ export const makeSites = Effect.fn(function* (deps: {
         // Out of its fiber it reports its own end: it goes on in no fiber.
         if (n._tag === "run" || n._tag === "end")
           return yield* Effect.die("a probe went on in a fiber it doesn't have");
-        if (n._tag === "started" && what.named === true && asked !== undefined) {
-          nameStarted(asked.site, yield* now);
-          // It runs already, so a row that can't be written is gone without.
-          if (onAccount !== undefined)
-            yield* noted(writeWho(step, onAccount, "signed_in", yield* now));
-        }
+        // It runs already, so a row that can't be written is gone without.
+        if (n._tag === "started" && what.named === true && onAccount !== undefined)
+          yield* noted(writeWho(step, onAccount, "signed_in", yield* now));
         return yield* leaving(n);
       }),
 
@@ -12259,8 +12224,10 @@ export const makeSites = Effect.fn(function* (deps: {
     // The hold the step tries again to get past, while it does.
     // Of one whose fetch is over, the wait for its drive to take the file.
     againOf: (step: StepRef) => driveWaits.get(stepId(step)) ?? trying.get(stepId(step))?.hold,
-    // Forgets what sites' accounts answered, and what they did for `task`.
-    forgetAccounts: Effect.andThen(accountTries.forget, accounts.forget),
+    // Forgets what sites' accounts answered, and a person's own limits of them.
+    forgetAccounts: Effect.all([accountTries.forget, gates.forgetAccountLimits, accounts.forget], {
+      discard: true,
+    }),
     /**
      * What holds a line of downloads (`Hold.line`) now: undefined where its
      * first may go.  `shut`: its site is closed to them, which nothing else
@@ -12291,8 +12258,8 @@ export const makeSites = Effect.fn(function* (deps: {
     /** A site's gate as its record says it (contract `GateRecord`). */
     gate: (site: string) =>
       Effect.gen(function* () {
-        const slower = factorOf(yield* settings.gentle.pipe(Effect.orDie));
-        const { running, closed, accounts: asked, lines } = gates.view(site);
+        const current = routeKey(yield* settings.routeTo(homeOf(site)).pipe(Effect.orDie));
+        const { total, closed, accounts: asked, lines } = gates.view({ site, route: current });
         const waiting = new Map<string, { n: number; readonly next: string }>();
         const here = new Set(lines.map((l) => l.key));
         const queued = new Set<string>();
@@ -12303,13 +12270,6 @@ export const makeSites = Effect.fn(function* (deps: {
           if (had === undefined) waiting.set(line, { n: 1, next: step.task });
           else had.n++;
         }
-        const rule = pacingOf(site);
-        const own = accountOf(site);
-        // About as long as it lasts: it is drawn from a range.
-        const pause = ([min, max]: readonly [number, number]) => ({
-          most: Math.round(((min + max) / 2) * slower),
-          own: Math.round((min + max) / 2),
-        });
         const shut = (c: (typeof closed)[number]) => ({
           why: c.why,
           since: rfc3339(c.since),
@@ -12335,7 +12295,6 @@ export const makeSites = Effect.fn(function* (deps: {
             if (n > had.most) [had.line, had.most] = [line, n];
           }
         }
-        const current = routeKey(yield* settings.routeTo(homeOf(site)).pipe(Effect.orDie));
         const routes = new Set([
           current,
           ...closed.map((c) => c.route),
@@ -12343,18 +12302,9 @@ export const makeSites = Effect.fn(function* (deps: {
         ]);
         return {
           waiting: [...shown.values()].reduce((n, l) => n + l.waiting, 0),
-          atOnce: { used: running, most: rule.requests, own: rule.requests },
-          pause: pause(rule.spacing),
+          ...total,
           inLine: { count: queued.size, first: [...queued].slice(0, IN_LINE_SHOWN) },
-          accounts: asked.map((a) => ({
-            account: a.account,
-            pause: pause(own.spacing),
-            hour: {
-              used: a.asked,
-              most: Math.max(1, Math.floor(own.hourly / slower)),
-              own: own.hourly,
-            },
-          })),
+          accounts: asked,
           connections: [...routes].map((route) => {
             const here = closed.filter((c) => c.route === route);
             const all = here.find((c) => c.account === undefined && !c.extras);
@@ -12628,6 +12578,16 @@ export const makeSites = Effect.fn(function* (deps: {
     ),
     // Call when the route setting changes: wakes the steps held by a
     // cooldown or a backoff on the old route, which the new one isn't under.
+    /** Call when the limits of all other sites change. */
+    otherSitesChanged: useOtherSites,
+    /** A person's own limits of a site, or of an account there (contract `gate`'s edit). */
+    setLimits: gates.setLimits,
+    ownLimits: gates.ownLimits,
+    limitsWith: gates.limitsWith,
+    limitsChanged: gates.limitsChanged,
+    limitsSet: gates.limitsSet,
+    /** Whether `account` is one of the site's that Arroxy knows. */
+    knowsAccount: accounts.knows,
     routeChanged: Effect.andThen(
       Effect.andThen(
         onKey(ROUTE_KEY),

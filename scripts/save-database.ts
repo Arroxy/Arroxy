@@ -91,7 +91,7 @@ try {
     ],
   });
   call("edit", {
-    batch: [{ ref: { _tag: "setting", key: "gentle" }, patch: { value: "careful" } }],
+    batch: [{ ref: { _tag: "setting", key: "other_sites" }, patch: { value: { pause: 8000 } } }],
   });
   inventory = {
     tasks: find("task").map((r) => ({

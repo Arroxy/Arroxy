@@ -69,8 +69,8 @@ export const makeReset = (deps: {
   readonly signIns: Pick<SignIns, "resetSites">;
   /** What an import still had to bring of `part` stays behind. */
   readonly leave: (part: Part) => Effect.Effect<void>;
-  /** What is kept of accounts sites refused, which goes with the sign-ins. */
-  readonly forgetAccounts: Effect.Effect<void>;
+  /** What is kept of sites' accounts, a person's limits of each included, which goes with the sign-ins. */
+  readonly forgetAccounts: Effect.Effect<void, unknown>;
   /** An edit, or a removal, as a client's. */
   readonly write: (
     payload: { readonly batch: ReadonlyArray<object> },

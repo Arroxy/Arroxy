@@ -1112,7 +1112,20 @@ check(
     accepted("find", { of: where("gate", { closed: true }) }) &&
     accepted("watch", { of: { _tag: "gate", site: "youtube" } }) &&
     accepted("watch", { of: where("gate", { sites: ["youtube"] }) }) &&
-    !accepted("edit", { batch: [{ ref: { _tag: "gate", site: "youtube" }, patch: {} }] }),
+    accepted("edit", {
+      batch: [
+        {
+          ref: { _tag: "gate", site: "youtube" },
+          patch: { account: "a", limits: { atOnce: 1, pause: 0, hour: null } },
+        },
+      ],
+    }) &&
+    accepted("edit", {
+      batch: [{ ref: { _tag: "gate", site: "youtube" }, patch: { limits: null } }],
+    }) &&
+    !accepted("edit", {
+      batch: [{ ref: { _tag: "gate", site: "youtube" }, patch: { limits: { atOnce: 0 } } }],
+    }),
 );
 check(
   "an item set takes item keys as ids",

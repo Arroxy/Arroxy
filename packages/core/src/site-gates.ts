@@ -10,9 +10,9 @@
 // may go, and `told` hears when its words change.
 //
 // It hides the cooldowns and blocks, how long each lasts and which one request
-// tries for the rest; the request cap, the spacing, the account's own spacing
-// and its hour, and how each is counted; what tells lines apart; what of these
-// is saved; and what a clock set back does to them.  It knows no link, no
+// tries for the rest; the limits, a person's own numbers among them, which kind
+// of request each counts and how; what tells lines apart; what of these is
+// saved; and what a clock set back does to them.  It knows no link, no
 // download and no order: who goes first is the Dispatcher's, and what an
 // answer means is Sites'.
 
@@ -30,23 +30,24 @@ export interface GateKey {
 export type Account = string;
 export const signedOut: Account = "anonymous";
 /**
- * What a request is to the site's limits.  `play`, a video playing, takes no
- * place in them; an `extra`, subtitles or a picture, may be refused alone.
+ * What a request is to the site's limits.  Look-ups and a `search`, for a name,
+ * keep a pause between them and count in the hour; downloads count at once, and
+ * keep the pause only where the site itself serves the files.  An `extra`,
+ * subtitles or a picture, has light limits of its own, and may be refused
+ * alone.  `play`, a video playing, takes no place in any.
  */
-export type Kind = "look_up" | "download" | "extra" | "play";
+export type Kind = "look_up" | "search" | "download" | "extra" | "play";
 
 export interface Ask {
   /** Who asks, as `GateView` names the one that tries for all. */
   readonly by?: string;
   readonly kind: Kind;
   readonly as: Account;
-  /** How much slower than the site's rule it goes, by Gentle downloads. */
-  readonly slower: number;
   /** When the queue chose it, if earlier than now: a turn that came up since is another's. */
   readonly chosenAt?: Micros;
-  /** Someone waits on its answer, as on a link they just gave, or a finished file on its picture: it may go past the cap. */
+  /** A person waits on its answer, as on a link they just gave: a few such skip the pause. */
   readonly click?: true;
-  /** Start now: it goes past the cap. */
+  /** Start now: a few such go past how many may run at once. */
   readonly startNow?: true;
   /** When a person last had it try now, on the stamp clock: it gets past what closed before. */
   readonly tryAt?: Micros | undefined;
@@ -87,7 +88,7 @@ export type Standing =
     }
   /** Closed, while one tries for all. */
   | { readonly _tag: "trying"; readonly since: Micros; readonly until: Micros }
-  /** The spacing since the last start, the site's or the account's; or the account's hour. */
+  /** The pause since the last start, or the look-ups of the last hour: the site's or the account's. */
   | { readonly _tag: "pause" | "hour"; readonly since: Micros; readonly until: Micros }
   /** As many run as may at once: until one ends. */
   | { readonly _tag: "full"; readonly since: Micros };
@@ -114,13 +115,28 @@ export interface ClosedPart {
   /** Who tries for all now (`Ask.by`). */
   readonly tries: string | undefined;
 }
+/** A limit: what holds now, and what Arroxy sets by itself. */
+export interface Most {
+  readonly most: number;
+  readonly own: number;
+  /** It asks more of the site than Arroxy would. */
+  readonly over?: true;
+}
+/** The three numbers of a site, or of one account there, with how much of each is used. */
+export interface Numbers {
+  readonly atOnce: Most & { readonly used: number };
+  /** Milliseconds, about, from one look-up to the next. */
+  readonly pause: Most;
+  /** 0: any number. */
+  readonly hour: Most & { readonly used: number };
+}
 /** A site's gates, on every connection. */
 export interface GateView {
-  /** Its requests under way, or about to be. */
-  readonly running: number;
+  /** The site's total, its hour on the connection asked for. */
+  readonly total: Numbers;
   readonly closed: ReadonlyArray<ClosedPart>;
-  /** The accounts asked as within the last hour, and how often. */
-  readonly accounts: ReadonlyArray<{ readonly account: Account; readonly asked: number }>;
+  /** The accounts asked as within the last hour, or with numbers of a person's. */
+  readonly accounts: ReadonlyArray<Numbers & { readonly account: Account }>;
   /** By the key a wait names; who waits in each, only the Dispatcher knows. */
   readonly lines: ReadonlyArray<LineOf & { readonly key: string }>;
 }
@@ -132,7 +148,7 @@ export interface Pass {
   /** Pieces of one file it may fetch at once. */
   readonly connections: number;
   /**
-   * The request goes out now, which counts it from here on.  An account's
+   * The request goes out now, which counts it from here on.  A look-up's
    * start is written first, so a crash counts one too many, never too few:
    * where it can't be, this fails, and nothing may be sent.
    */
@@ -149,33 +165,67 @@ export interface Pass {
   /** It is through with the site, which gives its place back; a try waits on for its answer. */
   readonly over: Effect.Effect<void>;
   /**
-   * Counts it within the cap from now on, if there is room and `slot` finds
-   * one too.  Else it stays past it: what to wait for where there is no room,
-   * false where there is no slot.
+   * Start now's counts among those that may run at once from now on, if there
+   * is room and `slot` finds one too.  Else it stays past them: what to wait
+   * for where there is no room, false where there is no slot.
    */
   readonly backInLine: (slot: Effect.Effect<boolean>) => Effect.Effect<boolean | Wait>;
 }
 
-/** How hard a site may be asked. */
-export interface Rule {
-  readonly requests: number;
-  readonly spacing: readonly [min: number, max: number]; // ms
+/** How hard a site may be asked, in all or as one account. */
+export interface Limits {
+  /** Downloads. */
+  readonly atOnce: number;
+  /**
+   * Milliseconds from one look-up to the next, drawn anew each time, since an
+   * exact beat looks like a program.  The least is also what a downloader keeps
+   * between its own requests.
+   */
+  readonly pause: readonly [min: number, max: number];
+  /** Look-ups; 0: any number. */
+  readonly hour: number;
+}
+/** Arroxy's own numbers for a site. */
+export interface Rule extends Limits {
+  /** Pieces of one file at once. */
   readonly connections: number;
+  /** Its files come from servers other than those that answer its look-ups. */
+  readonly filesApart?: true;
+  /** What each account keeps to, within the site's own numbers. */
+  readonly account: Limits;
 }
-export interface AccountRule {
-  readonly spacing: readonly [min: number, max: number]; // ms
-  readonly hourly: number;
+/** A person's own numbers, each in place of Arroxy's: `pause` in milliseconds, about. */
+export interface OwnLimits {
+  readonly atOnce?: number | undefined;
+  readonly pause?: number | undefined;
+  readonly hour?: number | undefined;
 }
+/** Arroxy's own for a site it has none for, as the setting `other_sites` ships. */
+export const OTHER_SITES = { atOnce: 2, pause: 3000, hour: 0 } as const;
+/** A change of them: null gives Arroxy's back. */
+export type LimitsPatch = { readonly [K in keyof OwnLimits]?: number | null | undefined };
 
 const HOUR = 60 * 60 * 1_000_000;
+const MINUTE = 60 * 1_000_000;
 // How long a site that asks to slow down, or blocks, without saying how long.
 const COOLDOWN = 15 * 60 * 1_000_000;
 /** A limit set for longer than this is a quota: waiting until it resets is all that helps. */
 export const RESETS_FROM: Micros = HOUR;
-// How many requests someone waits on may run past a site's cap before the next
-// waits for a place under it, as many as Start now runs past the slots
-// (ARCHITECTURE.md, Waits, "Start now jumps the queue").
-const WAITED_ON_PAST = 3;
+// How many of Start now's may run past what may at once, as many as run past
+// the slots (ARCHITECTURE.md, Waits, "Start now jumps the queue").
+const STARTED_PAST = 3;
+// How many look-ups a person waits on skip the pause, one after another.
+const SKIPS = 3;
+// What their downloader keeps between its own requests, of the least pause.
+const CLICK_SHARE = 1 / 3;
+// Searches for a name at one site on one connection.  What a site bears isn't
+// known: YouTube refused a connection after some 500 requests in an evening,
+// and each name found costs it two more to download.
+const SEARCHES_HOURLY = 100;
+// An extra's own limits: at once, and milliseconds from one to the next, where
+// the site's pause isn't shorter still.
+const EXTRAS = 3;
+const EXTRA_PAUSE = [1000, 3000] as const;
 
 // What a refusal closed, until it ends.
 interface Closed extends GateKey {
@@ -196,21 +246,22 @@ interface Closed extends GateKey {
 }
 interface Start {
   readonly at: Micros;
-  readonly gap: Micros; // drawn for the next, before `Ask.slower`
+  readonly drawn: number; // where in its range the pause after it ends, 0 to 1
 }
-// How a request goes past the cap.
-type Past = "start_now" | "waited_on" | undefined;
 interface Place extends Start {
   readonly by: string | undefined;
+  readonly route: string;
+  readonly kind: Kind;
   readonly account: Account;
-  readonly accountGap: Micros; // its account's, drawn as `gap` is
-  past: Past;
+  readonly skips: boolean; // the pause
+  past: boolean; // of what may run at once
 }
 interface Line extends LineOf {
   readonly key: string;
-  readonly slower: number;
-  // How it may go past the cap, `waited_on` while there is room.
-  readonly past: Past;
+  // A download that may go past what may run at once, and a look-up that may
+  // skip the pause.
+  readonly startNow: boolean;
+  readonly click: boolean;
   // Those a Try now lets up to what is closed wait apart: one of them tries
   // next, once no other does and the limits let it.  When the last was pressed:
   // what closed since holds them as it does the rest.
@@ -220,21 +271,30 @@ interface Line extends LineOf {
   waiting: boolean;
   // What those in it were last told, when that is more than a moment's pause.
   told?: string | undefined;
+  // When they last heard of a full hour, or that it let one go.
+  toldAt?: Micros | undefined;
   timer?: { readonly due: Micros; wake?: Fiber.Fiber<void> } | undefined;
 }
 // A site's requests, on whichever route: those that hold a place, of them
-// those not sent yet, and the last start.
+// those not sent yet, and the last start that began a pause, an extra's apart.
 interface Paced {
   readonly places: Set<Place>;
   readonly unsent: Set<Place>;
   last?: Start | undefined;
+  lastExtra?: Start | undefined;
+  // How many may skip the pause as of `last`: each pause that passes with none
+  // sent after the first gives one back.
+  skips: number;
   // How many were turned away for want of a place or a turn.
   turnedAway: number;
 }
-// An account's starts, by site.
-interface AccountStarts {
-  last?: Start | undefined;
-  // Those of the last hour, soonest first, at the times they are saved with.
+// The look-ups of the last hour that one limit counts: an account's, on every
+// connection; all of a site's on one; or its searches there.
+interface Hour {
+  readonly of:
+    | { readonly account: Account }
+    | { readonly site: string; readonly route: string; readonly searches: boolean };
+  // Soonest first, at the times they are saved with.
   starts: ReadonlyArray<Micros>;
   // When some were first found later than now, made while the clock ran ahead,
   // on the monotonic clock, which no correction moves: they count as made
@@ -243,6 +303,38 @@ interface AccountStarts {
   // set right.
   aheadSince?: Micros | undefined;
 }
+
+const hourKey = (of: Hour["of"]) =>
+  "account" in of ? JSON.stringify([of.account]) : JSON.stringify([of.site, of.route, of.searches]);
+const looksUp = (kind: Kind) => kind === "look_up" || kind === "search";
+const middle = ([min, max]: Limits["pause"]) => (min + max) / 2;
+const ownKey = (site: string, account: Account | undefined) =>
+  JSON.stringify([site, account ?? null]);
+/** The range `usual` moved to be about `ms`. */
+const about = (usual: Limits["pause"], ms: number): Limits["pause"] => {
+  const was = middle(usual);
+  return was === 0 ? [ms / 2, ms * 1.5] : [(usual[0] * ms) / was, (usual[1] * ms) / was];
+};
+
+/** All three numbers. */
+export type AllLimits = { readonly [K in keyof OwnLimits]-?: number };
+export const limitNames = ["atOnce", "pause", "hour"] as const;
+/** Whether a number asks more of a site than `than` does. */
+const isOver = (which: keyof OwnLimits, most: number, than: number) =>
+  which === "pause"
+    ? most < than
+    : which === "hour"
+      ? than !== 0 && (most === 0 || most > than)
+      : most > than;
+/** Whether any of `then` asks more of a site than `now` does. */
+export const asksMore = (then: AllLimits, now: AllLimits) =>
+  limitNames.some((k) => isOver(k, then[k], now[k]));
+/** A person's numbers once `to` changed them. */
+const changedBy = (had: OwnLimits | undefined, to: LimitsPatch | null): OwnLimits => {
+  const of = (k: keyof OwnLimits) =>
+    to === null || to[k] === null ? undefined : (to[k] ?? had?.[k]);
+  return { atOnce: of("atOnce"), pause: of("pause"), hour: of("hour") };
+};
 
 const closedKey = (c: GateKey & Pick<Refused, "account" | "extras">) =>
   JSON.stringify([c.site, c.route, c.account ?? null, c.extras === true]);
@@ -276,15 +368,21 @@ export const makeSiteGates = Effect.fn(function* (deps: {
   readonly onKey: (key: string) => Effect.Effect<void>;
   readonly told: (line: string) => Effect.Effect<void>;
   readonly changed: (site: string) => Effect.Effect<void>;
-  readonly ruleOf: (site: string) => Rule;
-  readonly accountRuleOf: (site: string) => AccountRule;
+  /** Arroxy's own numbers for a site, and whether they are for all without a rule. */
+  readonly ruleOf: (site: string) => Rule & { readonly shared?: true };
 }) {
-  const { sql, stamped, noted, onKey, told, changed, ruleOf, accountRuleOf } = deps;
+  const { sql, stamped, noted, onKey, told, changed, ruleOf } = deps;
   const monotonic = Effect.map(Clock.monotonicTimeNanos, (ns) => Number(ns / 1000n));
   const clocks = yield* Clock.Clock;
   const closed = new Map<string, Closed>();
   const paced = new Map<string, Paced>();
-  const accounts = new Map<Account, AccountStarts>();
+  // Each account's last start that began its pause.
+  const lastAs = new Map<Account, Start>();
+  const hours = new Map<string, Hour>();
+  // A person's own numbers, by `ownKey`, with the stamp of their last change.
+  const own = new Map<string, OwnLimits & { readonly stamp: Micros }>();
+  // Those for every site without a rule.
+  let others: OwnLimits = {};
   // The accounts each site was asked as.
   const accountsAt = new Map<string, Set<Account>>();
   const asksAs = (site: string, account: Account) => {
@@ -296,7 +394,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
   const pacedAt = (site: string) => {
     const had = paced.get(site);
     if (had !== undefined) return had;
-    const p: Paced = { places: new Set(), unsent: new Set(), turnedAway: 0 };
+    const p: Paced = { places: new Set(), unsent: new Set(), skips: SKIPS, turnedAway: 0 };
     paced.set(site, p);
     return p;
   };
@@ -304,18 +402,46 @@ export const makeSiteGates = Effect.fn(function* (deps: {
   // it counts as that one.
   const renamed = new Map<Account, Account>();
   const nowOf = (account: Account) => renamed.get(account) ?? account;
-  const accountAt = (as: Account) => {
-    const account = nowOf(as);
-    const had = accounts.get(account);
+  const hourAt = (of: Hour["of"]) => {
+    const key = hourKey(of);
+    const had = hours.get(key);
     if (had !== undefined) return had;
-    const a: AccountStarts = { starts: [] };
-    accounts.set(account, a);
-    return a;
+    const h: Hour = { of, starts: [] };
+    hours.set(key, h);
+    return h;
+  };
+  // Every hour a look-up counts in.
+  const hoursOf = (l: GateKey & { readonly kind: Kind; readonly as: Account }) => {
+    const { site, route } = l;
+    return !looksUp(l.kind)
+      ? []
+      : [
+          hourAt({ site, route, searches: false }),
+          ...(l.kind === "search" ? [hourAt({ site, route, searches: true })] : []),
+          ...(l.as === signedOut ? [] : [hourAt({ account: nowOf(l.as) })]),
+        ];
+  };
+  // The numbers that hold at a site, in all or for one account there: now, or
+  // with `mine` as the person's.
+  const limitsAt = (
+    site: string,
+    account?: Account,
+    mine: OwnLimits | undefined = own.get(ownKey(site, account)),
+  ): Limits => {
+    const rule = ruleOf(site);
+    const usual = account === undefined ? rule : rule.account;
+    const shared = account === undefined && rule.shared === true ? others : undefined;
+    const pause = mine?.pause ?? shared?.pause;
+    return {
+      atOnce: mine?.atOnce ?? shared?.atOnce ?? usual.atOnce,
+      pause: pause === undefined ? usual.pause : about(usual.pause, pause),
+      hour: mine?.hour ?? shared?.hour ?? usual.hour,
+    };
   };
   {
     const at = yield* now;
     yield* sql`DELETE FROM sites_gates WHERE until <= ${at}`.pipe(Effect.orDie);
-    yield* sql`DELETE FROM sites_account_starts WHERE at <= ${at - HOUR}`.pipe(Effect.orDie);
+    yield* sql`DELETE FROM sites_starts WHERE at <= ${at - HOUR}`.pipe(Effect.orDie);
     for (const r of yield* sql<{
       readonly site: string;
       readonly route: string;
@@ -345,14 +471,39 @@ export const makeSiteGates = Effect.fn(function* (deps: {
     }
     for (const r of yield* sql<{
       readonly site: string;
+      readonly route: string | null;
       readonly account: string;
+      readonly search: number;
       readonly at: number;
-    }>`SELECT site, account, at FROM sites_account_starts ORDER BY at`.pipe(Effect.orDie)) {
-      const a = accountAt(r.account);
-      a.starts = [...a.starts, r.at];
-      asksAs(r.site, r.account);
-      a.last = { at: r.at, gap: Math.round(accountRuleOf(r.site).spacing[0] * 1000) };
+    }>`SELECT site, route, account, search, at FROM sites_starts ORDER BY at`.pipe(Effect.orDie)) {
+      const { site, route, account: as } = r;
+      const its =
+        // An older Arroxy didn't keep which connection it went out on.
+        route === null
+          ? [hourAt({ account: as })]
+          : hoursOf({ site, route, kind: r.search === 1 ? "search" : "look_up", as });
+      for (const h of its) h.starts = [...h.starts, r.at];
+      // As if made now where the clock ran ahead.
+      const last = { at: Math.min(r.at, at), drawn: 0 };
+      if (route !== null) pacedAt(site).last = last;
+      if (as === signedOut) continue;
+      asksAs(site, as);
+      lastAs.set(as, last);
     }
+    for (const r of yield* sql<{
+      readonly site: string;
+      readonly account: string | null;
+      readonly at_once: number | null;
+      readonly pause: number | null;
+      readonly hour: number | null;
+      readonly stamp: number;
+    }>`SELECT site, account, at_once, pause, hour, stamp FROM sites_limits`.pipe(Effect.orDie))
+      own.set(ownKey(r.site, r.account ?? undefined), {
+        atOnce: r.at_once ?? undefined,
+        pause: r.pause ?? undefined,
+        hour: r.hour ?? undefined,
+        stamp: r.stamp,
+      });
   }
 
   const save = (c: Closed) =>
@@ -400,11 +551,11 @@ export const makeSiteGates = Effect.fn(function* (deps: {
     return tries;
   };
 
-  // The account's starts within the hour before `chosenAt`, soonest first, with
+  // The starts `a` counts within the hour before `chosenAt`, soonest first, with
   // whether to forget those later than `at` for good: they count as made when
   // they were first found so.
   // `asked`: a request asks now, which alone notes and forgets them.
-  const hourOf = (a: AccountStarts, at: Micros, mono: Micros, chosenAt: Micros, asked: boolean) => {
+  const hourOf = (a: Hour, at: Micros, mono: Micros, chosenAt: Micros, asked: boolean) => {
     const kept = a.starts.filter((s) => s > chosenAt - HOUR);
     const made = kept.filter((s) => s <= at);
     if (made.length === kept.length) {
@@ -421,13 +572,18 @@ export const makeSiteGates = Effect.fn(function* (deps: {
     const found = kept.slice(made.length).map(() => at - since);
     return { starts: [...made, ...found].toSorted((x, y) => x - y), forget: false };
   };
-  // When the next may start after `starts`, whose latest turn holds.  A start
-  // the clock has since gone back past counts as made now.
-  const nextAfter = (starts: Iterable<Start | undefined>, at: Micros, slower: number) => {
+  // When the next may start after `starts`, whose latest turn holds, by the
+  // pause of now.  A start the clock has since gone back past counts as made now.
+  const nextAfter = (
+    starts: Iterable<Start | undefined>,
+    at: Micros,
+    [min, max]: readonly [min: number, max: number],
+  ) => {
     let next = 0;
     for (const s of starts)
       // Times are whole microseconds (migrations/first.ts).
-      if (s !== undefined) next = Math.max(next, Math.ceil(Math.min(s.at, at) + s.gap * slower));
+      if (s !== undefined)
+        next = Math.max(next, Math.ceil(Math.min(s.at, at) + (min + (max - min) * s.drawn) * 1000));
     return next;
   };
   const lastOf = (starts: Iterable<Start | undefined>, at: Micros) => {
@@ -437,50 +593,127 @@ export const makeSiteGates = Effect.fn(function* (deps: {
   };
   // A start later than now is made now, for good: a clock set back once
   // lengthens the wait no more as it goes on.
-  const notAhead = (of: { last?: Start | undefined }, at: Micros) => {
-    if (of.last !== undefined && of.last.at > at) of.last = { ...of.last, at };
-  };
+  const notAhead = (s: Start | undefined, at: Micros) =>
+    s !== undefined && s.at > at ? { ...s, at } : s;
 
-  const under = (p: Paced) => [...p.places].filter((x) => x.past === undefined).length;
-  const waitedOnPast = (p: Paced) => [...p.places].filter((x) => x.past === "waited_on").length;
-  // How one that may go past the cap goes past it now.
-  const pastNow = (p: Paced, may: Past): Past =>
-    may === "waited_on" && waitedOnPast(p) >= WAITED_ON_PAST ? undefined : may;
-  const hourly = (site: string, slower: number) =>
-    Math.max(1, Math.floor(accountRuleOf(site).hourly / slower));
+  // Whether a start of `kind` begins the pause and waits it out.
+  const paces = (site: string, kind: Kind) =>
+    looksUp(kind) || (kind === "download" && ruleOf(site).filesApart !== true);
+  // How many downloads run under what may at once, in all or as `account`.
+  const under = (p: Paced, account?: Account) =>
+    [...p.places].filter(
+      (x) =>
+        x.kind === "download" &&
+        !x.past &&
+        (account === undefined || nowOf(x.account) === nowOf(account)),
+    ).length;
+  const extrasNow = (p: Paced) => [...p.places].filter((x) => x.kind === "extra").length;
+  // Whether one more of Start now's goes past what may run at once.
+  const goesPast = (p: Paced, may: boolean) =>
+    may && [...p.places].filter((x) => x.past).length < STARTED_PAST;
+  // How many more may skip the pause, but for those not sent yet.
+  const skipsAt = (site: string, p: Paced, at: Micros) => {
+    if (p.last === undefined) return SKIPS;
+    const pause = Math.max(1, middle(limitsAt(site).pause) * 1000);
+    const passed = Math.floor((at - Math.min(p.last.at, at)) / pause);
+    return Math.min(SKIPS, p.skips + Math.max(0, passed - 1));
+  };
+  const skipsNow = (l: Pick<Line, "site" | "click">, p: Paced, at: Micros) =>
+    l.click && skipsAt(l.site, p, at) > [...p.unsent].filter((x) => x.skips).length;
+  // The pause an extra keeps to.
+  const extraPause = (site: string): readonly [number, number] => {
+    const [min, max] = limitsAt(site).pause;
+    return [Math.min(min, EXTRA_PAUSE[0]), Math.min(max, EXTRA_PAUSE[1])];
+  };
+  // Whether a start of `kind` begins an account's pause and waits it out: an
+  // extra too where the site itself serves the files, since a downloader may
+  // read the whole page again for it, as the account.
+  const pacesAccount = (site: string, kind: Kind) =>
+    paces(site, kind) || (kind === "extra" && ruleOf(site).filesApart !== true);
+  const accountPause = (
+    p: Paced,
+    site: string,
+    as: Account,
+    mine: Limits,
+    at: Micros,
+    chosenAt: Micros,
+  ): Standing | undefined => {
+    const last = notAhead(lastAs.get(as), at);
+    if (last !== undefined) lastAs.set(as, last);
+    const starts = [
+      last,
+      ...[...p.unsent].filter((x) => pacesAccount(site, x.kind) && nowOf(x.account) === as),
+    ];
+    const until = nextAfter(starts, at, mine.pause);
+    return until > chosenAt ? { _tag: "pause", since: lastOf(starts, at), until } : undefined;
+  };
   // What of the site's limits holds one in `l`, by the turns that had come up
-  // at `chosenAt`, and whether to forget the account's starts later than `at`.
+  // at `chosenAt`: the site's own, then the account's.  `forget`: the hours
+  // whose starts later than `at` count no more.
   const limitOf = (
-    l: Pick<Line, "site" | "kind" | "as" | "slower" | "past">,
+    l: Pick<Line, "site" | "route" | "kind" | "as" | "startNow" | "click">,
     at: Micros,
     mono: Micros,
     chosenAt: Micros,
     asked = false,
-  ): { readonly held?: Standing; readonly forget?: true } => {
-    if (l.kind === "play") return {};
-    const p = pacedAt(l.site);
-    if (pastNow(p, l.past) === undefined && under(p) >= ruleOf(l.site).requests)
-      return { held: { _tag: "full", since: Math.max(...[...p.places].map((x) => x.at)) } };
-    notAhead(p, at);
-    const starts = [p.last, ...p.unsent];
-    const next = nextAfter(starts, at, l.slower);
-    if (next > chosenAt) return { held: { _tag: "pause", since: lastOf(starts, at), until: next } };
-    if (l.as === signedOut) return {};
-    const account = accountAt(l.as);
-    notAhead(account, at);
-    const mine = [...p.unsent].filter((x) => nowOf(x.account) === nowOf(l.as));
-    const own = [account.last, ...mine.map((x) => ({ at: x.at, gap: x.accountGap }))];
-    const ownNext = nextAfter(own, at, l.slower);
-    if (ownNext > chosenAt)
-      return { held: { _tag: "pause", since: lastOf(own, at), until: ownNext } };
-    const hour = hourOf(account, at, mono, chosenAt, asked);
-    const used = [...hour.starts, ...mine.map((x) => x.at)];
-    return {
-      ...(hour.forget ? { forget: true } : {}),
-      ...(used.length < hourly(l.site, l.slower)
-        ? {}
-        : { held: { _tag: "hour", since: used.at(-1)!, until: used[0]! + HOUR } }),
-    };
+  ): { readonly held?: Standing; readonly forget: ReadonlyArray<Hour> } => {
+    const { site, route, kind } = l;
+    if (kind === "play") return { forget: [] };
+    const p = pacedAt(site);
+    const as = l.as === signedOut ? undefined : nowOf(l.as);
+    const total = limitsAt(site);
+    const mine = as === undefined ? undefined : limitsAt(site, as);
+    const full = () =>
+      ({ _tag: "full", since: Math.max(...[...p.places].map((x) => x.at)) }) as const;
+    if (kind === "extra") {
+      if (extrasNow(p) >= EXTRAS) return { held: full(), forget: [] };
+      p.lastExtra = notAhead(p.lastExtra, at);
+      const starts = [p.lastExtra, ...[...p.unsent].filter((x) => x.kind === "extra")];
+      const until = nextAfter(starts, at, extraPause(site));
+      if (until > chosenAt)
+        return { held: { _tag: "pause", since: lastOf(starts, at), until }, forget: [] };
+      const held =
+        as === undefined || !pacesAccount(site, kind)
+          ? undefined
+          : accountPause(p, site, as, mine!, at, chosenAt);
+      return { ...(held === undefined ? {} : { held }), forget: [] };
+    }
+    if (
+      kind === "download" &&
+      !goesPast(p, l.startNow) &&
+      (under(p) >= total.atOnce || (mine !== undefined && under(p, as) >= mine.atOnce))
+    )
+      return { held: full(), forget: [] };
+    const forget: Array<Hour> = [];
+    for (const h of hoursOf(l)) {
+      const { of } = h;
+      const most = "account" in of ? mine!.hour : of.searches ? SEARCHES_HOURLY : total.hour;
+      if (most === 0) continue;
+      const hour = hourOf(h, at, mono, chosenAt, asked);
+      if (hour.forget) forget.push(h);
+      const soon = [...p.unsent].filter(
+        (x) =>
+          looksUp(x.kind) &&
+          ("account" in of
+            ? nowOf(x.account) === of.account
+            : x.route === route && (!of.searches || x.kind === "search")),
+      );
+      const used = [...hour.starts, ...soon.map((x) => x.at)];
+      if (used.length >= most)
+        return {
+          held: { _tag: "hour", since: used.at(-1)!, until: used[used.length - most]! + HOUR },
+          forget,
+        };
+    }
+    if (!paces(site, kind) || skipsNow(l, p, at)) return { forget };
+    p.last = notAhead(p.last, at);
+    const pausing = [...p.unsent].filter((x) => paces(site, x.kind));
+    const starts = [p.last, ...pausing];
+    const next = nextAfter(starts, at, total.pause);
+    if (next > chosenAt)
+      return { held: { _tag: "pause", since: lastOf(starts, at), until: next }, forget };
+    const held = as === undefined ? undefined : accountPause(p, site, as, mine!, at, chosenAt);
+    return { ...(held === undefined ? {} : { held }), forget };
   };
   const closedTo = (l: Line, at: Micros) => {
     const ask = { as: nowOf(l.as), tryAt: l.pressed ? l.pressedAt : undefined };
@@ -495,12 +728,12 @@ export const makeSiteGates = Effect.fn(function* (deps: {
   };
   const lineOf = (at: GateKey, ask: Omit<Ask, "chosenAt">, pressed = false): Line => {
     const { site, route } = at;
-    const { kind, slower } = ask;
+    const { kind } = ask;
     const as = nowOf(ask.as);
     const pressedAt = ask.tryAt ?? 0;
-    const past: Past =
-      ask.startNow === true ? "start_now" : ask.click === true ? "waited_on" : undefined;
-    const key = `line:${JSON.stringify([site, route, kind, as, slower, past ?? null, pressed])}`;
+    const startNow = ask.startNow === true && kind === "download";
+    const click = ask.click === true && looksUp(kind);
+    const key = `line:${JSON.stringify([site, route, kind, as, startNow, click, pressed])}`;
     const had = lines.get(key);
     if (had !== undefined) {
       had.pressedAt = Math.max(had.pressedAt, pressedAt);
@@ -512,8 +745,8 @@ export const makeSiteGates = Effect.fn(function* (deps: {
       route,
       kind,
       as,
-      slower,
-      past,
+      startNow,
+      click,
       pressed,
       pressedAt,
       waiting: false,
@@ -524,13 +757,19 @@ export const makeSiteGates = Effect.fn(function* (deps: {
 
   // Those in `l` hear what holds it, once for each thing it says: never for a
   // pause between two starts, nor that a full site had a place for a moment,
-  // which thousands would hear every few seconds.
-  const tell = (l: Line, s: Standing | undefined) => {
+  // which thousands would hear every few seconds.  A full hour lets one go each
+  // time its oldest look-up is an hour old, so it is told at most once a minute.
+  const tell = (l: Line, s: Standing | undefined, at: Micros): Effect.Effect<void> => {
     const passing = s === undefined || s._tag === "pause";
     if (passing && (l.told === undefined || l.told === "full")) return Effect.void;
     const says = passing ? undefined : s._tag === "full" ? "full" : JSON.stringify(s);
     if (says === l.told) return Effect.void;
+    const ofHour = s?._tag === "hour" || (passing && l.toldAt !== undefined);
+    // Looked at again then, so what it says last is always told.
+    if (ofHour && l.toldAt !== undefined && at >= l.toldAt && at - l.toldAt < MINUTE)
+      return wakeAt(l, l.toldAt + MINUTE);
     l.told = says;
+    l.toldAt = ofHour ? at : undefined;
     return told(l.key);
   };
   // Wakes `l` at `until`, if its first may go by then: what holds it may have
@@ -565,8 +804,9 @@ export const makeSiteGates = Effect.fn(function* (deps: {
   // site's requests looks again.
   const look = (l: Line): Effect.Effect<void> =>
     Effect.gen(function* () {
-      const s = standingOf(l, yield* now, yield* monotonic);
-      yield* tell(l, s);
+      const at = yield* now;
+      const s = standingOf(l, at, yield* monotonic);
+      yield* tell(l, s, at);
       if (!l.waiting) return;
       if (s !== undefined && s._tag !== "full") return yield* wakeAt(l, s.until);
       // Its last place may be one not sent yet, which goes unused.
@@ -618,7 +858,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
   const waitIn = (l: Line, standing: Standing) =>
     Effect.gen(function* () {
       l.waiting = true;
-      yield* tell(l, standing);
+      yield* tell(l, standing, yield* now);
       if (standing._tag === "full") pacedAt(l.site).turnedAway++;
       else yield* wakeAt(l, standing.until);
       return { _tag: "wait", line: l.key, standing } satisfies Wait;
@@ -708,12 +948,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
       Effect.gen(function* () {
         const { site } = at;
         const signedIn = ask.as !== signedOut;
-        const rule = ruleOf(site);
-        const accountRule = accountRuleOf(site);
-        const drawn = ([min, max]: readonly [number, number]) =>
-          Effect.map(Random.nextBetween(min, max), (ms) => Math.round(ms * 1000));
-        const gap = yield* drawn(rule.spacing);
-        const accountGap = yield* drawn(accountRule.spacing);
+        const drawn = yield* Random.next;
         const clock = yield* now;
         const mono = yield* monotonic;
         const chosenAt = Math.min(clock, ask.chosenAt ?? clock);
@@ -721,16 +956,19 @@ export const makeSiteGates = Effect.fn(function* (deps: {
         const line = lineOf(at, ask);
         const moved = settledBy(clock);
         const shut = past(at, ask);
-        const goesPast = pastNow(p, line.past);
         const place: Place = {
           by: ask.by,
           at: clock,
-          gap,
+          drawn,
+          route: at.route,
+          kind: ask.kind,
           account: ask.as,
-          accountGap,
-          past: goesPast,
+          skips: skipsNow(line, p, clock),
+          past: goesPast(p, line.startNow),
         };
-        const limited = Array.isArray(shut) ? limitOf(line, clock, mono, chosenAt, true) : {};
+        const limited = Array.isArray(shut)
+          ? limitOf(line, clock, mono, chosenAt, true)
+          : { forget: [] };
         const goes = Array.isArray(shut) && limited.held === undefined;
         if (goes) {
           for (const c of shut) c.trial = place;
@@ -741,10 +979,12 @@ export const makeSiteGates = Effect.fn(function* (deps: {
         } else if (limited.held !== undefined) p.turnedAway++;
         // Decided, so from here on others may ask.
         yield* Effect.forEach(moved, save, { discard: true });
-        if (limited.forget === true)
+        for (const { of } of limited.forget)
           yield* noted(
-            sql`DELETE FROM sites_account_starts
-              WHERE account = ${nowOf(ask.as)} AND at > ${clock}`,
+            "account" in of
+              ? sql`DELETE FROM sites_starts WHERE account = ${of.account} AND at > ${clock}`
+              : sql`DELETE FROM sites_starts WHERE site = ${of.site} AND route = ${of.route}
+                  AND at > ${clock} AND search >= ${of.searches ? 1 : 0}`,
           );
         if (!Array.isArray(shut))
           return yield* waitIn(
@@ -754,11 +994,8 @@ export const makeSiteGates = Effect.fn(function* (deps: {
         if (limited.held !== undefined)
           return yield* waitIn(shut.length === 0 ? line : lineOf(at, ask, true), limited.held);
         const turnedAway = p.turnedAway;
-        // What its start took the place of, for a request that never went out.
-        let sent:
-          | { readonly start: Start; readonly last?: Start; readonly account?: Start }
-          | undefined;
-        let accountStart: Start | undefined;
+        // Puts back what its start changed, for a request that never went out.
+        let unsend: Effect.Effect<void> | undefined;
         const over = Effect.suspend(() => {
           if (!p.places.delete(place)) return Effect.void;
           const unsent = p.unsent.delete(place);
@@ -777,47 +1014,56 @@ export const makeSiteGates = Effect.fn(function* (deps: {
         if (shut.length > 0) yield* lookAt(site);
         const sending = Effect.gen(function* () {
           if (ask.kind === "play") return;
-          const account = accountAt(ask.as);
+          const as = nowOf(ask.as);
           const startedAt = yield* now;
-          if (signedIn) {
-            yield* sql`DELETE FROM sites_account_starts WHERE at <= ${startedAt - HOUR}`;
-            yield* sql`INSERT INTO sites_account_starts (site, account, at)
-              VALUES (${site}, ${nowOf(ask.as)}, ${startedAt})`;
-            accountStart = { at: startedAt, gap: accountGap };
-            asksAs(site, nowOf(ask.as));
+          const search = ask.kind === "search" ? 1 : 0;
+          const counted = hoursOf({ ...at, kind: ask.kind, as });
+          if (counted.length > 0) {
+            yield* sql`DELETE FROM sites_starts WHERE at <= ${startedAt - HOUR}`;
+            yield* sql`INSERT INTO sites_starts (site, route, account, search, at)
+              VALUES (${site}, ${at.route}, ${as}, ${search}, ${startedAt})`;
           }
-          const start = { at: startedAt, gap };
-          sent = {
-            start,
-            ...(p.last === undefined ? {} : { last: p.last }),
-            ...(account.last === undefined ? {} : { account: account.last }),
-          };
+          if (signedIn) asksAs(site, as);
+          const start: Start = { at: startedAt, drawn };
+          const { last, lastExtra, skips } = p;
+          const lastOwn = lastAs.get(as);
           p.unsent.delete(place);
-          p.last = start;
+          if (ask.kind === "extra") p.lastExtra = start;
+          if (paces(site, ask.kind)) {
+            p.skips = Math.max(0, skipsAt(site, p, startedAt) - (place.skips ? 1 : 0));
+            p.last = start;
+          }
+          if (signedIn && pacesAccount(site, ask.kind)) lastAs.set(as, start);
+          for (const h of counted)
+            // A clock set back may have made some of them later than this one.
+            h.starts = [...h.starts.filter((x) => x > startedAt - HOUR), startedAt].toSorted(
+              (x, y) => x - y,
+            );
+          unsend = Effect.gen(function* () {
+            unsend = undefined;
+            if (p.last === start) [p.last, p.skips] = [last, skips];
+            if (p.lastExtra === start) p.lastExtra = lastExtra;
+            const asNow = nowOf(as);
+            if (lastAs.get(asNow) === start) {
+              if (lastOwn === undefined) lastAs.delete(asNow);
+              else lastAs.set(asNow, lastOwn);
+            }
+            if (counted.length === 0) return;
+            for (const h of hoursOf({ ...at, kind: ask.kind, as })) {
+              const i = h.starts.lastIndexOf(startedAt);
+              h.starts = h.starts.filter((_, k) => k !== i);
+            }
+            yield* noted(sql`DELETE FROM sites_starts WHERE rowid IN (
+              SELECT rowid FROM sites_starts WHERE site = ${site} AND route = ${at.route}
+                AND account = ${asNow} AND search = ${search} AND at = ${startedAt} LIMIT 1)`);
+          });
           yield* changed(site);
-          if (accountStart === undefined) return;
-          account.last = accountStart;
-          // A clock set back may have made some of them later than this one.
-          account.starts = [
-            ...account.starts.filter((s) => s > startedAt - HOUR),
-            startedAt,
-          ].toSorted((x, y) => x - y);
         });
         const answered = (a: SiteAnswer) =>
           Effect.gen(function* () {
             switch (a._tag) {
-              case "not_asked": {
-                if (sent === undefined) return;
-                if (p.last === sent.start) p.last = sent.last;
-                if (accountStart === undefined) return;
-                const account = accountAt(ask.as);
-                if (account.last === accountStart) account.last = sent.account;
-                const { at: startedAt } = accountStart;
-                const i = account.starts.lastIndexOf(startedAt);
-                account.starts = account.starts.filter((_, j) => j !== i);
-                return yield* noted(sql`DELETE FROM sites_account_starts
-                  WHERE account = ${nowOf(ask.as)} AND at = ${startedAt}`);
-              }
+              case "not_asked":
+                return yield* unsend ?? Effect.void;
               case "unanswered":
                 return yield* spend(site, place, a.tried);
               case "served": {
@@ -834,22 +1080,30 @@ export const makeSiteGates = Effect.fn(function* (deps: {
           Effect.tap(close(at, ask, r, place), () =>
             r.tried === undefined ? Effect.void : spend(site, place, r.tried),
           );
+        let inTurn = ask.startNow !== true;
         const backInLine = (slot: Effect.Effect<boolean>) =>
           Effect.gen(function* () {
-            if (place.past !== "start_now") return true;
-            const { startNow: _, ...inTurn } = ask;
-            const l = lineOf(at, inTurn);
-            const goesOn = pastNow(p, l.past);
-            if (goesOn === undefined && under(p) >= rule.requests)
-              return yield* waitIn(l, { _tag: "full", since: yield* now });
+            if (inTurn) return true;
+            const most = limitsAt(site).atOnce;
+            const mine = signedIn ? limitsAt(site, nowOf(ask.as)).atOnce : Infinity;
+            if (place.past && (under(p) >= most || under(p, ask.as) >= mine)) {
+              const { startNow: _, ...its } = ask;
+              return yield* waitIn(lineOf(at, its), { _tag: "full", since: yield* now });
+            }
             if (!(yield* slot)) return false;
-            place.past = goesOn;
+            inTurn = true;
+            place.past = false;
             return true;
           });
+        const waitedOn = ask.kind === "play" || line.click;
         return {
           _tag: "pass",
-          between: Math.max(rule.spacing[0], signedIn ? accountRule.spacing[0] : 0) * ask.slower,
-          connections: rule.connections,
+          between:
+            Math.max(
+              limitsAt(site).pause[0],
+              signedIn ? limitsAt(site, nowOf(ask.as)).pause[0] : 0,
+            ) * (waitedOn ? CLICK_SHARE : 1),
+          connections: ruleOf(site).connections,
           sending,
           tries: () => [...closed.values()].some((c) => c.trial === place),
           refused,
@@ -857,6 +1111,36 @@ export const makeSiteGates = Effect.fn(function* (deps: {
           over,
           backInLine,
         };
+      }),
+    );
+  // A person changed what holds there: those who wait hear it at once, however
+  // lately they last heard of a full hour.
+  const limitsMoved = (site: string) =>
+    Effect.suspend(() => {
+      for (const l of lines.values()) if (l.site === site) l.toldAt = undefined;
+      return lookAt(site);
+    });
+  const othersMoved = Effect.suspend(() =>
+    Effect.forEach(
+      // Every site a client may have read is among those paced.
+      [...paced.keys()].filter((s) => ruleOf(s).shared === true),
+      limitsMoved,
+      { discard: true },
+    ),
+  );
+  // Whole, so what is kept and what is saved stay one.
+  const setLimits = (site: string, account: Account | undefined, to: LimitsPatch | null) =>
+    Effect.uninterruptible(
+      Effect.gen(function* () {
+        const as = account === undefined ? undefined : nowOf(account);
+        const key = ownKey(site, as);
+        const next = changedBy(own.get(key), to);
+        const stamp = yield* stamped;
+        yield* sql`INSERT OR REPLACE INTO sites_limits (site, account, at_once, pause, hour, stamp)
+          VALUES (${site}, ${as ?? null}, ${next.atOnce ?? null}, ${next.pause ?? null},
+            ${next.hour ?? null}, ${stamp})`;
+        own.set(key, { ...next, stamp });
+        yield* limitsMoved(site);
       }),
     );
 
@@ -883,13 +1167,15 @@ export const makeSiteGates = Effect.fn(function* (deps: {
     /** `from` turned out to be `to`, or may be: what was counted of either holds both. */
     sameAccount: (site: string, from: Account, to: Account): Effect.Effect<void> =>
       Effect.gen(function* () {
-        const [a, b] = [accountAt(from), accountAt(to)];
+        const [a, b] = [hourAt({ account: from }), hourAt({ account: to })];
         b.starts = [...a.starts, ...b.starts].toSorted((x, y) => x - y);
-        if (a.last !== undefined && a.last.at > (b.last?.at ?? 0)) b.last = a.last;
-        accounts.delete(from);
+        hours.delete(hourKey(a.of));
+        const last = lastAs.get(from);
+        if (last !== undefined && last.at > (lastAs.get(to)?.at ?? 0)) lastAs.set(to, last);
+        lastAs.delete(from);
         renamed.set(from, to);
         if (accountsAt.get(site)?.delete(from) === true) asksAs(site, to);
-        yield* noted(sql`UPDATE sites_account_starts SET account = ${to} WHERE account = ${from}`);
+        yield* noted(sql`UPDATE sites_starts SET account = ${to} WHERE account = ${from}`);
         const its = [...closed].filter(([, c]) => c.account === from);
         for (const [key, c] of its) {
           closed.delete(key);
@@ -919,10 +1205,102 @@ export const makeSiteGates = Effect.fn(function* (deps: {
         ...[...paced].filter(([, p]) => p.places.size > 0).map(([site]) => site),
       ]);
     },
-    view: (site: string): GateView => {
+    /** Changes a person's own numbers of a site's total, or of one account there; null: all are Arroxy's again. */
+    setLimits,
+    /**
+     * Drops the numbers of every account, once whose each is can't be told any
+     * more: raised for one, they would be the next one's.  A site's own stay.
+     */
+    forgetAccountLimits: Effect.uninterruptible(
+      Effect.gen(function* () {
+        yield* sql`DELETE FROM sites_limits WHERE account IS NOT NULL`;
+        const sites = new Set<string>();
+        for (const key of own.keys()) {
+          const [site, account] = JSON.parse(key) as [string, Account | null];
+          if (account === null) continue;
+          own.delete(key);
+          sites.add(site);
+        }
+        yield* Effect.forEach(sites, limitsMoved, { discard: true });
+      }),
+    ),
+    /** A person's own numbers there, only those they set. */
+    ownLimits: (site: string, account: Account | undefined): OwnLimits => {
+      const { atOnce, pause, hour } = own.get(ownKey(site, account)) ?? {};
+      return { atOnce, pause, hour };
+    },
+    /** The numbers that would hold there once a person changed theirs by `to`; by none, those of now. */
+    limitsWith: (site: string, account: Account | undefined, to: LimitsPatch | null): AllLimits => {
+      const mine = changedBy(own.get(ownKey(site, account)), to);
+      const { atOnce, pause, hour } = limitsAt(site, account, mine);
+      return { atOnce, pause: Math.round(middle(pause)), hour };
+    },
+    /** The same for every site without a rule, whose own numbers go before them. */
+    setOthers: (to: OwnLimits): Effect.Effect<void> =>
+      Effect.andThen(
+        Effect.sync(() => void (others = to)),
+        othersMoved,
+      ),
+    /** Every site and account with numbers of a person's, and those. */
+    limitsSet: (): ReadonlyArray<{
+      readonly site: string;
+      readonly account: Account | undefined;
+      readonly limits: OwnLimits;
+    }> =>
+      [...own].flatMap(([key, { atOnce, pause, hour }]) => {
+        const limits = { atOnce, pause, hour };
+        const [site, account] = JSON.parse(key) as [string, Account | null];
+        return Object.values(limits).every((n) => n === undefined)
+          ? []
+          : [{ site, account: account ?? undefined, limits }];
+      }),
+    /** The stamp of the last change of a site's numbers by a person; 0 where none was made. */
+    limitsChanged: (site: string): Micros =>
+      Math.max(
+        0,
+        ...[...own]
+          .filter(([k]) => (JSON.parse(k) as [string])[0] === site)
+          .map(([, o]) => o.stamp),
+      ),
+    view: ({ site, route }: GateKey): GateView => {
       const at = Number(clocks.currentTimeNanosUnsafe() / 1000n);
+      const p = pacedAt(site);
+      const rule = ruleOf(site);
+      const numbers = (account?: Account): Numbers => {
+        const now_ = limitsAt(site, account);
+        const usual = account === undefined ? rule : rule.account;
+        const most = (which: keyof OwnLimits, holds: number, own: number) => ({
+          most: holds,
+          own,
+          ...(isOver(which, holds, own) ? { over: true as const } : {}),
+        });
+        const hour = hourAt(
+          account === undefined ? { site, route, searches: false } : { account: nowOf(account) },
+        );
+        return {
+          atOnce: {
+            used: [...p.places].filter(
+              (x) =>
+                x.kind === "download" &&
+                (account === undefined || nowOf(x.account) === nowOf(account)),
+            ).length,
+            ...most("atOnce", now_.atOnce, usual.atOnce),
+          },
+          pause: most("pause", Math.round(middle(now_.pause)), Math.round(middle(usual.pause))),
+          hour: {
+            used: hour.starts.filter((s) => s > at - HOUR).length,
+            ...most("hour", now_.hour, usual.hour),
+          },
+        };
+      };
+      const shown = new Set([
+        ...(accountsAt.get(site) ?? []),
+        ...[...own.keys()]
+          .map((k) => JSON.parse(k) as [string, Account | null])
+          .flatMap(([s, account]) => (s === site && account !== null ? [account] : [])),
+      ]);
       return {
-        running: paced.get(site)?.places.size ?? 0,
+        total: numbers(),
         closed: [...closed.values()].flatMap((had) => {
           const c = rebased(had, at);
           const { route, account, extras, why, since, until, named, trial } = c;
@@ -941,9 +1319,14 @@ export const makeSiteGates = Effect.fn(function* (deps: {
                 },
               ];
         }),
-        accounts: [...(accountsAt.get(site) ?? [])].flatMap((account) => {
-          const asked = accountAt(account).starts.filter((s) => s > at - HOUR).length;
-          return asked === 0 ? [] : [{ account, asked }];
+        accounts: [...shown].flatMap((account) => {
+          const its = numbers(account);
+          const set = own.get(ownKey(site, account));
+          return its.hour.used === 0 &&
+            its.atOnce.used === 0 &&
+            (set?.atOnce ?? set?.pause ?? set?.hour) === undefined
+            ? []
+            : [{ account, ...its }];
         }),
         lines: [...lines.values()].filter((l) => l.site === site),
       };

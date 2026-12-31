@@ -1464,8 +1464,12 @@ it.effect(
       const seeds = yield* setting("slots.upload");
       expect(seeds).toMatchObject({ notBuilt: true, spec: {} });
       expect(seeds).not.toHaveProperty("unset");
-      for (const key of ["route", "slots.probe", "gentle", "load_limit", "start_at_login"] as const)
+      for (const key of ["route", "slots.probe", "load_limit", "start_at_login"] as const)
         expect(yield* setting(key), key).not.toHaveProperty("notBuilt");
+      // Go easy on sites is gone, and a script that still sets it hears so.
+      expect(
+        yield* one([{ ref: { _tag: "setting", key: "gentle" }, patch: { value: "careful" } }]),
+      ).toMatchObject({ outcome: "refused", skipped: [{ code: "gentle_gone" }] });
       // A newer Arroxy that acts on it set it, and this one opened the same
       // database: a setting's value needs no schema change.
       yield* sql`INSERT INTO settings_values (key, value, at, revision)

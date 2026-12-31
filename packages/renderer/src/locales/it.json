@@ -1787,7 +1787,6 @@
       "beside": "Accanto al sito",
       "over": "Sovrapposto al sito"
     },
-    "gentleCustom": "Personalizzato: {factor} volte più lento",
     "desktopOnlyComputer": "L'avvio all'accesso, l'area di notifica, le notifiche, la scorciatoia di download, i link copiati e la riga di comando sono disponibili solo nell'app desktop.",
     "desktopOnlyExplore": "“Esplora” è disponibile solo nell'app desktop.",
     "startAndClose": "Avvio e chiusura",

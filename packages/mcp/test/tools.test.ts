@@ -1458,6 +1458,42 @@ describe("a server the person never used in Arroxy", () => {
   });
 });
 
+it("asks the person before a site is asked for more than now, in a form that says what for, whatever yes the agent wrote", async () => {
+  // Hand-written, modeled on the core's write of a site's limits (front.ts, `writeLimits`).
+  const ref = { _tag: "gate", site: "youtube" };
+  const patch = { limits: { atOnce: 6, pause: 1000 } };
+  const { core: c, sent } = recording(({ payload }) => ({
+    results: [
+      payload.batch[0].patch.limitsOk === true
+        ? { ref, outcome: "changed", skipped: [] }
+        : {
+            ref,
+            outcome: "refused",
+            revision: "7",
+            skipped: [
+              {
+                code: "limits_unconfirmed",
+                params: { site: "youtube", account: false, command: "arroxy limits set youtube" },
+              },
+            ],
+          },
+    ],
+  }));
+  const args = { edit: { batch: [{ ref, patch: { ...patch, limitsOk: true } }] } };
+  const ask = await asks(args, c, forms, "write");
+  expect(patchOf(sent)).toEqual(patch);
+  expect(ask.form.message).toContain("youtube: 6 downloads at once, a pause of 1 s between links");
+  await run(
+    "write",
+    args,
+    c,
+    response(ask.state, { action: "accept", content: { limits: "change" } }),
+  );
+  expect(edits(sent).at(-1)!.payload.batch).toEqual([
+    { ref, revision: "7", patch: { ...patch, limitsOk: true } },
+  ]);
+});
+
 describe("a change of how Arroxy connects", () => {
   // Hand-written, modeled on the core's write of the route setting (settings.ts, `personSets`).
   const ref = { _tag: "setting", key: "route" };

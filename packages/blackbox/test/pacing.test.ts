@@ -146,6 +146,90 @@ describe("slots", () => {
   );
 });
 
+describe("a person's own limits of a site", () => {
+  it.live("hold until taken back, and an AI agent asks for more only with the person's yes", () =>
+    Effect.gen(function* () {
+      const ref = { _tag: "gate", site: "fixture" };
+      const write = (client: "cli" | "mcp", patch: Obj, atomic = false) =>
+        Effect.scoped(
+          Effect.flatMap(connect(data, client), (s) =>
+            s.call("edit", { batch: [{ ref, patch }], ...(atomic ? { atomic } : {}) }),
+          ),
+        ) as Effect.Effect<Obj, unknown, never>;
+      const gate = call("get", { ref });
+      const shipped = yield* gate;
+      expect(
+        (yield* write("cli", { limits: { atOnce: 3, hour: 40 } }))["results"][0],
+      ).toMatchObject({
+        outcome: "changed",
+        changed: [
+          ["limits", "atOnce"],
+          ["limits", "hour"],
+        ],
+      });
+      const own = yield* gate;
+      expect(own).toMatchObject({ atOnce: { most: 3 }, hour: { most: 40, own: 0 } });
+      expect((yield* write("mcp", { limits: { atOnce: 9 } }))["results"][0]).toMatchObject({
+        outcome: "refused",
+        skipped: [
+          {
+            code: "limits_unconfirmed",
+            params: { command: "arroxy limits set fixture --at-once 9" },
+          },
+        ],
+      });
+      // Taking back a person's stricter number asks for more too.
+      expect((yield* write("mcp", { limits: null }))["results"][0]).toMatchObject({
+        outcome: "refused",
+        skipped: [
+          { code: "limits_unconfirmed", params: { command: "arroxy limits reset fixture" } },
+        ],
+      });
+      const others = (client: "cli" | "mcp", value: Obj | null) =>
+        Effect.scoped(
+          Effect.flatMap(connect(data, client), (s) =>
+            s.call("edit", {
+              batch: [{ ref: { _tag: "setting", key: "other_sites" }, patch: { value } }],
+            }),
+          ),
+        ) as Effect.Effect<Obj, unknown, never>;
+      const unconfirmed = { outcome: "refused", skipped: [{ code: "limits_unconfirmed" }] };
+      expect((yield* others("mcp", { atOnce: 9 }))["results"][0]).toMatchObject(unconfirmed);
+      expect((yield* others("cli", { atOnce: 1 }))["results"][0]["outcome"]).toBe("changed");
+      expect((yield* others("mcp", null))["results"][0]).toMatchObject(unconfirmed);
+      expect((yield* write("mcp", { limits: { atOnce: 2 } }))["results"][0]["outcome"]).toBe(
+        "changed",
+      );
+      // One the same as Arroxy's is a person's all the same, so it can go.
+      yield* write("cli", { limits: { atOnce: own["atOnce"].own } });
+      expect((yield* write("cli", { limits: { atOnce: null } }))["results"][0]).toMatchObject({
+        outcome: "changed",
+        changed: [["limits", "atOnce"]],
+      });
+      const all = yield* Effect.flip(write("cli", { limits: null }, true));
+      expect(JSON.stringify(all)).toContain("limits_never_atomic");
+      const reset = { _tag: "reset_arroxy" };
+      // An agent's reset has the person's yes to it, so it takes back both, though
+      // each is stricter than Arroxy's.
+      yield* write("cli", { limits: { atOnce: 1 } });
+      const shown = (yield* call("get", { ref: reset }))["revision"];
+      yield* Effect.scoped(
+        Effect.flatMap(connect(data, "mcp"), (s) =>
+          s.call("edit", { batch: [{ ref: reset, patch: { parts: ["settings"], shown } }] }),
+        ),
+      );
+      const setting = { _tag: "setting", key: "other_sites" };
+      expect((yield* call("get", { ref: setting }))["userSet"]).not.toBe(true);
+      const { atOnce, hour, pause } = yield* gate;
+      expect({ atOnce, hour, pause }).toEqual({
+        atOnce: shipped["atOnce"],
+        hour: shipped["hour"],
+        pause: shipped["pause"],
+      });
+    }),
+  );
+});
+
 describe("a site that says slow down", () => {
   it.live("holds the site's other steps; Try now lets one through, freeing them all", () =>
     Effect.gen(function* () {

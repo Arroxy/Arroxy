@@ -31,6 +31,7 @@ export const takes = {
   rfc3339_date: e("an RFC 3339 date"),
   positive_milliseconds: e("a positive number of milliseconds"),
   milliseconds: e("milliseconds, not negative"),
+  pause_up_to_a_day: e("milliseconds, from none to a day"),
   bytes: e("bytes, not negative"),
   bytes_per_second: e("bytes per second, above 0"),
   count_one_or_more: e("a count of one or more"),

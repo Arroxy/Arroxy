@@ -1,5 +1,6 @@
 // The settings an agent changes only with the person's yes: how Arroxy
-// connects (`route`), whether usage reports go out (`usage_reports`), and which
+// connects (`route`), whether usage reports go out (`usage_reports`), limits that
+// ask a site for more than now (`other_sites`, a site's `gate`), and which
 // yt-dlp, gallery-dl or FFmpeg of the person's own it runs (`tools.<tool>`),
 // for which the core takes that yes only for a copy it found and offers.
 // The core skips an agent's change of one without that yes, under a code and
@@ -13,6 +14,7 @@ import type { Ask, Response } from "./wait.ts";
 import { unwrap } from "./untrusted.ts";
 
 type Obj = { readonly [k: string]: unknown };
+const GATE = "limits";
 interface Route {
   readonly _tag: string;
   readonly url?: string;
@@ -70,6 +72,33 @@ const tool: PersonSetting = {
   answers: () => ["Use this copy", "Don't use it"],
 };
 
+// What the change makes of the limits, in words: null gives one, or all, back,
+// and so does leaving one out of a `whole` value.
+const limitsAsked = (to: Obj | null | undefined, whole: boolean) =>
+  to === null || to === undefined
+    ? "Arroxy's own again"
+    : [
+        ...(typeof to["atOnce"] === "number" ? [`${to["atOnce"]} downloads at once`] : []),
+        ...(typeof to["pause"] === "number"
+          ? [`a pause of ${to["pause"] / 1000} s between links`]
+          : []),
+        ...(typeof to["hour"] === "number"
+          ? [to["hour"] === 0 ? "any number of links an hour" : `${to["hour"]} links an hour`]
+          : []),
+        ...(["atOnce", "pause", "hour"].some((k) => to[k] === null || (whole && !(k in to)))
+          ? ["Arroxy's own for the rest"]
+          : []),
+      ].join(", ");
+const limits: PersonSetting = {
+  yes: "limitsOk",
+  skip: "limits_unconfirmed",
+  doing: "change a site's limits",
+  asks: (patch, params) =>
+    `An AI agent asks to change ${params["account"] === true ? "your account's limits" : "the limits"} at ${params["site"] === "none" ? "every site Arroxy has none of its own for" : String(params["site"])}: ${"limits" in patch ? limitsAsked(patch["limits"] as Obj | null, false) : limitsAsked(patch["value"] as Obj | null, true)}. That asks the site for more than now, and it ${params["account"] === true ? "may lock your account" : "may refuse sooner"}.`,
+  title: "Limits",
+  answers: () => ["Change them", "Keep them as they are"],
+};
+
 const settings: { readonly [key: string]: PersonSetting } = {
   "tools.yt-dlp": tool,
   "tools.gallery-dl": tool,
@@ -86,6 +115,9 @@ const settings: { readonly [key: string]: PersonSetting } = {
     title: "How Arroxy connects",
     answers: () => ["Change it", "Keep it as it is"],
   },
+  other_sites: limits,
+  // A site's, whose record is its gate.
+  [GATE]: limits,
   usage_reports: {
     yes: "reportsOk",
     skip: "reports_unconfirmed",
@@ -103,6 +135,7 @@ const settings: { readonly [key: string]: PersonSetting } = {
 // The setting an item of a batch, or of its report, is about, if it is one of these.
 const keyOf = (item: Obj | undefined): string | undefined => {
   const ref = item?.["ref"] as Obj | undefined;
+  if (ref?.["_tag"] === "gate") return GATE;
   const key = ref?.["_tag"] === "setting" ? ref["key"] : undefined;
   return typeof key === "string" && Object.hasOwn(settings, key) ? key : undefined;
 };
@@ -201,7 +234,7 @@ export const settingForm = (
         required: [fieldOf(key)],
       },
     },
-    { setting: key, patch, revision },
+    { setting: key, ref: batchOf(payload)[0]!["ref"], patch, revision },
   ];
 };
 
@@ -218,14 +251,15 @@ export const askedSetting = (state: unknown): boolean => {
  * closed the form, which sends nothing.
  */
 export const answeredSetting = (payload: Obj, state: unknown, r: Response): Obj | undefined => {
-  const { setting, patch, revision } = state as {
+  const { setting, ref, patch, revision } = state as {
     readonly setting: string;
+    readonly ref: Obj;
     readonly patch: Obj;
     readonly revision?: unknown;
   };
   if (r.action !== "accept" || r.content?.[fieldOf(setting)] !== "change") return undefined;
   const change = {
-    ref: { _tag: "setting", key: setting },
+    ref,
     ...(revision === undefined ? {} : { revision }),
     patch: { ...patch, [settings[setting]!.yes]: true },
   };

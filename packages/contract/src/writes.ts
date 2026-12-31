@@ -27,6 +27,7 @@ import {
   Now,
   Owner,
   Path,
+  Pause,
   Pin,
   ProfileGroupId,
   ProfileKey,
@@ -98,6 +99,7 @@ import {
   ResultOne,
   SignInMany,
   SignInOne,
+  GateOne,
   SiteOne,
   TaskMany,
   TaskOne,
@@ -747,6 +749,12 @@ const reportsW = writable(
   { value: unsettable(settingFields.usage_reports, settingKeyMessages.usage_reports) },
   { adopt: Yes, reportsOk: Yes, ...dismiss },
 );
+// `limitsOk`: the same for a write that has a site asked for more than now,
+// skipped as `limits_unconfirmed` without it.
+const otherSitesW = writable(
+  { value: unsettable(settingFields.other_sites, settingKeyMessages.other_sites) },
+  { adopt: Yes, limitsOk: Yes, ...dismiss },
+);
 // `foundOk`: the same for a write that sets a tool's own file, which the core
 // takes only for a copy it found and offers, skipped as `person_sets_tool`
 // without it.
@@ -768,6 +776,7 @@ export const SettingW = {
   "tools.gallery-dl": toolW("tools.gallery-dl"),
   "tools.ffmpeg": toolW("tools.ffmpeg"),
   route: routeW,
+  other_sites: otherSitesW,
   usage_reports: reportsW,
 };
 
@@ -1444,6 +1453,24 @@ export const OwnFolderW = writable(
   {},
   { sync: Yes, stopSync: Yes, forgetNotFound: Yes, readAgain: Yes },
 );
+// A person's own limits of a site, or with `account`, by the id its `gate`
+// record names, of that account there: only the numbers named change, and null,
+// for one or for all, gives Arroxy's back.  `limitsOk`: as `otherSitesW`'s.
+const siteLimits = "Downloads at once, milliseconds between look-ups and look-ups an hour";
+export const GatePatch = vstruct({
+  account: optDescribed(OwnText, "An account there, by its id; none: the site in all"),
+  limits: reqDescribed(
+    nullOr(
+      vstruct({
+        atOnce: opt(nullOr(Count)),
+        pause: opt(nullOr(Pause)),
+        hour: opt(nullOr(Tallied)), // 0: any number
+      }),
+    ),
+    `${siteLimits}; null gives Arroxy's back`,
+  ),
+  limitsOk: opt(Yes),
+});
 // Opens a file found in one, as a result's `open` does.
 export const FoundFileW = writable({}, { open: OpenHow });
 // The defaults' two ref forms, each taking its own layer.
@@ -1481,6 +1508,7 @@ export const EditItem = annotate(
     item(SignInOne, SignInW.patch),
     item(SignInMany, SignInW.patch),
     item(SiteOne, SiteW.patch),
+    item(GateOne, GatePatch),
     item(DeviceOne, DeviceW.patch),
     item(DeviceNew, DeviceW.patch),
     item(OwnFolderOne, OwnFolderW.patch),

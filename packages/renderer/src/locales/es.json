@@ -1787,7 +1787,6 @@
       "beside": "Al lado del sitio",
       "over": "Encima del sitio"
     },
-    "gentleCustom": "Personalizado: {factor} veces más lento",
     "desktopOnlyComputer": "Abrir al iniciar sesión, el área de notificación, las notificaciones, el atajo de descarga, los enlaces copiados y la línea de comandos son parte de la aplicación de escritorio.",
     "desktopOnlyExplore": "“Explorar” es parte de la aplicación de escritorio.",
     "startAndClose": "Inicio y cierre",

@@ -208,7 +208,7 @@ export const readSchema = (record: Node): SchemaView => {
       return {
         takes: ["integer"],
         words: [],
-        ...(refName(n) === "Offset" ? { length: true as const } : {}),
+        ...(refName(n) === "Offset" || refName(n) === "Pause" ? { length: true as const } : {}),
         ...bytesAs(byteTypes[refName(n) ?? ""]),
       };
     if (r["type"] === "number") return { takes: ["number"], words: [] };

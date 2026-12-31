@@ -43,6 +43,9 @@ export const makeSiteAccounts = Effect.fn(function* (deps: {
   // Each site's sign-in as last asked for, which nearly every ask names again.
   const last = new Map<string, { readonly hash: string; readonly id: Account }>();
   return {
+    /** Whether `id` is one of the site's. */
+    knows: (site: string, id: Account): boolean =>
+      known.get(site)?.some((k) => k.id === id) === true,
     /** The account `c` signs in to. */
     idOf: (c: Credential): Effect.Effect<Account> =>
       Effect.suspend(() => {

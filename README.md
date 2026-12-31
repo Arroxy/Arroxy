@@ -505,7 +505,7 @@ And more:
 - Retries by itself, waiting longer each time, and stops after a day of failing the same way, or sooner if the site's other downloads work; you choose how long it tries.
 - Downloads stuck for the same reason share one row, with one button for all of them; retry what failed with one click.
 - **Report this** on a failed download opens the feedback form, already about that download; no account needed.
-- **Downloads at once**, **Links looked up at once** and **Conversions at once**, and **Go easy on sites** to space a site's requests.
+- **Downloads at once**, **Links looked up at once** and **Conversions at once**, and each site's own limits: files at once, the pause between them, and files an hour.
 
 </details>
 

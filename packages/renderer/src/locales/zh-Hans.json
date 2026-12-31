@@ -1787,7 +1787,6 @@
       "beside": "与网站并排",
       "over": "覆盖在网站上"
     },
-    "gentleCustom": "自定义：等待时间为平时的 {factor} 倍",
     "desktopOnlyComputer": "登录时启动、通知区域、通知、下载快捷键、复制的链接和命令行仅在桌面应用中提供。",
     "desktopOnlyExplore": "“探索”仅在桌面应用中提供。",
     "startAndClose": "启动与关闭",

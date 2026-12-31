@@ -1787,7 +1787,6 @@
       "beside": "Ao lado do site",
       "over": "Por cima do site"
     },
-    "gentleCustom": "Personalizado: {factor} vezes mais lento",
     "desktopOnlyComputer": "Iniciar ao fazer login, a área de notificação, as notificações, o atalho de download, os links copiados e a linha de comando são do aplicativo para computador.",
     "desktopOnlyExplore": "“Explorar” está disponível apenas no aplicativo para computador.",
     "startAndClose": "Iniciar e fechar",

@@ -736,6 +736,7 @@ export const runDaemon = (
         usualProfile: (device, since) => Effect.suspend(() => tasks.usualProfile(device, since)),
         firstStartDone: () => Effect.suspend(() => host.firstStartDone),
         // Sites is made below; a key set before it exists ends no allowance.
+        otherSitesChanged: Effect.suspend(() => sites?.otherSitesChanged ?? Effect.void),
         siteKeyChanged: (site) =>
           Effect.suspend(() => (sites === undefined ? Effect.void : sites.siteKeyChanged(site))),
         // Made below; read only once a write or a record names a site.

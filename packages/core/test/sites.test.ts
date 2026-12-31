@@ -40,7 +40,7 @@ import { SpawnScope } from "../src/spawner.ts";
 import { testOrders } from "./testOrders.ts";
 import { fixture } from "@arroxy/engine-fixture/fixture";
 import * as fixtureSite from "@arroxy/fixture-site/site";
-import { expect, it } from "@effect/vitest";
+import { beforeEach, expect, it, vi } from "@effect/vitest";
 import {
   type Cause,
   Clock,
@@ -67,7 +67,8 @@ import { decodeStrict } from "@arroxy/contract/decode";
 import { Hold as ContractHold } from "@arroxy/contract/outcomes";
 import { holdView } from "../src/hold-view.ts";
 import type { Hold, StepRef } from "../src/model.ts";
-import type { Gentle, Route } from "../src/settings.ts";
+import type { Route } from "../src/settings.ts";
+import type { OwnLimits } from "../src/site-gates.ts";
 import { now, rfc3339 } from "../src/time.ts";
 import type { ItemKey } from "../src/library.ts";
 import { makeHub } from "../src/hub.ts";
@@ -266,9 +267,21 @@ const fillHour = (sql: Effect.Success<typeof setup>["sql"], site: string, at: nu
   Effect.gen(function* () {
     yield* sql`INSERT INTO sites_accounts (id, site) SELECT 'known', ${site}
       WHERE NOT EXISTS (SELECT 1 FROM sites_accounts WHERE site = ${site})`;
-    yield* sql`INSERT INTO sites_account_starts (site, account, at)
-      WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 120)
-      SELECT a.site, a.id, ${at} + i FROM n JOIN sites_accounts a ON a.site = ${site}`;
+    yield* sql`INSERT INTO sites_starts (site, account, search, at)
+      WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 40)
+      SELECT a.site, a.id, 0, ${at} + i FROM n JOIN sites_accounts a ON a.site = ${site}`;
+  });
+
+// Each pause is drawn from the middle of its range, so a test knows when it ends.
+beforeEach(() => void vi.spyOn(Math, "random").mockReturnValue(0.5));
+
+// What a look-up at `site` gives its downloads to start from.
+const lookedUp = (h: Effect.Success<typeof setup>, link = "https://example.org/looked-up") =>
+  Effect.gen(function* () {
+    yield* h.probe("looked-up", link);
+    const { e } = yield* h.finish(yield* h.call, { ok: probed(link) });
+    yield* TestClock.adjust("1 minute");
+    return (e as { readonly value: Probed }).value.fetchData;
   });
 
 // A temp data folder with the core's database in it, migrated.
@@ -342,7 +355,7 @@ const setupWith = (
       // The route to one address, where it isn't `route`.
       routeOf?: (link: string) => Route | undefined;
       giveUpAfter: GiveUpAfter;
-      gentle: Gentle;
+      otherSites: OwnLimits;
       connections?: number;
       siteKeys: Record<string, string>;
       // Whether a check on the route finds a host answering: the network
@@ -358,28 +371,20 @@ const setupWith = (
     } = {
       route: { _tag: "direct" },
       giveUpAfter: "day",
-      gentle: "balanced",
+      otherSites: {},
       siteKeys: {},
       hostAnswers: true,
       hostChecks: 0,
     };
-    // `pause.next`: the next attempt waits as it reads Gentle, past the
-    // cooldown gate, until the test lets it go on.
+    // `pause.next`: the next attempt waits as it asks for its host, past the
+    // look at whether its site is closed, until the test lets it go on.
     const pause: {
       next?: { readonly entered: Deferred.Deferred<void>; readonly go: Deferred.Deferred<void> };
     } = {};
     const settings = {
       routeTo: (link: string) => Effect.sync(() => set.routeOf?.(link) ?? set.route),
       giveUpAfter: Effect.sync(() => set.giveUpAfter),
-      gentle: Effect.suspend(() => {
-        const p = pause.next;
-        if (p === undefined) return Effect.succeed(set.gentle);
-        delete pause.next;
-        return Effect.andThen(
-          Effect.andThen(Deferred.succeed(p.entered, undefined), Deferred.await(p.go)),
-          Effect.sync(() => set.gentle),
-        );
-      }),
+      otherSites: Effect.sync(() => set.otherSites),
       connections: Effect.sync(() => set.connections),
       titleLanguage: (asked: string | undefined) => Effect.succeed(asked ?? "en"),
       siteKey: (site: string) => Effect.sync(() => set.siteKeys[site]),
@@ -532,6 +537,17 @@ const setupWith = (
         ...base,
         runFolderState,
         lease,
+        hostWait: (...args) =>
+          Effect.suspend(() => {
+            const p = pause.next;
+            delete pause.next;
+            return Effect.andThen(
+              p === undefined
+                ? Effect.void
+                : Effect.andThen(Deferred.succeed(p.entered, undefined), Deferred.await(p.go)),
+              base.hostWait(...args),
+            );
+          }),
         refuses: (link: string) => refuses(refusing.patterns)(link),
         // The order the tools list in force gives (`orders`), which a test
         // sets as a newer list would change it.
@@ -565,6 +581,12 @@ const setupWith = (
       ...(looks === undefined ? {} : { looks }),
     });
     sites = yield* make;
+    // Sets a person's own limits of every site without a rule, as Settings does.
+    const otherSites = (to: OwnLimits) =>
+      Effect.suspend(() => {
+        set.otherSites = to;
+        return sites.otherSitesChanged;
+      });
     const restart = Effect.gen(function* () {
       yield* sites.drain;
       sites = yield* make;
@@ -707,6 +729,7 @@ const setupWith = (
       },
       gone,
       quieted,
+      otherSites,
       restart,
       sql,
       stamp,
@@ -1745,7 +1768,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setupWith({ slots: { probe: 1 } });
-      h.set.gentle = "off";
+      yield* h.otherSites({ pause: 1000 });
       h.set.hostAnswers = false;
       for (let n = 0; n < 2; n++) {
         yield* h.probe("first", "https://example.org/first");
@@ -2131,6 +2154,7 @@ it.effect(
       // Kept so across a restart.
       yield* TestClock.adjust("20 minutes");
       yield* h.restart;
+      yield* TestClock.adjust("10 seconds");
       expect(yield* h.probe("s", spent)).toEqual({ _tag: "started" });
       h.signInSettings.use = "always";
       yield* h.probe("m", mine);
@@ -2257,7 +2281,7 @@ it.effect.each([
   [
     "signed-in look-ups",
     true,
-    `CREATE TEMP TRIGGER full BEFORE INSERT ON sites_account_starts
+    `CREATE TEMP TRIGGER full BEFORE INSERT ON sites_starts
       BEGIN SELECT RAISE(ABORT, 'disk full'); END`,
     "DROP TRIGGER full",
   ],
@@ -3179,7 +3203,7 @@ it.effect(
 it.effect("a trial a later hold stops is let go, for the next step Try now lets through", () =>
   Effect.gen(function* () {
     const h = yield* setupWith({ slots: { probe: 1 } });
-    h.set.gentle = "off";
+    yield* h.otherSites({ pause: 1000 });
     yield* h.probe("a", "https://example.org/a");
     yield* h.finish(yield* h.call, {
       error: failing({ _tag: "cooldown", on: "site", after: 600_000 }),
@@ -3200,17 +3224,17 @@ it.effect("a trial a later hold stops is let go, for the next step Try now lets 
 
 it.effect("a step told its site is full is woken once the place it lost to goes unused", () =>
   Effect.gen(function* () {
-    const h = yield* setupWith({ slots: { probe: 1 } });
-    h.set.gentle = "off";
-    yield* h.probe("r1", "https://example.org/r1");
+    const h = yield* setupWith({ slots: { network: 1 } });
+    const data = yield* lookedUp(h);
+    yield* h.fetch("r1", "example.org", data);
     yield* h.call;
     yield* TestClock.adjust("1 minute");
     // The second of the two the site takes at once, still on its way to a slot.
     const lease = yield* h.pauseLease;
-    const second = yield* Effect.forkChild(h.probe("r2", "https://example.org/r2"));
+    const second = yield* Effect.forkChild(h.fetch("r2", "example.org", data));
     yield* Deferred.await(lease.entered);
     yield* TestClock.adjust("1 minute");
-    const third = yield* h.probe("r3", "https://example.org/r3");
+    const third = yield* h.fetch("r3", "example.org", data);
     expect(third).toMatchObject({ hold: { code: "pacing", params: { cap: true } } });
     h.keys.length = 0;
     yield* Deferred.succeed(lease.go, undefined);
@@ -3223,23 +3247,23 @@ it.effect("a step told its site is full is woken once the place it lost to goes 
 // while two others filled YouTube's cap, which reads as seconds: the cap's
 // wait lifts only when one of the site's requests ends.
 it.effect(
-  "a step the site's request cap holds is told apart from one its spacing holds, which alone says when it goes",
+  "a download that as many as may run at once hold is told apart from one the pause holds, which alone says when it goes",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      h.set.gentle = "off";
-      yield* h.probe("r1", "https://example.org/r1");
+      const data = yield* lookedUp(h);
+      yield* h.fetch("r1", "example.org", data);
       yield* h.call;
-      const spaced = yield* h.probe("r2", "https://example.org/r2");
+      const spaced = yield* h.fetch("r2", "example.org", data);
       expect(spaced).toMatchObject({
         hold: { code: "pacing", params: { site: "example.org", cap: false } },
       });
       expect((spaced as { hold: Hold }).hold.until).toBeGreaterThan(0);
       yield* TestClock.adjust("1 minute");
-      yield* h.probe("r2", "https://example.org/r2");
+      yield* h.fetch("r2", "example.org", data);
       yield* h.call;
       yield* TestClock.adjust("1 minute");
-      const capped = yield* h.probe("r3", "https://example.org/r3");
+      const capped = yield* h.fetch("r3", "example.org", data);
       expect(capped).toMatchObject({
         hold: { code: "pacing", params: { site: "example.org", cap: true }, startNow: true },
       });
@@ -3254,7 +3278,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      h.set.gentle = "off";
+      yield* h.otherSites({ pause: 1000 });
       const end = (task: string) =>
         Effect.flatMap(h.call, (c) => h.finish(c, { ok: probed(`https://example.org/${task}`) }));
       // Chosen a while before the turn comes up, and offered that long after.
@@ -3281,7 +3305,7 @@ it.effect(
       yield* TestClock.adjust("1 minute");
       yield* h.probe("c", "https://example.org/c");
       yield* end("c");
-      yield* late("d", 3_000);
+      yield* late("d", 9_000);
       yield* fillHour(h.sql, "example.org", (yield* now) - 120);
       yield* h.restart;
       yield* late("e", 60 * 60_000);
@@ -3296,16 +3320,16 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      h.set.gentle = "off";
-      yield* h.probe("r1", "https://example.org/r1");
+      const data = yield* lookedUp(h);
+      yield* h.fetch("r1", "example.org", data);
       const r1 = yield* h.call;
       yield* TestClock.adjust("1 minute");
-      yield* h.probe("r2", "https://example.org/r2");
+      yield* h.fetch("r2", "example.org", data);
       yield* h.call;
-      const capped = yield* h.probe("capped", "https://example.org/capped");
+      const capped = yield* h.fetch("capped", "example.org", data);
       expect(capped).toMatchObject({ hold: { params: { cap: true } } });
-      yield* h.finish(r1, { ok: probed("https://example.org/r1") });
-      expect(yield* h.probe("first", "https://example.org/first")).toMatchObject({
+      yield* h.finish(r1, { ok: [] });
+      expect(yield* h.fetch("first", "example.org", data)).toMatchObject({
         hold: { params: { cap: false } },
       });
       const woken = yield* Effect.forkChild(Effect.timeoutOption(h.wakes(capped), "1 minute"), {
@@ -3322,7 +3346,7 @@ it.effect(
 it.effect("an account's full hour never keeps a signed-out step of its site waiting", () =>
   Effect.gen(function* () {
     const h = yield* setup;
-    h.set.gentle = "off";
+    yield* h.otherSites({ pause: 1000 });
     yield* h.push("example.org", [{ name: "sid", value: "v", domain: ".example.org", path: "/" }]);
     yield* fillHour(h.sql, "example.org", 0);
     yield* h.restart;
@@ -3360,7 +3384,7 @@ it.effect("an account's full hour never keeps a signed-out step of its site wait
 it.effect("a site's turn has the queue offer it a few of the downloads that wait, not all", () =>
   Effect.gen(function* () {
     const h = yield* setup;
-    h.set.gentle = "off";
+    yield* h.otherSites({ pause: 1000 });
     let offers = 0;
     const queue = yield* makeDispatcher(({ task }) =>
       Effect.suspend(() => {
@@ -3397,7 +3421,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      h.set.gentle = "off";
+      yield* h.otherSites({ pause: 1000 });
       let offers = 0;
       const queue = yield* makeDispatcher(
         ({ task }) =>
@@ -3455,7 +3479,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setupWith({ slots: { network: 1 } });
-      h.set.gentle = "off";
+      yield* h.otherSites({ pause: 1000 });
       const dataOf = (task: string) =>
         Effect.gen(function* () {
           yield* h.probe(task, `https://example.org/${task}`);
@@ -3599,7 +3623,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setupWith({ slots: { probe: 1 } });
-      h.set.gentle = "off";
+      yield* h.otherSites({ pause: 1000 });
       const site = (name: string) => `https://example.org/${name}`;
       const other = (name: string) => `http://fixture.test/item/${name}`;
       const q = yield* queueOf(h, {
@@ -3654,14 +3678,11 @@ it.effect(
   "a Try now goes though the site's own limits hold it first: the next of several once the first is stopped at once, and one pressed while the site's places are taken once one frees",
   () =>
     Effect.gen(function* () {
-      const h = yield* setup;
-      h.set.gentle = "off";
+      const h = yield* setupWith({ slots: { network: 9 } });
+      yield* h.otherSites({ pause: 1000 });
       const link = (name: string) => `https://example.org/${name}`;
       const cooldown = failing({ _tag: "cooldown", on: "site", after: 600_000 });
-      const q = yield* queueOf(
-        h,
-        Object.fromEntries(["a", "p1", "p2", "b", "c", "p3"].map((n) => [n, link(n)])),
-      );
+      const q = yield* queueOf(h, Object.fromEntries(["a", "p1", "p2"].map((n) => [n, link(n)])));
       const later = Effect.andThen(TestClock.adjust("5 seconds"), q.settle);
       yield* q.add("a");
       yield* h.finish(yield* h.call, { error: cooldown });
@@ -3676,23 +3697,27 @@ it.effect(
       yield* later;
       const p2 = yield* h.call;
       expect(p2.link).toBe(link("p2"));
-      yield* h.finish(p2, { ok: probed(p2.link) });
+      const { e } = yield* h.finish(p2, { ok: probed(p2.link) });
+      const data = (e as { readonly value: Probed }).value.fetchData;
 
       yield* later;
-      yield* q.add("b");
+      yield* h.fetch("b", "example.org", data);
       const b = yield* h.call;
       yield* later;
-      yield* q.add("c");
+      yield* h.fetch("c", "example.org", data);
       yield* h.call;
       yield* later;
-      yield* h.probe("d", link("d"), { extra: 3 });
+      yield* h.probe("d", link("d"));
       yield* h.finish(yield* h.call, { error: cooldown });
       yield* later;
-      yield* q.press("p3");
-      expect(q.code("p3")).toBe("pacing");
-      yield* h.finish(b, { ok: probed(b.link) });
-      yield* later;
-      expect((yield* h.call).link).toBe(link("p3"));
+      const tryAt = yield* h.stamp;
+      const p3 = h.fetch("p3", "example.org", data, { tryAt });
+      const held = yield* p3;
+      expect(held).toMatchObject({ hold: { code: "pacing", params: { cap: true } } });
+      const woken = yield* Effect.forkChild(h.wakes(held), { startImmediately: true });
+      yield* h.finish(b, { ok: [] });
+      yield* Fiber.join(woken);
+      expect(yield* p3).toEqual({ _tag: "started" });
     }),
 );
 
@@ -3701,7 +3726,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      h.set.gentle = "off";
+      yield* h.otherSites({ pause: 1000 });
       h.signInSettings.use = "always";
       const signIn = (value: string) =>
         h.push("example.org", [{ name: "sid", value, domain: ".example.org", path: "/" }]);
@@ -3729,7 +3754,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      h.set.gentle = "off";
+      yield* h.otherSites({ pause: 1000 });
       h.signInSettings.use = "always";
       const signIn = (value: string) =>
         h.push("example.org", [{ name: "sid", value, domain: ".example.org", path: "/" }]);
@@ -3751,7 +3776,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      h.set.gentle = "off";
+      yield* h.otherSites({ pause: 1000 });
       yield* h.push("example.org", [
         { name: "sid", value: "v", domain: ".example.org", path: "/" },
       ]);
@@ -3763,7 +3788,7 @@ it.effect(
         atOnce: { used: 0, most: 2 },
         connections: [{ route: "direct", current: true, lines: [] }],
       });
-      expect(open.accounts).toMatchObject([{ hour: { used: 120, most: 120, own: 120 } }]);
+      expect(open.accounts).toMatchObject([{ hour: { used: 40, most: 40, own: 40 } }]);
       h.set.route = { _tag: "proxy", url: "http://me:hush@127.0.0.1:1" };
       yield* h.probe("a", "https://example.org/a");
       yield* h.finish(yield* h.call, {
@@ -3786,7 +3811,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      h.set.gentle = "off";
+      yield* h.otherSites({ pause: 1000 });
       yield* h.probe("first", "https://example.org/first");
       yield* h.finish(yield* h.call, {
         error: failing({ _tag: "cooldown", on: "site", after: 600_000 }),
@@ -3808,32 +3833,30 @@ it.effect(
 // ARCHITECTURE.md, Waits, "Start now jumps the queue": it runs beside the
 // queue's requests, never in their place.
 it.effect(
-  "a request Start now sends never takes a place under a site's cap, sent while the cap has room or past it, and the queue's own get each place that frees",
+  "a download Start now sends never takes a place among those that may run at once, sent while there is room or past them, and the queue's own get each place that frees",
   () =>
     Effect.gen(function* () {
-      const h = yield* setup;
-      h.set.gentle = "off";
-      expect(yield* h.probe("now", "https://example.org/now", { extra: 3 })).toMatchObject({
-        _tag: "started",
-      });
-      yield* h.call;
-      yield* TestClock.adjust("1 second");
-      yield* h.probe("r1", "https://example.org/r1");
-      const r1 = yield* h.call;
-      yield* TestClock.adjust("1 second");
-      expect(yield* h.probe("r2", "https://example.org/r2")).toMatchObject({ _tag: "started" });
-      yield* h.call;
-      yield* TestClock.adjust("1 second");
-      expect(yield* h.probe("later", "https://example.org/later", { extra: 3 })).toMatchObject({
-        _tag: "started",
-      });
-      yield* h.call;
-      yield* TestClock.adjust("1 second");
-      expect(yield* h.probe("b", "https://example.org/b")).toMatchObject({
-        hold: { code: "pacing" },
-      });
-      yield* h.finish(r1, { ok: probed(r1.link) });
-      expect(yield* h.probe("b", "https://example.org/b")).toMatchObject({ _tag: "started" });
+      const h = yield* setupWith({ slots: { network: 9 } });
+      const data = yield* lookedUp(h);
+      const goes = (task: string, x: { readonly extra?: number } = {}) =>
+        Effect.gen(function* () {
+          yield* TestClock.adjust("1 minute");
+          expect(yield* h.fetch(task, "example.org", data, x)).toEqual({ _tag: "started" });
+          return yield* h.call;
+        });
+      yield* goes("now", { extra: 3 });
+      const r1 = yield* goes("r1");
+      yield* goes("r2");
+      yield* goes("later", { extra: 3 });
+      yield* TestClock.adjust("1 minute");
+      const waits = { hold: { code: "pacing", params: { cap: true } } };
+      expect(yield* h.fetch("b", "example.org", data)).toMatchObject(waits);
+      yield* h.finish(r1, { ok: [] });
+      expect(yield* h.fetch("b", "example.org", data)).toEqual({ _tag: "started" });
+      // The third past them, and no more.
+      yield* goes("third", { extra: 3 });
+      yield* TestClock.adjust("1 minute");
+      expect(yield* h.fetch("fourth", "example.org", data, { extra: 3 })).toMatchObject(waits);
     }),
 );
 
@@ -3843,56 +3866,24 @@ it.effect(
 // does, within the same 3, but never the spacing (ARCHITECTURE.md, Waits,
 // "Start now jumps the queue").
 it.effect(
-  "a look-up's own probe passes a site's cap that downloads fill, never its spacing, while fewer than 3 look-ups run past it, and never takes a place under it, while a download and any other probe wait",
+  "a look-up never waits for a place that downloads fill, a person's or a list's, while a download does",
   () =>
     Effect.gen(function* () {
       const h = yield* setupWith({ slots: { probe: 5 } });
-      h.set.gentle = "off";
-      yield* h.probe("a", "https://example.org/a");
-      const a = yield* h.call;
-      const data = ((yield* h.finish(a, { ok: probed(a.link) })).e as { value: Probed }).value
-        .fetchData;
-      yield* TestClock.adjust("1 second");
-      yield* h.fetch("t1", "example.org", data);
-      const t1 = yield* h.call;
-      yield* TestClock.adjust("1 second");
-      yield* h.fetch("t2", "example.org", data);
-      yield* h.call;
-      const lookUp = { lookUp: true } as const;
-      expect(yield* h.probe("l1", "https://example.org/l1", lookUp)).toMatchObject({
-        hold: { code: "pacing", until: 3 * S },
-      });
-      yield* TestClock.adjust("1 second");
-      expect(yield* h.probe("l1", "https://example.org/l1", lookUp)).toEqual({ _tag: "started" });
-      yield* TestClock.adjust("1 second");
-      expect(yield* h.fetch("t3", "example.org", data)).toMatchObject({
-        hold: { code: "pacing", startNow: true },
-      });
-      expect(yield* h.probe("q", "https://example.org/q")).toMatchObject({
-        hold: { code: "pacing", startNow: true },
-      });
-      const ls = [yield* h.call];
-      for (const l of ["l2", "l3"]) {
-        expect(yield* h.probe(l, `https://example.org/${l}`, lookUp)).toEqual({ _tag: "started" });
-        ls.push(yield* h.call);
-        yield* TestClock.adjust("1 second");
+      const data = yield* lookedUp(h);
+      for (const task of ["t1", "t2"]) {
+        yield* h.fetch(task, "example.org", data);
+        yield* h.call;
+        yield* TestClock.adjust("1 minute");
       }
-      expect(yield* h.probe("l4", "https://example.org/l4", lookUp)).toMatchObject({
-        hold: { code: "pacing", startNow: true },
+      const full = { hold: { code: "pacing", params: { cap: true }, startNow: true } };
+      expect(yield* h.fetch("t3", "example.org", data)).toMatchObject(full);
+      expect(yield* h.probe("l", "https://example.org/l", { lookUp: true })).toEqual({
+        _tag: "started",
       });
-      yield* h.finish(t1, { ok: [] });
-      expect(yield* h.fetch("t3", "example.org", data)).toEqual({ _tag: "started" });
-      yield* h.call;
-      yield* TestClock.adjust("1 second");
-      yield* h.finish(ls[0]!, { ok: probed(ls[0]!.link) });
-      expect(yield* h.probe("l4", "https://example.org/l4", lookUp)).toEqual({ _tag: "started" });
-      ls.push(yield* h.call);
-      // Every look-up ended, the cap is the downloads' again.
-      for (const l of ls.slice(1)) yield* h.finish(l, { ok: probed(l.link) });
-      yield* TestClock.adjust("1 second");
-      expect(yield* h.fetch("t4", "example.org", data)).toMatchObject({
-        hold: { code: "pacing", startNow: true },
-      });
+      yield* TestClock.adjust("1 minute");
+      expect(yield* h.probe("q", "https://example.org/q")).toEqual({ _tag: "started" });
+      expect(yield* h.fetch("t3", "example.org", data)).toMatchObject(full);
     }),
 );
 
@@ -3902,51 +3893,37 @@ it.effect(
 // does, never its spacing (ARCHITECTURE.md, Waits, "Start now jumps the
 // queue").
 it.effect(
-  "a download's thumbnail and subtitles beside its file pass a site's cap that other downloads fill, never its spacing, and never take a place under it, while fewer than 3 requests someone waits on run past it, and while a subtitles-only download waits",
+  "subtitles and pictures go while downloads fill a site, 3 of them at once with a short pause of their own, which no look-up's pause lengthens",
   () =>
     Effect.gen(function* () {
-      const h = yield* setupWith({ slots: { probe: 5 } });
-      h.set.gentle = "off";
-      yield* h.probe("a", "https://example.org/a");
+      const h = yield* setupWith({ slots: { probe: 9 } });
+      const data = yield* lookedUp(h);
+      for (const task of ["t1", "t2"]) {
+        yield* h.fetch(task, "example.org", data);
+        yield* h.call;
+        yield* TestClock.adjust("1 minute");
+      }
+      yield* h.probe("l", "https://example.org/l");
+      yield* h.call;
+      const extra = (task: string, request: "thumbnail" | "subtitles") =>
+        h.fetch(task, "example.org", data, { request, role: "extra" });
+      expect(yield* extra("a", "thumbnail")).toEqual({ _tag: "started" });
       const a = yield* h.call;
-      const data = ((yield* h.finish(a, { ok: probed(a.link) })).e as { value: Probed }).value
-        .fetchData;
-      yield* TestClock.adjust("1 second");
-      yield* h.fetch("t1", "example.org", data);
-      const t1 = yield* h.call;
-      yield* TestClock.adjust("1 second");
-      yield* h.fetch("t2", "example.org", data);
-      yield* h.call;
-      const thumbnail = { request: "thumbnail", role: "extra" } as const;
-      expect(yield* h.fetch("a", "example.org", data, thumbnail)).toMatchObject({
-        hold: { code: "pacing", until: 3 * S },
+      expect(yield* extra("b", "subtitles")).toMatchObject({
+        hold: { code: "pacing", params: { cap: false } },
       });
-      yield* TestClock.adjust("1 second");
-      expect(yield* h.fetch("a", "example.org", data, thumbnail)).toEqual({ _tag: "started" });
-      yield* h.call;
-      yield* TestClock.adjust("1 second");
-      expect(
-        yield* h.fetch("a", "example.org", data, { request: "subtitles", role: "extra" }),
-      ).toEqual({ _tag: "started" });
-      yield* h.call;
-      yield* TestClock.adjust("1 second");
-      expect(yield* h.fetch("c", "example.org", data, { request: "subtitles" })).toMatchObject({
-        hold: { code: "pacing", startNow: true },
+      yield* TestClock.adjust("2 seconds");
+      expect(yield* extra("b", "subtitles")).toEqual({ _tag: "started" });
+      yield* TestClock.adjust("2 seconds");
+      // Subtitles alone, as a download of its own.
+      const alone = { request: "subtitles" } as const;
+      expect(yield* h.fetch("c", "example.org", data, alone)).toEqual({ _tag: "started" });
+      yield* TestClock.adjust("2 seconds");
+      expect(yield* extra("d", "thumbnail")).toMatchObject({
+        hold: { code: "pacing", params: { cap: true } },
       });
-      expect(yield* h.fetch("t3", "example.org", data)).toMatchObject({
-        hold: { code: "pacing", startNow: true },
-      });
-      // A third past the cap, a look-up's, and a fourth waits.
-      expect(yield* h.probe("l", "https://example.org/l", { lookUp: true })).toEqual({
-        _tag: "started",
-      });
-      yield* h.call;
-      yield* TestClock.adjust("1 second");
-      expect(yield* h.fetch("b", "example.org", data, thumbnail)).toMatchObject({
-        hold: { code: "pacing", startNow: true },
-      });
-      yield* h.finish(t1, { ok: [] });
-      expect(yield* h.fetch("t3", "example.org", data)).toEqual({ _tag: "started" });
+      yield* h.finish(a, { ok: [] });
+      expect(yield* extra("d", "thumbnail")).toEqual({ _tag: "started" });
     }),
 );
 
@@ -3957,7 +3934,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      h.set.gentle = "off";
+      yield* h.otherSites({ pause: 1000 });
       yield* h.probe("now", "https://example.org/now", { extra: 3 });
       const now = yield* h.call;
       yield* TestClock.adjust("1 second");
@@ -3975,40 +3952,36 @@ it.effect(
 // Waits, "Start now jumps the queue"); whether a slot has room is Host's
 // (host.test.ts, "a lease past the slots moves into a slot …").
 it.effect(
-  "moves a step's attempt that runs past the slots into its turn only while the site's cap has room, a look-up's own probe even with none, and its run's next downloader goes in its turn too, moved during the attempt or between two",
+  "moves a step's attempt that runs past the slots into its turn, a download only while the site has room for one more at once, a look-up always, and its run's next downloader goes in its turn too, moved during the attempt or between two",
   () =>
     Effect.gen(function* () {
-      const h = yield* setupWith({ slots: { probe: 4 } });
-      h.set.gentle = "off";
-      yield* h.probe("now", "https://example.org/now", { extra: 3 });
+      const h = yield* setupWith({ slots: { probe: 4, network: 4 } });
+      const data = yield* lookedUp(h);
+      yield* h.fetch("now", "example.org", data, { extra: 3 });
       yield* h.call;
-      yield* TestClock.adjust("1 second");
-      yield* h.probe("r1", "https://example.org/r1");
+      yield* TestClock.adjust("1 minute");
+      yield* h.fetch("r1", "example.org", data);
       const r1 = yield* h.call;
-      yield* TestClock.adjust("1 second");
-      yield* h.probe("r2", "https://example.org/r2");
-      const r2 = yield* h.call;
-      const now = h.step("now", "probe");
-      // The cap is full of the queue's own requests.
+      yield* TestClock.adjust("1 minute");
+      yield* h.fetch("r2", "example.org", data);
+      yield* h.call;
+      const now = h.step("now", "fetch");
+      // The queue's own fill the site.
       expect(yield* h.sites.intoTurn(now)).toBe(false);
       expect(h.sites.runsPast(now)).toBe(true);
-      // A look-up's own probe stays past the cap, as a look-up's, and only
-      // moves into a slot.
-      yield* TestClock.adjust("1 second");
+      yield* TestClock.adjust("1 minute");
       yield* h.probe("lk", "https://example.org/lk", { extra: 3, lookUp: true });
-      const lk = yield* h.call;
+      yield* h.call;
       expect(yield* h.sites.intoTurn(h.step("lk", "probe"))).toBe(true);
       expect(h.sites.runsPast(h.step("lk", "probe"))).toBe(false);
-      yield* h.finish(lk, { ok: probed(lk.link) });
-      yield* h.finish(r1, { ok: probed(r1.link) });
+      yield* h.finish(r1, { ok: [] });
       expect(yield* h.sites.intoTurn(now)).toBe(true);
       expect(h.sites.runsPast(now)).toBe(false);
-      // It holds the place r1 left: the queue's next request waits for it.
-      yield* TestClock.adjust("1 second");
-      expect(yield* h.probe("b", "https://example.org/b")).toMatchObject({
-        hold: { code: "pacing" },
+      // It holds the place r1 left: the queue's next download waits for it.
+      yield* TestClock.adjust("1 minute");
+      expect(yield* h.fetch("b", "example.org", data)).toMatchObject({
+        hold: { code: "pacing", params: { cap: true } },
       });
-      yield* h.finish(r2, { ok: probed(r2.link) });
       // Moved, its run's next attempt, at the ladder's next downloader,
       // goes in its turn as well.
       const l = yield* ladderSetup;
@@ -4065,7 +4038,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setupWith({ slots: { network: 1 }, speedLimit: 1_000_000 });
-      h.set.gentle = "off";
+      yield* h.otherSites({ pause: 1000 });
       yield* h.probe("a", "https://example.org/a");
       const a = yield* h.call;
       const data = ((yield* h.finish(a, { ok: probed(a.link) })).e as { value: Probed }).value
@@ -4103,7 +4076,7 @@ it.effect(
     Effect.gen(function* () {
       // As many slots as the site takes requests at once.
       const h = yield* setupWith({ slots: { network: 2 } });
-      h.set.gentle = "off";
+      yield* h.otherSites({ pause: 1000 });
       yield* h.probe("a", "https://example.org/a");
       const a = yield* h.call;
       const data = ((yield* h.finish(a, { ok: probed(a.link) })).e as { value: Probed }).value
@@ -4175,7 +4148,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setupWith({ slots: { network: 1 } });
-      h.set.gentle = "off";
+      yield* h.otherSites({ pause: 1000 });
       yield* h.probe("a", "https://example.org/a");
       const a = yield* h.call;
       const data = ((yield* h.finish(a, { ok: probed(a.link) })).e as { value: Probed }).value
@@ -4230,8 +4203,8 @@ it.effect(
 // it once a run fetches others, so it isn't read as the next run's.
 it.effect("forgets a fetch's size until its next run says one", () =>
   Effect.gen(function* () {
-    const { sites, set, probe, fetch, call, finish, step } = yield* setup;
-    set.gentle = "off";
+    const { sites, probe, fetch, call, finish, step, otherSites } = yield* setup;
+    yield* otherSites({ pause: 1000 });
     yield* probe("a", "https://example.org/a");
     const a = yield* call;
     const data = ((yield* finish(a, { ok: probed(a.link) })).e as { value: Probed }).value
@@ -4259,8 +4232,8 @@ it.effect(
   "a running fetch says when it should end at its speed, and nothing of it while its size or its speed isn't known or would take years, or once it is stopped",
   () =>
     Effect.gen(function* () {
-      const { sites, set, probe, fetch, call, finish, step } = yield* setup;
-      set.gentle = "off";
+      const { sites, probe, fetch, call, finish, step, otherSites } = yield* setup;
+      yield* otherSites({ pause: 1000 });
       yield* probe("a", "https://example.org/a");
       const a = yield* call;
       const data = ((yield* finish(a, { ok: probed(a.link) })).e as { value: Probed }).value
@@ -4292,8 +4265,8 @@ it.effect(
   "keeps a stopped fetch's bytes, without its speed, until its next attempt passes them, the step or its task ends, or Tasks forgets them for a run of other picks",
   () =>
     Effect.gen(function* () {
-      const { sites, set, probe, fetch, call, finish, step } = yield* setup;
-      set.gentle = "off";
+      const { sites, probe, fetch, call, finish, step, otherSites } = yield* setup;
+      yield* otherSites({ pause: 1000 });
       yield* probe("a", "https://example.org/a");
       const a = yield* call;
       const data = ((yield* finish(a, { ok: probed(a.link) })).e as { value: Probed }).value
@@ -4362,8 +4335,8 @@ it.effect(
 // next start, so enough of them held the site on pacing for good.
 it.effect("an attempt that can't set up ends failed and gives back what it took", () =>
   Effect.gen(function* () {
-    const { set, dir, probe, call, end } = yield* setup;
-    set.gentle = "off";
+    const { dir, probe, call, end, otherSites } = yield* setup;
+    yield* otherSites({ pause: 1000 });
     fs.writeFileSync(path.join(dir, "tmp"), "");
     for (const task of ["a", "b"]) {
       yield* Effect.exit(probe(task, `https://example.org/${task}`));
@@ -4682,7 +4655,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      h.set.gentle = "off";
+      yield* h.otherSites({ pause: 1000 });
       h.signInSettings.use = "always";
       const cookie = { name: "sid", value: "v", domain: ".example.org", path: "/" };
       yield* h.push("example.org", [cookie]);
@@ -5162,7 +5135,7 @@ it.effect("a downloader that can't read a link spends none of a signed-in accoun
     // And no start was counted toward the account's hour.
     const starts = yield* h.sql<{
       readonly n: number;
-    }>`SELECT count(*) AS n FROM sites_account_starts`;
+    }>`SELECT count(*) AS n FROM sites_starts`;
     expect(starts[0]!.n).toBe(1);
   }),
 );
@@ -9238,7 +9211,7 @@ it.effect(
 const switchedList = Effect.gen(function* () {
   const h = yield* setup;
   // A second between the site's requests, three between the account's.
-  h.set.gentle = "off";
+  yield* h.otherSites({ pause: 1000 });
   yield* h.push("example.org", [{ name: "sid", value: "v", domain: ".example.org", path: "/" }]);
   const away = failing({ _tag: "downloader", why: "turned_away" });
   const byName = { ...away, code: "gone_or_closed" } as DownloaderError;
@@ -9248,7 +9221,7 @@ const switchedList = Effect.gen(function* () {
   const switched = (tasks: ReadonlyArray<string>, refusal: DownloaderError) =>
     Effect.forEach(tasks, (task) =>
       Effect.gen(function* () {
-        yield* TestClock.adjust("2 seconds");
+        yield* TestClock.adjust("10 seconds");
         expect(yield* offer(task)).toEqual({ _tag: "started" });
         const c = yield* h.call;
         expect(c.run.cookies).toBeUndefined();
@@ -9264,7 +9237,7 @@ const switchedList = Effect.gen(function* () {
     x: Parameters<typeof h.probe>[2] = {},
   ) =>
     Effect.gen(function* () {
-      yield* TestClock.adjust("5 seconds");
+      yield* TestClock.adjust("10 seconds");
       expect(yield* offer(task, x)).toEqual({ _tag: "started" });
       const c = yield* h.call;
       expect(c.run.cookies).toBeDefined();
@@ -9299,7 +9272,7 @@ it.effect(
       expect((yield* h.finish(yield* h.call, { error: h.byName })).e).toMatchObject({
         hold: { code: "pacing" },
       });
-      yield* TestClock.adjust("5 seconds");
+      yield* TestClock.adjust("10 seconds");
       expect(yield* own).toEqual({ _tag: "started" });
     }),
 );
@@ -9320,7 +9293,7 @@ it.effect(
       // Pressed too, it is in line behind that one.
       expect(yield* h.offer("c", { tryAt })).toMatchObject({ hold: { code: "pacing" } });
       expect((yield* h.finish(b, { error: h.away })).e).toMatchObject(waits);
-      yield* TestClock.adjust("5 seconds");
+      yield* TestClock.adjust("10 seconds");
       const held = [yield* h.offer("b", { tryAt }), yield* h.offer("c", { tryAt })];
       for (const w of held) expect(w).toMatchObject(waits);
       const retriedAt = yield* h.stamp;
@@ -9328,7 +9301,7 @@ it.effect(
       // Two sent again, one refused by name and one the account opens.
       const again = { epoch: 2, retriedAt };
       for (const task of ["d", "a"]) {
-        yield* TestClock.adjust("2 seconds");
+        yield* TestClock.adjust("10 seconds");
         expect(yield* h.offer(task, again)).toEqual({ _tag: "started" });
         yield* h.finish(yield* h.call, { error: h.byName });
       }
@@ -9741,83 +9714,226 @@ it.effect(
     }),
 );
 
-// Bug: under Very gently a look-up's tool slept 40 s between its own
-// requests, so a Mix took minutes to look up.
+// Bug: a look-up's tool slept 40 s between its own requests, so a Mix took
+// minutes to look up.
 it.effect(
-  "Gentle scales a download's spacing and any other probe's, its downloader's own requests' included, never a look-up's",
+  "a person's first 3 look-ups skip the site's pause and the rest wait it out, each pause with none sent gives one back, and their downloader waits a third as long between its own requests",
   () =>
     Effect.gen(function* () {
-      const h = yield* setup;
-      h.set.gentle = "careful";
-      const lookUp = { lookUp: true } as const;
-      expect(yield* h.probe("a", "https://example.org/a", lookUp)).toEqual({ _tag: "started" });
-      const a = yield* h.call;
-      // The default rule's 1 s, as Off has it.
-      expect(yield* a.run.spacing.get).toBe(1_000);
-      const ok = yield* h.finish(a, { ok: probed("https://example.org/a") });
-      const data = ((ok.e as { value: Probed }).value as Probed).fetchData;
-      yield* TestClock.adjust("1 second");
-      expect(yield* h.probe("b", "https://example.org/b", lookUp)).toEqual({ _tag: "started" });
-      yield* h.finish(yield* h.call, { ok: probed("https://example.org/b") });
-      // Eight times 1 s from the look-up's start, for a probe no one waits on
-      // as for a download.
-      const held = { _tag: "hold", hold: { code: "pacing", until: 9 * S } };
-      expect(yield* h.probe("c", "https://example.org/c")).toMatchObject(held);
-      expect(yield* h.fetch("f", "example.org", data)).toMatchObject(held);
-      yield* TestClock.adjust("8 seconds");
-      expect(yield* h.probe("c", "https://example.org/c")).toEqual({ _tag: "started" });
-      const c = yield* h.call;
-      expect(yield* c.run.spacing.get).toBe(8_000);
-      yield* h.finish(c, { ok: probed("https://example.org/c") });
-      yield* TestClock.adjust("8 seconds");
-      expect(yield* h.fetch("f", "example.org", data)).toEqual({ _tag: "started" });
-      expect(yield* (yield* h.call).run.spacing.get).toBe(8_000);
+      const h = yield* setupWith({ slots: { probe: 20 } });
+      const add = (task: string, click = true) =>
+        h.probe(task, `https://example.org/${task}`, click ? { lookUp: true } : {});
+      const goes = (task: string, click = true) =>
+        Effect.gen(function* () {
+          expect(yield* add(task, click)).toEqual({ _tag: "started" });
+          return yield* h.call;
+        });
+      const first = yield* goes("a");
+      expect(yield* first.run.spacing.get).toBeCloseTo(2800 / 3);
+      yield* goes("b");
+      yield* goes("c");
+      const held = { _tag: "hold", hold: { code: "pacing", params: { cap: false } } };
+      expect(yield* add("d")).toMatchObject({ ...held, hold: { until: 3 * S } });
+      yield* TestClock.adjust("3 seconds");
+      const queued = yield* goes("e", false);
+      expect(yield* queued.run.spacing.get).toBe(2800);
+      expect(yield* add("d")).toMatchObject(held);
+      yield* TestClock.adjust("6 seconds");
+      yield* goes("d");
+      expect(yield* add("f")).toMatchObject(held);
     }),
 );
 
 it.effect(
-  "signed in, Gentle scales the account's spacing for a download, the downloader's own requests' included, and divides its hourly budget, a look-up's start counted",
+  "a site whose files come from other servers has its downloads wait only for a place, never for the pause or the hour that hold its look-ups",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setupWith({ slots: { probe: 5, network: 5 } });
+      const link = (id: string) => `https://www.youtube.com/watch?v=${id.repeat(11)}`;
+      yield* h.probe("a", link("a"));
+      const data = (
+        (yield* h.finish(yield* h.call, { ok: probed(link("a")) })).e as { value: Probed }
+      ).value.fetchData;
+      yield* h.sites.setLimits("youtube", undefined, { hour: 1 });
+      expect(yield* h.probe("b", link("b"))).toMatchObject({
+        hold: { code: "pacing", until: 3600 * S },
+      });
+      expect(yield* h.fetch("f1", "youtube", data)).toEqual({ _tag: "started" });
+      expect(yield* h.fetch("f2", "youtube", data)).toEqual({ _tag: "started" });
+      expect(yield* h.fetch("f3", "youtube", data)).toMatchObject({
+        hold: { code: "pacing", params: { cap: true } },
+      });
+      expect(yield* h.sites.gate("youtube")).toMatchObject({
+        atOnce: { used: 2, most: 2, own: 2 },
+        hour: { used: 1, most: 1, own: 300 },
+      });
+    }),
+);
+
+it.effect(
+  "a person's own numbers hold at once for those in line, asking less or more, and after a restart, and null gives Arroxy's back",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      h.set.gentle = "careful";
+      const q = yield* queueOf(h, {
+        a: "https://example.org/a",
+        b: "https://example.org/b",
+      });
+      yield* q.add("a");
+      yield* q.add("b");
+      expect(q.code("b")).toBe("pacing");
+      const a = yield* h.call;
+      yield* h.sites.setLimits("example.org", undefined, { pause: 60_000, hour: 5 });
+      yield* TestClock.adjust("30 seconds");
+      yield* q.settle;
+      expect(q.code("b")).toBe("pacing");
+      yield* h.sites.setLimits("example.org", undefined, { pause: 20_000 });
+      yield* q.settle;
+      expect((yield* h.call).link).toBe("https://example.org/b");
+      const { e } = yield* h.finish(a, { ok: probed(a.link) });
+      const data = (e as { readonly value: Probed }).value.fetchData;
+      yield* h.sites.setLimits("example.org", undefined, { atOnce: 1, pause: 0 });
+      expect(yield* h.fetch("f1", "example.org", data)).toEqual({ _tag: "started" });
+      const held = yield* h.fetch("f2", "example.org", data);
+      expect(held).toMatchObject({ hold: { code: "pacing", params: { cap: true } } });
+      const woken = yield* Effect.forkChild(h.wakes(held), { startImmediately: true });
+      yield* h.sites.setLimits("example.org", undefined, { atOnce: 2 });
+      yield* Fiber.join(woken);
+      yield* h.sites.setLimits("example.org", undefined, { pause: 20_000 });
+      yield* h.restart;
+      const set = yield* h.sites.gate("example.org");
+      expect(set).toMatchObject({
+        atOnce: { most: 2, own: 2 },
+        pause: { most: 20_000, own: 3000 },
+        hour: { most: 5, own: 0 },
+      });
+      yield* h.sites.setLimits("example.org", undefined, { pause: null });
+      expect(yield* h.sites.gate("example.org")).toMatchObject({
+        pause: { most: 3000 },
+        hour: { most: 5 },
+      });
+      yield* h.sites.setLimits("example.org", undefined, null);
+      expect(yield* h.sites.gate("example.org")).toMatchObject({ hour: { most: 0 } });
+    }),
+);
+
+// Bug: the next account took the last one's id, and its raised numbers with it.
+it.effect(
+  "an account's own numbers never let more run than the site's, and go once the sign-ins are reset, never on to the next account",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setupWith({ slots: { network: 9 } });
+      h.signInSettings.use = "always";
+      const signIn = (value: string) =>
+        h.push("example.org", [{ name: "sid", value, domain: ".example.org", path: "/" }]);
+      yield* signIn("one");
+      const data = yield* lookedUp(h);
+      const { account, hour } = (yield* h.sites.gate("example.org")).accounts[0]!;
+      yield* h.sites.setLimits("example.org", undefined, { atOnce: 1 });
+      yield* h.sites.setLimits("example.org", account, { atOnce: 9, pause: 0, hour: 500 });
+      expect(yield* h.fetch("a", "example.org", data)).toEqual({ _tag: "started" });
+      yield* TestClock.adjust("1 minute");
+      expect(yield* h.fetch("b", "example.org", data)).toMatchObject({
+        hold: { code: "pacing", params: { cap: true } },
+      });
+      yield* h.sites.forgetAccounts;
+      yield* signIn("two");
+      yield* h.probe("c", "https://example.org/c");
+      const next = {
+        atOnce: { most: 1, own: 2 },
+        accounts: [{ atOnce: { own: 2 }, pause: { most: 9000 }, hour: { most: hour.own } }],
+      };
+      expect(yield* h.sites.gate("example.org")).toMatchObject(next);
+      yield* h.restart;
+      expect(yield* h.sites.gate("example.org")).toMatchObject(next);
+    }),
+);
+
+it.effect(
+  "an account's subtitles and pictures wait out its pause, where the site itself serves its files",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setupWith({ slots: { probe: 9 } });
       h.signInSettings.use = "always";
       yield* h.push("example.org", [
         { name: "sid", value: "v", domain: ".example.org", path: "/" },
       ]);
-      expect(yield* h.probe("p", "https://example.org/p", { lookUp: true })).toEqual({
-        _tag: "started",
+      const data = yield* lookedUp(h);
+      const extra = (task: string) =>
+        h.fetch(task, "example.org", data, { request: "subtitles", role: "extra" });
+      expect(yield* extra("a")).toEqual({ _tag: "started" });
+      yield* h.call;
+      yield* TestClock.adjust("5 seconds");
+      expect(yield* extra("b")).toMatchObject({
+        hold: { code: "pacing", params: { cap: false } },
       });
-      const p = yield* h.call;
-      // The account's 3 s (no rule: the default), as Off has it.
-      expect(yield* p.run.spacing.get).toBe(3_000);
-      const ok = yield* h.finish(p, { ok: probed("https://example.org/p") });
-      const data = ((ok.e as { value: Probed }).value as Probed).fetchData;
-      yield* TestClock.adjust("24 seconds");
-      expect(yield* h.fetch("t0", "example.org", data)).toEqual({ _tag: "started" });
-      const c = yield* h.call;
-      // Eight times over.
-      expect(yield* c.run.spacing.get).toBe(24_000);
-      yield* h.finish(c, { ok: [] });
-      yield* TestClock.adjust("23 seconds");
-      expect(yield* h.fetch("t1", "example.org", data)).toMatchObject({
-        _tag: "hold",
-        hold: { code: "pacing", until: 48 * S },
-      });
-      yield* TestClock.adjust("1 second");
-      expect(yield* h.fetch("t1", "example.org", data)).toEqual({ _tag: "started" });
-      yield* h.finish(yield* h.call, { ok: [] });
-      // The default 120 starts an hour, eight times fewer: 15, the look-up's
-      // among them.
-      for (let i = 2; i < 14; i++) {
-        yield* TestClock.adjust("24 seconds");
-        expect(yield* h.fetch(`t${i}`, "example.org", data)).toEqual({ _tag: "started" });
-        yield* h.finish(yield* h.call, { ok: [] });
+      yield* TestClock.adjust("4 seconds");
+      expect(yield* extra("b")).toEqual({ _tag: "started" });
+    }),
+);
+
+// Each telling has a client read every one of thousands in line again.
+it.effect(
+  "those a full hour holds hear of it at most once a minute while it lets one go after another, always of the last change, and at once of a person's",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setupWith({ slots: { probe: 99 } });
+      yield* h.otherSites({ pause: 0, hour: 9 });
+      const names = Array.from({ length: 30 }, (_, i) => `t${i}`);
+      const q = yield* queueOf(
+        h,
+        Object.fromEntries(names.map((n) => [n, `https://example.org/${n}`])),
+      );
+      yield* Effect.forkChild(
+        Effect.forever(Effect.flatMap(h.call, (c) => h.finish(c, { ok: probed(c.link) }))),
+      );
+      // The hour's 9 go 5 seconds apart, and so do the next 9 an hour later.
+      for (const n of names) {
+        yield* q.add(n);
+        yield* TestClock.adjust("5 seconds");
       }
-      yield* TestClock.adjust("24 seconds");
-      expect(yield* h.fetch("over", "example.org", data)).toMatchObject({
-        _tag: "hold",
-        hold: { code: "pacing", until: 60 * 60 * S },
+      yield* TestClock.adjust("55 minutes");
+      yield* q.settle;
+      h.told.length = 0;
+      for (let seconds = 0; seconds < 5 * 60; seconds += 5) {
+        yield* TestClock.adjust("5 seconds");
+        yield* q.settle;
+      }
+      expect(q.code("t29")).toBe("pacing");
+      expect((yield* h.sites.gate("example.org")).hour).toMatchObject({ used: 9 });
+      expect(h.told.length).toBeGreaterThanOrEqual(2);
+      expect(h.told.length).toBeLessThanOrEqual(3);
+      // A person's own change is heard at once, each time.
+      for (const hour of [8, 7]) {
+        h.told.length = 0;
+        yield* h.otherSites({ pause: 0, hour });
+        expect(h.told).not.toEqual([]);
+      }
+    }),
+);
+
+it.effect(
+  "an account's hour counts its look-ups on every connection, a site's those of everyone on one, and both outlast a restart",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setupWith({ slots: { probe: 20 } });
+      yield* h.otherSites({ pause: 0, hour: 3 });
+      h.signInSettings.use = "always";
+      yield* h.push("example.org", [
+        { name: "sid", value: "v", domain: ".example.org", path: "/" },
+      ]);
+      const goes = (task: string) => h.probe(task, `https://example.org/${task}`);
+      yield* goes("a");
+      const { account } = (yield* h.sites.gate("example.org")).accounts[0]!;
+      yield* h.sites.setLimits("example.org", account, { pause: 0, hour: 2 });
+      h.set.route = { _tag: "proxy", url: "http://127.0.0.1:1" };
+      yield* TestClock.adjust("1 minute");
+      expect(yield* goes("b")).toEqual({ _tag: "started" });
+      yield* h.restart;
+      expect(yield* goes("c")).toMatchObject({ hold: { code: "pacing", until: 3600 * S } });
+      expect(yield* h.sites.gate("example.org")).toMatchObject({
+        hour: { used: 1, most: 3 },
+        accounts: [{ account, hour: { used: 2, most: 2 } }],
       });
     }),
 );
@@ -9872,7 +9988,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      h.set.gentle = "off";
+      yield* h.otherSites({ pause: 1000 });
       h.signInSettings.use = "always";
       yield* h.push("example.org", [
         { name: "sid", value: "v", domain: ".example.org", path: "/" },
@@ -11069,7 +11185,7 @@ it.effect(
 it.effect("a playback's retries are its own, and go when it is stopped", () =>
   Effect.gen(function* () {
     const h = yield* setup;
-    h.set.gentle = "off";
+    yield* h.otherSites({ pause: 1000 });
     const y = "https://youtu.be/aaaaaaaaaaa";
     yield* h.probe("y", y);
     const ok = yield* h.finish(yield* h.call, { ok: probed(y) });
@@ -11094,7 +11210,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      h.set.gentle = "off";
+      yield* h.otherSites({ pause: 1000 });
       const y = "https://www.youtube.com/watch?v=aaaaaaaaaaa";
       yield* h.probe("y", y);
       const ok = yield* h.finish(yield* h.call, { ok: probed(y) });
@@ -11721,7 +11837,7 @@ it.effect(
 // from there once, not once for each download or retry.
 const bareSetup = Effect.gen(function* () {
   const h = yield* setup;
-  h.set.gentle = "off";
+  yield* h.otherSites({ pause: 1000 });
   const refusal = { error: failing({ _tag: "cooldown", on: "site", blocked: true }) };
   const at = (task: string) => `https://example.org/${task}`;
   // One that lasts and one a site renews, which page code can't read, and a
@@ -11915,6 +12031,7 @@ it.effect(
       const tryAt = yield* h.press;
       const tried: Array<string> = [];
       for (const name of all) {
+        yield* TestClock.adjust("10 seconds");
         if ((yield* h.offered(name, { tryAt }))._tag !== "started") continue;
         tried.push(name);
         yield* h.account(name, "refuses");

@@ -1787,7 +1787,6 @@
       "beside": "Obok witryny",
       "over": "Nałożony na witrynę"
     },
-    "gentleCustom": "Niestandardowe: {factor} razy wolniej",
     "desktopOnlyComputer": "Otwieranie Arroxy przy logowaniu do systemu, zasobnik systemowy, powiadomienia, skrót klawiszowy pobierania, skopiowane linki i wiersz polecenia są dostępne tylko w aplikacji na komputer.",
     "desktopOnlyExplore": "Ekran „Odkrywaj” jest dostępny tylko w aplikacji na komputer.",
     "startAndClose": "Uruchamianie i zamykanie",

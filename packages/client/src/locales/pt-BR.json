@@ -1726,11 +1726,6 @@
       "all": "Todas"
     },
     "none": "Nenhum",
-    "gentle": {
-      "off": "Desligado",
-      "balanced": "Com cuidado",
-      "careful": "Com muito cuidado"
-    },
     "give_up_after": {
       "hour": "Parar após uma hora",
       "day": "Parar após um dia",
@@ -1876,8 +1871,6 @@
     "speed_limit": "Limite de velocidade",
     "speed_limitHint": "Para todos os downloads juntos: se houver apenas um, ele pode usar o limite inteiro. As atualizações do Arroxy e das ferramentas dele não têm limite.",
     "route": "Conectar",
-    "gentle": "Pegar leve com os sites",
-    "gentleHint": "Esperar mais entre as solicitações diminui a chance de um site bloquear você.",
     "give_up_after": "Quando um download continua falhando",
     "give_up_afterHint": "O Arroxy para antes se os outros downloads do site funcionarem. Falta de internet, unidade cheia ou um pedido do site para ir mais devagar nunca contam como falha.",
     "sign_in_mode": "De onde vêm os logins",

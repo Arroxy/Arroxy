@@ -1787,7 +1787,6 @@
       "beside": "Sitenin yanında",
       "over": "Sitenin üzerinde"
     },
-    "gentleCustom": "Özel: {factor} kat daha yavaş",
     "desktopOnlyComputer": "Oturum açıldığında başlatma, bildirim alanı, bildirimler, indirme kısayolu, kopyalanan bağlantılar ve komut satırı masaüstü uygulamasına aittir.",
     "desktopOnlyExplore": "Keşfet yalnızca masaüstü uygulamasında kullanılabilir.",
     "startAndClose": "Başlatma ve kapatma",

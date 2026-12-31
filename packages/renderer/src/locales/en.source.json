@@ -7398,10 +7398,6 @@
         "note": "Name of a search option that searches YouTube itself in the choice list. A brand name."
       }
     },
-    "gentleCustom": {
-      "text": "Custom: {factor} times slower",
-      "note": "Describes a custom waiting setting for the go-easy-on-sites option. {factor} is a number: how many times longer the app waits between requests than normal."
-    },
     "desktopOnlyComputer": {
       "text": "Starting at login, the tray, notifications, the download shortcut, copied links and the command line belong to the desktop app.",
       "note": "Note shown when Settings is opened from a phone or another device. These computer-specific options exist only in the desktop app on the computer itself."

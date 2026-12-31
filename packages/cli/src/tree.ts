@@ -35,6 +35,7 @@ import { HowMany } from "@arroxy/contract/values";
 import { forward, read } from "@arroxy/contract/decode";
 import { PlanAnswer } from "@arroxy/contract/plan";
 import { commandLine, jsonTyped, jsonWord, shellWord } from "@arroxy/os/commandLine";
+import { lengthTyped } from "@arroxy/client/length";
 import { type FieldFlags, fieldFlags, flagName, keyOf, overFlags, valueOf } from "./flags.ts";
 import { decidedLegend, picksText } from "./why.ts";
 import { coreStopped, dataFolder } from "./core.ts";
@@ -81,7 +82,7 @@ import {
   updateLines,
 } from "./report.ts";
 import { language, say, wordsFor } from "./say.ts";
-import { howManyValue, setPairs, stateOf, usage, usageSay } from "./values.ts";
+import { howManyValue, lengthOf, setPairs, stateOf, usage, usageSay } from "./values.ts";
 import {
   inputText,
   measureText,
@@ -2408,6 +2409,7 @@ const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
   // A vote names a feature or a language, which `feature` and `language` take.
   if (t.type === "vote") commands.push(voteFeature, voteLanguage);
   if (t.type === "own_folder") commands.push(folderAdd);
+  if (t.type === "gate") commands.push(limitsSet, limitsReset);
   if (shelf !== undefined) commands.push(shelf.more({ ref: refArg, refJson: refFlag, pick }));
   // The import's answer names groups and profiles, which `bring` takes.
   if (t.type === "import") commands.push(importBring);
@@ -2812,6 +2814,84 @@ const folderAdd = Command.make(
   ]),
 );
 
+// `limits set` and `limits reset`: a person's own limits of a site, or of an
+// account there, by the id `limits show` prints.
+const limitsOf = {
+  site: Argument.String("site").pipe(
+    Argument.withDescription("A site, by its name or address, such as youtube or vimeo.com"),
+  ),
+  account: Flag.String("account").pipe(
+    Flag.withDescription("Of one account there, by the id arroxy limits show prints"),
+    Flag.optional,
+  ),
+};
+const writeLimits = (site: string, account: Option.Option<string>, limits: Obj | null) =>
+  Effect.gen(function* () {
+    const ref = { _tag: "gate", site };
+    const patch = {
+      ...Option.match(account, { onNone: () => ({}), onSome: (a) => ({ account: a }) }),
+      limits,
+    };
+    yield* reportWrite(yield* send({ _tag: "edit", batch: [{ ref, patch }] }));
+  }).pipe(Effect.catchTag("Refused", refused));
+const limitsSet = Command.make(
+  "set",
+  {
+    ...limitsOf,
+    atOnce: Flag.Int("at-once").pipe(
+      Flag.withDescription("Downloads that may run at once there"),
+      Flag.optional,
+    ),
+    pause: Flag.String("pause").pipe(
+      Flag.withDescription("The pause between links it looks up, such as 10s or 1m30s; 0 for none"),
+      Flag.optional,
+    ),
+    hour: Flag.Int("hour").pipe(
+      Flag.withDescription("Links it looks up in an hour; 0 for any number"),
+      Flag.optional,
+    ),
+  },
+  ({ site, account, atOnce, pause, hour }) =>
+    Effect.gen(function* () {
+      const ms = Option.isNone(pause)
+        ? undefined
+        : pause.value === "0"
+          ? 0
+          : Option.getOrElse(lengthOf(pause.value), () => {
+              const read = lengthTyped(pause.value);
+              return read.ok ? read.value : undefined;
+            });
+      if (Option.isSome(pause) && ms === undefined)
+        return yield* usageSay("tree.pauseNotTime", { value: pause.value });
+      if (Option.isNone(atOnce) && Option.isNone(hour) && ms === undefined)
+        return yield* usageSay("tree.limitsNone", {
+          command: "arroxy limits set youtube --pause 10s",
+        });
+      yield* writeLimits(site, account, {
+        ...(Option.isNone(atOnce) ? {} : { atOnce: atOnce.value }),
+        ...(ms === undefined ? {} : { pause: ms }),
+        ...(Option.isNone(hour) ? {} : { hour: hour.value }),
+      });
+    }),
+).pipe(
+  Command.withDescription(
+    "Set your own limits of a site: how many files at once, the pause between links and how many an hour. What you leave out stays",
+  ),
+  Command.withExamples([
+    {
+      command: "arroxy limits set youtube --pause 10s --hour 200",
+      description: "Go slower at YouTube",
+    },
+    {
+      command: "arroxy setting set other_sites --value-pause 5",
+      description: "Go slower at every site Arroxy has no limits of its own for",
+    },
+  ]),
+);
+const limitsReset = Command.make("reset", limitsOf, ({ site, account }) =>
+  writeLimits(site, account, null),
+).pipe(Command.withDescription("Go back to Arroxy's own limits of a site"));
+
 // `profile move`: the profile's `place` in the one list, beside another
 // profile or at an end, written at the revision it was read at.
 const moveCommand = (
@@ -2973,13 +3053,51 @@ const folderLines = (r: Obj, w: Wording): ReadonlyArray<string> => {
   ];
 };
 
+// How much of a site's limits is used, then of those of each account there, the
+// person's own beside Arroxy's.
+const gateLimits = (r: Obj): ReadonlyArray<string> => {
+  const seconds = (ms: unknown) => Math.round(Number(ms) / 100) / 10;
+  // Its three numbers, or an account's there, and Arroxy's own beside them where
+  // a person set others.
+  const limitsIn = (of: Obj) =>
+    (["atOnce", "pause", "hour"] as const).map((k) => (of[k] ?? { most: 0, own: 0 }) as Obj);
+  const numbers = (of: Obj) => {
+    const [atOnce, pause, hour] = limitsIn(of) as [Obj, Obj, Obj];
+    return {
+      used: Number(atOnce["used"]),
+      most: Number(atOnce["most"]),
+      seconds: seconds(pause["most"]),
+      asked: Number(hour["used"]),
+      hour: Number(hour["most"]),
+    };
+  };
+  const own = (of: Obj, whose: "site" | "account") => {
+    const [atOnce, pause, hour] = limitsIn(of) as [Obj, Obj, Obj];
+    const all = [atOnce, pause, hour];
+    if (all.every((n) => n["most"] === n["own"])) return [];
+    return [
+      say("tree.gateOwn", {
+        most: Number(atOnce["own"]),
+        seconds: seconds(pause["own"]),
+        hour: Number(hour["own"]),
+        over: all.some((n) => n["over"] === true) ? whose : "no",
+      }),
+    ];
+  };
+  return [
+    say("tree.gateLimits", numbers(r)),
+    ...own(r, "site"),
+    ...(r["accounts"] as ReadonlyArray<Obj>).flatMap((a) => [
+      say("tree.gateAccount", { ...numbers(a), id: String(a["account"]) }),
+      ...own(a, "account"),
+    ]),
+  ];
+};
 // Whether a site lets Arroxy in, how much of its limits is used and who waits
 // there for what (contract `GateRecord`).
 const gateLines = (r: Obj): ReadonlyArray<string> => {
   const time = (iso: unknown) => formatTime(language(), String(iso), Date.now());
   const connections = r["connections"] as ReadonlyArray<Obj>;
-  const accounts = r["accounts"] as ReadonlyArray<Obj>;
-  const atOnce = r["atOnce"] as Obj;
   const who = (account: unknown) => (account === "anonymous" ? "out" : "in");
   const proxied = (c: Obj) => (c["route"] === "proxy" ? "yes" : "no");
   const shut = (c: Obj, of: unknown, to: string) => {
@@ -2993,7 +3111,6 @@ const gateLines = (r: Obj): ReadonlyArray<string> => {
       trying: tries === undefined ? "no" : "yes",
     });
   };
-  const seconds = (pause: unknown) => Math.round(Number((pause as Obj)["most"]) / 100) / 10;
   const shuts = (c: Obj) => [
     ...(c["closed"] === undefined ? [] : [shut(c, c["closed"], "all")]),
     ...(c["closedAccounts"] as ReadonlyArray<Obj>).map((a) =>
@@ -3005,24 +3122,14 @@ const gateLines = (r: Obj): ReadonlyArray<string> => {
   return [
     ...(closed.length === 0 ? [say("tree.gateOpen")] : closed),
     ...connections.filter((c) => c["current"] !== true).flatMap(shuts),
-    say("tree.gateLimits", {
-      used: Number(atOnce["used"]),
-      most: Number(atOnce["most"]),
-      seconds: seconds(r["pause"]),
-    }),
-    ...accounts.map((a) =>
-      say("tree.gateAccount", {
-        used: Number((a["hour"] as Obj)["used"]),
-        most: Number((a["hour"] as Obj)["most"]),
-        seconds: seconds(a["pause"]),
-      }),
-    ),
+    ...gateLimits(r),
     ...connections.flatMap((c) =>
       (c["lines"] as ReadonlyArray<Obj>).map((l) => {
         const held = l["held"] as Obj | undefined;
         return say("tree.gateLine", {
           count: Number(l["waiting"]),
-          kind: String(l["kind"]),
+          // `search` is a kind of list too, which this isn't.
+          kind: l["kind"] === "search" ? "name_search" : String(l["kind"]),
           account: who(l["account"]),
           by: held === undefined ? "nothing" : String(held["by"]),
           time: held?.["until"] === undefined ? "" : time(held["until"]),
@@ -3932,6 +4039,7 @@ export const changedLines = (
   w: Wording,
 ): ReadonlyArray<string> => {
   if (r["_tag"] === "setting") return [];
+  if (r["_tag"] === "gate") return gateLimits(r).slice(1);
   const spec = (r["spec"] as Obj | undefined) ?? {};
   const fields = new Map(
     view.types
@@ -3958,7 +4066,9 @@ export const changedLines = (
 
 /** A record in one line: its name, and a setting's value beside it, so one list shows what is set. */
 export const headline = (r: Obj, w: Wording) =>
-  `${recordName(r, w)}${r["_tag"] === "setting" ? `: ${settingValueOf(r, w)}` : ""}`;
+  r["_tag"] === "gate"
+    ? gateLimits(r)[0]!
+    : `${recordName(r, w)}${r["_tag"] === "setting" ? `: ${settingValueOf(r, w)}` : ""}`;
 
 // One command per record type the core serves.
 export const fromSchema = (view: SchemaView): ReadonlyArray<Built> =>

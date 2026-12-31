@@ -18,11 +18,13 @@ import {
   Offset,
   PartId,
   Path,
+  Pause,
   Port,
   ProfileKey,
   ResultId,
   Revision,
   SearchKey,
+  Tallied,
 } from "./base.ts";
 import {
   annotate,
@@ -1158,10 +1160,18 @@ export const Browser = vstruct({
     "Its profile: a folder name, which yt-dlp looks for in each folder it keeps the browser's profiles in, or a folder; without one, the profile whose cookies changed last",
   ),
 });
-// Gentle downloads: a scale over each site rule's spacing between site
-// requests, anonymous ones included (Off is the rule's own floor), but a
-// look-up's own, which a person waits on and which keeps Off's; never
-// absolute values that override a rule.
+/**
+ * Limits of a person's own at a site, each in place of Arroxy's: downloads at
+ * once, the milliseconds from one look-up to the next, about, and look-ups an
+ * hour, 0 for any number.
+ */
+export const SiteLimits = vstruct({
+  atOnce: optDescribed(Count, "Downloads at once"),
+  pause: optDescribed(Pause, "The pause from one look-up to the next, about"),
+  hour: optDescribed(Tallied, "Look-ups an hour; 0: any number"),
+});
+// Go easy on sites, which slowed every site by a factor until each had limits
+// of its own.  Kept so that a script which still sets it hears where it went.
 export const Gentle = anyOf([
   enumOf("GentleLevel", {
     off: "The site rules' own spacing",
@@ -1326,7 +1336,8 @@ export const settingFields = {
   // of it; link lookups and a download's thumbnail and subtitles don't count.
   speed_limit: ByteRate,
   route: Route, // for every site and Host's own downloads
-  gentle: Gentle,
+  gentle: Gentle, // gone (`Gentle`)
+  other_sites: SiteLimits, // of each site Arroxy has no numbers for
   give_up_after: GiveUpAfter,
   sign_in_mode: GlobalSignInMode, // each site's sign-in spec may pick its own
   // When a site's downloads go out signed in; each site's sign-in spec may
@@ -1438,7 +1449,10 @@ export const settingKeyMessages = {
   load_limit: "How many of a list's entries are looked up, or shown in its question, at a time",
   speed_limit: "The download speed limit, in bytes per second",
   route: "The route every site goes out on",
-  gentle: "Go easy on sites: how much slower than the site rules requests go",
+  gentle:
+    "Go easy on sites, which is gone: each site has limits of its own now, and other_sites sets those of all other sites",
+  other_sites:
+    "The limits of all other sites, those Arroxy has no numbers for: downloads at once, the pause between look-ups and look-ups an hour",
   give_up_after:
     "When a download that keeps failing the same way gives up; sooner where the site's other downloads work, but with never",
   sign_in_mode: "Which sign-in source sites use",

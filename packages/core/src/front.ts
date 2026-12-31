@@ -170,6 +170,7 @@ import {
   type SetupLine,
 } from "./host.ts";
 import { SIGN_INS } from "./old-data.ts";
+import { type AllLimits, asksMore, limitNames, type LimitsPatch } from "./site-gates.ts";
 import type { Sites } from "./sites.ts";
 import type { Act as FolderAct, Folder, OwnFolders } from "./own-folders.ts";
 import { lookKeys, wearAurora, wearOwn } from "./old-look.ts";
@@ -510,14 +511,24 @@ export const makeFront = (deps: {
   // The person's own folders in the Library; absent, there are none.
   readonly folders?: Pick<OwnFolders, "add" | "act" | "folder" | "folders" | "fileAt">;
   // Whether each site lets Arroxy in, and who waits there; absent, none is asked.
-  readonly gates?: Pick<Sites, "gate" | "gates">;
+  readonly gates?: Pick<
+    Sites,
+    | "gate"
+    | "gates"
+    | "limitsSet"
+    | "setLimits"
+    | "limitsChanged"
+    | "knowsAccount"
+    | "ownLimits"
+    | "limitsWith"
+  >;
   readonly hub: Hub;
   // What Arroxy did and what went wrong (log.ts), which the diagnostics carry.
   readonly log: Pick<Log, "tell" | "recent">;
   // The core's database, for the one Reset Arroxy under way (reset.ts).
   readonly resetSql?: SqlClient.SqlClient;
   // What Sites keeps of accounts sites refused goes with a reset's sign-ins.
-  readonly forgetAccounts?: Effect.Effect<void>;
+  readonly forgetAccounts?: Effect.Effect<void, unknown>;
   readonly startId: string;
   readonly app: string;
   readonly contract: number;
@@ -1026,8 +1037,8 @@ export const makeFront = (deps: {
       return {
         _tag: "gate",
         ref: { _tag: "gate", site },
-        // Nothing of it is a person's to write.
-        revision: "0",
+        // Of a person's own limits there, all of it that is theirs to write.
+        revision: String(deps.gates?.limitsChanged(site) ?? 0),
         message:
           (all?.tries !== undefined
             ? "closed; one download tries it"
@@ -1065,6 +1076,75 @@ export const makeFront = (deps: {
                     c.closedAccounts.length > 0),
               ),
         ),
+      );
+    });
+  // The command that makes that change, for the person to run: `then`, the
+  // numbers that would hold after it.
+  const limitsCommand = (
+    site: string,
+    account: string | undefined,
+    to: LimitsPatch | null,
+    then: AllLimits,
+  ) => [
+    "arroxy",
+    "limits",
+    to === null ? "reset" : "set",
+    site,
+    ...(account === undefined ? [] : ["--account", account]),
+    ...(to?.atOnce === undefined ? [] : ["--at-once", String(then.atOnce)]),
+    ...(to?.pause === undefined ? [] : ["--pause", String(then.pause / 1000)]),
+    ...(to?.hour === undefined ? [] : ["--hour", String(then.hour)]),
+  ];
+  // Changes a person's own limits of a site, as `x` says.
+  const writeLimits = (
+    x: Extract<Planned, { _tag: "limits" }>,
+    dryRun: boolean,
+    session: Session,
+  ) =>
+    Effect.gen(function* () {
+      const { item, site, account, to } = x;
+      const patch = item.patch as Obj;
+      const report = (outcome: string, changed: ReadonlyArray<Path>, skipped = x.skips) => ({
+        ref: item.ref,
+        outcome,
+        revision: String(gates.limitsChanged(site)),
+        changed,
+        skipped,
+        reach: noReach,
+        notices: [],
+      });
+      const no = (code: keyof typeof skips, params: Obj = {}, at?: Path) =>
+        report("refused", [], [skipEntry(code, params, at, 1, item.ref)]);
+      const gates = deps.gates!;
+      const before = yield* gateRecord(site);
+      if (before === undefined) return no("not_found");
+      if (account !== undefined && !gates.knowsAccount(site, account))
+        return no("not_found", {}, ["patch", "account"]);
+      if (item.revision !== undefined && item.revision !== before.revision)
+        return no("changed_since");
+      const then = gates.limitsWith(site, account, to);
+      if (
+        session.client === "mcp" &&
+        patch["limitsOk"] !== true &&
+        asksMore(then, gates.limitsWith(site, account, {}))
+      )
+        return no("limits_unconfirmed", {
+          site,
+          account: account !== undefined,
+          command: commandLine(limitsCommand(site, account, to, then)),
+        });
+      // By what is stored, never by what holds: a number of theirs may be the
+      // same as Arroxy's.
+      const mine = gates.ownLimits(site, account);
+      const changed = limitNames.filter((k) => {
+        const next = to === null ? null : to[k];
+        return next !== undefined && (next ?? undefined) !== mine[k];
+      });
+      if (changed.length === 0) return report("unchanged", []);
+      if (!dryRun) yield* gates.setLimits(site, account, to);
+      return report(
+        "changed",
+        changed.map((k) => ["limits", k]),
       );
     });
   // Adds, syncs, stops or takes out a folder, as `x` says.
@@ -2489,7 +2569,24 @@ export const makeFront = (deps: {
       : makeReset({
           sql: deps.resetSql,
           tasks,
-          settings,
+          settings: {
+            resetItems: (device) =>
+              Effect.map(settings.resetItems(device), (items) => ({
+                ...items,
+                settings: [
+                  ...items.settings,
+                  ...(deps.gates?.limitsSet() ?? []).map(({ site, account, limits }) => ({
+                    ref: { _tag: "gate", site },
+                    patch: {
+                      ...(account === undefined ? {} : { account }),
+                      limits: null,
+                      limitsOk: true, // the yes to the reset is one to this
+                    },
+                    was: { value: JSON.stringify([account, limits]) },
+                  })),
+                ],
+              })),
+          },
           signIns: deps.signIns,
           leave: (part) => deps.upgradeImport?.leave(part) ?? Effect.void,
           forgetAccounts: deps.forgetAccounts ?? Effect.void,
@@ -3060,6 +3157,13 @@ export const makeFront = (deps: {
     | { readonly _tag: "take_out"; readonly key: ItemKey; readonly item: Item }
     | { readonly _tag: "put_back"; readonly key: ItemKey; readonly item: Item }
     | { readonly _tag: "itemRemove"; readonly key: ItemKey; readonly item: Item }
+    | {
+        readonly _tag: "limits";
+        readonly site: string;
+        readonly account: string | undefined;
+        readonly to: LimitsPatch | null;
+        readonly item: Item;
+      }
     | {
         readonly _tag: "own_folder";
         readonly id: string; // empty for a new one
@@ -3981,6 +4085,15 @@ export const makeFront = (deps: {
           how: openHow(patch["open"]),
           item,
           skips: [],
+        } as Planned;
+      if (tag === "gate")
+        return {
+          _tag: "limits",
+          site: settings.siteKeyOf(String(item.ref["site"])),
+          account: patch["account"] as string | undefined,
+          to: patch["limits"] as LimitsPatch | null,
+          item,
+          skips: beside(["account", "limits", "limitsOk"]),
         } as Planned;
       // A new folder is one with a path; else one of these at a time.
       if (tag === "own_folder") {
@@ -5047,6 +5160,18 @@ export const makeFront = (deps: {
             message: "An atomic call holds no Get all that is missing",
             problems: gets,
           });
+        // Nor a site's limits, which its gate keeps to at once.
+        const limits = batch.flatMap((item, n) =>
+          (item.ref as Obj | undefined)?.["_tag"] === "gate"
+            ? [{ path: ["batch", n, "ref"], ...said("limits_never_atomic") }]
+            : [],
+        );
+        if (limits.length > 0)
+          return yield* refuse({
+            _tag: "invalid",
+            message: "An atomic call holds no site's limits",
+            problems: limits,
+          });
         // Nor a folder of the person's own, whose sync no rollback stops.
         const folders = batch.flatMap((item, n) =>
           (item.ref as Obj | undefined)?.["_tag"] === "own_folder"
@@ -5442,6 +5567,10 @@ export const makeFront = (deps: {
               reach: noReach,
               notices: [],
             });
+            continue;
+          }
+          if (x._tag === "limits") {
+            results.push(yield* writeLimits(x, dryRun, session));
             continue;
           }
           if (x._tag === "own_folder") {

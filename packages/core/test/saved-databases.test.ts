@@ -150,6 +150,8 @@ describe.each(releases)("the database saved from %s", (version) => {
         }
       };
       const { inventory: held } = note;
+      // Go easy on sites is gone: each site has limits of its own.
+      const { gentle: _, ...settings } = held.settings as Obj;
       const byId = <T extends { id: string }>(xs: ReadonlyArray<T>) =>
         xs.toSorted((a, b) => a.id.localeCompare(b.id));
       expect(
@@ -182,7 +184,7 @@ describe.each(releases)("the database saved from %s", (version) => {
             .filter((r) => r["userSet"] === true && r["ref"]["key"] !== "route")
             .map((r) => [r["ref"]["key"], r["spec"]["value"]]),
         ),
-      ).toEqual(held.settings);
+      ).toEqual(settings);
       // `stop` on a connection in session mode is ignored: a fresh one sends it.
       const stopper = await greet(d().endpoint, d().token);
       stopper.send({ _tag: "stop" });

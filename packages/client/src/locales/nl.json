@@ -1726,11 +1726,6 @@
       "all": "Alle"
     },
     "none": "Geen",
-    "gentle": {
-      "off": "Uit",
-      "balanced": "Rustig",
-      "careful": "Heel rustig"
-    },
     "give_up_after": {
       "hour": "Stoppen na een uur",
       "day": "Stoppen na een dag",
@@ -1876,8 +1871,6 @@
     "speed_limit": "Snelheidslimiet",
     "speed_limitHint": "Voor alle downloads samen: één download alleen kan de hele limiet gebruiken. Updates van Arroxy en de hulpprogramma's worden niet beperkt.",
     "route": "Verbinden",
-    "gentle": "Sites ontzien",
-    "gentleHint": "Langere pauzes tussen verzoeken maken het minder waarschijnlijk dat een site je blokkeert.",
     "give_up_after": "Als een download blijft mislukken",
     "give_up_afterHint": "Arroxy stopt eerder als andere downloads van de site wel lukken. Offline zijn, een volle schijf of een site die om minder verzoeken vraagt, telt nooit mee.",
     "sign_in_mode": "Waar aanmeldingen vandaan komen",

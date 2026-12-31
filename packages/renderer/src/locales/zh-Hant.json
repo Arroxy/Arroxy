@@ -1787,7 +1787,6 @@
       "beside": "與網站並排",
       "over": "覆蓋在網站上"
     },
-    "gentleCustom": "自訂：等候時間延長為 {factor} 倍",
     "desktopOnlyComputer": "登入時啟動、系統匣、通知、下載快速鍵、複製的連結與命令列，都屬於桌面應用程式的功能。",
     "desktopOnlyExplore": "「探索」是桌面應用程式的功能。",
     "startAndClose": "啟動與關閉",

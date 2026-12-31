@@ -2896,7 +2896,7 @@ describe("arroxy import", () => {
     expect(r.printed).toContain("      language: Language \u201cxyz\u201d\n");
   });
 
-  // `import show` printed `gentle: "careful"` where the window says Very gently,
+  // `import show` printed a setting's value as the contract has it, not in Settings' words,
   // and a built-in profile by its key.
   it("show says each value it would bring in Settings' words, as it is where Settings shows it so, and a built-in profile by its name", async () => {
     const shown = await run(["import", "show"], () => ({
@@ -2905,7 +2905,7 @@ describe("arroxy import", () => {
         {
           group: "network",
           changes: [
-            { on: "setting", key: "gentle", value: "careful" },
+            { on: "setting", key: "sign_in_use", value: "better" },
             { on: "setting", key: "speed_limit", value: 2_000_000 },
           ],
           left: [],
@@ -2925,7 +2925,7 @@ describe("arroxy import", () => {
       ],
     }));
     for (const line of [
-      "      gentle: Very gently",
+      "      sign_in_use: Also for a better file",
       "      speed_limit: 2 MB/s",
       "      closeToTray: Off",
       "      quality.hdr: Avoid HDR",
@@ -9761,7 +9761,7 @@ it("setting show of the route says how this computer goes out, which its system 
   );
 });
 
-// `setting show gentle` said `balanced` where Settings says "Gently", the
+// `setting show sign_in_use` said `needed` where Settings says it in words, the
 // speed limit `1000000` where it says 1 MB/s, and `setting list` no values.
 it("setting show and setting list say a value in Settings' words, beside what --value takes, the user's and what Arroxy ships alike, sign-ins and the connection included", async () => {
   const own = (key: string, value: unknown) => ({
@@ -9771,9 +9771,11 @@ it("setting show and setting list say a value in Settings' words, beside what --
   });
   const show = async (record: Obj) =>
     (await run(["setting", "show", String((record["ref"] as Obj)["key"])], () => record)).printed;
-  expect(await show(own("gentle", "careful"))).toContain("\n  value: Very gently (careful)\n");
-  expect(await show(unsetSetting("gentle", "balanced"))).toContain(
-    "\n  value: Gently (balanced), what Arroxy ships\n",
+  expect(await show(own("sign_in_use", "better"))).toContain(
+    "\n  value: Also for a better file (better)\n",
+  );
+  expect(await show(unsetSetting("sign_in_use", "needed"))).toContain(
+    "\n  value: Only when a site requires it (needed), what Arroxy ships\n",
   );
   // In MB/s, the unit Settings' field takes, however small.
   expect(await show(own("speed_limit", 1_500_000))).toContain("\n  value: 1.5 MB/s (1500000)\n");
@@ -9782,9 +9784,6 @@ it("setting show and setting list say a value in Settings' words, beside what --
   // Where sign-ins come from, when they are used and how Arroxy connects, as Settings words each.
   expect(await show(unsetSetting("sign_in_mode", "auto"))).toContain(
     "\n  value: Whichever works (auto), what Arroxy ships\n",
-  );
-  expect(await show(own("sign_in_use", "better"))).toContain(
-    "\n  value: Also for a better file (better)\n",
   );
   expect(await show(own("route", { _tag: "proxy", url: "http://proxy.test:8080" }))).toContain(
     "\n  value: Through the proxy http://proxy.test:8080 (proxy; url http://proxy.test:8080)\n",
@@ -9796,7 +9795,7 @@ it("setting show and setting list say a value in Settings' words, beside what --
     _tag: "records",
     records: [
       own("speed_limit", 1_000_000),
-      unsetSetting("gentle", "balanced"),
+      unsetSetting("sign_in_use", "needed"),
       unsetSetting("slots.network", undefined, "automatic"),
     ],
   }));
@@ -9804,8 +9803,7 @@ it("setting show and setting list say a value in Settings' words, beside what --
     [
       "speed_limit  Speed limit: 1 MB/s (1000000)",
       "  For all downloads together: one alone can use all of it. Updates of Arroxy and its tools aren't limited.",
-      "gentle  Go easy on sites: Gently (balanced), what Arroxy ships",
-      "  Longer waits between requests make a site less likely to block you.",
+      "sign_in_use  Use your sign-in: Only when a site requires it (needed), what Arroxy ships",
       "slots.network  Downloads at once: Automatic",
     ].join("\n"),
   );
@@ -9877,9 +9875,9 @@ it("setting show and setting list print under a setting the line Settings shows 
 it("a change says under each record it changed what that record is now, as its list's row says it, a setting's value included, and under that each choice or field it changed, as show prints it; nothing where the core won't read it back, and --json prints the report alone, reading nothing back", async () => {
   // Hand-written, modeled on a task's record and on a setting's after setting set.
   const paused = { ...task7, message: "Tears of Steel: Paused" };
-  const gentle = {
-    ...unsetSetting("gentle", "balanced"),
-    spec: { value: "careful" },
+  const uses = {
+    ...unsetSetting("sign_in_use", "needed"),
+    spec: { value: "better" },
     userSet: true,
   };
   // A record's row in its list, after its ref.
@@ -9890,15 +9888,15 @@ it("a change says under each record it changed what that record is now, as its l
   const task = await run(["task", "polish", "7"], (m) => (m === "get" ? paused : changed));
   expect(task.printed).toContain(`task 7: changed\n  now: ${await row("task", paused)}\n`);
   expect(await row("task", paused)).toContain("Tears of Steel");
-  const setting = await run(["setting", "set", "gentle", "--value", "careful"], (m) =>
+  const setting = await run(["setting", "set", "sign_in_use", "--value", "better"], (m) =>
     m === "get"
-      ? gentle
-      : { ...changed, results: [refReport({ _tag: "setting", key: "gentle" }, "changed")] },
+      ? uses
+      : { ...changed, results: [refReport({ _tag: "setting", key: "sign_in_use" }, "changed")] },
   );
   expect(setting.printed).toContain(
-    `setting gentle: changed\n  now: ${await row("setting", gentle)}\n`,
+    `setting sign_in_use: changed\n  now: ${await row("setting", uses)}\n`,
   );
-  expect(await row("setting", gentle)).toContain("Very gently");
+  expect(await row("setting", uses)).toContain("Also for a better file");
   // Your defaults and a sign-in say what they are now, which their headline doesn't.
   const general = { _tag: "defaults", libraryType: "general" };
   const defaults = (choices: Obj) => ({
@@ -10024,7 +10022,43 @@ it("setting show of a value the user set shows it alone, a site's own key only a
   expect(device.printed).toContain("\n  clipboard-watch: true (what Arroxy ships)\n");
 });
 
-// `setting show gentle` printed `value: {"_tag":"custom","factor":2.5}`.
+it("limits set takes a pause as a person types a time and changes only the limits it names, saying what they are now beside Arroxy's, and limits reset gives those back", async () => {
+  // Hand-written, modeled on a site's `gate` record (records.ts).
+  const ref = { _tag: "gate", site: "youtube" };
+  const gate = {
+    _tag: "gate",
+    ref,
+    revision: "1",
+    message: "open",
+    notices: [],
+    actions: [],
+    waiting: 0,
+    atOnce: { used: 0, most: 2, own: 2 },
+    pause: { most: 2000, own: 6000, over: true },
+    hour: { used: 7, most: 0, own: 300, over: true },
+    accounts: [],
+    connections: [{ route: "direct", current: true, closedAccounts: [], lines: [] }],
+  };
+  const sent: Array<Obj> = [];
+  const limits = (...args: ReadonlyArray<string>) =>
+    run(["limits", ...args], (m, p) => {
+      if (m === "get") return gate;
+      sent.push(((p as Obj)["batch"] as ReadonlyArray<Obj>)[0]!);
+      return { ...changed, results: [refReport(ref, "changed")] };
+    });
+  const { printed } = await limits("set", "youtube", "--pause", "1m30s", "--hour", "0");
+  expect(printed).toContain("about 2 s between links; 7 looked up this hour");
+  expect(printed).toContain("Arroxy's: 2 at once, about 6 s, 300 an hour. Yours ask for more");
+  await limits("set", "youtube", "--account", "a1", "--at-once", "1");
+  await limits("reset", "youtube");
+  expect(sent).toEqual([
+    { ref, patch: { limits: { pause: 90_000, hour: 0 } } },
+    { ref, patch: { account: "a1", limits: { atOnce: 1 } } },
+    { ref, patch: { limits: null } },
+  ]);
+});
+
+// A tagged value printed as JSON, such as `value: {"_tag":"custom","factor":2.5}`.
 it("shows a word or tagged value in the words its flags take, its tag then each field by its flag's name, in a record's lines and a change list alike", async () => {
   // Hand-written, modeled on get's answer for a setting (records.ts) and
   // the contract's values (values.ts: Gentle, Route, SoundTracks, SeedLimit).
@@ -10043,7 +10077,9 @@ it("shows a word or tagged value in the words its flags take, its tag then each 
   expect(await show("gentle", { _tag: "custom", factor: 2.5 })).toContain(
     "\n  value: custom; factor 2.5\n",
   );
-  expect(await show("gentle", "careful")).toContain("\n  value: Very gently (careful)\n");
+  expect(await show("sign_in_use", "better")).toContain(
+    "\n  value: Also for a better file (better)\n",
+  );
   expect(await show("route", { _tag: "proxy", url: "http://127.0.0.1:8080" })).toContain(
     "\n  value: Through the proxy http://127.0.0.1:8080 (proxy; url http://127.0.0.1:8080)\n",
   );

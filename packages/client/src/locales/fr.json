@@ -1726,11 +1726,6 @@
       "all": "Toutes"
     },
     "none": "Aucun",
-    "gentle": {
-      "off": "Désactivé",
-      "balanced": "Doucement",
-      "careful": "Très doucement"
-    },
     "give_up_after": {
       "hour": "Arrêter au bout d'une heure",
       "day": "Arrêter au bout d'un jour",
@@ -1876,8 +1871,6 @@
     "speed_limit": "Limite de vitesse",
     "speed_limitHint": "Pour tous les téléchargements réunis : s'il n'y en a qu'un, il peut utiliser toute la vitesse autorisée. Les mises à jour d'Arroxy et de ses outils ne sont pas limitées.",
     "route": "Se connecter",
-    "gentle": "Ménager les sites",
-    "gentleHint": "Espacer davantage les requêtes réduit le risque qu'un site vous bloque.",
     "give_up_after": "Quand un téléchargement échoue sans cesse",
     "give_up_afterHint": "Arroxy abandonne plus tôt si les autres téléchargements du site fonctionnent. L'absence de réseau, un disque plein ou un site qui demande de ralentir ne comptent jamais.",
     "sign_in_mode": "Origine des connexions",

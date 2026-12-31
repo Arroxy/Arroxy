@@ -1,0 +1,2 @@
+Set how fast Arroxy goes at each site
+Files at once, the pause between them, and files an hour. This replaces Go easy on sites, so if you had changed it, set your limits again.

@@ -1787,7 +1787,6 @@
       "beside": "À côté du site",
       "over": "Par-dessus le site"
     },
-    "gentleCustom": "Personnalisé : {factor} fois plus lent",
     "desktopOnlyComputer": "Le démarrage à l’ouverture de session, la zone de notification, les notifications, le raccourci de téléchargement, les liens copiés et la ligne de commande relèvent de l’application de bureau.",
     "desktopOnlyExplore": "« Explorer » est réservé à l'application de bureau.",
     "startAndClose": "Démarrage et fermeture",

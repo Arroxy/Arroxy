@@ -1,4 +1,5 @@
-// What closed a site, by whom it closes it to, and the accounts it may be
+// What closed a site, by whom it closes it to, the accounts it may be, the
+// look-ups its limits count and a person's own numbers of them
 // (`site-gates.ts`, `site-accounts.ts`).  Until now an account was only
 // "signed in", so each site where one was counted or refused gets an id whose
 // sign-in isn't known yet.  `sites_cooldowns` keeps the downloaders' own
@@ -41,15 +42,29 @@ export const gates: ReadonlyArray<string> = [
     WHERE c.downloader IS NULL
     GROUP BY c.site, c.route, c.identity, c.request IS NOT NULL)`,
   `DELETE FROM sites_cooldowns WHERE downloader IS NULL`,
-  `DROP INDEX sites_account_starts_by_site`,
-  `ALTER TABLE sites_account_starts RENAME TO sites_account_starts_old`,
-  `CREATE TABLE sites_account_starts (
+  // The look-ups of the last hour.  Until now an account's downloads were
+  // counted too, so its first hour is a little stricter.
+  `CREATE TABLE sites_starts (
   site      TEXT NOT NULL,
-  account   TEXT NOT NULL,
+  route     TEXT,                                         -- as in sites_gates; NULL: not known, counted as the account's alone
+  account   TEXT NOT NULL,                                -- an account's id or 'anonymous'
+  search    INTEGER NOT NULL CHECK (search IN (0, 1)),    -- 1: for a name
   at        INTEGER NOT NULL
 ) STRICT`,
-  `INSERT INTO sites_account_starts (site, account, at)
-  SELECT s.site, a.id, s.at FROM sites_account_starts_old s JOIN sites_accounts a ON a.site = s.site`,
-  `DROP TABLE sites_account_starts_old`,
-  `CREATE INDEX sites_account_starts_by_account ON sites_account_starts (account, at)`,
+  `INSERT INTO sites_starts (site, account, search, at)
+  SELECT s.site, a.id, 0, s.at FROM sites_account_starts s JOIN sites_accounts a ON a.site = s.site`,
+  `DROP TABLE sites_account_starts`,
+  `CREATE INDEX sites_starts_by_time ON sites_starts (at)`,
+  // A person's own numbers.  The limits start clean: Go easy on sites, which
+  // slowed every site by a factor, has no number to give them.
+  `CREATE TABLE sites_limits (
+  site      TEXT NOT NULL,
+  account   TEXT,                                         -- an account's id; NULL: the site's total
+  at_once   INTEGER,                                      -- downloads; this and the next two NULL: Arroxy's own
+  pause     INTEGER,                                      -- milliseconds between look-ups, about
+  hour      INTEGER,                                      -- look-ups; 0: any number
+  stamp     INTEGER NOT NULL
+) STRICT`,
+  `CREATE UNIQUE INDEX sites_limits_by_scope ON sites_limits (site, coalesce(account, ''))`,
+  `DELETE FROM settings_values WHERE key = 'gentle'`,
 ];

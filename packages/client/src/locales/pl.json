@@ -1726,11 +1726,6 @@
       "all": "Wszystkie"
     },
     "none": "Brak",
-    "gentle": {
-      "off": "Wył.",
-      "balanced": "Łagodnie",
-      "careful": "Bardzo łagodnie"
-    },
     "give_up_after": {
       "hour": "Przestań po godzinie",
       "day": "Przestań po jednym dniu",
@@ -1876,8 +1871,6 @@
     "speed_limit": "Limit prędkości",
     "speed_limitHint": "Dotyczy wszystkich pobierań łącznie: jeśli trwa tylko jedno, może wykorzystać cały limit. Aktualizacje Arroxy i jego narzędzi nie są ograniczane.",
     "route": "Sposób łączenia",
-    "gentle": "Nie obciążaj witryn",
-    "gentleHint": "Dłuższe przerwy między żądaniami zmniejszają ryzyko, że witryna Cię zablokuje.",
     "give_up_after": "Gdy pobieranie wciąż się nie udaje",
     "give_up_afterHint": "Próby kończą się wcześniej, jeśli inne pobierania z tej witryny działają. Brak internetu, pełny dysk i prośba witryny o zwolnienie tempa nigdy się nie liczą.",
     "sign_in_mode": "Źródło danych logowania",

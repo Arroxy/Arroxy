@@ -75,6 +75,7 @@ import type { GiveUpAfter } from "./giving-up.ts";
 import type { Change, Hub } from "./hub.ts";
 import { commandLine, jsonWord } from "@arroxy/os/commandLine";
 import { idFrom, randomId } from "./ids.ts";
+import { type AllLimits, asksMore, OTHER_SITES, type OwnLimits } from "./site-gates.ts";
 import type { BrowserSetting, Mode, SignInsSettings, Use } from "./signins.ts";
 import { type Micros, now as clockNow, rfc3339 } from "./time.ts";
 import { matchLanguage } from "@arroxy/contract/language";
@@ -253,11 +254,20 @@ const label = (p: { readonly key: string; readonly name?: string; readonly built
 
 // The settings this core knows but doesn't act on yet: a write is skipped
 // `not_built` rather than stored and ignored.
-export const notBuiltSettings: ReadonlySet<string> = new Set(["incoming_port", "slots.upload"]);
+export const notBuiltSettings: ReadonlySet<string> = new Set([
+  "incoming_port",
+  "slots.upload",
+  "gentle", // gone, which its own skip says
+]);
 // The settings that give Arroxy something private on the core's computer,
 // which only a session of that computer may set; a tool's own file
 // (`tools.<tool>`) is the other.
 const thisDeviceOnly: ReadonlySet<string> = new Set(["browser", "cookies_file"]);
+// All three numbers a value of `other_sites` stands for.
+const allOf = (value: unknown): AllLimits => ({
+  ...OTHER_SITES,
+  ...(value as Partial<AllLimits> | null | undefined),
+});
 
 // The code `who`'s `patch` of setting `key` is refused with, where only the
 // person may make it; none where `who` may.  Each names the command the person
@@ -271,7 +281,8 @@ const thisDeviceOnly: ReadonlySet<string> = new Set(["browser", "cookies_file"])
 // proxy sees where Arroxy goes, and going around theirs shows sites their own
 // address (see docs/adr/0011-every-request-on-the-users-route.md).  Nor does it
 // let usage reports go out without the person's yes, `reportsOk`, which the law
-// asks of them; a plain no, which only sends less, needs none, and any other
+// asks of them, nor sites be asked for more than they may be now, without
+// `limitsOk`; a plain no, which only sends less, needs none, and any other
 // write may, as unsetting the answer does where reports go out by default.
 // What a site wrote can talk an agent into a write.  An agent with a shell has
 // the person's rights already, so the CLI isn't limited.
@@ -282,10 +293,12 @@ const personSets = (
   who: Who,
   own: string,
   stands: boolean,
+  now?: unknown, // its value, which only `other_sites` needs
 ):
   | "this_device_only"
   | "person_sets_tool"
   | "route_unconfirmed"
+  | "limits_unconfirmed"
   | "reports_unconfirmed"
   | undefined => {
   const agent = who.client === "mcp";
@@ -293,6 +306,10 @@ const personSets = (
   const changes = Object.keys(patch).some((k) => k !== "dismiss");
   if (key === "route")
     return agent && patch["routeOk"] !== true && changes ? "route_unconfirmed" : undefined;
+  if (key === "other_sites")
+    return agent && patch["limitsOk"] !== true && asksMore(allOf(patch["value"]), allOf(now))
+      ? "limits_unconfirmed"
+      : undefined;
   if (key === "usage_reports")
     return agent && patch["reportsOk"] !== true && changes && patch["value"] !== false
       ? "reports_unconfirmed"
@@ -319,6 +336,7 @@ const resetWith: { readonly [K in SettingKey]: "settings" | "sign_ins" | "keep" 
   speed_limit: "settings",
   route: "keep",
   gentle: "settings",
+  other_sites: "settings",
   give_up_after: "settings",
   sign_in_mode: "sign_ins",
   sign_in_use: "sign_ins",
@@ -357,7 +375,7 @@ const resetWith: { readonly [K in SettingKey]: "settings" | "sign_ins" | "keep" 
 // (consent.ts).
 export const shippedSettings: Obj = {
   route: { _tag: "system" },
-  gentle: "balanced",
+  other_sites: OTHER_SITES,
   give_up_after: "day",
   "slots.probe": 2,
   load_limit: 100, // old Arroxy's
@@ -473,14 +491,6 @@ const hostOf = (link: string) => {
     return undefined;
   }
 };
-// Gentle downloads: a factor over every site rule's spacing but a look-up's
-// own probe's (Sites).
-export type Gentle =
-  | "off"
-  | "balanced"
-  | "careful"
-  | { readonly _tag: "custom"; readonly factor: number };
-
 // ---- Layers and patches.
 
 // The layers the planner merges, read for one pin: the profile layer as
@@ -1119,6 +1129,7 @@ export const makeSettings = (
     toolChoices = () => Effect.succeed({ listed: false, failed: false }),
     toolStands = () => Effect.succeed(false),
     siteKeyChanged,
+    otherSitesChanged = Effect.void,
     sites = {
       of: (word) => ({ site: word, hosts: [] }),
       hostsOf: () => [],
@@ -1186,6 +1197,8 @@ export const makeSettings = (
     // the change is saved: Sites ends the shared key's spent allowances and
     // the steps held on them go on.
     readonly siteKeyChanged?: (site: string) => Effect.Effect<void>;
+    // The limits of all other sites changed.
+    readonly otherSitesChanged?: Effect.Effect<void>;
     // What `usage_reports` ships as here: the place's default, which only
     // Host knows (consent.ts); none, as in tests of settings alone,
     // ships it unset.
@@ -2120,7 +2133,11 @@ export const makeSettings = (
       // Unsetting one is fine: a newer Arroxy that acts on it may have left
       // a value, which no setting this core ignores should keep.
       if (notBuiltSettings.has(key) && p["value"] !== undefined && p["value"] !== null)
-        return refused(ref, skipOf("not_built", ref, {}, ["patch", "value"]), now.revision);
+        return refused(
+          ref,
+          skipOf(key === "gentle" ? "gentle_gone" : "not_built", ref, {}, ["patch", "value"]),
+          now.revision,
+        );
       const value =
         key === "library.look_in"
           ? lookInStored(p["value"])
@@ -2141,7 +2158,7 @@ export const makeSettings = (
       const tool = key.startsWith("tools.") ? (key.slice(6) as OwnToolName) : undefined;
       const device = yield* thisDevice;
       const stands = standing.has(`${key}\0${value}`);
-      const left = personSets(key, p, o.who, device, stands);
+      const left = personSets(key, p, o.who, device, stands, now.value);
       if (left !== undefined)
         return refused(
           ref,
@@ -2151,20 +2168,22 @@ export const makeSettings = (
             {
               ...(left === "route_unconfirmed"
                 ? { to: routeShown((value ?? shippedSettings["route"]) as RouteSetting) }
-                : left === "reports_unconfirmed"
-                  ? {
-                      on: (now.value ?? usageReportsOnByDefault?.()) === true,
-                      after: (value ?? usageReportsOnByDefault?.()) === true,
-                    }
-                  : left === "person_sets_tool" && tool !== undefined
-                    ? personsTool(
-                        tool,
-                        String(value),
-                        typeof now.value === "string",
-                        yield* toolChoices(tool),
-                        { stands, here: o.who.device === device },
-                      )
-                    : {}),
+                : left === "limits_unconfirmed"
+                  ? { site: "none", account: false }
+                  : left === "reports_unconfirmed"
+                    ? {
+                        on: (now.value ?? usageReportsOnByDefault?.()) === true,
+                        after: (value ?? usageReportsOnByDefault?.()) === true,
+                      }
+                    : left === "person_sets_tool" && tool !== undefined
+                      ? personsTool(
+                          tool,
+                          String(value),
+                          typeof now.value === "string",
+                          yield* toolChoices(tool),
+                          { stands, here: o.who.device === device },
+                        )
+                      : {}),
               command: commandLine(
                 // The person's own yes takes the core's word for the earlier
                 // route: its address stays here.
@@ -2836,7 +2855,9 @@ export const makeSettings = (
           (c) =>
             c.type === "setting" && c.key.startsWith("site_key.") && siteKeyChanged !== undefined
               ? siteKeyChanged(c.key.slice("site_key.".length))
-              : Effect.void,
+              : c.type === "setting" && c.key === "other_sites"
+                ? otherSitesChanged
+                : Effect.void,
           { discard: true },
         ),
       ),
@@ -3956,7 +3977,17 @@ export const makeSettings = (
                   const value = rows.find((r) => r.key === k)?.value;
                   return value === undefined
                     ? []
-                    : [{ ref: settingRef(k), patch: { value: null }, was: { value } }];
+                    : [
+                        {
+                          ref: settingRef(k),
+                          // The yes to the reset is one to this.
+                          patch: {
+                            value: null,
+                            ...(k === "other_sites" ? { limitsOk: true } : {}),
+                          },
+                          was: { value },
+                        },
+                      ];
                 }),
           );
         // Each choice but the folder unset alone: a layer cleared whole
@@ -4111,7 +4142,8 @@ export const makeSettings = (
     // The route a request to `link` goes out on now, so a host this
     // computer sends around its proxy goes directly.
     routeTo,
-    gentle: Effect.map(read("gentle"), (r) => (r.value ?? shippedSettings["gentle"]) as Gentle),
+    /** A person's own limits of every site without a rule. */
+    otherSites: Effect.map(read("other_sites"), (r) => (r.value ?? {}) as OwnLimits),
     giveUpAfter: Effect.map(
       read("give_up_after"),
       (r) => (r.value ?? shippedSettings["give_up_after"]) as GiveUpAfter,

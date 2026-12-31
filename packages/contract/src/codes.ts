@@ -3405,6 +3405,13 @@ export const skips = {
     "It may let usage reports go out, which only the person may allow: they can run {command}",
     { on: Schema.Boolean, after: Schema.Boolean, command: OwnText },
   ),
+  // A limit raised, or taken back where a person's was stricter, by an AI agent
+  // over MCP without the person's yes (writes.ts, `limitsOk`): at which site,
+  // none for all others.
+  limits_unconfirmed: e(
+    "It would ask {site, select, none {other sites} other {{site}}} for more than now, which {account, select, true {may get the account locked} other {may have it refuse sooner}}: only the person may choose that, and they can run {command}",
+    { site: OwnText, account: Schema.Boolean, command: OwnText },
+  ),
   // An edit or an answer setting a value the item can't take: a part that
   // runs past the item's end (its length in ms), once the offer says it, or
   // sound tracks naming no language for a kind with sound.
@@ -3477,6 +3484,10 @@ export const skips = {
   // nor a cookies file by a server's address: the person does.
   // `command`: the `arroxy` command that sets it there, quoted for that
   // computer's terminal.
+  // Go easy on sites, which slowed every site by a factor.
+  gentle_gone: e(
+    "Go easy on sites is gone: each site has its own limits now. See a site's with a command such as arroxy limits show youtube, and set those of all other sites with arroxy setting set other_sites",
+  ),
   this_device_only: e("Set only on the computer Arroxy runs on: there, run {command}", {
     command: OwnText,
   }),
@@ -3648,6 +3659,7 @@ export const problems = {
   get_missing_never_atomic: e(
     "Get all that is missing can't be part of an all-or-nothing (atomic) change",
   ),
+  limits_never_atomic: e("A site's limits can't be part of an all-or-nothing (atomic) change"),
   folder_never_atomic: e("A folder of your own can't be part of an all-or-nothing (atomic) change"),
   named_twice: e("Named twice"),
   not_with_own_profile: e(

@@ -929,8 +929,7 @@ export const settingHintText = (
 
 /**
  * A setting's value in the words Settings shows it in, for the values it
- * shows as words: a switch, a level of Go easy on sites or of converting on
- * the graphics card, where sign-ins come from and when they are used, how
+ * shows as words: a switch, a level of converting on the graphics card, where sign-ins come from and when they are used, how
  * Arroxy connects, the language of titles by its name, and the speed limit
  * in MB/s, the unit its field takes, in `lang`; undefined for any other, which a client shows as it is.
  */
@@ -943,7 +942,7 @@ export const settingValueText = (
   if (typeof value === "boolean")
     return t(codeKey("choice", value ? "on" : "off"), { defaultValue: String(value) });
   if (
-    (key === "gentle" || key === "encoder" || key === "sign_in_mode" || key === "sign_in_use") &&
+    (key === "encoder" || key === "sign_in_mode" || key === "sign_in_use") &&
     typeof value === "string"
   )
     return t(codeKey("choice", `${key}.${value}`), { defaultValue: value });

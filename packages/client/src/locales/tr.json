@@ -1726,11 +1726,6 @@
       "all": "Tümü"
     },
     "none": "Hiçbiri",
-    "gentle": {
-      "off": "Kapalı",
-      "balanced": "Nazikçe",
-      "careful": "Çok temkinli"
-    },
     "give_up_after": {
       "hour": "Bir saat sonra bırak",
       "day": "Bir gün sonra bırak",
@@ -1876,8 +1871,6 @@
     "speed_limit": "Hız sınırı",
     "speed_limitHint": "Tüm indirmeler için toplam sınırdır: tek bir indirme sınırın tamamını kullanabilir. Arroxy'nin ve araçlarının güncellemeleri sınırlanmaz.",
     "route": "Bağlan",
-    "gentle": "Siteleri yormadan indir",
-    "gentleHint": "İstekler arasında daha uzun beklemek, bir sitenin sizi engelleme olasılığını azaltır.",
     "give_up_after": "Bir indirme sürekli başarısız olursa",
     "give_up_afterHint": "Sitenin diğer indirmeleri başarılı oluyorsa Arroxy daha erken bırakır. Çevrimdışı olmak, sürücünün dolması veya bir sitenin Arroxy'den yavaşlamasını istemesi hiçbir zaman hesaba katılmaz.",
     "sign_in_mode": "Oturum açma bilgilerinin kaynağı",

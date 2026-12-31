@@ -203,7 +203,7 @@ What a step uses up while it runs: the network, link lookups (probes, and a down
 The place a running step takes in its resource; a resource's slots limit how many of its steps run at once.
 
 **pacing**:
-The limits Arroxy puts on its requests to a site: how many run at once and how far apart they start.
+The limits Arroxy puts on its requests to a site: downloads at once, the pause between look-ups, and look-ups an hour. A person may set their own, for a site, for one account there, or for all other sites, those Arroxy has no numbers for.
 
 **gate**:
 What Arroxy keeps of one site: whether it lets Arroxy in, until when not, how much of the pacing is used, and who waits. People read "limits".

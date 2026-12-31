@@ -119,6 +119,11 @@ export const Duration = Schema.Int.check(
 export const Offset = Schema.Int.check(
   Schema.isGreaterThanOrEqualTo(0, takesNote("milliseconds")),
 ).annotate({ identifier: "Offset", description: "milliseconds from the start" });
+// How long to wait between two things, in milliseconds, none or more.  Named,
+// so a client can take it as a person types a time.  A day is the longest.
+export const Pause = Schema.Int.check(
+  Schema.isBetween({ minimum: 0, maximum: 86_400_000 }, takesNote("pause_up_to_a_day")),
+).annotate({ identifier: "Pause", description: "milliseconds" });
 // A size in bytes, none or more.  Named, as `ByteRate` is, so a client can
 // tell such a field from any other number and take it as a person types a
 // size, such as 5M (`client`, bytes.ts).

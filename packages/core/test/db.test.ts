@@ -712,7 +712,7 @@ describe.each(["1.0.0", "1.3.1"])("the database saved from %s", (version) => {
         expect(
           read(
             dir,
-            `SELECT s.site, a.site AS account, s.at FROM sites_account_starts s
+            `SELECT s.site, a.site AS account, s.at FROM sites_starts s
               JOIN sites_accounts a ON a.id = s.account ORDER BY s.at`,
           ),
         ).toEqual([
@@ -720,6 +720,8 @@ describe.each(["1.0.0", "1.3.1"])("the database saved from %s", (version) => {
           { site: "youtube", account: "youtube", at: 12 },
           { site: "pixiv", account: "pixiv", at: 13 },
         ]);
+        // The limits start clean: what Go easy on sites was set to is gone.
+        expect(read(dir, "SELECT value FROM settings_values WHERE key = 'gentle'")).toEqual([]);
         expect(read(dir, "SELECT downloader, until FROM sites_cooldowns")).toEqual([
           { downloader: "cobalt", until: 600 * S },
         ]);

@@ -1726,11 +1726,6 @@
       "all": "全部"
     },
     "none": "無",
-    "gentle": {
-      "off": "關閉",
-      "balanced": "溫和",
-      "careful": "非常溫和"
-    },
     "give_up_after": {
       "hour": "一小時後停止",
       "day": "一天後停止",
@@ -1876,8 +1871,6 @@
     "speed_limit": "速度限制",
     "speed_limitHint": "所有下載共用此限制；只有一項下載時，它可以用滿速限允許的頻寬。Arroxy 及其工具的更新不受此限制。",
     "route": "連線方式",
-    "gentle": "減輕網站負擔",
-    "gentleHint": "延長請求間隔，網站較不容易封鎖您。",
     "give_up_after": "下載持續失敗時",
     "give_up_afterHint": "如果該網站的其他下載能成功，就會提早停止。離線、磁碟機已滿或網站要求放慢速度，都不會計入失敗。",
     "sign_in_mode": "登入資訊來源",

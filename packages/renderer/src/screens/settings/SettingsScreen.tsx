@@ -152,7 +152,6 @@ const placed = new Set([
   "load_limit",
   "speed_limit",
   "route",
-  "gentle",
   "sign_in_mode",
   "sign_in_use",
   "cookies_file",
@@ -945,7 +944,6 @@ function Speed() {
       <Group title={x.t("settings.speed")}>
         <SettingRow k="speed_limit" />
         <SettingRow k="slots.network" />
-        <SettingRow k="gentle" />
       </Group>
       <Group title={x.t("settings.advanced")}>
         <SettingRow k="connections" />
@@ -1407,6 +1405,7 @@ function Others() {
   const others = s.settings.filter(
     (r) =>
       !placed.has(r.ref.key) &&
+      r.ref.key !== "other_sites" && // the limits page's
       !r.ref.key.startsWith("tools.") &&
       !r.ref.key.startsWith("site_key."),
   );
@@ -1632,16 +1631,13 @@ const valuesOf = (
   x: ReturnType<typeof useText>,
   { ref: { key: k }, values }: Setting,
 ): ReadonlyArray<string> | undefined =>
-  k === "gentle"
-    ? gentles.map((g) => x.t(`code.choice.gentle.${g}`))
-    : k === "encoder"
-      ? encoderWays.map((g) => x.t(`code.choice.encoder.${g}`))
-      : k === "route"
-        ? (["system", "direct", "proxy"] as const).map((w) => x.t(`settings.${w}`))
-        : k === "title_language"
-          ? (values as ReadonlyArray<string> | undefined)?.map(x.name.language)
-          : undefined;
-const gentles = ["off", "balanced", "careful"] as const;
+  k === "encoder"
+    ? encoderWays.map((g) => x.t(`code.choice.encoder.${g}`))
+    : k === "route"
+      ? (["system", "direct", "proxy"] as const).map((w) => x.t(`settings.${w}`))
+      : k === "title_language"
+        ? (values as ReadonlyArray<string> | undefined)?.map(x.name.language)
+        : undefined;
 const encoderWays = ["auto", "cpu"] as const;
 
 // The kinds of the settings this window places, for one that ships unset.
@@ -1715,34 +1711,6 @@ function Control({
     r.unset === undefined
       ? undefined
       : x.t(codeKey("value", `UnsetMeaning.${r.unset}`), { defaultValue: r.unset });
-  if (k === "gentle") {
-    // A custom factor, set from the CLI or a batch, shows as it is until a level is picked.
-    const custom =
-      typeof value === "object" && value !== null ? (value as { factor?: number }) : undefined;
-    return (
-      <span className="flex items-center gap-2">
-        {custom ? (
-          <span className="text-xs text-muted-foreground">
-            {x.t("settings.gentleCustom", { factor: custom.factor })}
-          </span>
-        ) : null}
-        <ToggleGroup
-          value={custom || value === undefined ? [] : [String(value)]}
-          onValueChange={(v) => v[0] && set(v[0])}
-          size="sm"
-          variant="outline"
-          disabled={disabled}
-          aria-label={name}
-        >
-          {gentles.map((g) => (
-            <ToggleGroupItem key={g} value={g}>
-              {x.t(`code.choice.gentle.${g}`)}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      </span>
-    );
-  }
   if (k === "give_up_after") {
     const word = (v: unknown) => x.t(`code.choice.give_up_after.${String(v)}`);
     return (

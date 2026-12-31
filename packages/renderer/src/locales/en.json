@@ -2083,7 +2083,6 @@
       "brave": "Brave Search",
       "youtube": "YouTube"
     },
-    "gentleCustom": "Custom: {factor} times slower",
     "desktopOnlyComputer": "Starting at login, the tray, notifications, the download shortcut, copied links and the command line belong to the desktop app.",
     "desktopOnlyExplore": "Explore belongs to the desktop app.",
     "startAndClose": "Starting and closing",

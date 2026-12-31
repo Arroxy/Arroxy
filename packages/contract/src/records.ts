@@ -1718,8 +1718,10 @@ const GateClosed = struct({
   tries: opt(TaskId), // the download that tries it now for all who wait
 });
 // A limit now, and the one Arroxy sets by itself: they differ where a person
-// set their own.  An hour's is 0 where any number may go.
-const limit = { most: Schema.Int, own: Schema.Int };
+// set their own.  An hour's is 0 where any number may go.  `over`: it asks more
+// of the site than Arroxy would, which may have it refuse sooner, or lock an
+// account.
+const limit = { most: Schema.Int, own: Schema.Int, over: opt(Yes) };
 const GatePause = struct(limit); // milliseconds, about, from one request to the next
 const GateCount = struct({ used: Schema.Int, ...limit });
 // One site's door (core, site-gates.ts): whether it lets Arroxy in, what of
