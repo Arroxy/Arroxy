@@ -1129,6 +1129,7 @@ const waitsOut = {
   not_yet: false,
   not_yet_untimed: false,
   starts_at: false,
+  terms_unread: false,
   live_processing: false,
   route_down: false,
   proxy_refused: false,

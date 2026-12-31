@@ -377,6 +377,7 @@ const byCode: { readonly [codeParam: string]: (r: Rng) => Json } = {
   "test_encoder.encoder": (r) => one(r, encoderIds),
   "restore_encoder.encoder": (r) => one(r, encoderIds),
   "show_setting.setting": (r) => one(r, SettingKey.strict.literals),
+  "terms_unanswered.updated": (r) => r() < 0.5,
   "welcome.steps": (r) =>
     Array.from({ length: int(r, 0, 4) }, () => one(r, FirstStartStep.strict.literals)),
   "welcome.folders": (r) => ({

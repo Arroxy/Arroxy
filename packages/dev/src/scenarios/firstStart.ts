@@ -1,6 +1,9 @@
 // A core as a new user's first window meets it: nothing added, Arroxy's
 // shipped settings, and the first start the window walks through still open.
 
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 import { Effect } from "effect";
 import type { Scenario } from "../build.ts";
 import { reportingFrom } from "./usageReports.ts";
@@ -41,5 +44,23 @@ export const firstStartHungarian: Scenario = {
   locale: "hu-HU",
   // A packaged app's daemon has a feedback address, where the ask goes.
   daemon: () => [...asTheApp, ...intake],
+  build: () => Effect.succeed({ refs: [] }),
+};
+
+// 1.3.1's saved database, which the core updates as it starts.
+const saved = fileURLToPath(
+  new URL("../../../core/test/captured/databases/1.3.1.db", import.meta.url),
+);
+
+export const termsAfterUpdate: Scenario = {
+  about:
+    "a core just updated from 1.3.1, which didn't say yet what Arroxy is for: a page over the window says it before anything new downloads",
+  termsUnread: true,
+  daemon: (folder) => {
+    const data = path.join(folder, "data"); // the daemon's (scenarios.ts)
+    fs.mkdirSync(data, { recursive: true });
+    fs.copyFileSync(saved, path.join(data, "arroxy.db"));
+    return asTheApp;
+  },
   build: () => Effect.succeed({ refs: [] }),
 };

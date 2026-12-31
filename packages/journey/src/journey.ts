@@ -311,13 +311,18 @@ export const deliveredOf = (t: Task): Effect.Effect<ReadonlyArray<File>, Failed>
 // Puts the route back to Arroxy's own when `elsewhere`: a saved database
 // keeps the one to the test site it was made with, a proxy no longer there,
 // and the import step sets one that leads nowhere.  Then it
-// adds `link` and waits until the core says its task has settled: ended,
-// or waiting on a person, which no one in the journey is.
+// says that what Arroxy is for was read, as the person would in its window,
+// without which nothing new downloads, adds `link` and waits until the core says
+// its task has settled: ended, or waiting on a person, which no one in the
+// journey is.
 const download = (data: string, link: string, wait: number, elsewhere: boolean) =>
   Effect.scoped(
     Effect.gen(function* () {
       const s = yield* connect(data, CLIENT);
       if (elsewhere) yield* routed(s, null);
+      yield* s.call("edit", {
+        batch: [{ ref: { _tag: "setting", key: "terms" }, patch: { value: "understood" } }],
+      });
       const added = read(
         AddReport,
         yield* s.call("add", { inputs: [{ _tag: "link", url: link }] }),

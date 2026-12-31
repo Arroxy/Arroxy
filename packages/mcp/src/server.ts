@@ -51,7 +51,9 @@ Everyday jobs:
 5. Find a file, and how good it is: get its task. Its outputs name the files, its result's media a video's picture size and codec, its notices what came lower than picked or was left out: no need to probe a video.
 6. A download that waits with link_stopped keeps what it has: ask the person for a new link to the same file, then write the task's new_link action with it. If its hold then offers start_over, which drops what it has to download the whole file, send it through delete, only on the person's yes. On sign_in with why link_refused or link_refused_signed_in, ask for a new link first, then a sign-in.${said}
 
-On first start, Arroxy asks a few setup questions, each a notice on get {"ref": {"_tag": "queue"}}: what comes over from an earlier Arroxy (get {"ref": {"_tag": "import"}} shows what would, and its edit brings only what the person picks), where downloads go, and whether it starts at login. Until one is answered, its default holds, so downloads never wait on them. Ask the person, write the action its notice offers, with its folder slot filled where it has one, then get the queue again for the next question.
+On first start, Arroxy asks a few setup questions, each a notice on get {"ref": {"_tag": "queue"}}: what comes over from an earlier Arroxy (get {"ref": {"_tag": "import"}} shows what would, and its edit brings only what the person picks), where downloads go, and whether it starts at login. Until one is answered, its default holds, so downloads never wait on them. Ask the person, write the action its notice offers, with its folder slot filled where it has one, then get the queue again for the next.
+
+terms_unread: the person must first read what Arroxy is for. Write its understand action or have them run arroxy terms.
 
 A record too big for one result, or a link's plan among several, comes without its biggest parts: its omitted names each, with the call that reads it.
 

@@ -463,10 +463,6 @@
     "fromEarlier": "Z wcześniejszej wersji Arroxy",
     "reportsWait": "Pytanie o statystyki użytkowania czeka na ekranie „Pobieranie”.",
     "inSettings": "Wszystkie Twoje wybory znajdziesz na ekranie „Ustawienia”.",
-    "demo": {
-      "title": "Czerwone światło, Plaster miodu · Sesja lo-fi",
-      "by": "Studio Plaster Miodu"
-    },
     "hotkeyWay": "Lub naciśnij {keys} w dowolnej aplikacji",
     "hotkeyWayHint": "Arroxy pobiera skopiowany link bez otwierania swojego okna.",
     "terminalWay": "Arroxy działa też w terminalu",

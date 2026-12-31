@@ -188,6 +188,7 @@
     "star_ask": "Enjoying Arroxy? A star on GitHub helps others find it.",
     "tip": "A tip about something Arroxy can do",
     "usage_reports_on": "Anonymous usage reports are on. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, whether YouTube asked for an anti-bot code and got one, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files (and the type of those other files, such as ZIP or PDF, never their names), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value",
+    "terms_unanswered": "New downloads wait until you have read what Arroxy is for and what is up to you{updated, select, true {. Downloads you already added keep running} other {}}",
     "download_folder_unanswered": "Where should downloads go? Until you answer, each goes to your usual folder for its kind, such as your videos or music folder",
     "start_at_login_unanswered": "Open Arroxy when you log in? Your downloads then continue without you opening it. Until you answer, it doesn't start at login",
     "profile_removed_active": "{count, plural, one {# device used this profile and now uses {profile}} other {# devices used this profile and now use {profile}}}",
@@ -251,6 +252,7 @@
     "account_check": "{site} wants you to confirm it's you",
     "not_yet": "Not available until {at}",
     "starts_at": "Starts at {at}",
+    "terms_unread": "Waiting for you to read what Arroxy is for",
     "not_yet_untimed": "Not released yet; {site} hasn't said when",
     "live_processing": "{site} hasn't made this live stream's recording available yet",
     "cooldown": "{site} asked Arroxy to slow down",
@@ -513,6 +515,7 @@
     "keep_usage_reports": "Keep them on",
     "decline_usage_reports": "Don't allow",
     "turn_off_usage_reports": "Turn usage reports off",
+    "understand": "I understand",
     "dismiss": "Dismiss",
     "ask_for_language": "Ask for {language}",
     "send_report": "Send report",
@@ -658,6 +661,7 @@
     "limits_unconfirmed": "It would ask {site, select, none {other sites} other {{site}}} for more than now, which {account, select, true {may get the account locked} other {may have it refuse sooner}}: only the person may choose that, and they can run {command}",
     "gentle_gone": "Go easy on sites is gone: each site has its own limits now. See a site's with a command such as arroxy limits show youtube, and set those of all other sites with arroxy setting set other_sites",
     "reports_unconfirmed": "It may let usage reports go out, which only the person may allow: they can run {command}",
+    "terms_unconfirmed": "Only the person can say that they have read what Arroxy is for: they can open Arroxy or run {command}",
     "reset_unconfirmed": "It would reset more than was agreed to: ask the person first",
     "reset_part_failed": "Couldn't reset all of this: {part}. Try it again",
     "reset_running": "Arroxy is being reset already",
@@ -772,6 +776,22 @@
     "done": "Reset: {what}.",
     "stayed": "Not reset, since something changed meanwhile: {what}.",
     "cut": "Arroxy stopped during the reset. If the reset had begun, it goes on by itself once Arroxy runs again, and a notice says what was reset."
+  },
+  "terms": {
+    "title": "Before you start",
+    "title_updated": "Before you go on",
+    "lead": "What Arroxy is for, and what is up to you.",
+    "lead_updated": "New in this version: what Arroxy is for, and what is up to you. Downloads you already added keep running; new ones wait.",
+    "point": {
+      "for": "For content you have the right to download",
+      "for_text": "Your own, what anyone may copy, and what its owner, the site or the law lets you download. Please don't use Arroxy for anything else.",
+      "you": "You are responsible for what you download",
+      "you_text": "Follow the law where you live and each site's terms.",
+      "unchecked": "Arroxy can't check this for you",
+      "unchecked_text": "It can't tell what you have the right to. As far as the law allows, Arroxy's developers aren't liable for how you use it."
+    },
+    "full": "Full Terms",
+    "again": "You can read this again in Settings › About."
   },
   "rollback": {
     "kept": "Your earlier Arroxy's settings, profiles, queue, history and sign-ins in {folder} are as they were before this Arroxy came: it only read them. A site you have used here since may ask you to sign in there again",
@@ -2036,6 +2056,7 @@
     "usage_reports": "Send anonymous usage reports",
     "usage_reportsHint": "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, whether YouTube asked for an anti-bot code and got one, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files (and the type of those other files, such as ZIP or PDF, never their names), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value.",
     "usage_reportsUnanswered": "Not answered yet, so nothing is sent. If you say yes, Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, whether YouTube asked for an anti-bot code and got one, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files (and the type of those other files, such as ZIP or PDF, never their names), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value.",
+    "terms": "You have read what Arroxy is for",
     "incoming_port": "Incoming port",
     "cookies_fileHint": "Exported from a browser. Used for sites whose sign-in is set to this file, and for sites on “Whichever works” when Explore has no working sign-in for them.",
     "browserHint": "A browser profile that isn't your everyday one, for the sites you set to it.",
@@ -2364,6 +2385,11 @@
     "reset": {
       "commands": "Reset a part with its flag: --settings, --profiles, --sign-ins or --downloads.",
       "needsYes": "Nothing was reset. Add --yes to reset without being asked"
+    },
+    "terms": {
+      "started": "Thank you. New downloads start now.",
+      "standing": "You have said that you understand, so new downloads start.",
+      "unread": "New downloads wait until you say that you understand: run {command}"
     },
     "goBack": {
       "noWayBack": "This Arroxy wasn't installed over an earlier one, so there's nothing to go back to.",

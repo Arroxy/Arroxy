@@ -73,6 +73,7 @@ import { SpeedPane } from "@/screens/actions/SpeedPane";
 import { SidebarAsk } from "@/screens/feedback/AskCard";
 import { StartupScreen } from "@/screens/startup/StartupScreen";
 import { FirstStart, welcomeOf } from "@/screens/firstStart/FirstStart";
+import { TermsPage, termsNoticeOf } from "@/screens/firstStart/Terms";
 import { Gallery } from "@/screens/startup/Gallery";
 import { type Came, DetailsReading, type Step, TaskDetails } from "@/screens/details/TaskDetails";
 import { type PasteShows, PastePaneContext, PastePaneSlot } from "@/screens/queue/pastePane";
@@ -246,10 +247,19 @@ function Window() {
   // First start covers the whole window while this device's `welcome` notice
   // stands; See what's new at its end opens What's new beside the queue.
   const first = s.connection._tag === "ready" ? welcomeOf(s.device) : undefined;
+  // With first start over, as after an update, what Arroxy is for covers it alone.
+  const terms =
+    s.connection._tag === "ready" && first === undefined ? termsNoticeOf(s.queue) : undefined;
   const [news, setNews] = useState(false);
   return (
     <MainFeet>
-      {first !== undefined ? (
+      {terms !== undefined ? (
+        <FirstStartWindow>
+          <TermsPage
+            updated={(terms.params as { readonly updated?: boolean } | undefined)?.updated === true}
+          />
+        </FirstStartWindow>
+      ) : first !== undefined ? (
         <FirstStartWindow>
           <FirstStart notice={first.notice} welcome={first.welcome} onWhatsNew={setNews} />
         </FirstStartWindow>

@@ -138,7 +138,12 @@ export const openFinished = async (
     }
   };
   try {
-    const started = await startDaemon(data, ["--no-tool-search", "--tools", cache, ...intake]);
+    const started = await startDaemon(
+      data,
+      ["--no-tool-search", "--tools", cache, ...intake],
+      undefined,
+      { ARROXY_TERMS: "understood" },
+    );
     if (started._tag !== "ready")
       throw new Error(`The core didn't start: ${JSON.stringify(started)}`);
     await downloaded(data, site.proxy);

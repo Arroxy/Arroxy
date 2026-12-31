@@ -1726,16 +1726,6 @@
       "text": "Everything you chose is in Settings.",
       "note": "Line on the last first-start screen: Settings (Arroxy's settings screen) has every choice made during first start."
     },
-    "demo": {
-      "title": {
-        "text": "Red Light, Honeycomb · Lo-fi Session",
-        "note": "The title of an example video in the animation on the last first-start screen. It is made up; any short video title will do."
-      },
-      "by": {
-        "text": "Honeycomb Studio",
-        "note": "The made-up channel that made the example video in the animation on the last first-start screen. Any short name will do."
-      }
-    },
     "hotkeyWay": {
       "text": "Or press {keys} in any app",
       "note": "Name of a row on the last first-start screen about the download shortcut. {keys} is the shortcut's keys as text (such as ⇧⌘D)."
@@ -7226,6 +7216,10 @@
       "text": "Privacy",
       "note": "Heading of the Settings group about privacy, holding the anonymous usage reports option."
     },
+    "terms": {
+      "text": "What Arroxy is for",
+      "note": "Title of a group of the About settings that shows again the text a person read before the first download: what Arroxy is for, and what is up to them."
+    },
     "resetTitle": {
       "text": "Reset",
       "note": "Heading of the last group of the About settings, holding the row that puts the app back as it first was."
@@ -7956,6 +7950,10 @@
       "theme": {
         "text": "dark mode night day bright",
         "note": "Never shown: words people type in Settings' search to find the choice of a light or a dark window when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "terms": {
+        "text": "terms responsibility legal rights copyright",
+        "note": "Never shown: words people type in Settings' search to find the text that says what Arroxy is for and what is up to them when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
       },
       "lightTheme": {
         "text": "skin style look background",

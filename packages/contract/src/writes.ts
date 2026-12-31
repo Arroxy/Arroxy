@@ -749,6 +749,12 @@ const reportsW = writable(
   { value: unsettable(settingFields.usage_reports, settingKeyMessages.usage_reports) },
   { adopt: Yes, reportsOk: Yes, ...dismiss },
 );
+// `termsOk`: the same for any write of `terms`, skipped as `terms_unconfirmed`
+// without it.
+const termsW = writable(
+  { value: unsettable(settingFields.terms, settingKeyMessages.terms) },
+  { adopt: Yes, termsOk: Yes, ...dismiss },
+);
 // `limitsOk`: the same for a write that has a site asked for more than now,
 // skipped as `limits_unconfirmed` without it.
 const otherSitesW = writable(
@@ -768,7 +774,7 @@ export const SettingW = {
   ...(Object.fromEntries(
     (Object.keys(settingFields) as Array<SK>).map((k) => [k, settingW(k)]),
   ) as {
-    readonly [K in Exclude<SK, "route" | "usage_reports" | ToolKey>]: ReturnType<
+    readonly [K in Exclude<SK, "route" | "usage_reports" | "terms" | ToolKey>]: ReturnType<
       typeof settingW<K>
     >;
   }),
@@ -778,6 +784,7 @@ export const SettingW = {
   route: routeW,
   other_sites: otherSitesW,
   usage_reports: reportsW,
+  terms: termsW,
 };
 
 export const Cookie = struct({

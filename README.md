@@ -879,7 +879,15 @@ Donations are optional; see [DONATE.md](DONATE.md).
 
 ## <a id="terms"></a>📜 Terms
 
-Arroxy downloads what you point it at. You are responsible for what you download, for following each site's terms and for the laws where you live. Arroxy is built on [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl) and [FFmpeg](https://ffmpeg.org). How it matches a list of names to videos follows ideas from [spotDL](https://github.com/spotDL/spotify-downloader), with none of its code.
+Arroxy downloads what you point it at. It is made for content you have the right to download: your own, what anyone may copy, and what its owner, the site or the law lets you download. Please don't use it for anything else, and don't share or sell what you have no right to.
+
+You are responsible for what you download and what you do with it, for following each site's terms and for the laws where you live. That holds for downloads your scripts and AI agents add for you. Arroxy can't tell what you have the right to.
+
+Arroxy is free software and comes without a warranty. As far as the law allows, its developers aren't liable for how you use it. The [licence](LICENSE) (AGPL, sections 15 to 17) says this in full.
+
+Before the first download, Arroxy shows you this in short and asks you to press **I understand**; until you have, new downloads wait. In a terminal, `arroxy terms` shows it and takes your answer. On a server, set `ARROXY_TERMS=understood` where Arroxy runs, which you can do before you update.
+
+Arroxy is built on [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl) and [FFmpeg](https://ffmpeg.org). How it matches a list of names to videos follows ideas from [spotDL](https://github.com/spotDL/spotify-downloader), with none of its code.
 
 ## <a id="licence"></a>⚖ Licence
 

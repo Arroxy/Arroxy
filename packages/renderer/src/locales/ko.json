@@ -463,10 +463,6 @@
     "fromEarlier": "이전 버전 Arroxy의 항목",
     "reportsWait": "사용 현황 보고 질문은 다운로드 화면에 남아 있습니다.",
     "inSettings": "선택한 모든 항목은 “설정”에 있습니다.",
-    "demo": {
-      "title": "빨간 불빛, 허니콤 · 로파이 세션",
-      "by": "허니콤 스튜디오"
-    },
     "hotkeyWay": "또는 아무 앱에서나 {keys} 키를 누르세요",
     "hotkeyWayHint": "Arroxy가 창을 열지 않고 복사한 링크를 다운로드합니다.",
     "terminalWay": "Arroxy는 터미널에서도 사용할 수 있습니다",

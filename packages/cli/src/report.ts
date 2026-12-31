@@ -563,7 +563,8 @@ export const offeredOn =
 /**
  * The notices a report carries, each with why and, under it, its actions
  * with the commands that send them, `shown`'s where it knows one
- * (`offeredOn`); `indent` puts them under what they are about.
+ * (`offeredOn`), else the action's own (`reportCommand`); `indent` puts them
+ * under what they are about.
  */
 export const noticesText = (
   w: Words,
@@ -574,16 +575,18 @@ export const noticesText = (
   notices
     .flatMap((n) => [
       ...noticeLines(w, n),
-      ...actionsOf(n).map((a) => `  ${actionText(w, a, shown(n, a))}`),
+      ...actionsOf(n).map((a) => `  ${actionText(w, a, shown(n, a) ?? reportCommand(a))}`),
     ])
     .map((l) => `${indent}${l}`);
 
 /**
- * The command that does Report this on a failed download, with words for
- * the person to replace; undefined for any other action.
+ * The command that does an action which has one of its own: Report this on a
+ * failed download, with words for the person to replace, and I understand,
+ * whose command shows what is understood first; undefined for any other.
  */
 export const reportCommand = (a: Obj): string | undefined => {
   const about = (a["params"] as Obj | undefined)?.["about"];
+  if (a["code"] === "understand") return commandLine(["arroxy", "terms"]);
   return a["code"] === "report_download" && typeof about === "string"
     ? commandLine(["arroxy", "feedback", "send", "--about", about, say("report.reportWords")])
     : undefined;

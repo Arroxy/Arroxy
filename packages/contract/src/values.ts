@@ -1204,6 +1204,10 @@ export const GiveUpAfter = enumOf("GiveUpAfter", {
   week: "Stop after a week of trying",
   never: "Keep trying until it works",
 });
+// The one answer the setting `terms` takes.
+export const Terms = enumOf("Terms", {
+  understood: "You have read what Arroxy is for and what is up to you",
+});
 // Every level a library type names (ARCHITECTURE.md, Library types, "Each
 // level a library type names"): the choice `names.<level>`, its value the
 // level's name template.  Adding one is a contract change.
@@ -1390,6 +1394,11 @@ export const settingFields = {
   // daily counts of each downloader's answers per site and its marks of what
   // was used, all by this one switch.
   usage_reports: Schema.Boolean,
+  // The person's word that they read what Arroxy is for and what is up to them
+  // (the client package's terms.ts has the text).  Until it is given once, in
+  // any client, no download added since starts, and each waits as
+  // `terms_unread`.  It stays on the core's computer: nothing reports it.
+  terms: Terms,
   // A tool's own file on the core's computer, run instead of the version
   // Arroxy lists, untested and never updated, until unset.  Set
   // only from that computer; FFmpeg's `ffprobe` sits beside it.
@@ -1491,6 +1500,8 @@ export const settingKeyMessages = {
   related_videos: "List the videos a site relates to a video on its page: a watch page's rows",
   incoming_port: "The port torrents listen on",
   usage_reports: `Send anonymous usage reports. ${usageReportsSend}`,
+  terms:
+    "Whether you have read what Arroxy is for and what is up to you; until you have, new downloads wait",
   "tools.yt-dlp": ownToolMessage("yt-dlp"),
   "tools.gallery-dl": ownToolMessage("gallery-dl"),
   "tools.ffmpeg": ownToolMessage("ffmpeg"),

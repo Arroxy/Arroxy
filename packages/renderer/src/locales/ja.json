@@ -463,10 +463,6 @@
     "fromEarlier": "以前の Arroxy から",
     "reportsWait": "使用状況レポートに関する質問は「ダウンロード」に表示されたままです。",
     "inSettings": "選んだ設定項目はすべて「設定」にあります。",
-    "demo": {
-      "title": "赤い光、ハニカム・Lo-fi セッション",
-      "by": "ハニカム・スタジオ"
-    },
     "hotkeyWay": "または、どのアプリでも {keys} を押す",
     "hotkeyWayHint": "コピーしたリンクを、ウィンドウを開かずに Arroxy がダウンロードします。",
     "terminalWay": "Arroxy はターミナルでも使えます",

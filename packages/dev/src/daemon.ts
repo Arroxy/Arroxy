@@ -88,12 +88,14 @@ export const daemonSource = path.join(checkout, "packages/core/src/main.ts");
 /**
  * Starts the dev daemon of `data`, a dev core with the fixture site, with the
  * daemon's own `flags`, unless one runs there.  `program` is the script it
- * runs: the checkout's sources, or a bundle of them (`Programs`).
+ * runs: the checkout's sources, or a bundle of them (`Programs`).  `env` goes
+ * over the environment the app would give it.
  */
 export const startDaemon = async (
   data: string,
   flags: ReadonlyArray<string> = [],
   program: string = daemonSource,
+  env: NodeJS.ProcessEnv = {},
 ): Promise<Started> => {
   const running = (): Started => {
     const pid = readDiscovery(data)?.pid;
@@ -108,7 +110,7 @@ export const startDaemon = async (
     [program, "--data", data, "--fixture-site", ...flags],
     log,
     ["ready", "failed", "lock_held"],
-    daemonEnvironment(home),
+    { ...daemonEnvironment(home), ...env },
     (pid) => fs.writeFileSync(startingFile(data), String(pid)),
   ).finally(() => fs.rmSync(startingFile(data), { force: true }));
   if (child.exitCode === null && child.signalCode === null) {

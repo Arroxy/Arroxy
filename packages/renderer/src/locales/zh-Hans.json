@@ -463,10 +463,6 @@
     "fromEarlier": "来自旧版 Arroxy",
     "reportsWait": "关于使用情况报告的提问会在“下载”中等你回答。",
     "inSettings": "你所做的选择都在“设置”中。",
-    "demo": {
-      "title": "红灯与蜂巢 · Lo-fi 时光",
-      "by": "蜂巢工作室"
-    },
     "hotkeyWay": "或在任意应用中按 {keys}",
     "hotkeyWayHint": "Arroxy 会下载你复制的链接，无需打开窗口。",
     "terminalWay": "Arroxy 也可以在终端中使用",

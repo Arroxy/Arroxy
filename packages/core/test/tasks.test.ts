@@ -32,6 +32,7 @@ import { shellWord } from "@arroxy/os/commandLine";
 import { NoDisplay, NotTaken } from "@arroxy/os/opening";
 import { filledChapters, shiftChapters } from "../src/media-cuts.ts";
 import { type Dispatcher, makeDispatcher } from "../src/dispatcher.ts";
+import { type TermsAsked, termsKey, waitsForTerms } from "../src/terms.ts";
 import { CONTRACT_VERSION } from "@arroxy/contract/calls";
 import {
   driveWriting,
@@ -1587,6 +1588,8 @@ const setup = Effect.gen(function* () {
   // Told what an answer left out, as in the daemon; a test that sets none
   // meets such an answer as a failure.
   let unfit: Unfit | undefined;
+  // The question what Arroxy is for asks, while a test has nobody read it.
+  const terms: { asked?: TermsAsked | undefined } = {};
   // How far Host says a hold has come, by its code; the tools a person set
   // up again.
   const holdProgress = new Map<string, Progress>();
@@ -1664,6 +1667,7 @@ const setup = Effect.gen(function* () {
           }),
         itemFailed: (code) => Effect.sync(() => void failedCodes.push(code)),
         holdProgress: (hold) => holdProgress.get(hold.code),
+        waitsForTerms: (added) => waitsForTerms(terms.asked, added),
         driveIs: (p) =>
           Effect.sync(() =>
             under(writing, p) ? "writing" : under(quiet, p) ? "silent" : "answers",
@@ -2239,6 +2243,7 @@ const setup = Effect.gen(function* () {
     holdLog,
     // The cursor a watch sends once it has heard the log through `seq`.
     cursorAt: (seq: number) => `s:${seq}:${hub.timeOf(seq)}`,
+    terms,
     get dispatcher() {
       return dispatcher!;
     },
@@ -27019,6 +27024,79 @@ it.effect(
 );
 
 it.effect(
+  "while nobody has read what Arroxy is for, a new download is looked up and waits for a person whatever Start now or its start time says, as does a link pasted before and downloaded after, one added before goes on, and the answer starts them",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const add = (link: string, more: Rec = {}) =>
+        Effect.map(
+          h.tasks.add(
+            {
+              inputs: [{ _tag: "link", url: link }],
+              choices: { folder, "embed.cover": false },
+              ...more,
+            } as never,
+            h.session,
+          ),
+          (r) => (r._tag === "created" ? r.tasks[0]!.id : undefined)!,
+        );
+      const unread = (id: string) =>
+        h.until(id, (x) => x["state"]["wait"]?.["hold"]?.["code"] === "terms_unread");
+      const earlier = yield* add("https://fake.test/one");
+      const pasted = yield* h.add({
+        inputs: [{ _tag: "link", url: "https://fake.test/three" }],
+        choices: { folder, "embed.cover": false },
+        facts: { lookUp: true },
+      });
+      // A person looks at the paste, so it is looked up first.
+      yield* h.probe(rich({ link: "https://fake.test/three" }), "fake", "three");
+      // A script's look-up, beside the person's paste.
+      const looked = yield* h.tasks.add(
+        {
+          inputs: [{ _tag: "link", url: "https://fake.test/four" }],
+          choices: { folder, "embed.cover": false },
+          facts: { lookUp: true },
+        } as never,
+        { ...h.session, client: "cli", id: "script" } as never,
+      );
+      const answered = (looked as Rec)["tasks"][0]["id"] as string;
+      yield* h.probe(rich({ link: "https://fake.test/four" }), "fake", "four");
+      yield* TestClock.adjust("1 second");
+      h.terms.asked = { since: (yield* now) - 1 };
+
+      const later = yield* add("https://fake.test/two", {
+        schedule: { _tag: "once", at: "1970-01-01T01:00:00.000000Z" },
+      });
+      yield* h.probe(rich());
+      expect((yield* Queue.take(h.fetches)).step.task).toBe(earlier);
+      yield* h.probe(rich({ link: "https://fake.test/two" }), "fake", "two");
+      yield* h.until(pasted.id, (r) => r["state"]["wait"]?.["_tag"] === "looked_up");
+      yield* h.tasks.writeAdd(pasted.key, { accept: {} }, undefined, h.session, false);
+      yield* unread(pasted.id);
+      yield* send(h, actionOf(yield* h.until(answered, asking), "accept"));
+      yield* unread(answered);
+      const held = yield* unread(later);
+      expect(held["needsPerson"]).toBe(true);
+      expect(held["state"]["wait"]["hold"]).toMatchObject({
+        movedBy: "person",
+        firstFix: "understand",
+        passes: { startNow: false, tryNow: false },
+        actions: [{ code: "understand" }],
+      });
+      yield* h.write(later, { want: "now" });
+      yield* TestClock.adjust("2 hours");
+      yield* unread(later);
+      expect(yield* Queue.size(h.fetches)).toBe(0);
+
+      h.terms.asked = undefined;
+      yield* h.dispatcher.wake(termsKey);
+      const started = yield* Queue.takeN(h.fetches, 3);
+      expect(started.map((f) => f.step.task).sort()).toEqual([later, pasted.id, answered].sort());
+    }),
+);
+
+it.effect(
   "a start time set on an add whose download already runs lets it go on, and one moved later holds the rest until the new time",
   () =>
     Effect.gen(function* () {
@@ -28669,7 +28747,7 @@ it.effect(
 );
 
 it.effect(
-  "subtitles a finished file is given later are kept as text too, timed as the part of the video the file holds, as are those put inside a copy of it",
+  "subtitles a finished file is given later are kept as text too, timed as the part of the video the file holds, as are those put inside a copy of it, also while nobody has read what Arroxy is for",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -28694,6 +28772,9 @@ it.effect(
       yield* h.fetched(f["fetch"]!);
       yield* fetchedCaptions(f["subtitles"]!);
       yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      // What is new waits from here on; what works on this file doesn't.
+      yield* TestClock.adjust("1 second");
+      h.terms.asked = { since: (yield* now) - 1 };
       yield* h.write(id, {
         choices: { "subtitles.languages": ["de", "en"] },
         retry: true,

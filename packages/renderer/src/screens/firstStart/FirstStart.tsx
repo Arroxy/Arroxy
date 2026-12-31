@@ -6,7 +6,7 @@
 // resets one.  What it shows follows the core's answers: after the import
 // is answered the list changes, and a step the user is on stays until they
 // leave it, so answering the usage reports question never takes it away.
-import { useMainFoot } from "@/components/main-foot";
+// Skip the rest goes past every step but the last, what Arroxy is for (Terms.tsx).
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight,
@@ -27,7 +27,6 @@ import {
 import type { Read } from "@arroxy/contract/codec";
 import type { FirstStartStep } from "@arroxy/contract/codes";
 import { themeIds } from "@arroxy/client/themes";
-import { Mascot } from "@/components/mascot";
 import { keysText } from "@/components/shortcut";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -43,7 +42,6 @@ import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { type Keys, ofHotkey } from "@/commands/keys";
 import { cn } from "@/lib/utils";
-import { TopStrip } from "@/view/topRow";
 import { useText } from "@/i18n";
 import { useLanguageHint } from "@/components/language-hint";
 import { AskLanguage } from "@/components/ask-language";
@@ -70,6 +68,9 @@ import { KeptNotice } from "@/screens/upgrade/UpgradeImport";
 import { DoneDemo } from "./DoneDemo";
 import { ImportActions, ImportStep } from "./ImportStep";
 import { Item, NotificationsRow, ShortcutRow } from "./Rows";
+import { StepFrame } from "./StepFrame";
+import { TermsBody, Understand } from "./Terms";
+import { termsHeading } from "@arroxy/client/terms";
 
 type Step = Read<typeof FirstStartStep.strict>;
 type Welcome = {
@@ -101,6 +102,7 @@ const canon: ReadonlyArray<Step> = [
   "downloads",
   "background",
   "privacy",
+  "terms",
 ];
 
 export function FirstStart({
@@ -113,8 +115,6 @@ export function FirstStart({
   onWhatsNew: (open: boolean) => void;
 }) {
   const s = useStore();
-  // The footer, at the window's foot, which toasts rise above.
-  const foot = useMainFoot<HTMLDivElement>();
   const x = useText();
   const dismiss = notice.actions.find((a) => a.code === "dismiss");
   const [key, setKey] = useState<Step | "done">(welcome.steps[0] ?? "done");
@@ -187,6 +187,8 @@ export function FirstStart({
     )?.focus({ preventScroll: true, focusVisible: keyboard.current } as FocusOptions);
   }, [key, reading, titleId]);
   const go = (to: number) => setKey(steps[to] ?? "done");
+  // The rest can be skipped, but not what Arroxy is for, while nobody has read it.
+  const skip = () => setKey(steps.includes("terms") ? "terms" : "done");
   const counted = steps.length + (sawImport.current && !steps.includes("import") ? 1 : 0);
   const n = i + 1 + (sawImport.current && !steps.includes("import") ? 1 : 0);
   // The core's report of the import is the story of a device whose steps came after it: not a later device's.
@@ -194,80 +196,80 @@ export function FirstStart({
     s.queue.notices.some((q) => q.code === "updated") &&
     (sawImport.current || steps.includes("news"));
   return (
-    <div
-      data-ground="panel"
-      className="flex h-full flex-col bg-background"
-      data-testid="first-start"
-    >
-      <TopStrip>
-        <StepMascot step={key} />
-      </TopStrip>
-      {/* The scrollbar's room at both sides, so the step's middle stays under the mascot. */}
-      <div className="flex min-h-0 flex-1 flex-col items-center overflow-auto px-6 pt-2 pb-4 [scrollbar-gutter:stable_both-edges]">
-        <div
-          // Done's column is as wide as its demonstration needs for the add bar's buttons to carry their words.
-          className={cn("flex w-full flex-col gap-5", done ? "max-w-[37rem]" : "max-w-lg")}
-        >
-          <Heading step={key} asks={welcome.asks} id={titleId} />
-          {done ? null : <LanguageLine />}
-          <div ref={body} role="group" aria-labelledby={titleId} className="contents">
-            {key === "import" ? (
-              <ImportStep q={imp} />
-            ) : key === "welcome" ? (
-              <LanguageAndLook />
-            ) : key === "downloads" ? (
-              <Downloads welcome={welcome} />
-            ) : key === "background" ? (
-              <Background welcome={welcome} />
-            ) : key === "news" ? (
-              <News welcome={welcome} />
-            ) : key === "privacy" ? (
-              <Privacy />
+    <StepFrame
+      testId="first-start"
+      mascot={done ? "finished" : key === "welcome" || key === "import" ? "hi" : "choosing"}
+      wide={done}
+      {...headingOf(x, key, welcome.asks)}
+      titleId={titleId}
+      line={done ? null : <LanguageLine />}
+      foot={
+        <>
+          {key === "import" && imp.loaded._tag === "ready" ? (
+            <KeptNotice className="flex-[1_1_18rem]" />
+          ) : null}
+          {!done && key !== "import" ? (
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {x.t("firstStart.count", { n: x.number(n), total: x.number(counted) })}
+            </span>
+          ) : null}
+          <div className="ms-auto flex gap-2">
+            {done ? (
+              <>
+                {upgraded ? (
+                  <Button variant="outline" disabled={leaving} onClick={() => void finish(true)}>
+                    {x.t("firstStart.whatsNew")}
+                  </Button>
+                ) : null}
+                <Button disabled={leaving} onClick={() => void finish()}>
+                  {x.t("firstStart.start")} <ArrowRight className="rtl:rotate-180" aria-hidden />
+                </Button>
+              </>
+            ) : key === "import" ? (
+              <ImportActions q={imp} />
             ) : (
-              <Done upgraded={upgraded} command={command} />
+              <>
+                {key === "terms" ? null : (
+                  <Button variant="outline" onClick={skip}>
+                    {x.t("firstStart.skip")}
+                  </Button>
+                )}
+                {i > 0 ? (
+                  <Button variant="outline" onClick={() => go(i - 1)}>
+                    {x.t("firstStart.back")}
+                  </Button>
+                ) : null}
+                {key === "terms" ? (
+                  <Understand onAnswered={() => go(i + 1)} />
+                ) : (
+                  <Button onClick={() => go(i + 1)}>{x.t("firstStart.next")}</Button>
+                )}
+              </>
             )}
           </div>
-        </div>
+        </>
+      }
+    >
+      <div ref={body} role="group" aria-labelledby={titleId} className="contents">
+        {key === "import" ? (
+          <ImportStep q={imp} />
+        ) : key === "welcome" ? (
+          <LanguageAndLook />
+        ) : key === "downloads" ? (
+          <Downloads welcome={welcome} />
+        ) : key === "background" ? (
+          <Background welcome={welcome} />
+        ) : key === "news" ? (
+          <News welcome={welcome} />
+        ) : key === "privacy" ? (
+          <Privacy />
+        ) : key === "terms" ? (
+          <TermsBody />
+        ) : (
+          <Done upgraded={upgraded} command={command} />
+        )}
       </div>
-      <div ref={foot} className="flex flex-wrap items-center gap-2 border-t px-6 py-3">
-        {key === "import" && imp.loaded._tag === "ready" ? (
-          <KeptNotice className="flex-[1_1_18rem]" />
-        ) : null}
-        {!done && key !== "import" ? (
-          <span className="text-xs text-muted-foreground tabular-nums">
-            {x.t("firstStart.count", { n: x.number(n), total: x.number(counted) })}
-          </span>
-        ) : null}
-        <div className="ms-auto flex gap-2">
-          {done ? (
-            <>
-              {upgraded ? (
-                <Button variant="outline" disabled={leaving} onClick={() => void finish(true)}>
-                  {x.t("firstStart.whatsNew")}
-                </Button>
-              ) : null}
-              <Button disabled={leaving} onClick={() => void finish()}>
-                {x.t("firstStart.start")} <ArrowRight className="rtl:rotate-180" aria-hidden />
-              </Button>
-            </>
-          ) : key === "import" ? (
-            <ImportActions q={imp} />
-          ) : (
-            <>
-              <Button variant="outline" onClick={() => setKey("done")}>
-                {x.t("firstStart.skip")}
-              </Button>
-              {i > 0 ? (
-                <Button variant="outline" onClick={() => go(i - 1)}>
-                  {x.t("firstStart.back")}
-                </Button>
-              ) : null}
-              <Button onClick={() => go(i + 1)}>{x.t("firstStart.next")}</Button>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
+    </StepFrame>
   );
 }
 
@@ -314,55 +316,23 @@ function LanguageLine() {
   );
 }
 
-/**
- * The mascot over `step`, in the window's top row, which would else stand
- * empty: the middle is clear of the window's buttons on every system.  He
- * stands as far down on every step, further in a taller window, and stays as
- * the step scrolls; a low window has him no taller than the row, and zooming
- * in never gives him more than a share of the window's height.
- */
-function StepMascot({ step }: { step: Step | "done" }) {
-  const big = step === "welcome" || step === "import";
-  return (
-    <Mascot
-      pose={step === "done" ? "finished" : big ? "hi" : "choosing"}
-      waves="first start"
-      className={cn(
-        "mt-[clamp(0.75rem,15vh_-_6.4rem,4rem)] [@media(max-height:700px)]:mt-1 [@media(max-height:700px)]:h-10",
-        big ? "h-[min(6rem,13vh)]" : "h-[min(3.5rem,13vh)]",
-      )}
-    />
-  );
-}
-
-function Heading({
-  step,
-  asks,
-  id,
-}: {
-  step: Step | "done";
+/** A step's title and the line under it, none where it says "". */
+const headingOf = (
+  x: ReturnType<typeof useText>,
+  step: Step | "done",
   /** What the welcome still asks: a folder already chosen isn't named as asked. */
-  asks: Welcome["asks"];
-  id: string;
-}) {
-  const x = useText();
-  const title = x.t(`firstStart.title.${step}`);
+  asks: Welcome["asks"],
+): { readonly title: string; readonly lead: string } => {
+  if (step === "terms") return termsHeading(x.t, false);
   const about = step === "downloads" && !asks.includes("folder") ? "quality" : step;
-  const lead =
-    step === "import"
-      ? x.t("upgradeImport.lead")
-      : x.t(`firstStart.lead.${about}`, { defaultValue: "" });
-  return (
-    <div className="flex flex-col items-center gap-2 text-center">
-      <h1 id={id} tabIndex={-1} className="text-lg font-semibold outline-none">
-        {title}
-      </h1>
-      {lead === "" ? null : (
-        <p className={cn("text-sm text-muted-foreground", step !== "done" && "max-w-md")}>{lead}</p>
-      )}
-    </div>
-  );
-}
+  return {
+    title: x.t(`firstStart.title.${step}`),
+    lead:
+      step === "import"
+        ? x.t("upgradeImport.lead")
+        : x.t(`firstStart.lead.${about}`, { defaultValue: "" }),
+  };
+};
 
 export function Card({ title, children }: { title?: string; children: ReactNode }) {
   return (

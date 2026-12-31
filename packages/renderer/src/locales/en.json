@@ -464,10 +464,6 @@
     "fromEarlier": "From your earlier Arroxy",
     "reportsWait": "The usage reports question waits in Downloads.",
     "inSettings": "Everything you chose is in Settings.",
-    "demo": {
-      "title": "Red Light, Honeycomb · Lo-fi Session",
-      "by": "Honeycomb Studio"
-    },
     "hotkeyWay": "Or press {keys} in any app",
     "hotkeyWayHint": "Arroxy downloads the link you copied, without opening its window.",
     "terminalWay": "Arroxy works in a terminal too",
@@ -2037,6 +2033,7 @@
     "notificationsMacAsks": "macOS asks you to allow them the first time; if you said no, allow Arroxy in System Settings.",
     "clipboardWatchHint": "A link you copy in another app is put in the box for new downloads, ready to look up.",
     "privacy": "Privacy",
+    "terms": "What Arroxy is for",
     "resetTitle": "Reset",
     "cli": "Command line",
     "closeQuits": "Closing the window quits Arroxy",
@@ -2237,6 +2234,7 @@
     "elsewhere": "Looking for quality? See",
     "also": {
       "theme": "dark mode night day bright",
+      "terms": "terms responsibility legal rights copyright",
       "lightTheme": "skin style look background",
       "accent": "color highlight",
       "contrast": "accessibility readable faint",

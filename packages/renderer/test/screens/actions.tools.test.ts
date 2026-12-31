@@ -69,7 +69,10 @@ beforeAll(async () => {
   const folder = tempFolder("actions-seed");
   seed = path.join(folder, "data");
   mkdirSync(seed);
-  const started = await startDaemon(seed, ["--tools", cache]);
+  // Without the answer the download would wait for a person.
+  const started = await startDaemon(seed, ["--tools", cache], undefined, {
+    ARROXY_TERMS: "understood",
+  });
   if (started._tag !== "ready")
     throw new Error(`The core didn't start: ${JSON.stringify(started)}`);
   try {

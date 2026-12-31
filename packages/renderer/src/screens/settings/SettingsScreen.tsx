@@ -118,6 +118,8 @@ import { Questions } from "./Questions";
 import { ThisComputer, useHotkeyReading } from "./ThisComputer";
 import { useTray } from "./tray";
 import { APP_LINKS } from "@arroxy/client/appLinks";
+import { termsText } from "@arroxy/client/terms";
+import { useTermsPoints } from "@/screens/firstStart/Terms";
 import { codeKey, settingHintText } from "@arroxy/client/text";
 import { Appearance } from "./Appearance";
 import { Defaults, DefaultsProvider, PinnedDefaults } from "./Defaults";
@@ -178,6 +180,8 @@ const placed = new Set([
   "usage_reports",
   // On Site limits (SiteLimitsPage.tsx).
   "other_sites",
+  // Its page over the window asks it, and About shows its text again.
+  "terms",
   "library.look_in",
   // Set by the pin beside each choice, in every choice editor (view/pins.ts).
   "pinned_choices",
@@ -1342,6 +1346,7 @@ function About() {
   const x = useText();
   const runsOn = useRunsOn(s.shell);
   const goBack = useGoBackPane();
+  const terms = useTermsPoints();
   // Only an install made over old Arroxy offers the way back to it.
   const [upgraded, setUpgraded] = useState(false);
   useEffect(() => {
@@ -1401,6 +1406,24 @@ function About() {
       </Group>
       <Group title={x.t("settings.privacy")}>
         <SettingRow k="usage_reports" />
+      </Group>
+      <Group title={x.t("settings.terms")}>
+        {terms.map(({ id, icon, title, text }) => (
+          <Row key={id} icon={icon} label={title} hint={text} also={x.t("settings.also.terms")} />
+        ))}
+        <Row icon={<GitHubMark />} label={termsText(x.t, "full")}>
+          <a
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "focus-visible:ring-3",
+            )}
+            href={APP_LINKS.terms}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {x.t("settings.aboutOpen")}
+          </a>
+        </Row>
       </Group>
       <Group title={x.t("settings.resetTitle")}>
         <Reset />

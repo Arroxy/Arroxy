@@ -197,9 +197,14 @@ const agentOf = (name = ""): string => {
 };
 
 // A setting's mark by its key: a site's key names its site, so every site's
-// goes as one.  The answer to reports themselves is no news in a report.
+// goes as one.  The answer to reports themselves is no news in a report, and
+// whether a person has read what Arroxy is for stays on their computer.
 const settingName = (key: string): string | undefined =>
-  key === "usage_reports" ? undefined : key.startsWith("site_key.") ? "site_key" : key;
+  key === "usage_reports" || key === "terms"
+    ? undefined
+    : key.startsWith("site_key.")
+      ? "site_key"
+      : key;
 /** A device's preferences, each by a name of its own; its name, locale and profile are none. */
 const deviceNames = {
   theme: "theme",

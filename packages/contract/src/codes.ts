@@ -536,6 +536,10 @@ export const holds = {
   not_yet: h("site", "arroxy", "Not available until {at}", { at: Instant }),
   // Its add's start time (writes.ts, `Schedule`), which Start now passes.
   starts_at: h("want", "arroxy", "Starts at {at}", { at: Instant }),
+  // Nobody has read what Arroxy is for yet (the setting `terms`), so no
+  // download added since starts.  Only that answer lifts it, and one yes, in
+  // any client, lifts it for all.
+  terms_unread: h("want", "person", "Waiting for you to read what Arroxy is for"),
   // The site serves it later and doesn't say when, or the time it said has
   // passed.
   not_yet_untimed: h("site", "arroxy", "Not released yet; {site} hasn't said when", site),
@@ -1238,6 +1242,7 @@ export const FirstStartStep = enumOf("FirstStartStep", {
   background: "How Arroxy works alongside your other apps",
   news: "What this Arroxy has that your earlier one didn't",
   privacy: "Whether usage reports may be sent",
+  terms: "What Arroxy is for, and what is up to the user",
 });
 // A choice of the core's own that first start asks beside the device's:
 // the download folder (in the downloads step) and starting at login (in
@@ -2014,6 +2019,15 @@ export const notices = {
   // The core's record, where reports go out from the first start and the
   // law asks only that the user is told and may turn them off.
   usage_reports_on: c("config", `Anonymous usage reports are on. ${usageReportsSend}`), // actions keep_usage_reports, turn_off_usage_reports
+  // The core's record: nobody has read what Arroxy is for, so new downloads
+  // wait (the hold `terms_unread`).  `updated`: this core had downloads before
+  // it first asked, and those go on.  A client shows the whole text (the client
+  // package's terms.ts) with the action, never the action alone.
+  terms_unanswered: c(
+    "want",
+    "New downloads wait until you have read what Arroxy is for and what is up to you{updated, select, true {. Downloads you already added keep running} other {}}",
+    { updated: Schema.Boolean },
+  ), // action understand
   // The core's record, while one of the core's own first-start questions
   // stands (first-start.ts, `coreQuestions`): where downloads go, which no
   // client answered yet.  Unanswered, each goes to its kind's folder.
@@ -2809,6 +2823,8 @@ export const actions = {
   keep_usage_reports: a("Keep them on"),
   decline_usage_reports: a("Don't allow"),
   turn_off_usage_reports: a("Turn usage reports off"),
+  // The `terms` setting set: the person has read what Arroxy is for.
+  understand: a("I understand"),
   dismiss: a("Dismiss"),
   // Switches on the lines for kinds of link and for a link with one thing, and
   // gives the device the profile its notice proposes, where it does.
@@ -3172,6 +3188,7 @@ export const actionOn = {
   keep_usage_reports: ["queue_notice"],
   decline_usage_reports: ["queue_notice"],
   turn_off_usage_reports: ["queue_notice"],
+  understand: ["task", "queue_notice"],
   dismiss: ["signin", "device", "queue_notice"],
   ask_for_language: ["device"],
   turn_on_link_profiles: ["device"],
@@ -3446,6 +3463,13 @@ export const skips = {
   reports_unconfirmed: e(
     "It may let usage reports go out, which only the person may allow: they can run {command}",
     { on: Schema.Boolean, after: Schema.Boolean, command: OwnText },
+  ),
+  // The setting `terms` written by an AI agent over MCP without the person's
+  // yes (writes.ts, `termsOk`), which nobody can give for them: the `arroxy`
+  // command that shows them the text and takes it.
+  terms_unconfirmed: e(
+    "Only the person can say that they have read what Arroxy is for: they can open Arroxy or run {command}",
+    { command: OwnText },
   ),
   // A limit raised, or taken back where a person's was stricter, by an AI agent
   // over MCP without the person's yes (writes.ts, `limitsOk`): at which site,

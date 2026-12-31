@@ -52,7 +52,9 @@ export const FILE_THREADS = 16;
  * process runs in a Flatpak or a Snap, which the core knows by their files
  * and paths instead, so a dev daemon started from a sandboxed terminal
  * never takes itself for sandboxed; zypak's, which it may inherit, only
- * put zypak's folder first on its PATH.  `FILE_THREADS` it adds itself.
+ * put zypak's folder first on its PATH.  `FILE_THREADS` it adds itself, and
+ * `ARROXY_TERMS` it hands on, with which whoever runs a server says they have
+ * read what Arroxy is for (the core's terms.ts).
  * `platform` is this process's but in a test.
  */
 export const daemonEnvironment = (
@@ -72,6 +74,7 @@ export const daemonEnvironment = (
     ProgramFiles: process.env["ProgramFiles"],
     XDG_RUNTIME_DIR: process.env["XDG_RUNTIME_DIR"],
     ...Object.fromEntries(INSTALL_VARIABLES.map((v) => [v, process.env[v]])),
+    ARROXY_TERMS: process.env["ARROXY_TERMS"],
     ...ownBinaryEnvironment(process.env["PATH"]),
     ...(own
       ? {

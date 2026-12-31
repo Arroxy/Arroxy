@@ -463,10 +463,6 @@
     "fromEarlier": "Aus Ihrem früheren Arroxy",
     "reportsWait": "Die Frage zu Nutzungsberichten wartet unter Downloads.",
     "inSettings": "Alles, was Sie gewählt haben, finden Sie unter „Einstellungen“.",
-    "demo": {
-      "title": "Rotes Licht, Honigwabe · Lo-Fi-Session",
-      "by": "Studio Honigwabe"
-    },
     "hotkeyWay": "Oder drücken Sie {keys} in einer beliebigen App",
     "hotkeyWayHint": "Arroxy lädt den kopierten Link herunter, ohne sein Fenster zu öffnen.",
     "terminalWay": "Arroxy funktioniert auch im Terminal",

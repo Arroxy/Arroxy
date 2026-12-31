@@ -463,10 +463,6 @@
     "fromEarlier": "Önceki Arroxy'nizden",
     "reportsWait": "Kullanım raporları sorusu “İndirmeler” ekranında bekliyor.",
     "inSettings": "Tüm seçimleriniz Ayarlar ekranında.",
-    "demo": {
-      "title": "Kırmızı Işık, Petek · Lo-fi Oturumu",
-      "by": "Petek Stüdyo"
-    },
     "hotkeyWay": "Ya da herhangi bir uygulamada {keys} tuşlarına basın",
     "hotkeyWayHint": "Arroxy, kopyaladığınız bağlantıyı penceresini açmadan indirir.",
     "terminalWay": "Arroxy terminalde de çalışır",

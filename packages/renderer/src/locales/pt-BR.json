@@ -463,10 +463,6 @@
     "fromEarlier": "Do seu Arroxy anterior",
     "reportsWait": "A pergunta sobre relatórios de uso aguarda em Downloads.",
     "inSettings": "Tudo o que você escolheu está em Configurações.",
-    "demo": {
-      "title": "Luz Vermelha, Favo de Mel · Sessão Lo-fi",
-      "by": "Estúdio Favo de Mel"
-    },
     "hotkeyWay": "Ou pressione {keys} em qualquer aplicativo",
     "hotkeyWayHint": "O Arroxy baixa o link que você copiou, sem abrir a janela dele.",
     "terminalWay": "O Arroxy também funciona no terminal",

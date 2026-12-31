@@ -37,6 +37,8 @@ export interface FirstStartFacts {
   readonly unticked: ReadonlyArray<string>;
   /** The usage reports question waits for an answer (not the notice). */
   readonly reportsAsk: boolean;
+  /** Nobody has read what Arroxy is for yet (terms.ts). */
+  readonly termsAsk: boolean;
   /** No login can start Arroxy here in a way the user can change, or none can be known. */
   readonly loginLeftOut: boolean;
   /** When a client first answered each question the core keeps no setting for; none while it stands. */
@@ -78,11 +80,13 @@ export const coreQuestions = (
  * until it is answered, since its answer decides the rest.  After Bring
  * over, the user sees only what the earlier Arroxy didn't have, plus the
  * steps for any group left unticked; Start fresh walks the whole list.
- * The usage reports step stands while that question waits.
+ * The usage reports step stands while that question waits, and so does the last,
+ * what Arroxy is for, whichever device asks.
  */
 export const firstStart = (f: FirstStartFacts, opened: number): FirstStart => {
   const privacy: ReadonlyArray<Step> = f.reportsAsk ? ["privacy"] : [];
-  const own: ReadonlyArray<Step> = ["welcome", "downloads", "background", ...privacy];
+  const terms: ReadonlyArray<Step> = f.termsAsk ? ["terms"] : [];
+  const own: ReadonlyArray<Step> = ["welcome", "downloads", "background", ...privacy, ...terms];
   if (!f.coreOpen) return { steps: own, asks: [] };
   if (f.importState === "asking") return { steps: ["import"], asks: [] };
   const asks = coreQuestions(f, opened).filter((q): q is Ask => q !== "import");
@@ -98,6 +102,7 @@ export const firstStart = (f: FirstStartFacts, opened: number): FirstStart => {
         // the preferences group never carried, as news says.
         ...(welcome ? (["background"] as const) : []),
         ...privacy,
+        ...terms,
       ],
       asks,
     };

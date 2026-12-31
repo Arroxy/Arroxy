@@ -2438,6 +2438,8 @@ const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
     if (a.code === "send_report" || a.code === "send_report_with_links") continue;
     // A report about a download is `feedback send --about`, as `show` prints it.
     if (a.code === "report_download") continue;
+    // I understand is `arroxy terms`, which shows what is understood first.
+    if (a.code === "understand") continue;
     if (t.type === "profile" && a.code === "place_profile") {
       commands.push(moveCommand(a, refArg, refFlag, pick, get));
       continue;

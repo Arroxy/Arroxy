@@ -82,6 +82,7 @@ import { type Feedback, type FeedbackConfig, makeFeedback } from "./feedback.ts"
 import { machineNames, redactSecrets } from "./redaction.ts";
 import { type Answer, makeReports, PROOF_WORDS, type ReportsConfig, systemOf } from "./reports.ts";
 import { makeConsent, noRegion, type ReportsAnswer } from "./consent.ts";
+import { type TermsAsked, termsKey, waitsForTerms } from "./terms.ts";
 import {
   type Call,
   Changed,
@@ -197,6 +198,8 @@ export interface HostSettings {
   readonly speedLimit?: number;
   readonly usageReports?: ReportsAnswer;
   readonly showTips?: boolean;
+  // Set while nobody has read what Arroxy is for (terms.ts).
+  readonly termsAsked?: TermsAsked;
   readonly ownTools?: OwnTools;
   // When each own tool's setting was last written, as its notice says.
   readonly ownToolsSince?: { readonly [T in OwnToolName]?: Micros };
@@ -711,6 +714,7 @@ export type HostNotice = Omit<ToolsNotice, "code"> & {
     | "usage_reports_unanswered"
     | "usage_reports_uses_unanswered"
     | "usage_reports_on"
+    | "terms_unanswered"
     | "download_folder_unanswered"
     | "start_at_login_unanswered"
     | AskNotice["code"]
@@ -1528,6 +1532,21 @@ export const makeHost = (
     } as const satisfies { readonly [K in typeof which]: HostNotice["code"] };
     const code = id[which];
     const n: HostNotice = { id: code, code, params: {}, at: t.at, usageReports: which };
+    return [n];
+  });
+  // The queue record's notice while new downloads wait for a person to read what
+  // Arroxy is for.  Unlike the others it isn't held back while the import's
+  // question stands, since downloads already wait for it.
+  const termsNotice = Effect.gen(function* () {
+    const asked = settings.termsAsked;
+    if (asked === undefined) return [];
+    const t = yield* toldNow;
+    const n: HostNotice = {
+      id: "terms_unanswered",
+      code: "terms_unanswered",
+      params: { updated: asked.since !== undefined },
+      at: t.at,
+    };
     return [n];
   });
   // The queue record's notice for each of the core's first-start questions
@@ -3018,10 +3037,12 @@ export const makeHost = (
         firstStartNotices,
         oldDataNotices,
         oldLookNotices,
+        termsNotice,
       ]),
-      ([t, w, r, f, up, fs, od, look]): ReadonlyArray<HostNotice> => [
+      ([t, w, r, f, up, fs, od, look, terms]): ReadonlyArray<HostNotice> => [
         ...heldNotice(),
         ...fullNotice(),
+        ...terms,
         ...fs,
         ...r,
         ...f,
@@ -3141,6 +3162,7 @@ export const makeHost = (
         const ownBefore = own();
         const answerBefore = settings.usageReports;
         const tipsBefore = settings.showTips;
+        const termsBefore = settings.termsAsked;
         settings = next;
         yield* shares.moved;
         // An answer, or its change, takes the question's notice off, or
@@ -3152,6 +3174,10 @@ export const makeHost = (
         )
           yield* machine.onChange;
         if (tipsBefore !== next.showTips) yield* machine?.onChange ?? Effect.void;
+        if ((termsBefore === undefined) !== (next.termsAsked === undefined)) {
+          yield* machine?.onChange ?? Effect.void;
+          if (next.termsAsked === undefined) yield* onKey(termsKey);
+        }
         yield* Effect.forEach(
           resources.filter((r, i) => slots(r) > before[i]!),
           freed,
@@ -3179,6 +3205,9 @@ export const makeHost = (
     // Whether `file` can run as the user's own `tool`, which a
     // write of its setting checks first: the reason it can't, or none.
     ownToolProblem: (tool: OwnToolName, file: string) => ownToolProblem(files)(tool, toolAt(file)),
+
+    /** Whether a download asked for at `added` waits for a person to read what Arroxy is for (terms.ts). */
+    waitsForTerms: (added: Micros) => waitsForTerms(settings.termsAsked, added),
 
     // A folder's state on this machine, and whether it has room for `need`
     // bytes.  Never makes anything.  A missing folder is ready when the
@@ -3803,6 +3832,7 @@ export const makeHost = (
           state !== "asking" &&
           reports !== undefined &&
           consent.notice(settings.usageReports) === "ask",
+        termsAsk: settings.termsAsked !== undefined,
       };
     }),
     // A device finished first start: What's new, whose report Done already

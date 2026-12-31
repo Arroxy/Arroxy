@@ -401,7 +401,9 @@ import {
   type SettingKey,
   shippedSettings,
   typesDiffer,
+  understandAction,
 } from "./settings.ts";
+import { termsKey } from "./terms.ts";
 import {
   type LineName,
   lineFor,
@@ -774,6 +776,9 @@ export interface TasksEnv {
   // included, but no look-up still waiting for its Download, which nobody
   // asked to have yet.
   readonly itemFailed?: (code: Failed["code"]) => Effect.Effect<void>;
+  // Whether a download asked for then waits for a person to read what
+  // Arroxy is for (terms.ts); none waits where this is left out.
+  readonly waitsForTerms?: (added: Micros) => boolean;
   // How far a hold has come where its owner shows any, as a tool being
   // set up does, read each time the task's view is built.
   readonly holdProgress?: (hold: Hold) => Progress | undefined;
@@ -808,6 +813,7 @@ export const machineEnv = (
     | "routeOffers"
     | "routeWanted"
     | "toolSource"
+    | "waitsForTerms"
   >,
   snapshot: Snapshot,
 ): Effect.Effect<Omit<TasksEnv, "ownWork">> =>
@@ -828,6 +834,7 @@ export const machineEnv = (
     routeOffers: host.routeOffers,
     routeWanted: host.routeWanted,
     toolSource: host.toolSource,
+    waitsForTerms: host.waitsForTerms,
     snapshot,
   }));
 
@@ -1113,6 +1120,7 @@ interface AddRow {
   readonly device: string | null;
   readonly client: string;
   readonly added: number;
+  readonly taken: Micros | null; // when what it had only looked up was last downloaded
   readonly want: string | null;
   readonly want_at: number | null;
   readonly want_device: string | null;
@@ -12730,6 +12738,26 @@ export const makeTasks = (
         tryNow: false,
       } satisfies Hold;
     });
+  // Until a person has read what Arroxy is for, each such step of a new
+  // download waits too, and nothing but that answer passes it: neither Start
+  // now nor its start time coming.  Tasks answers it, so the step never reaches
+  // its site's gate (ARCHITECTURE.md, What Arroxy asks by itself, "One question
+  // holds new downloads").  What works on a file the person has is no new
+  // download.
+  const termsUnread = (t: TaskFacts, a: AddRow) =>
+    Effect.gen(function* () {
+      if (env.waitsForTerms?.(a.taken ?? a.added) !== true) return undefined;
+      if (t.of_result !== null || resultOf(t) !== undefined) return undefined;
+      if (stateOf(t) !== "queued" && !isListTask(t)) return undefined;
+      return {
+        code: "terms_unread",
+        params: {},
+        since: yield* now,
+        keys: [termsKey],
+        startNow: false,
+        tryNow: false,
+      } satisfies Hold;
+    });
   // When each list was last told, or is to be, that its look-ups go on.
   const walkTold = new Map<string, Micros>();
   // A list's look-up begins while none of its others runs: told, or its
@@ -12917,7 +12945,7 @@ export const makeTasks = (
       const file = isMain && step.kind === "fetch" && ownFile(t);
       const waits = file ? yield* linkHold(t, tryAt) : undefined;
       if (waits !== undefined) return { _tag: "hold", hold: waits } as const;
-      const starts = yield* startsAt(t, a, lane);
+      const starts = (yield* termsUnread(t, a)) ?? (yield* startsAt(t, a, lane));
       if (starts !== undefined) {
         if (isMain) yield* settleEmpty(step);
         return { _tag: "hold", hold: starts } as const;
@@ -20728,8 +20756,11 @@ export const makeTasks = (
                     covered = ${decided ? null : t.covered},
                     unticked = ${decided ? null : t.unticked} WHERE id = ${t.id}`;
                   if (decided && t.unticked === 1) yield* toldPaste(t);
-                  // Its Discard may remove the add, by the add's revision.
-                  yield* sql`UPDATE tasks_adds SET revision = revision + 1 WHERE key = ${a.key}`;
+                  // Its Discard may remove the add, by the add's revision.  An
+                  // answer that decides a look-up takes it as Download does.
+                  const taken = undecided && decided ? yield* stamp : null;
+                  yield* sql`UPDATE tasks_adds SET taken = coalesce(${taken}, taken),
+                    revision = revision + 1 WHERE key = ${a.key}`;
                   // The how many it answered, whose size it asked: the walk
                   // bounds the list no further while that is the how many in
                   // force (lists.ts, `planned`).
@@ -22016,7 +22047,9 @@ export const makeTasks = (
       if (covered.length > 0) {
         const yes = p.accept?.sizeOk;
         const by = { device: session.device, client: session.client };
-        if (!dry) yield* sql`UPDATE tasks_adds SET revision = revision + 1 WHERE key = ${key}`;
+        if (!dry)
+          yield* sql`UPDATE tasks_adds SET taken = ${yield* stamp}, revision = revision + 1
+            WHERE key = ${key}`;
         for (const c of covered) {
           const { t } = c;
           if (dry) {
@@ -22909,6 +22942,7 @@ export const makeTasks = (
     not_yet: none,
     not_yet_untimed: none,
     starts_at: (_p, _t, c) => [changeStartTime(c.add)],
+    terms_unread: () => [understandAction()],
     live_processing: none,
     cooldown: none,
     after_trial: none,

@@ -82,14 +82,16 @@ export const addToast = (
       ...(about === undefined ? {} : { about }),
     };
   });
-  const noticed = r.notices.map((n) => ({
+  // Its page covers the window, and alone has the button, beside its text.
+  const notices = r.notices.filter((n) => n.code !== "terms_unanswered");
+  const noticed = notices.map((n) => ({
     kind: "notice" as const,
     code: n.code,
     params: n.params,
     message: n.message,
   }));
   const lines = [...skipped, ...noticed];
-  const actions = r.notices.flatMap((n) => n.actions) as ReadonlyArray<Action>;
+  const actions = notices.flatMap((n) => n.actions) as ReadonlyArray<Action>;
   if (r.tasks.length === 0 && told.length < r.skipped.length && lines.length === 0)
     return undefined;
   const more = {

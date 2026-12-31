@@ -37,6 +37,9 @@
 // applies as it does for a packaged app on the user's own data folder;
 // `--reports-pace <ms>`, a fifth, the wait between two hits of a day's usage
 // report.  The core is the same without them.
+// `ARROXY_TERMS=understood` in its environment is how whoever runs it as a
+// server says they have read what Arroxy is for (terms.ts), before the first
+// download or before an update to a version that asks.
 
 import * as path from "node:path";
 import { Clock, Effect } from "effect";
@@ -46,6 +49,7 @@ import { runDaemon } from "./daemon.ts";
 import { exitStopped } from "./exit.ts";
 import { shiftedClock } from "./clock.ts";
 import { decodeReleases, plainNotes } from "./release-notes.ts";
+import { TERMS_VARIABLE } from "./terms.ts";
 
 const args = process.argv.slice(2);
 const i = args.indexOf("--data");
@@ -131,6 +135,7 @@ const daemon = runDaemon(
     mountParents,
     // The file this daemon runs from, which it checks is still there.
     ...(process.argv[1] === undefined ? {} : { script: process.argv[1] }),
+    ...(process.env[TERMS_VARIABLE] === undefined ? {} : { terms: process.env[TERMS_VARIABLE] }),
     fixtureSite: args.includes("--fixture-site"),
     allAreas: args.includes("--all-areas"),
     ownLog: args.includes("--own-log"),

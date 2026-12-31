@@ -1708,6 +1708,42 @@ describe("an agent's yes to usage reports", () => {
   });
 });
 
+describe("an agent's word that the person has read what Arroxy is for", () => {
+  // Hand-written, modeled on the core's write of the setting `terms` (settings.ts, `personSets`).
+  const ref = { _tag: "setting", key: "terms" };
+  const args = { edit: { batch: [{ ref, patch: { value: "understood", termsOk: true } }] } };
+  const core = () =>
+    recording(({ payload }) => ({
+      results: [
+        payload.batch[0].patch.termsOk === true
+          ? { ref, outcome: "changed", skipped: [] }
+          : {
+              ref,
+              outcome: "refused",
+              revision: "0",
+              skipped: [{ code: "terms_unconfirmed", params: { command: "arroxy terms" } }],
+            },
+      ],
+    }));
+
+  it("is dropped, and the person asked in a form that holds the whole text, whose I understand alone is sent", async () => {
+    const { core: c, sent } = core();
+    const ask = await asks(args, c, forms, "write");
+    expect(patchOf(sent)).toEqual({ value: "understood" });
+    for (const said of [
+      "For content you have the right to download",
+      "You are responsible for what you download",
+      "Arroxy can't check this for you",
+    ])
+      expect(ask.form.message).toContain(said);
+    const say = (answer: string) => run("write", args, c, accept(ask.state, { terms: answer }));
+    await say("keep");
+    expect(sent).toHaveLength(1);
+    await say("change");
+    expect(patchOf(sent)).toEqual({ value: "understood", termsOk: true });
+  });
+});
+
 describe("a removal of files their drive's trash won't take", () => {
   // Hand-written, modeled on the core's removal of two results (front.ts,
   // `resultRemoval`): the first went to the trash, the second's drive has none.

@@ -463,10 +463,6 @@
     "fromEarlier": "Dal tuo Arroxy precedente",
     "reportsWait": "La domanda sui report di utilizzo ti aspetta in Download.",
     "inSettings": "Tutto ciò che hai scelto si trova in Impostazioni.",
-    "demo": {
-      "title": "Luce rossa, Honeycomb · Sessione lo-fi",
-      "by": "Honeycomb Studio"
-    },
     "hotkeyWay": "Oppure premi {keys} in qualsiasi app",
     "hotkeyWayHint": "Arroxy scarica il link che hai copiato, senza aprire la sua finestra.",
     "terminalWay": "Arroxy funziona anche da terminale",

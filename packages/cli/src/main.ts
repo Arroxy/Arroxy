@@ -43,6 +43,7 @@ import { APP_VERSION } from "@arroxy/contract/handshake";
 import { Core, daemon, raw, refused } from "./fixed.ts";
 import { addCommand, planCommand, searchesFor } from "./follow.ts";
 import { linksCommand } from "./links.ts";
+import { termsCommand } from "./terms.ts";
 import { subtitlesCommand } from "./subtitles.ts";
 import { transcriptCommand } from "./transcript.ts";
 import { answerCommand } from "./questions.ts";
@@ -332,6 +333,7 @@ export const commandsOf = (view: SchemaView) =>
       planCommand(view),
       answerCommand(view),
       linksCommand,
+      termsCommand,
       ...(view.types.some((t) => t.type === "passage")
         ? [transcriptCommand, subtitlesCommand]
         : []),

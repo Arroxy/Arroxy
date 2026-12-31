@@ -1,5 +1,6 @@
 // The settings an agent changes only with the person's yes: how Arroxy
-// connects (`route`), whether usage reports go out (`usage_reports`), limits that
+// connects (`route`), whether usage reports go out (`usage_reports`), whether
+// they have read what Arroxy is for (`terms`), limits that
 // ask a site for more than now (`other_sites`, a site's `gate`), and which
 // yt-dlp, gallery-dl or FFmpeg of the person's own it runs (`tools.<tool>`),
 // for which the core takes that yes only for a copy it found and offers.
@@ -9,6 +10,9 @@
 // always.  Where the host shows forms it asks them itself; elsewhere the skip
 // names the command the person runs.
 
+import { catalogs } from "@arroxy/client/catalogs";
+import { termsPlain } from "@arroxy/client/terms";
+import { translator } from "@arroxy/client/text";
 import { ownToolWords, usageReportsSend } from "@arroxy/contract/values";
 import type { Ask, Response } from "./wait.ts";
 import { unwrap } from "./untrusted.ts";
@@ -118,6 +122,21 @@ const settings: { readonly [key: string]: PersonSetting } = {
   other_sites: limits,
   // A site's, whose record is its gate.
   [GATE]: limits,
+  // The person reads the whole text in the form, so their yes is to it.
+  terms: {
+    yes: "termsOk",
+    skip: "terms_unconfirmed",
+    doing: "say that the person has read what Arroxy is for",
+    asks: (patch) =>
+      patch["value"] === "understood"
+        ? termsPlain(translator("en", catalogs), false)
+        : "An AI agent asks to forget that you have read what Arroxy is for. New downloads then wait until you say so again.",
+    title: "Your answer",
+    answers: (patch) =>
+      patch["value"] === "understood"
+        ? ["I understand", "Not now"]
+        : ["Forget it", "Keep it as it is"],
+  },
   usage_reports: {
     yes: "reportsOk",
     skip: "reports_unconfirmed",

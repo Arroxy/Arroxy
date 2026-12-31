@@ -124,7 +124,10 @@ const stateOf = (t: Obj): RecentDownload["state"] => {
   const tag = t["state"]["_tag"];
   if (tag === "done" || tag === "failed" || tag === "cancelled") return tag;
   if (t["state"]["question"] !== undefined) return "asking";
-  return t["trouble"]?.["of"] === "hold" ? "held" : "unfinished";
+  // That nobody read what Arroxy is for stays on this computer (terms.ts).
+  return t["trouble"]?.["of"] === "hold" && t["trouble"]["code"] !== "terms_unread"
+    ? "held"
+    : "unfinished";
 };
 
 const rowOf = (

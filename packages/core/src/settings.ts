@@ -80,6 +80,7 @@ import type { BrowserSetting, Mode, SignInsSettings, Use } from "./signins.ts";
 import { type Micros, now as clockNow, rfc3339 } from "./time.ts";
 import { matchLanguage } from "@arroxy/contract/language";
 import { WORDS } from "./consent.ts";
+import { TERMS, type TermsAsked, UNDERSTOOD } from "./terms.ts";
 import { shippedLanguages } from "./words.ts";
 import { type OwnToolName, ownToolNames } from "./tools.ts";
 import { youtubeLanguages } from "@arroxy/youtube-links/languages";
@@ -298,6 +299,8 @@ export const unsetSlots = (r: string): number => {
 // asks of them, nor sites be asked for more than they may be now, without
 // `limitsOk`; a plain no, which only sends less, needs none, and any other
 // write may, as unsetting the answer does where reports go out by default.
+// Nor does it say for the person that they have read what Arroxy is for, or take
+// that back, without `termsOk`.
 // What a site wrote can talk an agent into a write.  An agent with a shell has
 // the person's rights already, so the CLI isn't limited.
 // Asked before anything is looked at or sent for the value, but for `stands`.
@@ -314,12 +317,15 @@ const personSets = (
   | "route_unconfirmed"
   | "limits_unconfirmed"
   | "reports_unconfirmed"
+  | "terms_unconfirmed"
   | undefined => {
   const agent = who.client === "mcp";
   // Any key of its patch but `dismiss`, which hides a notice, may change it.
   const changes = Object.keys(patch).some((k) => k !== "dismiss");
   if (key === "route")
     return agent && patch["routeOk"] !== true && changes ? "route_unconfirmed" : undefined;
+  if (key === "terms")
+    return agent && patch["termsOk"] !== true && changes ? "terms_unconfirmed" : undefined;
   if (key === "other_sites")
     return agent && patch["limitsOk"] !== true && asksMore(allOf(patch["value"]), allOf(now))
       ? "limits_unconfirmed"
@@ -369,6 +375,7 @@ const resetWith: { readonly [K in SettingKey]: "settings" | "sign_ins" | "keep" 
   related_videos: "settings",
   incoming_port: "settings",
   usage_reports: "keep",
+  terms: "keep",
   "tools.yt-dlp": "settings",
   "tools.gallery-dl": "settings",
   "tools.ffmpeg": "settings",
@@ -728,6 +735,13 @@ const personsTool = (
   ...(stands && here ? { onYes: true } : {}),
   first: own && has.listed ? "reset" : !own && has.failed ? "again" : "none",
 });
+// The person has read what Arroxy is for, on the notice that asks and each
+// download that waits for it.  No revision, as the usage reports answer's.
+export const understandAction = () => ({
+  code: "understand",
+  message: actions.understand.message,
+  call: editCall([{ ref: settingRef("terms"), patch: { value: UNDERSTOOD } }]),
+});
 // The answer to the usage reports question, on the notice that
 // asks it or says reports are on: the setting set to a value, which is the
 // answer.  No revision: the last write wins, and another client's answer is
@@ -923,7 +937,8 @@ export interface WriteOptions {
 interface SettingState {
   readonly value?: unknown; // absent: the shipped value
   readonly revision: number;
-  // The words about usage reports in force as it was written (consent.ts).
+  // The words about usage reports in force as it was written (consent.ts), or
+  // the text of `terms` (terms.ts, `TERMS`).
   readonly words: number;
 }
 // ---- Rows.
@@ -2199,13 +2214,16 @@ export const makeSettings = (
                         )
                       : {}),
               command: commandLine(
-                // The person's own yes takes the core's word for the earlier
-                // route: its address stays here.
-                p["goBack"] === true
-                  ? ["arroxy", "setting", "set", key, "--set", "goBack=true"]
-                  : value === null
-                    ? ["arroxy", "setting", "unset", key]
-                    : ["arroxy", "setting", "set", key, ...valueFlags(commanded(value))],
+                // Its command shows the text first.
+                key === "terms"
+                  ? ["arroxy", "terms"]
+                  : // The person's own yes takes the core's word for the earlier
+                    // route: its address stays here.
+                    p["goBack"] === true
+                    ? ["arroxy", "setting", "set", key, "--set", "goBack=true"]
+                    : value === null
+                      ? ["arroxy", "setting", "unset", key]
+                      : ["arroxy", "setting", "set", key, ...valueFlags(commanded(value))],
               ),
             },
             ["patch", "value"],
@@ -2264,10 +2282,11 @@ export const makeSettings = (
         );
       if (!o.dryRun) {
         yield* sql`
-          INSERT INTO settings_values (key, value, at, revision, words)
-          VALUES (${key}, ${JSON.stringify(value)}, ${o.at}, 1, ${WORDS})
+          INSERT INTO settings_values (key, value, at, revision, words, client)
+          VALUES (${key}, ${JSON.stringify(value)}, ${o.at}, 1,
+            ${key === "terms" ? TERMS : WORDS}, ${o.who.client})
           ON CONFLICT (key) DO UPDATE SET value = excluded.value, at = excluded.at,
-            revision = revision + 1, words = excluded.words`;
+            revision = revision + 1, words = excluded.words, client = excluded.client`;
         changes.push({ type: "setting", key });
         if (key === "route") {
           // Set by hand, it has no way back but its own record's.
@@ -3382,7 +3401,13 @@ export const makeSettings = (
     }>`SELECT first_start, first_start_folder, first_start_login FROM host_heartbeat`;
     const hosts =
       firstStartFacts === undefined
-        ? { importState: "not_asked" as const, brought: false, unticked: [], reportsAsk: false }
+        ? {
+            importState: "not_asked" as const,
+            brought: false,
+            unticked: [],
+            reportsAsk: false,
+            termsAsk: false,
+          }
         : yield* firstStartFacts();
     const facts: FirstStartFacts = {
       ...hosts,
@@ -4291,6 +4316,14 @@ export const makeSettings = (
       }
       const reports = yield* read("usage_reports");
       const tips = yield* valueOf("show_tips");
+      const [asked] = yield* sql<{ terms_since: number | null }>`
+        SELECT terms_since FROM host_heartbeat`;
+      const terms: TermsAsked | undefined =
+        (yield* read("terms")).value === UNDERSTOOD
+          ? undefined
+          : asked?.terms_since == null
+            ? {}
+            : { since: asked.terms_since };
       return {
         slots,
         ...(typeof limit === "number" ? { speedLimit: limit } : {}),
@@ -4301,6 +4334,7 @@ export const makeSettings = (
         ownTools,
         ownToolsSince,
         showTips: tips === true,
+        ...(terms === undefined ? {} : { termsAsked: terms }),
       };
     }),
     // The clients proving with the daemon's own token are this one device

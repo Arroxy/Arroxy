@@ -364,15 +364,16 @@ const offered = (data: string, proxy: string) =>
       }),
     ),
   );
-// Ends the first start of the app on `data`, which covers the window of a new
-// data folder and shows no update, then resolves once `page` shows the newer
-// version, as a person sees it before pressing anything: Install, which goes
+// Ends the first start of the app on `data` and presses I understand on the page
+// that stands behind it, both of which cover the window of a new data folder and
+// show no update, then resolves once `page` shows the newer version, as a person sees it before pressing anything: Install, which goes
 // through the app's own connection to its core, fails until there is one.
 // Where it never shows, the output says what each window did show, and a red
 // CI job keeps their pictures (scripts/ci-evidence.ts).
 const shownInWindow = async (app: ElectronApplication, page: Page, data: string) => {
   await Effect.runPromise(finishFirstStart(data));
   try {
+    await page.getByRole("button", { name: "I understand" }).click();
     await page.getByText("0.0.1-next").filter({ visible: true }).first().waitFor();
   } catch (e) {
     const logs = fileURLToPath(new URL("../../../reports/logs/", import.meta.url));

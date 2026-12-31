@@ -68,6 +68,7 @@ export type CodeKind =
   | "own_folder"
   | "imported"
   | "reset"
+  | "terms"
   | "cli"
   | "shell"
   | "connect_failure"

@@ -84,6 +84,7 @@ import { inertOpener } from "@arroxy/os/opening";
 import { isFull, takeLock } from "@arroxy/os/lock";
 import { readOsRegion } from "@arroxy/os/region";
 import { makeErase } from "./erase.ts";
+import { TERMS_VARIABLE, UNDERSTOOD } from "./terms.ts";
 import { makeSettings } from "./settings.ts";
 import { makeSizedLog } from "./sizedLog.ts";
 import { makeVotes } from "./votes.ts";
@@ -316,6 +317,9 @@ export const runDaemon = (
     readonly loginApplies?: boolean;
     // A test core's release notes in place of the ones the build ships.
     readonly notes?: NotesData;
+    // What whoever runs this core as a server set to say, once and for every
+    // client, that they have read what Arroxy is for (`TERMS_VARIABLE`).
+    readonly terms?: string;
     readonly script?: string;
     // Whether the core's own log lines go to a file of their own (`logged`).
     readonly ownLog?: boolean;
@@ -347,6 +351,7 @@ export const runDaemon = (
       allAreas,
       oldArroxy,
       loginApplies,
+      terms: termsSaid,
       script,
       ownLog: _ownLog,
       ...osMounts
@@ -883,6 +888,23 @@ export const runDaemon = (
           firstStart: { questions: settings.coreQuestions, answer: settings.answerFirstStart },
         },
       );
+      // The answer whoever runs the server gave beforehand, written as any
+      // client's is, once.  While there is none, the log says why new
+      // downloads wait and how to answer, since such a core has no window.
+      if (termsSaid === UNDERSTOOD)
+        yield* settings
+          .write([{ ref: { _tag: "setting", key: "terms" }, patch: { value: UNDERSTOOD } }], {
+            dryRun: false,
+            who: { device: yield* settings.thisDevice, client: "core" },
+            at: yield* now,
+          })
+          .pipe(Effect.orDie);
+      if ((yield* settings.read("terms").pipe(Effect.orDie)).value !== UNDERSTOOD)
+        yield* log("terms_unanswered", {
+          waits: "new downloads",
+          answer: `open Arroxy, run "arroxy terms", or start the core with ${TERMS_VARIABLE}=${UNDERSTOOD}`,
+          ...(termsSaid === undefined ? {} : { ignored: `${TERMS_VARIABLE}=${termsSaid}` }),
+        });
       // Slots and the speed limit, now and on every change of a setting.
       const hostSettings = Effect.flatMap(settings.host.pipe(Effect.orDie), host.useSettings);
       const reaped = yield* host.start.pipe(Scope.provide(core));

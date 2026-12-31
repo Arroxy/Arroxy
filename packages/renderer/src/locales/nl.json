@@ -463,10 +463,6 @@
     "fromEarlier": "Uit je vorige versie van Arroxy",
     "reportsWait": "De vraag over gebruiksrapporten wacht in Downloads.",
     "inSettings": "Alles wat je hebt gekozen, staat in Instellingen.",
-    "demo": {
-      "title": "Rood licht, honingraat · lo-fi-sessie",
-      "by": "Honingraat Studio"
-    },
     "hotkeyWay": "Of druk in een willekeurige app op {keys}",
     "hotkeyWayHint": "Arroxy downloadt de link die je hebt gekopieerd, zonder het venster te openen.",
     "terminalWay": "Arroxy werkt ook in een terminal",

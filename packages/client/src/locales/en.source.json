@@ -686,6 +686,10 @@
       "text": "Anonymous usage reports are on. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, whether YouTube asked for an anti-bot code and got one, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files (and the type of those other files, such as ZIP or PDF, never their names), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value",
       "note": "Notice confirming anonymous usage reports are on. It says what is sent: the version; how and when Arroxy was installed (the way, such as an installer or a package manager, and roughly how long ago); the system and language; for each site roughly how often downloads worked there, why some of them failed (only the sort of reason, such as the connection or a needed sign-in), and whether the person was signed in there; whether YouTube asked for a code that shows a request isn't a bot's, and whether Arroxy's own helper gave one (programs exchange it: the person never sees or types it); and how setting up Arroxy's own tools (the programs it runs, such as yt-dlp) went. Then how the person uses Arroxy, where \"by name only\" covers all that follows: only names are sent, of the features and buttons they used (the command line and AI agent apps such as Claude or Cursor count as features), of the sorts of things they downloaded (video, sound, pictures, or any other files, and of those other files alone their type, such as ZIP or PDF, never which ones), of the settings they changed, and of the requests Arroxy itself makes of the person: whether one came up in the window, and whether the person said yes to it (\"got a yes\"). The server the reports reach also counts countries, from the connection. Keep it short. The reports never hold links, files, sign-ins or a setting's value: say it of the reports, not of Arroxy, since feedback can carry links."
     },
+    "terms_unanswered": {
+      "text": "New downloads wait until you have read what Arroxy is for and what is up to you{updated, select, true {. Downloads you already added keep running} other {}}",
+      "note": "Notice in the list of messages while nobody has read the page that says what Arroxy is for and what is up to the person, which must be read once before anything new downloads. {updated} is true for someone who used Arroxy before this page existed. The button beside it, or a command, shows the page."
+    },
     "download_folder_unanswered": {
       "text": "Where should downloads go? Until you answer, each goes to your usual folder for its kind, such as your videos or music folder",
       "note": "Question shown while Arroxy is being set up: where downloaded files should go. Until answered, each download goes to the person's usual folder for its kind; the videos and music folders are two examples. Answer buttons are separate."
@@ -931,6 +935,10 @@
     "starts_at": {
       "text": "Starts at {at}",
       "note": "Queue status: the person set a start time for this download, and it waits until then. {at} is a date and time."
+    },
+    "terms_unread": {
+      "text": "Waiting for you to read what Arroxy is for",
+      "note": "Queue status of a new download: it waits until the person has read the page that says what Arroxy is for and what is up to the person, which must be read once before anything new downloads."
     },
     "not_yet_untimed": {
       "text": "Not released yet; {site} hasn't said when",
@@ -1932,6 +1940,10 @@
       "text": "Turn usage reports off",
       "note": "Button that stops sending anonymous usage reports that were on."
     },
+    "understand": {
+      "text": "I understand",
+      "note": "The one button of the page that says what Arroxy is for and what is up to the person, which must be read once before anything new downloads. Pressing it says the person has read and understood the text; it is not 'I agree'."
+    },
     "dismiss": {
       "text": "Dismiss",
       "note": "Button that closes a message or notice without doing anything about it."
@@ -2453,6 +2465,10 @@
       "text": "It may let usage reports go out, which only the person may allow: they can run {command}",
       "note": "Why an AI agent's change of the usage reports setting wasn't made: only the person may let Arroxy send anonymous usage reports. {command} is a shell command they can run to do it, kept as written."
     },
+    "terms_unconfirmed": {
+      "text": "Only the person can say that they have read what Arroxy is for: they can open Arroxy or run {command}",
+      "note": "Why an AI agent couldn't press I understand for the person on the page that says what Arroxy is for and what is up to the person, which must be read once before anything new downloads. {command} is a shell command and stays as it is."
+    },
     "reset_unconfirmed": {
       "text": "It would reset more than was agreed to: ask the person first",
       "note": "Why a reset of the app wasn't done: it would take more than the person said yes to, as when a download was added since the question was shown."
@@ -2873,6 +2889,58 @@
     "cut": {
       "text": "Arroxy stopped during the reset. If the reset had begun, it goes on by itself once Arroxy runs again, and a notice says what was reset.",
       "note": "Brief pop-up said when Arroxy's background service ended, as in a crash, while it was resetting what the person picked. It isn't known here whether the reset had begun. One that had is finished by itself at the next start, and a notice then lists what was reset; one that hadn't is gone, and the person may press Reset again."
+    }
+  },
+  "terms": {
+    "title": {
+      "text": "Before you start",
+      "note": "Heading of the page that says what Arroxy is for and what is up to the person, which must be read once before anything new downloads, for a new user."
+    },
+    "title_updated": {
+      "text": "Before you go on",
+      "note": "Heading of the page that says what Arroxy is for and what is up to the person, which must be read once before anything new downloads, for someone who already used Arroxy and sees it after an update."
+    },
+    "lead": {
+      "text": "What Arroxy is for, and what is up to you.",
+      "note": "Line under the heading Before you start."
+    },
+    "lead_updated": {
+      "text": "New in this version: what Arroxy is for, and what is up to you. Downloads you already added keep running; new ones wait.",
+      "note": "Line under the heading Before you go on, for someone who already used Arroxy and has just updated it."
+    },
+    "point": {
+      "for": {
+        "text": "For content you have the right to download",
+        "note": "First point of the page that says what Arroxy is for and what is up to the person, which must be read once before anything new downloads: a short bold line with a sentence under it."
+      },
+      "for_text": {
+        "text": "Your own, what anyone may copy, and what its owner, the site or the law lets you download. Please don't use Arroxy for anything else.",
+        "note": "The sentence under For content you have the right to download. 'Your own' is content the person made; 'what anyone may copy' is content in the public domain or under an open licence."
+      },
+      "you": {
+        "text": "You are responsible for what you download",
+        "note": "Second point of the page that says what Arroxy is for and what is up to the person, which must be read once before anything new downloads: a short bold line with a sentence under it."
+      },
+      "you_text": {
+        "text": "Follow the law where you live and each site's terms.",
+        "note": "The sentence under You are responsible for what you download."
+      },
+      "unchecked": {
+        "text": "Arroxy can't check this for you",
+        "note": "Third point of the page that says what Arroxy is for and what is up to the person, which must be read once before anything new downloads: a short bold line with a sentence under it."
+      },
+      "unchecked_text": {
+        "text": "It can't tell what you have the right to. As far as the law allows, Arroxy's developers aren't liable for how you use it.",
+        "note": "The sentence under Arroxy can't check this for you. 'It' is Arroxy."
+      }
+    },
+    "full": {
+      "text": "Full Terms",
+      "note": "Link at the end of the page that says what Arroxy is for and what is up to the person, which must be read once before anything new downloads, to the longer Terms on Arroxy's page on GitHub."
+    },
+    "again": {
+      "text": "You can read this again in Settings › About.",
+      "note": "Small line at the end of the page that says what Arroxy is for and what is up to the person, which must be read once before anything new downloads. Settings and About are Arroxy's own screens; name them as the app does."
     }
   },
   "rollback": {
@@ -6887,6 +6955,10 @@
       "text": "Not answered yet, so nothing is sent. If you say yes, Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, whether YouTube asked for an anti-bot code and got one, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files (and the type of those other files, such as ZIP or PDF, never their names), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value.",
       "note": "Same explanation as the usage reports hint, shown when the person has not yet decided. It starts by saying nothing is sent until they answer. After the first two sentences it says what the usage reports hint says. It says what is sent: the version; how and when Arroxy was installed (the way, such as an installer or a package manager, and roughly how long ago); the system and language; for each site roughly how often downloads worked there, why some of them failed (only the sort of reason, such as the connection or a needed sign-in), and whether the person was signed in there; whether YouTube asked for a code that shows a request isn't a bot's, and whether Arroxy's own helper gave one (programs exchange it: the person never sees or types it); and how setting up Arroxy's own tools (the programs it runs, such as yt-dlp) went. Then how the person uses Arroxy, where \"by name only\" covers all that follows: only names are sent, of the features and buttons they used (the command line and AI agent apps such as Claude or Cursor count as features), of the sorts of things they downloaded (video, sound, pictures, or any other files, and of those other files alone their type, such as ZIP or PDF, never which ones), of the settings they changed, and of the requests Arroxy itself makes of the person: whether one came up in the window, and whether the person said yes to it (\"got a yes\"). The server the reports reach also counts countries, from the connection. Keep it short. The reports never hold links, files, sign-ins or a setting's value: say it of the reports, not of Arroxy, since feedback can carry links."
     },
+    "terms": {
+      "text": "You have read what Arroxy is for",
+      "note": "Name of a setting, as the command line lists it: whether the person pressed I understand on the page that says what Arroxy is for and what is up to the person, which must be read once before anything new downloads."
+    },
     "incoming_port": {
       "text": "Incoming port",
       "note": "Label of a setting for the network port number that torrent peers use to connect in."
@@ -8093,6 +8165,20 @@
       "needsYes": {
         "text": "Nothing was reset. Add --yes to reset without being asked",
         "note": "The command line's error when a reset wasn't confirmed: the person said no, or nobody could be asked. The flag --yes stays as it is."
+      }
+    },
+    "terms": {
+      "started": {
+        "text": "Thank you. New downloads start now.",
+        "note": "Answer of the command `arroxy terms` once the person said that they understand."
+      },
+      "standing": {
+        "text": "You have said that you understand, so new downloads start.",
+        "note": "Last line of the command `arroxy terms` when the person had already said it."
+      },
+      "unread": {
+        "text": "New downloads wait until you say that you understand: run {command}",
+        "note": "Last line of the command `arroxy terms` where it can't ask, as in a script. {command} is a shell command and stays as it is."
       }
     },
     "goBack": {

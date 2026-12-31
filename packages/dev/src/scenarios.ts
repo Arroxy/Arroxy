@@ -46,6 +46,7 @@ import {
   firstStartBritain,
   firstStartEea,
   firstStartHungarian,
+  termsAfterUpdate,
 } from "./scenarios/firstStart.ts";
 import { fresh, installed, released } from "./scenarios/fresh.ts";
 import { fullQueue } from "./scenarios/fullQueue.ts";
@@ -123,6 +124,7 @@ export const scenarios: Readonly<Record<string, Scenario>> = {
   "first-start-eea": firstStartEea,
   "first-start-britain": firstStartBritain,
   "first-start-hungarian": firstStartHungarian,
+  "terms-after-update": termsAfterUpdate,
   "feedback-intake": feedbackIntake,
   "feedback-failed": feedbackFailed,
   "feedback-asked": feedbackAsked,
@@ -297,6 +299,7 @@ export const areas: ReadonlyArray<readonly [area: string, names: ReadonlyArray<s
       "first-start-eea",
       "first-start-britain",
       "first-start-hungarian",
+      "terms-after-update",
       "first-start-upgrade",
       "first-start-upgrade-sign-ins",
     ],
@@ -499,6 +502,10 @@ export const runScenario = async (
     ...(scenario.releaseAreas ? [] : ["--all-areas"]),
     ...((await scenario.daemon?.(folder)) ?? []),
   ];
+  const env: NodeJS.ProcessEnv =
+    scenario.firstStart === true || scenario.termsUnread === true
+      ? {}
+      : { ARROXY_TERMS: "understood" };
   const { looksOut, earlier } = scenario;
   const twoStarts = looksOut !== undefined || earlier !== undefined;
   // Both at once: the site waits for the daemon to listen (siteMain.ts), so
@@ -513,6 +520,7 @@ export const runScenario = async (
         ]
       : flags,
     programs.daemon,
+    env,
   );
   const siteStart = startSite(folder, data, twoStarts ? 2 : 1, programs.site);
   siteStart.catch(() => {}); // read by the build below, if it gets that far
@@ -553,7 +561,7 @@ export const runScenario = async (
             return yield* Effect.fail(
               new NotRestarted(`the first start's daemon: ${stopped._tag}`),
             );
-          const again = yield* Effect.promise(() => startDaemon(data, flags, programs.daemon));
+          const again = yield* Effect.promise(() => startDaemon(data, flags, programs.daemon, env));
           if (again._tag !== "ready") return yield* Effect.fail(new NoDaemon(again));
         }
         const reached = yield* Effect.scoped(

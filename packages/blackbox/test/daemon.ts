@@ -217,7 +217,9 @@ const takeEverything = (dataFolder: string) =>
 // A test core, which has the fixture site among its sites and every area
 // on; `fixtureSite: false` starts one without the site, and `allAreas:
 // false` one that turns off what a release does, as a user's core is.  Its home is a temp
-// folder of its own, or `home`, which a test fills first.
+// folder of its own, or `home`, which a test fills first.  Whoever runs it has
+// said they read what Arroxy is for, as a server's owner does, or every
+// download would wait; `terms: false` starts one nobody has.
 export const startDaemon = (
   dataFolder: string,
   args: ReadonlyArray<string> = [],
@@ -226,11 +228,13 @@ export const startDaemon = (
     allAreas = true,
     home = tempFolder("home"),
     profile = true,
+    terms = true,
   }: {
     readonly fixtureSite?: boolean;
     readonly allAreas?: boolean;
     readonly home?: string;
     readonly profile?: boolean;
+    readonly terms?: boolean;
   } = {},
 ): Daemon => {
   // Never the machine's own tools, which differ by runner.
@@ -242,7 +246,11 @@ export const startDaemon = (
     ...(allAreas ? ["--all-areas"] : []),
   ];
   const child = spawn(runtime, [programs.daemon, ...flags, ...args], {
-    env: { ...daemonEnvironment(home), ...runtimeEnvironment },
+    env: {
+      ...daemonEnvironment(home),
+      ...runtimeEnvironment,
+      ...(terms ? { ARROXY_TERMS: "understood" } : {}),
+    },
     stdio: ["ignore", "pipe", "pipe"],
   });
   const logs = openLogs();

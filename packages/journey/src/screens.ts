@@ -41,7 +41,8 @@ export const reading = (expected: Expected, each: number): string => `(async () 
   const visible = (e) => e.getClientRects().length > 0;
   const button = (name) =>
     [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === name && visible(b));
-  const onward = button("Start downloading") ?? button("Skip the rest");
+  const onward =
+    button("Start downloading") ?? button("I understand") ?? button("Skip the rest");
   if (onward) {
     onward.click();
     return "first start";
