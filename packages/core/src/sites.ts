@@ -156,6 +156,7 @@ import {
   type Pass,
   rebased,
   type Refused,
+  refusedFor,
   type SiteAnswer,
   RESETS_FROM,
   type Rule,
@@ -4316,6 +4317,8 @@ interface Span {
 const triesPast = (a: Attempt, tryAt: Micros | undefined, held: Span) =>
   tryAt !== undefined && a.identity === "anonymous" && tryAt > held.stamp;
 
+const refusedAs = (c: { readonly blocked?: boolean | undefined }) =>
+  c.blocked === true ? "blocked" : "slow_down";
 // A refusal, by the site that gave it, which may not be the step's own.
 type SiteRefused = Refused & {
   readonly site: string;
@@ -4624,6 +4627,8 @@ interface Failing {
   readonly said?: string;
   // The most any of its attempts got (`report`), across a restart too.
   readonly most?: Most;
+  // The file's own server refused it, so its wait says what a site's would.
+  readonly refused?: "slow_down" | "blocked";
 }
 // The errors of a downloader that count toward giving up: those that may
 // pass, or a run stopped at a ceiling.  Never a site that gives no answer or
@@ -4647,6 +4652,7 @@ const LASTING = { times: 4, over: 150 * 1_000_000 };
 // `same`: its attempts in a row that ended the same way (`Failing`); from
 // the second the backoff holds as `failing`, which says so and why.
 // `tried`: the turn of the Try now that didn't get through, which started it.
+// One its file's server refused holds as `cooldown` or `blocked`, in no line.
 const backoffHold = (
   site: string,
   b: Span,
@@ -4663,6 +4669,8 @@ const backoffHold = (
     startNow: false,
     tryNow: a.identity === "anonymous",
   };
+  if (same?.refused !== undefined)
+    return { code: same.refused === "blocked" ? "blocked" : "cooldown", params, ...rest };
   if (same === undefined || same.times < 2)
     return { code: quiet >= 2 ? "no_answer" : "backoff", params, ...rest };
   const { engine: tool, times, said, waited = LASTING.over } = same;
@@ -6990,7 +6998,15 @@ export const makeSites = Effect.fn(function* (deps: {
     // counts toward giving up.  Not an extra's, looked up again once alone:
     // its later tries go out with those same links, and its file's refusal
     // says nothing of the site's others.
-    const backoff = (after?: number, noAnswer?: true, fromSite?: true, freshFailed?: true) =>
+    // `refused`: the file's own server did, which never ends the download but
+    // counts among those that make the others there wait (giving-up.ts).
+    const backoff = (
+      after?: number,
+      noAnswer?: true,
+      fromSite?: true,
+      freshFailed?: true,
+      refused?: Failing["refused"],
+    ) =>
       Effect.gen(function* (): Effect.fn.Return<SiteEnded<never>> {
         const n = retries.backoffs;
         const quiet = noAnswer === true ? (silent.get(id) ?? 0) + 1 : 0;
@@ -7031,6 +7047,7 @@ export const makeSites = Effect.fn(function* (deps: {
                         : retries.backoff.until - retries.backoff.since),
                 ...(said === undefined ? {} : { said }),
                 ...(most === undefined ? {} : { most }),
+                ...(refused === undefined ? {} : { refused }),
               };
         const { failing: _, ...others } = retries;
         const kept: Retries = same === undefined ? others : { ...others, failing: same };
@@ -7058,7 +7075,7 @@ export const makeSites = Effect.fn(function* (deps: {
                 {
                   engine,
                   identity: a.identity,
-                  answer: noAnswer === true ? "no_answer" : "server_error",
+                  answer: noAnswer === true ? "no_answer" : (refused ?? "server_error"),
                 },
               ]
             : undefined;
@@ -7082,17 +7099,18 @@ export const makeSites = Effect.fn(function* (deps: {
         }
         const span = { since: at, until: at + wait, stamp: yield* stamped, route: a.route };
         if (signed.wears !== undefined && pressed) givingUp.spent(signed.wears, span.stamp);
-        if (signed.wears !== undefined && counts) {
+        if (signed.wears !== undefined && (counts || (refused !== undefined && !pressed))) {
           const over = givingUp.failed(
             signed.wears,
             failerOf(step),
             {
-              tries: same?.counted ?? 0,
+              tries: counts ? (same?.counted ?? 0) : 0,
+              ...(refused === undefined ? {} : { refused: true as const }),
               before: again === undefined ? undefined : retries.backoff?.stamp,
               at,
               stamp: span.stamp,
             },
-            yield* settings.giveUpAfter.pipe(Effect.orDie),
+            counts ? yield* settings.giveUpAfter.pipe(Effect.orDie) : "never",
           );
           if (over !== undefined) {
             const { version } = signed;
@@ -7173,6 +7191,14 @@ export const makeSites = Effect.fn(function* (deps: {
               { ...l, ...(l.account === undefined ? {} : { account: as }) },
             ),
           );
+    };
+    // The wait of a file whose own server refused it: no other's, until three
+    // different ones were (`backoff`).
+    const fileRefused = (why: NonNullable<Failing["refused"]>, after: number | undefined) => {
+      const { failing: last, backoff: had } = retries;
+      const before =
+        had === undefined || last?.refused === undefined ? undefined : had.until - had.since;
+      return backoffOnRoute(refusedFor(waitAsked(after), before) / 1000, undefined, true, why);
     };
     const limited = (l: SiteRefused) => {
       const turn: Tried | undefined = tryingNow()
@@ -7415,9 +7441,16 @@ export const makeSites = Effect.fn(function* (deps: {
           ? Effect.logWarning(`${engine}: ${e.code}`, said(e.raw))
           : Effect.void;
     // On a route found down, the step waits for it and costs no attempt.
-    const backoffOnRoute = (after?: number, noAnswer?: true, fromSite?: true) =>
+    const backoffOnRoute = (
+      after?: number,
+      noAnswer?: true,
+      fromSite?: true,
+      refused?: Failing["refused"],
+    ) =>
       Effect.flatMap(host.routeDownAfter(signed.route, at), (hold) =>
-        hold === undefined ? backoff(after, noAnswer, fromSite) : ended({ _tag: "hold", hold }),
+        hold === undefined
+          ? backoff(after, noAnswer, fromSite, undefined, refused)
+          : ended({ _tag: "hold", hold }),
       );
     // `stillSignedIn` for this attempt's account, asked at most once.
     let known: { readonly answer: boolean | "client" | undefined } | undefined;
@@ -8225,12 +8258,20 @@ export const makeSites = Effect.fn(function* (deps: {
         const on = e.class.on;
         const { failing: ended_, ...rest } = retries;
         const unlike = ended_ === undefined ? Effect.void : keepRetries(step, rest, at);
+        const by = limitedSite(site, e.class.host);
+        // Servers that only keep a site's files say nothing of the site.
+        const { kind } = signed.ask;
+        const apart = on === "site" && pacingOf(by).filesApart === true;
+        if (apart && (kind === "download" || kind === "play"))
+          return fileRefused(refusedAs(e.class), e.class.after);
         const l: SiteRefused = {
-          site: limitedSite(site, e.class.host),
-          why: e.class.blocked === true ? "blocked" : "slow_down",
+          site: by,
+          why: refusedAs(e.class),
           after: waitAsked(e.class.after),
           ...(on === "account" ? { account: a.identity } : {}),
-          ...(typeof on === "object" ? { extras: true as const } : {}),
+          ...(typeof on === "object" || (apart && kind === "extra")
+            ? { extras: true as const }
+            : {}),
         };
         const oneFile = e.class.oneFile === true;
         return Effect.flatMap(

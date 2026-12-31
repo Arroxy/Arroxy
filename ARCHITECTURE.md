@@ -610,6 +610,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A page a person opens in Explore tries it as a look-up does, and so does another site's page whose videos are known to be this one's, which opens it only by leading to one of them.
   One that got ready while its site closed, as while it waited for a slot, isn't sent.
   Downloads that other servers send go on once the time is up, and one that Try now lets past the wait tries for no one, since those servers say nothing of the site.
+  One such server's refusal holds its own file, for as long as a site's would and twice as long each time in a row (`sites.ts`, `fileRefused`), and a refused picture or subtitles there hold extras alone.
+  Once three different files are refused so with none let in since, whatever still runs from before, the site's other downloads wait and go one at a time until one gets through, as where a site keeps failing (`giving-up.ts`); its look-ups go on, and no such refusal ends a download.
   A refusal counts as one more in a row when it comes sooner after the site opened than the last wait was long, so the site's last wait and when it opened are saved, and a restart starts nothing over.
   A refusal of a request sent before the site last closed or opened is part of the same event: it may lengthen the wait, and never doubles it nor ends a try.
   An account that is closed there and its whole site are tried by one request together: refused as that account, the site did answer and opens; refused as the site, the account's own try is left to the next.

@@ -3131,6 +3131,96 @@ it.effect(
     }),
 );
 
+// Bug: one file's server that asked to slow down closed the whole site, its
+// look-ups and every other download there.
+it.effect(
+  "a file refused by a server that only keeps its site's files waits by itself, as long as it was told or longer each time in a row, a restart included, while the site's look-ups and other files go on; subtitles refused so hold extras alone",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setupWith({ slots: { network: 9, probe: 9 } });
+      const link = (v: string) => `https://vimeo.com/${v}`;
+      const data = yield* lookedUp(h, link("1"));
+      const slow = failing({ _tag: "cooldown", on: "site" });
+      const refused = (error: DownloaderError, x: Parameters<typeof h.fetch>[3] = {}) =>
+        Effect.gen(function* () {
+          yield* TestClock.adjust("1 minute");
+          expect(yield* h.fetch("a", "vimeo", data, x)).toEqual({ _tag: "started" });
+          const { e } = yield* h.finish(yield* h.call, { error });
+          const { code, params, since, until, tryNow } = (e as { readonly hold: Hold }).hold;
+          return { code, params, wait: until! - since, tryNow };
+        });
+      const MINUTE = 60 * S;
+      expect(yield* refused(slow)).toMatchObject({
+        code: "cooldown",
+        wait: 15 * MINUTE,
+        tryNow: true,
+      });
+      expect(yield* h.fetch("b", "vimeo", data)).toEqual({ _tag: "started" });
+      yield* h.finish(yield* h.call, { ok: [] });
+      expect(yield* h.probe("c", link("2"))).toEqual({ _tag: "started" });
+      yield* h.finish(yield* h.call, { ok: probed(link("2")) });
+      expect((yield* h.sites.gate("vimeo")).connections[0]?.closed).toBeUndefined();
+
+      yield* TestClock.adjust("15 minutes");
+      expect(yield* refused(slow)).toMatchObject({ wait: 30 * MINUTE });
+      yield* h.restart;
+      expect(yield* h.fetch("a", "vimeo", data)).toMatchObject({ _tag: "hold" });
+      const tryAt = yield* h.stamp;
+      expect(
+        yield* refused(failing({ _tag: "cooldown", on: "site", blocked: true }), { tryAt }),
+      ).toMatchObject({
+        code: "blocked",
+        params: { tried: [{ answer: "blocked" }] },
+        wait: 60 * MINUTE,
+      });
+      yield* TestClock.adjust("1 hour");
+      expect(
+        yield* refused(failing({ _tag: "cooldown", on: "site", after: 100_000 })),
+      ).toMatchObject({ wait: 100 * S });
+
+      yield* TestClock.adjust("1 minute");
+      const extra = { request: "subtitles", role: "extra" } as const;
+      yield* h.fetch("s", "vimeo", data, extra);
+      yield* h.finish(yield* h.call, { error: slow });
+      yield* TestClock.adjust("1 minute");
+      expect(yield* h.fetch("t", "vimeo", data, extra)).toMatchObject({
+        hold: { code: "cooldown" },
+      });
+      expect(yield* h.probe("d", link("3"))).toEqual({ _tag: "started" });
+    }),
+);
+
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([["signed out"], ["signed in"]])(
+  "once a site's file servers refused three different files with none let in since, though one from before still runs, the rest wait and one tries at a time, while look-ups go on; the first that gets through lets all go: %s",
+  ([as]) =>
+    Effect.gen(function* () {
+      const h = yield* setupWith({ slots: { network: 9, probe: 9 } });
+      if (as === "signed in") yield* signedInAt(h, "youtube");
+      const link = (n: number) => `https://www.youtube.com/watch?v=aaaaaaaaa0${n}`;
+      const data = yield* lookedUp(h, link(1));
+      const fetch = (task: string) =>
+        Effect.andThen(TestClock.adjust("1 minute"), h.fetch(task, "youtube", data));
+      const refused = { error: failing({ _tag: "cooldown", on: "site" }) };
+      yield* fetch("running");
+      const running = yield* h.call;
+      yield* running.report.progress({ done: 10, total: 100, unit: "bytes" });
+      for (const task of ["a", "b", "c"]) {
+        expect(yield* fetch(task)).toEqual({ _tag: "started" });
+        yield* h.finish(yield* h.call, refused);
+      }
+      expect(yield* fetch("d")).toMatchObject({ hold: { code: "site_failing" } });
+      expect(yield* h.probe("l", link(2))).toEqual({ _tag: "started" });
+      yield* h.finish(yield* h.call, { ok: probed(link(2)) });
+      yield* TestClock.adjust("5 minutes");
+      expect(yield* fetch("d")).toEqual({ _tag: "started" });
+      const d = yield* h.call;
+      expect(yield* fetch("e")).toMatchObject({ hold: { code: "site_failing" } });
+      yield* h.finish(d, { ok: [] });
+      expect(yield* fetch("e")).toEqual({ _tag: "started" });
+    }),
+);
+
 // Bug: from a VPN exit, Rumble's 403 read "asked Arroxy to slow down" and
 // Vimeo's and Bilibili's refusals "Waiting for a sign-in": a block lifts
 // for neither, only for another network or the site letting up.
@@ -4219,11 +4309,15 @@ it.effect(
       });
       yield* TestClock.adjust("2 seconds");
       expect(yield* extra("b", "subtitles")).toEqual({ _tag: "started" });
+      yield* h.call;
       yield* TestClock.adjust("2 seconds");
       // Subtitles alone, as a download of its own.
       const alone = { request: "subtitles" } as const;
       expect(yield* h.fetch("c", "example.org", data, alone)).toEqual({ _tag: "started" });
+      yield* h.call;
       yield* TestClock.adjust("2 seconds");
+      // All three run still: one that ended would leave its place to the fourth.
+      expect(yield* Queue.clear(h.ended)).toEqual([]);
       expect(yield* extra("d", "thumbnail")).toMatchObject({
         hold: { code: "pacing", params: { cap: true } },
       });

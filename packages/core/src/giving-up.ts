@@ -110,12 +110,16 @@ export const makeGivingUp = () => {
         readonly before: Micros | undefined;
         readonly at: Micros;
         readonly stamp: Micros;
+        /** Its file's server refused it, which lets those it took before run on. */
+        readonly refused?: true;
       },
       after: GiveUpAfter,
     ): "own" | "alone" | undefined => {
       const g = groupOf(key);
       const { before } = f;
       g.last = f.stamp;
+      // One that got its bytes before says nothing of whom it lets in now.
+      if (f.refused === true) g.flowing.clear();
       const were = g.failed.size;
       g.failed.add(id);
       const closes = were < g.enough && g.failed.size === g.enough;

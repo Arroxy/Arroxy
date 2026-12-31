@@ -282,6 +282,21 @@ const firstWait = (why: Refused["why"]) =>
 // A site that names a shorter time and refuses again after it isn't asked
 // sooner than this.
 const LEAST_AGAIN = MINUTE;
+/**
+ * How long a refusal holds what it refused: as `asked`, or a guess, `first` or
+ * twice as long as the last one in a row did (`had`).
+ */
+export const refusedFor = (
+  asked: Micros | undefined,
+  had: Micros | undefined,
+  first: Micros = COOLDOWN,
+): Micros => {
+  const named = asked !== undefined && asked > 0 ? asked : undefined;
+  if (had === undefined) return named ?? first;
+  return named === undefined
+    ? Math.min(LONGEST, Math.max(first, 2 * had))
+    : Math.max(LEAST_AGAIN, named);
+};
 // How long a site nobody has asked since its wait was over stays one that a
 // first request tries.
 const KEEP: Micros = 30 * 24 * HOUR;
@@ -1079,15 +1094,8 @@ export const makeSiteGates = Effect.fn(function* (deps: {
         siteAccount: r.siteAccount ?? (had?.opened === undefined ? had?.siteAccount : undefined),
       });
       const next = ((): Closed => {
-        if (had === undefined) {
-          const length = asked ?? first;
-          return closes(length, length, named);
-        }
-        if (isNew) {
-          const length =
-            asked === undefined
-              ? Math.min(LONGEST, Math.max(first, 2 * had.wait))
-              : Math.max(LEAST_AGAIN, asked);
+        if (had === undefined || isNew) {
+          const length = refusedFor(asked, had?.wait, first);
           return closes(length, length, named && asked === length);
         }
         const length = asked ?? first;
