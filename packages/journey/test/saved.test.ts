@@ -11,6 +11,12 @@ import { readSaved, savedFolder } from "../../../scripts/saved-databases.ts";
 import { missing, stageSaved } from "../src/saved.ts";
 
 const database = path.join(savedFolder, "1.0.0.db");
+// What 1.0.0's user still finds: its note's list with the route the database
+// holds, without Go easy on sites, which is gone.
+const still = {
+  ...readSaved("1.0.0").inventory,
+  settings: { route: { _tag: "proxy", url: "http://127.0.0.1:57709" } },
+};
 const temp = () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-staged-"));
   onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -22,7 +28,7 @@ it("a saved database becomes the data folder's own, beside the command the Windo
   const command = path.join(data, "shell", "bin", "arroxy.exe");
   fs.mkdirSync(path.dirname(command), { recursive: true });
   fs.writeFileSync(command, "the command");
-  expect(stageSaved(database, data)).toEqual(readSaved("1.0.0").inventory);
+  expect(stageSaved(database, data)).toEqual(still);
   expect(fs.readFileSync(path.join(data, "arroxy.db"))).toEqual(fs.readFileSync(database));
   expect(fs.readFileSync(command, "utf8")).toBe("the command");
   expect(() => stageSaved(database, data)).toThrow(/already holds arroxy\.db/);
@@ -30,7 +36,7 @@ it("a saved database becomes the data folder's own, beside the command the Windo
   fs.mkdirSync(path.join(users, "tools"), { recursive: true });
   expect(() => stageSaved(database, users)).toThrow(/already holds tools/);
   expect(fs.readdirSync(users)).toEqual(["tools"]);
-  expect(stageSaved(database, path.join(temp(), "Arroxy"))).toEqual(readSaved("1.0.0").inventory);
+  expect(stageSaved(database, path.join(temp(), "Arroxy"))).toEqual(still);
 });
 
 it("a user of that release who came from old Arroxy has the answer the release itself stored, its What's new dismissed, and old Arroxy's folder where it is staged", () => {
@@ -66,7 +72,7 @@ it("a note that lists nothing of a kind is refused, since it would check nothing
 });
 
 // The core's records of what 1.0.0's note lists, hand-written, shaped as `find` answers.
-const held = readSaved("1.0.0").inventory;
+const held = still;
 const kept = {
   task: held.tasks.map((t) => ({
     ref: { id: t.id },
@@ -78,14 +84,11 @@ const kept = {
     { ref: { key: "builtin.everything" }, builtIn: true, message: "Everything", layer: {} },
     ...held.profiles.map((p) => ({ ref: { key: p.key }, message: p.name, layer: p.layer })),
   ],
-  setting: [
-    ...Object.entries(held.settings).map(([key, value]) => ({
-      ref: { key },
-      userSet: true,
-      spec: { value },
-    })),
-    { ref: { key: "route" }, userSet: true, spec: { value: "a proxy" } },
-  ],
+  setting: Object.entries(held.settings).map(([key, value]) => ({
+    ref: { key },
+    userSet: true,
+    spec: { value },
+  })),
 };
 
 it("a core that serves all of it, its records and their fields in any order, misses nothing", () => {

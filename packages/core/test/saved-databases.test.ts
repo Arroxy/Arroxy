@@ -20,6 +20,7 @@ import {
   savedFolder,
   savedReleases,
 } from "../../../scripts/saved-databases.ts";
+import { heldIn } from "../../journey/src/saved.ts";
 import { greet } from "./greet.ts";
 
 type Obj = { readonly [k: string]: any };
@@ -73,6 +74,7 @@ describe.each(releases)("the database saved from %s", (version) => {
   it("opens in the current core, upgraded to its schema, serving every download, profile and setting it held, what each look-up found, its results with no transcripts", async () => {
     const data = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-saved-database-"));
     fs.copyFileSync(path.join(savedFolder, `${version}.db`), path.join(data, "arroxy.db"));
+    const held = heldIn(note.inventory, path.join(data, "arroxy.db"));
     // What each task's look-up found, on the task's own row until the schema gave it a table.
     const offersOf = (table: string, id: string) => {
       const db = new DatabaseSync(path.join(data, "arroxy.db"));
@@ -149,9 +151,6 @@ describe.each(releases)("the database saved from %s", (version) => {
           }
         }
       };
-      const { inventory: held } = note;
-      // Go easy on sites is gone: each site has limits of its own.
-      const { gentle: _, ...settings } = held.settings as Obj;
       const byId = <T extends { id: string }>(xs: ReadonlyArray<T>) =>
         xs.toSorted((a, b) => a.id.localeCompare(b.id));
       expect(
@@ -181,10 +180,10 @@ describe.each(releases)("the database saved from %s", (version) => {
       expect(
         Object.fromEntries(
           (await find("setting"))
-            .filter((r) => r["userSet"] === true && r["ref"]["key"] !== "route")
+            .filter((r) => r["userSet"] === true)
             .map((r) => [r["ref"]["key"], r["spec"]["value"]]),
         ),
-      ).toEqual(settings);
+      ).toEqual(held.settings);
       // `stop` on a connection in session mode is ignored: a fresh one sends it.
       const stopper = await greet(d().endpoint, d().token);
       stopper.send({ _tag: "stop" });

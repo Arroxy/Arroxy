@@ -105,7 +105,8 @@ try {
     profiles: find("profile")
       .filter((r) => r["builtIn"] === undefined)
       .map((r) => ({ key: r["ref"]["key"], name: r["message"], layer: r["layer"] })),
-    // The scenario's own route to its fixture site is left out.
+    // The scenario's own route to its fixture site is left out: the database has
+    // it (`heldIn`, packages/journey/src/saved.ts).
     settings: Object.fromEntries(
       find("setting")
         .filter((r) => r["userSet"] === true && r["ref"]["key"] !== "route")

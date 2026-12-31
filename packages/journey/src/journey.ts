@@ -688,7 +688,7 @@ const shows = (data: string, port: number, tasks: number, expected: Expected, li
     );
   });
 
-// That the core serves all that `held`, a saved database's note, lists.
+// That the core serves all that `held`, a saved database's, lists.
 const servesSaved = (data: string, held: Inventory) =>
   Effect.scoped(
     Effect.gen(function* () {

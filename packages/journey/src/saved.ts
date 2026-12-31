@@ -9,7 +9,7 @@ import { isDeepStrictEqual } from "node:util";
 
 type Obj = { readonly [k: string]: any };
 
-/** What a person finds in a saved database's core, by kind of record: its note's `inventory`. */
+/** What a person finds in a saved database's core, by kind of record. */
 export interface Inventory {
   readonly tasks: ReadonlyArray<Obj>;
   readonly results: ReadonlyArray<string>;
@@ -17,13 +17,39 @@ export interface Inventory {
   readonly settings: Obj;
 }
 
+// Settings a later release dropped on purpose, each with nothing to take over:
+// Go easy on sites, as each site has limits of its own now.
+const dropped: ReadonlySet<string> = new Set(["gentle"]);
+
+/**
+ * What the user of the saved database `file` still finds after an upgrade: all
+ * its note's `inventory` lists but the settings dropped since, and the route,
+ * which the note leaves out and the database holds.  Throws when no setting is
+ * left, which would check none.
+ */
+export const heldIn = <I extends Inventory>(inventory: I, file: string): I => {
+  const db = new DatabaseSync(file);
+  try {
+    const row = db.prepare("SELECT value FROM settings_values WHERE key = 'route'").get();
+    const settings = {
+      ...Object.fromEntries(Object.entries(inventory.settings).filter(([k]) => !dropped.has(k))),
+      ...(row === undefined ? {} : { route: JSON.parse(String(row["value"])) as Obj }),
+    };
+    if (Object.keys(settings).length === 0)
+      throw new Error(`${path.basename(file)} holds no setting that is still one`);
+    return { ...inventory, settings };
+  } finally {
+    db.close();
+  }
+};
+
 /** How that release's user, come from old Arroxy, answered its import question. */
 export type Answered = "everything" | "startFresh";
 
 /**
  * Makes `data` the data folder of a user of the release that `database`, a
- * `<version>.db`, was saved from, and reads what it holds from the
- * `<version>.json` beside it.  Throws when the folder holds more than the
+ * `<version>.db`, was saved from, and gives what that user still finds
+ * (`heldIn`), by the `<version>.json` beside it.  Throws when the folder holds more than the
  * app's own `shell`, which the Windows installer makes there for the
  * `arroxy` command, since a clean machine's has no more and a user's would
  * be written, or when the note lists nothing of a kind, which would check
@@ -51,6 +77,7 @@ export const stageSaved = (
   fs.mkdirSync(data, { recursive: true });
   const file = path.join(data, "arroxy.db");
   fs.copyFileSync(database, file);
+  const held = heldIn(note.inventory, file);
   if (answered !== undefined) {
     const rows = JSON.parse(
       fs.readFileSync(
@@ -72,7 +99,7 @@ export const stageSaved = (
       db.close();
     }
   }
-  return note.inventory;
+  return held;
 };
 
 // Records in the order of what names them, since `find`'s own order is no promise.
@@ -109,8 +136,7 @@ export const missing = (
       .map((p) => ({ key: p["ref"]["key"], name: p["message"], layer: p["layer"] })),
     settings: Object.fromEntries(
       found.setting
-        // The note leaves out the route to the site the database was made with.
-        .filter((r) => r["userSet"] === true && r["ref"]["key"] !== "route")
+        .filter((r) => r["userSet"] === true)
         .map((r) => [r["ref"]["key"], r["spec"]["value"]]),
     ),
   };
