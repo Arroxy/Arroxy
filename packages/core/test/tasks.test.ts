@@ -4702,6 +4702,60 @@ it.effect(
       expect(reads).toBeLessThan(ids.length);
     }),
 );
+// Bug: a paste's downloads were brought in line and told of while the next part
+// of the same edit was written, so a Pause of five pastes with thousands waiting
+// was answered after ten seconds.
+it.effect(
+  "a Pause of a paste of many waiting downloads and of another download tells of none of the many before all of it is stored, and of each after",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const running = yield* h.add();
+      yield* h.probe(separate);
+      yield* Queue.take(h.fetches);
+      h.probeHolds.each = noSlot;
+      const added = yield* h.call("add", {
+        inputs: Array.from({ length: 100 }, (_, i) => ({
+          _tag: "link",
+          url: `https://fake.test/n${i}`,
+        })),
+      });
+      const waiting = new Set<string>(added["tasks"].map((t: Rec) => t["ref"]["id"]));
+      for (const id of waiting)
+        yield* h.until(id, (r) => r["state"]["wait"]?.["hold"]?.["code"] === "slot");
+      // The edit's last part waits for a download to stop.
+      const stops = yield* Deferred.make<void>();
+      const reached = yield* Deferred.make<void>();
+      Object.assign(h.stopGate, { value: stops, reached });
+      const told = new Set<string>();
+      const changes = (yield* h.hub.since(h.hub.current()))!;
+      const all = yield* Effect.forkChild(
+        changes.pipe(
+          Stream.takeUntil((e) => {
+            if ("change" in e && waiting.has(e.change.key)) told.add(e.change.key);
+            return told.size === waiting.size;
+          }),
+          Stream.runDrain,
+        ),
+        { startImmediately: true },
+      );
+      const edit = yield* Effect.forkChild(
+        h.call("edit", {
+          batch: [
+            { ref: { _tag: "add", key: added["add"]["key"] }, patch: { want: "paused" } },
+            { ref: { _tag: "task", id: running.id }, patch: { want: "paused" } },
+          ],
+        }),
+      );
+      yield* Deferred.await(reached);
+      yield* Effect.repeat(Effect.yieldNow, { times: 5_000 });
+      const early = told.size;
+      yield* Deferred.succeed(stops, undefined);
+      yield* Fiber.join(edit);
+      yield* Fiber.join(all);
+      expect(early).toBe(0);
+    }),
+);
 // A window that asked for the plan of a paste of thousands at each of its changes
 // ran the core out of memory within minutes: all of them were worked on at once.
 it.effect(

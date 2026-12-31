@@ -852,7 +852,12 @@ export const makeFront = (deps: {
   );
   // A write of many tasks answers before it has told of them all, and what it
   // tells last is as much what its person waits to see.
-  tasks.whenInLine(turned);
+  // It holds the rest back only while an edit holds `writes`, never for what an
+  // edit left for after, which may wait for a person's answer.
+  tasks.whenInLine(
+    turned,
+    Effect.suspend(() => writes.withPermits(1)(Effect.void)),
+  );
   const writing = <A, E, R>(write: Effect.Effect<A, E, R>) => {
     const count = (by: 1 | -1) =>
       Effect.sync(() => {

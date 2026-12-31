@@ -17020,6 +17020,8 @@ export const makeTasks = (
   const inLineBy = new Map<string, { readonly goes: boolean }>();
   // Who hears that a write's tasks are all in line and told of (`whenInLine`).
   let hearInLine = () => {};
+  // Done once no edit is being stored (`whenInLine`).
+  let noneStoring: Effect.Effect<void> = Effect.void;
   // Brings each of `tasks` in line with the wants, or a paste's choices,
   // stored now, in a fiber of its own, so the write that stored them answers meanwhile.  Those that
   // run go first and beside each other, before `tell` tells anyone of the
@@ -17029,6 +17031,9 @@ export const makeTasks = (
   // `tell` (`outOfLine`), then `last`.  One written again meanwhile is brought
   // in line with its newest want, whichever fiber comes to it last, and one
   // that waits is left to the newest fiber alone, whose write tells of it too.
+  // The waiting ones go on only while no edit is being stored: of an edit of
+  // several lists, the work the first left would hold up the writes of the
+  // others, and so the answer, by seconds.
   // `each` tells of those just brought in line, the waiting ones a group at a
   // time.  Why: every watch wakes at each telling, whatever it watches, so
   // with a thousand waiting, told one by one, and an earlier press's still
@@ -17082,11 +17087,12 @@ export const makeTasks = (
           for (let i = 0; i < rest.length; i += TOLD_TOGETHER) {
             const group = rest.slice(i, i + TOLD_TOGETHER);
             const came: Array<string> = [];
-            for (const t of group)
-              if (newest(t)) {
-                yield* one(t);
-                if (yield* cameTo(t)) came.push(t.id);
-              }
+            for (const t of group) {
+              yield* noneStoring;
+              if (!newest(t)) continue;
+              yield* one(t);
+              if (yield* cameTo(t)) came.push(t.id);
+            }
             const ids = came.filter((id) => !inLineBy.has(id));
             if (ids.length > 0) yield* orLogged(each(ids));
           }
@@ -17117,6 +17123,27 @@ export const makeTasks = (
       yield* Effect.ensuring(Effect.andThen(quietly, tell), told.open);
     });
   };
+
+  // After an add's edit is stored: offers its unended `tasks` again and brings
+  // each in line, then tells of the add (`told`).  What was stored is the
+  // answer: with thousands under it, bringing each in line takes seconds, so
+  // that goes on after it.  Not the held steps' offers, which a wait sent next
+  // goes by, nor the mark of their change, without which a Pause that overtakes
+  // the rest would keep the sizes known before it.
+  const offerAll = (tasks: ReadonlyArray<LightFacts>, told: Effect.Effect<void, unknown>) =>
+    Effect.gen(function* () {
+      if (tasks.length <= TOLD_TOGETHER) {
+        for (const t of tasks) yield* reofferU(t.id);
+        return yield* told;
+      }
+      for (const t of tasks) {
+        yield* changedNow(t.id);
+        yield* offeredAgain(t.id);
+      }
+      yield* bringInLine("go", tasks, advanceU, told, told, (ids) =>
+        hub.publishAll(ids.map((id) => ({ type: "task", key: id }))),
+      );
+    });
 
   // Back in line (ARCHITECTURE.md, Waits, "Start now jumps the queue"):
   // each step of its own running past the slots that its want now readies
@@ -22186,8 +22213,7 @@ export const makeTasks = (
         if (!dry) {
           yield* sql`UPDATE tasks_adds SET start_at = ${startAt}, revision = revision + 1
             WHERE key = ${key}`;
-          for (const t of ts) if (t.ended === null) yield* reofferU(t.id);
-          yield* hub.publish({ type: "add", key });
+          yield* offerAll(unended, hub.publish({ type: "add", key }));
         }
         paths.push(["schedule"]);
       }
@@ -22346,24 +22372,7 @@ export const makeTasks = (
           for (const id of yield* holdingWhole(ts.map((t) => t.id))) yield* noteMove(id);
         else for (const id of along) yield* noteMove(id, true);
         for (const t of ts) if (t.ended !== null) yield* hub.publish({ type: "task", key: t.id });
-        // What a paste's edit stored is the answer: with thousands under it,
-        // bringing each in line takes seconds, so that goes on after it.  Not
-        // the held steps' offers, which a wait sent next goes by, nor the
-        // mark of their change, without which a Pause that overtakes the rest
-        // would keep the sizes known before it.
-        const told = hub.publish({ type: "add", key });
-        if (unended.length <= TOLD_TOGETHER) {
-          for (const t of unended) yield* reofferU(t.id);
-          yield* told;
-        } else {
-          for (const t of unended) {
-            yield* changedNow(t.id);
-            yield* offeredAgain(t.id);
-          }
-          yield* bringInLine("go", unended, advanceU, told, told, (ids) =>
-            hub.publishAll(ids.map((id) => ({ type: "task", key: id }))),
-          );
-        }
+        yield* offerAll(unended, hub.publish({ type: "add", key }));
       }
       const now_ = (yield* addRow(key)) ?? a;
       return {
@@ -29564,9 +29573,12 @@ export const makeTasks = (
     setActions: (w: TaskWhere) => setActions(w),
     liveActions,
     // `hear` is called each time a write that answered before its tasks were
-    // all in line has told of the last of them.
-    whenInLine: (hear: () => void) => {
+    // all in line has told of the last of them.  `stored` is done
+    // once no edit is being stored, which bringing the waiting ones in line
+    // waits for.
+    whenInLine: (hear: () => void, stored: Effect.Effect<void>) => {
       hearInLine = hear;
+      noneStoring = stored;
     },
     setCounts,
     outsideCounts,
