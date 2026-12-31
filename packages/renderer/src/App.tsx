@@ -955,7 +955,7 @@ function Frame({
                             main={
                               <CrashGuard
                                 part={screen}
-                                // Going to a download changes only the pane: Downloads, and Transcripts,
+                                // Going to a download changes only the pane: Downloads, and Studio,
                                 // stay as they are, scrolled and opened as the person left them.
                                 {...(screen === "queue" || screen === "transcripts"
                                   ? {}

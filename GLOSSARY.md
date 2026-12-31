@@ -313,6 +313,10 @@ A button over the Library or Downloads that shows only one sort of thing, such a
 **transcript**:
 What an item says, as text with the time each line was said, made from the subtitles an item comes with. The library keeps one of every subtitle track a download takes, so a search finds the moment something was said.
 
+**Studio**:
+The page that finds what a user's videos say: it lists those with a transcript and those without, and searches transcripts, names and descriptions. Capitalized as the page's name; the code calls its screen `transcripts`.
+_Avoid_: Transcripts, as the page's name.
+
 **passage**:
 A paragraph of a transcript with when it starts and ends, broken where the speaker pauses: what reading a transcript answers with.
 

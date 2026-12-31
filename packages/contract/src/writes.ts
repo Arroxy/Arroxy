@@ -1303,7 +1303,7 @@ export const ComingFeature = enumOf("ComingFeature", {
   remoteAccess: "Remote access",
   selfHosting: "Self-hosting",
   browserExtension: "Browser extension",
-  studio: "Studio",
+  studio: "Editing in Studio",
   automations: "Automations",
   plugins: "Plugins",
   vocalSeparation: "Vocal separation",

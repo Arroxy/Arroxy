@@ -184,7 +184,7 @@ export type Places = {
   readonly inside?: { readonly on: boolean } | undefined;
   /** As files of their own acts, and is on. */
   readonly files?: { readonly on: boolean } | undefined;
-  /** Only in Transcripts acts, and is on. */
+  /** Only in Studio acts, and is on. */
   readonly text?: { readonly on: boolean } | undefined;
 };
 

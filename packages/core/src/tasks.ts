@@ -10670,7 +10670,7 @@ export const makeTasks = (
   const transcriptFileAsked = (w: { readonly plan: Plan }) =>
     w.plan.made === "transcript" || w.plan.choices["extras.transcript"]?.value === true;
   // Whether it asked for text at all, by itself: as a file, or subtitles only
-  // in Transcripts.  Any other keeps the text of what it fetches anyway, for
+  // in Studio.  Any other keeps the text of what it fetches anyway, for
   // which alone it never asks the site.
   const textAsked = (w: { readonly plan: Plan }) => {
     const { choices, subtitles, texts } = w.plan;
@@ -22547,7 +22547,7 @@ export const makeTasks = (
         return [showSetting("encoders")];
       case "extra_not_made": {
         const output = String(params["output"] ?? "");
-        // Text kept in Transcripts alone is asked for again, not a file of it.
+        // Text kept in Studio alone is asked for again, not a file of it.
         const key =
           output === "transcript" &&
           plan.choices["extras.transcript"]?.value !== true &&

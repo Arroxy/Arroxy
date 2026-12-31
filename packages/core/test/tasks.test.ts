@@ -27571,7 +27571,7 @@ it.effect(
 );
 
 it.effect(
-  "a transcript beside the media makes a file once the media is delivered, and subtitles only in Transcripts make none",
+  "a transcript beside the media makes a file once the media is delivered, and subtitles only in Studio make none",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -27614,7 +27614,7 @@ it.effect(
 );
 
 it.effect(
-  "a caption fetch the site refuses leaves the media delivered and says no transcript was made, asked for as a file or as subtitles only in Transcripts",
+  "a caption fetch the site refuses leaves the media delivered and says no transcript was made, asked for as a file or as subtitles only in Studio",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -27636,7 +27636,7 @@ it.effect(
         expect(done["notices"]).toMatchObject([
           { code: "extra_not_made", params: { output: "transcript" } },
         ]);
-        // Asked again as it was: text kept in Transcripts makes no file.
+        // Asked again as it was: text kept in Studio makes no file.
         expect(actionOfNotice(done, "extra_not_made", "make_extra")["call"]["batch"]).toMatchObject(
           [{ patch: { retry: true } }],
         );
@@ -28042,7 +28042,7 @@ const getSubtitles = (h: Effect.Success<typeof setup>, ref: Rec, get: Rec) =>
   ]);
 
 it.effect(
-  "Get subtitles puts files in the languages asked beside a finished video, or their text alone in Transcripts, as its profile says where nothing is picked, asking the site for those it lacks and nothing else; the video and its download's choices stay as they were, and a language the site has none in is said",
+  "Get subtitles puts files in the languages asked beside a finished video, or their text alone in Studio, as its profile says where nothing is picked, asking the site for those it lacks and nothing else; the video and its download's choices stay as they were, and a language the site has none in is said",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;

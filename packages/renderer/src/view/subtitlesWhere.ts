@@ -1,6 +1,6 @@
 // Where subtitles go, as one row over the three switches the contract keeps
 // for it: files of their own (`extras.subtitles`), inside the video
-// (`embed.subtitles`) and only in Transcripts (`extras.subtitleText`).  The
+// (`embed.subtitles`) and only in Studio (`extras.subtitleText`).  The
 // row stands under the first's key and writes them
 // together, in the layer edited; what they come to is the core's word
 // (`subtitles.where` on the languages), as they may be set in different

@@ -1255,7 +1255,7 @@
       "files": "As separate files",
       "inside": "Inside the video",
       "both": "Both",
-      "transcripts": "Only in Transcripts"
+      "transcripts": "Only in Studio"
     },
     "ChoiceKey": {
       "kind": "What to download",
@@ -1300,7 +1300,7 @@
       },
       "extras": {
         "subtitles": "Subtitles as separate files",
-        "subtitleText": "Subtitles only in Transcripts",
+        "subtitleText": "Subtitles only in Studio",
         "thumbnail": "Thumbnail as a file",
         "description": "Description as a file",
         "nfo": "Info file for media servers (.nfo)",

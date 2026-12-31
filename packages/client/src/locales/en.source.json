@@ -4420,8 +4420,8 @@
         "note": "Value of the setting “Where subtitles go”, after “As separate files” and “Inside the video”: subtitles go into the video and are saved as separate files too."
       },
       "transcripts": {
-        "text": "Only in Transcripts",
-        "note": "Value of the setting “Where subtitles go”, after “As separate files”, “Inside the video” and “Both”: no subtitle file is saved and nothing goes into the video; the subtitles' text is kept inside Arroxy, to read and search in the download's Transcript tab. Use the same word as that tab's name, in the plural."
+        "text": "Only in Studio",
+        "note": "Value of the setting “Where subtitles go”, after “As separate files”, “Inside the video” and “Both”: no subtitle file is saved and nothing goes into the video; the subtitles' text is kept inside Arroxy, to read in the download's Transcript tab and to search on the page Studio. Studio is that page's name: use the same word as its sidebar item (renderer, nav.transcripts)."
       }
     },
     "ChoiceKey": {
@@ -4555,8 +4555,8 @@
           "note": "Name of a yes/no setting: save subtitles as their own files next to the video. Row label under the extra files to save."
         },
         "subtitleText": {
-          "text": "Subtitles only in Transcripts",
-          "note": "Name of a yes/no setting: keep subtitles only as text inside Arroxy, in the download's Transcript tab, with no file. Shown where it is named apart from the row “Where subtitles go”, such as in a list of changed settings. Use the same word as that tab's name, in the plural."
+          "text": "Subtitles only in Studio",
+          "note": "Name of a yes/no setting: keep subtitles only as text inside Arroxy, to read in the download's Transcript tab and to search on the page Studio, with no file. Shown where it is named apart from the row “Where subtitles go”, such as in a list of changed settings. Studio is that page's name: use the same word as its sidebar item (renderer, nav.transcripts)."
         },
         "thumbnail": {
           "text": "Thumbnail as a file",

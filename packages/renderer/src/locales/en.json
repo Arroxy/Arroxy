@@ -5,7 +5,7 @@
   },
   "nav": {
     "queue": "Downloads",
-    "transcripts": "Transcripts",
+    "transcripts": "Studio",
     "needYou": "{count, plural, one {# needs you} other {# need you}}",
     "counted": "{screen}, {count}",
     "library": "Library",
@@ -2716,7 +2716,7 @@
       "subtitles": "{count, plural, one {# subtitle} other {# subtitles}} {where}",
       "inside": "inside",
       "asFiles": "{folder, select, yes {in a folder as {format}} other {as {format}}}",
-      "inTranscripts": "in Transcripts"
+      "inTranscripts": "in Studio"
     },
     "size": {
       "exact": "{size}",
@@ -2914,7 +2914,7 @@
       "point2": "The download uses your profiles, so the file arrives the way you like"
     },
     "studio": {
-      "name": "Studio",
+      "name": "Editing in Studio",
       "heading": "Make GIFs, crop and burn in subtitles",
       "body": "You can already trim, convert or pull out the sound from a finished download's “…” menu. Studio will add GIFs, cropping, speed changes and burnt-in subtitles, and will work on files Arroxy didn't download.",
       "point1": "You pick what to do and Arroxy does it; there are no commands to write",
