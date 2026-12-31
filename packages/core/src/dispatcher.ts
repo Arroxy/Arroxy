@@ -72,7 +72,8 @@
 // site's spacing is, only the first in order is offered at its time, and the
 // next once that one started.  Held so again for about a minute or less, it stands
 // for the others, whose holds `lastHold` answers with its time, or with none
-// while it has none, as while one step tries for all.  Held longer
+// while it has none, as while one step tries for all, and which hear of it
+// (`held`) as that time changes.  Held longer
 // (`STANDS_FOR`) or by anything else, as the site's cap or a full resource, it
 // says nothing of them, so each is offered; but full look-up slots are such a
 // hold too in the question lane, whose steps all wait for the same ones, and
@@ -260,7 +261,8 @@ export const makeDispatcher = Effect.fn(function* (
   // `found`: what its owner's last `again` answer gave, if anything.
   // `reply`: its owner's later answer, for a `wait` without a key.
   offer: (s: StepRef, found: unknown, reply: Reply) => Effect.Effect<Offered>,
-  // `line`: its hold didn't come or go, but its line says something else;
+  // `line`: its hold didn't come or go, but its line, or the step that stands
+  // for it, says something else;
   // `lets_go`: which lasts too long to keep what its last offer found.
   held: (
     s: StepRef,
@@ -937,7 +939,13 @@ export const makeDispatcher = Effect.fn(function* (
         Effect.sync(() => {
           lastHolds.set(stepId(e.step), h);
           if (h.byLine === true) lineKeys.set(lineKey(h.line!, e.lane), h.keys);
-          else if (h.wakes === true) latest.set(e.on!, h);
+          else if (h.wakes === true) {
+            const on = JSON.stringify(h.keys);
+            const said = latest.get(on);
+            latest.set(on, h);
+            // The others' holds read its time from now on.
+            if (said !== undefined && said.until !== h.until) tellSoon(on, tellAlike(on));
+          }
         }),
       );
       yield* settle(stepId(e.step));
@@ -980,10 +988,28 @@ export const makeDispatcher = Effect.fn(function* (
       yield* settle(id);
     });
 
-  // The lines whose steps are to hear that they say something else, each once
-  // however often that came meanwhile.
-  const tellings = new Set<string>();
+  // Those whose hold reads as something else though none of them got another,
+  // by what they share, are told soon, each once however often that came
+  // meanwhile.
+  const tellings = new Map<string, Effect.Effect<void>>();
   const toTell = yield* Queue.unbounded<string>();
+  const tellSoon = (shared: string, all: Effect.Effect<void>) => {
+    if (tellings.has(shared)) return;
+    tellings.set(shared, all);
+    Queue.offerUnsafe(toTell, shared);
+  };
+  // The steps held on the same keys (`Entry.on`) by a hold that wakes.
+  const tellAlike = (on: string) =>
+    Effect.gen(function* () {
+      let n = 0;
+      // As they are now: those held again meanwhile join the set anew.
+      const all = [...(alike.get(on)?.steps ?? [])];
+      for (const e of all) {
+        if (e.on !== on || e.held?.wakes !== true) continue;
+        yield* held(e.step, Effect.void, "said");
+        if (++n % OFFERS_A_TURN === 0) yield* Effect.yieldNow;
+      }
+    });
   const tellLine = (line: string) =>
     Effect.gen(function* () {
       let n = 0;
@@ -1004,10 +1030,11 @@ export const makeDispatcher = Effect.fn(function* (
   yield* Effect.forkScoped(
     Effect.forever(
       Effect.gen(function* () {
-        const line = yield* Queue.take(toTell);
-        tellings.delete(line);
-        yield* tellLine(line).pipe(
-          Effect.catchCause((c) => Effect.logError("dispatcher told a line in vain", c)),
+        const shared = yield* Queue.take(toTell);
+        const all = tellings.get(shared)!;
+        tellings.delete(shared);
+        yield* all.pipe(
+          Effect.catchCause((c) => Effect.logError("dispatcher told steps in vain", c)),
         );
       }),
     ),
@@ -1197,12 +1224,7 @@ export const makeDispatcher = Effect.fn(function* (
         );
       }).pipe(Effect.timeoutOption(within), Effect.asVoid),
     /** The steps in `line` say something else now, and hear so soon. */
-    lineTold: (line: string) =>
-      Effect.suspend(() => {
-        if (tellings.has(line)) return Effect.void;
-        tellings.add(line);
-        return Effect.asVoid(Queue.offer(toTell, line));
-      }),
+    lineTold: (line: string) => Effect.sync(() => tellSoon(line, tellLine(line))),
     /**
      * Offers again each step in a line `of` names, whatever holds it: another
      * line may be its own now, as once the route or the account changed.

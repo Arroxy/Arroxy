@@ -338,6 +338,45 @@ it.effect("a site's long wait that its first step in line meets is told to each 
   }),
 );
 
+// Bug: behind a site or a proxy that stayed silent, each download but the first
+// went on showing the time of a check that was over, for up to five minutes.
+it.effect(
+  "each check of a silent site that fails tells every download that waits on it its next time",
+  () =>
+    Effect.gen(function* () {
+      const shown = new Map<string, number | undefined>();
+      let until = 60_000_000;
+      const silent = () => ({
+        ...hold({ code: "no_answer", params: { site: "s" } }, { until, keys: ["host"] }),
+        wakes: true as const,
+      });
+      const d: Effect.Success<ReturnType<typeof makeDispatcher>> = yield* makeDispatcher(
+        () => Effect.sync(() => ({ _tag: "hold", hold: silent() })),
+        (s, record) =>
+          Effect.andThen(
+            record,
+            Effect.sync(() => void shown.set(s.task, d.lastHold(s)?.until)),
+          ),
+      );
+      for (const task of ["a", "b", "c"]) yield* d.ready(step(task), { turn: task, lane: "turn" });
+      yield* d.caughtUp([], "1 minute");
+      // Checked again as its time comes, a minute later each time; then ahead of
+      // its time, for five minutes.
+      for (const [after, next] of [
+        ["1 minute", 120_000_000],
+        ["1 minute", 180_000_000],
+        ["30 seconds", 480_000_000],
+      ] as const) {
+        yield* TestClock.adjust(after);
+        until = next;
+        yield* d.wake("host");
+        yield* d.caughtUp([], "1 minute");
+        yield* TestClock.adjust("1 second");
+        expect([...shown.values()]).toEqual([next, next, next]);
+      }
+    }),
+);
+
 // Bug: after a route change, a download whose proxy couldn't be used stayed
 // held for good when another site's cooldown on the new route came first.
 it.effect(
