@@ -2964,7 +2964,7 @@ it.effect(
 );
 
 it.effect(
-  "an entry whose listing row's offer says files or the post's sound were left out, or that nobody could count them, says so on its task",
+  "an entry whose listing row's offer says files were left out, or that nobody could count them, says so on its task",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
