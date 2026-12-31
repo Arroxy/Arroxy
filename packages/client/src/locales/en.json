@@ -114,6 +114,7 @@
     "site_proof_missing": "Went without {site}'s site proof; some formats or subtitles may be missing",
     "formats_streamed_only": "{site} sent some formats in a form the downloader can't read yet, so they may be missing; try again later",
     "files_skipped": "{count, plural, one {# file of this post was left out, as Arroxy can't download it: {names}} other {# files of this post were left out, as Arroxy can't download them, such as {names}}}",
+    "sound_left_out": "This post's sound was left out, as Arroxy downloads only its pictures",
     "files_uncounted": "Couldn't check whether these are all the files of this post",
     "took_item": "The link names a list too; took the item",
     "not_honored": "No downloader honors “{choice}” for this item",

@@ -490,6 +490,10 @@ export interface Offer {
   // their kind, each by its file name, in the post's order; absent when it
   // left none out.  Core says so on the task (`files_skipped`).
   readonly skipped?: ReadonlyArray<string>;
+  // The downloader left out the sound the post plays beside its pictures,
+  // which `skipped` then doesn't name.  Core says so on the task
+  // (`sound_left_out`).
+  readonly soundLeftOut?: true;
   // The downloader couldn't tell how many files the post has, so there may be
   // more than these.  Core says so on the task (`files_uncounted`).
   readonly uncounted?: true;

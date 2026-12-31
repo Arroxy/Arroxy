@@ -3357,6 +3357,57 @@ describe("an attempt's sign-in, spacing and speed limit", () => {
       }),
   );
 
+  // Hand-written from what gallery-dl 1.32.23's tiktok.py yields for a photo
+  // post: its pictures, then its sound under the id its address ends in.
+  // Bug: the sound was a file left out, named by that id.
+  it.effect(
+    "a photo post's sound is left out as the post's sound, never as a file named by an id, while a recording at another site keeps its name",
+    () =>
+      Effect.gen(function* () {
+        const post = { category: "tiktok", subcategory: "post", id: "7309876543210987654" };
+        const picture = (n: number) => [
+          3,
+          `https://p16.example/tos-1/${n}~tplv-photomode-image.jpeg?x-expires=1`,
+          {
+            ...post,
+            type: "image",
+            num: n,
+            filename: `${n}~tplv-photomode-image`,
+            extension: "jpeg",
+          },
+        ];
+        const w = yield* walked("https://www.tiktok.com/@jo.dance/photo/7309876543210987654", [
+          [2, post],
+          picture(1),
+          picture(2),
+          [
+            3,
+            "https://v16.example/obj/owCBRHDdExample",
+            { ...post, type: "audio", num: 0, filename: "owCBRHDdExample", extension: "mp3" },
+          ],
+        ]);
+        const offer = w.probe._tag === "probed" ? w.probe.probed.offer : undefined;
+        expect(offer?.parts.map((p) => p.kind)).toEqual(["image", "image"]);
+        expect(offer).toMatchObject({ soundLeftOut: true });
+        expect(offer).not.toHaveProperty("skipped");
+
+        // Hand-written from its newgrounds.py, which marks a song's own page so.
+        const own = { category: "newgrounds", index: 1 };
+        const other = yield* walked("https://www.newgrounds.com/audio/listen/1", [
+          [2, own],
+          [3, "https://cdn.example/a.jpg", { ...own, filename: "a", extension: "jpg" }],
+          [
+            3,
+            "https://cdn.example/song.mp3",
+            { ...own, type: "audio", filename: "A made-up song", extension: "mp3" },
+          ],
+        ]);
+        const its = other.probe._tag === "probed" ? other.probe.probed.offer : undefined;
+        expect(its).toMatchObject({ skipped: ["A made-up song.mp3"] });
+        expect(its).not.toHaveProperty("soundLeftOut");
+      }),
+  );
+
   it.effect("a post with no file at all fails no_files", () =>
     Effect.gen(function* () {
       const failed = yield* Effect.flip(

@@ -390,6 +390,10 @@
       "text": "{count, plural, one {# file of this post was left out, as Arroxy can't download it: {names}} other {# files of this post were left out, as Arroxy can't download them, such as {names}}}",
       "note": "Notice that some files of a post were left out of the download because Arroxy cannot download them, such as audio, an archive or a project file, or a file the site gives no name. {count} is how many files; {names} names up to three of them, each by its file name, separated by commas."
     },
+    "sound_left_out": {
+      "text": "This post's sound was left out, as Arroxy downloads only its pictures",
+      "note": "Notice on a download of a TikTok photo post, which plays music or another sound while its pictures show: Arroxy downloads the pictures and not that sound."
+    },
     "files_uncounted": {
       "text": "Couldn't check whether these are all the files of this post",
       "note": "Notice on a download of a post's pictures: the site's page no longer tells Arroxy how many the post has, so there may be more than the ones downloaded."

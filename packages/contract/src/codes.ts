@@ -1579,6 +1579,11 @@ export const notices = {
       names: SiteText,
     },
   ),
+  // The sound a post plays beside its pictures, as TikTok's photo posts do.
+  sound_left_out: c(
+    "site",
+    "This post's sound was left out, as Arroxy downloads only its pictures",
+  ),
   // A post whose page no longer says how many files it has in a way Arroxy
   // reads: it has the ones found, and there may be more.
   files_uncounted: c("site", "Couldn't check whether these are all the files of this post"),
@@ -2248,6 +2253,7 @@ export const endingNotices = [
   "extra_not_made",
   "part_gone",
   "files_skipped",
+  "sound_left_out",
   "files_uncounted",
   "live_gap",
   "segments_missing",

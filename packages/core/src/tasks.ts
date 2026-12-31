@@ -7906,6 +7906,7 @@ export const makeTasks = (
           count: offer.skipped.length,
           names: offer.skipped.slice(0, 3).join(", "),
         });
+      if (offer.soundLeftOut === true) yield* noticeOnce(t.id, t.epoch, "sound_left_out", {});
       if (offer.uncounted === true) yield* noticeOnce(t.id, t.epoch, "files_uncounted", {});
       // What the downloader's tool left out for want of a site proof it
       // couldn't make, whoever the offer was made as.

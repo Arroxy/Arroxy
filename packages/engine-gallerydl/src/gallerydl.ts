@@ -503,6 +503,13 @@ const skippedOf = (messages: ReadonlyArray<Message>): ReadonlyArray<string> => {
     });
 };
 
+// Whether a file is the sound a photo post plays, as TikTok's reader marks it
+// (tiktok.py's `_extract_audio`, 1.32.23): its name is an id that tells a
+// person nothing.  Other sites' readers mark recordings of a post's own so,
+// whose names do.
+const isPostSound = (m: Message) =>
+  m.type === 3 && str(m.kwdict, "category") === "tiktok" && str(m.kwdict, "type") === "audio";
+
 // What a post's messages say of it: its own metadata over its first file's.
 const metaOf = (messages: ReadonlyArray<Message>): Obj => ({
   ...messages.find((m) => m.type === 3)?.kwdict,
@@ -596,7 +603,7 @@ export const offerOf = (
   const staleAt = staleAtOfUrls(urls);
   // X's is 0 where it gives none (twitter.py).
   const views = num(meta, "view_count");
-  const skipped = skippedOf(messages);
+  const skipped = skippedOf(messages.filter((m) => !isPostSound(m)));
   // DeviantArt serves a signed-out reader the deviation's preview as its
   // content, with no warning, where a deviation downloadable by its owner's
   // choice is bigger (a video's preview picture, an archive's picture):
@@ -619,6 +626,7 @@ export const offerOf = (
       ...(text === undefined ? {} : { description: text }),
       ...(views === undefined || views <= 0 ? {} : { views }),
       ...(skipped.length === 0 ? {} : { skipped }),
+      ...(messages.some(isPostSound) ? { soundLeftOut: true as const } : {}),
       ...(lesser ? { signedInGives: ["original" as const] } : {}),
     },
     data: { link, files: kept },
@@ -1956,7 +1964,7 @@ const videoOffer = (
   whole = false,
 ) => {
   const made = offerOf(link, messages, (f) => f.index === file.index);
-  const { skipped: _, ...rest } = made.offer;
+  const { skipped: _, soundLeftOut: _sound, ...rest } = made.offer;
   const { data, staleAt } = made;
   const offer: Offer = whole ? made.offer : rest;
   const v = file.video;
@@ -2005,7 +2013,7 @@ const itemOf = (asked: string, messages: ReadonlyArray<Message>, own?: string) =
     // nothing), so the next downloader has its turn; the code names the
     // failure where none reads the post.
     if (images.offer.formats.length === 0) {
-      const skipped = images.offer.skipped ?? [];
+      const skipped = skippedOf(messages);
       return yield* Effect.fail(
         skipped.length === 0
           ? engineError("no_files", nothing)
@@ -2501,7 +2509,7 @@ const probeList = (
       // A post of nothing Arroxy can download still gets its row, with no
       // offer, so its task probes it and fails naming its files.
       const nothing = offer.formats.length === 0;
-      if (nothing && (offer.skipped ?? []).length === 0) return;
+      if (nothing && (offer.skipped ?? []).length === 0 && offer.soundLeftOut !== true) return;
       const shown = {
         link: own,
         ...(offer.catalog.title === undefined ? {} : { title: offer.catalog.title }),

@@ -2964,7 +2964,7 @@ it.effect(
 );
 
 it.effect(
-  "an entry whose listing row's offer says files were left out, or that nobody could count them, says so on its task",
+  "an entry whose listing row's offer says files or the post's sound were left out, or that nobody could count them, says so on its task",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -2976,7 +2976,12 @@ it.effect(
         ...items(1, 1, () => "v")[0]!,
         probed: {
           ...v.value,
-          offer: { ...v.value.offer, skipped: ["a.mp3", "b.psd"], uncounted: true as const },
+          offer: {
+            ...v.value.offer,
+            skipped: ["a.mp3", "b.psd"],
+            soundLeftOut: true as const,
+            uncounted: true as const,
+          },
         },
       };
       yield* walk(c, "PL", header("PL"), [[row]]);
@@ -2986,6 +2991,7 @@ it.effect(
       expect(notice(yield* h.record(entry!.id), "files_skipped")).toMatchObject({
         params: { count: 2, names: "a.mp3, b.psd" },
       });
+      expect(notice(yield* h.record(entry!.id), "sound_left_out")).toBeDefined();
       expect(notice(yield* h.record(entry!.id), "files_uncounted")).toBeDefined();
     }),
 );
