@@ -5,6 +5,7 @@
 
 import * as fs from "node:fs";
 import { createHash } from "node:crypto";
+import { syncBuiltinESMExports } from "node:module";
 import { DatabaseSync } from "node:sqlite";
 import { Clock, Duration, Effect, Scheduler } from "effect";
 import { fileOps } from "../../src/files.ts";
@@ -94,6 +95,8 @@ const atOnce = () => {
       close: async () => fs.closeSync(fd),
     };
   });
+  // Whoever imported one by its name, as the downloaders' adapters do, calls these too.
+  syncBuiltinESMExports();
   const ops = { hash: fileOps.hash, copy: fileOps.copy, pause: fileOps.pause };
   fileOps.hash = async (file, _alive, digest = "sha256") =>
     createHash(digest)
@@ -102,6 +105,7 @@ const atOnce = () => {
   fileOps.copy = async (from: string, dest: string) => fs.copyFileSync(from, dest);
   return () => {
     for (const [name, f] of was) p[name] = f;
+    syncBuiltinESMExports();
     Object.assign(fileOps, ops);
   };
 };
@@ -185,13 +189,25 @@ export const makeStill = (seed: number, startAt: number) => {
   // Set once struck: time stands still from then on.
   let halted = false;
   fileOps.pause = (ms) => new Promise((done) => void alarm(ms, done));
+  // Work under way that takes real time.
+  let real = 0;
+  /** `work`, which takes real time, such as a file call this holds no hand over: no time passes until it is done. */
+  const awaited = <A, E, R>(work: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+    Effect.suspend(() => {
+      real++;
+      return Effect.ensuring(
+        work,
+        Effect.sync(() => void real--),
+      );
+    });
   /** Waits until nothing is left to do before time moves on. */
   const settled = Effect.promise(async () => {
     const turn = () => new Promise<void>((next) => setImmediate(next));
     // A promise kept in one turn may start a fiber's work in the next.
     for (let quiet = 0, turns = 0; quiet < 3; turns++) {
       const ran = count.ran;
-      await turn();
+      do await turn();
+      while (real > 0);
       quiet = count.due === 0 && count.ran === ran ? quiet + 1 : 0;
       if (turns > 3_000) throw new Error("the core never came to rest while time stood still");
     }
@@ -205,6 +221,7 @@ export const makeStill = (seed: number, startAt: number) => {
     clock,
     scheduler,
     settled,
+    awaited,
     turns,
     /** Calls `f` as the `n`th write from now is kept, before anything else runs, and stops the clock. */
     strikeAt: (n: number, f: () => void) => {

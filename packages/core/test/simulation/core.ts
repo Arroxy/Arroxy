@@ -7,6 +7,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { Effect, Exit, Scope } from "effect";
+import type { Downloader } from "@arroxy/engine/downloader";
 import type { Route } from "@arroxy/engine/values";
 import { makeStampClock } from "../../src/clock.ts";
 import { type Dispatcher, makeDispatcher } from "../../src/dispatcher.ts";
@@ -95,10 +96,19 @@ const copying = () => {
   return media as unknown as Media;
 };
 
+/** Downloaders in the made-up one's place. */
+export interface Downloaders {
+  readonly engines: ReadonlyArray<Downloader>;
+  /** Which have a turn at each site, as the manifest says it. */
+  readonly orders: { readonly [site: string]: unknown };
+  /** Whether a site answers when the core checks it. */
+  readonly answers: boolean;
+}
+
 /** `slots`: how many look-ups and downloads run at once. */
 export const makeCore = Effect.fn(function* (
   dir: string,
-  model: SitesModel,
+  model: SitesModel | Downloaders,
   slots: { readonly probe: number; readonly network: number },
 ) {
   const home = path.join(dir, "home");
@@ -146,7 +156,11 @@ export const makeCore = Effect.fn(function* (
       dispatcher: () => dispatcher,
       linkHostMissing: () => Effect.succeed(false),
       hostAnswers: (_route, origin) =>
-        Effect.sync(() => model.moodOf(model.siteOf(String(origin)))._tag !== "away"),
+        Effect.sync(() =>
+          "answers" in model
+            ? model.answers
+            : model.moodOf(model.siteOf(String(origin)))._tag !== "away",
+        ),
       settings: { ...(yield* settings.host), slots },
       // A trash of its own: no story touches the computer's.
       recycle: async (file) => {
@@ -256,7 +270,7 @@ export const makeCore = Effect.fn(function* (
       },
     ).pipe(inLife);
     sites = yield* makeSites({
-      host,
+      host: "orders" in model ? { ...host, orders: () => model.orders } : host,
       settings: { ...settings, routeTo: () => Effect.sync(() => net.route) },
       onProgress: tasks.onProgress,
       onQuiet: (step) => Effect.asVoid(hub.publish({ type: "task", key: step.task })),
@@ -273,7 +287,7 @@ export const makeCore = Effect.fn(function* (
       stamp,
       signIns,
       rules,
-      engines: [model.downloader],
+      engines: "engines" in model ? model.engines : [model.downloader],
       itemChanged: () => Effect.void,
     }).pipe(inLife);
     const session = { device: yield* settings.thisDevice, client: "cli" };

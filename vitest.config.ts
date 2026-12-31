@@ -162,6 +162,7 @@ const realToolsAt120 = [
  * its own, which takes real time.
  */
 const notOnWindows = [
+  "packages/core/test/bad-answers.test.ts",
   "packages/core/test/simulation/simulation.test.ts",
   "scripts/land*.test.ts",
   "scripts/gate/{answer,behind,carried,commands,config,cut,gate,github,hosted,judge,macos,race,record,vault}.test.ts",
