@@ -8731,6 +8731,8 @@ export const makeSites = Effect.fn(function* (deps: {
         };
         // From here on it is in a line at the site, whatever holds it.
         const line = gates.lineOf(a, ask);
+        // The site whose look-up slot it takes (host.ts, `lease`).
+        const slotSite = resourceOf(request, opts.role ?? "main") === "probe" ? a.site : undefined;
         // Its Try now gets it past what closed the site, so it says what else
         // holds it, and is offered again for that.
         let past = false;
@@ -8741,8 +8743,14 @@ export const makeSites = Effect.fn(function* (deps: {
               hold.line === undefined
                 ? past
                   ? hold
-                  : { ...hold, line }
-                : { ...hold, keys: [...hold.keys, ...host.askedKeys(step)] },
+                  : {
+                      ...hold,
+                      line,
+                      ...(hold.code === "slot" && slotSite !== undefined
+                        ? host.slotStands(step, slotSite)
+                        : {}),
+                    }
+                : { ...hold, keys: [...hold.keys, ...host.askedKeys(step, slotSite)] },
           } as const);
         const shut = yield* gates.closedTo(a, ask);
         if (shut !== undefined) return yield* held(inLine(shut));
@@ -8825,7 +8833,7 @@ export const makeSites = Effect.fn(function* (deps: {
         const lease =
           opts.noSlot === true
             ? { release: Effect.void, intoSlot: Effect.succeed(true) }
-            : yield* host.lease(resource, at, extra, step);
+            : yield* host.lease(resource, at, extra, step, slotSite);
         if ("code" in lease) return yield* held(lease);
         // Its host last, once nothing else holds it: a step a quiet host
         // lets out as its trial goes out at once, so no other hold passes

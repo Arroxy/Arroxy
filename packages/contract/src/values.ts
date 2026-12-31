@@ -1485,7 +1485,8 @@ export const settingKeyMessages = {
     "The cookies.txt file the File source reads. To make one, sign in to the site in a browser and export its cookies with an extension that saves cookies.txt files; for YouTube, in a private window closed right after, or the file soon stops working. yt-dlp's help names the extensions it trusts: https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp",
   browser: "The browser and profile the Browser source reads",
   "slots.network": "How many downloads run at once",
-  "slots.probe": "How many link lookups, and downloads' thumbnails and subtitles, run at once",
+  "slots.probe":
+    "How many link lookups, and downloads' thumbnails and subtitles, run at once, beside up to 3 more at sites where none runs",
   "slots.cpu": "How many conversions run at once on the CPU",
   "slots.gpu": "How many steps run at once on the GPU",
   "slots.upload": "How many torrents seed at once",

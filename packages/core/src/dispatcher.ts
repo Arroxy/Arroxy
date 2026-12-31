@@ -52,8 +52,9 @@
 // for the others, whose holds `lastHold` answers with its time, or with none
 // while it has none, as while one step tries for all.  Held longer
 // (`STANDS_FOR`) or by anything else, as the site's cap or a full resource, it
-// says nothing of them, so each is offered; but in the question lane, whose
-// steps all wait for the same look-up slots, a full one is such a hold too.  A Start now among them whose owner
+// says nothing of them, so each is offered; but full look-up slots are such a
+// hold too in the question lane, whose steps all wait for the same ones, and
+// for the look-ups of one site's line (host.ts, `slotStands`).  A Start now among them whose owner
 // answers for it later keeps the others back until then.  Why: a turn that comes every few seconds offered all of
 // thousands, and one that needs no answer from its owner took it from the
 // Start now each time.
@@ -1214,6 +1215,8 @@ export const makeDispatcher = Effect.fn(function* (
       }),
     /** The keys the step is held on, whatever its hold reads as now. */
     keysOf: (step: StepRef) => lastHolds.get(stepId(step))?.keys,
+    /** The code of the hold it last got, whatever it reads as now; asks no line, so it costs the same for thousands. */
+    codeOf: (step: StepRef) => lastHolds.get(stepId(step))?.code,
     /** The steps that wait in a line, whatever holds them on their way there, the next to go first. */
     inLines: (): ReadonlyArray<InLine> =>
       turnOrder().flatMap(({ step, held }) =>

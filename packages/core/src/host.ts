@@ -181,7 +181,13 @@ export const resources: ReadonlyArray<Resource> = ["network", "probe", "cpu", "g
 // jumps the queue").
 const pastable: ReadonlySet<Resource> = new Set(["network", "probe"]);
 
+// How many look-ups run beside full slots at sites where none runs (`lease`).
+const ASIDE = 3;
+
 export const slotKey = (r: Resource) => `slot:${r}`;
+// Never woken: it tells the steps of one site that wait for a slot from those
+// of another (`lease`).
+const siteSlotKey = (r: Resource, site: string) => `${slotKey(r)}:${site}`;
 // What a step in the question lane waits on for a look-up slot (`lease`).  A
 // key of its own: the Dispatcher stops at the first step that gets the same
 // hold again, and that lane's come before the queue's.
@@ -569,7 +575,9 @@ export interface HostOptions {
   readonly waiting?: Effect.Effect<boolean>;
   // The Dispatcher, made after Host: which lane a step that asks for a slot is
   // in, and which steps wait on a key (`lease`).
-  readonly dispatcher?: () => Pick<Dispatcher, "laneOf" | "heldOn" | "keysOf"> | undefined;
+  readonly dispatcher?: () =>
+    | Pick<Dispatcher, "laneOf" | "heldOn" | "keysOf" | "codeOf" | "lastHold">
+    | undefined;
   // Whether this is Arroxy's Flatpak.  A folder its sandbox doesn't share
   // with the computer can still be made and written there, in memory, and
   // goes with all it holds when Arroxy closes, so `folderState` refuses it.
@@ -1860,12 +1868,28 @@ export const makeHost = (
   const used: Record<Resource, number> = { network: 0, probe: 0, cpu: 0, gpu: 0, upload: 0 };
   // Of those, the leases taken past the slots (`lease`).
   const past: Record<Resource, number> = { network: 0, probe: 0, cpu: 0, gpu: 0, upload: 0 };
+  // And those that run aside, at a site where none ran.
+  let aside = 0;
+  // How many look-up leases each site has: all of them, and those not past the slots.
+  const lookingUpAt = new Map<string, { all: number; inTurn: number }>();
+  const taken = (r: Resource) => used[r] - past[r] - (r === "probe" ? aside : 0);
+  const isFull = (r: Resource) => taken(r) >= slots(r);
+  // One aside leaves the slots free, so a site is held to their number itself.
+  const isFullFor = (r: Resource, site: string | undefined) =>
+    isFull(r) || (site !== undefined && (lookingUpAt.get(site)?.inTurn ?? 0) >= slots(r));
   // Whether the last look-up slot went to a step in the question lane (`lease`).
   let askedLast = false;
   // Whether a step of the queue, or a Start now, waits for a slot of `r`.
   const othersWait = (r: Resource) => {
     const d = options.dispatcher?.();
-    return d?.heldOn(slotKey(r)).some((s) => d.laneOf(s) !== "question") === true;
+    return (
+      d
+        ?.heldOn(slotKey(r))
+        .some(
+          (s) =>
+            d.laneOf(s) !== "question" && d.codeOf(s) === "slot" && d.lastHold(s)?.code === "slot",
+        ) === true
+    );
   };
   // Wakes every step that waits for a slot of `r`.
   const freed = (r: Resource) => Effect.andThen(onKey(slotKey(r)), onKey(askedKey(r)));
@@ -3075,8 +3099,23 @@ export const makeHost = (
     // its site's spacing names in its holds too: so whichever of the two holds
     // the first of thousands, it stands for those behind it (Dispatcher, "a
     // hold that wakes").
-    askedKeys: (step: StepRef): ReadonlyArray<string> =>
-      options.dispatcher?.()?.laneOf(step) === "question" ? [askedKey("probe")] : [],
+    // The same in the turn lane for a look-up at `site` (`slotStands`).
+    askedKeys: (step: StepRef, site?: string): ReadonlyArray<string> => {
+      const lane = options.dispatcher?.()?.laneOf(step);
+      return lane === "question"
+        ? [askedKey("probe")]
+        : lane === "turn" && site !== undefined
+          ? [slotKey("probe"), siteSlotKey("probe", site)]
+          : [];
+    },
+    // What makes a full slot's hold on a look-up at `site` stand for those behind
+    // it in its site's line, as the site's spacing did before: the keys that one
+    // held it on, which its line's others still wait on.
+    slotStands: (step: StepRef, site: string): Partial<Pick<Hold, "keys" | "wakes">> => {
+      const d = options.dispatcher?.();
+      const keys = d?.laneOf(step) === "turn" ? d.keysOf(step) : undefined;
+      return keys?.includes(siteSlotKey("probe", site)) === true ? { keys, wakes: true } : {};
+    },
     // A slot, or the hold that waits for one.  `extra`: how many past its
     // slots Start now and the question lane may run, on a resource they may
     // run past (`pastable`).  Such a lease goes past them while fewer than
@@ -3086,6 +3125,12 @@ export const makeHost = (
     // takes turns at the look-up slots with the queue's steps, after Start
     // now's: it gets none while one of those waits and the last went to that
     // lane.
+    // `site`: whose look-up it is, by which one site's slow look-ups never
+    // hold back another's.  Where none runs at that site, a step in its turn
+    // goes beside full slots while fewer than `ASIDE` do, and no site runs more
+    // at once in its turn than the slots.  Its hold names the site beside the
+    // slot: the Dispatcher then skips the others of that site, and offers those
+    // of another.
     // Releasing it emits the resource's slot keys, which wakes the steps
     // held on them.
     lease: (
@@ -3093,6 +3138,7 @@ export const makeHost = (
       at: Micros,
       extra = 0,
       step?: StepRef,
+      site?: string,
     ): Effect.Effect<Lease | Hold> =>
       Effect.gen(function* () {
         const passes = pastable.has(resource);
@@ -3104,10 +3150,19 @@ export const makeHost = (
             : undefined;
         const asks = lane === "question";
         const before = asks ? options.dispatcher?.()?.keysOf(step!) : undefined;
+        const isAside =
+          !isPast &&
+          !asks &&
+          site !== undefined &&
+          !lookingUpAt.has(site) &&
+          aside < ASIDE &&
+          isFull(resource);
         if (
           !isPast &&
-          (used[resource] - past[resource] >= slots(resource) ||
-            (asks && askedLast && othersWait(resource)))
+          !isAside &&
+          (asks
+            ? isFull(resource) || (askedLast && othersWait(resource))
+            : isFullFor(resource, site))
         )
           return {
             code: "slot",
@@ -3119,13 +3174,21 @@ export const makeHost = (
               ? before?.includes(askedKey(resource)) === true
                 ? before
                 : [askedKey(resource)]
-              : [slotKey(resource)],
+              : [slotKey(resource), ...(site === undefined ? [] : [siteSlotKey(resource, site)])],
             ...(asks ? { wakes: true as const } : {}),
             startNow: passes,
             tryNow: false,
           } satisfies Hold;
         used[resource]++;
+        const here =
+          site === undefined ? undefined : (lookingUpAt.get(site) ?? { all: 0, inTurn: 0 });
+        if (here !== undefined) {
+          here.all++;
+          if (!isPast) here.inTurn++;
+          lookingUpAt.set(site!, here);
+        }
         if (isPast) past[resource]++;
+        else if (isAside) aside++;
         else if (lane !== undefined) askedLast = asks;
         const share = resource === "network" ? yield* shares.join : undefined;
         let released = false;
@@ -3135,13 +3198,19 @@ export const makeHost = (
             released = true;
             used[resource]--;
             if (isPast) past[resource]--;
+            if (isAside) aside--;
+            if (here !== undefined) {
+              if (!isPast) here.inTurn--;
+              if (--here.all === 0) lookingUpAt.delete(site!);
+            }
             return Effect.andThen(share?.leave ?? Effect.void, freed(resource));
           }),
           intoSlot: Effect.sync(() => {
             if (released) return false;
             if (!isPast) return true;
-            if (used[resource] - past[resource] >= slots(resource)) return false;
+            if (isFullFor(resource, site)) return false;
             past[resource]--;
+            if (here !== undefined) here.inTurn++;
             isPast = false;
             return true;
           }),

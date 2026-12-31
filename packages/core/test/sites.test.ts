@@ -1828,8 +1828,7 @@ it.effect(
         }
       });
       yield* passed;
-      yield* h.probe("other", "https://vimeo.com/76979871");
-      const other = yield* h.call;
+      const other = yield* fillLookUps(h);
       for (let check = 0; check < 4; check++) {
         const before = offers;
         yield* TestClock.adjust("10 seconds");
@@ -3588,9 +3587,7 @@ it.effect("a trial a later hold stops is let go, for the next step Try now lets 
     yield* h.finish(yield* h.call, {
       error: failing({ _tag: "cooldown", on: "site", after: 600_000 }),
     });
-    // Another site's look-up takes the only slot.
-    yield* h.probe("other", "http://fixture.test/item/other");
-    yield* h.call;
+    yield* fillLookUps(h);
     yield* TestClock.adjust("1 minute");
     // Past the cooldown as its trial, the slot holds it: the trial is let go.
     expect(yield* h.probe("b", "https://example.org/b", { tryAt: 30 * S })).toMatchObject({
@@ -3961,6 +3958,24 @@ it.effect(
     }),
 );
 
+// Takes the only look-up slot, and each place beside it, by look-ups at other
+// sites; the one that has the slot.  They report nothing, so Sites stops the
+// first of them after two minutes.
+const fillLookUps = (h: Effect.Success<typeof setup>) =>
+  Effect.gen(function* () {
+    const calls = [];
+    for (const [n, link] of [
+      "https://vimeo.com/76979871",
+      "https://soundcloud.com/jo-music/tides",
+      "http://fixture.test/item/other",
+      "https://www.youtube.com/watch?v=dFx7mAdeUpZ",
+    ].entries()) {
+      yield* h.probe(`other${n}`, link);
+      calls.push(yield* h.call);
+    }
+    return calls[0]!;
+  });
+
 // The queue with its look-ups, as the core wires both.
 const queueOf = (h: Effect.Success<typeof setup>, links: { readonly [task: string]: string }) =>
   Effect.gen(function* () {
@@ -4011,6 +4026,77 @@ const queueOf = (h: Effect.Success<typeof setup>, links: { readonly [task: strin
     };
   });
 
+// Bug: two look-ups as accounts, a minute or two each, held both slots, and a
+// link pasted at a third site stood still for as long.
+it.effect(
+  "a link at a site where nothing is looked up starts beside full look-up slots, though more at the busy sites wait ahead of it, up to three such at once; no site runs more than the slots, nor waits for a free one while it runs fewer",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setupWith({ slots: { probe: 2 } });
+      yield* h.otherSites({ pause: 1000 });
+      const links = {
+        a1: "https://example.org/a1",
+        a2: "https://example.org/a2",
+        a3: "https://example.org/a3",
+        b1: "https://vimeo.com/76979871",
+        b2: "https://vimeo.com/56015672",
+        c1: "https://soundcloud.com/jo-music/tides",
+        c2: "https://soundcloud.com/jo-music/first-light",
+        c3: "https://soundcloud.com/jo-music/low-water",
+        d1: "http://fixture.test/item/d1",
+        e1: "https://www.youtube.com/watch?v=dFx7mAdeUpZ",
+      };
+      const names = Object.keys(links);
+      const nameOf = new Map(Object.entries(links).map(([name, link]) => [link, name]));
+      const q = yield* queueOf(h, links);
+      const running = new Map<string, Call>();
+      const added = new Set<string>();
+      const add = (name: string) =>
+        Effect.andThen(
+          q.add(name),
+          Effect.sync(() => void added.add(name)),
+        );
+      // Those that left the line and haven't ended, once each has called its downloader.
+      const began = Effect.gen(function* () {
+        yield* TestClock.adjust("5 seconds");
+        yield* q.settle;
+        const left = [...added].filter((n) => !h.queued.by!.isReady(h.step(n, "probe")));
+        while (left.some((n) => !running.has(n))) {
+          const call = yield* h.call;
+          running.set(nameOf.get(call.link) ?? call.link, call);
+        }
+        return [...running.keys()].toSorted();
+      });
+      const ends = (name: string) =>
+        Effect.gen(function* () {
+          const call = running.get(name)!;
+          running.delete(name);
+          added.delete(name);
+          yield* h.finish(call, { ok: probed(call.link) });
+        });
+      // Alone, a site has the slots and no more.
+      for (const n of ["a1", "a2", "a3"]) {
+        yield* add(n);
+        yield* began;
+      }
+      expect(yield* began).toEqual(["a1", "a2"]);
+      for (const n of names.slice(3)) yield* add(n);
+      expect(yield* began).toEqual(["a1", "a2", "b1", "c1", "d1"]);
+      yield* ends("a1");
+      expect(yield* began).toEqual(["a2", "a3", "b1", "c1", "d1"]);
+      yield* ends("b1");
+      expect(yield* began).toEqual(["a2", "a3", "b2", "c1", "d1"]);
+      // A slot frees: a site with one beside the slots takes it.
+      yield* ends("a2");
+      expect(yield* began).toEqual(["a3", "b2", "c1", "c2", "d1"]);
+      yield* ends("b2");
+      expect(yield* began).toEqual(["a3", "c1", "c2", "d1", "e1"]);
+      // Another frees, but that site has as many as there are slots.
+      yield* ends("a3");
+      expect(yield* began).toEqual(["c1", "c2", "d1", "e1"]);
+    }),
+);
+
 // Bug: once the slot freed, each joined the line it had been in: the press was
 // lost, and a proxy left behind held it until its closure ended.
 it.effect(
@@ -4020,20 +4106,17 @@ it.effect(
       const h = yield* setupWith({ slots: { probe: 1 } });
       yield* h.otherSites({ pause: 1000 });
       const site = (name: string) => `https://example.org/${name}`;
-      const other = (name: string) => `http://fixture.test/item/${name}`;
       const q = yield* queueOf(h, {
         a: site("a"),
         pressed: site("pressed"),
-        x: other("x"),
         waits: site("waits"),
-        y: other("y"),
+        y: "https://vimeo.com/56015672",
       });
       const cooldown = failing({ _tag: "cooldown", on: "site", after: 600_000 });
       yield* q.add("a");
       yield* h.finish(yield* h.call, { error: cooldown });
-      yield* q.add("x");
-      const x = yield* h.call;
-      yield* TestClock.adjust("1 minute");
+      const x = yield* fillLookUps(h);
+      yield* TestClock.adjust("5 seconds");
       yield* q.press("pressed");
       expect(q.code("pressed")).toBe("slot");
       yield* h.finish(x, { ok: probed(x.link) });
@@ -4041,7 +4124,7 @@ it.effect(
       const pressed = yield* h.call;
       expect(pressed.link).toBe(site("pressed"));
       yield* h.finish(pressed, { ok: probed(pressed.link) });
-      yield* TestClock.adjust("1 minute");
+      yield* TestClock.adjust("5 seconds");
       yield* q.settle;
 
       h.set.route = { _tag: "proxy", url: `http://127.0.0.1:${yield* listening()}` };
@@ -4062,7 +4145,7 @@ it.effect(
       yield* q.settle;
       expect(q.code("waits")).not.toBe("cooldown");
       yield* h.finish(y, { ok: probed(y.link) });
-      yield* TestClock.adjust("1 minute");
+      yield* TestClock.adjust("5 seconds");
       yield* q.settle;
       expect((yield* h.call).link).toBe(site("waits"));
     }),
