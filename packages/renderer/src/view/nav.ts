@@ -54,6 +54,8 @@ export type At = {
   readonly own?: string;
   /** With `tab`, `result` or `own`: the moment its transcript opens at. */
   readonly moment?: Moment;
+  /** With `task`, a list: its details open on the files it left out. */
+  readonly leftOut?: true;
   /** With `task`: its details open on that row of its choices. */
   readonly row?: ChoicesRow;
   /** With `signIns`: the site whose row shows, as a sign-in's Sign in on Sites names it. */

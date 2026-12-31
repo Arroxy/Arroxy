@@ -3329,5 +3329,11 @@
     "failed": "Couldn't get the subtitles.",
     "notInside": "Couldn't put the subtitles inside the video.",
     "nothing": "You already have these subtitles."
+  },
+  "leftOut": {
+    "count": "{count, number} left out",
+    "anyway": "Download it anyway",
+    "added": "Added",
+    "unread": "Arroxy couldn't read which ones."
   }
 }

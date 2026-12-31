@@ -943,6 +943,9 @@ Nothing is reachable only by hover or drag: a row's actions take focus, a border
   It says Downloading while any of it goes on, a moment's wait between its site's requests included, so the line stays still; when nothing moves, it says why in a download's own status words.
   Its button pauses or resumes the whole list, and ⋯ cancels it.
   Why: one link reads as one thing with one place to stop it, and a line that changed with every step said nothing of how far it was.
+  What its filters left out is one quiet line under that, in its details too, which counts up as files are checked ("12 left out: 8 too short, 4 too old"); the table's cell says how many, and the rest in its hint.
+  A press on it shows which files, a level under the list's details, a chip for each reason, and each can be downloaded anyway.
+  Why: a file that goes missing without a word reads as a fault, and a notice at the end comes too late to change the filter.
 - _A running download_ says its sizes, how long is left and its speed ("2.9 MB of 7.8 MB · about 10 min left · 1.2 MB/s"), each whole or not at all.
   In little room the speed goes first, then the sizes, which the bar under the line shows too; the time left stays.
 - _Keys._

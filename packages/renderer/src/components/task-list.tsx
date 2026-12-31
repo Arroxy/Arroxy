@@ -51,6 +51,7 @@ import {
   useStatusText,
 } from "@/components/task-bits";
 import { Hinted, isCut } from "@/components/hint";
+import { LeftOutLine } from "@/components/left-out";
 import { keysText } from "@/components/shortcut";
 import { keysOf, runCommand, useArea, useCommand } from "@/commands/dispatch";
 import { ariaKeys, type Keys } from "@/commands/keys";
@@ -1745,7 +1746,12 @@ function ListRow({
             words={
               whole && doing.tone === "running" && total > 0 ? doneOf(allDone, total) : undefined
             }
-            action={need ? <span className="shrink-0 text-warning">{need}</span> : undefined}
+            action={
+              <>
+                {need ? <span className="shrink-0 text-warning">{need}</span> : null}
+                {whole && head ? <LeftOutLine t={head} form="cell" still={p.bulk} /> : null}
+              </>
+            }
           />
         ),
       })}
@@ -1768,6 +1774,7 @@ function ListRow({
           {need ? <span className="text-warning"> {need}</span> : null}
         </span>
         {whole ? <StatusBar s={doing} className="mt-1 pe-8" /> : null}
+        {whole && head ? <LeftOutLine t={head} still={p.bulk} className="mt-0.5" /> : null}
       </span>
       {quickButton}
       {end}
@@ -1857,6 +1864,7 @@ function FinishedListRow({
                   ? x.t(`table.is.${head.state._tag === "done" ? "finished" : "cancelled"}`)
                   : doneOf(done, total ?? done)
             }
+            action={<LeftOutLine t={head} form="cell" still={p.bulk} />}
           />
         ),
       })}
@@ -1880,6 +1888,7 @@ function FinishedListRow({
           )}
         </span>
         {told ? <ToldLine told={told} line={{ kind: "notice", c: told }} /> : null}
+        <LeftOutLine t={head} still={p.bulk} className="mt-0.5" />
       </span>
       {end}
     </RowFrame>
@@ -2447,7 +2456,19 @@ function TaskRow({
       cells={() => ({
         ...record(t, byDay),
         // With New link… there is no room for the bar too, whose amount the words say.
-        status: <StatusCell s={s} bar={!takes} words={inShort()} action={main} />,
+        status: (
+          <StatusCell
+            s={s}
+            bar={!takes}
+            words={inShort()}
+            action={
+              <>
+                {main}
+                <LeftOutLine t={t} form="cell" still={p.bulk} />
+              </>
+            }
+          />
+        ),
       })}
       end={
         <>
@@ -2549,6 +2570,7 @@ function TaskRow({
           ) : null}
         </span>
         {told && line ? <ToldLine told={told} line={line} /> : null}
+        <LeftOutLine t={t} still={p.bulk} className="mt-0.5" />
         {help ? <HelpLine help={help} /> : null}
         <StatusBar s={s} className="mt-1 pe-8" />
       </span>

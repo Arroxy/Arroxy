@@ -816,6 +816,7 @@ function Frame({
               }
               atRow={ledTo?.row && ledTo}
               atTab={ledTo?.tab && ledTo}
+              atLeftOut={ledTo?.leftOut && ledTo}
             />
           ) : reading ? (
             <DetailsReading onClose={() => select(undefined)} />

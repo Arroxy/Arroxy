@@ -7536,7 +7536,8 @@ export const makeTasks = (
       return {
         count,
         message: `${count} left out: ${reasons.map((r) => r.message).join(", ")}`,
-        of: of([...new Set(whys.map((w) => w.code))]),
+        // In an order of its own, so that it names one set however the counts move.
+        of: of([...new Set(whys.map((w) => w.code))].toSorted()),
         reasons,
       };
     });

@@ -57,6 +57,7 @@ import { noVideoList } from "./scenarios/noVideoList.ts";
 import { noVideoQuestion } from "./scenarios/noVideoQuestion.ts";
 import { dolbyQuestion } from "./scenarios/dolbyQuestion.ts";
 import { labelledQuestion } from "./scenarios/labelledQuestion.ts";
+import { listLeftOut } from "./scenarios/listLeftOut.ts";
 import { library } from "./scenarios/libraryStates.ts";
 import { listDownloading, listTwoDownloading } from "./scenarios/listDownloading.ts";
 import { listQuestion } from "./scenarios/listQuestion.ts";
@@ -138,6 +139,7 @@ export const scenarios: Readonly<Record<string, Scenario>> = {
   "profile-filter-question": profileFilterQuestion,
   "list-downloading": listDownloading,
   "list-two-downloading": listTwoDownloading,
+  "list-left-out": listLeftOut,
   "big-list": bigList,
   "list-short-pages": listShortPages,
   "big-clip-list-short-pages": bigClipListShortPages,
@@ -259,6 +261,7 @@ export const areas: ReadonlyArray<readonly [area: string, names: ReadonlyArray<s
       "big-clip-list-short-pages",
       "list-downloading",
       "list-two-downloading",
+      "list-left-out",
     ],
   ],
   [

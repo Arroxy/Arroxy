@@ -11652,5 +11652,23 @@
       "text": "You already have these subtitles.",
       "note": "Side pane Get subtitles, when the video already had all that was asked for, so nothing was downloaded."
     }
+  },
+  "leftOut": {
+    "count": {
+      "text": "{count, number} left out",
+      "note": "How many videos or other items of a playlist or channel aren't downloaded because the person's filters leave them out. After the list's progress in its table row, where a cell holds about 20 letters, and under the list's name in the side pane that shows which ones. In full elsewhere: '12 left out: 8 too short, 4 too old'."
+    },
+    "anyway": {
+      "text": "Download it anyway",
+      "note": "Button on one video in the side pane of what a playlist's filters left out: downloads that one all the same."
+    },
+    "added": {
+      "text": "Added",
+      "note": "In place of the button 'Download it anyway' once it was pressed: the video was added to the downloads."
+    },
+    "unread": {
+      "text": "Arroxy couldn't read which ones.",
+      "note": "In the side pane of the videos a playlist's filters left out, when the list of them can't be read."
+    }
   }
 }

@@ -86,6 +86,7 @@ import { remakeOf, takesAway } from "@/view/remake";
 import { forItsSite, momentary, siteWaitOf } from "@/view/siteWait";
 import { SiteWaitCard } from "./SiteWaitCard";
 import { SongLyrics } from "./SongLyrics";
+import { LeftOut } from "./LeftOut";
 import { LinkStoppedCard, useNewLink, webPage } from "./LinkStoppedCard";
 import { anotherLinkOf, refusedLinkOf, stoppedCardOf } from "@/view/linkStopped";
 import {
@@ -110,6 +111,7 @@ import { unsaved, type Unsaved, unsavedBy, unsavedToast, useUnsavedText } from "
 import { describedByHeld, heldWhy, heldWhyId, isHeld } from "@/view/held";
 import { siteLinkOf } from "@/view/link";
 import { CookiesFileSteps } from "@/components/cookies-file-help";
+import { LeftOutLine } from "@/components/left-out";
 import { NoticeLine } from "@/components/notice";
 import { SavedInput } from "@/components/saved-input";
 import { SpeedField } from "@/components/speed-field";
@@ -208,6 +210,7 @@ export function TaskDetails({
   newLink,
   atRow,
   atTab,
+  atLeftOut,
 }: {
   t: Task;
   onClose: () => void;
@@ -220,6 +223,8 @@ export function TaskDetails({
   atRow?: { readonly row?: ChoicesRow } | undefined;
   /** Each new one opens the details on its tab. */
   atTab?: { readonly tab?: string; readonly moment?: Moment } | undefined;
+  /** Each new one opens the files its list left out. */
+  atLeftOut?: object | undefined;
 }) {
   const t = useHeldNow(useTaskDetail(watched));
   const x = useText();
@@ -307,12 +312,21 @@ export function TaskDetails({
     setEditing(undefined);
     setTab("choices");
   }, [atRow]);
+  // The files its list left out, a level under its details.
+  const [leftOut, setLeftOut] = useState(false);
+  const [fromLeftOut, setFromLeftOut] = useState(false);
+  useEffect(() => {
+    if (atLeftOut === undefined) return;
+    setEditing(undefined);
+    setLeftOut(true);
+  }, [atLeftOut]);
   const transcript = useTranscriptOf(t);
   // Back from the editor, focus returns to the button that opened it.
   const [back, setBack] = useState(false);
   const doneEditing = () => {
     clearKept(editKey(t.ref.id));
     setEditing(undefined);
+    setFromLeftOut(false);
     setBack(true);
   };
   const origin = t.origin.at(-1);
@@ -819,6 +833,7 @@ export function TaskDetails({
           // an open question is the pane itself, and its footer says when it was asked.
           stateLine(st)
         )}
+        <LeftOutLine t={t} form="whole" autoFocus={fromLeftOut} />
         {another ? (
           <LinkStoppedCard stopped={another} field={newLinkField} focus={newLink} />
         ) : null}
@@ -911,6 +926,18 @@ export function TaskDetails({
       />
     );
   }
+  if (leftOut && t.leftOut !== undefined)
+    return (
+      <LeftOut
+        t={t}
+        left={t.leftOut}
+        onBack={() => {
+          setLeftOut(false);
+          setFromLeftOut(true);
+        }}
+        onClose={onClose}
+      />
+    );
   if (editing === t.ref.id)
     // Nothing to edit until its choices are in: an edit is told from them.
     return isWhole(t) ? (
