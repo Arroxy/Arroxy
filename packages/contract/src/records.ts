@@ -115,6 +115,7 @@ import {
   AddOne,
   CoreRef,
   DeviceOne,
+  GateOne,
   OwnFolderOne,
   FoundFileOne,
   EntryOne,
@@ -342,6 +343,7 @@ const Identity = enumOf("Identity", {
 const EncoderPlace = enumOf("EncoderPlace", { cpu: "The processor", gpu: "The graphics card" });
 const PassFile = enumOf("PassFile", { mp4: "MP4", mkv: "Matroska", webm: "WebM" });
 
+const RouteKind = enumOf("RouteKind", { direct: "Direct", proxy: "Through a proxy" });
 export const Step = struct({
   id: StepId,
   kind: StepKind,
@@ -406,7 +408,7 @@ export const Step = struct({
       n: Schema.Int,
       engine: OwnText,
       identity: Identity,
-      route: enumOf("RouteKind", { direct: "Direct", proxy: "Through a proxy" }),
+      route: RouteKind,
       strategy: opt(OwnText),
       siteProof: opt(
         enumOf("SiteProof", {
@@ -1695,6 +1697,68 @@ export const DeviceRecord = record("device", OwnText, DeviceOne, {
   lacking: opt(OwnText),
 });
 
+/** Why a site turned Arroxy away. */
+export const GateWhy = enumOf("GateWhy", {
+  slow_down: "It asked Arroxy to slow down",
+  blocked: "It refused this network",
+});
+/** What a request asks a site for, as its limits tell them apart. */
+export const GateKind = enumOf("GateKind", {
+  look_up: "Looking a link up",
+  download: "Downloading a file",
+  extra: "Subtitles or a picture",
+});
+/** What holds a line of downloads at a site. */
+export const GateHolds = enumOf("GateHolds", {
+  closed: "The site turned Arroxy away",
+  trying: "The site turned Arroxy away, and one download tries it for all",
+  pause: "The pause between two requests",
+  hour: "The account's requests of the last hour",
+  full: "As many downloads as may run at once",
+});
+const GateClosed = struct({
+  why: GateWhy,
+  since: Instant,
+  until: Instant,
+  named: Schema.Boolean, // the site named the time; else Arroxy guessed it
+  tries: opt(TaskId), // the download that tries it now for all who wait
+});
+// A limit now, and the one Arroxy sets by itself.
+const limit = { most: Schema.Int, own: Schema.Int };
+const GatePause = struct(limit); // milliseconds, about, from one request to the next
+const GateCount = struct({ used: Schema.Int, ...limit });
+// One site's door (core, site-gates.ts): whether it lets Arroxy in, what of
+// its limits is used, and who waits there.  All in one line wait for the same
+// thing, so what holds the line is what holds each of them.  Every site has
+// one, open with nothing waiting where nothing was asked of it.
+export const GateRecord = record("gate", OwnText, GateOne, {
+  waiting: Schema.Int, // the steps of downloads in all its lines
+  atOnce: GateCount, // Start now's and those a person waits on may go past `most`
+  pause: GatePause,
+  // Those signed in as within the last hour, whose limits hold beside the site's.
+  accounts: arr(struct({ account: OwnText, pause: GatePause, hour: GateCount })),
+  // The one its requests go out on now, then any other, direct or through a
+  // proxy, where the site is closed or some still wait.
+  connections: arr(
+    struct({
+      route: RouteKind,
+      current: Schema.Boolean,
+      closed: opt(GateClosed), // to all
+      // To one account there; `anonymous`: signed out.
+      closedAccounts: arr(struct({ account: OwnText, closed: GateClosed })),
+      extrasClosed: opt(GateClosed), // to subtitles and pictures alone
+      lines: arr(
+        struct({
+          kind: GateKind,
+          account: OwnText, // or `anonymous`
+          waiting: Schema.Int,
+          held: opt(struct({ by: GateHolds, since: Instant, until: opt(Instant) })),
+        }),
+      ),
+    }),
+  ),
+});
+
 /** What a folder of the person's own is doing. */
 export const OwnFolderState = enumOf("OwnFolderState", {
   idle: "Nothing",
@@ -2355,6 +2419,7 @@ const known = [
   SiteRecord,
   DeviceRecord,
   OwnFolderRecord,
+  GateRecord,
   SchemaRecord,
   ThumbnailRecord,
   LyricsRecord,
@@ -2399,6 +2464,7 @@ export const SettingField = fieldsOf("SettingField", ...SettingRecords);
 export const SignInField = fieldsOf("SignInField", SignInRecord);
 export const SiteField = fieldsOf("SiteField", SiteRecord);
 export const DeviceField = fieldsOf("DeviceField", DeviceRecord);
+export const GateField = fieldsOf("GateField", GateRecord);
 export const OwnFolderField = fieldsOf("OwnFolderField", OwnFolderRecord);
 export const SchemaField = fieldsOf("SchemaField", SchemaRecord);
 // The fields `get` alone may name, of the records `find` doesn't list.
@@ -2433,6 +2499,7 @@ export const recordTypes = {
   site: [SiteRecord],
   device: [DeviceRecord],
   own_folder: [OwnFolderRecord],
+  gate: [GateRecord],
   schema: [SchemaRecord],
   site_page: [SitePageRecord],
   site_page_row: [SitePageRowRecord],
@@ -2465,6 +2532,7 @@ export const RecordType = enumOf("RecordType", {
   site: "A site's own settings",
   device: "A device",
   own_folder: "A folder of the person's own",
+  gate: "Whether a site lets Arroxy in now",
   schema: "The served contract",
   site_page: "A page a site shows at an address",
   site_page_row: "A row of a site page",

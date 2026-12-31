@@ -137,7 +137,7 @@ describe("a site's text", () => {
     expect(wrap(setting, answerOf("get"))).toMatchObject({ message: setting.message });
     // One row per record type: those whose message is a title or a transcript's text, then the core's own.
     const site = ["task", "entry", "listed", "item", "result", "passage"];
-    const ownWords = ["queue", "add", "setting", "profile", "device", "signin"];
+    const ownWords = ["queue", "add", "setting", "profile", "device", "signin", "gate"];
     const rows = wrap(
       {
         _tag: "projected",

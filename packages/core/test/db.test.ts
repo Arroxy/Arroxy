@@ -655,3 +655,74 @@ it.each([
     db.close();
   },
 );
+
+describe.each(["1.0.0", "1.3.1"])("the database saved from %s", (version) => {
+  it.effect(
+    "keeps what a site closed closed until the same time, for the same ones, subtitles and pictures refused apart until the later, each account's last hour and a downloader's own allowance",
+    () =>
+      Effect.gen(function* () {
+        const dir = yield* folder;
+        fs.copyFileSync(
+          path.join(import.meta.dirname, `captured/databases/${version}.db`),
+          path.join(dir, "arroxy.db"),
+        );
+        const S = 1_000_000;
+        older(
+          dir,
+          `DELETE FROM sites_cooldowns; DELETE FROM sites_account_starts;
+            INSERT INTO sites_cooldowns
+              (site, route, identity, request, downloader, since, until, stamp, blocked) VALUES
+              ('vimeo', 'direct', NULL, NULL, NULL, ${S}, ${900 * S}, 5, 1),
+              ('youtube', 'http://p:1', 'anonymous', NULL, NULL, ${S}, ${901 * S}, 6, 0),
+              ('youtube', 'direct', 'signed_in', NULL, NULL, 0, ${7200 * S}, 7, 0),
+              ('youtube', 'direct', NULL, 'subtitles', NULL, ${2 * S}, ${800 * S}, 8, 0),
+              ('youtube', 'direct', NULL, 'thumbnail', NULL, ${3 * S}, ${950 * S}, 9, 0),
+              ('youtube', 'direct', NULL, NULL, 'cobalt', ${S}, ${600 * S}, 10, 0);
+            INSERT INTO sites_account_starts (site, at) VALUES
+              ('youtube', 11), ('youtube', 12), ('pixiv', 13)`,
+        );
+        const opened = yield* logging([], Effect.scoped(openDatabase(dir, 1, () => Effect.void)));
+        expect(opened._tag).toBe("open");
+        expect(
+          read(
+            dir,
+            `SELECT g.site, g.route, coalesce(a.site, g.account) AS account, g.extras, g.why,
+                g.since / ${S} AS since, g.until / ${S} AS until, g.stamp, g.resets
+              FROM sites_gates g LEFT JOIN sites_accounts a ON a.id = g.account
+              ORDER BY g.stamp`,
+          ),
+        ).toEqual(
+          [
+            ["vimeo", "direct", null, 0, "blocked", 1, 900, 5, 0],
+            ["youtube", "http://p:1", "anonymous", 0, "slow_down", 1, 901, 6, 0],
+            ["youtube", "direct", "youtube", 0, "slow_down", 0, 7200, 7, 1],
+            ["youtube", "direct", null, 1, "slow_down", 3, 950, 9, 0],
+          ].map(([site, route, account, extras, why, since, until, stamp, resets]) => ({
+            site,
+            route,
+            account,
+            extras,
+            why,
+            since,
+            until,
+            stamp,
+            resets,
+          })),
+        );
+        expect(
+          read(
+            dir,
+            `SELECT s.site, a.site AS account, s.at FROM sites_account_starts s
+              JOIN sites_accounts a ON a.id = s.account ORDER BY s.at`,
+          ),
+        ).toEqual([
+          { site: "youtube", account: "youtube", at: 11 },
+          { site: "youtube", account: "youtube", at: 12 },
+          { site: "pixiv", account: "pixiv", at: 13 },
+        ]);
+        expect(read(dir, "SELECT downloader, until FROM sites_cooldowns")).toEqual([
+          { downloader: "cobalt", until: 600 * S },
+        ]);
+      }),
+  );
+});

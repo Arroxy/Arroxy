@@ -137,7 +137,7 @@ import {
   type ThumbnailPick,
   type ToolName,
 } from "@arroxy/engine/values";
-import type { Dispatcher, Lane, Offered, Reply } from "./dispatcher.ts";
+import { type Dispatcher, FOUND_FOR, type Lane, type Offered, type Reply } from "./dispatcher.ts";
 import { codeOf, CopyFailed, type Files, isFull, isOffline, orOffline } from "./files.ts";
 import {
   driveWriting,
@@ -2878,7 +2878,6 @@ const KEEP_REACHES = 1_000;
 const WRITE_AGAIN = 30_000;
 const WRITE_AGAIN_MOST = 3_600_000;
 const KEEP_KEYS = 200_000;
-const FOUND_FOR = 60_000_000; // µs a hold may last for its step to keep the folder its look found (`offer`)
 // How a list with more than `LONG_WALK` entries to look up catches up with
 // its look-ups that ended (`advanceOwed`): it waits `CATCH_UP_SHARE` times as
 // long as it took the last time, at most `CATCH_UP_WITHIN` ms.
@@ -29217,8 +29216,24 @@ export const makeTasks = (
     // for it, and a restart's look-up go on without the site (`goesOnWithout`).
     // The lists above count it in or out of what still goes on as it starts
     // or stops resting (`resting`).
-    held: (step: StepRef, record: Effect.Effect<void>) =>
+    // `line`: only what its line says changed (dispatcher.ts, `held`), which the
+    // log has once, from the first that met it.
+    held: (step: StepRef, record: Effect.Effect<void>, line?: "said" | "lets_go") =>
       Effect.gen(function* () {
+        // As an offer that met so long a hold does (`offerIn`), unless it goes on
+        // by then.
+        if (line === "lets_go")
+          yield* forkFree(
+            locked(step.task)(
+              Effect.gen(function* () {
+                const t = yield* current(step);
+                const h = dispatcher().lastHold(step);
+                if (t === undefined || h?.until === undefined || runningStep(step)) return;
+                if (h.until - (yield* now) <= FOUND_FOR) return;
+                if ((yield* workOf(t))?.main?.step === step.kind) yield* settleEmpty(step);
+              }),
+            ).pipe(Effect.ignore),
+          );
         yield* hub.changing(
           { type: "task", key: step.task },
           Effect.andThen(
@@ -29234,7 +29249,8 @@ export const makeTasks = (
         );
         yield* restingTold(step.task);
         const hold = dispatcher().lastHold(step);
-        if (hold !== undefined) yield* toLog({ of: "hold", code: hold.code, params: hold.params });
+        if (hold !== undefined && line === undefined)
+          yield* toLog({ of: "hold", code: hold.code, params: hold.params });
         if (hold !== undefined && unansweredHolds.has(hold.code))
           yield* env.routeWanted ?? Effect.void;
         // A look-up that waits for a sign-in, or on a page no downloader can

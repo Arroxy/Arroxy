@@ -1107,6 +1107,14 @@ check(
     accepted("watch", { of: { _tag: "signin", site: "youtube" } }),
 );
 check(
+  "a site's gate can be read, found and watched, alone or those that are closed, and never written",
+  accepted("get", { ref: { _tag: "gate", site: "youtube" } }) &&
+    accepted("find", { of: where("gate", { closed: true }) }) &&
+    accepted("watch", { of: { _tag: "gate", site: "youtube" } }) &&
+    accepted("watch", { of: where("gate", { sites: ["youtube"] }) }) &&
+    !accepted("edit", { batch: [{ ref: { _tag: "gate", site: "youtube" }, patch: {} }] }),
+);
+check(
   "an item set takes item keys as ids",
   accepted("find", { of: where("item", { ids: [{ site: "youtube", id: "abc" }] }) }) &&
     !accepted("find", { of: where("item", { ids: ["youtube:abc"] }) }),

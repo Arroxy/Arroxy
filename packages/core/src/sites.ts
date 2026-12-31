@@ -142,15 +142,19 @@ import type { ItemKey, ListedRow } from "./library.ts";
 import { ChosenAt } from "./dispatcher.ts";
 import { makeFeed } from "./feed.ts";
 import { type AccountWait, makeAccountTries } from "./account-tries.ts";
+import { makeSiteAccounts } from "./site-accounts.ts";
 import { type ListAccount, listAccountKey, makeListAccounts } from "./list-accounts.ts";
 import {
-  type GateKey,
+  type Account,
+  type Ask,
+  type LineOf,
   makeSiteGates,
-  pacingKey,
   type Pass,
   rebased,
   type Refused,
   RESETS_FROM,
+  signedOut,
+  type Standing,
   type Wait,
 } from "./site-gates.ts";
 import { makeTries, type Pace, untried, updated, type Versions } from "./site-tries.ts";
@@ -3013,13 +3017,8 @@ const factorOf = (g: Gentle) =>
 // their route, so they also wake on the route setting changing.
 /** Wakes what waits for a drive to take what a fetch left in this work folder (`savingIn`). */
 export const savedKey = (folder: string) => `saved:${path.basename(folder)}`;
-// Named beside it by a signed-in step's hold; Sites never wakes it.  The queue
-// skips a step for another's hold on the same keys, and an account's wait says
-// nothing of a signed-out step's.
-const accountPacingKey = (site: string) => `pacing-account:${site}`;
-// Named beside it by the hold of a look-up a person waits on, which Gentle
-// doesn't slow, so its time says nothing of the site's other steps.
-const lookUpPacingKey = (site: string) => `pacing-look-up:${site}`;
+// The names a site was asked for as many of as an hour allows (`namesHour`).
+const namesKey = (site: string) => `names:${site}`;
 // Every hold a probe or fetch answers wakes on it too, so a step held at a
 // site a newer manifest refuses is offered again and meets its refusal.
 const REFUSALS_KEY = "refusals";
@@ -3632,6 +3631,8 @@ interface Who {
   readonly key: string;
   readonly identity: Identity["_tag"];
   readonly switched: boolean;
+  /** Nothing is kept of how its item goes out: it follows the site's use. */
+  readonly starts?: true;
 }
 // What `Effect.uninterruptibleMask` hands its body: the effect it wraps
 // made interruptible again.
@@ -4927,6 +4928,14 @@ export const makeSites = Effect.fn(function* (deps: {
   // The ready steps held on a key, those readied first ahead, and the offer
   // of one of them again, whatever holds the others (Dispatcher).
   readonly heldOn: (key: string) => ReadonlyArray<StepRef>;
+  /** What `gate` says of a site did change. */
+  readonly gateChanged: (site: string) => Effect.Effect<void>;
+  /** How many steps wait in each line. */
+  readonly inLines: () => ReadonlyMap<string, number>;
+  /** Offers again each step in a line `of` names, whatever holds it. */
+  readonly offerLines: (of: (line: string) => boolean) => Effect.Effect<void>;
+  /** Every step in this line (`Hold.line`) says something else now (`standing`). */
+  readonly lineTold: (line: string) => Effect.Effect<void>;
   readonly reoffer: (step: StepRef) => Effect.Effect<void>;
   readonly dataFolder: string;
   readonly sql: SqlClient.SqlClient;
@@ -5294,11 +5303,18 @@ export const makeSites = Effect.fn(function* (deps: {
       onNone: () => false,
       onSome: (f) => !reported.has(f),
     });
+  const accounts = yield* makeSiteAccounts({
+    sql,
+    noted,
+    same: (site, from, to) => gates.sameAccount(site, from, to),
+  });
   const gates = yield* makeSiteGates({
     sql,
     stamped,
     noted,
     onKey,
+    told: deps.lineTold,
+    changed: deps.gateChanged,
     ruleOf: pacingOf,
     accountRuleOf: accountOf,
   });
@@ -5514,75 +5530,92 @@ export const makeSites = Effect.fn(function* (deps: {
   // A block says only that the site refused this network, or, at a site
   // that demands a site proof, this network or the request: the tool's
   // words don't tell the two apart.
-  const waitHoldOf = (
-    at: GateKey,
-    identity: Identity["_tag"],
-    { key, standing: s }: Wait,
-  ): Hold => {
-    const { site } = at;
-    switch (s._tag) {
+  // What holds a line, `now`, as each step in it says it: a wait that wakes,
+  // since the gate wakes the line once its first may go.
+  const lineHold = (line: string, of: LineOf, now: Standing): Hold => {
+    const { site } = of;
+    const identity = of.as === signedOut ? "anonymous" : "signed_in";
+    const waits = {
+      line,
+      byLine: true,
+      keys: [line, ROUTE_KEY],
+      wakes: true,
+      spends: true,
+    } as const;
+    switch (now._tag) {
       case "full":
         // No time: it lifts when one of the site's requests ends, which can
         // take as long as a download.
         return {
           code: "pacing",
           params: { site, cap: true },
-          since: s.since,
-          keys: [key],
+          since: now.since,
           startNow: true,
           tryNow: false,
+          ...waits,
         };
       case "pause":
       case "hour":
         return {
           code: "pacing",
           params: { site, cap: false },
-          since: s.since,
-          until: s.until,
-          keys: [key],
+          since: now.since,
+          until: now.until,
           startNow: false,
           tryNow: false,
+          ...waits,
         };
-      // It waits on the trial, whose end wakes it, or on the time it would
-      // have had, and nothing passes it.
+      // It waits on the trial, or on the time it would have had, and nothing
+      // passes it.
       case "trying":
         return {
           code: "after_trial",
           params: { site },
-          since: s.since,
-          until: s.until,
-          keys: [key, ROUTE_KEY],
+          since: now.since,
+          until: now.until,
           startNow: false,
           tryNow: false,
+          ...waits,
         };
       case "closed": {
         // Only a step as the one tried hears of the try: another, as one
         // signed in, wasn't.  Else a block names the tries, the account's
         // included, that led to it (`accountTries`).
-        const tried = s.tried?.every((t) => t.identity === identity)
-          ? s.tried
-          : s.why === "blocked" && identity === "anonymous"
-            ? accountTries.triedAt(at)
+        const tried = now.tried?.every((t) => t.identity === identity)
+          ? now.tried
+          : now.why === "blocked" && identity === "anonymous"
+            ? accountTries.triedAt(of)
             : undefined;
         const params = { site, ...(tried === undefined ? {} : { tried }) };
         return {
-          ...(s.resets
-            ? { code: "quota" as const, params: { site, at: rfc3339(s.until) } }
-            : s.why === "blocked"
+          ...(now.resets
+            ? { code: "quota" as const, params: { site, at: rfc3339(now.until) } }
+            : now.why === "blocked"
               ? {
                   code: "blocked" as const,
                   params: { ...params, proof: siteProofOf(site) !== undefined },
                 }
               : { code: "cooldown" as const, params }),
-          since: s.since,
-          until: s.until,
-          keys: [key, ROUTE_KEY],
+          since: now.since,
+          until: now.until,
           startNow: false,
-          tryNow: identity === "anonymous" && !s.resets,
+          tryNow: identity === "anonymous" && !now.resets,
+          ...waits,
         };
       }
     }
   };
+  const inLine = (w: Wait): Hold => lineHold(w.line, gates.standing(w.line).of, w.standing);
+  // Whom a request to `site` goes out as there.
+  const accountAt = (site: string, identity: Identity["_tag"]): Effect.Effect<Account> =>
+    identity === "anonymous"
+      ? Effect.succeed(signedOut)
+      : Effect.flatMap(signIns.credential(site), (st) =>
+          st._tag === "signed_in" ? accounts.idOf(st.credential) : Effect.succeed("signed_in"),
+        );
+  // A page or a picture Arroxy shows, which has limits of its own elsewhere
+  // and only stops while its site is closed.
+  const shown: Ask = { kind: "play", as: signedOut, slower: 1 };
 
   // Whether the site has no working sign-in, for good as far as Sign-ins
   // knows: never while a read of the browser is still to say.
@@ -5643,6 +5676,7 @@ export const makeSites = Effect.fn(function* (deps: {
         key,
         identity: signedIn ? "signed_in" : "anonymous",
         switched: false,
+        starts: true,
       } as Who;
     });
   // An item a bare refusal sent on to the account goes out signed out again,
@@ -5656,19 +5690,32 @@ export const makeSites = Effect.fn(function* (deps: {
       return yield* startsAs(site, key);
     });
   // `Hold.followsUse` of a look-up of the item `key` at `site`, held by `h`,
-  // which Try now passes only where the step went signed out (`waitHoldOf`).  Who
+  // which Try now passes only where the step went signed out (`lineHold`).  Who
   // it goes out as is read by `site`, so another site's block, as that of a
   // page's video, doesn't follow the use there; nor does one of an item that
   // kept an identity, which `whoFor` reads before any use.  A failed read
   // drops the mark: nothing may die on the way to the step's owner.
-  const followsUse = (step: StepRef, site: string, key: string, h: Hold) =>
-    h.code !== "blocked" || !h.tryNow || h.params.site !== site
-      ? Effect.succeed(false)
-      : sql`SELECT 1 FROM sites_identities
+  // `starts`: what `whoFor` read of it in this offer, which one that only waits
+  // for its turn left as it was.
+  const refusalCodes = new Set<Hold["code"]>(["blocked", "cooldown", "quota"]);
+  const followsUse = (step: StepRef, site: string, key: string, h: Hold, starts?: boolean) =>
+    // One in a line may be blocked later, when nobody asks for it again.
+    h.line === undefined
+      ? h.code !== "blocked" || !h.tryNow || h.params.site !== site
+        ? Effect.succeed(false)
+        : unkept(step, key)
+      : gates.standing(h.line).of.site !== site
+        ? Effect.succeed(false)
+        : refusalCodes.has(h.code) || starts === undefined
+          ? unkept(step, key)
+          : Effect.succeed(starts);
+  // Whether nothing is kept of how the item goes out.
+  const unkept = (step: StepRef, key: string) =>
+    sql`SELECT 1 FROM sites_identities
           WHERE task = ${step.task} AND epoch = ${step.epoch} AND item = ${key}`.pipe(
-          Effect.map((rows) => rows.length === 0),
-          Effect.orElseSucceed(() => false),
-        );
+      Effect.map((rows) => rows.length === 0),
+      Effect.orElseSucceed(() => false),
+    );
   // The key a link's steps keep their identity by (`Who`): the item asked for
   // (`item`), else the item or list the link names, else the link.
   const whoKeyOf = (link: string, item?: ItemKey) => {
@@ -6410,7 +6457,7 @@ export const makeSites = Effect.fn(function* (deps: {
             params: { site, cap: false },
             since: at,
             until: asked[asked.length - most]! + HOUR,
-            keys: [pacingKey(site)],
+            keys: [namesKey(site)],
             startNow: false,
             tryNow: false,
           };
@@ -6947,6 +6994,7 @@ export const makeSites = Effect.fn(function* (deps: {
     signed: {
       // Its place at its site's gate.
       readonly pass: Pass;
+      readonly ask: Ask;
       readonly who?: Who;
       readonly credential?: Credential;
       readonly route: Route;
@@ -7204,8 +7252,18 @@ export const makeSites = Effect.fn(function* (deps: {
       });
     // The site of `l` closes, by this step's own request there or, where that
     // site is another's, by word of it.
-    const closes = ({ site: on, ...l }: SiteRefused) =>
-      on === site ? signed.pass.refused(l) : gates.told({ site: on, route: a.route }, l);
+    const closes = ({ site: on, ...l }: SiteRefused): Effect.Effect<Wait> => {
+      const mine = l.account === undefined ? {} : { account: signed.ask.as };
+      return on === site
+        ? signed.pass.refused({ ...l, ...mine })
+        : Effect.flatMap(accountAt(on, a.identity), (as) =>
+            gates.told(
+              { site: on, route: a.route },
+              { ...signed.ask, as },
+              { ...l, ...(l.account === undefined ? {} : { account: as }) },
+            ),
+          );
+    };
     const limited = (l: SiteRefused) => {
       const turn: Tried | undefined = tryingNow()
         ? { engine, identity: a.identity, answer: l.why }
@@ -7215,7 +7273,7 @@ export const makeSites = Effect.fn(function* (deps: {
         closes(turn === undefined ? l : { ...l, tried: [turn] }),
         (wait): SiteEnded<never> => ({
           _tag: "hold",
-          hold: waitHoldOf({ site: l.site, route: a.route }, a.identity, wait),
+          hold: inLine(wait),
         }),
       );
     };
@@ -7276,10 +7334,12 @@ export const makeSites = Effect.fn(function* (deps: {
         const waits = file === true ? yield* waitsAsFile(who, turns, credential) : undefined;
         if (block === undefined) return waits;
         if (file !== true) yield* signedOutAgain(step, site, who.key);
-        return {
-          _tag: "hold",
-          hold: waitHoldOf({ site: l.site, route: a.route }, "anonymous", block),
-        };
+        // It waits signed out from here on.
+        const wait = yield* gates.closedTo(
+          { site: l.site, route: a.route },
+          { ...signed.ask, as: signedOut },
+        );
+        return { _tag: "hold", hold: inLine(wait ?? block) };
       }).pipe(Effect.uninterruptible);
     // On to the account `st` in its turn, after the signed-out `tried`, or the
     // wait for that turn, or, for a link to a file refused alone, for the
@@ -7304,10 +7364,11 @@ export const makeSites = Effect.fn(function* (deps: {
         const alone = as.file === true && as.third !== true;
         if (turn._tag === "no")
           return alone ? yield* waitsAsFile(who, tried, turn.told) : undefined;
-        const shut = yield* gates.closedTo(a, { as: "signed_in", request: a.request });
+        const account = yield* accounts.idOf(st.credential);
+        const shut = yield* gates.closedTo(a, { ...signed.ask, as: account });
         if (shut !== undefined) {
           yield* accountTries.left((s) => s === id);
-          return alone ? { _tag: "hold", hold: waitHoldOf(a, a.identity, shut) } : undefined;
+          return alone ? { _tag: "hold", hold: inLine(shut) } : undefined;
         }
         const t = trying.get(id);
         if (t !== undefined) yield* tryEnded(id, t, "other");
@@ -7861,7 +7922,7 @@ export const makeSites = Effect.fn(function* (deps: {
             if (forList === undefined || refusedItem === undefined || e._tag !== "failed") return e;
             // Those waiting for their turn with the account wait no more.
             if (listAccounts.refused(forList, who.key, yield* stamped)) {
-              yield* onKey(pacingKey(site));
+              yield* gates.lookAgain(a, signed.ask.as);
               yield* onKey(listAccountKey(forList));
             }
             return e;
@@ -8137,7 +8198,7 @@ export const makeSites = Effect.fn(function* (deps: {
           why: e.class.blocked === true ? "blocked" : "slow_down",
           after: waitAsked(e.class.after),
           ...(on === "account" ? { account: a.identity } : {}),
-          ...(typeof on === "object" ? { request: on.request } : {}),
+          ...(typeof on === "object" ? { extras: true as const } : {}),
         };
         const oneFile = e.class.oneFile === true;
         return Effect.flatMap(
@@ -8562,26 +8623,47 @@ export const makeSites = Effect.fn(function* (deps: {
           return Effect.andThen(heard, forgetRetries(step));
         });
         const release = givesBack(place);
+        // How far past the slots and the cap it may first try; whether it
+        // goes past them is decided just before it starts (below).
+        const extra = sentBack.has(id) ? 0 : opts.extra;
+        // A playback is no request in the site's cap: it holds no place in
+        // it for as long as it plays, nor waits for the spacing.
+        const ask: Ask = {
+          by: step.task,
+          kind:
+            opts.noSlot === true
+              ? "play"
+              : opts.role === "extra" || request === "subtitles" || request === "thumbnail"
+                ? "extra"
+                : request === "probe"
+                  ? "look_up"
+                  : "download",
+          as: credential === undefined ? signedOut : yield* accounts.idOf(credential),
+          slower: opts.lookUp === true ? 1 : factorOf(yield* settings.gentle.pipe(Effect.orDie)),
+          chosenAt,
+          tryAt,
+          ...(opts.lookUp === true || opts.role === "extra" ? { click: true } : {}),
+          ...(extra > 0 ? { startNow: true } : {}),
+        };
+        // From here on it is in a line at the site, whatever holds it.
+        const line = gates.lineOf(a, ask);
+        // Its Try now gets it past what closed the site, so it says what else
+        // holds it, and is offered again for that.
+        let past = false;
         const held = (hold: Hold) =>
           Effect.as(release, {
             _tag: "hold",
             hold:
-              hold.code !== "pacing"
-                ? hold
-                : {
-                    ...hold,
-                    keys: [
-                      ...hold.keys,
-                      ...(credential === undefined ? [] : [accountPacingKey(site)]),
-                      // A look-up's own probe may go sooner than the others.
-                      ...(opts.lookUp === true ? [lookUpPacingKey(site)] : []),
-                      ...host.askedKeys(step),
-                    ],
-                    ...(hold.until === undefined ? {} : { wakes: true as const }),
-                  },
+              hold.line === undefined
+                ? past
+                  ? hold
+                  : { ...hold, line }
+                : { ...hold, keys: [...hold.keys, ...host.askedKeys(step)] },
           } as const);
-        const shut = yield* gates.closedTo(a, { as: a.identity, request, tryAt });
-        if (shut !== undefined) return yield* held(waitHoldOf(a, a.identity, shut));
+        const shut = yield* gates.closedTo(a, ask);
+        if (shut !== undefined) return yield* held(inLine(shut));
+        const lineNow = gates.standing(line).now?._tag;
+        past = lineNow === "closed" || lineNow === "trying";
         // Tools next, so a step waiting for FFmpeg to be set up holds no slot.
         const proofRule = runner.siteProofs ? siteProofOf(site) : undefined;
         const minting = proofRule?.identities.includes(identity._tag) === true;
@@ -8604,9 +8686,6 @@ export const makeSites = Effect.fn(function* (deps: {
           const { bgutils, "js-runtime": js } = b._tag === "ready" ? b.tools : {};
           if (bgutils !== undefined && js !== undefined) minterTools = { bgutils, js };
         }
-        // How far past the slots and the cap it may first try; whether it
-        // goes past them is decided just before it starts (below).
-        const extra = sentBack.has(id) ? 0 : opts.extra;
         const waits =
           origin === undefined || step.playing === true
             ? undefined
@@ -8621,29 +8700,8 @@ export const makeSites = Effect.fn(function* (deps: {
         // A Try now that waits for its answer isn't the last one's.
         const lastTry = (q: QuietHold) => (q.trying ? undefined : triedOn(stepId(step), q));
         if (waits !== undefined) return yield* held(quietHostHold(site, waits, a, lastTry(waits)));
-        // A playback is no request in the site's cap: it holds no place in
-        // it for as long as it plays, nor waits for the spacing.
-        const pass = yield* Scope.provide(
-          gates.enter(a, {
-            kind:
-              opts.noSlot === true
-                ? "play"
-                : opts.role === "extra"
-                  ? "extra"
-                  : request === "probe"
-                    ? "look_up"
-                    : "download",
-            request,
-            as: a.identity,
-            slower: opts.lookUp === true ? 1 : factorOf(yield* settings.gentle.pipe(Effect.orDie)),
-            chosenAt,
-            tryAt,
-            ...(opts.lookUp === true ? { click: true } : {}),
-            ...(extra > 0 ? { startNow: true } : {}),
-          }),
-          place,
-        );
-        if (pass._tag === "wait") return yield* held(waitHoldOf(a, a.identity, pass));
+        const pass = yield* Scope.provide(gates.enter(a, ask), place);
+        if (pass._tag === "wait") return yield* held(inLine(pass));
         if (pass.tries()) {
           turns.delete(id);
           trying = true;
@@ -8721,11 +8779,11 @@ export const makeSites = Effect.fn(function* (deps: {
         // under the cap and into a slot, or waits for them.
         const pastCap = opts.noSlot !== true && extra > 0;
         if (pastCap && sentBack.has(id)) {
-          const inLine = yield* pass.backInLine(lease.intoSlot);
-          if (inLine !== true) {
+          const back = yield* pass.backInLine(lease.intoSlot);
+          if (back !== true) {
             yield* lease.release;
             return yield* held(
-              inLine === false
+              back === false
                 ? {
                     code: "slot",
                     params: { resource },
@@ -8734,7 +8792,7 @@ export const makeSites = Effect.fn(function* (deps: {
                     startNow: true,
                     tryNow: false,
                   }
-                : waitHoldOf(a, a.identity, inLine),
+                : inLine(back),
             );
           }
         } else if (pastCap) runningPast.set(id, { pass, intoSlot: lease.intoSlot });
@@ -8992,6 +9050,7 @@ export const makeSites = Effect.fn(function* (deps: {
                             const says = judged(a, link, e);
                             return outcomeOf(step, a, runner.engine, says, at, retries, {
                               pass,
+                              ask,
                               ...(says === e ? {} : { fileAlone: true as const }),
                               tryAt,
                               ...(who === undefined ? {} : { who }),
@@ -9639,15 +9698,29 @@ export const makeSites = Effect.fn(function* (deps: {
         }),
       );
     });
-  // The route's hold, or a cooldown's at the item's site, on a thumbnail
-  // request going out now.
+  // The pictures a site refused, by site and route: it says nothing of the
+  // site's downloads, whose own pictures ask it apart.
+  const picturesAway = new Map<string, { readonly since: Micros; readonly until: Micros }>();
+  const picturesKey = (a: Attempt) => `${a.site}\0${a.route}`;
+  const picturesHold = (a: Attempt, at: Micros): Hold | undefined => {
+    const had = picturesAway.get(picturesKey(a));
+    const away = had === undefined ? undefined : rebased(had, at);
+    if (away === undefined || away.until <= at) {
+      picturesAway.delete(picturesKey(a));
+      return undefined;
+    }
+    picturesAway.set(picturesKey(a), away);
+    const params = { site: a.site };
+    return { code: "cooldown", params, ...away, keys: [], startNow: false, tryNow: true };
+  };
+  // The route's hold, or its site's, on a thumbnail request going out now.
   const thumbnailGate = (a: Attempt, route: Route) =>
     Effect.gen(function* () {
       const at = yield* now;
       const down = yield* host.routeGate(route, at);
       if (down !== undefined) return down;
-      const shut = yield* gates.closedTo(a, { as: a.identity, request: a.request });
-      return shut === undefined ? undefined : waitHoldOf(a, a.identity, shut);
+      const shut = yield* gates.closedTo(a, shown);
+      return shut === undefined ? picturesHold(a, at) : inLine(shut);
     });
   // The links that last gave no picture, each with the routes it was asked
   // on, by link, its redirects' included, its failure and when it may be
@@ -9740,16 +9813,10 @@ export const makeSites = Effect.fn(function* (deps: {
             if (res.status === 429) {
               yield* Effect.ignore(decodedBody(res, 0));
               const after = waitAsked(Number(res.headers["retry-after"]) * 1000);
-              const shut = yield* gates.told(
-                { site, route: asked.route },
-                {
-                  why: "slow_down",
-                  account: "anonymous",
-                  request: "thumbnail",
-                  after: after === undefined || after <= 0 ? undefined : after,
-                },
-              );
-              return { _tag: "hold", hold: waitHoldOf(asked, "anonymous", shut) } as const;
+              const at = yield* now;
+              const wait = after === undefined || after <= 0 ? COOLDOWN : after;
+              picturesAway.set(picturesKey(asked), { since: at, until: at + wait });
+              return { _tag: "hold", hold: picturesHold(asked, at)! } as const;
             }
             const type = (res.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase();
             if (res.status !== 200 || !THUMBNAIL_TYPES.has(type)) {
@@ -9931,17 +9998,14 @@ export const makeSites = Effect.fn(function* (deps: {
     const item = r._tag !== "link" ? undefined : (r.item ?? r.list?.key);
     return item === undefined ? row : { ...row, item };
   };
-  const refusedPage = (site: string, route: string, a: Attempt, after: number | undefined) =>
+  const refusedPage = (site: string, route: string, after: number | undefined) =>
     Effect.gen(function* () {
-      const shut = yield* gates.told(
-        { site, route },
-        {
-          why: "slow_down",
-          after:
-            after === undefined ? undefined : Math.min(Math.ceil(after * 1_000_000), RESETS_FROM),
-        },
-      );
-      return { ...waitHoldOf({ site, route }, a.identity, shut), tryNow: false };
+      const shut = yield* gates.told({ site, route }, shown, {
+        why: "slow_down",
+        after:
+          after === undefined ? undefined : Math.min(Math.ceil(after * 1_000_000), RESETS_FROM),
+      });
+      return { ...inLine(shut), tryNow: false };
     });
   // The reader of the site at `address`, and what the address is to it.
   const readerAt = (address: string) => {
@@ -9981,10 +10045,8 @@ export const makeSites = Effect.fn(function* (deps: {
         const at = yield* now;
         const down = yield* host.routeGate(route, at);
         if (down !== undefined) return down;
-        const shut = yield* gates.closedTo(a, { as: a.identity, request: a.request });
-        return shut === undefined
-          ? undefined
-          : { ...waitHoldOf(a, a.identity, shut), tryNow: false };
+        const shut = yield* gates.closedTo(a, shown);
+        return shut === undefined ? undefined : { ...inLine(shut), tryNow: false };
       });
       const before = yield* gated;
       if (before !== undefined) return { problem: { _tag: "held", hold: before } } as const;
@@ -10027,7 +10089,7 @@ export const makeSites = Effect.fn(function* (deps: {
         case "refused":
           return problem({
             _tag: "held",
-            hold: yield* refusedPage(site, a.route, a, failure.after),
+            hold: yield* refusedPage(site, a.route, failure.after),
           });
         case "empty":
           return problem({ _tag: "empty" });
@@ -10312,15 +10374,18 @@ export const makeSites = Effect.fn(function* (deps: {
     const to = videosAt.get(key);
     if (to === undefined || to.route !== route) return Effect.succeed(undefined);
     const pressed = tryAt !== undefined && tryAt > to.stamp ? tryAt : undefined;
-    return Effect.map(
-      gates.closedTo({ site: to.site, route }, { as: identity, request: "probe", tryAt: pressed }),
+    return Effect.gen(function* () {
+      const as = yield* accountAt(to.site, identity);
+      const w = yield* gates.closedTo(
+        { site: to.site, route },
+        { kind: "look_up", as, slower: 1, tryAt: pressed },
+      );
       // Try now gets it past, whichever other tries that site: this one asks
       // the page's own first.
-      (w) =>
-        w === undefined || w.standing._tag === "trying"
-          ? undefined
-          : waitHoldOf({ site: to.site, route }, identity, w),
-    );
+      return w === undefined || (w.standing._tag === "trying" && pressed !== undefined)
+        ? undefined
+        : inLine(w);
+    });
   };
 
   // A probe's attempt, through `start`, which keeps what it learned of an
@@ -10860,7 +10925,7 @@ export const makeSites = Effect.fn(function* (deps: {
         const { link } = what;
         // The site it asks and the item it asks for, as `sites_identities`
         // keys it, once known.
-        let asked: { readonly site: string; readonly key: string } | undefined;
+        let asked: { readonly site: string; readonly key: string; starts?: boolean } | undefined;
         // How its item's last look-up that asked the site went out.
         let sent: Sent | undefined;
         // What a name's search that goes on as the account is kept by, once it
@@ -10877,10 +10942,12 @@ export const makeSites = Effect.fn(function* (deps: {
                 onTheWay.has((e.hold as Hold).code)
                   ? Effect.void
                   : accountTries.left((s) => s === stepId(step)),
-                Effect.map(followsUse(step, asked.site, asked.key, e.hold as Hold), (follows) =>
-                  wakesOnRefusal(
-                    follows ? { ...e, hold: { ...(e.hold as Hold), followsUse: true } } : e,
-                  ),
+                Effect.map(
+                  followsUse(step, asked.site, asked.key, e.hold as Hold, asked.starts),
+                  (follows) =>
+                    wakesOnRefusal(
+                      follows ? { ...e, hold: { ...(e.hold as Hold), followsUse: true } } : e,
+                    ),
                 ),
               );
         const onEnd = (e: Ended<Probed>) => Effect.flatMap(leaving(e), onEnd_);
@@ -10959,6 +11026,7 @@ export const makeSites = Effect.fn(function* (deps: {
             const whoKey = whoKeyOf(link, within);
             asked = { site, key: whoKey };
             let who = yield* whoFor(step, site, whoKey);
+            asked.starts = who.starts === true;
             // Opened to watch, a person waits for it; and a list's listing is
             // another request than its items', for a person who may pick by it.
             const lists = item === undefined && known._tag === "link" && known.list !== undefined;
@@ -12179,7 +12247,124 @@ export const makeSites = Effect.fn(function* (deps: {
     // Of one whose fetch is over, the wait for its drive to take the file.
     againOf: (step: StepRef) => driveWaits.get(stepId(step)) ?? trying.get(stepId(step))?.hold,
     // Forgets what sites' accounts answered, and what they did for `task`.
-    forgetAccounts: accountTries.forget,
+    forgetAccounts: Effect.andThen(accountTries.forget, accounts.forget),
+    /**
+     * What holds a line of downloads (`Hold.line`) now: undefined where its
+     * first may go.  `shut`: its site is closed to them, which nothing else
+     * that holds one of them outlasts.
+     */
+    standing: (line: string): { readonly hold: Hold | undefined; readonly shut: boolean } => {
+      const { of, now } = gates.standing(line);
+      return {
+        hold: now === undefined ? undefined : lineHold(line, of, now),
+        shut: now?._tag === "closed" || now?._tag === "trying",
+      };
+    },
+    siteOfLine: (line: string) => gates.standing(line).of.site,
+    /** The sites with something closed, under way or waiting. */
+    gates: (): ReadonlyArray<string> => [
+      ...new Set([
+        ...gates.sites(),
+        ...[...deps.inLines().keys()].map((line) => gates.standing(line).of.site),
+      ]),
+    ],
+    /** A site's gate as its record says it (contract `GateRecord`). */
+    gate: (site: string) =>
+      Effect.gen(function* () {
+        const slower = factorOf(yield* settings.gentle.pipe(Effect.orDie));
+        const { running, closed, accounts: asked, lines } = gates.view(site);
+        const waiting = deps.inLines();
+        const rule = pacingOf(site);
+        const own = accountOf(site);
+        // About as long as it lasts: it is drawn from a range.
+        const pause = ([min, max]: readonly [number, number]) => ({
+          most: Math.round(((min + max) / 2) * slower),
+          own: Math.round((min + max) / 2),
+        });
+        const shut = (c: (typeof closed)[number]) => ({
+          why: c.why,
+          since: rfc3339(c.since),
+          until: rfc3339(c.until),
+          named: c.named,
+          ...(c.tries === undefined ? {} : { tries: c.tries }),
+        });
+        // Those who wait for the same but for how they go past the cap or after
+        // whom are one line to a person, held as the one with the most is.
+        const shown = new Map<
+          string,
+          { line: string; of: LineOf; most: number; waiting: number }
+        >();
+        for (const l of lines) {
+          const n = waiting.get(l.key) ?? 0;
+          if (n === 0 || l.kind === "play") continue;
+          const key = JSON.stringify([l.route, l.kind, l.as]);
+          const had = shown.get(key);
+          if (had === undefined) shown.set(key, { line: l.key, of: l, most: n, waiting: n });
+          else {
+            had.waiting += n;
+            if (n > had.most) [had.line, had.most] = [l.key, n];
+          }
+        }
+        const current = routeKey(yield* settings.routeTo(homeOf(site)).pipe(Effect.orDie));
+        const routes = new Set([
+          current,
+          ...closed.map((c) => c.route),
+          ...[...shown.values()].map((l) => l.of.route),
+        ]);
+        return {
+          waiting: [...shown.values()].reduce((n, l) => n + l.waiting, 0),
+          atOnce: { used: running, most: rule.requests, own: rule.requests },
+          pause: pause(rule.spacing),
+          accounts: asked.map((a) => ({
+            account: a.account,
+            pause: pause(own.spacing),
+            hour: {
+              used: a.asked,
+              most: Math.max(1, Math.floor(own.hourly / slower)),
+              own: own.hourly,
+            },
+          })),
+          connections: [...routes].map((route) => {
+            const here = closed.filter((c) => c.route === route);
+            const all = here.find((c) => c.account === undefined && !c.extras);
+            const extras = here.find((c) => c.extras);
+            return {
+              // Never the route itself: a proxy's holds its password.
+              route: route === "direct" ? ("direct" as const) : ("proxy" as const),
+              current: route === current,
+              ...(all === undefined ? {} : { closed: shut(all) }),
+              closedAccounts: here.flatMap((c) =>
+                c.account === undefined || c.extras
+                  ? []
+                  : [{ account: c.account, closed: shut(c) }],
+              ),
+              ...(extras === undefined ? {} : { extrasClosed: shut(extras) }),
+              lines: [...shown.values()]
+                .filter((l) => l.of.route === route)
+                .map((l) => {
+                  const { now: held } = gates.standing(l.line);
+                  return {
+                    kind: l.of.kind as Exclude<LineOf["kind"], "play">,
+                    account: l.of.as,
+                    waiting: l.waiting,
+                    ...(held === undefined
+                      ? {}
+                      : {
+                          held: {
+                            by: held._tag,
+                            since: rfc3339(held.since),
+                            ...(held._tag === "full" ? {} : { until: rfc3339(held.until) }),
+                          },
+                        }),
+                  };
+                }),
+            };
+          }),
+        };
+      }),
+    /** The same for one more that waits in it from here on, so its key wakes for it. */
+    joinLine: (line: string): Effect.Effect<Hold | undefined> =>
+      Effect.map(gates.join(line), (w) => (w === undefined ? undefined : inLine(w))),
     taskRemoved: (task: string) =>
       Effect.andThen(
         Effect.sync(() => void fetchedAs.delete(task)),
@@ -12403,11 +12588,39 @@ export const makeSites = Effect.fn(function* (deps: {
           { discard: true },
         );
       }),
-      onKey(REFUSALS_KEY),
+      Effect.andThen(
+        onKey(REFUSALS_KEY),
+        // Their links differ, so the first of a line doesn't answer for all.
+        deps.offerLines(() => true),
+      ),
     ),
     // Call when the route setting changes: wakes the steps held by a
     // cooldown or a backoff on the old route, which the new one isn't under.
-    routeChanged: onKey(ROUTE_KEY),
+    routeChanged: Effect.andThen(
+      Effect.andThen(
+        onKey(ROUTE_KEY),
+        // Each may wait in a line of the old route's.
+        deps.offerLines(() => true),
+      ),
+      Effect.suspend(() => Effect.forEach(gates.sites(), deps.gateChanged, { discard: true })),
+    ),
+    // Call when a site's sign-in changes, or whether it is used (`use`), for
+    // every site without one: those in line as an account that is no longer
+    // the site's go on as they would now.
+    signInChanged: (site: string | undefined, use: boolean) =>
+      Effect.gen(function* () {
+        const now_ = new Map<string, Account | undefined>();
+        for (const line of deps.inLines().keys()) {
+          const { site: on } = gates.standing(line).of;
+          if ((site !== undefined && on !== site) || now_.has(on)) continue;
+          const st = yield* signIns.credential(on);
+          now_.set(on, st._tag === "signed_in" ? yield* accounts.idOf(st.credential) : undefined);
+        }
+        yield* deps.offerLines((line) => {
+          const { site: on, as } = gates.standing(line).of;
+          return now_.has(on) && (use || (as !== signedOut && as !== now_.get(on)));
+        });
+      }).pipe(Effect.forkIn(scope), Effect.asVoid),
     // An item's thumbnail for a client (see docs/adr/0011-every-request-on-the-users-route.md), from the cache or fetched
     // on the route; see `ThumbnailAnswer`.  The front's `get` of a
     // thumbnail ref.

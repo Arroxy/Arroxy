@@ -39,7 +39,7 @@ const hashesOf = (cookies: ReadonlyArray<Cookie>) =>
   cookies.map((c) => hashOf(JSON.stringify([c.domain, c.path, c.name, c.value])));
 const ownOf = (c: Account) => c.cookies.filter((k) => !ANTI_BOT.test(k.name));
 // What is kept of an account, for `sameSignIn`.
-const keptOf = (c: Account) => {
+export const keptOf = (c: Account) => {
   const own = ownOf(c);
   return hashesOf(own.length === 0 ? c.cookies : own);
 };
@@ -48,7 +48,7 @@ const keptOf = (c: Account) => {
 // run out.  So one kept is enough for the same sign-in, among those page code
 // can't read, as sessions are kept, or among all where it has none such: a
 // wrong guess then leaves the account alone.
-const sameSignIn = (kept: ReadonlyArray<string>, now: Account): boolean => {
+export const sameSignIn = (kept: ReadonlyArray<string>, now: Account): boolean => {
   const own = ownOf(now);
   const hidden = own.filter((c) => c.httpOnly === true);
   const told = hidden.length > 0 ? hidden : own.length > 0 ? own : now.cookies;

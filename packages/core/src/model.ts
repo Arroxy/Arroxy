@@ -141,6 +141,12 @@ export type Hold = HoldReason & {
   // time, once it is over: any other held on the same keys would get it again
   // (Dispatcher, "a hold that wakes").
   readonly wakes?: true;
+  // The line at its site the step waits in, whatever holds it on its way
+  // there, by its gate's key (`site-gates.ts`).  What holds the line is never
+  // copied here: the Dispatcher asks for it as the hold is read (`lastHold`).
+  readonly line?: string;
+  // It is the line that holds the step, not something on its way there.
+  readonly byLine?: true;
   // On a step that keeps failing: it did for long enough that what can do
   // without it waits no more.
   readonly lasting?: true;

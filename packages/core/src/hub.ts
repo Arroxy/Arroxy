@@ -34,7 +34,9 @@ export interface Change {
     // Library's: an entry's row or its decisions, by its id.
     | "entry"
     // Own folders': a person's folder, by its id.
-    | "own_folder";
+    | "own_folder"
+    // Sites': whether a site lets Arroxy in, and who waits there, by its key.
+    | "gate";
   readonly key: string;
   readonly progress?: true; // only its progress changed
 }

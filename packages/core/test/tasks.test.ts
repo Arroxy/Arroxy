@@ -649,6 +649,8 @@ const setup = Effect.gen(function* () {
   const signedIn: Array<{ task: string; epoch: number; item: { site: string; id: string } }> = [];
   // The work folders whose drive still takes what a fetch left in them.
   const saving = new Set<string>();
+  // What the line of a step's hold says (`Hold.line`), as Sites would.
+  const siteLine: { hold: Hold | undefined; shut: boolean } = { hold: undefined, shut: false };
   // `next`: the next fetch holds; `byKind`: every fetch of an extra's kind
   // holds while it is set, as a cooldown on subtitles does.
   const fetchHolds: { next?: Hold; look?: Hold; byKind?: { [kind: string]: Hold } } = {};
@@ -1685,6 +1687,7 @@ const setup = Effect.gen(function* () {
         ),
       t.held,
       t.worded,
+      { now: () => siteLine, join: () => Effect.succeed(siteLine.hold) },
     );
     tasks = t;
     dispatcher = own;
@@ -2262,6 +2265,7 @@ const setup = Effect.gen(function* () {
     changesSince,
     saving,
     fetchHolds,
+    siteLine,
     holdProgress,
     toolsRetried,
     opener,
@@ -21289,6 +21293,47 @@ it.effect(
       expect(yield* h.sql`SELECT task FROM library_making WHERE task = ${id}`).toHaveLength(1);
       yield* h.write(id, { want: "paused" });
       expect(yield* h.sql`SELECT task FROM library_making WHERE task = ${id}`).toHaveLength(0);
+    }),
+);
+
+// The same where its site closes meanwhile, though nothing offers it again:
+// another download of the item would wait for one that goes nowhere for hours.
+it.effect(
+  "a download's fetch its site spaces gives up its claim on the item once the site closes for longer than a minute",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add({});
+      const fetch: StepRef = { task: id, epoch: 1, kind: "fetch" };
+      const site = "fake.test";
+      const waits = {
+        line: "line",
+        keys: ["line"],
+        since: 0,
+        startNow: false,
+        tryNow: false,
+        wakes: true,
+        spends: true,
+      } as const;
+      const spaced: Hold = {
+        code: "pacing",
+        params: { site, cap: false },
+        until: 1_000_000,
+        ...waits,
+      };
+      h.siteLine.hold = spaced;
+      h.fetchHolds.next = spaced;
+      yield* h.probe(rich());
+      yield* h.until(id, () => h.dispatcher.lastHold(fetch)?.code === "pacing");
+      const claims = h.sql`SELECT task FROM library_making WHERE task = ${id}`;
+      expect(yield* claims).toHaveLength(1);
+      h.siteLine.hold = { code: "cooldown", params: { site }, until: 600_000_000, ...waits };
+      h.siteLine.shut = true;
+      yield* h.dispatcher.lineTold("line");
+      yield* Effect.repeat(Effect.andThen(Effect.yieldNow, claims), {
+        until: (rows) => rows.length === 0,
+      });
+      expect(h.dispatcher.lastHold(fetch)?.code).toBe("cooldown");
     }),
 );
 

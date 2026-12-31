@@ -205,6 +205,12 @@ The place a running step takes in its resource; a resource's slots limit how man
 **pacing**:
 The limits Arroxy puts on its requests to a site: how many run at once and how far apart they start.
 
+**gate**:
+What Arroxy keeps of one site: whether it lets Arroxy in, until when not, how much of the pacing is used, and who waits. People read "limits".
+
+**line**:
+Those that wait at a site for the same thing, such as its look-ups signed out: what holds one of them holds all.
+
 ## Adds and tasks
 
 **add**:

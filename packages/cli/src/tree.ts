@@ -1911,25 +1911,30 @@ const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
             // its site's own profile included; an empty list of the sites
             // you set says so and how to see every site.
             const ofType =
-              t.type === "signin" && json["_tag"] === "records" && !(yield* Json)
-                ? yield* signInLines(json, where, w)
-                : t.type === "own_folder"
-                  ? {
-                      of: (r: Obj) => `${String(r["path"])}  (${folderFacts(r, w)})`,
-                      ...(Object.keys(where).length === 0
-                        ? {
-                            none: [
-                              say("tree.folderEmpty", { command: "arroxy folder add ~/Movies" }),
-                            ],
-                          }
-                        : {}),
-                    }
-                  : shelf === undefined
-                    ? undefined
-                    : {
-                        of: shelf.line,
-                        ...(Object.keys(where).length === 0 ? { none: shelf.none() } : {}),
-                      };
+              t.type === "gate"
+                ? {
+                    of: (r: Obj) => gateLines(r)[0]!.trim(),
+                    ...(Object.keys(where).length === 0 ? { none: [say("tree.gatesIdle")] } : {}),
+                  }
+                : t.type === "signin" && json["_tag"] === "records" && !(yield* Json)
+                  ? yield* signInLines(json, where, w)
+                  : t.type === "own_folder"
+                    ? {
+                        of: (r: Obj) => `${String(r["path"])}  (${folderFacts(r, w)})`,
+                        ...(Object.keys(where).length === 0
+                          ? {
+                              none: [
+                                say("tree.folderEmpty", { command: "arroxy folder add ~/Movies" }),
+                              ],
+                            }
+                          : {}),
+                      }
+                    : shelf === undefined
+                      ? undefined
+                      : {
+                          of: shelf.line,
+                          ...(Object.keys(where).length === 0 ? { none: shelf.none() } : {}),
+                        };
             // Counts by trouble say each in one of its tasks' words.
             const troubles =
               json["_tag"] === "groups" && countBy.includes("trouble") && !(yield* Json)
@@ -2968,6 +2973,65 @@ const folderLines = (r: Obj, w: Wording): ReadonlyArray<string> => {
   ];
 };
 
+// Whether a site lets Arroxy in, how much of its limits is used and who waits
+// there for what (contract `GateRecord`).
+const gateLines = (r: Obj): ReadonlyArray<string> => {
+  const time = (iso: unknown) => formatTime(language(), String(iso), Date.now());
+  const connections = r["connections"] as ReadonlyArray<Obj>;
+  const accounts = r["accounts"] as ReadonlyArray<Obj>;
+  const atOnce = r["atOnce"] as Obj;
+  const who = (account: unknown) => (account === "anonymous" ? "out" : "in");
+  const proxied = (c: Obj) => (c["route"] === "proxy" ? "yes" : "no");
+  const shut = (c: Obj, of: unknown, to: string) => {
+    const { why, until, named, tries } = of as Obj;
+    return say("tree.gateClosed", {
+      to,
+      why: String(why),
+      time: time(until),
+      named: named === true ? "yes" : "no",
+      proxy: c["current"] === true ? "no" : proxied(c) === "yes" ? "proxy" : "direct",
+      trying: tries === undefined ? "no" : "yes",
+    });
+  };
+  const seconds = (pause: unknown) => Math.round(Number((pause as Obj)["most"]) / 100) / 10;
+  const shuts = (c: Obj) => [
+    ...(c["closed"] === undefined ? [] : [shut(c, c["closed"], "all")]),
+    ...(c["closedAccounts"] as ReadonlyArray<Obj>).map((a) =>
+      shut(c, a["closed"], who(a["account"])),
+    ),
+    ...(c["extrasClosed"] === undefined ? [] : [shut(c, c["extrasClosed"], "extras")]),
+  ];
+  const closed = connections.filter((c) => c["current"] === true).flatMap(shuts);
+  return [
+    ...(closed.length === 0 ? [say("tree.gateOpen")] : closed),
+    ...connections.filter((c) => c["current"] !== true).flatMap(shuts),
+    say("tree.gateLimits", {
+      used: Number(atOnce["used"]),
+      most: Number(atOnce["most"]),
+      seconds: seconds(r["pause"]),
+    }),
+    ...accounts.map((a) =>
+      say("tree.gateAccount", {
+        used: Number((a["hour"] as Obj)["used"]),
+        most: Number((a["hour"] as Obj)["most"]),
+        seconds: seconds(a["pause"]),
+      }),
+    ),
+    ...connections.flatMap((c) =>
+      (c["lines"] as ReadonlyArray<Obj>).map((l) => {
+        const held = l["held"] as Obj | undefined;
+        return say("tree.gateLine", {
+          count: Number(l["waiting"]),
+          kind: String(l["kind"]),
+          account: who(l["account"]),
+          by: held === undefined ? "nothing" : String(held["by"]),
+          time: held?.["until"] === undefined ? "" : time(held["until"]),
+        });
+      }),
+    ),
+  ].map((line) => `  ${line}`);
+};
+
 const recordText = (
   noun: string,
   n: NounCommands,
@@ -3035,7 +3099,8 @@ const recordText = (
   if (hint !== undefined) lines.push(`  ${hint}`);
   const state = stateOf(r);
   // Cookies that may be a visit's alone are called no sign-in: its message says what they are.
-  if (r["_tag"] === "own_folder") lines.push(...folderLines(r, w));
+  if (r["_tag"] === "gate") lines.push(...gateLines(r));
+  else if (r["_tag"] === "own_folder") lines.push(...folderLines(r, w));
   else if (state.name !== undefined && r["maybeVisit"] !== true)
     lines.push(`  state: ${state.name}`);
   if (typeof r["want"] === "string") lines.push(`  want: ${r["want"]}`);

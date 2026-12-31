@@ -170,6 +170,7 @@ import {
   type SetupLine,
 } from "./host.ts";
 import { SIGN_INS } from "./old-data.ts";
+import type { Sites } from "./sites.ts";
 import type { Act as FolderAct, Folder, OwnFolders } from "./own-folders.ts";
 import { lookKeys, wearAurora, wearOwn } from "./old-look.ts";
 import { lengthOf, LONGEST_RECORD, MESSAGE_ROOM } from "./messages.ts";
@@ -323,6 +324,7 @@ type Watched =
   | { readonly _tag: "vote" }
   | { readonly _tag: "device"; readonly id: string }
   | { readonly _tag: "own_folder"; readonly id: string }
+  | { readonly _tag: "gate"; readonly site: string }
   | { readonly _tag: "site"; readonly site: string }
   | { readonly _tag: "setting" | "profile" | "profile_group"; readonly key: string }
   | { readonly _tag: "defaults"; readonly libraryType?: string }
@@ -341,6 +343,10 @@ const keyed = {
   own_folder: {
     keyOf: (r: Obj) => String(r["id"]),
     refOf: (k: string): Watched => ({ _tag: "own_folder", id: k }),
+  },
+  gate: {
+    keyOf: (r: Obj) => String(r["site"]),
+    refOf: (k: string): Watched => ({ _tag: "gate", site: k }),
   },
   setting: {
     keyOf: (r: Obj) => String(r["key"]),
@@ -503,6 +509,8 @@ export const makeFront = (deps: {
   readonly signIns: SignIns;
   // The person's own folders in the Library; absent, there are none.
   readonly folders?: Pick<OwnFolders, "add" | "act" | "folder" | "folders" | "fileAt">;
+  // Whether each site lets Arroxy in, and who waits there; absent, none is asked.
+  readonly gates?: Pick<Sites, "gate" | "gates">;
   readonly hub: Hub;
   // What Arroxy did and what went wrong (log.ts), which the diagnostics carry.
   readonly log: Pick<Log, "tell" | "recent">;
@@ -1003,6 +1011,62 @@ export const makeFront = (deps: {
       const named = where["ids"] as ReadonlyArray<string> | undefined;
       return named === undefined ? fs : fs.filter((f) => named.includes(f.id));
     });
+  // Every site a link can be from has a gate, open where nothing asked it.
+  const gateRecord = (word: string) =>
+    Effect.gen(function* () {
+      const site = settings.siteKeyOf(word);
+      const of = yield* settings.siteRecord(site);
+      const gate =
+        of === undefined ? undefined : yield* deps.gates?.gate(site) ?? Effect.succeed(undefined);
+      if (of === undefined || gate === undefined) return undefined;
+      const now_ = gate.connections.find((c) => c.current)!;
+      const all = now_.closed;
+      const part = now_.closedAccounts.length > 0 || now_.extrasClosed !== undefined;
+      const waits = gate.waiting === 0 ? "" : `; ${gate.waiting} waiting`;
+      return {
+        _tag: "gate",
+        ref: { _tag: "gate", site },
+        // Nothing of it is a person's to write.
+        revision: "0",
+        message:
+          (all?.tries !== undefined
+            ? "closed; one download tries it"
+            : all !== undefined
+              ? `closed until ${all.until}`
+              : part
+                ? "closed to some"
+                : "open") + waits,
+        notices: [],
+        actions: [],
+        ...gate,
+      } satisfies Obj;
+    });
+  // Those something is closed at, under way or waiting, or the ones named.
+  const gatesIn = (where: Obj) =>
+    Effect.gen(function* () {
+      const named = where["sites"] as ReadonlyArray<string> | undefined;
+      const sites =
+        named === undefined
+          ? (deps.gates?.gates() ?? []).toSorted()
+          : [...new Set(named.map((s) => settings.siteKeyOf(s)))];
+      const closed = where["closed"] as boolean | undefined;
+      if (closed === undefined) return sites;
+      return yield* Effect.filter(sites, (site) =>
+        Effect.map(
+          gateRecord(site),
+          (r) =>
+            r !== undefined &&
+            closed ===
+              r.connections.some(
+                (c) =>
+                  c.current &&
+                  (c.closed !== undefined ||
+                    c.extrasClosed !== undefined ||
+                    c.closedAccounts.length > 0),
+              ),
+        ),
+      );
+    });
   // Adds, syncs, stops or takes out a folder, as `x` says.
   const writeFolder = (x: Extract<Planned, { _tag: "own_folder" }>, dryRun: boolean) =>
     Effect.gen(function* () {
@@ -1070,6 +1134,8 @@ export const makeFront = (deps: {
         return settings.deviceRecord(ref.id, session.device);
       case "own_folder":
         return folderRecord(ref.id);
+      case "gate":
+        return gateRecord(ref.site);
       case "site":
         return settings.siteRecord(ref.site);
       case "setting":
@@ -2559,6 +2625,7 @@ export const makeFront = (deps: {
         );
       if (tag === "own_folder")
         return (yield* folderRecord(String(ref["id"]))) ?? absent(ref, "own_folder");
+      if (tag === "gate") return (yield* gateRecord(String(ref["site"]))) ?? absent(ref, "gate");
       if (tag === "entry") {
         const add = ref["add"] as string | undefined;
         const r = yield* tasks.entries.resolve(ref["list"] as ItemKey, ref["at"] as EntryAt, add);
@@ -6249,7 +6316,8 @@ export const makeFront = (deps: {
           of["_tag"] === "defaults" ||
           of["_tag"] === "setting" ||
           of["_tag"] === "device" ||
-          of["_tag"] === "own_folder")
+          of["_tag"] === "own_folder" ||
+          of["_tag"] === "gate")
       ) {
         const r = yield* get(of, session);
         return page(r["_tag"] === "absent" ? [] : [r], {});
@@ -6309,6 +6377,11 @@ export const makeFront = (deps: {
         }
         return yield* pageOf(yield* settings.sitePlaces(where as never), settings.siteRecord);
       }
+      if (of["_tag"] === "gate")
+        return yield* pageOf(
+          (yield* gatesIn(where ?? {})).map((site) => ({ key: site, at: [site] as const })),
+          gateRecord,
+        );
       if (of["_tag"] === "own_folder")
         return page((yield* foldersIn(where ?? {})).map(asFolder), {});
       if (of["_tag"] === "device") {
@@ -6822,7 +6895,9 @@ export const makeFront = (deps: {
           // A site is named as a write names it, by a host or a link too:
           // its changes are logged by its key.
           const keyOf =
-            type === "site" ? (r: Obj) => settings.siteKeyOf(String(r["site"])) : keyed[type].keyOf;
+            type === "site" || type === "gate"
+              ? (r: Obj) => settings.siteKeyOf(String(r["site"]))
+              : keyed[type].keyOf;
           // One record is the set of its key alone; a set, all `find` lists,
           // past a page of them.  Those that may be many are read by their
           // places, as each change reads the set again.
@@ -6835,17 +6910,19 @@ export const makeFront = (deps: {
               ? Effect.succeed([keyOf(of)])
               : type === "own_folder"
                 ? Effect.map(foldersIn(w), (fs) => fs.map((f) => f.id))
-                : type === "profile"
-                  ? keysOf(settings.profilePlaces(w))
-                  : type === "profile_group"
-                    ? keysOf(settings.groupPlaces(w))
-                    : type === "site"
-                      ? keysOf(settings.sitePlaces(w))
-                      : Effect.map(find({ of, page: { limit: Infinity } }, session), (pg) =>
-                          ((pg as { records?: ReadonlyArray<Obj> }).records ?? []).map((r) =>
-                            keyOf(r["ref"] as Obj),
-                          ),
-                        );
+                : type === "gate"
+                  ? gatesIn(w)
+                  : type === "profile"
+                    ? keysOf(settings.profilePlaces(w))
+                    : type === "profile_group"
+                      ? keysOf(settings.groupPlaces(w))
+                      : type === "site"
+                        ? keysOf(settings.sitePlaces(w))
+                        : Effect.map(find({ of, page: { limit: Infinity } }, session), (pg) =>
+                            ((pg as { records?: ReadonlyArray<Obj> }).records ?? []).map((r) =>
+                              keyOf(r["ref"] as Obj),
+                            ),
+                          );
           ({ matches, members, snapshot } = setWatch(
             type,
             (key) => Effect.map(select, (keys) => keys.includes(key)),

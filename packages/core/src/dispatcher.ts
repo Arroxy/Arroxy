@@ -55,6 +55,16 @@
 // thousands, and one that needs no answer from its owner took it from the
 // Start now each time.
 //
+// A line (`Hold.line`) is a key its owner gives those who wait for the same
+// thing, which it only compares.  What holds a line is asked for each time a
+// hold is read (`Lines.now`), so all in it give one answer, and a change
+// offers none of them again: the first of the line's own holds stands for the
+// others however long it lasts, and a step that waits for something else while
+// its line is shut says what shut it.  Once what that step waited for comes
+// and its line is held, it joins the line without an offer.  Why: a site that
+// closed offered each of the thousands that wait there, to copy one answer
+// into each.
+//
 // A wake from sleep or a jump of the wall clock offers every held step
 // again, as the start does, so its owner answers it by the clock as it now
 // reads.  Each half minute, on the monotonic clock, it compares how far
@@ -100,8 +110,10 @@ const HOLDS_A_TURN = 8;
 // well past the minute between two checks of a site that gives no answer, which
 // the offer that brings the check counts from a moment later.
 // Why: a longer one, as for an account's hour, is news to each, and their owner
-// lets go of what they hold meanwhile (`tasks.ts`, `FOUND_FOR`).
+// lets go of what they hold meanwhile (`FOUND_FOR`).
 const STANDS_FOR = 90_000_000;
+/** The longest a hold may last, in µs, for its step to keep what its offer found (`Offered`). */
+export const FOUND_FOR = 60_000_000;
 
 export type Lane = "now" | "question" | "turn";
 /**
@@ -145,6 +157,19 @@ export const ChosenAt = Context.Reference<{ at?: Micros }>("arroxy/core/ChosenAt
 });
 
 const spends = (h: Hold) => !h.tryNow || h.spends === true;
+
+/** What holds the lines steps wait in, as their owner says it. */
+export interface Lines {
+  /**
+   * The hold of a line now; undefined where its first may go.  `shut`: it
+   * holds a step whatever else does.  Read at once, from memory.
+   */
+  readonly now: (line: string) => { readonly hold: Hold | undefined; readonly shut: boolean };
+  /** The same for one more that waits in it from here on, so its key wakes for it. */
+  readonly join: (line: string) => Effect.Effect<Hold | undefined>;
+  /** One came to wait in it, or left. */
+  readonly moved?: (line: string) => void;
+}
 // A hold a step got, by each of its keys and then by all of them: it says a
 // step held on those keys, and maybe others, would get the same hold again.
 interface SpentHold {
@@ -164,6 +189,9 @@ interface Entry {
   readonly redo: boolean; // redoes a turn its key already took: starting takes none
   readonly seq: number;
   held?: Hold;
+  // Its hold's keys as one text, by which the steps held alike are found: a
+  // pass reads it of every step, so it is made once.
+  on?: string;
   past?: Hold; // what it was readied past, as by Try now, until its owner answers
   again?: true; // offered again in the next pass, its hold still shown
   timer?: Fiber.Fiber<void>;
@@ -191,9 +219,19 @@ export const makeDispatcher = Effect.fn(function* (
   // `found`: what its owner's last `again` answer gave, if anything.
   // `reply`: its owner's later answer, for a `wait` without a key.
   offer: (s: StepRef, found: unknown, reply: Reply) => Effect.Effect<Offered>,
-  held: (s: StepRef, record: Effect.Effect<void>) => Effect.Effect<void> = (_, record) => record,
+  // `line`: its hold didn't come or go, but its line says something else;
+  // `lets_go`: which lasts too long to keep what its last offer found.
+  held: (
+    s: StepRef,
+    record: Effect.Effect<void>,
+    line?: "said" | "lets_go",
+  ) => Effect.Effect<void> = (_, record) => record,
   // A hold as it is kept and shown, its times and keys unchanged.
   worded: (h: Hold) => Effect.Effect<Hold> = Effect.succeed,
+  lines: Lines = {
+    now: () => ({ hold: undefined, shut: false }),
+    join: () => Effect.succeed(undefined),
+  },
 ) {
   const entries = new Map<string, Entry>();
   // The same by task, since each record of a task, of a list above it and of
@@ -206,6 +244,7 @@ export const makeDispatcher = Effect.fn(function* (
     const own = ofTask.get(e.step.task)!;
     own.delete(e);
     if (own.size === 0) ofTask.delete(e.step.task);
+    if (e.held?.line !== undefined) lines.moved?.(e.held.line);
   };
   const put = (e: Entry) => {
     drop(stepId(e.step));
@@ -218,6 +257,10 @@ export const makeDispatcher = Effect.fn(function* (
   // (`Hold.wakes`), whose time holds for each step such a hold holds on them.
   const lastHolds = new Map<string, Hold>();
   const latest = new Map<string, Hold>();
+  // The keys a line's own hold came with last, by the line and the lane, whose
+  // steps wake on more: what one that joins the line is held on.
+  const lineKeys = new Map<string, ReadonlyArray<string>>();
+  const lineKey = (line: string, lane: Lane) => `${lane}:${line}`;
   const lastTurn = new Map<string, number>();
   // Each key's latest turn, by the step that took it, with the key's last
   // turn before it: what a step that redoes that turn gives back.
@@ -543,13 +586,11 @@ export const makeDispatcher = Effect.fn(function* (
         );
       // The keys on which each step is offered though its hold wakes.
       const each = new Set<string>();
-      const lifted = ({ held: h, again, waiting }: Entry) =>
+      const lifted = ({ held: h, on, again, waiting }: Entry) =>
         waiting === undefined &&
         (again === true ||
           h === undefined ||
-          (h.until !== undefined &&
-            h.until <= at &&
-            (h.wakes !== true || each.has(JSON.stringify(h.keys)))) ||
+          (h.until !== undefined && h.until <= at && (h.wakes !== true || each.has(on!))) ||
           (h.keys.some((k) => keys.has(k)) && !spentOn(h.keys)));
       const order = passOrder([...entries.values()], (x) => {
         const id = stepId(x.step);
@@ -606,7 +647,7 @@ export const makeDispatcher = Effect.fn(function* (
           const until = x.held?.until;
           const wakes_ = x.held?.wakes === true;
           if (until === undefined && !wakes_) continue;
-          const on = JSON.stringify(x.held!.keys);
+          const on = x.on!;
           if (wakes_ && ((until ?? Infinity) > at || (x.waiting !== undefined && x.lane === "now")))
             still.add(on);
           if (until === undefined) continue;
@@ -681,6 +722,27 @@ export const makeDispatcher = Effect.fn(function* (
         took = false;
         const id = stepId(e.step);
         tried.add(id);
+        // Its owner has nothing to answer it but what its line says, unless it
+        // keeps something its owner lets go of meanwhile (`found`).
+        const line = e.held === undefined || e.held.byLine === true ? undefined : e.held.line;
+        const on = line === undefined ? undefined : lineKeys.get(lineKey(line, e.lane));
+        if (
+          on !== undefined &&
+          e.again !== true &&
+          e.found === undefined &&
+          e.waiting === undefined
+        ) {
+          const own = e.held!;
+          const joins = yield* lines.join(line!);
+          if (joins !== undefined) {
+            // Unless it was withdrawn or readied again meanwhile.
+            if (entries.get(id) === e && e.held === own) {
+              const { followsUse } = own;
+              yield* hold(e, { ...joins, keys: on, ...(followsUse ? { followsUse } : {}) });
+            }
+            continue;
+          }
+        }
         const wakesBefore = wakeCount;
         const found = e.found;
         delete e.found;
@@ -704,6 +766,7 @@ export const makeDispatcher = Effect.fn(function* (
         // Unless the step was withdrawn or readied again while it was offered.
         const current = entries.get(id) === e;
         const before = e.held;
+        const beforeOn = e.on;
         if (r._tag === "wait") {
           if (!current) continue;
           // Kept for the offer its key wakes.
@@ -730,16 +793,16 @@ export const makeDispatcher = Effect.fn(function* (
           // Its turn came, and what holds it now doesn't stand for those
           // behind it.
           if (before?.wakes === true && before.until! <= at) {
-            const on = JSON.stringify(before.keys);
-            if (r.hold.wakes === true && (r.hold.until ?? at) - at <= STANDS_FOR) each.delete(on);
+            const on = beforeOn!;
+            if (
+              r.hold.wakes === true &&
+              (r.hold.byLine === true || (r.hold.until ?? at) - at <= STANDS_FOR)
+            )
+              each.delete(on);
             else if (!each.has(on)) {
               each.add(on);
               for (const x of entries.values())
-                if (
-                  x.held?.wakes === true &&
-                  JSON.stringify(x.held.keys) === on &&
-                  !tried.has(stepId(x.step))
-                )
+                if (x.held?.wakes === true && x.on === on && !tried.has(stepId(x.step)))
                   order.place(x);
             }
           }
@@ -811,7 +874,10 @@ export const makeDispatcher = Effect.fn(function* (
   const hold = (e: Entry, answered: Hold) =>
     Effect.gen(function* () {
       const h = yield* worded(answered);
+      for (const line of new Set([e.held?.line, h.line]))
+        if (line !== undefined && e.held?.line !== h.line) lines.moved?.(line);
       e.held = h;
+      e.on = JSON.stringify(h.keys);
       delete e.past;
       delete e.again;
       // What the owner's record reads, in the owner's marks.
@@ -819,7 +885,8 @@ export const makeDispatcher = Effect.fn(function* (
         e.step,
         Effect.sync(() => {
           lastHolds.set(stepId(e.step), h);
-          if (h.wakes === true) latest.set(JSON.stringify(h.keys), h);
+          if (h.byLine === true) lineKeys.set(lineKey(h.line!, e.lane), h.keys);
+          else if (h.wakes === true) latest.set(e.on!, h);
         }),
       );
       yield* settle(stepId(e.step));
@@ -862,6 +929,39 @@ export const makeDispatcher = Effect.fn(function* (
       if (e !== undefined) yield* endWait(e, undefined);
       yield* settle(id);
     });
+
+  // The lines whose steps are to hear that they say something else, each once
+  // however often that came meanwhile.
+  const tellings = new Set<string>();
+  const toTell = yield* Queue.unbounded<string>();
+  const tellLine = (line: string) =>
+    Effect.gen(function* () {
+      let n = 0;
+      const all = [...entries.values()];
+      for (const e of all) {
+        if (e.held?.line !== line || entries.get(stepId(e.step)) !== e) continue;
+        const s = lines.now(line).hold;
+        const lets =
+          e.found !== undefined &&
+          e.waiting === undefined &&
+          s?.until !== undefined &&
+          s.until - (yield* now) > FOUND_FOR;
+        if (lets) delete e.found;
+        yield* held(e.step, Effect.void, lets ? "lets_go" : "said");
+        if (++n % OFFERS_A_TURN === 0) yield* Effect.yieldNow;
+      }
+    });
+  yield* Effect.forkScoped(
+    Effect.forever(
+      Effect.gen(function* () {
+        const line = yield* Queue.take(toTell);
+        tellings.delete(line);
+        yield* tellLine(line).pipe(
+          Effect.catchCause((c) => Effect.logError("dispatcher told a line in vain", c)),
+        );
+      }),
+    ),
+  );
 
   // Wakes batch: everything queued by the time a pass starts goes into it.
   yield* Effect.forkScoped(
@@ -1040,10 +1140,49 @@ export const makeDispatcher = Effect.fn(function* (
           { concurrency: "unbounded", discard: true },
         );
       }).pipe(Effect.timeoutOption(within), Effect.asVoid),
-    // The hold the step last got; one that wakes with the time of the last
-    // such hold on its keys, whichever step got it.
-    lastHold: (step: StepRef) => {
+    /** The steps in `line` say something else now, and hear so soon. */
+    lineTold: (line: string) =>
+      Effect.suspend(() => {
+        if (tellings.has(line)) return Effect.void;
+        tellings.add(line);
+        return Effect.asVoid(Queue.offer(toTell, line));
+      }),
+    /**
+     * Offers again each step in a line `of` names, whatever holds it: another
+     * line may be its own now, as once the route or the account changed.
+     */
+    offerLines: (of: (line: string) => boolean) =>
+      Effect.suspend(() => {
+        let any = false;
+        for (const e of entries.values()) {
+          if (e.held?.line === undefined || e.waiting !== undefined || !of(e.held.line)) continue;
+          e.again = true;
+          running?.retry(e);
+          any = true;
+        }
+        return any ? Effect.asVoid(Queue.offer(wakes, undefined)) : Effect.void;
+      }),
+    /** The keys the step is held on, whatever its hold reads as now. */
+    keysOf: (step: StepRef) => lastHolds.get(stepId(step))?.keys,
+    /** How many steps wait in each line, whatever holds them on their way there. */
+    inLines: (): ReadonlyMap<string, number> => {
+      const n = new Map<string, number>();
+      for (const { held: h } of entries.values())
+        if (h?.line !== undefined) n.set(h.line, (n.get(h.line) ?? 0) + 1);
+      return n;
+    },
+    // The hold the step last got; what its line says now, where that holds it
+    // or is shut; one that wakes with the time of the last such hold on its
+    // keys, whichever step got it.
+    lastHold: (step: StepRef): Hold | undefined => {
       const h = entries.has(stepId(step)) ? lastHolds.get(stepId(step)) : undefined;
+      if (h?.line !== undefined) {
+        const { hold: now_, shut } = lines.now(h.line);
+        if (h.byLine === true || shut)
+          return now_ === undefined
+            ? undefined
+            : { ...now_, keys: h.keys, ...(h.followsUse ? { followsUse: true } : {}) };
+      }
       if (h?.wakes !== true) return h;
       const { until: _, ...own } = h;
       const { since, until } = latest.get(JSON.stringify(h.keys)) ?? h;

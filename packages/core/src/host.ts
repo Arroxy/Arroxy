@@ -580,7 +580,7 @@ export interface HostOptions {
   readonly waiting?: Effect.Effect<boolean>;
   // The Dispatcher, made after Host: which lane a step that asks for a slot is
   // in, and which steps wait on a key (`lease`).
-  readonly dispatcher?: () => Pick<Dispatcher, "laneOf" | "heldOn" | "lastHold"> | undefined;
+  readonly dispatcher?: () => Pick<Dispatcher, "laneOf" | "heldOn" | "keysOf"> | undefined;
   // Whether this is Arroxy's Flatpak.  A folder its sandbox doesn't share
   // with the computer can still be made and written there, in memory, and
   // goes with all it holds when Arroxy closes, so `folderState` refuses it.
@@ -3095,7 +3095,7 @@ export const makeHost = (
             ? options.dispatcher?.()?.laneOf(step)
             : undefined;
         const asks = lane === "question";
-        const before = asks ? options.dispatcher?.()?.lastHold(step!) : undefined;
+        const before = asks ? options.dispatcher?.()?.keysOf(step!) : undefined;
         if (
           !isPast &&
           (used[resource] - past[resource] >= slots(resource) ||
@@ -3108,8 +3108,8 @@ export const makeHost = (
             // One its site's spacing held before keeps those keys: the steps
             // behind it still wait on them, and would get this hold too.
             keys: asks
-              ? before?.keys.includes(askedKey(resource)) === true
-                ? before.keys
+              ? before?.includes(askedKey(resource)) === true
+                ? before
                 : [askedKey(resource)]
               : [slotKey(resource)],
             ...(asks ? { wakes: true as const } : {}),

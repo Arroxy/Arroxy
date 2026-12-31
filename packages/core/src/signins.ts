@@ -198,6 +198,9 @@ export type FixSource =
 // The key a site's "site signed in" emits, which a step waiting for its
 // sign-in holds on.
 export const keyOf = (site: string) => `signin:${site}`;
+/** The site whose sign-in a key says changed, if it is such a key. */
+export const siteOfSignInKey = (key: string) =>
+  key.startsWith("signin:") ? key.slice("signin:".length) : undefined;
 // The key raised once a read of the browser that was still to say ended with
 // no sign-in for the site: for a step that then goes on without one.  Its own
 // key, since the dispatcher passes over a key's other steps once one of them

@@ -78,6 +78,7 @@ import {
   cookiesTxt,
   makeSignIns,
   type Mode,
+  siteOfSignInKey,
 } from "../src/signins.ts";
 import { fileOps, makeFiles } from "../src/files.ts";
 import { flatpakOf } from "@arroxy/os/flatpak";
@@ -260,6 +261,16 @@ const S = 1_000_000; // a second, in the core's microseconds
 const woke = (keys: ReadonlyArray<string>, held: { readonly _tag: string; readonly hold?: Hold }) =>
   held.hold !== undefined && held.hold.keys.some((k) => keys.includes(k));
 
+// An account's hour at `site`, all but used up by starts from just after `at`.
+const fillHour = (sql: Effect.Success<typeof setup>["sql"], site: string, at: number) =>
+  Effect.gen(function* () {
+    yield* sql`INSERT INTO sites_accounts (id, site) SELECT 'known', ${site}
+      WHERE NOT EXISTS (SELECT 1 FROM sites_accounts WHERE site = ${site})`;
+    yield* sql`INSERT INTO sites_account_starts (site, account, at)
+      WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 120)
+      SELECT a.site, a.id, ${at} + i FROM n JOIN sites_accounts a ON a.site = ${site}`;
+  });
+
 // A temp data folder with the core's database in it, migrated.
 const dataFolder = Effect.gen(function* () {
   const dir = yield* Effect.acquireRelease(
@@ -378,6 +389,9 @@ const setupWith = (
     const asking: {
       next?: { readonly entered: Deferred.Deferred<void>; readonly go: Deferred.Deferred<void> };
     } = {};
+    // Each line that was told it says something else (`Hold.line`).
+    let sites: Effect.Success<ReturnType<typeof makeSites>>;
+    const told: Array<string> = [];
     // The queue whose steps Host tells apart, once a test has one.
     const queued: { by?: Effect.Success<ReturnType<typeof makeDispatcher>> } = {};
     const base = makeHost(onKey, undefined, {
@@ -455,7 +469,16 @@ const setupWith = (
       files: makeFiles(),
       sites: rules.signInSites,
       profiled: Effect.succeed([]),
-      onKey,
+      onKey: (key) =>
+        Effect.andThen(
+          onKey(key),
+          Effect.suspend(() => {
+            const site = siteOfSignInKey(key);
+            return site === undefined
+              ? Effect.void
+              : (sites?.signInChanged(site, false) ?? Effect.void);
+          }),
+        ),
       onMode: () => Effect.void,
       browsers: Effect.succeed([]),
       readBrowser: () =>
@@ -522,6 +545,14 @@ const setupWith = (
         Effect.sync(() => void notices.push({ task: step.task, code, params })),
       onKey,
       heldOn: (key) => line.heldOn(key),
+      inLines: () => queued.by?.inLines() ?? new Map(),
+      offerLines: (of) => Effect.suspend(() => queued.by?.offerLines(of) ?? Effect.void),
+      gateChanged: () => Effect.void,
+      lineTold: (l) =>
+        Effect.suspend(() => {
+          told.push(l);
+          return queued.by?.lineTold(l) ?? Effect.void;
+        }),
       reoffer: (step) => Effect.sync(() => line.reoffer(step)),
       dataFolder: dir,
       sql,
@@ -533,7 +564,7 @@ const setupWith = (
       ...(pageReaders === undefined ? {} : { pageReaders }),
       ...(looks === undefined ? {} : { looks }),
     });
-    let sites = yield* make;
+    sites = yield* make;
     const restart = Effect.gen(function* () {
       yield* sites.drain;
       sites = yield* make;
@@ -669,6 +700,11 @@ const setupWith = (
         return sites;
       },
       queued,
+      told,
+      lines: {
+        now: (l: string) => sites.standing(l),
+        join: (l: string) => sites.joinLine(l),
+      },
       gone,
       quieted,
       restart,
@@ -2010,14 +2046,14 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 it.effect("a Try now made before the clock stepped back passes no hold begun since", () =>
   Effect.gen(function* () {
     const h = yield* setup;
-    // At the fixture site, which spaces nothing: a cooldown on its fetches,
+    // At the fixture site, which spaces nothing: a cooldown on its subtitles,
     // and a probe's backoff, which it doesn't cover.
     yield* TestClock.setTime(DAY_MS);
     yield* h.probe("p", "http://fixture.test/item/p");
     const ok = yield* h.finish(yield* h.call, { ok: probed("http://fixture.test/item/p") });
     const data = (ok.e as { value: Probed }).value.fetchData;
-    yield* h.fetch("g", "fixture", data);
-    const limited = failing({ _tag: "cooldown", on: { request: "fetch" }, after: 600_000 });
+    yield* h.fetch("g", "fixture", data, { request: "subtitles" });
+    const limited = failing({ _tag: "cooldown", on: { request: "subtitles" }, after: 600_000 });
     yield* h.finish(yield* h.call, { error: limited });
     yield* h.probe("f", "http://fixture.test/item/f");
     yield* h.finish(yield* h.call, { error: failing({ _tag: "backoff" }) });
@@ -2026,13 +2062,17 @@ it.effect("a Try now made before the clock stepped back passes no hold begun sin
     const tried = yield* h.stamp;
     yield* TestClock.setTime(60_000);
     // Each trial goes out, and fails again.
-    expect(yield* h.fetch("g", "fixture", data, { tryAt: tried })).toEqual({ _tag: "started" });
+    expect(yield* h.fetch("g", "fixture", data, { request: "subtitles", tryAt: tried })).toEqual({
+      _tag: "started",
+    });
     yield* h.finish(yield* h.call, { error: limited });
     expect(yield* h.probe("f", "http://fixture.test/item/f", { tryAt: tried })).toEqual({
       _tag: "started",
     });
     yield* h.finish(yield* h.call, { error: failing({ _tag: "backoff" }) });
-    expect(yield* h.fetch("g", "fixture", data, { tryAt: tried })).toMatchObject({
+    expect(
+      yield* h.fetch("g", "fixture", data, { request: "subtitles", tryAt: tried }),
+    ).toMatchObject({
       _tag: "hold",
       hold: { code: "cooldown" },
     });
@@ -2042,7 +2082,9 @@ it.effect("a Try now made before the clock stepped back passes no hold begun sin
     });
     // A Try now made since passes each again.
     const again = yield* h.stamp;
-    expect(yield* h.fetch("g", "fixture", data, { tryAt: again })).toEqual({ _tag: "started" });
+    expect(yield* h.fetch("g", "fixture", data, { request: "subtitles", tryAt: again })).toEqual({
+      _tag: "started",
+    });
     expect(yield* h.probe("f", "http://fixture.test/item/f", { tryAt: again })).toEqual({
       _tag: "started",
     });
@@ -2076,9 +2118,7 @@ it.effect(
       yield* h.push("example.org", [
         { name: "sid", value: "v", domain: ".example.org", path: "/" },
       ]);
-      yield* h.sql`INSERT INTO sites_account_starts (site, at)
-        WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 120)
-        SELECT 'example.org', ${DAY_MS * 1000} + i FROM n`;
+      yield* fillHour(h.sql, "example.org", DAY_MS * 1000);
       yield* h.restart;
       const mine = "https://example.org/m";
       expect(yield* h.probe("m", mine)).toMatchObject({ hold: { code: "pacing" } });
@@ -2095,9 +2135,11 @@ it.effect(
       h.signInSettings.use = "always";
       yield* h.probe("m", mine);
       yield* TestClock.adjust("1 minute");
-      expect(yield* h.probe("m", mine)).toMatchObject({
-        hold: { code: "pacing", until: 82 * 60 * S },
-      });
+      // An hour from when the restarted core first counted them.
+      const full = (yield* h.probe("m", mine)) as { readonly hold: Hold };
+      expect(full).toMatchObject({ hold: { code: "pacing" } });
+      expect(full.hold.until).toBeGreaterThan(81 * 60 * S);
+      expect(full.hold.until).toBeLessThanOrEqual(82 * 60 * S);
     }),
 );
 
@@ -2111,9 +2153,7 @@ it.effect(
       yield* h.push("example.org", [
         { name: "sid", value: "v", domain: ".example.org", path: "/" },
       ]);
-      yield* h.sql`INSERT INTO sites_account_starts (site, at)
-        WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 120)
-        SELECT 'example.org', ${DAY_MS * 1000} + i FROM n`;
+      yield* fillHour(h.sql, "example.org", DAY_MS * 1000);
       yield* h.restart;
       const right = yield* Clock.clockWith(Effect.succeed);
       const behind = (hours: number) =>
@@ -2711,10 +2751,10 @@ it.effect(
 );
 
 it.effect(
-  "Try now lets one step through a cooldown as its trial, the others Try now let up waiting on that trial, and the trial's end decides for every step, waking them, a failed trial's cooldown naming the try",
+  "Try now lets one step through a cooldown as its trial, the others Try now let up waiting on that trial, and the trial's end decides for every step, a failed trial's cooldown naming the try",
   () =>
     Effect.gen(function* () {
-      const { keys, probe, call, finish } = yield* setup;
+      const { keys, told, probe, call, finish } = yield* setup;
       yield* probe("a", "https://example.org/a");
       yield* finish(yield* call, {
         error: failing({ _tag: "cooldown", on: "site", after: 600_000 }),
@@ -2743,7 +2783,7 @@ it.effect(
       });
       // It failed: the cooldown starts again, twice as long, spending every
       // earlier Try now, and the step waiting on the trial hears it at once.
-      keys.length = 0;
+      told.length = 0;
       expect(
         yield* finish(yield* call, {
           error: failing({ _tag: "cooldown", on: "site", after: 600_000 }),
@@ -2758,7 +2798,7 @@ it.effect(
           },
         },
       });
-      expect(woke(keys, waiting)).toBe(true);
+      expect(told).toContain((waiting as { hold: Hold }).hold.line);
       expect(yield* probe("c", "https://example.org/c", { tryAt: 30 * S })).toMatchObject({
         _tag: "hold",
         hold: { until: 1260 * S, params: { tried: [{ answer: "slow_down" }] } },
@@ -2771,8 +2811,8 @@ it.effect(
       const c = yield* call;
       keys.length = 0;
       yield* finish(c, { ok: probed(c.link) });
-      expect(woke(keys, held)).toBe(true);
       yield* TestClock.adjust("5 seconds");
+      expect(woke(keys, held)).toBe(true);
       expect(yield* probe("d", "https://example.org/d")).toEqual({ _tag: "started" });
     }),
 );
@@ -2781,7 +2821,7 @@ it.effect(
 // Vimeo's and Bilibili's refusals "Waiting for a sign-in": a block lifts
 // for neither, only for another network or the site letting up.
 it.effect(
-  "a site that refuses this network holds every step at it as a block, never a wait for a sign-in, which Try now passes as a cooldown's trial, a failed one naming the try, however long it grows, and a restart words it the same; another step's later answer turns it from a block to a cooldown or back, waking the steps it holds",
+  "a site that refuses this network holds every step at it as a block, never a wait for a sign-in, which Try now passes as a cooldown's trial, a failed one naming the try, however long it grows, and a restart words it the same; another step's later answer turns it from a block to a cooldown or back, which the steps it holds hear",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -2804,11 +2844,11 @@ it.effect(
         hold: { code: "blocked", params: { site: "vimeo" } },
       });
       // A step that went out before it, which the site asks to slow down.
-      h.keys.length = 0;
+      h.told.length = 0;
       expect(
         yield* h.finish(z, { error: failing({ _tag: "cooldown", on: "site" }) }),
       ).toMatchObject({ e: { hold: { code: "cooldown" } } });
-      expect(woke(h.keys, held)).toBe(true);
+      expect(h.told).toContain((held as { hold: Hold }).hold.line);
       expect(yield* h.probe("b", link("2"))).toMatchObject({ hold: { code: "cooldown" } });
       // Each failed trial doubles it, past an hour too, and it stays a block
       // Try now passes, naming the try.
@@ -3141,20 +3181,17 @@ it.effect("a trial a later hold stops is let go, for the next step Try now lets 
     const h = yield* setupWith({ slots: { probe: 1 } });
     h.set.gentle = "off";
     yield* h.probe("a", "https://example.org/a");
-    const { e: cooldown } = yield* h.finish(yield* h.call, {
+    yield* h.finish(yield* h.call, {
       error: failing({ _tag: "cooldown", on: "site", after: 600_000 }),
     });
     // Another site's look-up takes the only slot.
     yield* h.probe("other", "http://fixture.test/item/other");
     yield* h.call;
     yield* TestClock.adjust("1 minute");
-    // Past the cooldown as its trial, the slot holds it: the trial is let go,
-    // and the steps held on the cooldown woken.
-    h.keys.length = 0;
+    // Past the cooldown as its trial, the slot holds it: the trial is let go.
     expect(yield* h.probe("b", "https://example.org/b", { tryAt: 30 * S })).toMatchObject({
       hold: { code: "slot" },
     });
-    expect(woke(h.keys, cooldown)).toBe(true);
     expect(yield* h.probe("c", "https://example.org/c", { tryAt: 30 * S })).toMatchObject({
       hold: { code: "slot" },
     });
@@ -3245,9 +3282,7 @@ it.effect(
       yield* h.probe("c", "https://example.org/c");
       yield* end("c");
       yield* late("d", 3_000);
-      yield* h.sql`INSERT INTO sites_account_starts (site, at)
-        WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 120)
-        SELECT 'example.org', ${yield* now} + i - 120 FROM n`;
+      yield* fillHour(h.sql, "example.org", (yield* now) - 120);
       yield* h.restart;
       yield* late("e", 60 * 60_000);
     }),
@@ -3289,9 +3324,7 @@ it.effect("an account's full hour never keeps a signed-out step of its site wait
     const h = yield* setup;
     h.set.gentle = "off";
     yield* h.push("example.org", [{ name: "sid", value: "v", domain: ".example.org", path: "/" }]);
-    yield* h.sql`INSERT INTO sites_account_starts (site, at)
-      WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 120)
-      SELECT 'example.org', i FROM n`;
+    yield* fillHour(h.sql, "example.org", 0);
     yield* h.restart;
     yield* TestClock.adjust("1 minute");
     yield* h.probe("r1", "https://example.org/r1");
@@ -3366,13 +3399,17 @@ it.effect(
       const h = yield* setup;
       h.set.gentle = "off";
       let offers = 0;
-      const queue = yield* makeDispatcher(({ task }) =>
-        Effect.suspend(() => {
-          offers++;
-          return task === "line"
-            ? h.probe(task, "https://vimeo.com/76979871")
-            : h.probe(task, `https://example.org/${task}`, { lookUp: true, extra: 3 });
-        }),
+      const queue = yield* makeDispatcher(
+        ({ task }) =>
+          Effect.suspend(() => {
+            offers++;
+            return task === "line"
+              ? h.probe(task, "https://vimeo.com/76979871")
+              : h.probe(task, `https://example.org/${task}`, { lookUp: true, extra: 3 });
+          }),
+        undefined,
+        undefined,
+        h.lines,
       );
       h.queued.by = queue;
       const probe = (task: string) => ({ task, kind: "probe", epoch: 1 }) as const;
@@ -3395,6 +3432,9 @@ it.effect(
         going.push(yield* h.call);
       }
       for (let turn = 0; turn < 3; turn++) expect(yield* second).toBeLessThan(6);
+      // The first of those left says what it waits for.
+      const left = Array.from({ length: 40 }, (_, i) => queue.lastHold(probe(`${i}`))?.code);
+      expect(left).toContain("slot");
       for (let turn = 0; turn < 3; turn++) {
         const c = going.pop()!;
         expect(yield* during(h.finish(c, { ok: probed(c.link) }))).toBeLessThan(6);
@@ -3405,6 +3445,339 @@ it.effect(
       const c = going.pop()!;
       expect(yield* during(h.finish(c, { ok: probed(c.link) }))).toBeLessThan(6);
       expect((yield* h.call).link).toBe("https://vimeo.com/76979871");
+    }),
+);
+
+// ARCHITECTURE.md, Waits, "Those who wait at a site for the same thing are one
+// line": forty-three files at one site gave five, each a copy from when it asked.
+it.effect(
+  "every file that waits at a site for the same thing says the same, signed out and signed in, one a full slot holds too, while the site asks to slow down, while one tries, once it lets us in and after a restart, and none is offered again to learn it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setupWith({ slots: { network: 1 } });
+      h.set.gentle = "off";
+      const dataOf = (task: string) =>
+        Effect.gen(function* () {
+          yield* h.probe(task, `https://example.org/${task}`);
+          const { e } = yield* h.finish(yield* h.call, {
+            ok: probed(`https://example.org/${task}`),
+          });
+          yield* TestClock.adjust("10 seconds");
+          return (e as { value: Probed }).value.fetchData;
+        });
+      const signedOut = yield* dataOf("out");
+      yield* signedInAt(h, "example.org");
+      h.signInSettings.use = "always";
+      const signedIn = yield* dataOf("in");
+      const files = Array.from({ length: 24 }, (_, i) => `${i % 3 === 0 ? "in" : "out"}${i}`);
+      const step = (task: string) => ({ task, epoch: 1, kind: "fetch" }) as const;
+      const pressed = new Map<string, number>();
+      let offers = 0;
+      const makeQueue = Effect.gen(function* () {
+        const queue = yield* makeDispatcher(
+          ({ task }) =>
+            Effect.suspend(() => {
+              offers++;
+              const tryAt = pressed.get(task);
+              return h.fetch(
+                task,
+                "example.org",
+                task.startsWith("in") ? signedIn : signedOut,
+                tryAt === undefined ? {} : { tryAt },
+              );
+            }),
+          undefined,
+          undefined,
+          h.lines,
+        );
+        h.queued.by = queue;
+        for (const [order, task] of files.entries())
+          yield* queue.ready(step(task), { turn: "a", lane: "turn", order });
+        return queue;
+      });
+      let queue = yield* makeQueue;
+      const settle = Effect.gen(function* () {
+        for (let quiet = 0; quiet < 5; quiet++) {
+          for (const k of h.keys.splice(0)) yield* queue.wake(k);
+          yield* queue.caughtUp([], "1 minute");
+        }
+      });
+      // What the files that wait say, one line for each thing said.
+      const say = (which: "in" | "out") => [
+        ...new Set(
+          files
+            .filter((f) => f.startsWith(which) && queue.isReady(step(f)))
+            .map((f) => {
+              const { code, params, since, until, tryNow } = queue.lastHold(step(f)) ?? {};
+              return JSON.stringify({ code, params, since, until, tryNow });
+            }),
+        ),
+      ];
+      const code = (which: "in" | "out") => say(which).map((x) => (JSON.parse(x) as Hold).code);
+      yield* settle;
+      const first = yield* h.call;
+      yield* TestClock.adjust("10 seconds");
+      yield* settle;
+      expect(code("out")).toContain("slot");
+
+      const refused = failing({ _tag: "cooldown", on: "site", after: 600_000 });
+      offers = 0;
+      yield* h.finish(first, { error: refused });
+      yield* settle;
+      expect([code("out"), code("in")]).toEqual([["cooldown"], ["cooldown"]]);
+      yield* TestClock.adjust("1 minute");
+      yield* settle;
+      expect([code("out"), code("in")]).toEqual([["cooldown"], ["cooldown"]]);
+      expect(offers).toBeLessThan(6);
+
+      const pressedAt = yield* h.stamp;
+      const press = files.filter((f) => f.startsWith("out") && queue.isReady(step(f))).slice(4, 8);
+      for (const f of press) pressed.set(f, pressedAt);
+      for (const f of press)
+        yield* queue.ready(step(f), { turn: "a", lane: "turn", order: files.indexOf(f) });
+      yield* settle;
+      const trial = yield* h.call;
+      expect([code("out"), code("in")]).toEqual([["after_trial"], ["after_trial"]]);
+
+      yield* h.finish(trial, { ok: [] });
+      yield* settle;
+      for (const c of [...code("out"), ...code("in")])
+        expect([undefined, "pacing", "slot"]).toContain(c);
+      yield* TestClock.adjust("10 seconds");
+      yield* settle;
+
+      yield* h.finish(yield* h.call, { error: refused });
+      yield* settle;
+      const before = [say("out"), say("in")];
+      expect([code("out"), code("in")]).toEqual([["cooldown"], ["cooldown"]]);
+      yield* h.restart;
+      queue = yield* makeQueue;
+      yield* settle;
+      expect([say("out"), say("in")]).toEqual(before);
+    }),
+);
+
+// The queue with its look-ups, as the core wires both.
+const queueOf = (h: Effect.Success<typeof setup>, links: { readonly [task: string]: string }) =>
+  Effect.gen(function* () {
+    const pressed = new Map<string, number>();
+    const queue = yield* makeDispatcher(
+      ({ task }) => {
+        const tryAt = pressed.get(task);
+        return h.probe(task, links[task]!, tryAt === undefined ? {} : { tryAt });
+      },
+      undefined,
+      undefined,
+      h.lines,
+    );
+    h.queued.by = queue;
+    const step = (task: string) => h.step(task, "probe");
+    const settle = Effect.gen(function* () {
+      for (let quiet = 0; quiet < 5; quiet++) {
+        for (const k of h.keys.splice(0)) yield* queue.wake(k);
+        yield* queue.caughtUp([], "1 minute");
+      }
+    });
+    return {
+      settle,
+      add: (task: string) =>
+        Effect.andThen(queue.ready(step(task), { turn: task, lane: "turn" }), settle),
+      press: (task: string) =>
+        Effect.gen(function* () {
+          pressed.set(task, yield* h.stamp);
+          yield* queue.ready(step(task), { turn: task, lane: "turn" });
+          yield* settle;
+        }),
+      code: (task: string) => queue.lastHold(step(task))?.code,
+    };
+  });
+
+// Bug: once the slot freed, each joined the line it had been in: the press was
+// lost, and a proxy left behind held it until its closure ended.
+it.effect(
+  "a look-up that waits for a slot goes once one frees, though its site is closed, where a Try now let it past that or its closed route is left",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setupWith({ slots: { probe: 1 } });
+      h.set.gentle = "off";
+      const site = (name: string) => `https://example.org/${name}`;
+      const other = (name: string) => `http://fixture.test/item/${name}`;
+      const q = yield* queueOf(h, {
+        a: site("a"),
+        pressed: site("pressed"),
+        x: other("x"),
+        waits: site("waits"),
+        y: other("y"),
+      });
+      const cooldown = failing({ _tag: "cooldown", on: "site", after: 600_000 });
+      yield* q.add("a");
+      yield* h.finish(yield* h.call, { error: cooldown });
+      yield* q.add("x");
+      const x = yield* h.call;
+      yield* TestClock.adjust("1 minute");
+      yield* q.press("pressed");
+      expect(q.code("pressed")).toBe("slot");
+      yield* h.finish(x, { ok: probed(x.link) });
+      yield* q.settle;
+      const pressed = yield* h.call;
+      expect(pressed.link).toBe(site("pressed"));
+      yield* h.finish(pressed, { ok: probed(pressed.link) });
+      yield* TestClock.adjust("1 minute");
+      yield* q.settle;
+
+      h.set.route = { _tag: "proxy", url: `http://127.0.0.1:${yield* listening()}` };
+      yield* q.add("y");
+      const y = yield* h.call;
+      yield* q.add("waits");
+      expect(q.code("waits")).toBe("slot");
+      // Start now's, which takes no slot, so none frees as it closes the site.
+      yield* h.probe("b", site("b"), { extra: 3 });
+      yield* h.finish(yield* h.call, { error: cooldown });
+      // Its end is told before what the site said is made out, so it wakes no
+      // one once the site is closed.
+      h.keys.length = 0;
+      yield* q.settle;
+      expect(q.code("waits")).toBe("cooldown");
+      h.set.route = { _tag: "direct" };
+      yield* h.sites.routeChanged;
+      yield* q.settle;
+      expect(q.code("waits")).not.toBe("cooldown");
+      yield* h.finish(y, { ok: probed(y.link) });
+      yield* TestClock.adjust("1 minute");
+      yield* q.settle;
+      expect((yield* h.call).link).toBe(site("waits"));
+    }),
+);
+
+// Bug: each waited out the site's hours again, as if never pressed.
+it.effect(
+  "a Try now goes though the site's own limits hold it first: the next of several once the first is stopped at once, and one pressed while the site's places are taken once one frees",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.set.gentle = "off";
+      const link = (name: string) => `https://example.org/${name}`;
+      const cooldown = failing({ _tag: "cooldown", on: "site", after: 600_000 });
+      const q = yield* queueOf(
+        h,
+        Object.fromEntries(["a", "p1", "p2", "b", "c", "p3"].map((n) => [n, link(n)])),
+      );
+      const later = Effect.andThen(TestClock.adjust("5 seconds"), q.settle);
+      yield* q.add("a");
+      yield* h.finish(yield* h.call, { error: cooldown });
+      yield* later;
+      yield* q.press("p1");
+      yield* q.press("p2");
+      expect((yield* h.call).link).toBe(link("p1"));
+      expect(q.code("p2")).toBe("after_trial");
+      yield* h.sites.stop(h.step("p1", "probe"));
+      yield* q.settle;
+      expect(q.code("p2")).toBe("pacing");
+      yield* later;
+      const p2 = yield* h.call;
+      expect(p2.link).toBe(link("p2"));
+      yield* h.finish(p2, { ok: probed(p2.link) });
+
+      yield* later;
+      yield* q.add("b");
+      const b = yield* h.call;
+      yield* later;
+      yield* q.add("c");
+      yield* h.call;
+      yield* later;
+      yield* h.probe("d", link("d"), { extra: 3 });
+      yield* h.finish(yield* h.call, { error: cooldown });
+      yield* later;
+      yield* q.press("p3");
+      expect(q.code("p3")).toBe("pacing");
+      yield* h.finish(b, { ok: probed(b.link) });
+      yield* later;
+      expect((yield* h.call).link).toBe(link("p3"));
+    }),
+);
+
+it.effect(
+  "an account its site told to stop while the person reset their sign-ins is still asked no more",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.set.gentle = "off";
+      h.signInSettings.use = "always";
+      const signIn = (value: string) =>
+        h.push("example.org", [{ name: "sid", value, domain: ".example.org", path: "/" }]);
+      yield* signIn("one");
+      yield* h.probe("a", "https://example.org/a");
+      const a = yield* h.call;
+      yield* h.finish(a, { ok: probed(a.link) });
+      yield* TestClock.adjust("1 minute");
+      yield* signIn("two");
+      yield* h.probe("b", "https://example.org/b");
+      const b = yield* h.call;
+      yield* h.sites.forgetAccounts;
+      yield* h.finish(b, {
+        error: failing({ _tag: "cooldown", on: "account", after: 600_000 }),
+      });
+      yield* TestClock.adjust("1 minute");
+      expect(yield* h.probe("c", "https://example.org/c")).toMatchObject({
+        hold: { code: "cooldown" },
+      });
+    }),
+);
+
+it.effect(
+  "a look-up in line for an account whose hour is full goes as soon as another account signs in",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.set.gentle = "off";
+      h.signInSettings.use = "always";
+      const signIn = (value: string) =>
+        h.push("example.org", [{ name: "sid", value, domain: ".example.org", path: "/" }]);
+      yield* signIn("one");
+      yield* fillHour(h.sql, "example.org", 0);
+      yield* h.restart;
+      yield* TestClock.adjust("1 minute");
+      const q = yield* queueOf(h, { a: "https://example.org/a" });
+      yield* q.add("a");
+      expect(q.code("a")).toBe("pacing");
+      yield* signIn("two");
+      yield* q.settle;
+      expect((yield* h.call).link).toBe("https://example.org/a");
+    }),
+);
+
+it.effect(
+  "a site's gate says what closed it, until when and whether the site named the time, which download tries it, and how much of the account's hour is used, and never a proxy's address or password",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.set.gentle = "off";
+      yield* h.push("example.org", [
+        { name: "sid", value: "v", domain: ".example.org", path: "/" },
+      ]);
+      yield* fillHour(h.sql, "example.org", 0);
+      yield* h.restart;
+      const open = yield* h.sites.gate("example.org");
+      expect(open).toMatchObject({
+        waiting: 0,
+        atOnce: { used: 0, most: 2 },
+        connections: [{ route: "direct", current: true, lines: [] }],
+      });
+      expect(open.accounts).toMatchObject([{ hour: { used: 120, most: 120, own: 120 } }]);
+      h.set.route = { _tag: "proxy", url: "http://me:hush@127.0.0.1:1" };
+      yield* h.probe("a", "https://example.org/a");
+      yield* h.finish(yield* h.call, {
+        error: failing({ _tag: "cooldown", on: "site", after: 600_000 }),
+      });
+      yield* TestClock.adjust("1 minute");
+      yield* h.probe("b", "https://example.org/b", { tryAt: 30 * S });
+      const gate = yield* h.sites.gate("example.org");
+      expect(gate.connections).toMatchObject([
+        { route: "proxy", current: true, closed: { why: "slow_down", named: true, tries: "b" } },
+      ]);
+      expect(Date.parse(gate.connections[0]!.closed!.until)).toBe(600_000);
+      expect(JSON.stringify(gate)).not.toMatch(/hush|127\.0\.0\.1/);
+      expect(h.sites.gates()).toEqual(["example.org"]);
     }),
 );
 

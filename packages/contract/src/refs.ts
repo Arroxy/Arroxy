@@ -452,6 +452,13 @@ export const DeviceWhere = where("Device", DeviceId, {
   paired: optDescribed(Schema.Boolean, "Paired from another device"),
   thisSession: optDescribed(Schema.Boolean, "The device asking"),
 });
+export const GateWhere = annotate(
+  struct({
+    sites: optDescribed(arr(SiteKey), "Only these sites, by their keys"),
+    closed: optDescribed(Schema.Boolean, "Closed to all or some on the connection in use, or not"),
+  }),
+  { identifier: "GateWhere" },
+);
 export const OwnFolderWhere = annotate(
   struct({ ids: optDescribed(arr(OwnFolderId), "Only these, by their keys") }),
   { identifier: "OwnFolderWhere" },
@@ -517,6 +524,7 @@ export const SignInOne = tagged("signin", { site: SiteKey });
 // record").
 export const SiteOne = tagged("site", { site: SiteKey });
 export const DeviceOne = tagged("device", { id: DeviceId });
+export const GateOne = tagged("gate", { site: SiteKey });
 export const OwnFolderOne = tagged("own_folder", { id: OwnFolderId });
 // A file found in one, which only a write names: its thing's record says the rest.
 export const FoundFileOne = tagged("found_file", { id: FoundFileId });
@@ -631,6 +639,7 @@ export const SettingMany = tagged("setting", { where: SettingWhere });
 export const SignInMany = tagged("signin", { where: SignInWhere });
 export const SiteMany = tagged("site", { where: SiteWhere });
 export const DeviceMany = tagged("device", { where: DeviceWhere });
+export const GateMany = tagged("gate", { where: GateWhere });
 export const OwnFolderMany = tagged("own_folder", { where: OwnFolderWhere });
 export const SitePageRowMany = tagged("site_page_row", { where: SitePageRowWhere });
 export const SiteCommentMany = tagged("site_comment", { where: SiteCommentWhere });
@@ -653,6 +662,7 @@ export const OneRef = annotate(
     SiteOne,
     DeviceOne,
     OwnFolderOne,
+    GateOne,
     SitePageOne,
     SearchSuggestionsOne,
     SchemaOne,
@@ -687,6 +697,7 @@ export const Ref = annotate(
     SiteMany,
     DeviceMany,
     OwnFolderMany,
+    GateMany,
     SitePageRowMany,
     SiteCommentMany,
     TaskOne,
@@ -705,6 +716,7 @@ export const Ref = annotate(
     SiteOne,
     DeviceOne,
     OwnFolderOne,
+    GateOne,
     SitePageOne,
     SearchSuggestionsOne,
     SchemaOne,

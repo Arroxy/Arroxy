@@ -21,6 +21,7 @@ import {
   type Schema,
   Scope,
   Stream,
+  Queue,
 } from "effect";
 import { NetAddress } from "effect/net";
 import { RpcServer } from "effect/rpc";
@@ -89,7 +90,7 @@ import { makeVotes } from "./votes.ts";
 import { readBuiltIn, toolKey } from "./tools.ts";
 import { makeMedia, type Media } from "./media.ts";
 import { oldSignIns } from "./old-sign-ins.ts";
-import { makeSignIns } from "./signins.ts";
+import { makeSignIns, siteOfSignInKey } from "./signins.ts";
 import {
   browserLook,
   browserReader,
@@ -993,9 +994,21 @@ export const runDaemon = (
             ),
         },
       );
-      dispatcher = yield* makeDispatcher(tasks.offer, tasks.held, tasks.worded).pipe(
-        Scope.provide(core),
-      );
+      // A site's gate, told at most a few times a second: thousands of its
+      // downloads may come to wait, or go, one after another.
+      const gatesDue = new Set<string>();
+      const gatesToTell = yield* Queue.unbounded<void>();
+      const gateChanged = (site: string) => {
+        if (gatesDue.has(site)) return;
+        gatesDue.add(site);
+        Queue.offerUnsafe(gatesToTell, undefined);
+      };
+      dispatcher = yield* makeDispatcher(tasks.offer, tasks.held, tasks.worded, {
+        // No step is in a line before Sites, made below, put one there.
+        now: (line) => sites!.standing(line),
+        join: (line) => sites!.joinLine(line),
+        moved: (line) => gateChanged(sites!.siteOfLine(line)),
+      }).pipe(Scope.provide(core));
       const erasing = yield* makeErase(dataFolder).pipe(Scope.provide(core));
       const signIns = yield* makeSignIns({
         sql,
@@ -1022,13 +1035,41 @@ export const runDaemon = (
         takesSignIn: rules.takesSignIn,
         sites: rules.signInSites,
         profiled: Effect.orDie(Effect.map(settings.sitePlaces(), (ps) => ps.map((p) => p.key))),
-        onKey: wake,
+        onKey: (key) =>
+          Effect.andThen(
+            wake(key),
+            Effect.suspend(() => {
+              const site = siteOfSignInKey(key);
+              return site === undefined || sites === undefined
+                ? Effect.void
+                : sites.signInChanged(site, false);
+            }),
+          ),
         erasing,
-        onMode: tasks.signInModeChanged,
+        onMode: (site) =>
+          Effect.andThen(
+            tasks.signInModeChanged(site),
+            Effect.suspend(() => sites?.signInChanged(site, true) ?? Effect.void),
+          ),
         readBrowser: browserReader(host, dataFolder, flatpak),
         browsers: browserLook,
         files: host.files,
       }).pipe(Scope.provide(core));
+      yield* Effect.forkIn(
+        Effect.forever(
+          Effect.gen(function* () {
+            yield* Queue.take(gatesToTell);
+            yield* Effect.sleep("250 millis");
+            yield* Queue.clear(gatesToTell);
+            const due = [...gatesDue];
+            gatesDue.clear();
+            yield* Effect.forEach(due, (site) => hub.publish({ type: "gate", key: site }), {
+              discard: true,
+            });
+          }),
+        ),
+        core,
+      );
       sites = yield* makeSites({
         host,
         settings,
@@ -1037,6 +1078,10 @@ export const runDaemon = (
         onNotice: tasks.onNotice,
         onKey: wake,
         heldOn: (key) => dispatcher!.heldOn(key),
+        lineTold: (line) => dispatcher!.lineTold(line),
+        inLines: () => dispatcher!.inLines(),
+        offerLines: (of) => dispatcher!.offerLines(of),
+        gateChanged: (site) => Effect.sync(() => gateChanged(site)),
         reoffer: (step) => dispatcher!.reoffer(step),
         dataFolder,
         sql,
@@ -1100,6 +1145,7 @@ export const runDaemon = (
         log: activity,
         resetSql: sql,
         ...(personFolders === undefined ? {} : { folders: personFolders }),
+        gates: sites,
         forgetAccounts: Effect.suspend(() => sites.forgetAccounts),
         unfit: (left) => {
           const key = JSON.stringify(left);

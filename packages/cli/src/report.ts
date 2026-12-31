@@ -32,13 +32,20 @@ type Obj = { readonly [k: string]: unknown };
 // command's words are (`profile-group`), but the contract's `add` record
 // is a `request`, so that `add` stays the verb; its flags say so too
 // (flags.ts, `flagName`; `entryFlagTable`, `answer`'s `--request`).  A folder
-// of the person's own is a `folder`, no other kind having records.
-export const nounOf = (type: string) =>
-  type === "add" ? "request" : type === "own_folder" ? "folder" : type.replaceAll("_", "-");
+// of the person's own is a `folder`, no other kind having records, and what a
+// site's `gate` says is its `limits`.
+const ownNouns: { readonly [type: string]: string } = {
+  add: "request",
+  own_folder: "folder",
+  gate: "limits",
+};
+export const nounOf = (type: string) => ownNouns[type] ?? type.replaceAll("_", "-");
 // A noun as a sentence says it, in the glossary's words: `profile group`
 // for the command's `profile-group`.
 // What the library holds are items.
-export const wordsOf = (noun: string) => (noun === "library" ? "item" : noun.replaceAll("-", " "));
+// Whose limits: a site's.
+export const wordsOf = (noun: string) =>
+  noun === "library" ? "item" : noun === "limits" ? "site" : noun.replaceAll("-", " ");
 
 // Each noun's line in the help, in a user's words; a record type a newer
 // core adds shows the contract's own message.
@@ -52,6 +59,7 @@ export const nounHelp: { readonly [type: string]: string } = {
     "Your downloaded files, as the library records them. An action on one makes a copy beside it or makes it again, such as `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`; `result show <id>` lists the actions that fit it",
   own_folder:
     "Folders of videos and music you already have, which the Library shows beside your downloads: `arroxy folder add ~/Movies` adds one. Arroxy only reads them and never changes your files",
+  gate: "Whether each site lets Arroxy in now, how much of its limits is used and what waits there: `arroxy limits list` shows the sites in use, `arroxy limits show youtube` one",
   profile: "Saved sets of choices, such as quality and folder",
   profile_group: "The groups your profiles are sorted in, such as Video and For TVs",
   defaults: "Your default choices",

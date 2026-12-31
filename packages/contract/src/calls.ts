@@ -63,6 +63,7 @@ import {
   AddField,
   DefaultsField,
   DeviceField,
+  GateField,
   OwnFolderField,
   EntryField,
   ItemField,
@@ -105,6 +106,8 @@ import {
   DefaultsOne,
   DeviceGroupKey,
   DeviceMany,
+  GateMany,
+  GateOne,
   OwnFolderMany,
   DeviceOne,
   OwnFolderOne,
@@ -530,7 +533,11 @@ const folderQuery = {
   of: ofRecords(oneOf([OwnFolderMany, OwnFolderOne])),
   fields: onlyFields(OwnFolderField),
 } as const;
-type Query = Queries[number] | typeof folderQuery;
+const gateQuery = {
+  of: ofRecords(oneOf([GateMany, GateOne])),
+  fields: onlyFields(GateField),
+} as const;
+type Query = Queries[number] | typeof folderQuery | typeof gateQuery;
 const findOf = <Qx extends Query>(q: Qx) =>
   checked(struct({ ...q, ...findExtras }), oneMode as never);
 const watchOf = <Qx extends Query>(q: Qx) =>
@@ -573,7 +580,7 @@ const commentsFind = struct({
 });
 
 export const FindQuery = annotate(
-  anyOf([...finds, schemaFind, rowsFind, commentsFind, findOf(folderQuery)]),
+  anyOf([...finds, schemaFind, findOf(gateQuery), rowsFind, commentsFind, findOf(folderQuery)]),
   {
     identifier: "FindQuery",
   },
@@ -622,9 +629,12 @@ export const FindPage = oneOf([
 // snapshot is empty.  Its client pages the set with `find`, after `live`, and
 // the watch sends each record that changes, or `left` for one that isn't in the
 // set, whether the client has it or not.
-export const WatchPayload = annotate(anyOf([...watches, watchOf(folderQuery)]), {
-  identifier: "WatchPayload",
-});
+export const WatchPayload = annotate(
+  anyOf([...watches, watchOf(gateQuery), watchOf(folderQuery)]),
+  {
+    identifier: "WatchPayload",
+  },
+);
 
 // A watch sends these until its session ends.  It ends by itself only
 // when its core stops, once it sent the queue's record saying so if it
@@ -792,6 +802,7 @@ export const GetPayload = annotate(
     getOf(SiteOne, SiteField),
     getOf(DeviceOne, DeviceField),
     getOf(OwnFolderOne, OwnFolderField),
+    getOf(GateOne, GateField),
     getOf(SitePageOne, SitePageField),
     getOf(SearchSuggestionsOne, SearchSuggestionsField),
     getOf(SchemaOne, SchemaField),

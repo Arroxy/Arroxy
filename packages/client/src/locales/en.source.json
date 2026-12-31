@@ -7056,6 +7056,30 @@
         "text": "Nothing here yet: what you download shows here",
         "note": "Printed by the command line's `library list` while the Library holds nothing."
       },
+      "gatesIdle": {
+        "text": "No site is in use now, and none has turned Arroxy away",
+        "note": "Printed by the command line's `limits list` while nothing is downloaded from any site, nothing waits for one, and no site refused Arroxy."
+      },
+      "gateOpen": {
+        "text": "Open: it lets Arroxy in",
+        "note": "Printed by the command line's `limits show <site>`, on its own line: the site hasn't turned Arroxy away."
+      },
+      "gateClosed": {
+        "text": "{to, select, all {Closed} in {Closed to your account} out {Closed to downloads that go signed out} other {Closed to subtitles and pictures}} until {time}{proxy, select, proxy { through a proxy you don''t use now} direct { without your proxy} other {}}: {why, select, blocked {it refused this network} other {it asked Arroxy to slow down}}{named, select, yes {, and named the time} other {; the time is Arroxy's guess}}{trying, select, yes {. One download tries it now} other {}}",
+        "note": "Printed by the command line's `limits show <site>`. {to}: whom the site turned away: everyone, the person's account (`in`), downloads without an account (`out`), or subtitles and pictures alone. {time} is a time of day, or a date and time. {proxy}: absent for the connection in use; else the closure is on one not used now, a proxy or the direct one. {named}: whether the site said how long to wait."
+      },
+      "gateLimits": {
+        "text": "{used} of {most} at once; {seconds, plural, =0 {no pause} other {about {seconds, number} s}} between requests",
+        "note": "Printed by the command line's `limits show <site>`: how many downloads and look-ups run at that site, of how many may, and the pause Arroxy leaves between two requests."
+      },
+      "gateAccount": {
+        "text": "Your account: {used} of {most} requests this hour; {seconds, plural, =0 {no pause} other {about {seconds, number} s}} between requests",
+        "note": "Printed by the command line's `limits show <site>`: how many requests went out signed in to the site in the last hour, of how many may, and the pause between two of them."
+      },
+      "gateLine": {
+        "text": "{kind, select, look_up {{count, plural, one {# link to look up} other {# links to look up}}} download {{count, plural, one {# download} other {# downloads}}} other {{count, plural, one {# subtitle or picture} other {# subtitles or pictures}}}} {account, select, in {waiting, signed in} other {waiting}}{by, select, closed {, until {time}} trying {, while one tries the site} pause {, for the pause between requests} hour {, until {time}, as the account's requests for this hour are used up} full {, until another finishes} other {}}",
+        "note": "Printed by the command line's `limits show <site>`, one line for each group that waits at the site for the same thing. {by}: what holds them: the site is closed, one of them tries it for all, the pause between two requests, the account's limit for an hour, or as many running as may. {time} is a time of day."
+      },
       "folderEmpty": {
         "text": "No folders of your own yet. Add one of videos or music you already have: {command}",
         "note": "Printed by the command line's `folder list` while the person added no folder of their own to the Library. {command} is the command that adds one, with an example of a path."
