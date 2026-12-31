@@ -22,8 +22,9 @@
 
 // What a link names, as its site's rule reads it: an item (a post), a list
 // (a profile, a gallery, a tab), or anything else, a post's video handed
-// off included; or `post`, at a site whose rule tells a video's own link from
-// every other (`Named.post`), those others.  An Arroxy from before `post`
+// off and a video among posts (`Named.video`) included; or `post`, at a site
+// whose rule tells a video's own link from every other (`Named.post`), those
+// others.  An Arroxy from before `post`
 // never asks for it, so a downloader that needs an adapter it lacks has a
 // turn only where that adapter is.
 export type Shape = "item" | "list" | "video" | "post";

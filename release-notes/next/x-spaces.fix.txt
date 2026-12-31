@@ -1,0 +1,1 @@
+Links to recorded X Spaces and X broadcasts now download. Each of them failed, saying Arroxy couldn't tell what the link leads to.

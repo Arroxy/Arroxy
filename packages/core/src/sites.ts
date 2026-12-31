@@ -249,6 +249,9 @@ interface Named {
   // At a site whose videos have links of their own, a link that names none:
   // a post, a picture, or a page of them (`Shape`).
   readonly post?: true;
+  // At a site whose items are posts, an item that is a video or a recording
+  // of its own, which the site's video downloader reads and its lister can't.
+  readonly video?: true;
   // The library type the link itself says, before its host's (`SiteRule.types`).
   readonly libraryType?: string;
   // A fallback's reading, since the link doesn't say whether it names an
@@ -264,11 +267,12 @@ const namesSomething = (n: Named) =>
   n.item !== undefined || n.list !== undefined || n.share !== undefined;
 // What a link names, as the order of its site's downloaders is kept by
 // (`orders.ts`): an item, a list (a share link is followed before any
-// downloader reads it), anything else, or a site's `post`.
+// downloader reads it), anything else, an item marked `video` included, or a
+// site's `post`.
 const shapeOf = (n: Named): Shape =>
   n.post === true
     ? "post"
-    : n.item !== undefined
+    : n.item !== undefined && n.video !== true
       ? "item"
       : n.list !== undefined || n.share !== undefined
         ? "list"
@@ -1452,9 +1456,15 @@ const X_SAME: { readonly [name: string]: string } = {
 // `/i/videos/<id>`, `/i/videos/tweet/<id>` and `/i/cards/tfw/v1/<id>`.
 const X_POST_BY_ID =
   /^\/(?:statuses|i\/videos(?:\/tweet)?|i\/cards\/tfw\/v1)\/(\d+)(?:\/(?:video|photo)\/\d+)?\/?$/;
+// A Space and a broadcast, by the site's id for each, in letters whose case
+// counts, whatever page of it follows, as yt-dlp 2026.12.12 reads them
+// (TwitterSpacesIE, TwitterBroadcastIE).
+const X_RECORDING = /^\/i\/(spaces\/[0-9A-Za-z]{13,}|broadcasts\/\w+)(?:\/|$)/;
 const xNames = (u: URL): Named => {
   const byId = X_POST_BY_ID.exec(u.pathname)?.[1];
   if (byId !== undefined) return { item: byId };
+  const recording = X_RECORDING.exec(u.pathname)?.[1];
+  if (recording !== undefined) return { item: recording, video: true };
   // `/i/web/status/<id>` names the post as `/i/status/<id>` does; yt-dlp
   // keeps it as the post's own link (`webpage_url`), which keys the post.
   const all = segments(u);
@@ -5018,9 +5028,9 @@ export const makeSites = Effect.fn(function* (deps: {
     )(site, shape, identity);
   // The downloaders a probe of `link` as `identity` tries, in order: the
   // ladder (ARCHITECTURE.md, Engines, "The resolver inside Sites").  A link
-  // at a site with an order goes down its order, but one that names neither
-  // an item nor a list goes to a downloader that claims it as its own, as
-  // X's Spaces go to yt-dlp.  Any other link goes down the claims: at a site
+  // at a site with an order goes down its order, but one of the shape `video`,
+  // as X's Spaces are, goes first to a downloader that claims it as its own,
+  // where one does.  Any other link goes down the claims: at a site
   // with a rule, the downloaders that claim it as their own, else the
   // catch-alls, as the fixture site's items are its own downloader's and
   // its media files yt-dlp's generic reader's; elsewhere those, then the

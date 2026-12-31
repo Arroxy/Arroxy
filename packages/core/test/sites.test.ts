@@ -5256,6 +5256,27 @@ it.effect(
     }),
 );
 
+// yt-dlp 2026.12.12 names a Space's or a broadcast's answer by the link it was
+// asked (`webpage_url`; twitter.py's TwitterSpacesIE and TwitterBroadcastIE,
+// ids from their tests), and its Space link is still twitter.com's.
+it.effect("an X Space or broadcast is looked up, as one item at x.com and at twitter.com", () =>
+  Effect.gen(function* () {
+    const { probe, call, finish } = yield* setupWith(undefined, (calls) => [
+      { ...fake(calls), id: "yt-dlp", claims: () => "catch_all" },
+    ]);
+    for (const id of ["spaces/1OwxWwQOPlNxQ", "broadcasts/1yNGaQLWpejGj"]) {
+      const item = { site: "x", id };
+      yield* probe(id, `https://x.com/i/${id}`);
+      const ok = probed(`https://twitter.com/i/${id}`);
+      expect(yield* finish(yield* call, { ok })).toMatchObject({
+        e: { _tag: "done", value: { item } },
+      });
+      expect(names(`https://x.com/i/${id}?s=20`).item).toEqual(item);
+      yield* TestClock.adjust("1 minute"); // past the site's spacing
+    }
+  }),
+);
+
 // The ladder (ARCHITECTURE.md, Engines, "The resolver inside Sites"): on a
 // link no site rule routes, a downloader that may read it (`maybe`) is
 // tried before the catch-all; "can't read this" passes the link on at once,
