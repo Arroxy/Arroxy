@@ -373,6 +373,12 @@ export const rangesPlan = (
 // ---- HLS: a media playlist trimmed.
 
 const EXTINF = /^#EXTINF:([0-9.]+)/;
+// A playlist's lines as yt-dlp reads them: trimmed, the empty ones left out.
+const linesOf = (text: string) =>
+  text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l !== "");
 const sequenceOf = /^#EXT-X-MEDIA-SEQUENCE:(\d+)/;
 const uriAttr = /URI="([^"]*)"/;
 const absolute = (uri: string, base: string) => {
@@ -436,7 +442,7 @@ export interface Media {
  * AES-128) is refused: yt-dlp would hand it to FFmpeg.
  */
 export const parseMedia = (text: string, base: string): Media | None => {
-  const lines = text.split(/\r?\n/).filter((l) => l !== "");
+  const lines = linesOf(text);
   if (!lines.some((l) => l.startsWith("#EXT-X-ENDLIST"))) return none("live");
   const header: Array<string> = [];
   const segments: Array<Segment> = [];
@@ -538,32 +544,61 @@ export const parseMedia = (text: string, base: string): Media | None => {
  * again after a pause, and without the segments it says it lacks (`#EXT-X-GAP`),
  * whose sequence numbers are `lacks`.  Each segment's own number stands before it,
  * and before an init, since an encrypted one with no IV is opened by it, and
- * yt-dlp counts an init as a segment.
+ * yt-dlp counts an init as a segment.  The first init is written as the first
+ * segment, in the place yt-dlp gives it: one named as an init it fetches at every
+ * start, joins in the middle after a pause, and counts, so that after the next pause
+ * it leaves out a segment.  Any later one stays an init, at which yt-dlp stops.  The
+ * first stays one too where ads are marked, since yt-dlp leaves out a segment inside
+ * an ad, and where it is a range and some segment is a whole file: after a range it
+ * skips, yt-dlp asks for that same range of a whole file (yt-dlp 2026.12.12, `hls.py`
+ * and `fragment.py`).  A stream that mixes the two so stays wrong after a pause.
+ * `keepsLacking`: with the segments it says it lacks, for a download begun on the
+ * site's own playlist, since yt-dlp goes on by a segment's place in the list.
  */
 export const wholePlaylist = (
   text: string,
   base: string,
+  keepsLacking = false,
 ): { readonly playlist: string; readonly lacks: ReadonlyArray<number> } => {
   const out: Array<string> = [];
   const lacks: Array<number> = [];
   const ends = new Map<string, number>();
   let number = 0;
   let own: Array<string> = [];
-  for (const line of text.split(/\r?\n/).filter((l) => l !== "")) {
+  const lines = linesOf(text);
+  const ads = lines.some((l) => /^#(?:ANVATO-SEGMENT-INFO|UPLYNK-SEGMENT)/.test(l));
+  // Whether an init or a segment came yet.
+  let begun = false;
+  const allRanged =
+    lines.filter((l) => l.startsWith("#EXT-X-BYTERANGE")).length ===
+    lines.filter((l) => !l.startsWith("#")).length;
+  for (const line of lines) {
     const m = sequenceOf.exec(line);
     if (m !== null) number = Number(m[1]);
     else if (/^#EXT(?:INF|-X-BYTERANGE|-X-GAP)/.test(line)) own.push(line);
     else if (line.startsWith("#")) {
-      if (line.startsWith("#EXT-X-MAP")) out.push(`#EXT-X-MEDIA-SEQUENCE:${number}`);
-      out.push(absoluteTag(line, base));
+      const map = line.startsWith("#EXT-X-MAP");
+      const init = map && !begun ? uriAttr.exec(line)?.[1] : undefined;
+      const range = /BYTERANGE="?(\d+)(?:@(\d+))?/.exec(line);
+      if (map) out.push(`#EXT-X-MEDIA-SEQUENCE:${number}`);
+      if (init === undefined || ads || (range !== null && !allRanged))
+        out.push(absoluteTag(line, base));
+      else
+        out.push(
+          ...(range === null ? [] : [`#EXT-X-BYTERANGE:${range[1]}@${range[2] ?? 0}`]),
+          absolute(init, base),
+        );
+      begun ||= map;
     } else {
+      begun = true;
       const uri = absolute(line, base);
       const tags = own.map((l) => {
         const range = rangeIn(l, uri, ends);
         return range === undefined ? l : `#EXT-X-BYTERANGE:${range.size}@${range.start}`;
       });
-      if (own.includes("#EXT-X-GAP")) lacks.push(number);
-      else out.push(`#EXT-X-MEDIA-SEQUENCE:${number}`, ...tags, uri);
+      const lacking = own.includes("#EXT-X-GAP");
+      if (lacking) lacks.push(number);
+      if (!lacking || keepsLacking) out.push(`#EXT-X-MEDIA-SEQUENCE:${number}`, ...tags, uri);
       own = [];
       number++;
     }

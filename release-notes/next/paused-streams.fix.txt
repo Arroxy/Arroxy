@@ -1,0 +1,1 @@
+A video stream you pause and resume, or a part cut from one, no longer ends up with a stretch missing or its beginning twice while shown as finished. A few rare streams still can.

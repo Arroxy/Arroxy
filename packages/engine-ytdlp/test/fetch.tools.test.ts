@@ -369,6 +369,16 @@ beforeAll(async () => {
       [...rounded.matchAll(/^(clip\d+\.ts)$/gm)].map((m) => fs.readFileSync(path.join(ts, m[1]!))),
     ),
   );
+  // The same stream as pieces of that one file, each named by its length alone, the
+  // second marked as one the site lacks, though it is there.
+  const sizeOf = (name: string) => fs.statSync(path.join(ts, name)).size;
+  fs.writeFileSync(
+    path.join(ts, "lengths.m3u8"),
+    rounded.replace(
+      /^clip(\d+)\.ts$/gm,
+      (name, n) => `${n === "1" ? "#EXT-X-GAP\n" : ""}#EXT-X-BYTERANGE:${sizeOf(name)}\nwhole.bin`,
+    ),
+  );
   // The same stream as fragmented MP4: the init and the segments of 2.08 s,
   // their first decode time 10 s on, the playlist's lengths rounded to 2 s.
   // Hand-written to that shape, not captured.
@@ -764,6 +774,78 @@ it.live.each(["paused and resumed", "cut off, which yt-dlp goes on from by itsel
       }
       expect(fs.readFileSync(fetched[0]!.path).equals(changed)).toBe(true);
     }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeFileSystem.layer, spawner))),
+);
+
+// Bug: yt-dlp skips the pieces it has before it counts them, so after a pause it read
+// the next of one file from its start again; and it fetched an init at every start and
+// counted it, so after a second pause it left a piece out.  Both ended well (yt-dlp
+// 2026.12.12, `hls.py` and `fragment.py`).
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.live.each's Effect.gen
+it.live.each([
+  ["a stream whose pieces are lengths of one file", "ts/lengths", [3, 5], undefined],
+  ["a stream of fragmented MP4", "fmp4/clip", [3, 5], undefined],
+  ["a part of one", "fmp4/clip", [6, 8], { from: 5_000, to: 25_000 }],
+] as const)("%s comes whole after two pauses", ([, name, pauses, range]) =>
+  Effect.gen(function* () {
+    const oneFile = name === "ts/lengths";
+    // Where a request for the piece stalls, a little into it.
+    const stallIn = (n: number) =>
+      oneFile
+        ? {
+            file: "/media/ts/whole.bin",
+            at: Array.from({ length: n }, (_, i) =>
+              fs.statSync(path.join(mediaDir, "ts", `clip${i}.ts`)),
+            ).reduce((sum, s) => sum + s.size, 1_000),
+          }
+        : { file: `/media/${name}${n}.m4s`, at: 1_000 };
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => pauses.forEach((n) => site.behave(stallIn(n).file))),
+    );
+    const inst = yield* ytdlp.open({
+      identity: { _tag: "anonymous" },
+      route: { _tag: "proxy", url: site.proxy },
+    });
+    const run = { ...runOf(), http: yield* viaProxy };
+    const link = fixture.mediaLink(`${name}.m3u8`);
+    const probed = yield* inst.probe({ link, run, report: quiet });
+    if (probed._tag !== "probed") throw new Error(`probed ${probed._tag}`);
+    const { offer, data } = probed.probed;
+    const fetchInto = (folder: string) =>
+      Effect.scoped(
+        inst.fetch({
+          data,
+          picks: offer.formats.map((f) => ({ format: f.id, parts: f.carries })),
+          folder,
+          ...(range === undefined ? {} : { range }),
+          run,
+          ending: Effect.never,
+          report: quiet,
+        }),
+      );
+    const straight = yield* fetchInto(tempFolder("straight"));
+    const folder = tempFolder("paused");
+    const held = () =>
+      fs
+        .readdirSync(folder)
+        .filter((n) => n.endsWith(".ytdl"))
+        .map((n) => JSON.parse(fs.readFileSync(path.join(folder, n), "utf8")))
+        .map((note) => note.downloader.current_fragment.index as number);
+    const counts: Array<number> = [];
+    for (const n of pauses) {
+      const { file, at } = stallIn(n);
+      site.misbehave(file, { _tag: "stall", at });
+      const going = yield* Effect.forkChild(fetchInto(folder));
+      yield* Effect.promise(() => site.reached(file));
+      yield* Fiber.interrupt(going);
+      counts.push(...held());
+    }
+    // Each pause left pieces to go on from, the second more of them.
+    expect(counts).toHaveLength(2);
+    expect(counts[1]).toBeGreaterThan(counts[0]!);
+    const paused = yield* fetchInto(folder);
+    const pictures = (f: string) => framesOf(f).map((x) => x.md5);
+    expect(pictures(paused[0]!.path)).toEqual(pictures(straight[0]!.path));
+  }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeFileSystem.layer, spawner))),
 );
 
 // Bug: where a site serves yt-dlp and refuses Arroxy's check, the rest of a

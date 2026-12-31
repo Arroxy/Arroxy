@@ -169,7 +169,7 @@ it("gives yt-dlp a whole playlist in its site's order, with each segment's own n
     playlist: [
       "#EXTM3U",
       "#EXT-X-MEDIA-SEQUENCE:7",
-      '#EXT-X-MAP:URI="https://a.test/x/i.mp4"',
+      "https://a.test/x/i.mp4",
       '#EXT-X-KEY:METHOD=AES-128,URI="https://a.test/x/k"',
       "#EXT-X-MEDIA-SEQUENCE:7",
       "#EXTINF:2,",
@@ -183,6 +183,28 @@ it("gives yt-dlp a whole playlist in its site's order, with each segment's own n
       "",
     ].join("\n"),
   });
+});
+
+// Hand-written: a stream with an ad of another encoder joined in.
+it("a whole playlist keeps a second init one, at which yt-dlp stops, since what it opens can't be joined to the rest", () => {
+  const text = [
+    "#EXTM3U",
+    '#EXT-X-MAP:URI="a.mp4"',
+    "#EXTINF:2,",
+    "s0.m4s",
+    "#EXT-X-DISCONTINUITY",
+    '#EXT-X-MAP:URI="b.mp4"',
+    "#EXTINF:2,",
+    "s1.m4s",
+    "#EXT-X-ENDLIST",
+  ].join("\n");
+  const { playlist } = wholePlaylist(text, "https://a.test/list.m3u8", true);
+  expect(playlist.match(/^(?:https|#EXT-X-MAP).*$/gm)).toEqual([
+    "https://a.test/a.mp4",
+    "https://a.test/s0.m4s",
+    '#EXT-X-MAP:URI="https://a.test/b.mp4"',
+    "https://a.test/s1.m4s",
+  ]);
 });
 
 // Hand-written: RFC 8216 lets a segment's tags stand in any order before it.

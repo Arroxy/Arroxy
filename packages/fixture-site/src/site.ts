@@ -1469,7 +1469,7 @@ export interface Site {
   // Makes the file at a request path (`/media/clip.mp4`, `/item/one/file`,
   // `/item/one/file/<format>`) misbehave from its next request on.
   readonly misbehave: (path: string, how: Misbehavior) => void;
-  // Resolves once a stall or a drop on the path has sent its bytes.
+  // Resolves once the stall or the drop last set on the path has sent its bytes.
   readonly reached: (path: string) => Promise<void>;
   // Ends a stall on the path: the request stalled there, if it is still open,
   // sends the rest, and one that hasn't come yet meets no stall.
@@ -1737,7 +1737,7 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
   const shots = new Map<string, Shot>();
   const reaches = new Map<
     string,
-    { readonly promise: Promise<void>; readonly resolve: () => void }
+    { readonly promise: Promise<void>; readonly resolve: () => void; used?: boolean }
   >();
   const reachOf = (p: string) => {
     let r = reaches.get(p);
@@ -2516,7 +2516,15 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
         changed.set(p, how.bytes);
         if (how.date === undefined) dates.delete(p);
         else dates.set(p, how.date);
-      } else shots.set(p, { _tag: how._tag, at: how.at, reached: () => reachOf(p).resolve() });
+      } else {
+        if (reaches.get(p)?.used === true) reaches.delete(p);
+        const reach = reachOf(p);
+        const reached = () => {
+          reach.used = true;
+          reach.resolve();
+        };
+        shots.set(p, { _tag: how._tag, at: how.at, reached });
+      }
     },
     reached: (p) => reachOf(p).promise,
     behave: (p) => {

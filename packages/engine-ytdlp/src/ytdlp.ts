@@ -3053,7 +3053,8 @@ type Notes = Effect.Success<ReturnType<typeof notesIn>>;
 // is given as it was read, since some sites give one once; or one it has pieces of
 // already (`held`) whose playlist Arroxy isn't given.  Any other stays FFmpeg's,
 // and so does one FFmpeg must cut or map (`ffmpeg_args`, `ffmpeg_args_out`), since
-// a download that fails would cost more.
+// a download that fails would cost more.  A stream yt-dlp reads of its own accord
+// and has pieces of is given its playlist too (`playlistToGoOn`).
 const readByYtdlp = (
   run: Run,
   info: Obj,
@@ -3066,7 +3067,12 @@ const readByYtdlp = (
   };
   const read = (f: Obj): Effect.Effect<Obj, DownloaderError> =>
     Effect.gen(function* () {
-      if (!ids.has(str(f, "format_id") ?? "") || protocolOf(f) !== "m3u8" || cut(f)) return f;
+      if (!ids.has(str(f, "format_id") ?? "")) return f;
+      if (protocolOf(f) === "m3u8_native" && held(f)) {
+        const playlist = yield* playlistToGoOn(run, f);
+        return playlist === undefined ? f : { ...f, hls_media_playlist_data: playlist };
+      }
+      if (protocolOf(f) !== "m3u8" || cut(info) || cut(f)) return f;
       const playlist = yield* playlistFor(run, f);
       if (typeof playlist !== "string" && !playlist.fits) return { ...f, [LACKS]: playlist.lacks };
       if (playlist === "not given" || playlist === "unfinished") {
@@ -3086,12 +3092,29 @@ const readByYtdlp = (
         ...(typeof playlist === "string" ? {} : { hls_media_playlist_data: playlist.playlist }),
       };
     });
-  return cut(info)
-    ? Effect.succeed(info)
-    : Effect.map(Effect.forEach(objs(info, "formats"), read), (formats) =>
-        info["formats"] === undefined ? info : { ...info, formats },
-      );
+  return Effect.map(Effect.forEach(objs(info, "formats"), read), (formats) =>
+    info["formats"] === undefined ? info : { ...info, formats },
+  );
 };
+// The playlist for yt-dlp to go on with a stream `f` it began on its site's own:
+// after a pause it would join wrong segments (`wholePlaylist`).  Asked for in place
+// of yt-dlp, which then asks for none.  Absent where Arroxy isn't given it, or not to
+// its end: yt-dlp then asks by itself, and may join wrong ones.
+const playlistToGoOn = (run: Run, f: Obj) =>
+  Effect.gen(function* () {
+    const given = str(f, "hls_media_playlist_data");
+    const url = str(f, "url");
+    const asked = askedOf(run, f);
+    const got =
+      given !== undefined && url !== undefined
+        ? { text: given, at: url }
+        : asked === undefined
+          ? undefined
+          : yield* textOf(asked);
+    return got !== undefined && /^\s*#EXT-X-ENDLIST/m.test(got.text)
+      ? wholePlaylist(got.text, got.at, true).playlist
+      : undefined;
+  });
 // The sequence numbers of the segments a stream's playlist says it lacks.
 const LACKS = "arroxy_lacks";
 // The playlist of the stream `f` for yt-dlp's own downloader (`wholePlaylist`), and
@@ -3112,7 +3135,7 @@ const playlistFor = (run: Run, f: Obj) =>
     const fits =
       m.segments.length > whole.lacks.length &&
       !has("#EXT-X-MAP") &&
-      (whole.playlist.match(/^#EXT-X-MAP/gm) ?? []).length <= 1 &&
+      (got.text.match(/^\s*#EXT-X-MAP/gm) ?? []).length <= 1 &&
       !(m.segments[0]!.map !== undefined && has("#EXT-X-DISCONTINUITY"));
     return { ...whole, fits };
   });
@@ -4535,7 +4558,11 @@ const fetchPart = (c: Call, picks: ReadonlyArray<Pick>, range: Range) =>
         if (p === undefined) return yield* noIndex(id, "uncovered");
         if (p._tag === "none") return yield* noIndex(id, p.reason);
         plans.set(id, {
-          patch: { protocol: "m3u8_native", hls_media_playlist_data: p.playlist },
+          patch: {
+            protocol: "m3u8_native",
+            hls_media_playlist_data: wholePlaylist(p.playlist, str(format(id), "url") ?? "", true)
+              .playlist,
+          },
           startsAt: p.startsAt,
           seconds: p.seconds,
           ...(p.bytes === undefined ? {} : { bytes: p.bytes }),
