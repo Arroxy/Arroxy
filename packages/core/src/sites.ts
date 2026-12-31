@@ -18,10 +18,10 @@
 // and yt-dlp, and in a dev or test core the fixture site's (`siteRules`);
 // each attempt on the route setting; the tools each call declares,
 // readied by Host before the call takes a slot; the classes backoff,
-// cooldown, reprobe, not yet and identity; the gate: each site's pacing,
-// the cooldowns that hold every step they cover, which route an attempt
-// takes and, once seeding is built, the incoming port; and the thumbnail
-// cache.  A backoff holds only its own step: a limit that is the site's is
+// cooldown, reprobe, not yet and identity; which route an attempt takes and,
+// once seeding is built, the incoming port; and the thumbnail cache.  Each
+// site's pacing, and the cooldowns that hold every step they cover, are its
+// gate's (`site-gates.ts`).  A backoff holds only its own step: a limit that is the site's is
 // a cooldown.  Cooldowns and each step's backoff are kept in Sites' tables
 // until they end (ARCHITECTURE.md, Waits, "A held step is offered again").
 // An extra's subtitles and thumbnail are fetches of their own, which a
@@ -46,7 +46,6 @@ import { APP_VERSION } from "@arroxy/contract/handshake";
 import { NodeFileSystem, NodeHttpClient } from "@effect/platform-node";
 import {
   Cause,
-  Clock,
   Deferred,
   Duration,
   Effect,
@@ -144,6 +143,16 @@ import { ChosenAt } from "./dispatcher.ts";
 import { makeFeed } from "./feed.ts";
 import { type AccountWait, makeAccountTries } from "./account-tries.ts";
 import { type ListAccount, listAccountKey, makeListAccounts } from "./list-accounts.ts";
+import {
+  type GateKey,
+  makeSiteGates,
+  pacingKey,
+  type Pass,
+  rebased,
+  type Refused,
+  RESETS_FROM,
+  type Wait,
+} from "./site-gates.ts";
 import { makeTries, type Pace, untried, updated, type Versions } from "./site-tries.ts";
 import { type GiveUpAfter, makeGivingUp, waitAfter } from "./giving-up.ts";
 import { isOwnVersion, LOOK_KEY, toolKey } from "./tools.ts";
@@ -2061,8 +2070,8 @@ const everyRule: ReadonlyArray<SiteRule> = [
 ];
 // Download connections: the setting, capped by the site rule, and one signed
 // in, so no setting can hammer a site or risk an account.
-const connectionsOf = (setting: number, rule: Pacing, identity: Identity) =>
-  identity._tag === "signed_in" ? 1 : Math.max(1, Math.min(setting, rule.connections));
+const connectionsOf = (setting: number, most: number, identity: Identity) =>
+  identity._tag === "signed_in" ? 1 : Math.max(1, Math.min(setting, most));
 
 // What a link is, with no request, so a share link's is what its rule says
 // before its probe follows it.  `names`: an item, a list, or both, an
@@ -2960,9 +2969,6 @@ const COOLDOWN = 15 * 60 * 1_000_000; // when a site says slow down but not for 
 // How many different links to files a site refuses in a row before it is taken
 // to refuse this network, not each link.
 const FILES_REFUSED = 3;
-// A limit set for longer than this is a quota, not a request to slow down:
-// its hold says when it resets (`holdOf`).
-const QUOTA_FROM = 60 * 60 * 1_000_000;
 // The longest wait a site may ask for.
 const LONGEST_WAIT = 30 * 24 * 60 * 60 * 1_000_000;
 // The wait a site asks for in milliseconds, whole, or `undefined` for one no
@@ -2989,11 +2995,6 @@ const FRESH_BUDGET = 64 * 1024 * 1024;
 // says of its links' expiry: a post or video may change at its site, which
 // only a new probe sees.
 const FRESH_FOR = 60 * 60 * 1_000_000;
-// How many requests someone waits on, a look-up's own probe or a task's
-// extra, may run past a site's cap before the next waits for a
-// place under it, as many as Start now runs past the slots
-// (ARCHITECTURE.md, Waits, "Start now jumps the queue").
-const WAITED_ON_PAST = 3;
 // Each downloader's main tool, whose version its fetch data records.
 const mainTool = (d: Downloader): ToolName | undefined => d.tools.probe[0];
 
@@ -3003,14 +3004,13 @@ const constant = <A>(a: A) => ({ get: Effect.succeed(a), changes: Stream.empty }
 // Gentle downloads' factor: it scales every spacing, anonymous included,
 // the site rules' and a thumbnail allowance's, never as values that
 // replace them; signed in, it also scales the account's spacing and
-// divides its hourly budget (`accountPacing`).  A look-up's own probe,
+// divides its hourly budget (site-gates.ts).  A look-up's own probe,
 // which a person waits on, keeps Off's (`lookUp`).
 const factorOf = (g: Gentle) =>
   g === "off" ? 1 : g === "balanced" ? 3 : g === "careful" ? 8 : Math.max(1, g.factor);
 
 // Event keys Sites' holds wake on.  A cooldown and a backoff are bound to
 // their route, so they also wake on the route setting changing.
-const pacingKey = (site: string) => `pacing:${site}`;
 /** Wakes what waits for a drive to take what a fetch left in this work folder (`savingIn`). */
 export const savedKey = (folder: string) => `saved:${path.basename(folder)}`;
 // Named beside it by a signed-in step's hold; Sites never wakes it.  The queue
@@ -3999,8 +3999,8 @@ export interface Tried {
 // the wait again: the site asked to slow down again, refused this network
 // again, gave no answer, or answered with an error.
 type TrialEnd = "slow_down" | "blocked" | "no_answer" | "server_error";
-// How an attempt's end settles the cooldowns whose trial it holds
-// (`Limit.trial`), the one place a trial's end is decided: it got
+// How an attempt's end settles what it tries for all at its site
+// (`Pass.tries`), the one place a trial's end is decided: it got
 // through, which ends each of them for every step; the site turned it
 // back (`turns`: asked to slow down or refused this network, on any of
 // its limits, or answered with an error or not at all, before its first
@@ -4303,38 +4303,9 @@ interface Span {
 // `tryAt`").
 const triesPast = (a: Attempt, tryAt: Micros | undefined, held: Span) =>
   tryAt !== undefined && a.identity === "anonymous" && tryAt > held.stamp;
-// A hold begun while the clock ran ahead, as a wrong RTC or a restored
-// snapshot sets it, begins at `at` instead, for as long as it was to last
-// (ARCHITECTURE.md, Waits, "A held step is offered again").  Its stamp
-// stays: the stamp clock never goes back.
-const rebased = <S extends { readonly since: Micros; readonly until: Micros }>(
-  s: S,
-  at: Micros,
-): S => (s.since > at ? { ...s, since: at, until: at + (s.until - s.since) } : s);
 
-// A cooldown: it holds every step at its site on its route, narrowed to one
-// identity or one kind of request where the class says so (`outcomeOf`).
-// `trial`: the one step Try now let through.
-interface Limit extends Span {
-  // Set where a limit is given a length over `QUOTA_FROM`, and kept as it
-  // is extended or tried again; no Try now passes it.  Only its span is
-  // stored, so after a restart a limit whose extension or doubling went
-  // past `QUOTA_FROM` reads as one too.
-  quota?: true;
-  readonly site: string;
-  readonly route: string;
-  readonly identity?: Identity["_tag"];
-  readonly request?: string;
-  // The limit's latest answer refused this network: a block, never a
-  // quota however long it grows, so Try now always passes it.  Stored, so
-  // a restart words it the same.
-  readonly blocked?: true;
-  trial?: string;
-  // The turn of the trial that started it again or spent its Try now
-  // (`Settled`), in memory alone: after a restart its hold says only that
-  // the site asked to slow down.
-  readonly tried?: ReadonlyArray<Tried>;
-}
+// A refusal, by the site that gave it, which may not be the step's own.
+type SiteRefused = Refused & { readonly site: string };
 // `e` with `secret` left out of what the downloader said, which a log, a
 // failure's words and a diagnostics record may carry.
 const withoutSecret = (e: DownloaderError, secret: string): DownloaderError =>
@@ -4346,21 +4317,6 @@ const withoutSecret = (e: DownloaderError, secret: string): DownloaderError =>
 const allowanceKey = (site: string, route: string, engine: string) =>
   `${site}\0${route}\0${engine}`;
 const allowanceWakeKey = (site: string, engine: string) => `allowance:${site}:${engine}`;
-// What a cooldown holds, which keys it.
-type LimitOn = Omit<Limit, keyof Span | "trial" | "quota" | "tried">;
-const limitKey = (l: LimitOn) =>
-  [
-    "cooldown",
-    l.site,
-    l.route,
-    ...(l.identity === undefined ? [] : [`as=${l.identity}`]),
-    ...(l.request === undefined ? [] : [`request=${l.request}`]),
-  ].join(":");
-const covers = (l: Limit, a: Attempt) =>
-  l.site === a.site &&
-  l.route === a.route &&
-  (l.identity === undefined || l.identity === a.identity) &&
-  (l.request === undefined || l.request === a.request);
 
 // A downloader's offer or header whose own link names nothing Sites can key:
 // the adapter and the site rules disagree, which no retry, other downloader
@@ -5133,19 +5089,15 @@ export const makeSites = Effect.fn(function* (deps: {
   const quietSteps = new Map<string, { readonly since: Micros; readonly site: string }>();
   // The steps whose running attempt went out past the slots and the cap,
   // as Start now's and the question lane's do, until it is through with the
-  // site or moves into its turn: its site and its lease.
+  // site or moves into its turn: its place at the site and its lease.
   // The steps Back in line moved into their turn (`intoTurn`): every later
   // attempt of their run, at the next downloader or as another identity,
   // goes in its turn too, until the run ends.
   const sentBack = new Set<string>();
   const runningPast = new Map<
     string,
-    { readonly site: string; readonly intoSlot: Lease["intoSlot"]; readonly waitedOn: boolean }
+    { readonly pass: Pass; readonly intoSlot: Lease["intoSlot"] }
   >();
-  // The steps whose running attempt someone waits on, a look-up's own
-  // probe or a task's extra, past its site's cap, though in a slot,
-  // until it is through with the site.
-  const waitedOnPast = new Set<string>();
   // The most each step's attempts got, by step, in the unit they said it
   // in, until the step ends (a step run again, as a fetch after its file
   // came corrupt, starts from nothing) or its task does: progress is the
@@ -5292,23 +5244,9 @@ export const makeSites = Effect.fn(function* (deps: {
   const scratchRoot = path.join(dataFolder, "tmp");
   yield* Effect.ignore(files.remove(scratchRoot));
 
-  // ---- The gate.  Each site's requests running, of them those let past
-  // its cap (`pacing`), and when the last one started, with the gap drawn
-  // for the next, before Gentle.
-  // Of those past it, `waitedOn` are requests someone waits on
-  // (`waitedOnPast`).
-  const paced = new Map<
-    string,
-    { running: number; past: number; waitedOn: number; last: Micros; gap: Micros }
-  >();
-  // The cooldowns in force, by `limitKey`, each written through to
-  // `sites_cooldowns`, whose rows each start reads back once it has
-  // deleted what ended while no daemon ran; a trial isn't kept, since no
-  // attempt outlives its daemon.  A step's retries live only in
-  // `sites_retries`, read as the step is offered, so only steps that met
-  // an error cost a row.  Pacing isn't kept: a site's spacing is seconds,
-  // and its running requests are this daemon's own.
-  const limits = new Map<string, Limit>();
+  // ---- What a step met before, which its next offer reads.
+  // A step's retries live only in `sites_retries`, read as the step is
+  // offered, so only steps that met an error cost a row.
   // The downloaders whose own allowance at a site is spent, each until it
   // resets, by site, route and downloader; written through to
   // `sites_cooldowns` with its `downloader`, so a restart reads it back.
@@ -5323,49 +5261,23 @@ export const makeSites = Effect.fn(function* (deps: {
         + iif(failing IS NULL, ${FORGET}, ${FORGET_FAILING})
       WHERE expires > max(${at}, coalesce(until - max(0, since - ${at}), ${at}))
         + iif(failing IS NULL, ${FORGET}, ${FORGET_FAILING})`.pipe(Effect.orDie);
-    yield* sql`DELETE FROM sites_cooldowns WHERE until <= ${at}`.pipe(Effect.orDie);
+    yield* sql`DELETE FROM sites_cooldowns WHERE until <= ${at} AND downloader IS NOT NULL`.pipe(
+      Effect.orDie,
+    );
     yield* sql`DELETE FROM sites_retries WHERE expires <= ${at}`.pipe(Effect.orDie);
     // One a download still waits on stays until that download ends.
     yield* sql`DELETE FROM sites_identities WHERE at <= ${at - KEEP_IDENTITY}
       AND json_extract(why, '$.wait.held') IS NOT 1`.pipe(Effect.orDie);
-    yield* sql`DELETE FROM sites_account_starts WHERE at <= ${at - HOUR}`.pipe(Effect.orDie);
     const rows = yield* sql<{
       readonly site: string;
       readonly route: string;
-      readonly identity: string | null;
-      readonly request: string | null;
-      readonly downloader: string | null;
+      readonly downloader: string;
       readonly since: number;
       readonly until: number;
-      readonly stamp: number;
-      readonly blocked: number;
-    }>`SELECT site, route, identity, request, downloader, since, until, stamp, blocked
-      FROM sites_cooldowns`.pipe(Effect.orDie);
-    for (const r of rows) {
-      // A downloader's own allowance isn't a limit on the site: it never
-      // holds an attempt, and its step's ladder skips that downloader.
-      if (r.downloader !== null) {
-        const { since, until } = r;
-        spentAllowances.set(allowanceKey(r.site, r.route, r.downloader), { since, until });
-        continue;
-      }
-      const l: Limit = {
-        site: r.site,
-        route: r.route,
-        ...(r.identity === null ? {} : { identity: r.identity as Identity["_tag"] }),
-        ...(r.request === null ? {} : { request: r.request }),
-        since: r.since,
-        until: r.until,
-        stamp: r.stamp,
-        ...(r.blocked === 1
-          ? { blocked: true as const }
-          : // Only its span is kept, so one that is long reads back as a quota.
-            r.until - r.since > QUOTA_FROM
-            ? { quota: true as const }
-            : {}),
-      };
-      limits.set(limitKey(l), l);
-    }
+    }>`SELECT site, route, downloader, since, until FROM sites_cooldowns
+      WHERE downloader IS NOT NULL`.pipe(Effect.orDie);
+    for (const { site, route, downloader, since, until } of rows)
+      spentAllowances.set(allowanceKey(site, route, downloader), { since, until });
   }
   // A write of what only a later try or the next start reads back, such as
   // a step's retries: what is in force now is in memory or in the hold its
@@ -5382,6 +5294,14 @@ export const makeSites = Effect.fn(function* (deps: {
       onNone: () => false,
       onSome: (f) => !reported.has(f),
     });
+  const gates = yield* makeSiteGates({
+    sql,
+    stamped,
+    noted,
+    onKey,
+    ruleOf: pacingOf,
+    accountRuleOf: accountOf,
+  });
   const accountTries = yield* makeAccountTries({
     sql,
     now,
@@ -5413,21 +5333,10 @@ export const makeSites = Effect.fn(function* (deps: {
     const list = listOf(s, fromList);
     return list === undefined ? undefined : { list, ...on, account: signInAccount(c) };
   };
-  const keepLimit = (l: Limit) =>
-    noted(sql`INSERT OR REPLACE INTO sites_cooldowns
-      (site, route, identity, request, since, until, stamp, blocked)
-      VALUES (${l.site}, ${l.route}, ${l.identity ?? null}, ${l.request ?? null},
-        ${l.since}, ${l.until}, ${l.stamp}, ${l.blocked === true ? 1 : 0})`);
-  // Every cooldown and spent allowance `rebased` at `at`, as when the clock
-  // was set back while this daemon ran.
-  const rebaseLimits = (at: Micros) =>
+  // Every spent allowance `rebased` at `at`, as when the clock was set back
+  // while this daemon ran.
+  const rebaseAllowances = (at: Micros) =>
     Effect.gen(function* () {
-      for (const [key, l] of limits)
-        if (l.since > at) {
-          const r = rebased(l, at);
-          limits.set(key, r);
-          yield* keepLimit(r);
-        }
       for (const [key, s] of spentAllowances)
         if (s.since > at) {
           const r = rebased(s, at);
@@ -5452,7 +5361,7 @@ export const makeSites = Effect.fn(function* (deps: {
     Effect.gen(function* () {
       const key = allowanceKey(site, route, engine);
       const at = yield* now;
-      yield* rebaseLimits(at);
+      yield* rebaseAllowances(at);
       const end = Math.max(until, standingAllowance(site, route, engine, at)?.until ?? 0);
       spentAllowances.set(key, { since: at, until: end });
       yield* noted(sql`INSERT OR REPLACE INTO sites_cooldowns
@@ -5491,10 +5400,6 @@ export const makeSites = Effect.fn(function* (deps: {
         tryNow: false,
       };
     });
-  const dropLimit = (l: Limit) =>
-    noted(sql`DELETE FROM sites_cooldowns WHERE site = ${l.site} AND route = ${l.route}
-      AND identity IS ${l.identity ?? null} AND request IS ${l.request ?? null}
-      AND downloader IS NULL`);
 
   // A step's retries at `at`, none once it got an answer or stayed quiet
   // past `expires`.  A step of a later epoch than its task's rows ends
@@ -5602,262 +5507,82 @@ export const makeSites = Effect.fn(function* (deps: {
           )
         : onEnd(e);
 
-  // A quota (`Limit.quota`) says when it resets.  Never Try now: a trial
-  // that fails holds twice as long, past the reset the site named.
+  // What a step that goes out as `identity` waits for at the gate of `site`.
+  // Never Try now on a limit that resets: a trial that fails holds twice as
+  // long, past the time the site named.  Nor on a signed-in step: a site that
+  // told an account to stop gets no request from it until the time is up.
   // A block says only that the site refused this network, or, at a site
   // that demands a site proof, this network or the request: the tool's
-  // words don't tell the two apart.  Try now passes it as a cooldown's
-  // trial.
-  const holdOf = (l: Limit, a: Attempt): Hold => {
-    // Only a step as the one tried hears of the try: another, as one
-    // signed in, wasn't.  Else a block names the tries, the account's
-    // included, that led to it (`accountTries`).
-    const tried = l.tried?.every((t) => t.identity === a.identity)
-      ? l.tried
-      : l.blocked === true && a.identity === "anonymous"
-        ? accountTries.triedAt(l)
-        : undefined;
-    const params = { site: l.site, ...(tried === undefined ? {} : { tried }) };
-    return {
-      ...(l.quota === true
-        ? { code: "quota" as const, params: { site: l.site, at: rfc3339(l.until) } }
-        : l.blocked === true
-          ? {
-              code: "blocked" as const,
-              params: { ...params, proof: siteProofOf(l.site) !== undefined },
-            }
-          : { code: "cooldown" as const, params }),
-      since: l.since,
-      until: l.until,
-      keys: [limitKey(l), ROUTE_KEY],
-      startNow: false,
-      // Never on a signed-in step: a site that told an account to stop gets
-      // no request from it until the cooldown ends.
-      tryNow: a.identity === "anonymous" && l.quota !== true,
-    };
-  };
-
-  // A step Try now let up to a limit whose trial another step holds: it
-  // waits on that trial, which wakes it by the limit's key, or on the
-  // limit's end, and nothing passes it.
-  const afterTrialOf = (l: Limit, a: Attempt): Hold => ({
-    ...holdOf(l, a),
-    code: "after_trial",
-    params: { site: l.site },
-    startNow: false,
-    tryNow: false,
-  });
-
-  // The limit that holds an attempt, or none, Try now letting it through
-  // each it covers as that limit's trial: one step at a time, whose
-  // `tryAt` is newer than the limit (`triesPast`).  The trial is claimed
-  // here, as the step passes, so no second step passes while this one goes
-  // on to start; `release` lets it go when the step doesn't start after all.
-  const gateOf = (a: Attempt, id: string, at: Micros, tryAt: Micros | undefined) => {
-    const passed: Array<Limit> = [];
-    for (const [key, l] of limits) {
-      if (l.until <= at) {
-        limits.delete(key);
-        continue;
-      }
-      if (!covers(l, a)) continue;
-      const tried = l.quota !== true && triesPast(a, tryAt, l);
-      if (!tried || l.trial !== undefined) {
-        for (const p of passed) delete p.trial;
-        // Let up by Try now while another step is the trial: it waits on
-        // that trial's end, which says for it too.
+  // words don't tell the two apart.
+  const waitHoldOf = (
+    at: GateKey,
+    identity: Identity["_tag"],
+    { key, standing: s }: Wait,
+  ): Hold => {
+    const { site } = at;
+    switch (s._tag) {
+      case "full":
+        // No time: it lifts when one of the site's requests ends, which can
+        // take as long as a download.
         return {
-          _tag: "hold",
-          hold: tried ? afterTrialOf(l, a) : holdOf(l, a),
-        } as const;
+          code: "pacing",
+          params: { site, cap: true },
+          since: s.since,
+          keys: [key],
+          startNow: true,
+          tryNow: false,
+        };
+      case "pause":
+      case "hour":
+        return {
+          code: "pacing",
+          params: { site, cap: false },
+          since: s.since,
+          until: s.until,
+          keys: [key],
+          startNow: false,
+          tryNow: false,
+        };
+      // It waits on the trial, whose end wakes it, or on the time it would
+      // have had, and nothing passes it.
+      case "trying":
+        return {
+          code: "after_trial",
+          params: { site },
+          since: s.since,
+          until: s.until,
+          keys: [key, ROUTE_KEY],
+          startNow: false,
+          tryNow: false,
+        };
+      case "closed": {
+        // Only a step as the one tried hears of the try: another, as one
+        // signed in, wasn't.  Else a block names the tries, the account's
+        // included, that led to it (`accountTries`).
+        const tried = s.tried?.every((t) => t.identity === identity)
+          ? s.tried
+          : s.why === "blocked" && identity === "anonymous"
+            ? accountTries.triedAt(at)
+            : undefined;
+        const params = { site, ...(tried === undefined ? {} : { tried }) };
+        return {
+          ...(s.resets
+            ? { code: "quota" as const, params: { site, at: rfc3339(s.until) } }
+            : s.why === "blocked"
+              ? {
+                  code: "blocked" as const,
+                  params: { ...params, proof: siteProofOf(site) !== undefined },
+                }
+              : { code: "cooldown" as const, params }),
+          since: s.since,
+          until: s.until,
+          keys: [key, ROUTE_KEY],
+          startNow: false,
+          tryNow: identity === "anonymous" && !s.resets,
+        };
       }
-      l.trial = id;
-      turns.delete(id);
-      passed.push(l);
     }
-    return { _tag: "pass" } as const;
   };
-  // A trial that won't go out: the next step Try now lets through may, so
-  // the steps held on its limit wake.
-  const release = (id: string) =>
-    Effect.andThen(
-      Effect.forEach(
-        [...limits.values()].filter((l) => l.trial === id),
-        (l) => {
-          delete l.trial;
-          return onKey(limitKey(l));
-        },
-        { discard: true },
-      ),
-      host.hostEnded(id, { _tag: "none" }),
-    );
-
-  // The request cap, unless the request may go past it, then the spacing
-  // since the site's last request started, scaled by Gentle, which nothing
-  // lifts.  A request that goes past the cap never counts under it
-  // (ARCHITECTURE.md, Waits, "Start now jumps the queue").
-  // The cap's hold says `cap`: it has no time, lifting when one of the
-  // site's requests ends, which can take as long as a download.
-  // `chosenAt`: when the queue chose the step, or now (`ChosenAt`): a turn
-  // that came up since isn't its own.
-  const pacing = (
-    site: string,
-    at: Micros,
-    pastCap: boolean,
-    factor: number,
-    chosenAt = at,
-  ): Hold | undefined => {
-    const p = paced.get(site);
-    if (p === undefined) return undefined;
-    const base = { code: "pacing" as const, since: at, keys: [pacingKey(site)] };
-    if (!pastCap && p.running - p.past >= pacingOf(site).requests)
-      return { ...base, params: { site, cap: true }, startNow: true, tryNow: false };
-    // Times are whole microseconds (migrations/first.ts).
-    // A start the clock has since gone back past counts as made now.
-    if (p.last > at) p.last = at;
-    const next = Math.ceil(p.last + p.gap * factor);
-    return next > chosenAt
-      ? { ...base, params: { site, cap: false }, until: next, startNow: false, tryNow: false }
-      : undefined;
-  };
-
-  // When each site's pacing is woken next, on the monotonic clock.
-  const turnDue = new Map<string, { readonly due: Micros; wake?: Fiber.Fiber<void> }>();
-  // Wakes every step the site's pacing holds once `hold`'s time comes, whichever
-  // step got it.  One the cap holds has no time of its own, and a pass of the
-  // queue skips it for one that got a time, which may be paused or removed
-  // before that comes: only an end of the site's requests would wake it.  One
-  // wake waits for each site, the soonest: the steps offered then bring the next.
-  const wakeInTurn = (site: string, hold: Hold) =>
-    // Whole, so no time stays kept with nothing to wake it.
-    Effect.uninterruptible(
-      Effect.gen(function* () {
-        if (hold.code !== "pacing" || hold.until === undefined) return;
-        const wait = Math.max(0, Math.ceil(hold.until - (yield* now)));
-        const due = Number((yield* Clock.monotonicTimeNanos) / 1000n) + wait;
-        const next = turnDue.get(site);
-        // The two clocks are read a moment apart, so one time never reads as the
-        // same twice.
-        if (next !== undefined && next.due <= due + 100_000) return;
-        const own: { readonly due: Micros; wake?: Fiber.Fiber<void> } = { due };
-        turnDue.set(site, own);
-        if (next?.wake !== undefined) yield* Fiber.interrupt(next.wake);
-        own.wake = yield* Effect.forkDetach(
-          Effect.andThen(
-            Effect.sleep(Duration.micros(BigInt(wait))),
-            Effect.suspend(() => {
-              if (turnDue.get(site) !== own) return Effect.void;
-              turnDue.delete(site);
-              return onKey(pacingKey(site));
-            }),
-          ),
-        );
-      }),
-    );
-
-  // Each site's account's last signed-in start, with the gap drawn for its
-  // next; after a restart, the last start its table kept and the account's
-  // shortest gap.
-  const accountLast = new Map<string, { last: Micros; gap: Micros }>();
-  // When each site's account was first found to have starts later than now,
-  // made while the clock ran ahead, on the monotonic clock, which no
-  // correction moves: they count as made then.  The times kept stay as they
-  // are, since it may be the clock now that is behind, and a rewrite would
-  // let the account past its hour once that is set right.
-  const accountAhead = new Map<string, Micros>();
-  const lastAccountStart = (site: string) =>
-    Effect.gen(function* () {
-      const kept = accountLast.get(site);
-      if (kept !== undefined) return kept;
-      const rows = yield* sql<{ readonly at: number | null }>`
-        SELECT max(at) AS at FROM sites_account_starts WHERE site = ${site}`.pipe(Effect.orDie);
-      const at = rows[0]?.at;
-      if (at === null || at === undefined) return undefined;
-      const last = { last: at, gap: Math.round(accountOf(site).spacing[0] * 1000) };
-      accountLast.set(site, last);
-      return last;
-    });
-  // Signed in, on top of the site's pacing: the account's spacing since its
-  // last request started, then its hourly budget, each by Gentle's factor
-  // (`factorOf`), which a look-up's own probe doesn't take.
-  // Neither Start now nor Try now passes them (ARCHITECTURE.md, Waits,
-  // "Start now jumps the queue but never risks an account").
-  const accountPacing = (site: string, at: Micros, factor: number, chosenAt = at) =>
-    Effect.gen(function* () {
-      const base = {
-        code: "pacing",
-        params: { site, cap: false },
-        since: at,
-        keys: [pacingKey(site)],
-      };
-      const p = yield* lastAccountStart(site);
-      if (p !== undefined) {
-        if (p.last > at) p.last = at;
-        const next = Math.ceil(p.last + p.gap * factor);
-        if (next > chosenAt)
-          return {
-            ...base,
-            until: next,
-            startNow: false,
-            tryNow: false,
-          } as Hold;
-      }
-      const kept = yield* sql<{
-        readonly at: number;
-      }>`SELECT at FROM sites_account_starts
-        WHERE site = ${site} AND at > ${chosenAt - HOUR} ORDER BY at`.pipe(Effect.orDie);
-      const past = kept.filter((s) => s.at <= at);
-      let starts = past;
-      if (past.length === kept.length) accountAhead.delete(site);
-      else {
-        const mono = Number((yield* Clock.monotonicTimeNanos) / 1000n);
-        const found = Math.min(accountAhead.get(site) ?? mono, mono);
-        accountAhead.set(site, found);
-        const since = mono - found;
-        if (since < HOUR)
-          starts = [...past, ...kept.slice(past.length).map(() => ({ at: at - since }))].toSorted(
-            (a, b) => a.at - b.at,
-          );
-        else
-          yield* noted(sql`DELETE FROM sites_account_starts WHERE site = ${site} AND at > ${at}`);
-      }
-      if (starts.length < Math.max(1, Math.floor(accountOf(site).hourly / factor)))
-        return undefined;
-      return {
-        ...base,
-        until: starts[0]!.at + HOUR,
-        startNow: false,
-        tryNow: false,
-      } as Hold;
-    });
-  // A signed-in request started: it counts against the account's budget,
-  // and the gap to the account's next start is drawn.
-  const accountStarted = (site: string, at: Micros) =>
-    Effect.gen(function* () {
-      const [min, max] = accountOf(site).spacing;
-      const gap = Math.round((yield* Random.nextBetween(min, max)) * 1000);
-      accountLast.set(site, { last: at, gap });
-      yield* sql`DELETE FROM sites_account_starts WHERE at <= ${at - HOUR}`.pipe(Effect.orDie);
-      yield* sql`INSERT INTO sites_account_starts (site, at) VALUES (${site}, ${at})`.pipe(
-        Effect.orDie,
-      );
-    });
-
-  // An account's start that sent no request, as a downloader's "can't read
-  // this" is: given back, so it counts toward neither the account's spacing
-  // nor its hour.
-  const accountUnstarted = (
-    site: string,
-    at: Micros,
-    before: { readonly last: Micros; readonly gap: Micros } | undefined,
-  ) =>
-    Effect.gen(function* () {
-      if (accountLast.get(site)?.last === at) {
-        if (before === undefined) accountLast.delete(site);
-        else accountLast.set(site, before);
-      }
-      yield* noted(sql`DELETE FROM sites_account_starts WHERE site = ${site} AND at = ${at}`);
-    });
 
   // Whether the site has no working sign-in, for good as far as Sign-ins
   // knows: never while a read of the browser is still to say.
@@ -5931,7 +5656,7 @@ export const makeSites = Effect.fn(function* (deps: {
       return yield* startsAs(site, key);
     });
   // `Hold.followsUse` of a look-up of the item `key` at `site`, held by `h`,
-  // which Try now passes only where the step went signed out (`holdOf`).  Who
+  // which Try now passes only where the step went signed out (`waitHoldOf`).  Who
   // it goes out as is read by `site`, so another site's block, as that of a
   // page's video, doesn't follow the use there; nor does one of an item that
   // kept an identity, which `whoFor` reads before any use.  A failed read
@@ -7056,92 +6781,21 @@ export const makeSites = Effect.fn(function* (deps: {
       );
     });
 
-  // A new limit, or a longer one: a failed trial starts it again from now,
-  // at least twice as long, under a new stamp, waking the steps after it;
-  // another step meeting it only extends it.  Spending the trial's press
-  // on its other limits is `settle`'s.
-  // `turn`: this step's where it was a trial, past this limit or its own
-  // backoff, which the limit's hold names where the trial starts or restarts it.
-  const limit = (
-    l: LimitOn,
-    id: string,
-    at: Micros,
-    length: Micros,
-    turn?: Tried,
-  ): Effect.Effect<Limit> =>
+  // A host's trial that ended with no word on the host.
+  const hostEnded = (id: string) => host.hostEnded(id, { _tag: "none" });
+  // Settles what an attempt holds at its site's gate, its `pass` there and the
+  // scope that holds it, `place`, as `Settled` says.
+  const settle = (id: string, place: Scope.Closeable, pass: Pass, end: Settled) =>
     Effect.gen(function* () {
-      const key = limitKey(l);
-      const had = limits.get(key);
-      // The latest answer says whether it is a block, which is never a quota.
-      const quota = (long: boolean) => (l.blocked !== true && long ? { quota: true as const } : {});
-      const latest = (h: Limit): Limit => {
-        const { blocked: _, quota: __, ...rest } = h;
-        return l.blocked === true ? { ...rest, blocked: true } : rest;
-      };
-      const next: Limit =
-        had === undefined || had.until <= at
-          ? {
-              ...l,
-              since: at,
-              until: at + length,
-              stamp: yield* stamped,
-              ...quota(length > QUOTA_FROM),
-              ...(turn === undefined ? {} : { tried: [turn] }),
-            }
-          : had.trial === id
-            ? {
-                ...l,
-                since: at,
-                until: at + Math.max(length, 2 * (had.until - had.since)),
-                stamp: yield* stamped,
-                ...quota(length > QUOTA_FROM || had.quota === true),
-                ...(turn === undefined ? {} : { tried: [turn] }),
-              }
-            : {
-                ...latest(had),
-                until: Math.max(had.until, at + length),
-                ...quota(length > QUOTA_FROM || had.quota === true),
-              };
-      limits.set(key, next);
-      yield* keepLimit(next);
-      // A trial that failed: the steps waiting on it (`after_trial`) hear
-      // the cooldown is back, longer, at once.  So do the steps it holds when
-      // it turns from a cooldown to a block or back, whose words change.
-      if (
-        (had?.trial === id && next !== had) ||
-        (had !== undefined && had.until > at && had.blocked !== next.blocked)
-      )
-        yield* onKey(key);
-      return next;
-    });
-
-  // An attempt's end, for the cooldowns whose trial it holds (`Settled`),
-  // waking the steps held on each.  A spent limit keeps its length.
-  const settle = (id: string, end: Settled) =>
-    Effect.gen(function* () {
-      const turn = turns.get(id);
+      const tried = turns.get(id);
       turns.delete(id);
-      for (const [key, l] of limits) {
-        if (l.trial !== id) continue;
-        if (end === "through") {
-          limits.delete(key);
-          yield* dropLimit(l);
-        } else if (end === "turned") {
-          const { trial: _, ...rest } = l;
-          const next: Limit = {
-            ...rest,
-            stamp: yield* stamped,
-            ...(turn === undefined ? {} : { tried: turn }),
-          };
-          limits.set(key, next);
-          yield* keepLimit(next);
-        } else delete l.trial;
-        yield* onKey(key);
-      }
-      // A host's trial that ended with no word on the host: its silence or
-      // its answer has already said so (`outcomeOf`), so this frees only
-      // one that ended otherwise.
-      if (end !== "through") yield* host.hostEnded(id, { _tag: "none" });
+      if (end === "through") yield* pass.answered({ _tag: "served" });
+      else if (end === "turned" && tried !== undefined)
+        yield* pass.answered({ _tag: "unanswered", tried });
+      yield* Scope.close(place, Exit.void);
+      // Its silence or its answer has already said so (`outcomeOf`), so this
+      // frees only one that ended otherwise.
+      if (end !== "through") yield* hostEnded(id);
     });
 
   // One client per route; every request a downloader makes goes out on it.
@@ -7291,6 +6945,8 @@ export const makeSites = Effect.fn(function* (deps: {
     at: Micros,
     retries: Retries,
     signed: {
+      // Its place at its site's gate.
+      readonly pass: Pass;
       readonly who?: Who;
       readonly credential?: Credential;
       readonly route: Route;
@@ -7366,9 +7022,8 @@ export const makeSites = Effect.fn(function* (deps: {
         _tag: "reprobe",
       } satisfies SiteEnded<never>);
     // The step is a trial still: Try now let it past its backoff and no
-    // bytes have come, or it holds a cooldown's trial, bytes or not.
-    const tryingNow = () =>
-      signed.trying?.() === true || [...limits.values()].some((l) => l.trial === id);
+    // bytes have come, or it tries for all at its site, bytes or not.
+    const tryingNow = () => signed.trying?.() === true || signed.pass.tries();
     // What Arroxy expects to lift is a hold, never a failure, until the same
     // error says otherwise (giving-up.ts): past the last step of the ladder
     // it keeps trying at the longest wait.  From its second request in a row
@@ -7547,15 +7202,22 @@ export const makeSites = Effect.fn(function* (deps: {
         yield* recordAllowance(site, a.route, downloader, until);
         return { _tag: "hold", hold: yield* allowanceHold(site, downloader, at, until, tried) };
       });
-    const limited = (l: LimitOn, length: Micros) => {
+    // The site of `l` closes, by this step's own request there or, where that
+    // site is another's, by word of it.
+    const closes = ({ site: on, ...l }: SiteRefused) =>
+      on === site ? signed.pass.refused(l) : gates.told({ site: on, route: a.route }, l);
+    const limited = (l: SiteRefused) => {
       const turn: Tried | undefined = tryingNow()
-        ? { engine, identity: a.identity, answer: l.blocked === true ? "blocked" : "slow_down" }
+        ? { engine, identity: a.identity, answer: l.why }
         : undefined;
       if (turn !== undefined) turns.set(id, [turn]);
-      return Effect.map(limit(l, id, at, length, turn), (x): SiteEnded<never> => ({
-        _tag: "hold",
-        hold: holdOf(x, a),
-      }));
+      return Effect.map(
+        closes(turn === undefined ? l : { ...l, tried: [turn] }),
+        (wait): SiteEnded<never> => ({
+          _tag: "hold",
+          hold: waitHoldOf({ site: l.site, route: a.route }, a.identity, wait),
+        }),
+      );
     };
     // The wait of a link to a file the site refused (`fileWait`), after
     // `tried`; `told`: the account that was refused it too, or whether this
@@ -7591,7 +7253,7 @@ export const makeSites = Effect.fn(function* (deps: {
     // kept before the item's own row changes, so nothing cut short between
     // the two lets the account out again.  Undefined where this attempt tried
     // no account so.
-    const accountRefused = (l: LimitOn, length: Micros) =>
+    const accountRefused = (l: SiteRefused) =>
       Effect.gen(function* (): Effect.fn.Return<SiteEnded<never> | undefined> {
         const { who, credential } = signed;
         if (who?.identity !== "signed_in" || credential === undefined) return undefined;
@@ -7609,12 +7271,15 @@ export const makeSites = Effect.fn(function* (deps: {
             step: id,
             ...(file === true ? {} : { page: wireTried(turns) }),
           },
-          file === true && !(third === true && isThird(a)) ? Effect.void : limit(l, id, at, length),
+          file === true && !(third === true && isThird(a)) ? Effect.void : closes(l),
         );
         const waits = file === true ? yield* waitsAsFile(who, turns, credential) : undefined;
         if (block === undefined) return waits;
         if (file !== true) yield* signedOutAgain(step, site, who.key);
-        return { _tag: "hold", hold: holdOf(block, { ...a, identity: "anonymous" }) };
+        return {
+          _tag: "hold",
+          hold: waitHoldOf({ site: l.site, route: a.route }, "anonymous", block),
+        };
       }).pipe(Effect.uninterruptible);
     // On to the account `st` in its turn, after the signed-out `tried`, or the
     // wait for that turn, or, for a link to a file refused alone, for the
@@ -7639,11 +7304,10 @@ export const makeSites = Effect.fn(function* (deps: {
         const alone = as.file === true && as.third !== true;
         if (turn._tag === "no")
           return alone ? yield* waitsAsFile(who, tried, turn.told) : undefined;
-        const account: Attempt = { ...a, identity: "signed_in" };
-        const l = [...limits.values()].find((x) => x.until > at && covers(x, account));
-        if (l !== undefined) {
+        const shut = yield* gates.closedTo(a, { as: "signed_in", request: a.request });
+        if (shut !== undefined) {
           yield* accountTries.left((s) => s === id);
-          return alone ? { _tag: "hold", hold: holdOf(l, a) } : undefined;
+          return alone ? { _tag: "hold", hold: waitHoldOf(a, a.identity, shut) } : undefined;
         }
         const t = trying.get(id);
         if (t !== undefined) yield* tryEnded(id, t, "other");
@@ -7673,7 +7337,7 @@ export const makeSites = Effect.fn(function* (deps: {
     // block (ARCHITECTURE.md, Failures, "A bare refusal tries the sign-in
     // once").
     // `third`: `judged`'s, a link to a file that would hold the site.
-    const bareRefusal = (l: LimitOn, length: Micros, third: boolean) =>
+    const bareRefusal = (l: SiteRefused, third: boolean) =>
       Effect.gen(function* (): Effect.fn.Return<SiteEnded<never> | Again | undefined> {
         const { who } = signed;
         if (
@@ -7689,7 +7353,7 @@ export const makeSites = Effect.fn(function* (deps: {
         if (who.identity === "signed_in") {
           if (kept?.bare === undefined) return undefined;
           turned(id, turn);
-          return yield* accountRefused(l, length);
+          return yield* accountRefused(l);
         }
         // Not past the user's own choice to go without the sign-in, nor while
         // a block stands, which a Try now's trial went past signed out.
@@ -8399,7 +8063,7 @@ export const makeSites = Effect.fn(function* (deps: {
             ({ identity, answer: x }) =>
               identity === "signed_in" && (x === "sign_in" || (isRefusal(x) && !isWallReason(x))),
           )
-            ? yield* accountRefused({ site, route: a.route, blocked: true }, COOLDOWN)
+            ? yield* accountRefused({ site, why: "blocked" })
             : undefined;
         yield* countAnswer(id, a, engine, answer);
         if (block !== undefined) return block;
@@ -8468,21 +8132,20 @@ export const makeSites = Effect.fn(function* (deps: {
         const on = e.class.on;
         const { failing: ended_, ...rest } = retries;
         const unlike = ended_ === undefined ? Effect.void : keepRetries(step, rest, at);
-        const l: LimitOn = {
+        const l: SiteRefused = {
           site: limitedSite(site, e.class.host),
-          route: a.route,
-          ...(on === "account" ? { identity: a.identity } : {}),
+          why: e.class.blocked === true ? "blocked" : "slow_down",
+          after: waitAsked(e.class.after),
+          ...(on === "account" ? { account: a.identity } : {}),
           ...(typeof on === "object" ? { request: on.request } : {}),
-          ...(e.class.blocked === true ? { blocked: true as const } : {}),
         };
-        const length = waitAsked(e.class.after) ?? COOLDOWN;
         const oneFile = e.class.oneFile === true;
         return Effect.flatMap(
           Effect.andThen(
             unlike,
-            l.blocked === true ? bareRefusal(l, length, oneFile) : Effect.succeed(undefined),
+            l.why === "blocked" ? bareRefusal(l, oneFile) : Effect.succeed(undefined),
           ),
-          (next) => (next === undefined ? limited(l, length) : Effect.succeed(next)),
+          (next) => (next === undefined ? limited(l) : Effect.succeed(next)),
         );
       }
       case "not_yet": {
@@ -8526,9 +8189,8 @@ export const makeSites = Effect.fn(function* (deps: {
       case "wall":
         return signInMayHelp();
       case "account_check":
-        return Effect.flatMap(
-          accountRefused({ site, route: a.route, blocked: true }, COOLDOWN),
-          (block) => (block === undefined ? signInMayHelp("account_check") : ended(block)),
+        return Effect.flatMap(accountRefused({ site, why: "blocked" }), (block) =>
+          block === undefined ? signInMayHelp("account_check") : ended(block),
         );
       case "downloader":
         return byWhy(e.class);
@@ -8696,6 +8358,21 @@ export const makeSites = Effect.fn(function* (deps: {
     // that fiber, which a stop still interrupts, and Tasks sees one step
     // running throughout.
     const attemptAs = (who: Who | undefined, inFiber: boolean): Effect.Effect<Started | InFiber> =>
+      Effect.suspend(() => {
+        const place = Scope.makeUnsafe();
+        // A start that dies before its attempt runs gives its place back.
+        return Effect.onError(attemptIn(place, who, inFiber), () => givesBack(place));
+      });
+    // What an attempt that doesn't go out held of its site and its host.
+    const givesBack = (place: Scope.Closeable) =>
+      Effect.andThen(Scope.close(place, Exit.void), hostEnded(id));
+    // `place`: what it holds at the site's gate, its place there and a try for
+    // the others.
+    const attemptIn = (
+      place: Scope.Closeable,
+      who: Who | undefined,
+      inFiber: boolean,
+    ): Effect.Effect<Started | InFiber> =>
       Effect.gen(function* () {
         if (draining) return { _tag: "ended" } as const;
         // Before any hold, sign-in or slot: a refused site waits on nothing.
@@ -8884,9 +8561,9 @@ export const makeSites = Effect.fn(function* (deps: {
           retries = noRetries;
           return Effect.andThen(heard, forgetRetries(step));
         });
-        yield* rebaseLimits(at);
+        const release = givesBack(place);
         const held = (hold: Hold) =>
-          Effect.as(Effect.andThen(release(id), wakeInTurn(site, hold)), {
+          Effect.as(release, {
             _tag: "hold",
             hold:
               hold.code !== "pacing"
@@ -8903,16 +8580,15 @@ export const makeSites = Effect.fn(function* (deps: {
                     ...(hold.until === undefined ? {} : { wakes: true as const }),
                   },
           } as const);
-        const gate = gateOf(a, id, at, tryAt);
-        if (gate._tag === "hold") return yield* held(gate.hold);
-        if ([...limits.values()].some((l) => l.trial === id)) trying = true;
+        const shut = yield* gates.closedTo(a, { as: a.identity, request, tryAt });
+        if (shut !== undefined) return yield* held(waitHoldOf(a, a.identity, shut));
         // Tools next, so a step waiting for FFmpeg to be set up holds no slot.
         const proofRule = runner.siteProofs ? siteProofOf(site) : undefined;
         const minting = proofRule?.identities.includes(identity._tag) === true;
         const tools = yield* ready(runner.tools, at, tryAt);
         if (tools._tag === "hold") return yield* held(tools.hold);
         if (tools._tag === "failed") {
-          yield* release(id);
+          yield* release;
           yield* ended(tools);
           return { _tag: "ended" } as const;
         }
@@ -8928,20 +8604,9 @@ export const makeSites = Effect.fn(function* (deps: {
           const { bgutils, "js-runtime": js } = b._tag === "ready" ? b.tools : {};
           if (bgutils !== undefined && js !== undefined) minterTools = { bgutils, js };
         }
-        const factor =
-          opts.lookUp === true ? 1 : factorOf(yield* settings.gentle.pipe(Effect.orDie));
         // How far past the slots and the cap it may first try; whether it
         // goes past them is decided just before it starts (below).
         const extra = sentBack.has(id) ? 0 : opts.extra;
-        // A request someone waits on, a look-up's own probe (a person) or a
-        // task's extra (its delivery), goes past the cap as Start now
-        // does while fewer than `WAITED_ON_PAST` such requests do, but past
-        // no slot, and stays past it until it ends, never taking a place
-        // under it.
-        const waitedOn = opts.lookUp === true || opts.role === "extra";
-        const mayPassAsWaitedOn = () =>
-          waitedOn && opts.noSlot !== true && (paced.get(site)?.waitedOn ?? 0) < WAITED_ON_PAST;
-        let pastAsWaitedOn = extra === 0 && mayPassAsWaitedOn();
         const waits =
           origin === undefined || step.playing === true
             ? undefined
@@ -8958,14 +8623,31 @@ export const makeSites = Effect.fn(function* (deps: {
         if (waits !== undefined) return yield* held(quietHostHold(site, waits, a, lastTry(waits)));
         // A playback is no request in the site's cap: it holds no place in
         // it for as long as it plays, nor waits for the spacing.
-        const paces =
-          opts.noSlot === true
-            ? undefined
-            : (pacing(site, at, extra > 0 || pastAsWaitedOn, factor, chosenAt) ??
-              (credential === undefined
-                ? undefined
-                : yield* accountPacing(site, at, factor, chosenAt)));
-        if (paces !== undefined) return yield* held(paces);
+        const pass = yield* Scope.provide(
+          gates.enter(a, {
+            kind:
+              opts.noSlot === true
+                ? "play"
+                : opts.role === "extra"
+                  ? "extra"
+                  : request === "probe"
+                    ? "look_up"
+                    : "download",
+            request,
+            as: a.identity,
+            slower: opts.lookUp === true ? 1 : factorOf(yield* settings.gentle.pipe(Effect.orDie)),
+            chosenAt,
+            tryAt,
+            ...(opts.lookUp === true ? { click: true } : {}),
+            ...(extra > 0 ? { startNow: true } : {}),
+          }),
+          place,
+        );
+        if (pass._tag === "wait") return yield* held(waitHoldOf(a, a.identity, pass));
+        if (pass.tries()) {
+          turns.delete(id);
+          trying = true;
+        }
         const resource = resourceOf(request, opts.role ?? "main");
         const lease =
           opts.noSlot === true
@@ -9014,7 +8696,7 @@ export const makeSites = Effect.fn(function* (deps: {
         if (link !== undefined && refused(link)) {
           refusable.delete(id);
           yield* lease.release;
-          yield* release(id);
+          yield* release;
           yield* ended(refusedAt(link));
           return { _tag: "ended" } as const;
         }
@@ -9032,54 +8714,30 @@ export const makeSites = Effect.fn(function* (deps: {
           attempts.delete(old);
           trails.delete(old);
         }
-        // Started: the request counts against the site's cap, and the gap to
-        // its next start is drawn.  From here the attempt's fiber holds the
-        // slot, the request and any trial, and gives them back however it
-        // ends: whatever could fail setting it up runs inside it.
-        const rule = pacingOf(site);
-        const [min, max] = rule.spacing;
-        const gap = Math.round((yield* Random.nextBetween(min, max)) * 1000);
-        const p = paced.get(site);
-        const startedAt = at;
+        // From here the attempt's fiber holds the slot, the place at the site
+        // and any trial, and gives them back however it ends: whatever could
+        // fail setting it up runs inside it.
         // Sent back while it got ready (`intoTurn`): it goes in its turn,
-        // under the cap and into a slot, or waits for them.  Decided and
-        // recorded with nothing awaited between, so no move falls in a gap.
-        let pastCap = opts.noSlot !== true && extra > 0;
+        // under the cap and into a slot, or waits for them.
+        const pastCap = opts.noSlot !== true && extra > 0;
         if (pastCap && sentBack.has(id)) {
-          pastAsWaitedOn = mayPassAsWaitedOn();
-          const turnHold =
-            (pastAsWaitedOn ? undefined : pacing(site, at, false, factor)) ??
-            ((yield* lease.intoSlot)
-              ? undefined
-              : ({
-                  code: "slot",
-                  params: { resource },
-                  since: at,
-                  keys: [slotKey(resource)],
-                  startNow: true,
-                  tryNow: false,
-                } satisfies Hold));
-          if (turnHold !== undefined) {
+          const inLine = yield* pass.backInLine(lease.intoSlot);
+          if (inLine !== true) {
             yield* lease.release;
-            return yield* held(turnHold);
+            return yield* held(
+              inLine === false
+                ? {
+                    code: "slot",
+                    params: { resource },
+                    since: at,
+                    keys: [slotKey(resource)],
+                    startNow: true,
+                    tryNow: false,
+                  }
+                : waitHoldOf(a, a.identity, inLine),
+            );
           }
-          pastCap = false;
-        }
-        if (pastCap)
-          runningPast.set(id, {
-            site,
-            intoSlot: lease.intoSlot,
-            waitedOn,
-          });
-        if (pastAsWaitedOn) waitedOnPast.add(id);
-        if (opts.noSlot !== true)
-          paced.set(site, {
-            running: (p?.running ?? 0) + 1,
-            past: (p?.past ?? 0) + (pastCap || pastAsWaitedOn ? 1 : 0),
-            waitedOn: (p?.waitedOn ?? 0) + (pastAsWaitedOn ? 1 : 0),
-            last: at,
-            gap,
-          });
+        } else if (pastCap) runningPast.set(id, { pass, intoSlot: lease.intoSlot });
         // Gives back, once, what the attempt holds of the site's and the
         // network's: as it ends, or before, when it is through with the site.
         let away = false;
@@ -9096,17 +8754,9 @@ export const makeSites = Effect.fn(function* (deps: {
           }
           // A quiet attempt that ends is quiet no more, whatever comes next.
           const wasQuiet = quietSteps.delete(id);
-          const s = paced.get(site);
-          // Past the cap unless it moved into its turn (`intoTurn`).
-          const wasWaitedOn = waitedOnPast.delete(id);
-          const wasPast = runningPast.delete(id) || wasWaitedOn;
-          if (s !== undefined && opts.noSlot !== true) {
-            s.running--;
-            if (wasPast) s.past--;
-            if (wasWaitedOn) s.waitedOn--;
-          }
+          runningPast.delete(id);
           return Effect.andThen(
-            Effect.andThen(lease.release, onKey(pacingKey(site))),
+            Effect.andThen(pass.over, lease.release),
             wasQuiet ? onQuiet(step) : Effect.void,
           );
         });
@@ -9142,7 +8792,9 @@ export const makeSites = Effect.fn(function* (deps: {
             if (end === "through") refusedFiles.delete(refusedFilesKey(a));
             return Effect.andThen(
               Effect.andThen(
-                end === "through" ? Effect.andThen(finished, settle(id, end)) : settle(id, end),
+                end === "through"
+                  ? Effect.andThen(finished, settle(id, place, pass, end))
+                  : settle(id, place, pass, end),
                 // Never a fetch: a file's own server often takes what the
                 // site refuses.
                 end === "through" && request === "probe" && !ruled(site)
@@ -9154,14 +8806,9 @@ export const makeSites = Effect.fn(function* (deps: {
                 : host.hostEnded(id, { _tag: "answered", route, origin }),
             );
           });
-        const accountBefore = accountLast.get(site);
         // The account's hour is counted from what is written, so a start that
         // can't be written isn't made either.
-        if (credential !== undefined && opts.noSlot !== true)
-          yield* Effect.onError(accountStarted(site, at), () => cleanup);
-        // The tool spaces its own requests by the site's floor, the
-        // account's where it goes out signed in, scaled.
-        const floor = Math.max(min, credential === undefined ? 0 : accountOf(site).spacing[0]);
+        yield* Effect.onError(Effect.orDie(pass.sending), () => cleanup);
         // The user's own key, for the downloader that takes one.
         const siteKey = yield* siteKeyOf(site, runner.engine);
         const work = Effect.gen(function* () {
@@ -9195,12 +8842,12 @@ export const makeSites = Effect.fn(function* (deps: {
                 }),
             ...(cookies === undefined ? {} : { cookies }),
             ...(siteKey === undefined ? {} : { siteKey: { site, key: siteKey } }),
-            spacing: floor === 0 ? unset : constant(floor * factor),
+            spacing: pass.between === 0 ? unset : constant(pass.between),
             cacheDir,
             scratch,
             ...(connections === undefined
               ? {}
-              : { connections: connectionsOf(connections, rule, identity) }),
+              : { connections: connectionsOf(connections, pass.connections, identity) }),
           };
           const { share } = lease;
           const own = opts.speedLimit;
@@ -9292,7 +8939,7 @@ export const makeSites = Effect.fn(function* (deps: {
                   Effect.suspend(() => {
                     // Interrupted: a pause, a cancel or a drain, whose owner
                     // decides; a trial passes to the next step Try now lets through.
-                    if (Cause.hasInterruptsOnly(cause)) return settle(id, "stopped");
+                    if (Cause.hasInterruptsOnly(cause)) return settle(id, place, pass, "stopped");
                     const fail = cause.reasons.find((r) => r._tag === "Fail");
                     if (fail !== undefined)
                       return Effect.gen(function* () {
@@ -9344,6 +8991,7 @@ export const makeSites = Effect.fn(function* (deps: {
                             if (back !== undefined) return Effect.succeed(back);
                             const says = judged(a, link, e);
                             return outcomeOf(step, a, runner.engine, says, at, retries, {
+                              pass,
                               ...(says === e ? {} : { fileAlone: true as const }),
                               tryAt,
                               ...(who === undefined ? {} : { who }),
@@ -9378,24 +9026,14 @@ export const makeSites = Effect.fn(function* (deps: {
                             : yield* viaFolder(folder, at, left, otherwise);
                         // The site turned the trial back, or the trial
                         // passes on, its step's next downloader included.
-                        yield* settle(id, turns.has(id) ? "turned" : "stopped");
+                        yield* settle(id, place, pass, turns.has(id) ? "turned" : "stopped");
                         // The next downloader's turn.  A link the downloader
                         // didn't read, which made no request, costs its site
                         // no spacing, so the next starts at once; any other
                         // answer made one, so the next waits the site's
                         // spacing as any attempt does.
                         if (outcome._tag === "elsewhere" && opts.elsewhere !== undefined) {
-                          const mine = paced.get(site);
-                          if (!outcome.sent && mine !== undefined && mine.last === startedAt)
-                            paced.set(site, {
-                              running: mine.running,
-                              past: mine.past,
-                              waitedOn: mine.waitedOn,
-                              last: p?.last ?? 0,
-                              gap: p?.gap ?? 0,
-                            });
-                          if (!outcome.sent && credential !== undefined)
-                            yield* accountUnstarted(site, startedAt, accountBefore);
+                          if (!outcome.sent) yield* pass.answered({ _tag: "not_asked" });
                           return yield* goOn(opts.elsewhere);
                         }
                         if (outcome._tag === "elsewhere")
@@ -9433,7 +9071,7 @@ export const makeSites = Effect.fn(function* (deps: {
                       r._tag === "Die" && r.defect instanceof CoreFault ? [r.defect] : [],
                     )[0];
                     return Effect.andThen(
-                      settle(id, "stopped"),
+                      settle(id, place, pass, "stopped"),
                       core === undefined ? died(runner.engine, cause) : died("arroxy", core.cause),
                     );
                   }),
@@ -9441,7 +9079,7 @@ export const makeSites = Effect.fn(function* (deps: {
             }),
             // Stopped from outside, as a pause stops it, the handlers above
             // don't run: the trial passes on here.
-            Effect.onInterrupt(() => settle(id, "stopped")),
+            Effect.onInterrupt(() => settle(id, place, pass, "stopped")),
           );
         if (inFiber)
           return {
@@ -9461,7 +9099,7 @@ export const makeSites = Effect.fn(function* (deps: {
                 Effect.withFiber((f) =>
                   Cause.hasInterruptsOnly(cause) || reported.has(f)
                     ? Effect.failCause(cause)
-                    : Effect.andThen(settle(id, "stopped"), died("arroxy", cause)),
+                    : Effect.andThen(settle(id, place, pass, "stopped"), died("arroxy", cause)),
                 ),
               ),
             ),
@@ -9479,9 +9117,6 @@ export const makeSites = Effect.fn(function* (deps: {
         : Effect.map(attemptAs(who, false), (s) =>
             s._tag === "run" ? ({ _tag: "started" } as const) : s,
           )
-    ).pipe(
-      // A start that dies before its attempt runs lets its trial go.
-      Effect.onError(() => settle(id, "stopped")),
     ) as Effect.Effect<F extends true ? Started | InFiber : Started>;
   };
 
@@ -10011,9 +9646,8 @@ export const makeSites = Effect.fn(function* (deps: {
       const at = yield* now;
       const down = yield* host.routeGate(route, at);
       if (down !== undefined) return down;
-      yield* rebaseLimits(at);
-      const gate = gateOf(a, THUMBNAILS, at, undefined);
-      return gate._tag === "hold" ? gate.hold : undefined;
+      const shut = yield* gates.closedTo(a, { as: a.identity, request: a.request });
+      return shut === undefined ? undefined : waitHoldOf(a, a.identity, shut);
     });
   // The links that last gave no picture, each with the routes it was asked
   // on, by link, its redirects' included, its failure and when it may be
@@ -10106,13 +9740,16 @@ export const makeSites = Effect.fn(function* (deps: {
             if (res.status === 429) {
               yield* Effect.ignore(decodedBody(res, 0));
               const after = waitAsked(Number(res.headers["retry-after"]) * 1000);
-              const l = yield* limit(
-                { site, route: asked.route, identity: "anonymous", request: "thumbnail" },
-                THUMBNAILS,
-                yield* now,
-                after === undefined || after <= 0 ? COOLDOWN : after,
+              const shut = yield* gates.told(
+                { site, route: asked.route },
+                {
+                  why: "slow_down",
+                  account: "anonymous",
+                  request: "thumbnail",
+                  after: after === undefined || after <= 0 ? undefined : after,
+                },
               );
-              return { _tag: "hold", hold: holdOf(l, asked) } as const;
+              return { _tag: "hold", hold: waitHoldOf(asked, "anonymous", shut) } as const;
             }
             const type = (res.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase();
             if (res.status !== 200 || !THUMBNAIL_TYPES.has(type)) {
@@ -10296,13 +9933,15 @@ export const makeSites = Effect.fn(function* (deps: {
   };
   const refusedPage = (site: string, route: string, a: Attempt, after: number | undefined) =>
     Effect.gen(function* () {
-      const l = yield* limit(
+      const shut = yield* gates.told(
         { site, route },
-        `page:${site}`,
-        yield* now,
-        after === undefined ? COOLDOWN : Math.min(Math.ceil(after * 1_000_000), QUOTA_FROM),
+        {
+          why: "slow_down",
+          after:
+            after === undefined ? undefined : Math.min(Math.ceil(after * 1_000_000), RESETS_FROM),
+        },
       );
-      return { ...holdOf(l, a), tryNow: false };
+      return { ...waitHoldOf({ site, route }, a.identity, shut), tryNow: false };
     });
   // The reader of the site at `address`, and what the address is to it.
   const readerAt = (address: string) => {
@@ -10342,9 +9981,10 @@ export const makeSites = Effect.fn(function* (deps: {
         const at = yield* now;
         const down = yield* host.routeGate(route, at);
         if (down !== undefined) return down;
-        yield* rebaseLimits(at);
-        const gate = gateOf(a, `page:${site}`, at, undefined);
-        return gate._tag === "hold" ? { ...gate.hold, tryNow: false } : undefined;
+        const shut = yield* gates.closedTo(a, { as: a.identity, request: a.request });
+        return shut === undefined
+          ? undefined
+          : { ...waitHoldOf(a, a.identity, shut), tryNow: false };
       });
       const before = yield* gated;
       if (before !== undefined) return { problem: { _tag: "held", hold: before } } as const;
@@ -10667,16 +10307,20 @@ export const makeSites = Effect.fn(function* (deps: {
     key: string,
     route: string,
     identity: Identity["_tag"],
-    at: Micros,
     tryAt: Micros | undefined,
-  ): Hold | undefined => {
+  ): Effect.Effect<Hold | undefined> => {
     const to = videosAt.get(key);
-    if (to === undefined || to.route !== route) return undefined;
-    const a: Attempt = { site: to.site, route, identity, request: "probe" };
-    const l = [...limits.values()].find((x) => x.until > at && covers(x, a));
-    if (l === undefined) return undefined;
-    const last = { ...l, stamp: Math.max(l.stamp, to.stamp) };
-    return l.quota !== true && triesPast(a, tryAt, last) ? undefined : holdOf(l, a);
+    if (to === undefined || to.route !== route) return Effect.succeed(undefined);
+    const pressed = tryAt !== undefined && tryAt > to.stamp ? tryAt : undefined;
+    return Effect.map(
+      gates.closedTo({ site: to.site, route }, { as: identity, request: "probe", tryAt: pressed }),
+      // Try now gets it past, whichever other tries that site: this one asks
+      // the page's own first.
+      (w) =>
+        w === undefined || w.standing._tag === "trying"
+          ? undefined
+          : waitHoldOf({ site: to.site, route }, identity, w),
+    );
   };
 
   // A probe's attempt, through `start`, which keeps what it learned of an
@@ -11204,7 +10848,7 @@ export const makeSites = Effect.fn(function* (deps: {
         readonly named?: boolean;
         // A look-up's own probe, which a person waits on: it keeps Off's
         // pacing whatever Gentle says, and passes the site's request cap
-        // (`pacing`).  Never a list's entries': a person waits on none of
+        // (`Ask.click`).  Never a list's entries': a person waits on none of
         // them alone.
         readonly lookUp?: boolean;
       },
@@ -11554,14 +11198,13 @@ export const makeSites = Effect.fn(function* (deps: {
               Effect.gen(function* () {
                 const d = list[i]!;
                 const at = yield* now;
-                yield* rebaseLimits(at);
+                yield* rebaseAllowances(at);
                 const videos = fromPage
                   ? undefined
-                  : videoHold(
+                  : yield* videoHold(
                       videosKey(step, what.fromList, site),
                       routeKey(route),
                       as.identity,
-                      at,
                       tryAt,
                     );
                 if (videos !== undefined) {
@@ -12103,7 +11746,7 @@ export const makeSites = Effect.fn(function* (deps: {
         // An extra beside the task's main output, a download's thumbnail or
         // subtitles or a list's own picture, which takes a look-up's slot
         // (`resourceOf`) and, as its delivery waits on it, passes the site's
-        // request cap as a look-up's probe does (`WAITED_ON_PAST`).
+        // request cap as a look-up's probe does (`Ask.kind`).
         readonly role?: "extra";
         // The file of a person's own link, which may end as `OwnEnded` says
         // once bytes of it are here: `kept`, from an earlier fetch, or come
@@ -12551,7 +12194,7 @@ export const makeSites = Effect.fn(function* (deps: {
     // Moves the step's attempt that runs past the slots and the cap into
     // its turn, under the cap and into a slot, while both have room, a
     // request someone waits on into a slot alone while it may stay past the
-    // cap as such (`waitedOnPast`): true once it runs in its turn, false when it still
+    // cap as such: true once it runs in its turn, false when it still
     // runs past them.
     intoTurn: (step: StepRef) =>
       Effect.gen(function* () {
@@ -12563,16 +12206,7 @@ export const makeSites = Effect.fn(function* (deps: {
           if (Option.isSome(FiberMap.getUnsafe(fibers, id))) sentBack.add(id);
           return true;
         }
-        const p = paced.get(r.site);
-        const asWaitedOn = r.waitedOn && p !== undefined && p.waitedOn < WAITED_ON_PAST;
-        if (!asWaitedOn && (p === undefined || p.running - p.past >= pacingOf(r.site).requests))
-          return false;
-        if (!(yield* r.intoSlot)) return false;
-        const q = paced.get(r.site);
-        if (asWaitedOn) {
-          waitedOnPast.add(id);
-          if (q !== undefined) q.waitedOn++;
-        } else if (q !== undefined) q.past--;
+        if ((yield* r.pass.backInLine(r.intoSlot)) !== true) return false;
         runningPast.delete(id);
         sentBack.add(id);
         return true;

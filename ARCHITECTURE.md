@@ -12,6 +12,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A call that does work answers at once with a hold, `had` (Library's `begin`) or `started` with a way to stop it, after which Tasks keeps or deletes the work folder.
   A started call reports progress and notices and ends `done`, `hold`, `gone` or `failed` with a code and actions, or, for a fetch, `replaced` with a fresh offer.
 - **Sites** (`packages/core/src/sites.ts`): how sites serve media and their pages, and how to ask without getting banned.
+  Its site gates (`packages/core/src/site-gates.ts`) say whether a request may go to a site now: they know a site's limits and refusals, and no link or download.
 - **Sign-ins** (`packages/core/src/signins.ts`): where an account's credentials come from.
 - **Media** (`packages/core/src/media.ts`): how a file is built and read, with no network request.
 - **Planner** (`packages/core/src/planner.ts`): pure, what the user wants met with what is known.
@@ -600,11 +601,11 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Ruled out: each new link after the third holding it again, which made a good link behind fifty dead ones wait half a day.
 - **Start now jumps the queue but never risks an account:** its lane passes the queue's pause and the turn, Sites lifts the site's request cap, and Host lets it run up to 3 past each of the network's and the probe's slots but only into the next free CPU or GPU slot.
   A step in the question lane runs the same way, within the same 3, though one that fills in a question takes turns with the turn keys (see A question holds back only the step that uses its answer).
-  Such a step runs past the slots first, taking a slot only once 3 run past them, stays past them until it ends or Back in line moves it into its turn, and until then never counts under the cap, so a slot or a place under the cap that frees is the queue's (`host.ts`, `lease`; `sites.ts`, `pacing`).
+  Such a step runs past the slots first, taking a slot only once 3 run past them, stays past them until it ends or Back in line moves it into its turn, and until then never counts under the cap, so a slot or a place under the cap that frees is the queue's (`host.ts`, `lease`; `site-gates.ts`, `enter`).
   In the question lane it takes turns at the look-up slots with the queue's steps, Start now's going first: while one of those waits, a slot that frees goes to that lane only if the last one didn't (`host.ts`, `lease`).
   Why: a long paste took each slot that freed, and with it giving way every time, one pasted link would wait for the whole queue.
   Back in line moves each of the task's own steps running past the slots that its turn would hold, so neither a look-up that opens a question nor a list's walk's look-ups, into a slot and under the cap while both have room, and otherwise stops it and readies it in its turn, where it goes on from what it wrote (`tasks.ts`, `sendBack`).
-  Two kinds of request someone waits on pass the site's request cap too, a look-up's own probe (a person waits on it) and a task's extra, such as a download's thumbnail or a list's own picture (its delivery waits on it), while fewer than 3 such requests run past it, but no slot, each staying past the cap until it ends, Back in line moving it only into a slot (`sites.ts`, `WAITED_ON_PAST`).
+  Two kinds of request someone waits on pass the site's request cap too, a look-up's own probe (a person waits on it) and a task's extra, such as a download's thumbnail or a list's own picture (its delivery waits on it), while fewer than 3 such requests run past it, but no slot, each staying past the cap until it ends, Back in line moving it only into a slot (`site-gates.ts`, `WAITED_ON_PAST`).
   None of them passes a cooldown, any spacing or a signed-in account's hourly budget.
   A site's or an account's next turn under its spacing goes to the first in line as it comes up, a Start now before all others, never to a step whose offer was under way by then (`dispatcher.ts`, `ChosenAt`).
   Why: running past the CPU's or GPU's slots would only slow the others, and nothing a user or an agent starts can get an account banned;

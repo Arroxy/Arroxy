@@ -2079,6 +2079,7 @@ it.effect(
       yield* h.sql`INSERT INTO sites_account_starts (site, at)
         WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 120)
         SELECT 'example.org', ${DAY_MS * 1000} + i FROM n`;
+      yield* h.restart;
       const mine = "https://example.org/m";
       expect(yield* h.probe("m", mine)).toMatchObject({ hold: { code: "pacing" } });
       yield* TestClock.setTime(60_000);
@@ -2113,6 +2114,7 @@ it.effect(
       yield* h.sql`INSERT INTO sites_account_starts (site, at)
         WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 120)
         SELECT 'example.org', ${DAY_MS * 1000} + i FROM n`;
+      yield* h.restart;
       const right = yield* Clock.clockWith(Effect.succeed);
       const behind = (hours: number) =>
         h
@@ -3136,32 +3138,47 @@ it.effect(
 
 it.effect("a trial a later hold stops is let go, for the next step Try now lets through", () =>
   Effect.gen(function* () {
-    const h = yield* setup;
+    const h = yield* setupWith({ slots: { probe: 1 } });
     h.set.gentle = "off";
-    // Two of the site's requests out, filling its cap, and a third Start now
-    // let past it, whose answer is the cooldown.
-    yield* h.probe("r1", "https://example.org/r1");
-    yield* h.call;
-    yield* TestClock.adjust("1 second");
-    yield* h.probe("r2", "https://example.org/r2");
-    yield* h.call;
-    yield* TestClock.adjust("1 second");
-    yield* h.probe("r3", "https://example.org/r3", { extra: 1 });
-    const r3 = yield* h.call;
-    const { e: cooldown } = yield* h.finish(r3, {
+    yield* h.probe("a", "https://example.org/a");
+    const { e: cooldown } = yield* h.finish(yield* h.call, {
       error: failing({ _tag: "cooldown", on: "site", after: 600_000 }),
     });
+    // Another site's look-up takes the only slot.
+    yield* h.probe("other", "http://fixture.test/item/other");
+    yield* h.call;
     yield* TestClock.adjust("1 minute");
-    // Past the cooldown as its trial, the request cap holds it: the trial
-    // is let go, and the steps held on the cooldown woken.
+    // Past the cooldown as its trial, the slot holds it: the trial is let go,
+    // and the steps held on the cooldown woken.
     h.keys.length = 0;
     expect(yield* h.probe("b", "https://example.org/b", { tryAt: 30 * S })).toMatchObject({
-      hold: { code: "pacing" },
+      hold: { code: "slot" },
     });
     expect(woke(h.keys, cooldown)).toBe(true);
     expect(yield* h.probe("c", "https://example.org/c", { tryAt: 30 * S })).toMatchObject({
-      hold: { code: "pacing" },
+      hold: { code: "slot" },
     });
+  }),
+);
+
+it.effect("a step told its site is full is woken once the place it lost to goes unused", () =>
+  Effect.gen(function* () {
+    const h = yield* setupWith({ slots: { probe: 1 } });
+    h.set.gentle = "off";
+    yield* h.probe("r1", "https://example.org/r1");
+    yield* h.call;
+    yield* TestClock.adjust("1 minute");
+    // The second of the two the site takes at once, still on its way to a slot.
+    const lease = yield* h.pauseLease;
+    const second = yield* Effect.forkChild(h.probe("r2", "https://example.org/r2"));
+    yield* Deferred.await(lease.entered);
+    yield* TestClock.adjust("1 minute");
+    const third = yield* h.probe("r3", "https://example.org/r3");
+    expect(third).toMatchObject({ hold: { code: "pacing", params: { cap: true } } });
+    h.keys.length = 0;
+    yield* Deferred.succeed(lease.go, undefined);
+    expect(yield* Fiber.join(second)).toMatchObject({ hold: { code: "slot" } });
+    expect(woke(h.keys, third)).toBe(true);
   }),
 );
 
@@ -3231,6 +3248,7 @@ it.effect(
       yield* h.sql`INSERT INTO sites_account_starts (site, at)
         WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 120)
         SELECT 'example.org', ${yield* now} + i - 120 FROM n`;
+      yield* h.restart;
       yield* late("e", 60 * 60_000);
     }),
 );
@@ -3274,6 +3292,7 @@ it.effect("an account's full hour never keeps a signed-out step of its site wait
     yield* h.sql`INSERT INTO sites_account_starts (site, at)
       WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 120)
       SELECT 'example.org', i FROM n`;
+    yield* h.restart;
     yield* TestClock.adjust("1 minute");
     yield* h.probe("r1", "https://example.org/r1");
     const r1 = yield* h.call;
