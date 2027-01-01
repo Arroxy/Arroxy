@@ -23,7 +23,7 @@
 // compares the records on both sides of a restart; `ended` holds once all had
 // time to end.  Each throws `Broken` with the promise and what was seen.
 
-import type { Request } from "./sites.ts";
+import { isPost, type Request } from "./sites.ts";
 
 export type Rec = { readonly [k: string]: any };
 type Site = Request["site"];
@@ -85,6 +85,8 @@ export interface World {
   readonly adds: ReadonlyArray<ReadonlyArray<string>>;
   /** The add a link came with, or the list it is in. */
   readonly addOf: (link: string) => number | undefined;
+  /** Whether a list goes with its last entries first. */
+  readonly isReversed: (list: string) => boolean;
   /** Links the person pressed anything on. */
   readonly pressed: ReadonlySet<string>;
   /** Links the person removed. */
@@ -278,7 +280,9 @@ export const makeRules = (w: World) => {
       r.as === "account" &&
       r.kind === "look_up" &&
       r.at >= asked.since &&
-      r.ended!.why === "unsaid"
+      r.ended!.why === "unsaid" &&
+      w.requests.findLast((q) => q.n < r.n && q.link === r.link && q.as === "signed_out")?.ended
+        ?.why === "blocked"
     )
       // Whatever its words, the account's refusal is the block the first one was.
       return closes(door, r, GUESS);
@@ -306,7 +310,17 @@ export const makeRules = (w: World) => {
       (w.signedIn.get(r.site) ?? Infinity) <= at &&
       !unsure.has(door)
     )
-      unsure.set(door, { since: at, before: had, links: new Set() });
+      unsure.set(door, { since: at, turn: at, before: had, links: new Set() });
+    const last = unsure.get(door);
+    // The account's turn lapsed, and this one, refused too, has the next.
+    if (
+      last !== undefined &&
+      r.ended!.why === "blocked" &&
+      r.kind === "look_up" &&
+      r.as === "signed_out" &&
+      r.at >= last.turn + TRY - HAIR
+    )
+      unsure.set(door, { ...last, turn: r.at });
     const open = unsure.get(door);
     if (open !== undefined && r.kind !== "look_up") {
       // A download's refusal is a block at once, whatever the account is told.
@@ -332,12 +346,19 @@ export const makeRules = (w: World) => {
       readonly before: Shut | undefined;
       readonly links: Set<string>;
       readonly gaveUp?: true;
+      // When the one whose turn of the account it is was refused.
+      readonly turn: number;
     }
   >();
   // When the account's answer last settled it.
   const settled = new Map<string, number>();
+  // The links whose download was there, and those of them that are still, as
+  // the records last said: a new paste takes the one before it away.
+  const seen = new Set<string>();
+  let present: ReadonlySet<string> = new Set();
   const isStopped = (link: string) =>
     w.removed.has(link) ||
+    (seen.has(link) && !present.has(link)) ||
     [link, ...w.listsOf(link)].some((l) => w.stopped.has(l)) ||
     (w.queuePaused() !== undefined && !w.startedNow.has(link));
   const answered = (r: Request) =>
@@ -359,6 +380,8 @@ export const makeRules = (w: World) => {
         // Known: a download already looked up doesn't wait for the account's answer.
         r.kind !== "look_up" ||
         asked.gaveUp === true ||
+        // A turn the account can't take, as with its hour full, lapses.
+        r.at >= asked.turn + TRY - HAIR ||
         // Known: nor does the one that tries an earlier closing at its time.
         (asked.before !== undefined &&
           asked.before.opened === undefined &&
@@ -389,7 +412,13 @@ export const makeRules = (w: World) => {
       q.n < r.n;
     if (r.at < (s.least ?? s.until) - HAIR) {
       const pressed = w.tries.filter((t) => t.at >= s.since && t.at <= r.at);
-      if (r.as !== "signed_out" || !pressed.some((t) => t.link === r.link))
+      if (
+        r.as !== "signed_out" ||
+        // On a list it tries what it lists too.
+        !pressed.some((t) =>
+          [r.link, ...(r.kind === "look_up" ? w.listsOf(r.link) : [])].includes(t.link),
+        )
+      )
         throw new Broken(
           "6. A site that turned Arroxy away is asked nothing until its time is up, but by a Try now",
           `closed until ${clockOf(s.until)}: ${said(r)}`,
@@ -521,10 +550,14 @@ export const makeRules = (w: World) => {
   };
 
   // 7. A Start now that waits for its site's turn gets the very next one.
-  const firsts = new Map<string, { readonly link: string; readonly at: number }>();
+  // `route`: the one it was set to go by; on another it waits in another line.
+  const firsts = new Map<
+    string,
+    { readonly link: string; readonly at: number; readonly route: string }
+  >();
   const nextIsStartNow = (r: Request) => {
     const first = firsts.get(`${r.site} ${r.kind} ${r.as}`);
-    if (first === undefined || r.route !== w.route()) return;
+    if (first === undefined || r.route !== w.route() || r.route !== first.route) return;
     if (started(r)) return void firsts.delete(`${r.site} ${r.kind} ${r.as}`);
     if (r.at <= first.at || waitedOn(r)) return;
     // Refused signed out, a look-up goes on as the account without a new turn.
@@ -538,8 +571,11 @@ export const makeRules = (w: World) => {
     );
   };
 
-  // The adds that wait in each line for their turn, and since when.
-  const waits = new Map<string, Map<number, number>>();
+  // The adds that wait in each line for their turn, since when, and with which links.
+  const waits = new Map<
+    string,
+    Map<number, { readonly since: number; readonly links: ReadonlyArray<string> }>
+  >();
   // 5.  Adds take turns, so a big one doesn't have the others wait for all of it.
   const takesTurns = (r: Request) => {
     const add = w.addOf(r.link);
@@ -556,11 +592,21 @@ export const makeRules = (w: World) => {
     );
     // A restart begins the turns anew.
     const known = Math.max(0, ...w.restarts.map((x) => x.at));
-    for (const [other, since] of waits.get(`${r.site} ${r.kind} ${r.as}`) ?? []) {
+    for (const [other, { since, links }] of waits.get(`${r.site} ${r.kind} ${r.as}`) ?? []) {
+      // What the person left unticked or stopped since waits no more.
+      if (links.every((l) => w.unticked.has(l) || isStopped(l))) continue;
       const from = Math.max(since, known);
       // One that had its turn there since may wait no more, which is seen only
       // where the records are read.
-      if (other === add || its.some((q) => w.addOf(q.link) === other && q.at >= from)) continue;
+      const hadTurn = w.requests.some(
+        (q) =>
+          q.n <= r.n &&
+          q.site === r.site &&
+          q.kind === r.kind &&
+          w.addOf(q.link) === other &&
+          q.at >= from,
+      );
+      if (other === add || hadTurn) continue;
       const went = its.filter(
         (q) =>
           w.addOf(q.link) === add &&
@@ -670,10 +716,32 @@ export const makeRules = (w: World) => {
       );
   };
 
-  // An add's links are looked up in the order they were given.
+  // A list's videos in the order they go in.  A post's files go at its place
+  // among them, but only once the post is read: until then the list goes on
+  // without them.  Another list in it takes turns with it instead.
+  const orderOf = (list: string, r: Request) => {
+    const its = w.isReversed(list) ? w.listed(list)!.toReversed() : w.listed(list)!;
+    const isRead = (l: string) =>
+      w.requests.some((q) => q.link === l && q.ended?.how === "served" && q.ended.at < r.at);
+    return its.flatMap((l) =>
+      w.listed(l) === undefined
+        ? [l]
+        : isPost(l) && (isRead(l) || w.listed(l)!.includes(r.link))
+          ? w.listed(l)!
+          : [],
+    );
+  };
+  // An add's links are looked up in the order they were given, and a list's in
+  // the order set for it.
   const goesInOrder = (r: Request) => {
-    const add = r.kind === "look_up" ? w.adds.find((x) => x.includes(r.link)) : undefined;
-    if (add === undefined || w.pressed.has(r.link)) return;
+    const [own, outer] = w.listsOf(r.link);
+    const list = own !== undefined && isPost(own) ? (outer ?? own) : own;
+    const add =
+      r.kind === "look_up"
+        ? (w.adds.find((x) => x.includes(r.link)) ??
+          (list === undefined || w.listed(r.link) !== undefined ? undefined : orderOf(list, r)))
+        : undefined;
+    if (add === undefined || [r.link, ...w.listsOf(r.link)].some((l) => w.pressed.has(l))) return;
     // One whose video another link has brought already is done with.
     const asked = new Set(w.requests.slice(0, r.n).map((q) => w.videoOf(q.link)));
     const waits = add
@@ -684,8 +752,23 @@ export const makeRules = (w: World) => {
     const door = doorOf(r);
     const isJustLetIn =
       settled.get(door) === r.at || [door, outDoorOf(r)].some((d) => shuts.get(d)?.opened === r.at);
-    if (waits !== undefined && !isJustLetIn)
-      throw new Broken("1. An add's links go in the order they were given", `${waits}, ${said(r)}`);
+    // Known: a start puts downloads in line as they were made, and the first goes
+    // at once: a post's files were made after their list's own videos, and the
+    // last of them first where Order is reversed.
+    const startedAt = w.restarts.at(-1)?.at ?? -1;
+    const isKnown =
+      waits !== undefined &&
+      (own === list || w.isReversed(list!)) &&
+      w.listsOf(waits)[0] !== list &&
+      r.at === startedAt &&
+      !w.requests.some(
+        (q) => q.n < r.n && q.site === r.site && q.kind === r.kind && q.at >= startedAt,
+      );
+    if (waits !== undefined && !isJustLetIn && !isKnown)
+      throw new Broken(
+        "1. Links go in the order they were given, and a list's as its Order says",
+        `${waits}, ${said(r)}`,
+      );
   };
 
   // 7. What a person stopped stays so.
@@ -839,6 +922,8 @@ export const makeRules = (w: World) => {
         t.link === link &&
         t.sure &&
         t.at >= (s?.changed ?? Infinity) &&
+        // Known: closed to all since, it waits for that, but names the time of before.
+        !(toAll !== undefined && toAll.changed > t.at && toAll.until > now) &&
         !w.requests.some(
           (q) =>
             q.site === site &&
@@ -941,8 +1026,8 @@ export const makeRules = (w: World) => {
       case "backoff":
       case "no_answer": {
         // A site that gave two in a row no answer has gone quiet for all.
-        // Known: a refusal that says nothing doesn't tell Arroxy that it is
-        // back, so those that wait go on saying so.
+        // Known: neither a bot check nor a refusal that says nothing tells
+        // Arroxy that it is back, so those that wait go on saying so.
         const there = w.requests
           .filter(
             (q) =>
@@ -950,7 +1035,8 @@ export const makeRules = (w: World) => {
               asksSite(q) &&
               q.ended !== undefined &&
               q.ended.how !== "cut" &&
-              q.ended.why !== "unsaid",
+              q.ended.why !== "unsaid" &&
+              q.ended.why !== "bot",
           )
           .sort((a, b) => a.ended!.at - b.ended!.at || a.n - b.n);
         const quiet =
@@ -1125,6 +1211,9 @@ export const makeRules = (w: World) => {
   return {
     /** Holds whenever nothing is left to do before time moves on. */
     step: (records: ReadonlyMap<string, Rec>) => {
+      // First, since what went out may have waited for one that is gone now.
+      present = new Set(records.keys());
+      for (const link of present) seen.add(link);
       requestsHold();
       const out = w.requests.filter((q) => isOut(q, w.now()));
       const astray = out.find((q) => q.route !== w.route());
@@ -1149,16 +1238,20 @@ export const makeRules = (w: World) => {
         const add = w.addOf(link);
         // One whose video another link leads to may have it from there.
         if (r["want"] === "go" && add !== undefined && w.asksFor(link).length === 1) {
-          const its = waits.get(line) ?? new Map<number, number>();
+          const its = waits.get(line) ?? new Map();
           // Once it had a turn there, it waits for its next.
-          const since = waited.get(line)?.get(add);
+          const since = waited.get(line)?.get(add)?.since;
           const isSame =
             since !== undefined &&
             !w.requests.some(
               (q) =>
-                w.addOf(q.link) === add && `${q.site} ${q.kind} ${q.as}` === line && q.at >= since,
+                w.addOf(q.link) === add &&
+                q.site === w.siteOf(link) &&
+                q.kind === hold["line"]!["kind"] &&
+                q.at >= since,
             );
-          its.set(add, isSame ? since : w.now());
+          const links = [...(its.get(add)?.links ?? []), link];
+          its.set(add, { since: isSame ? since : w.now(), links });
           waits.set(line, its);
         }
         // A list says what the first of its downloads waits for, which goes on
@@ -1170,7 +1263,7 @@ export const makeRules = (w: World) => {
           hold["code"] === "pacing" &&
           hold["params"]["cap"] !== true
         )
-          firsts.set(line, { link, at: w.now() });
+          firsts.set(line, { link, at: w.now(), route: w.route() });
       }
     },
     /** 10. Whoever watches a download hears of each change: `told`, those said to have changed since `before`. */

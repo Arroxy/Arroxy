@@ -24,6 +24,9 @@ export const SITES = {
 export type Site = keyof typeof SITES;
 export const siteNames = Object.keys(SITES) as ReadonlyArray<Site>;
 
+/** Whether a link of these sites is a post, whose files go at its place in the list that holds it. */
+export const isPost = (link: string) => /\/post\d+$/.test(link);
+
 /** How a site answers whoever asks: `refusing` until told otherwise. */
 export type Mood =
   | { readonly _tag: "open" }
@@ -204,7 +207,7 @@ export const makeSitesModel = (now: () => number) => {
                 };
               const list = {
                 link,
-                kind: "playlist",
+                kind: isPost(link) ? "post" : "playlist",
                 newestFirst: false,
                 total: videos.length,
                 title: "A list",

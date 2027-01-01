@@ -63,6 +63,7 @@ export type Step =
       readonly link: string;
       readonly videos: ReadonlyArray<string>;
       readonly inner?: readonly [link: string, videos: ReadonlyArray<string>];
+      readonly reversed?: true;
     }
   | {
       readonly _tag: "press";
@@ -242,9 +243,20 @@ export const storyOf = (seed: number, length = 30): ReadonlyArray<Step> => {
         const some = (n: number) => Array.from({ length: n }, () => video(at));
         const videos = some(2 + upTo(9));
         const inner =
-          next() < 0.25 ? ([`https://${at}/list${++made}`, some(2 + upTo(3))] as const) : undefined;
+          next() < 0.25
+            ? ([
+                `https://${at}/${later && made % 2 === 1 ? "post" : "list"}${++made}`,
+                some(2 + upTo(3)),
+              ] as const)
+            : undefined;
         links.push(link, ...videos, ...(inner === undefined ? [] : [inner[0], ...inner[1]]));
-        return { _tag: "list", link, videos, ...(inner === undefined ? {} : { inner }) };
+        return {
+          _tag: "list",
+          link,
+          videos,
+          ...(inner === undefined ? {} : { inner }),
+          ...(later && made % 3 === 0 ? { reversed: true as const } : {}),
+        };
       },
     ],
     [
@@ -431,6 +443,8 @@ export const play = async (
     given: new Set<string>(),
     looked: new Map<string, { downloaded?: number }>(),
     unticked: new Set<string>(),
+    // Lists added with the last entries first.
+    reversed: new Set<string>(),
     wanted: new Set<string>(),
     startedNow: new Set<string>(),
     tries: [] as Array<{ readonly at: number; readonly link: string; sure: boolean }>,
@@ -445,6 +459,8 @@ export const play = async (
     signedIn: new Map<Site, number>(),
     /** Pastes added without starting, by the core's key. */
     waiting: new Set<string>(),
+    // The paste an Undo brought back, until its Download or a newer one.
+    broughtBack: undefined as string | undefined,
     proxy: 0,
     routes: [{ at: 0, route: "direct" }],
     pausing: new Set<string>(),
@@ -494,6 +510,7 @@ export const play = async (
     limits: did.limits,
     given: did.given,
     listsOf: (link) => listsOf(link),
+    isReversed: (list) => [list, ...listsOf(list)].some((l) => did.reversed.has(l)),
     looked: did.looked,
     unticked: did.unticked,
     wanted: did.wanted,
@@ -648,7 +665,8 @@ export const play = async (
         SELECT t.add_key AS key, t.id, t.input FROM tasks_tasks t
         WHERE t.input_index IS NOT NULL AND t.add_key =
           (SELECT key FROM tasks_adds WHERE json_extract(facts, '$.lookUp') = 1
-            AND removing IS NOT 1 AND shelved_until IS NULL ORDER BY rowid DESC LIMIT 1)`;
+            AND removing IS NOT 1 AND shelved_until IS NULL
+            ORDER BY key IS ${did.broughtBack ?? null} DESC, rowid DESC LIMIT 1)`;
       return rows.length === 0
         ? undefined
         : {
@@ -683,6 +701,7 @@ export const play = async (
             return;
           }
           case "look": {
+            did.broughtBack = undefined;
             const had = s.had ?? [];
             s.twins.forEach((l, i) => model.same.set(l, s.links[i % s.links.length]!));
             for (const [l, of] of had) model.same.set(l, model.videoOf(of));
@@ -728,6 +747,7 @@ export const play = async (
               ...(s.waits ? { want: "paused" as const } : {}),
             });
             refused = said.outcome === "refused";
+            if (!refused) did.broughtBack = undefined;
             trace(clockOf(still.now()), `Download was answered ${JSON.stringify(said)}`);
             return;
           }
@@ -747,7 +767,9 @@ export const play = async (
           case "undo": {
             const [aside] = yield* core.now.sql<{ readonly key: string }>`
               SELECT key FROM tasks_adds WHERE shelved_until IS NOT NULL ORDER BY rowid DESC LIMIT 1`;
-            if (aside !== undefined) yield* core.onAdd(aside.key, { restore: true });
+            if (aside === undefined) return;
+            did.broughtBack = aside.key;
+            yield* core.onAdd(aside.key, { restore: true });
             return;
           }
           case "answers":
@@ -762,7 +784,11 @@ export const play = async (
             if (s.inner !== undefined) model.lists.set(...s.inner);
             given([s.link]);
             asked([s.link]);
-            yield* core.add([s.link]);
+            if (s.reversed === true) did.reversed.add(s.link);
+            yield* core.add(
+              [s.link],
+              s.reversed === true ? { choices: { order: "reversed" } } : {},
+            );
             return;
           case "press": {
             const id = (yield* tasks).get(s.on);
@@ -791,6 +817,7 @@ export const play = async (
               );
             const letGo = () => {
               did.letGo.set(s.on, n);
+              if (past) for (const l of reached) did.pausing.delete(l);
               for (const l of reached)
                 if (did.stopped.get(l)?.as === "paused" && (past || !did.pausing.has(l)))
                   did.stopped.delete(l);
@@ -826,6 +853,8 @@ export const play = async (
             switch (s.what) {
               case "pause":
                 did.pausing.add(s.on);
+                // Each is then paused by itself, whatever becomes of the list.
+                if (past) for (const l of reached) did.pausing.add(l);
                 stop("paused");
                 yield* write({ want: "paused" });
                 return;
@@ -868,9 +897,14 @@ export const play = async (
                 {
                   const press = { at: now, link: s.on, sure: false };
                   did.tries.push(press);
-                  after.push((_, sure) => void (press.sure = sure));
+                  // Refused where nothing it passes holds the download, as in a paused queue.
+                  const said = (yield* core.record(id))?.["state"]["wait"]?.["hold"]?.["code"];
+                  const isHeld = ["cooldown", "blocked", "turned_away"].includes(said);
+                  after.push(
+                    (_, sure) => void (press.sure = sure && (isHeld || outcome === "changed")),
+                  );
                 }
-                yield* core.write(id, { tryAt: true });
+                outcome = (yield* core.write(id, { tryAt: true })).outcomes.get(id)?._tag;
                 return;
               case "remove":
                 did.stopped.delete(s.on);
@@ -1005,6 +1039,8 @@ export const play = async (
     }
     for (const proxy of [1, 2]) yield* act({ _tag: "proxy", proxy, up: true });
     yield* act({ _tag: "queue", want: "go" });
+    // What went at once is judged by who was on hold then, before they are let go.
+    yield* check;
     yield* act({ _tag: "download" });
     for (const key of did.waiting) yield* core.onAdd(key, { want: "go" });
     for (const [link, { as }] of did.stopped) if (as === "not_started") did.stopped.delete(link);
