@@ -3670,11 +3670,10 @@ export const makeHost = (
       if (tool === "js-runtime") return Effect.succeed(jsRuntime());
       return tools?.ready(tool) ?? Effect.succeed(undefined);
     },
-    // A version of a tool that a step is only the better for: the newest listed
-    // one once it is ready, and the older one on disk until then, so that what it
-    // began can go on while a newer is set up (tools.ts, `borrowable`).
-    betterTool: (tool: ToolName, at: Micros): Effect.Effect<ToolRef | undefined> =>
-      tools?.borrowable(tool, at) ?? Effect.succeed(undefined),
+    // A version of a tool that a step is only the better for, and never waits
+    // for (tools.ts, `readyOrOlder`).
+    betterTool: (tool: ToolName): Effect.Effect<ToolRef | undefined> =>
+      tools?.readyOrOlder(tool) ?? Effect.succeed(undefined),
     // The version `readyTool` gives, for the many downloads that wait for a
     // newer one: cheap to ask, and no promise that its files are still there.
     versionSetUp: (tool: ToolName): Effect.Effect<string | undefined> => {

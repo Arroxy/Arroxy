@@ -364,6 +364,8 @@ export const programFor = (w: Wanted): Program => {
           since += got;
           before = done;
           if (s.status === "complete") {
+            // What was sent in its place with no length of its own, as a page.
+            if (done !== w.size) return yield* stopped("refused", `it ended with ${done} bytes`);
             yield* w.progress(done, 0);
             return;
           }

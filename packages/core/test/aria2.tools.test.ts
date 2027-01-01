@@ -36,6 +36,9 @@ interface Served {
   most?: number; // connections at once, others refused, and sooner than the one is answered
   dead?: boolean;
   noTag?: boolean;
+  page?: boolean; // a web page in the file's place, of no length said
+  // Every request fails but the adapter's own look, until its next one.
+  outage?: "begins" | "on";
   // Each of its servers has its own tag, and all one date.
   servers?: boolean;
 }
@@ -54,6 +57,14 @@ beforeAll(async () => {
     if (link === undefined) return void res.writeHead(404).end();
     link.asked++;
     if (req.headers["x-through"] === undefined) link.direct++;
+    if (link.page === true)
+      return void res.writeHead(200, { "content-type": "text/html" }).end("<html>gone</html>");
+    if (req.headers.range === "bytes=0-0") {
+      if (link.outage === "on") delete link.outage;
+    } else if (link.outage !== undefined) {
+      link.outage = "on";
+      return void res.writeHead(502).end();
+    }
     if (link.dead === true) return void res.writeHead(403).end();
     if (link.open >= (link.most ?? Infinity)) return void res.writeHead(403).end();
     const version = link.version ?? 0;
@@ -80,7 +91,8 @@ beforeAll(async () => {
           ...(m === null ? {} : { "content-range": `bytes ${from}-${to}/${SIZE}` }),
         });
       // Its file changed: what it was sending is cut off.
-      if ((link.version ?? 0) !== version || link.dead === true) return void res.destroy();
+      if ((link.version ?? 0) !== version || link.dead === true || link.page === true)
+        return void res.destroy();
       const end = Math.min(at + piece, to + 1);
       res.write(versions[version]!.subarray(at, end));
       link.sent += end - at;
@@ -351,16 +363,31 @@ describe("a large file by aria2-next", () => {
     }),
   );
 
-  it.live("leaves what it has for a person to give up, and nothing of it once they did", () =>
+  it.live("keeps what it has past an outage, and a page where the file was", () =>
+    Effect.gen(function* () {
+      const t = setup({ rate: 1 << 20 });
+      yield* Fiber.interrupt(yield* t.until(SIZE / 4));
+      t.link.outage = "begins";
+      t.link.rate = 16 << 20;
+      yield* t.fetch();
+      expect([t.whole(), t.again, t.others]).toEqual([true, [], []]);
+      expect(t.link.sent).toBeLessThan(SIZE * 1.05);
+
+      const gone = setup({ rate: 1 << 20 });
+      const fiber = yield* gone.until(SIZE / 4);
+      gone.link.page = true;
+      expect(JSON.stringify(yield* Fiber.join(fiber))).toContain("refused_403");
+      expect([gone.others, fs.existsSync(path.join(gone.folder, "0.bin"))]).toEqual([[], false]);
+    }),
+  );
+
+  it.live("leaves nothing of what it has as another takes over, and says so", () =>
     Effect.gen(function* () {
       const t = setup({ rate: 1 << 20 }, { own: true });
       yield* Fiber.interrupt(yield* t.until(SIZE / 4));
       t.with.tool = null;
-      expect(yield* Effect.flip(t.fetch())).toMatchObject({ class: { _tag: "start_over" } });
-      expect(t.note()).toBeDefined();
-      expect(t.others).toEqual([]);
-      yield* t.fetch(true);
-      expect(t.others).toEqual([""]);
+      yield* t.fetch();
+      expect([t.others, t.again]).toEqual([[""], ["cannot"]]);
     }),
   );
 

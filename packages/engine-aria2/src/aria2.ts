@@ -116,11 +116,10 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
           const own = files.isOwn(a.data) && a.fresh !== true;
           const keptNow = Effect.mapError(holds.kept(name), ofHold);
           // The one way to the other downloader, which begins the file again:
-          // nothing held is left behind for a later fetch to go on from, and a
-          // person's own goes only on their word.
+          // nothing held is left behind for a later fetch to go on from.  A person
+          // is told, not asked: aria2-next can't go on, whatever they say.
           const toOther = Effect.gen(function* () {
             const kept = a.fresh === true ? undefined : yield* keptNow;
-            if (kept !== undefined && own) return yield* Effect.fail(startsOver("cannot"));
             yield* Effect.mapError(holds.drop(name), ofHold);
             if (kept !== undefined) yield* a.report.beganAgain?.("cannot") ?? Effect.void;
             return yield* other.fetch(a);
@@ -171,9 +170,9 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
               if (held.tag !== of.tag && of.date !== "" && of.date === held.date)
                 of = { ...of, tag: "" };
             }
-            if (is === "cannot") return yield* toOther;
             if (is !== "yes") {
               if (own) return yield* Effect.fail(startsOver(is));
+              if (is === "cannot") return yield* toOther;
               yield* a.report.beganAgain?.("another") ?? Effect.void;
               fresh = true;
             }
@@ -227,12 +226,17 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
                         (e) => new Stopped({ why: "drive", raw: String(e), came: true }),
                       );
                     const came = program.version() ?? of;
-                    const is = yield* cameWhole(
-                      file.from,
-                      { size, read },
-                      seenAs({ of: ofVersion(came), size, stretches: [] }),
-                      changed,
-                    );
+                    const check = (then: Version) =>
+                      cameWhole(
+                        file.from,
+                        { size, read },
+                        seenAs({ of: ofVersion(then), size, stretches: [] }),
+                        changed || a.fresh === true,
+                      );
+                    let is = yield* check(came);
+                    // Only its tag is another: a date says it for all its servers.
+                    if (is === "unsure" && came.date !== "")
+                      is = yield* check({ ...came, tag: "" });
                     if (is !== "one")
                       return yield* new Stopped({
                         why: "changed",
@@ -256,7 +260,14 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
             const e = ended.failure;
             if (e instanceof HoldFailed)
               return e.why === "drive" ? yield* Effect.fail(ofHold(e)) : yield* toOther;
-            switch (e.why) {
+            let { why } = e;
+            if (why === "refused" || (why === "no_answer" && !e.came)) {
+              // Its words say too little: the site is asked what it is.
+              const again = yield* Effect.mapError(see(file.from), notServed);
+              if (again.page === true) return yield* Effect.fail(files.refusedWith(403));
+              if (again.size !== size) why = "changed";
+            }
+            switch (why) {
               case "drive":
                 // In the system's words, which are all it says.
                 return yield* Effect.fail(
@@ -281,15 +292,14 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
               case "refused":
               case "no_answer": {
                 const dropped = engineError("network", { ...backoff, after: DROPPED }, e.raw);
-                if (e.why === "no_answer" && e.came) return yield* Effect.fail(dropped);
-                // Its words say too little: the site is asked what it is.
-                const again = yield* Effect.result(see(file.from));
-                if (Result.isFailure(again)) return yield* Effect.fail(notServed(again.failure));
-                // It serves this.  Going on, aria2-next asks over all its
-                // connections at once, which a site may refuse; what else it
-                // can't get past here, as a certificate, the other one may.
-                if (e.why === "no_answer") return yield* toOther;
-                if (refused) return yield* e.came ? Effect.fail(dropped) : toOther;
+                if (e.came && why === "no_answer") return yield* Effect.fail(dropped);
+                // Its site serves this, so it may have been out for a moment, or
+                // refuse several connections, over all of which aria2-next asks at
+                // once as it goes on.  With nothing to lose the other one is asked
+                // sooner, as for a certificate that aria2-next can't check.
+                const held = (yield* keptNow) !== undefined;
+                if (!held && (refused || why === "no_answer")) return yield* toOther;
+                if (refused) return yield* Effect.fail(dropped);
                 refused = true;
                 connections = 1;
                 break;
@@ -314,7 +324,7 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
           if (kept === undefined)
             return other.continues === undefined ? "yes" : yield* other.continues(a);
           const file = files.of(a.data, a.picks, a.run);
-          if (file === undefined) return "another";
+          if (file === undefined) return "cannot";
           const is = yield* Effect.result(sameAs(file.from, kept));
           if (Result.isSuccess(is)) return is.success;
           const e = is.failure;

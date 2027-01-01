@@ -418,8 +418,8 @@ export interface StraightFiles {
     picks: ReadonlyArray<Pick | ThumbnailPick>,
     run: Run,
   ) => StraightFile | undefined;
-  // Whether the link a person gave led to the file, so that none of it is
-  // thrown away but on their word.
+  // Whether the link a person gave led to the file, which is begun again on
+  // their word alone where its site has another or can't go on with it.
   readonly isOwn: (data: Json) => boolean;
   // What its site's refusal with this status is, as a fetch ends with it.
   readonly refusedWith: (status: number) => DownloaderError;

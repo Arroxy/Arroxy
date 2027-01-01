@@ -1771,6 +1771,17 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
         return i._tag === "ready" ? i.ref : undefined;
       }),
 
+    // As `ready`, or the newest older version on disk while that one isn't set
+    // up, for what an older one began.  It starts no setup either.
+    readyOrOlder: (tool: ToolName): Effect.Effect<ToolRef | undefined> =>
+      Effect.gen(function* () {
+        const builds = platform === undefined ? [] : buildsFor(list, tool, platform);
+        const [newest] = builds;
+        if (newest === undefined) return undefined;
+        const i = yield* installed(tool, newest.version, newest.build);
+        return i._tag === "ready" ? i.ref : (yield* fallbackOf(tool, builds))?.ref;
+      }),
+
     // The version `ready` gives, told from the last look where that found it
     // ready: a check of a tool's files reads a thousand, and hundreds of
     // downloads may ask at once whether there is a newer version to try.
