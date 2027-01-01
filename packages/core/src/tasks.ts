@@ -10558,8 +10558,15 @@ export const makeTasks = (
         const own = ownWords.delete(stepId(step));
         const t = yield* current(step);
         if (t === undefined) return;
-        if (e._tag === "hold") {
-          yield* readyHeld(t, step, e.hold);
+        // With its drive gone the song couldn't be read, so nothing was asked.
+        const hold =
+          e._tag === "hold"
+            ? e.hold
+            : e._tag === "done" && e.value.state === "unasked"
+              ? yield* driveGone(t)
+              : undefined;
+        if (hold !== undefined) {
+          yield* readyHeld(t, step, hold);
           return yield* advanceU(t.id);
         }
         const refused = e._tag === "failed" && e.failure.code === "site_refused";
@@ -12800,6 +12807,8 @@ export const makeTasks = (
   // step that needs none takes it; a longer hold may outlast the drive's
   // state, so the step looks again (ARCHITECTURE.md, Waits, "An offer never
   // waits on a step's look").
+  // Across an extra's wait for a slot it holds however long that is
+  // (`acrossSlot`).
   const offer = (step: StepRef, found: unknown, reply: Reply): Effect.Effect<Offered> => {
     // The Dispatcher gives an offer only what this module's look found.
     const f = found as Found | undefined;
@@ -12817,6 +12826,15 @@ export const makeTasks = (
       ),
     );
   };
+  // The answer of an extra, or of a second look-up of a file's link, which
+  // keeps the folder its look found while it waits for a slot: a look at each
+  // slot that came free would let another add's look-up, which needs none, take
+  // it, with all that waits behind the step in its add's turn.  A drive that
+  // leaves meanwhile is met as the step ends, as when it leaves while it runs.
+  const acrossSlot = (r: Offered, t: TaskFacts, work: string): Offered =>
+    r._tag === "hold" && r.hold.code === "slot"
+      ? { ...r, found: { work, revision: t.revision } satisfies Found }
+      : r;
   // Whether a hold lifts within `FOUND_FOR`: the step keeps the folder it
   // went to its site with across it (`offerIn`), and a main step its empty
   // work folder, its claim and the values it started with, which a longer
@@ -12944,7 +12962,7 @@ export const makeTasks = (
           if (g._tag !== "go") return g;
           const r = yield* lookLinkUp(t, step, g.work, w, extra, tryAt);
           if (r._tag === "started") yield* hub.publish({ type: "task", key: t.id });
-          return r;
+          return acrossSlot(r, t, g.work);
         }
         const c = yield* walkContext(t.id);
         const r = sites().rules.recognize(inputUrl(t));
@@ -13132,6 +13150,7 @@ export const makeTasks = (
           yield* advanceU(t.id);
         } else if (r._tag === "started") yield* hub.publish({ type: "task", key: t.id });
         if (r._tag !== "hold") return r;
+        if (!isMain && r.hold.code === "slot") return acrossSlot(r, t, work);
         const at = yield* now;
         if (r.hold.until === undefined || r.hold.until - at > FOUND_FOR) {
           if (isMain) yield* settleEmpty(step);
@@ -13157,7 +13176,7 @@ export const makeTasks = (
           tryAt,
         );
         if (r._tag === "started") yield* hub.publish({ type: "task", key: t.id });
-        return r;
+        return acrossSlot(r, t, work);
       }
 
       if (step.kind === "lyrics") {
@@ -13183,7 +13202,7 @@ export const makeTasks = (
             ),
           );
           if (r._tag === "started") yield* hub.publish({ type: "task", key: t.id });
-          return r;
+          return acrossSlot(r, t, work);
         }
         const planned = passInputOf(w, work);
         if (planned === undefined) return { _tag: "ended" } as const;
@@ -13241,7 +13260,7 @@ export const makeTasks = (
           tryAt,
         );
         if (r._tag === "started") yield* hub.publish({ type: "task", key: t.id });
-        return r;
+        return acrossSlot(r, t, work);
       }
 
       if (step.kind === "pass") {

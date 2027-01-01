@@ -136,7 +136,7 @@ const HOLDS_A_TURN = 8;
 // Why: a longer one, as for an account's hour, is news to each, and their owner
 // lets go of what they hold meanwhile (`FOUND_FOR`).
 const STANDS_FOR = 90_000_000;
-/** The longest a hold may last, in µs, for its step to keep what its offer found (`Offered`). */
+/** The longest a hold that tells its time may last, in µs, for its step to keep what its offer found (`Offered`). */
 export const FOUND_FOR = 60_000_000;
 
 export type Lane = "now" | "question" | "turn";

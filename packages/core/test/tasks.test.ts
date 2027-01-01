@@ -10774,6 +10774,37 @@ it.effect.each([
     }),
 );
 
+// Bug: it looked at its folder again each time a slot came free, and another
+// add's look-up took the slot meanwhile, so nothing more of its list went
+// while others had links to look up.
+it.effect("a picture that waits for a slot takes the first one that comes free", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    h.fetchHolds.byKind = {
+      thumbnail: {
+        code: "slot",
+        params: { resource: "probe" },
+        since: 1,
+        keys: ["slot:probe"],
+        startNow: true,
+        tryNow: false,
+      },
+    };
+    yield* h.add({ choices: { "extras.thumbnail": true } });
+    yield* h.probe(rich());
+    const offerOfPicture = Effect.gen(function* () {
+      for (;;) {
+        const o = yield* Queue.take(h.offered);
+        if (o.step.kind === "thumbnail") return o.tag;
+      }
+    });
+    while ((yield* offerOfPicture) !== "hold");
+    delete h.fetchHolds.byKind;
+    yield* h.wake("slot:probe");
+    expect(yield* offerOfPicture).toBe("started");
+  }),
+);
+
 // Bug: once the site had refused the picture of a download, which is looked up
 // again then, a Pause left its video downloading to the end.
 it.effect(

@@ -1,0 +1,1 @@
+A playlist no longer waits for every other link at its site while one of its thumbnails waits for a free slot.
