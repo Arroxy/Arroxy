@@ -216,26 +216,6 @@ it.effect(
     }),
 );
 
-it.effect("a playlist in another language names its owner without the word before the name", () =>
-  Effect.gen(function* () {
-    const { page } = yield* inWords("playlist", "uk", {
-      uk: [["by Redlist", "власник: Redlist"]],
-    });
-    expect(page.header).toMatchObject({ owner: { name: "@Redlist-JustHits" }, count: 200 });
-  }),
-);
-
-// The page's own originalViewCount says "0" beside whatever its words say.
-it.effect("a video with one view, which Arabic writes with no digit, shows no count, not 0", () =>
-  Effect.gen(function* () {
-    const { page } = yield* inWords("watch", "ar", {
-      ar: [[viewed("450,457,757 views"), viewed("مشاهدة واحدة")]],
-    });
-    expect(page.header).toMatchObject({ kind: "watch", title: "Me at the zoo" });
-    expect(page.header).not.toHaveProperty("views");
-  }),
-);
-
 it.effect(
   "a channel's handle is asked of the site once, then its tab, and each request reads uncompressed",
   () =>

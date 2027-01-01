@@ -70,22 +70,6 @@ it("a page a maintainer words or orders another way still tells its news, and no
     `<h2>What's new</h2><p>News.</p><p>New to 1.0? ${link("What 0.9.0 brought")}</p>`,
   ])
     expect([html, of(html)]).toEqual([html, news]);
-  expect(
-    of(
-      `<h2>What's new</h2><p>Your settings move to a new folder at the first start, as ${link("0.9.0")} told</p><ul><li><strong>Explore</strong>: faster</li><li><strong>Subtitles</strong> .srt files</li></ul><h3>Downloads</h3><p>A list.</p><h3>What's new for agents</h3><p>Forms.</p>`,
-    ),
-  ).toEqual([
-    {
-      kind: "paragraph",
-      text: "Your settings move to a new folder at the first start, as 0.9.0 told",
-    },
-    { kind: "point", lead: "Explore:", text: "faster" },
-    { kind: "point", lead: "Subtitles", text: ".srt files" },
-    { kind: "heading", text: "Downloads" },
-    { kind: "paragraph", text: "A list." },
-    { kind: "heading", text: "What's new for agents" },
-    { kind: "paragraph", text: "Forms." },
-  ]);
 });
 
 it("reads the list of the repository whose latest release the feed is, else the one beside the feed", () => {

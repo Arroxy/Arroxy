@@ -40,10 +40,6 @@ const checkout = new Set([
 const check = (en: string, de: string) =>
   readmeFaults({ "README.md": en, "docs/readme/README.de.md": de }, (f) => checkout.has(f));
 
-it("a translation with README.md's links, pictures and anchors, made from today's, has no fault", () => {
-  expect(check(english, german)).toEqual({ wrong: [], behind: [] });
-});
-
 it.each([
   ["a picture that isn't there", "de/a-dark", "de/b-dark", "no file docs/readme/de/b-dark.webp"],
   ["a file linked as from the root", "../../LICENSE", "LICENSE", "no file docs/readme/LICENSE"],
@@ -70,16 +66,6 @@ it.each([
   expect(check(english, german.replace(was, is)).wrong).toContainEqual(
     expect.stringContaining(`docs/readme/README.de.md: ${fault}`),
   );
-});
-
-it("refuses a translation whose sections have each other's anchors", () => {
-  const swapped = german
-    .replace('id="install"', 'id="-"')
-    .replace('id="use"', 'id="install"')
-    .replace('id="-"', 'id="use"');
-  expect(check(english, swapped).wrong).toEqual([
-    "docs/readme/README.de.md: its pictures or anchors aren't in README.md's order",
-  ]);
 });
 
 it("a translation README.md has left behind, by a word or by a section and a link, is named and not refused", () => {

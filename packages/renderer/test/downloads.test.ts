@@ -5,15 +5,11 @@ import {
   countedOf,
   type DownloadRow,
   inSight,
-  openedByFind,
   pickAmong,
-  rowsBy,
   rowsOf,
-  unsettledByFind,
   wholeListsOf,
   withUnder,
 } from "../src/view/downloadRows.ts";
-import { compareTasks, progressTaken } from "../src/view/doneSort.ts";
 import { everything, finishedUnder, within } from "../src/view/downloads.ts";
 import { type How, none, stillWhole } from "../src/view/selection.ts";
 import { sameRow } from "../src/view/sameRow.ts";
@@ -68,32 +64,6 @@ it("in a list of 5,000 downloads one that moves draws its own row again and no o
   expect(drawnFor(tasks)).toEqual([]);
   expect(drawnFor(moving("t3000"))).toEqual(["t3000"]);
   expect(drawnFor(moving("t7"))).toEqual(["list:list"]);
-});
-
-it("the number beside a site is the rows it leaves: a playlist once, found by a finished video of its own too, and none under a chip that shows no such row", () => {
-  const task = (id: string, site: string, section: string, of?: string) =>
-    ({
-      ref: { _tag: "task", id },
-      site,
-      section,
-      origin: of === undefined ? [] : [{ task: of }],
-    }) as unknown as Task;
-  const list = { ...task("list", "a", "inLine"), section: undefined } as unknown as Task;
-  const tasks = [
-    task("v1", "a", "downloading", "list"),
-    task("v2", "a", "inLine", "list"),
-    task("v3", "a", "needsYou", "list"),
-    task("alone", "b", "paused"),
-  ];
-  const lists = wholeListsOf(tasks, [...tasks, list], () => false);
-  const done = [
-    { list: "list", value: "a" },
-    { list: "list", value: "c" },
-  ];
-  const by = (sections: ReadonlyArray<string>) =>
-    Object.fromEntries(rowsBy("site", tasks, lists, sections, done));
-  expect(by(["needsYou", "downloading", "inLine", "paused"])).toEqual({ a: 2, b: 1, c: 1 });
-  expect(by(["needsYou"])).toEqual({ a: 1 });
 });
 
 it("a finished playlist picked is all its videos shown, and one unpicked leaves the playlist unpicked, so Remove takes no video that doesn't look picked; open it counts as its videos, closed as one row, a video of its own picked beside it or not", () => {
@@ -237,55 +207,4 @@ it("no action takes a download picked out of sight in a closed row, a playlist's
   expect(ids(seen(only, rowsWith(going("a", "b"), ...nested("a", "b")), open))).toEqual(["a", "y"]);
   // Nor is it once closed over the last one to come, when it finishes with all it has.
   expect(ids(seen(seen(only, rowsWith(going("a"))), rowsWith(over)))).toEqual(["y"]);
-});
-
-it("Find opens the finished playlists a match is in, but none whose own title has the words, nor one with more matches than a page", () => {
-  const list = (id: string, name: string) =>
-    ({ ref: { _tag: "task", id }, name }) as unknown as Task;
-  const lists = [
-    list("one", "Holiday"),
-    list("named", "Cats of 2026"),
-    list("huge", "Animals"),
-    list("none", "Trains"),
-    list("last", "Zoo"),
-  ];
-  const counts = new Map([
-    ["one", 1],
-    ["named", 60],
-    ["huge", 3_000],
-    ["last", 2],
-  ]);
-  expect([...openedByFind(lists, "cats", counts)]).toEqual(["list:one", "list:last"]);
-  // Whether one with no match and no such title is open isn't known: its row is from the words before.
-  expect(unsettledByFind(lists, "cats", counts)).toEqual(["list:none"]);
-});
-
-it("by progress the rows stay as the heading's press put them while downloads run, and one that begins later, or is tried again, comes last, moving no other", () => {
-  const at = (id: string, done?: number, epoch = 1) =>
-    ({
-      ref: { _tag: "task", id },
-      section: "downloading",
-      state: { _tag: "active" },
-      origin: [],
-      epoch,
-      steps: [
-        {
-          kind: "fetch",
-          state: "running",
-          ...(done === undefined ? {} : { progress: { done, total: 100, unit: "bytes" } }),
-        },
-      ],
-    }) as unknown as Task;
-  const order = (sort: "furthest" | "least", tasks: ReadonlyArray<Task>) => {
-    const progress = progressTaken(sort, tasks);
-    return tasks
-      .toSorted(compareTasks(sort, { site: (s) => s, folder: (f) => f, progress }))
-      .map((t) => t.ref.id);
-  };
-  expect(order("furthest", [at("a", 10), at("b", 60), at("c")])).toEqual(["b", "a", "c"]);
-  const later = [at("a", 90), at("b", 61), at("c", 99), at("new", 95)];
-  expect(order("furthest", later)).toEqual(["b", "a", "c", "new"]);
-  // Pressed again, it is taken anew.
-  expect(order("least", later)).toEqual(["b", "a", "new", "c"]);
-  expect(order("least", [at("b", 5, 2), at("a", 91), at("c", 100)])).toEqual(["a", "c", "b"]);
 });

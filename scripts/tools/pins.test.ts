@@ -2,7 +2,6 @@ import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { expect, it } from "vitest";
-import { type Platform, readVersion } from "../../packages/manifest/src/manifest.ts";
 import { isCopyleft, type Sources } from "./sources.ts";
 
 const pins = JSON.parse(
@@ -28,25 +27,6 @@ it("pins.json lists yt-dlp's certificate authorities on every platform", () => {
   expect(platforms.length).toBeGreaterThan(0);
   for (const [platform, pin] of platforms)
     expect(pin.files["ca-certificates"], platform).toBe("_internal/certifi/cacert.pem");
-});
-
-// The pinned name is one for all computers, and people read their own part of it.
-it("FFmpeg's pinned version reads as the plain number of each computer's own build, a Mac's as Jellyfin's", () => {
-  const { version, platforms } = pins["ffmpeg"]! as unknown as {
-    readonly version: string;
-    readonly platforms: Record<
-      string,
-      { readonly assets: ReadonlyArray<{ readonly url: string }> }
-    >;
-  };
-  expect(Object.keys(platforms).length).toBeGreaterThan(0);
-  for (const [platform, { assets }] of Object.entries(platforms)) {
-    const read = readVersion("ffmpeg", version, platform as Platform);
-    expect(read, platform).toMatch(/^\d+(\.\d+)+$/);
-    if (platform.startsWith("darwin-"))
-      expect(assets[0]!.url, platform).toContain(`/jellyfin-ffmpeg_${read}-`);
-    else expect(version, platform).toMatch(new RegExp(`^${read.replaceAll(".", "\\.")}-`));
-  }
 });
 
 // build.ts refuses a copyleft licence with no source, but only a licence

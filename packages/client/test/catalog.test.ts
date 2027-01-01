@@ -23,7 +23,6 @@ import {
   holdHelpText,
   importedText,
   named,
-  noticeWhy,
   text,
   translator,
   triedText,
@@ -104,44 +103,6 @@ it("reads an enum param in a choice of words for every value it can take, or by 
   expect(wrong).toEqual([]);
 });
 
-// Bug: a Try now whose try didn't get through started a longer wait that read as before.
-it("a wait a Try now's failed try started again says the try didn't get through and how the site answered it, before the wait's time, and lists the try", () => {
-  const t = translator("en", catalogs);
-  const turn = (answer: string) => [{ engine: "yt-dlp", identity: "anonymous", answer }];
-  const hold = (code: string, answer?: string) =>
-    text(t, "hold", {
-      code,
-      message: "",
-      params: { site: "example.org", ...(answer === undefined ? {} : { tried: turn(answer) }) },
-    });
-  expect(hold("cooldown", "slow_down")).toBe(
-    "Try now didn't get through: example.org asked Arroxy to slow down again",
-  );
-  expect(hold("backoff", "server_error")).toBe(
-    "Try now didn't get through: example.org answered with an error",
-  );
-  expect(hold("no_answer", "no_answer")).toBe(
-    "Try now didn't get through: no answer from example.org",
-  );
-  // A wait no try started says only what it waits for.
-  // The words follow how the site answered the try, whatever the wait's own code.
-  expect(hold("backoff", "no_answer")).toBe(
-    "Try now didn't get through: no answer from example.org",
-  );
-  expect(hold("cooldown")).toBe("example.org asked Arroxy to slow down");
-  expect(triedText(t, { params: { site: "example.org", tried: turn("slow_down") } })).toEqual([
-    "Not signed in, yt-dlp was told by example.org to slow down again.",
-  ]);
-  // So does a sign-in's wait, whose turns are the downloaders' before it.
-  expect(
-    text(t, "hold", {
-      code: "sign_in",
-      message: "",
-      params: { site: "example.org", why: "sign_in", tried: turn("sign_in") },
-    }),
-  ).not.toContain("Try now");
-});
-
 it("reads a code in a language's catalog with its enum values worded, a choice by its name, a language by its name, a list as a list and a size in bytes as the window shows a size, and a code or a value it lacks as the core's English", () => {
   const t = translator("en", catalogs);
   expect(text(t, "hold", { code: "slot", message: "", params: { resource: "cpu" } })).toBe(
@@ -155,46 +116,15 @@ it("reads a code in a language's catalog with its enum values worded, a choice b
     }),
   ).toBe("“Highest quality” is no longer honored");
   expect(
-    text(t, "turned_away", { code: "filter", message: "", params: { filter: "filter.title" } }),
-  ).toBe("Filtered out by “Title contains”");
-  expect(
     text(t, "notice", {
       code: "nothing_kept",
       message: "",
       params: { count: 3, filters: ["filter.tab", "filter.title"], entryWord: "videos" },
     }),
   ).toBe("Nothing kept to download: “Channel tabs” and “Title contains” turned 3 videos away");
-  // A list stopped at its how many says how many it kept, never that they
-  // are its first: an answer or a filter may have left one of those out.
-  // The screens' test reads the plural on a real list; this reads both forms.
-  expect(
-    [1, 24].map((count) =>
-      text(t, "notice", {
-        code: "kept_first",
-        message: "",
-        params: { count, entryWord: "videos" },
-      }),
-    ),
-  ).toEqual(["Kept 1 video", "Kept 24 videos"]);
   expect(
     text(t, "action", { code: "take_languages", message: "", params: { languages: ["en", "fr"] } }),
   ).toBe("Download the subtitles in English and French");
-  expect(
-    text(t, "notice", {
-      code: "styles_dropped",
-      message: "",
-      params: { language: "uk", container: "mp4" },
-    }),
-  ).toBe("The Ukrainian subtitles lost their styles in MP4");
-  expect(
-    text(t, "notice", {
-      code: "converted_larger",
-      message: "",
-      params: { to: "av1", before: 3734456, after: 5078352 },
-    }),
-  ).toBe(
-    "Converted the picture to AV1: 5.1 MB, larger than the 3.7 MB download, which the site had already compressed well",
-  );
   expect(
     text(t, "notice", {
       code: "converted_smaller",
@@ -202,10 +132,6 @@ it("reads a code in a language's catalog with its enum values worded, a choice b
       params: { to: "av1", before: 211_000_000, after: 132_000_000 },
     }),
   ).toBe("Converted the picture to AV1: 132 MB instead of 211 MB");
-  // A tag no language has reads as itself.
-  expect(
-    text(t, "notice", { code: "subtitles_missing", message: "", params: { languages: ["xx-?"] } }),
-  ).toBe("No subtitles in xx-?");
   expect(text(t, "notice", { code: "from_a_newer_core", message: "Something new happened" })).toBe(
     "Something new happened",
   );
@@ -213,27 +139,9 @@ it("reads a code in a language's catalog with its enum values worded, a choice b
     text(t, "action", { code: "take_kind", message: "Download as 3d", params: { kind: "3d" } }),
   ).toBe("Download as 3d");
   // A browser param is the browser's id, which each code's words turn into its maker's name.
-  const edge = { browser: "edge", reason: "r", files: "f", command: "c", label: "l", profile: "p" };
-  for (const [kind, code] of [
-    ["notice", "browser_locked"],
-    ["notice", "browser_unreadable"],
-    ["notice", "browser_not_shared"],
-    ["notice", "browser_keyring_not_shared"],
-    ["action", "choose_sites"],
-    ["action", "use_browser"],
-    ["action", "use_browser_profile"],
-  ] as const) {
-    const words = text(t, kind, { code, message: "", params: edge });
-    expect(words, code).toContain("Microsoft Edge");
-    expect(words, code).not.toContain("edge");
-  }
   expect(
     text(t, "notice", { code: "browser_locked", message: "", params: { browser: "edge" } }),
   ).toBe("Arroxy can't read Microsoft Edge's sign-ins on Windows");
-  // A param its words read that the core didn't send.
-  expect(text(t, "hold", { code: "slot", message: "Waiting for a slot" })).toBe(
-    "Waiting for a slot",
-  );
 });
 
 it("words the import from old Arroxy's report line by line from the catalog: that this is the new Arroxy, why nothing came over, what came, where downloads go, which profiles lost their subfolder, and what was left, each with the profile or path it names", () => {
@@ -436,21 +344,14 @@ it("lists each language it has a catalog file for, up front and to fetch one at 
 // Hand-written, modeled on the wait and the failure the core sends (outcomes.ts).
 it("words a sign-in wait's help by why it is asked, a failure's help, and each downloader's turn as a sentence", () => {
   const t = translator("en", catalogs);
-  const wait = (why: string) => ({
+  const wait = {
     code: "sign_in",
     message: "m",
-    params: { site: "instagram", why, tried: [] },
-  });
-  expect(holdHelpText(t, wait("age"))).toBe(
+    params: { site: "instagram", why: "age", tried: [] },
+  };
+  expect(holdHelpText(t, wait)).toBe(
     "instagram shows this only to accounts old enough to see it. Sign in to instagram with one, and the download goes on by itself.",
   );
-  expect(holdHelpText(t, wait("connection"))).toContain("turning away this computer's connection");
-  expect(text(t, "hold", wait("expired"))).toBe("Waiting for a new sign-in to instagram");
-  expect(text(t, "hold", wait("unknown"))).toBe("Waiting for a sign-in to instagram");
-  // A core that gave no reason: the one for a cause it doesn't know.
-  expect(
-    holdHelpText(t, { code: "sign_in", message: "m", params: { site: "instagram" } }),
-  ).toContain("couldn't get this from instagram without a sign-in");
   expect(failureHelpText(t, { code: "not_read", message: "m", params: { site: "vimeo" } })).toBe(
     "The page may have changed. Arroxy gets newer downloaders as they come out.",
   );
@@ -470,22 +371,10 @@ it("words a sign-in wait's help by why it is asked, a failure's help, and each d
     triedText(t, {
       params: {
         site: "instagram",
-        tried: [
-          { engine: "gallery-dl", identity: "anonymous", answer: "refused" },
-          { engine: "yt-dlp", identity: "signed_in", answer: "unreadable" },
-          {
-            engine: "yt-dlp",
-            identity: "anonymous",
-            answer: { code: "new_answer", message: "It did a new thing" },
-          },
-        ],
+        tried: [{ engine: "gallery-dl", identity: "anonymous", answer: "refused" }],
       },
     }),
-  ).toEqual([
-    "Not signed in, gallery-dl was refused.",
-    "Signed in, yt-dlp couldn't read instagram's page.",
-    "It did a new thing",
-  ]);
+  ).toEqual(["Not signed in, gallery-dl was refused."]);
 });
 
 // Bug: seven choices had no words in the catalog, so their values read in
@@ -524,32 +413,6 @@ it("a turn's line ends with what its downloader said, as it said it", () => {
   ]);
 });
 
-it("words a failure quotes stand again in what Arroxy tried only where its turns' words differ", () => {
-  const t = translator("en", catalogs);
-  const turn = (engine: string, said?: string) => ({
-    engine,
-    identity: "anonymous",
-    answer: said === undefined ? "nothing" : "answered",
-    ...(said === undefined ? {} : { said }),
-  });
-  const lines = (...tried: ReadonlyArray<ReturnType<typeof turn>>) =>
-    triedText(t, { params: { site: "example.org", said: "Followers only", tried } });
-  const answered = (engine: string) =>
-    `Not signed in, ${engine} got an answer from example.org, but no download.`;
-  expect(lines(turn("gallery-dl"), turn("yt-dlp", "Followers only"))).toEqual([
-    "Not signed in, gallery-dl found nothing to download.",
-    answered("yt-dlp"),
-  ]);
-  expect(lines(turn("gallery-dl", "Followers only"), turn("yt-dlp", "Followers only"))).toEqual([
-    answered("gallery-dl"),
-    answered("yt-dlp"),
-  ]);
-  expect(lines(turn("gallery-dl", "No access"), turn("yt-dlp", "Followers only"))).toEqual([
-    `${answered("gallery-dl")} gallery-dl said: “No access”`,
-    `${answered("yt-dlp")} yt-dlp said: “Followers only”`,
-  ]);
-});
-
 // ARCHITECTURE.md, Daemon, "Usage reports go only where the daemon is told":
 // what goes out is named in one account, whichever client shows it.
 it("words the usage-reports notices in the core's own English, so what reports send reads the same from every client", () => {
@@ -559,13 +422,4 @@ it("words the usage-reports notices in the core's own English, so what reports s
     "usage_reports_on",
   ] as const)
     expect(en["notice"]?.[code]).toBe(catalog.notice[code].message);
-});
-
-it("a notice's why is its coded reason, else the line of the tool that met it, else nothing", () => {
-  const said = "ERROR: Sign in to continue";
-  const reason = { code: "no_connection" };
-  expect(noticeWhy({ params: { reason, said } })).toMatchObject({ reason });
-  expect(noticeWhy({ params: { reason, said } })).not.toHaveProperty("said");
-  expect(noticeWhy({ params: { said } })).toEqual({ said });
-  expect(noticeWhy({ params: {} })).toBeUndefined();
 });

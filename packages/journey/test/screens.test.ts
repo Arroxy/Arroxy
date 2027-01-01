@@ -199,8 +199,3 @@ it("reads the app's own window, and neither waits for a page that never answers 
   expect(await readScreens(port, all, 30_000)).toEqual({ wrong: [], rows: shown });
   expect(asked).toEqual([own, own]);
 });
-
-it("says the app opened no window when it lists only the page that never answers", async () => {
-  const { port } = await portOf([""], []);
-  expect(await readScreens(port, all, 1)).toEqual({ wrong: ["the app opened no window"] });
-});

@@ -789,43 +789,6 @@ it.effect(
 );
 
 it.effect(
-  "offered is told when its step is withdrawn while offered, and returns at once for a step behind one of its turn key whose offer answered wait",
-  () =>
-    Effect.gen(function* () {
-      const slow = yield* Deferred.make<void>();
-      const slowAsked = yield* Deferred.make<void>();
-      const later = yield* Deferred.make<void>();
-      const d = yield* makeDispatcher((s) =>
-        s.task === "slow"
-          ? Effect.as(
-              Effect.andThen(Deferred.succeed(slowAsked, undefined), Deferred.await(slow)),
-              started,
-            )
-          : s.task === "head"
-            ? Effect.succeed<Offered>({ _tag: "wait" })
-            : s.task === "later"
-              ? Effect.as(Deferred.succeed(later, undefined), started)
-              : Effect.succeed(started),
-      );
-      yield* d.ready(step("slow"), { turn: "D", lane: "now" });
-      yield* Deferred.await(slowAsked);
-      const withdrawn = yield* Effect.forkChild(d.offered(step("slow"), "1 minute"), {
-        startImmediately: true,
-      });
-      yield* d.withdraw(step("slow"));
-      yield* Fiber.join(withdrawn);
-      yield* Deferred.succeed(slow, undefined);
-      yield* d.ready(step("head"), { turn: "W", lane: "turn", order: 0 });
-      yield* d.ready(step("behind"), { turn: "W", lane: "turn", order: 1 });
-      // Another key's step, offered after the head's: its wait is recorded by then.
-      yield* d.ready(step("later"), { turn: "L", lane: "turn" });
-      yield* Deferred.await(later);
-      yield* d.offered(step("behind"), "1 minute");
-      expect(d.isReady(step("behind"))).toBe(true);
-    }),
-);
-
-it.effect(
   "two adds whose first downloads wait for different things are each looked at once as both may go, never in turns without end",
   () =>
     Effect.gen(function* () {

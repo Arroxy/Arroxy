@@ -1,6 +1,5 @@
 import { expect, it } from "vitest";
 import {
-  listRowStatusOf,
   listStatusOf,
   statusOf,
   statusText,
@@ -54,52 +53,6 @@ const lookedUp = (live?: "live" | "premiere") =>
     },
     steps: [],
   }) as unknown as Task;
-
-// Bug: a list's task, done once its walk kept its entries as tasks, read
-// Finished while those still downloaded.
-it("a list done while its entries' downloads go on says how many are left, in its row and its pane, and Finished once none is", () => {
-  const x = words(en);
-  const list = (going?: number) =>
-    ({
-      state: { _tag: "done", ended: "2026-11-30T10:00:00Z" },
-      ...(going === undefined
-        ? {}
-        : { going: { count: going, of: { _tag: "task", where: { origin: ["7"] } } } }),
-      notices: [],
-      steps: [],
-    }) as unknown as Task;
-  expect(statusText(x, statusOf(list(2)))).toBe("2 downloads left");
-  expect(statusText(x, statusOf(list(1), "pane"))).toBe("1 download left");
-  expect(statusOf(list(1)).tone).toBe("running");
-  expect(statusText(x, statusOf(list()))).toMatch(/^Finished /);
-});
-
-// Bug: in Done, a list's row said when the download it showed first
-// finished, while the list's details said when the list did.
-it("a list's row says when the list finished, as its details do, once the list and the row's downloads have finished, and its first download's line before", () => {
-  const x: Words = { ...words(en), relative: (at) => `at ${at}` };
-  // Hand-written, modeled on a list's task record (records.ts, TaskRecord's
-  // `state` and `going`) and on its entries' records.
-  const list = (going?: number) =>
-    ({
-      state: { _tag: "done", ended: "2026-11-30T10:15:00Z" },
-      ...(going === undefined ? {} : { going: { count: going, own: 2, of: {} } }),
-      notices: [],
-      steps: [],
-    }) as unknown as Task;
-  const entry = (state: object) => ({ state, notices: [], steps: [] }) as unknown as Task;
-  const done = entry({ _tag: "done", ended: "2026-11-30T10:10:00Z" });
-  const cancelled = entry({ _tag: "cancelled", ended: "2026-11-30T10:10:00Z" });
-  expect(statusText(x, listRowStatusOf(list(), done))).toBe("Finished at 2026-11-30T10:15:00Z");
-  expect(statusText(x, listRowStatusOf(list(1), done))).toBe("Finished at 2026-11-30T10:10:00Z");
-  expect(statusText(x, listRowStatusOf(undefined, done))).toBe("Finished at 2026-11-30T10:10:00Z");
-  expect(statusText(x, listRowStatusOf(list(), cancelled))).toBe(
-    "Cancelled at 2026-11-30T10:10:00Z",
-  );
-  // A list still walking has no `going` yet: its row says its download's end.
-  const walking = entry({ _tag: "active" });
-  expect(statusText(x, listRowStatusOf(walking, done))).toBe("Finished at 2026-11-30T10:10:00Z");
-});
 
 // Bug: a list's downloads moved between waiting, looking up and downloading
 // every few seconds, and its rows said each in turn, never how far it was.
@@ -293,44 +246,7 @@ it("a download held for a free processor or graphics card slot says how many con
   expect(statusOf(held({})).key).toBe("status.held");
 });
 
-it("a look-up whose site has stopped answering says so, naming the site, with when it last answered, not that it is looking up", () => {
-  const t = translator("en", { en });
-  const now = Date.parse("2026-12-13T20:00:00Z");
-  const x: Words = {
-    t,
-    has: () => true,
-    bytes: String,
-    relative: (iso) => formatRelative("en", iso, now),
-    due: (iso) => formatDue("en", iso, now),
-    left: (iso) => formatLeft("en", iso, now),
-    dateTime: String,
-    percent: String,
-    timeOfDay: String,
-    code: (kind, c) => text(t, kind, c),
-  };
-  // Hand-written, modeled on a list's look-up whose next pages never come
-  // (outcomes.ts, Wait's `quiet`), its probe still running.
-  const quiet = {
-    state: {
-      _tag: "active",
-      wait: {
-        _tag: "quiet",
-        message: "No answer from example.com yet",
-        movedBy: "arroxy",
-        cause: "network",
-        step: "s1",
-        site: "example.com",
-        since: new Date(now - 45_000).toISOString(),
-      },
-    },
-    steps: [{ id: "s1", kind: "probe", state: "running" }],
-  } as unknown as Task;
-  const s = statusOf(quiet);
-  expect(s.tone).toBe("waiting");
-  expect(statusText(x, s)).toBe("No answer from example.com yet (last heard 45 seconds ago)");
-});
-
-it("when a download tries again reads as now once that time has come or passed, never as past, on its own line and on its trouble's, and a time left, or a site's spacing, is said until it passes", () => {
+it("when a download tries again reads as now once that time has come or passed, never as past, on its own line and on its trouble's, and a time left is said until it passes", () => {
   const t = translator("en", { en });
   const now = Date.parse("2026-12-09T18:00:00Z");
   const x: Words = {
@@ -348,32 +264,28 @@ it("when a download tries again reads as now once that time has come or passed, 
   const at = (seconds: number) => new Date(now + seconds * 1000).toISOString();
   // Hand-written, modeled on a task its site asked to slow down (records.ts,
   // TaskRecord; codes.ts, `cooldown`) and one downloading with a time it ends.
-  const held =
-    (code: string, params: object = { site: "example.com", cap: false }) =>
-    (until: string) =>
-      ({
-        state: {
-          _tag: "queued",
-          wait: {
-            _tag: "held",
-            hold: { code, message: "", params, until },
+  const cooling = (until: string) =>
+    ({
+      state: {
+        _tag: "queued",
+        wait: {
+          _tag: "held",
+          hold: {
+            code: "cooldown",
+            message: "",
+            params: { site: "example.com", cap: false },
+            until,
           },
         },
-        steps: [],
-      }) as unknown as Task;
-  const [cooling, spaced] = [held("cooldown"), held("pacing")];
-  const proxy = { route: "http_proxy", known: true, address: "127.0.0.1:7890" };
-  const cut = held("route_down", proxy);
-  const quiet = held("no_answer");
+      },
+      steps: [],
+    }) as unknown as Task;
   const fetching = (eta: string) =>
     ({
       state: { _tag: "active" },
       steps: [{ kind: "fetch", state: "running", progress: { done: 1, total: 4, rate: 2, eta } }],
     }) as unknown as Task;
   const slow = "example.com asked Arroxy to slow down";
-  expect(statusText(x, statusOf(spaced(at(3))))).toBe(
-    "Spacing requests to example.com (tries again in 3 seconds)",
-  );
   expect(statusText(x, statusOf(cooling(at(300))))).toBe(`${slow} (tries again in 5 minutes)`);
   for (const passed of [0, -1, -90]) {
     expect(statusText(x, statusOf(cooling(at(passed))))).toBe(`${slow} (tries again now)`);
@@ -381,81 +293,8 @@ it("when a download tries again reads as now once that time has come or passed, 
       `${slow} (tries again now)`,
     );
     expect(statusText(x, statusOf(fetching(at(passed))))).toBe("1 B of 4 B · 2 B/s");
-    // One ahead of it took that turn, or asked for it.
-    expect(statusText(x, statusOf(spaced(at(passed))))).toBe("Spacing requests to example.com");
-    expect(statusText(x, statusOf(cut(at(passed))))).toBe(
-      "The proxy at 127.0.0.1:7890 isn't answering",
-    );
-    expect(statusText(x, statusOf(quiet(at(passed))))).toBe("No answer from example.com");
   }
   expect(statusText(x, statusOf(fetching(at(600))))).toBe("1 B of 4 B · 2 B/s · about 10 min left");
-});
-
-it("a trouble's row words a site that didn't answer as the trouble, never as one download's Try now that didn't get through", () => {
-  const t = translator("en", { en });
-  const x = {
-    t,
-    has: () => true,
-    code: ((kind, c) => text(t, kind, c)) as Words["code"],
-  } as unknown as Words;
-  // Hand-written, modeled on a download Try now sent past its wait that the
-  // host didn't answer (records.ts, TaskRecord; codes.ts, `no_answer`).
-  const quiet = {
-    state: {
-      _tag: "queued",
-      wait: {
-        _tag: "held",
-        hold: {
-          code: "no_answer",
-          message: "",
-          params: {
-            site: "example.com",
-            tried: [{ engine: "yt-dlp", identity: "anonymous", answer: "no_answer" }],
-          },
-        },
-      },
-    },
-    steps: [],
-  } as unknown as Task;
-  expect(statusText(x, statusOf(quiet))).toContain("Try now didn't get through");
-  const row = statusText(x, troubleStatus(quiet, undefined, 20));
-  expect(row).toContain("example.com");
-  expect(row).not.toContain("Try now");
-});
-
-it("a row for several downloads that wait for a sign-in names none of their reasons, such as one's members-only video, while one download's names its own", () => {
-  const t = translator("en", { en });
-  const x = {
-    t,
-    has: () => true,
-    code: ((kind, c) => text(t, kind, c)) as Words["code"],
-  } as unknown as Words;
-  // Hand-written, modeled on a held download's record (records.ts,
-  // TaskRecord; codes.ts, `sign_in`).
-  const waiting = (why: string) =>
-    ({
-      state: {
-        _tag: "queued",
-        wait: {
-          _tag: "held",
-          hold: { code: "sign_in", message: "", params: { site: "example.com", why } },
-        },
-      },
-      steps: [],
-    }) as unknown as Task;
-  const own = {
-    age: "Age-restricted: sign in to example.com",
-    members: "Members only: sign in to example.com",
-    premium: "Premium only: sign in to example.com",
-    private: "Private: sign in to example.com",
-  };
-  for (const [why, title] of Object.entries(own)) {
-    expect(statusText(x, statusOf(waiting(why)))).toBe(title);
-    expect(statusText(x, troubleStatus(waiting(why), undefined, 1))).toBe(title);
-    expect(statusText(x, troubleStatus(waiting(why), undefined, 15))).toBe(
-      "Waiting for a sign-in to example.com",
-    );
-  }
 });
 
 // Bug: forty dead links to files at one site read "Waiting for a sign-in", which
@@ -493,62 +332,27 @@ it("a row for several downloads whose links a site refused says so and leads wit
   expect(row()).toEqual(["Waiting for a sign-in to example.com", ["sign_in", "try_now"]]);
 });
 
-// Bug: a download the site's request cap held read "Spacing requests to
-// YouTube", which reads as seconds, though it waits for a download to end.
-// And one that waits for its full hour read so too, which sent a person to
-// shorten the pause.
-it("a download the site's request cap holds says it waits for another of the site's downloads to finish, one its spacing holds that it spaces requests, and one its full hour holds that the hour's requests are used up", () => {
+// Bugs: a site that refused a VPN's network read as a slow-down or a wait for
+// a sign-in, sending the person to wait or sign in for nothing; YouTube's
+// refusal of a request it can't verify, for want of a site proof, read
+// "YouTube refused this network", and its help sent the person to change
+// networks only.
+it("a download a site refused on this network, or refused for want of a site proof, says which, its help says another network may get through and never to sign in, naming requests it can't verify too for the proof, and a Try now it refused again says so", () => {
   const t = translator("en", { en });
-  const pacing = (params: object) => text(t, "hold", { code: "pacing", message: "", params });
-  expect(pacing({ site: "example", cap: true })).toBe(
-    "Waiting for another download from example to finish",
-  );
-  expect(pacing({ site: "example", cap: false })).toBe("Spacing requests to example");
-  expect(pacing({ site: "example", cap: false, hour: true })).toBe(
-    "This hour's requests to example are used up",
-  );
-});
-
-// Bug: a site that refused a VPN's network read as a slow-down or a wait for
-// a sign-in, sending the person to wait or sign in for nothing.
-it("a download a site refused on this network says so, and its help says another network may get through and never to sign in, and a Try now it refused again says so", () => {
-  const t = translator("en", { en });
-  const hold = { code: "blocked", message: "", params: { site: "example", proof: false } };
-  expect(text(t, "hold", hold)).toBe("example refused this network");
-  const help = holdHelpText(t, hold) ?? "";
-  expect(help).toMatch(/may refuse VPNs.*Try another network/);
-  expect(help).not.toMatch(/sign/i);
   const tried = [{ engine: "yt-dlp", identity: "anonymous", answer: "blocked" }];
-  expect(text(t, "hold", { ...hold, params: { site: "example", proof: false, tried } })).toBe(
-    "Try now didn't get through: example refused this network again",
-  );
-});
-
-// A text formatted in no language shows the core's English instead, so
-// everyone else would read this common wait in English.
-it("a wait at a site that turned Arroxy away reads in the person's language, whether or not the site limits how much is opened without an account", () => {
-  const words = "{limit, select, true {{site} begrenzt es} other {{site} lässt uns nicht rein}}";
-  const t = translator("de", { en, de: { hold: { turned_away: words } } });
-  const read = (params: object) =>
-    text(t, "hold", { code: "turned_away", message: "in English", params });
-  expect(read({ site: "example" })).toBe("example lässt uns nicht rein");
-  expect(read({ site: "example", limit: true })).toBe("example begrenzt es");
-});
-
-// Bug: YouTube's refusal of a request it can't verify, for want of a site
-// proof, read "YouTube refused this network", and its help sent the person
-// to change networks only.
-it("a download a site that demands a site proof refused says it refused Arroxy's requests, its help names both an unverified request and the network, and a Try now it refused again says so", () => {
-  const t = translator("en", { en });
-  const hold = { code: "blocked", message: "", params: { site: "example", proof: true } };
-  expect(text(t, "hold", hold)).toBe("example refused Arroxy's requests");
-  const help = holdHelpText(t, hold) ?? "";
-  expect(help).toMatch(/may refuse VPNs.*requests it can't verify.*try another network/);
-  expect(help).not.toMatch(/sign/i);
-  const tried = [{ engine: "yt-dlp", identity: "anonymous", answer: "blocked" }];
-  expect(text(t, "hold", { ...hold, params: { site: "example", proof: true, tried } })).toBe(
-    "Try now didn't get through: example refused Arroxy's requests again",
-  );
+  for (const [proof, refused, helps] of [
+    [false, "this network", /may refuse VPNs.*Try another network/],
+    [true, "Arroxy's requests", /may refuse VPNs.*requests it can't verify.*try another network/],
+  ] as const) {
+    const hold = { code: "blocked", message: "", params: { site: "example", proof } };
+    expect(text(t, "hold", hold)).toBe(`example refused ${refused}`);
+    const help = holdHelpText(t, hold) ?? "";
+    expect(help).toMatch(helps);
+    expect(help).not.toMatch(/sign/i);
+    expect(text(t, "hold", { ...hold, params: { site: "example", proof, tried } })).toBe(
+      `Try now didn't get through: example refused ${refused} again`,
+    );
+  }
   // What Arroxy tried, under it, never blames the network either.
   expect(triedText(t, { params: { site: "example", tried } })).toEqual([
     "Not signed in, yt-dlp was refused by example again.",

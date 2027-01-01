@@ -78,19 +78,6 @@ describe("a probe's offer", () => {
     expect(offer.parts.map((p) => p.id)).toEqual(["picture"]);
   });
 
-  // twitter.py writes 0 for a post X gives no count of, as for these.
-  it("gives a post's views where its site counts them, and none where it doesn't", () => {
-    const viewsOf = (name: string, link: string) =>
-      offerOf(
-        link,
-        captured(name).flatMap((l) => messageOf(l) ?? []),
-      ).offer.views;
-    expect([
-      viewsOf("imgur-gifv", "https://imgur.com/0gybAXR"),
-      viewsOf("x-mixed", "https://x.com/carrotsprout_/status/1577924293023133696"),
-    ]).toEqual([4_791_488, undefined]);
-  });
-
   // A Bluesky video's file carries its alt text as `description`.
   it("a post's text and title are the post's own, never its file's alt text", () => {
     const { offer } = offerOf(

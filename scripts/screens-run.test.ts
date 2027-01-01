@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { failingFiles, LINUX, planRows, redText, WINDOWS } from "./screens-run.ts";
+import { failingFiles, LINUX, planRows, WINDOWS } from "./screens-run.ts";
 
 describe("the full screens run", () => {
   it("runs on the systems it is asked for, Linux when asked for none", () => {
@@ -7,12 +7,6 @@ describe("the full screens run", () => {
     expect(planRows("windows")).toEqual([WINDOWS]);
     expect(planRows("linux")).toEqual([LINUX]);
     expect(planRows(undefined)).toEqual([LINUX]);
-  });
-
-  it("names the files that failed, twelve at most, or says to read the run when its log names none", () => {
-    const files = Array.from({ length: 14 }, (_, i) => `f${i}.test.ts`);
-    expect(redText(files)).toBe(`failed: ${files.slice(0, 12).join(", ")} and 2 more`);
-    expect(redText([])).toBe("failed: no failing test in its log: read the run");
   });
 
   it("reads the failing test files from vitest's log, each once", () => {

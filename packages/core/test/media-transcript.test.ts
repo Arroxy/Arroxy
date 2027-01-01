@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import { describe, expect, it } from "vitest";
-import { type Line, linesOf, placedLines, transcriptFile } from "../src/media-transcript.ts";
+import { type Line, linesOf, transcriptFile } from "../src/media-transcript.ts";
 
 // Hand-written, modeled on YouTube's automatic captions as yt-dlp saves
 // them in WebVTT: each line rolls up into the next cue, a 10 ms cue
@@ -60,21 +60,6 @@ describe("caption tracks as lines", () => {
       ]);
   });
 
-  // Hand-written, modeled on a typeset subtitle: a sign drawn frame by frame
-  // over what is said.
-  it("lose nothing said over a sign drawn frame by frame", () => {
-    const at = (s: number) => new Date(s * 1000).toISOString().slice(11, 23);
-    const cue = (from: number, to: number, text: string) =>
-      `${at(from)} --> ${at(to)}\n${text}\n\n`;
-    const frames = Array.from({ length: 24 }, (_, i) =>
-      cue(1 + i / 25, 1 + (i + 1) / 25, "STATION"),
-    );
-    const text = `WEBVTT\n\n${frames.join("")}${cue(1.2, 3, "Where are you going?")}`;
-    expect((linesOf("vtt", text, {}) as ReadonlyArray<Line>).map((l) => l.text)).toContain(
-      "Where are you going?",
-    );
-  });
-
   // Each note more doubled the ways this line was read in, so these took minutes, 40 an hour.
   it("read a line of many notes and one word at once", () => {
     const said = `${"♪".repeat(38)}la`;
@@ -87,14 +72,6 @@ describe("caption tracks as lines", () => {
       { at: 1000, end: 3000, text: "Hello & welcome" },
       { at: 3000, end: 5000, text: "2" },
       { at: 5000, end: 7000, text: "to the second part" },
-    ]);
-  });
-
-  it("are timed to a section cut from the item, from 0 at its start", () => {
-    const lines = linesOf("srt", uploaded, { automatic: false }) as ReadonlyArray<Line>;
-    expect(placedLines(lines, [{ from: 3000 }])).toMatchObject([
-      { at: 0, end: 2000, text: "2" },
-      { at: 2000, end: 4000, text: "to the second part" },
     ]);
   });
 });

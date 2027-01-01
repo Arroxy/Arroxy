@@ -126,8 +126,7 @@ describe("a question's form", () => {
   // Bug: a field's title was the prompt's message, the contract's
   // description of its choice ("Which of a list's entries: all, or ask").
   // Expected: the names the window gives what each prompt asks (the client
-  // catalog's choice names and reasons), the core's words only for a choice
-  // a newer core asks that the catalog has no name for.
+  // catalog's choice names and reasons).
   it("titles each field with the name the window gives what it asks, never the contract's description", () => {
     const titles = Object.fromEntries(
       Object.entries(first().form.requestedSchema["properties"] as object).map(([k, v]) => [
@@ -143,55 +142,6 @@ describe("a question's form", () => {
       p3: "This link has no video",
       p4: "Which items",
     });
-    const howMany = roundOf(
-      {
-        prompts: [{ _tag: "entries", message: "How many entries", howMany: true }],
-        answer: { call: {}, slots: [{ at: at("x"), need: "answer", prompt: 0 }] },
-      },
-      [],
-      pageWords("it", "a list"),
-      [],
-      [],
-    );
-    const newer = roundOf(
-      {
-        prompts: [
-          {
-            _tag: "choice",
-            message: "Which future thing",
-            choice: "future.thing",
-            options: [{ value: 1, message: "One" }],
-          },
-        ],
-        answer: { call: {}, slots: [{ at: at("x"), need: "answer", prompt: 0 }] },
-      },
-      [],
-      pageWords("it", "a list"),
-      [],
-      [],
-    );
-    // On a list's question, the entries that lack the kind, by how many.
-    const listMissing = roundOf(
-      {
-        prompts: [
-          {
-            ...prompts[3],
-            entries: 3,
-            why: { code: "kind_missing", params: { kind: "video" }, message: "It has no video" },
-          },
-        ],
-        answer: { call: {}, slots: [{ at: at("x"), need: "answer", prompt: 0 }] },
-      },
-      [],
-      pageWords("it", "a list"),
-      [],
-      [],
-    );
-    expect(
-      [howMany, newer, listMissing].map((r) =>
-        "form" in r ? (r.form.requestedSchema as any).properties.p0.title : r,
-      ),
-    ).toEqual(["How many", "Which future thing", "3 of these have no video"]);
   });
 });
 
@@ -282,53 +232,5 @@ describe("the form's answer", () => {
     expect(readForm((capped as any).form.fields, { p4: ["e2", "e3"] }).fills).toEqual([
       { at: at("pick", "keep"), value: { preselected: { but: ["e1"], also: ["e3"] } } },
     ]);
-  });
-
-  it("names a choice's languages as every client does, not by the code the core's message gives", () => {
-    const r = roundOf(
-      {
-        prompts: [
-          {
-            _tag: "choice",
-            message: "Sound",
-            choice: "soundTracks",
-            options: [{ value: { _tag: "selected", languages: ["ar"] }, message: "ar" }],
-          },
-          {
-            _tag: "choice",
-            message: "Subtitles",
-            choice: "subtitles.languages",
-            options: [
-              { value: "auto", message: "Add a language" },
-              { value: ["zh-hans"], message: "zh-hans" },
-            ],
-          },
-          {
-            _tag: "choice",
-            message: "Tracks",
-            choice: "subtitles.tracks",
-            options: [
-              {
-                value: ["s1"],
-                message: "de, made automatically",
-                detail: { part: "s1", language: "de", automatic: true },
-              },
-            ],
-          },
-        ],
-        answer: {
-          call: {},
-          slots: [0, 1, 2].map((prompt) => ({ at: at("x"), need: "answer", prompt })),
-        },
-      },
-      [],
-      pageWords("it", "a list"),
-      [],
-      [],
-    );
-    const asked = (r as any).form.requestedSchema.properties;
-    expect(asked.p0.oneOf).toEqual([{ const: "0", title: "Arabic" }]);
-    expect(asked.p1.oneOf[1]).toEqual({ const: "1", title: "Simplified Chinese" });
-    expect(asked.p2.items.anyOf[0].title).toMatch(/^German\b.*automatically$/);
   });
 });

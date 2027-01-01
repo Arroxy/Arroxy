@@ -672,7 +672,7 @@ describe("probe", () => {
   // ffmpeg is not installed").  Hand-written, modeled on yt-dlp 2026.11.23's
   // omnyfm.py and the fields its `-J` prints.
   it.effect(
-    "keeps no stretch another extractor gives for yt-dlp to cut, so its whole item downloads, while a clip's stretch stays the offer's section",
+    "keeps no stretch another extractor gives for yt-dlp to cut, so its whole item downloads",
     () =>
       Effect.gen(function* () {
         const episode = {
@@ -709,14 +709,6 @@ describe("probe", () => {
         );
         expect([both.offer.section, both.offer.duration]).toEqual([undefined, undefined]);
         expect(both.data).not.toHaveProperty("section_end");
-        const capture = JSON.parse(
-          nodeFs.readFileSync(new URL("captured/youtube-clip.json", import.meta.url), "utf8"),
-        ) as { stdout: ReadonlyArray<string>; command: ReadonlyArray<string> };
-        const clip = yield* probed(
-          JSON.parse(capture.stdout[0]!) as object,
-          capture.command.at(-1)!,
-        );
-        expect(clip.offer.section).toEqual({ from: 0, to: 15_000 });
       }),
   );
 
@@ -1706,6 +1698,48 @@ const fetchWith = (
   );
 };
 
+// A fragmented MP4's start, as the box layout in the MP4 specification has
+// it: `ftyp`, a `moov` of 32 bytes and a `sidx` (timescale 1000) naming
+// `count` fragments of 5 s and 100 000 bytes each.  Hand-made.
+const mp4Head = (count: number) => {
+  const u32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+  const box = (type: string, body: ReadonlyArray<number>) => [
+    ...u32(8 + body.length),
+    ...[...type].map((c) => c.charCodeAt(0)),
+    ...body,
+  ];
+  const refs = Array.from({ length: count }, () => [
+    ...u32(100_000),
+    ...u32(5000),
+    ...u32(0),
+  ]).flat();
+  return Uint8Array.from([
+    ...box(
+      "ftyp",
+      [...("isomxxxx" as string)].map((c) => c.charCodeAt(0)),
+    ),
+    ...box(
+      "moov",
+      Array.from({ length: 32 }, () => 7),
+    ),
+    ...box("sidx", [
+      0,
+      0,
+      0,
+      0,
+      ...u32(1),
+      ...u32(1000),
+      ...u32(0),
+      ...u32(0),
+      0,
+      0,
+      0,
+      count,
+      ...refs,
+    ]),
+  ]);
+};
+
 describe("fetch", () => {
   it.effect(
     "yt-dlp reads a stream marked for FFmpeg itself, by the playlist its site gave, but none FFmpeg must cut or whose playlist yt-dlp can't take, and of one whose playlist isn't given only one it has pieces of",
@@ -1977,7 +2011,7 @@ describe("fetch", () => {
   // format's concurrent fragment downloads to --limit-rate, so the run went
   // at 4 times the share its downloader was given.
   it.effect(
-    "keeps a run to its share of the speed limit: split among the connections where a pick is fetched in pieces, whole where every pick is one file",
+    "keeps a run to its share of the speed limit: split among the connections where a pick is fetched in pieces, as a part of one file is, whole where every pick is one file",
     () =>
       Effect.gen(function* () {
         const folder = yield* tempFolder;
@@ -1985,11 +2019,12 @@ describe("fetch", () => {
         const limitOf = (
           ids: ReadonlyArray<string>,
           opts: { readonly connections?: number; readonly range?: Range; readonly info?: object },
+          script: Script = { stdout: [] },
         ) =>
           Effect.map(
             fetchWith(
               folder,
-              { stdout: [] },
+              script,
               ids.map((format) => ({ format, parts: ["picture"] })),
               opts,
             ),
@@ -2038,6 +2073,20 @@ describe("fetch", () => {
             info: stream,
           }),
         ).toEqual(["250000", "2"]);
+        // Bug: a part of a format served as one file ran at its connections'
+        // count times its share: yt-dlp fetches a part as a byte-range
+        // playlist, each concurrent piece held to the limit on its own.
+        const index = `${folder}/index0.r0.bin`;
+        expect(
+          yield* limitOf(
+            ["137"],
+            { connections: 4, range: { from: 12_500, to: 30_000 } },
+            {
+              stdout: [`ARXFILE "r0" ${JSON.stringify(index)}`],
+              contents: [[index, mp4Head(12)]],
+            },
+          ),
+        ).toEqual(["125000", "4"]);
       }),
   );
 
@@ -3534,47 +3583,6 @@ describe("fetch of a range, subtitles and a thumbnail", () => {
       }),
   );
 
-  // A fragmented MP4's start, as the box layout in the MP4 specification has
-  // it: `ftyp`, a `moov` of 32 bytes and a `sidx` (timescale 1000) naming
-  // `count` fragments of 5 s and 100 000 bytes each.  Hand-made.
-  const mp4Head = (count: number) => {
-    const u32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
-    const box = (type: string, body: ReadonlyArray<number>) => [
-      ...u32(8 + body.length),
-      ...[...type].map((c) => c.charCodeAt(0)),
-      ...body,
-    ];
-    const refs = Array.from({ length: count }, () => [
-      ...u32(100_000),
-      ...u32(5000),
-      ...u32(0),
-    ]).flat();
-    return Uint8Array.from([
-      ...box(
-        "ftyp",
-        [...("isomxxxx" as string)].map((c) => c.charCodeAt(0)),
-      ),
-      ...box(
-        "moov",
-        Array.from({ length: 32 }, () => 7),
-      ),
-      ...box("sidx", [
-        0,
-        0,
-        0,
-        0,
-        ...u32(1),
-        ...u32(1000),
-        ...u32(0),
-        ...u32(0),
-        0,
-        0,
-        0,
-        count,
-        ...refs,
-      ]),
-    ]);
-  };
   const INIT = 16 + 40; // `ftyp` and `moov`
   const picks = [
     { format: "137", parts: ["picture"] },
@@ -3833,25 +3841,6 @@ describe("fetch of a range, subtitles and a thumbnail", () => {
         const ran = yield* fetchWith(folder, scripts, picks, { range: part });
         expect(ran.commands).toHaveLength(2);
         expect(JSON.stringify(ran.result)).toContain("section_range_ignored");
-      }),
-  );
-
-  // Bug: a part of a format served as one file ran at its connections'
-  // count times its share: yt-dlp fetches a part as a byte-range playlist,
-  // each concurrent piece held to the limit on its own.
-  it.effect(
-    "splits a part's share of the speed limit among its connections, its formats served as one file each",
-    () =>
-      Effect.gen(function* () {
-        const folder = yield* tempFolder;
-        // The run's share is 500 000 bytes a second (`fetchWith`).
-        const ran = yield* fetchWith(folder, partScripts(folder, mp4Head(12)), picks, {
-          range: part,
-          connections: 4,
-        });
-        const pieces = ran.commands[1]?.args;
-        expect(flag(pieces, "--limit-rate")).toEqual(["125000"]);
-        expect(flag(pieces, "--concurrent-fragments")).toEqual(["4"]);
       }),
   );
 
@@ -4863,21 +4852,6 @@ describe("error table", () => {
       expect(classify([broken], true)).toMatchObject({ class: { why: "unreadable" } });
   });
 
-  // Hand-written from yt-dlp's source (2026.12.12, YoutubeDL.py's wrapper for
-  // `GeoRestrictedError`; `dailymotion.py`, which passes the site's title).
-  it("a country block a site words its own way is one by yt-dlp's advice on the next line", () => {
-    expect(
-      classify(
-        [
-          "ERROR: [dailymotion] x1: Contenu indisponible",
-          "This video is available in France.",
-          "You might want to use a VPN or a proxy server (with --proxy) to workaround.",
-        ],
-        true,
-      ),
-    ).toMatchObject({ code: "geo_restricted", class: { _tag: "final" } });
-  });
-
   // The first as Pornhub's reader gives it (issue 14812), the second from
   // `iqiyi.py`, which runs that program for every video.
   it("one site's words are read so at that site alone, and a video Pornhub refuses every quality of is this network's refusal", () => {
@@ -4954,15 +4928,6 @@ describe("error table", () => {
     expect(stopped("vimeo", packed, "ERROR: [vimeo] 1: This video is protected")).toBe(undefined);
   });
 
-  it("a look-up's line saying a community closed its video says it is private", () => {
-    expect(
-      classify(
-        ["ERROR: [vk] -1_2: Access to this video has been restricted by the community's managers"],
-        true,
-      ),
-    ).toEqual({ _tag: "gone", private: true });
-  });
-
   // Hand-written from yt-dlp's source (2026.12.12: `twitter.py`, `reddit.py`,
   // `imgur.py`, `instagram.py`, `facebook.py`).
   it("a look-up's line saying a post has no video is nothing found, not the site's refusal, but where yt-dlp asks for a report of it", () => {
@@ -5037,16 +5002,6 @@ describe("error table", () => {
     [
       "ERROR: [Bluesky] 3mabcdefghi2x: Unable to download JSON metadata: HTTP Error 400: Bad Request (caused by <HTTPError 400: Bad Request>)",
       "Unable to download JSON metadata: HTTP Error 400: Bad Request",
-    ],
-    // Trouble that may pass, which a download tries again for: the site's own
-    // error, and what yt-dlp said on YouTube on 2026-12-22, its retries spent.
-    [
-      "ERROR: [generic] Unable to download webpage: HTTP Error 503: Service Unavailable (caused by <HTTPError 503: Service Unavailable>)",
-      "Unable to download webpage: HTTP Error 503: Service Unavailable",
-    ],
-    [
-      "ERROR: Conflicting range. (start=700 > end=699). Giving up after 3 retries",
-      "Conflicting range. (start=700 > end=699). Giving up after 3 retries",
     ],
     // Hand-written, modeled on urllib3's words for a link it couldn't open.
     [

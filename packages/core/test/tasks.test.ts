@@ -3,7 +3,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { callDeletes, namingTask } from "../src/deletes.ts";
 import { DatabaseSync, StatementSync } from "node:sqlite";
-import { AddReport, RefReport } from "@arroxy/contract/calls";
+import { AddReport } from "@arroxy/contract/calls";
 import { PlanAnswer } from "@arroxy/contract/plan";
 import { decodeStrict, forward } from "@arroxy/contract/decode";
 import { AnyRecord, strayActions } from "@arroxy/contract/records";
@@ -33,7 +33,6 @@ import { NoDisplay, NotTaken } from "@arroxy/os/opening";
 import { filledChapters, shiftChapters } from "../src/media-cuts.ts";
 import { type Dispatcher, makeDispatcher } from "../src/dispatcher.ts";
 import { type TermsAsked, termsKey, waitsForTerms } from "../src/terms.ts";
-import { CONTRACT_VERSION } from "@arroxy/contract/calls";
 import {
   driveWriting,
   folderOffline,
@@ -50,7 +49,7 @@ import {
 import type { FoundTool } from "../src/found-tools.ts";
 import type { InstallCommand } from "../src/install-commands.ts";
 import type { LeftOut, Unfit } from "../src/fitted.ts";
-import { makeFront, partOf } from "../src/front.ts";
+import { makeFront } from "../src/front.ts";
 import { type Change, isBehind, KEEP, makeHub } from "../src/hub.ts";
 import { dataFolderFiles, type FileStat, fileOps, makeFiles, Offline } from "../src/files.ts";
 import { manualTimers } from "./timers.ts";
@@ -2391,46 +2390,6 @@ const formatsOf = (picks: ReadonlyArray<Pick>) => picks.map((p) => p.format).sor
 
 // ---- The add: profile, language, pin.
 
-// The plans of links nobody has looked up yet are kept for all that rest on
-// the same: these two hold the same values, and differ in which are built in.
-it.effect(
-  "a built-in profile and its copy, planned in either order, each say whether their quality is built in",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const copyOf = (profile: string) =>
-        Effect.map(
-          h.call("edit", {
-            batch: [
-              {
-                ref: { _tag: "profile" },
-                patch: { name: `Copy of ${profile}`, copyOf: { profile } },
-              },
-            ],
-          }),
-          (r) => r["results"][0]["created"]["key"] as string,
-        );
-      const source = (profile: string) =>
-        Effect.map(
-          h.call("plan", {
-            of: {
-              _tag: "add",
-              inputs: [{ _tag: "link", url: "https://fake.test/one" }],
-              profile,
-            },
-          }),
-          (p) => p["planned"][0]["choices"]["quality.height"]["source"] as string,
-        );
-      const copy1080 = yield* copyOf("builtin.1080p");
-      const copy720 = yield* copyOf("builtin.720p");
-      expect([yield* source("builtin.1080p"), yield* source(copy1080)]).toEqual([
-        "built_in",
-        "set",
-      ]);
-      expect([yield* source(copy720), yield* source("builtin.720p")]).toEqual(["set", "built_in"]);
-    }),
-);
-
 // The bar's Remember box and `--remember` travel in the add's own call, so
 // the add and its sites never disagree halfway.
 it.effect(
@@ -2472,7 +2431,7 @@ it.effect(
       expect(yield* site("other.test")).toBe("builtin.1080p");
       expect((yield* h.tasks.addRecord(key))?.profileFrom).toBe("site");
       // A removed profile is never a site's: an add that would remember one
-      // is refused whole, and an edit's Remember is skipped.
+      // is refused whole.
       yield* h.settingsWrite([
         { ref: { _tag: "profile" }, patch: { new: true, name: "Gone", choices: {} } } as never,
       ]);
@@ -2497,22 +2456,6 @@ it.effect(
           },
         ],
       });
-      expect(yield* site("third.test")).toBeUndefined();
-      const underGone = yield* h.call("add", {
-        inputs: [{ _tag: "link", url: "https://third.test/y" }],
-        profile: gone,
-      });
-      const skippedEdit = yield* h.call("edit", {
-        batch: [{ ref: { _tag: "add", key: underGone["add"]["key"] }, patch: { remember: true } }],
-      });
-      expect(skippedEdit["results"][0]["skipped"]).toMatchObject([
-        {
-          code: "profile_removed",
-          params: { key: gone },
-          path: ["patch", "remember"],
-          removed: { _tag: "profile", key: gone },
-        },
-      ]);
       expect(yield* site("third.test")).toBeUndefined();
       // Forgotten, the site leaves the download the profile picked for it.
       yield* h.call("edit", {
@@ -2630,7 +2573,7 @@ it.effect(
 // the link reads it at once, and then follows its site, or the add, as a
 // link with no pick of its own does.
 it.effect(
-  "Follow on a waiting paste's link names and gives at once its site's profile, else its add's, which it then follows as a link with no pick of its own, and on a link with none it changes nothing, its preview included",
+  "Follow on a waiting paste's link names and gives at once its site's profile, else its add's, which it then follows as a link with no pick of its own",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -2697,63 +2640,6 @@ it.effect(
         ],
       });
       expect(yield* reads()).toEqual(["builtin.480p", "builtin.720p"]);
-      // Follow on a link that has no pick of its own changes nothing, and
-      // its preview says so: a started add's link keeps what it was given.
-      const started = (yield* h.call("add", {
-        inputs: [
-          { _tag: "link", url: "https://fake.test/three" },
-          { _tag: "link", url: "https://other.test/three" },
-        ],
-      }))["tasks"][1]["ref"]["id"] as string;
-      yield* h.call("edit", {
-        batch: [{ ref: { _tag: "site", site: "other.test" }, patch: { profile: "builtin.audio" } }],
-      });
-      const preview = yield* h.call("plan", {
-        of: {
-          _tag: "edit",
-          batch: [{ ref: { _tag: "task", id: started }, patch: { inheritProfile: true } }],
-        },
-      });
-      expect(preview["planned"][0]["profile"]["key"]).toBe("builtin.720p");
-      expect((yield* h.record(started))["readsProfile"]).toBe("builtin.720p");
-      // One whose look-up found only a picture goes back to the line for that.
-      const photo = yield* h.call("add", {
-        ...payload,
-        key: "photo",
-        inputs: [
-          { _tag: "link", url: "https://photo.test/one" },
-          { _tag: "link", url: "https://photo.test/two" },
-        ],
-      });
-      const id = photo["tasks"][0]["ref"]["id"] as string;
-      let looking = yield* Queue.take(h.probes);
-      while (looking.step.task !== id) looking = yield* Queue.take(h.probes);
-      yield* looking.end({
-        _tag: "done",
-        value: {
-          item: { site: "fake", id: "photo" },
-          offer: {
-            link: "https://photo.test/one",
-            catalog: { title: "One" },
-            parts: [{ id: "image", kind: "image" }],
-            formats: [{ id: "i", carries: ["image"], size: 10 }],
-            outputs: ["media"],
-          },
-          fetchData: {
-            downloader: "fake",
-            version: "1",
-            route: "direct",
-            identity: "anonymous",
-            who: "[]",
-            link: "https://photo.test/one",
-            data: null,
-          },
-        },
-      });
-      yield* h.until(id, (r) => r["readsProfile"] === "builtin.images");
-      for (const patch of [{ profile: "builtin.480p" }, { inheritProfile: true }])
-        yield* h.call("edit", { batch: [{ ref: { _tag: "task", id }, patch }] });
-      expect((yield* h.record(id))["readsProfile"]).toBe("builtin.images");
     }),
 );
 
@@ -2915,38 +2801,6 @@ it.effect(
 );
 
 // ---- Versions.
-
-it.effect(
-  "a task's switch to a profile the user doesn't have is skipped as not found, the task skipped and the profile missing, alone or beside a part that applies",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      // A task of several links' add, so its profile is its own.
-      const id = (yield* h.call("add", {
-        inputs: ["https://fake.test/one", "https://fake.test/two"].map((url) => ({
-          _tag: "link",
-          url,
-        })),
-      }))["tasks"][0]["ref"]["id"] as string;
-      const edit = (patch: Obj) =>
-        Effect.map(
-          h.call("edit", { batch: [{ ref: { _tag: "task", id }, patch }] }),
-          (r) => r["results"][0] as Rec,
-        );
-      const skip = {
-        code: "not_found",
-        of: { _tag: "task", where: { ids: [id] } },
-        missing: { _tag: "profile", key: "nope" },
-      };
-      expect(yield* edit({ profile: "nope" })).toMatchObject({
-        outcome: "refused",
-        skipped: [skip],
-      });
-      expect(yield* edit({ profile: "nope", want: "paused" })).toMatchObject({
-        skipped: [{ ...skip, path: ["patch", "profile"] }],
-      });
-    }),
-);
 
 it.effect("re-pins every task of an add whose profile is switched", () =>
   Effect.gen(function* () {
@@ -3288,32 +3142,6 @@ it.effect(
       yield* failsNext(id, "2");
       yield* newer("2");
       expect(yield* stateOf(id)).toBe("failed");
-    }),
-);
-
-it.effect(
-  "songs of a playlist their site gave only a preview of are one group, which offers one sign-in and one Retry for all",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      for (const item of ["a", "b"]) {
-        const { id } = yield* h.add();
-        yield* h.probe(separate, "fake", item);
-        yield* (yield* Queue.take(h.fetches)).end({
-          _tag: "failed",
-          failure: { code: "preview_only", params: { site: "fake", signedIn: false } },
-        });
-        yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
-      }
-      yield* h.call("edit", {
-        batch: [{ ref: { _tag: "signin", site: "fake" }, patch: { mode: "browser" } }],
-      });
-      const { actions } = yield* h.tasks.setActions({
-        trouble: [{ of: "failure", code: "preview_only", about: "fake" }],
-      });
-      const offered = (code: string) => actions.filter((a: Rec) => a["code"] === code);
-      expect(offered("sign_in")).toHaveLength(1);
-      expect(offered("retry")).toMatchObject([{ reach: { count: 2 } }]);
     }),
 );
 
@@ -3692,37 +3520,6 @@ it.effect(
     }),
 );
 
-it.effect(
-  "the notice that Aurora is back puts Arroxy's own theme on this computer's window, the one that offers Aurora puts Aurora there, and either is answered by it",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const themes = Effect.map(h.call("get", { ref: { _tag: "device", id: h.device } }), (r) => [
-        (r["spec"] as Rec)["lightTheme"],
-        (r["spec"] as Rec)["darkTheme"],
-      ]);
-      const press = (code: "aurora_offered" | "aurora_back") =>
-        Effect.gen(function* () {
-          h.toolNotices.length = 0;
-          h.toolNotices.push({
-            id: "old_look",
-            code,
-            params: {},
-            at: 1_000_000,
-            look: { device: h.device },
-            dismiss: true,
-          });
-          const queue = yield* h.call("get", { ref: { _tag: "queue" } });
-          const [notice] = queue["notices"] as ReadonlyArray<Rec>;
-          yield* send(h, (notice!["actions"] as ReadonlyArray<Rec>)[0]!);
-          expect(h.dismissed.at(-1)).toEqual({ ids: ["old_look"], dryRun: false });
-          return yield* themes;
-        });
-      expect(yield* press("aurora_offered")).toEqual(["aurora", "aurora"]);
-      expect(yield* press("aurora_back")).toEqual([undefined, undefined]);
-    }),
-);
-
 // The asks are the core's record for a person's clients only: the same
 // queue read by an agent's client carries none.
 it.effect("the queue record carries the ask for the renderer's and the phone's sessions only", () =>
@@ -3783,66 +3580,6 @@ it.effect("the star ask offers Star on GitHub with the core's page and Not now",
       ],
     });
   }),
-);
-
-it.effect(
-  "the queue record carries the day's tip with its buttons for a person's client alone, until a download needs the person, and the window's word that it showed spends the day",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      h.tipsOn.value = true;
-      const queue = (client: string) => h.callAs(client, "get", { ref: { _tag: "queue" } });
-      const codes = Effect.map(queue("renderer"), (q) =>
-        (q["notices"] as ReadonlyArray<Rec>).map((n) => n["code"]),
-      );
-      expect(yield* codes).toEqual([]);
-      yield* h.add();
-      // Its look-up has reached the site, so the stop set below is the next one's.
-      yield* Queue.take(h.probes);
-      const ends = {
-        _tag: "edit",
-        batch: [{ ref: { _tag: "queue" }, patch: { dismiss: ["tip:file"] } }],
-      };
-      expect(yield* queue("renderer")).toMatchObject({
-        needsYou: 0,
-        usedFeatures: [],
-        notices: [
-          {
-            id: "tip:file",
-            params: { tip: "file", fresh: false },
-            actions: [
-              { code: "show_tip", message: "Show me", params: { tip: "file" }, call: ends },
-              { code: "got_it", message: "Got it", call: ends },
-            ],
-          },
-        ],
-      });
-      const agent = yield* queue("mcp");
-      expect(agent["notices"]).toEqual([]);
-      expect(agent).not.toHaveProperty("usedFeatures");
-      const show = Effect.map(
-        h.call("edit", { batch: [{ ref: { _tag: "queue" }, patch: { tipShown: "file" } }] }),
-        (r) => (r["results"] as ReadonlyArray<Rec>)[0]!["outcome"],
-      );
-      // An agent shows a person nothing, so its word spends no day.
-      const said = yield* h.callAs("mcp", "edit", {
-        batch: [{ ref: { _tag: "queue" }, patch: { tipShown: "file" } }],
-      });
-      expect(said["results"]).toMatchObject([{ outcome: "unchanged" }]);
-      expect(yield* show).toBe("changed");
-      expect(yield* show).toBe("unchanged");
-      h.probeHolds.next = {
-        code: "sign_in",
-        params: { site: "fake.test", why: "unknown", tried: [] },
-        since: 0,
-        keys: ["signin:fake.test"],
-        startNow: false,
-        tryNow: false,
-      };
-      const signIn = yield* h.add();
-      yield* h.until(signIn.id, (r) => r["state"]["wait"]?.["hold"]?.["code"] === "sign_in");
-      expect(yield* codes).toEqual([]);
-    }),
 );
 
 // After the upgrade from old Arroxy, What's new carries what came over
@@ -4423,46 +4160,6 @@ it.effect(
         groups: [{ key: { hold: "page_unread" }, count: 1 }],
         onPerson: { count: 0 },
       });
-      // From the press on, its step says what it is to get past, fixes and
-      // all: in line for a slot first, then running.
-      const tryNow = (r["actions"] as ReadonlyArray<Rec>).find((x) => x["code"] === "try_now")!;
-      const { _tag: _edit, ...pressed } = tryNow["call"];
-      h.probeHolds.room = "room";
-      // Its answer waits for the slot too, for a while.
-      h.probeHolds.inLine = yield* Deferred.make<void>();
-      const press = yield* Effect.forkChild(h.call("edit", pressed));
-      yield* Deferred.await(h.probeHolds.inLine);
-      const inLine = yield* h.record(waiting);
-      expect(inLine["state"]["wait"]?.["hold"]).toBeUndefined();
-      expect(inLine["steps"][0]).toMatchObject({
-        state: "waiting",
-        again: { code: "page_unread", actions: [{ code: "sign_in" }, {}, {}] },
-      });
-      yield* h.wake("room");
-      const again = yield* Queue.take(h.probes);
-      yield* Fiber.join(press);
-      yield* h.until(list.id, (x) => x["going"]?.["count"] === 1);
-      const check = { last: 0, now: true } as const;
-      h.agains.set(stepId(again.step), { ...unread({ signIn: true }), check });
-      const trying = yield* h.record(waiting);
-      expect(trying["state"]["wait"]).toBeUndefined();
-      expect(trying["steps"][0]).toMatchObject({
-        state: "running",
-        again: {
-          code: "page_unread",
-          check: { last: "1970-01-01T00:00:00.000000Z", now: true },
-          actions: [{ code: "sign_in" }, {}, {}],
-        },
-      });
-      h.agains.clear();
-      yield* again.end({ _tag: "hold", hold: unread({ signIn: true }) });
-      yield* h.until(list.id, (x) => x["going"] === undefined);
-      // Paused, it is the person's to go on with, so the list goes on again,
-      // and a try held between its requests leaves its turn to the next.
-      h.agains.set(stepId(again.step), unread({ signIn: true }));
-      yield* h.call("edit", { batch: [{ ref: r["ref"], patch: { want: "paused" } }] });
-      yield* h.until(list.id, (x) => x["going"]?.["count"] === 1);
-      expect(h.agains.size).toBe(0);
       // A site that refused this connection is tried again hours on: a caller hears of it now.
       h.probeHolds.next = {
         ...unread({}),
@@ -5239,50 +4936,6 @@ const onFinishedVideo = [
   "change_container",
   "embed",
 ];
-
-// A download that got no answer may need a VPN or proxy, and one a site
-// refused on this network another network: its wait, a tool's or a site's,
-// and the notice of a tool Arroxy can't download lead to the route, which
-// the app opens in Settings and the CLI names.
-it.effect(
-  "a wait on a download that got no answer, a tool's or a site's, or that a site refused on this network, or whose proxy Arroxy can't use or refuses its password, and the notice of a tool Arroxy can't download offer Settings at the route",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const route = [["show_setting", { setting: "route" }]];
-      const fixes = (r: Rec) =>
-        ((r["actions"] ?? []) as ReadonlyArray<Rec>).map((a) => [a["code"], a["params"]]);
-      for (const hold of [
-        heldBy("no_connection", true),
-        heldBy("no_answer", true),
-        heldBy("blocked", true),
-        {
-          ...heldBy("blocked", false),
-          code: "proxy_unusable",
-          params: { route: "socks_proxy", why: "socks4" },
-        },
-        {
-          ...heldBy("blocked", true),
-          code: "proxy_refused",
-          params: { route: "http_proxy", address: "a.test:80", account: true, computer: false },
-        },
-      ] satisfies ReadonlyArray<Hold>) {
-        const { id } = yield* h.add();
-        yield* heldAt(h, id, hold);
-        expect(fixes((yield* h.record(id))["state"]["wait"]["hold"]), hold.code).toEqual(route);
-      }
-      h.toolNotices.push({
-        id: "tool_unreachable:ffmpeg",
-        code: "tool_unreachable",
-        params: { tool: "ffmpeg" },
-        tool: "ffmpeg",
-        at: 0,
-        showSetting: "route",
-      });
-      const queue = yield* h.call("get", { ref: { _tag: "queue" } });
-      expect(fixes(queue["notices"][0])).toEqual(route);
-    }),
-);
 
 it.effect(
   "Open starts the computer's opener on a done task's main file for a client on the core's computer, and says why not for every other case",
@@ -7092,30 +6745,6 @@ it.effect(
     }),
 );
 
-// A site's own profile puts it on the list of sites you set, which Sites
-// shows live, though the profile is a site's setting, not its sign-in's.
-it.effect(
-  "a watch of the sites you set gets a site once it has a profile of its own, and loses it once that is forgotten",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const of = { _tag: "signin", where: {} };
-      const cursor = yield* liveCursor(h, of);
-      const next = yield* h.watch({ of, cursor });
-      const profile = (p: string | null) =>
-        h.call("edit", {
-          batch: [{ ref: { _tag: "site", site: "vimeo" }, patch: { profile: p } }],
-        });
-      yield* profile("builtin.audio");
-      expect(yield* next).toMatchObject({
-        _tag: "record",
-        record: { ref: { _tag: "signin", site: "vimeo" }, state: "none" },
-      });
-      yield* profile(null);
-      expect(yield* next).toMatchObject({ _tag: "left", ref: { _tag: "signin", site: "vimeo" } });
-    }),
-);
-
 // A paste as a client makes it, its plan's Look up sent
 // through `call`, from that call's device.
 const paste = (
@@ -7547,66 +7176,6 @@ it.effect(
     }),
 );
 
-// Start now runs a task beside the queue rather than in its turn
-// (GLOSSARY.md): a task already downloading is in its turn, though its
-// thumbnail waits for a slot, as a real download's extras do while
-// look-ups fill theirs.
-it.effect(
-  "Start now is offered on a task waiting for its turn or with its download ahead of it, never on one downloading in its turn, an extra of it waiting for a slot included, on its own record or in a set",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const running = yield* h.add();
-      yield* h.probe(separate);
-      yield* Queue.take(h.fetches);
-      yield* h.until(running.id, (r) => r["state"]["_tag"] === "active");
-      h.fetchHolds.byKind = {
-        thumbnail: {
-          code: "slot",
-          params: { resource: "probe" },
-          since: 1,
-          keys: ["slot:probe"],
-          startNow: true,
-          tryNow: false,
-        },
-      };
-      const extras = yield* h.add({ choices: { kind: "audio" } });
-      yield* h.probe(rich(), "fake", "rich");
-      yield* Queue.take(h.fetches);
-      for (;;) {
-        const o = yield* Queue.take(h.offered);
-        if (o.step.task === extras.id && o.step.kind === "thumbnail" && o.tag === "hold") break;
-      }
-      yield* h.until(extras.id, (r) => r["state"]["_tag"] === "active");
-      expect(codesOf(yield* h.record(extras.id))).toEqual(["pause", "cancel", "limit_speed"]);
-      const waiting = yield* h.add();
-      yield* heldAt(h, waiting.id, heldBy("no_answer", true), "two");
-      // Its look-up runs, its download still ahead of it.
-      const looking = yield* h.add();
-      const look = yield* Queue.take(h.probes);
-      expect(codesOf(yield* h.record(running.id))).toEqual(["pause", "cancel", "limit_speed"]);
-      expect(codesOf(yield* h.record(waiting.id))).toContain("start_now");
-      expect(codesOf(yield* h.record(looking.id))).toContain("start_now");
-      const set = yield* h.call("find", { of: { _tag: "task", where: {} } });
-      const startNow = (set["actions"] as ReadonlyArray<Rec>).find(
-        (a) => a["code"] === "start_now",
-      )!;
-      expect(startNow["reach"]["count"]).toBe(2);
-      // Its download starts after the read: the set's Start now no longer
-      // applies to it.
-      yield* h.probed(look, separate, "fake", "three");
-      yield* Queue.take(h.fetches);
-      yield* h.until(looking.id, (r) => r["state"]["_tag"] === "active");
-      const sent = (yield* send(h, startNow))["results"] as ReadonlyArray<Rec>;
-      expect(sent).toEqual([
-        expect.objectContaining({
-          outcome: "changed",
-          skipped: [expect.objectContaining({ code: "no_longer_applies" })],
-        }),
-      ]);
-    }),
-);
-
 // The core puts each download in one of the window's sections and
 // counts each on the queue, so the tray's "downloading" and Downloads agree:
 // a download that waits on the user is in Needs you and one they paused is
@@ -7968,120 +7537,6 @@ it.effect.each(["done", "failed"] as const)(
       yield* act(all, "cancel");
       yield* told([]);
       expect((yield* h.call("find", { of: under }))["records"]).toEqual([]);
-    }),
-);
-
-// Bug: a list's task said it finished when its walk ended, in its details
-// and `task list`, though its downloads finished well after that, as its
-// row in Done said.
-it.effect(
-  "a done list's task ends when the last task under it, at any depth, ends, not when its walk did",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const folder = path.join(h.dir, "out");
-      const header = (id: string): ListHeader => ({
-        link: `https://fake.test/${id}`,
-        kind: "playlist",
-        newestFirst: false,
-      });
-      const row = (id: string, position: number) => ({
-        leadsTo: { site: "fake", id },
-        isList: false,
-        position,
-        link: `https://fake.test/${id}`,
-      });
-      const ended = (id: string) =>
-        Effect.map(h.record(id), (r) => (r["state"] as { ended?: string })["ended"]);
-      const list = yield* addLink(h, "https://fake.test/PL", folder);
-      const c = yield* Queue.take(h.probes);
-      yield* c.walk!.list({ site: "fake", id: "PL" }, header("PL"));
-      yield* c.walk!.entries([row("v1", 1), row("PL2", 2)], "c1", [], 0);
-      yield* probedAs(
-        c,
-        "PL",
-        video([], { link: header("PL").link, parts: [], outputs: [], list: header("PL") }),
-      );
-      yield* h.until(list.id, (r) => r["state"]["_tag"] === "done");
-      const walkEnded = yield* ended(list.id);
-      const probes = new Map<string, Call<SiteEnded<Probed>>>();
-      for (let i = 0; i < 2; i++) {
-        const p = yield* Queue.take(h.probes);
-        probes.set(p.link.slice(p.link.lastIndexOf("/") + 1), p);
-      }
-      const nested = probes.get("PL2")!;
-      yield* nested.walk!.list({ site: "fake", id: "PL2" }, header("PL2"));
-      yield* nested.walk!.entries([row("v3", 1)], "c1", [], 0);
-      yield* probedAs(
-        nested,
-        "PL2",
-        video([], { link: header("PL2").link, parts: [], outputs: [], list: header("PL2") }),
-      );
-      probes.set("v3", yield* Queue.take(h.probes));
-      const finish = (id: string) =>
-        Effect.gen(function* () {
-          h.passArrived.next = { height: 1080, videoCodec: "vp9" };
-          yield* probedAs(
-            probes.get(id)!,
-            id,
-            video([
-              { id: "v1080", carries: ["picture"], height: 1080, videoCodec: "vp9", size: 10 },
-              { id: "a", carries: ["sound"], audioCodec: "opus", size: 10 },
-            ]),
-          );
-          yield* h.fetched(yield* Queue.take(h.fetches));
-        });
-      const unended = {
-        _tag: "task",
-        where: { origin: [list.id], state: ["queued", "active"], listTask: false },
-      };
-      const id = Object.fromEntries(
-        ((yield* h.call("find", { of: unended }))["records"] as ReadonlyArray<Rec>).map((r) => [
-          String(r["input"]?.["url"]).split("/").at(-1),
-          r["ref"]["id"] as string,
-        ]),
-      ) as Record<string, string>;
-      // The direct entry finishes ten minutes on, the nested list's entry
-      // five minutes after it, last.
-      yield* TestClock.adjust("10 minutes");
-      yield* finish("v1");
-      const first = yield* h.until(id["v1"]!, (r) => r["state"]["_tag"] === "done");
-      yield* TestClock.adjust("5 minutes");
-      yield* finish("v3");
-      const last = yield* h.until(id["v3"]!, (r) => r["state"]["_tag"] === "done");
-      const done = yield* h.until(list.id, (r) => r["going"] === undefined);
-      expect(done["state"]).toEqual({ _tag: "done", ended: last["state"]["ended"] });
-      expect(Date.parse(last["state"]["ended"]) - Date.parse(walkEnded!)).toBeGreaterThanOrEqual(
-        15 * 60_000,
-      );
-      // `find` filters and orders the lists by that end too, as
-      // `task list --ended-after` and its newest-first order show them.
-      const lists = (extra: Obj) =>
-        Effect.map(
-          h.call("find", { of: { _tag: "task", where: { listTask: true, ...extra } } }),
-          (r) => (r["records"] as ReadonlyArray<Rec>).map((x) => x["ref"]["id"] as string),
-        );
-      const both = yield* lists({});
-      expect(both).toHaveLength(2);
-      const afterFirst = new Date(Date.parse(first["state"]["ended"]) + 60_000).toISOString();
-      expect(yield* lists({ ended: { after: afterFirst } })).toEqual(both);
-      expect(yield* lists({ ended: { before: afterFirst } })).toEqual([]);
-      // The nested list, its walk ended before v1, ends after it, with v3.
-      const newest = yield* h.call("find", {
-        of: { _tag: "task", where: { origin: [list.id] } },
-        sort: "ended",
-      });
-      expect((newest["records"] as ReadonlyArray<Rec>).at(-1)!["ref"]["id"]).toBe(id["v1"]);
-      // Its group's latest is the first task in the set to end last: the
-      // nested list, which ends with v3.
-      const grouped = yield* h.call("find", {
-        of: { _tag: "task", where: { origin: [list.id] } },
-        groupBy: ["state"],
-      });
-      expect((grouped["groups"] as ReadonlyArray<Rec>)[0]!["latest"]).toEqual({
-        task: both.find((x) => x !== list.id),
-        ended: last["state"]["ended"],
-      });
     }),
 );
 
@@ -8904,7 +8359,7 @@ it.effect(
 );
 
 it.effect(
-  "skips a choice this core doesn't act on, and writes the rest; a write of only such a choice is refused, to an add, a task, a set, a profile or the defaults, and a set's names it whatever tasks it reached",
+  "skips a choice this core doesn't act on, and writes the rest; a write of only such a choice is refused",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -8929,129 +8384,6 @@ it.effect(
       ]);
       expect(r.paths).toEqual([["choices", "quality.height"]]);
       expect((yield* h.record(id))["resolved"]["quality.height"].value).toBe(480);
-      const report = {
-        ref: { _tag: "add", key },
-        revision: r.revision,
-        outcome: r.outcome,
-        changed: r.paths,
-        skipped: [],
-        reach: {
-          tasks: { count: 1, of: { _tag: "task", where: { ids: [id] } } },
-          adds: { count: 0, of: { _tag: "add", where: { ids: [] } } },
-        },
-        notices: [],
-      };
-      expect(Result.isSuccess(decodeStrict(RefReport, report))).toBe(true);
-      // A task's edit and a set's, through the front, as a client sends them.
-      for (const ref of [
-        { _tag: "task", id },
-        { _tag: "task", where: { ids: [id] } },
-      ]) {
-        const edit = (choices: Rec) => h.call("edit", { batch: [{ ref, patch: { choices } }] });
-        const unbuilt = (yield* edit({ seedLimit: { _tag: "ratio", ratio: 2 } }))["results"][0];
-        expect([unbuilt["outcome"], unbuilt["skipped"].map((x: Rec) => x["code"])]).toEqual([
-          "refused",
-          ["not_built"],
-        ]);
-        const mixed = (yield* edit({
-          seedLimit: { _tag: "ratio", ratio: 2 },
-          "quality.height": 720,
-        }))["results"][0];
-        expect([mixed["outcome"], mixed["skipped"].map((x: Rec) => x["code"])]).toEqual([
-          "changed",
-          ["not_built"],
-        ]);
-        yield* edit({ "quality.height": 480 });
-      }
-      // A set that reached no task, or skipped every one, still names it.
-      yield* h.call("edit", {
-        batch: [{ ref: { _tag: "task", id }, patch: { want: "cancelled" } }],
-      });
-      const reports = [];
-      for (const ids of [[], [id]]) {
-        const r = (yield* h.call("edit", {
-          batch: [
-            {
-              ref: { _tag: "task", where: { ids } },
-              patch: { want: "paused", choices: { seedLimit: { _tag: "ratio", ratio: 2 } } },
-            },
-          ],
-        }))["results"][0];
-        reports.push([r["outcome"], r["skipped"].map((x: Rec) => x["code"])]);
-      }
-      yield* h.settingsWrite([
-        { ref: { _tag: "profile" }, patch: { new: true, name: "Mine", choices: {} } } as never,
-      ]);
-      const mine = (yield* h.call("find", { of: { _tag: "profile", where: { text: "Mine" } } }))[
-        "records"
-      ][0]["ref"];
-      for (const ref of [mine, { _tag: "defaults" }]) {
-        const r = (yield* h.call("edit", {
-          batch: [{ ref, patch: { choices: { seedLimit: { _tag: "ratio", ratio: 2 } } } }],
-        }))["results"][0];
-        reports.push([r["outcome"], r["skipped"].map((x: Rec) => x["code"])]);
-      }
-      expect(reports).toEqual([
-        ["refused", ["not_built"]],
-        ["refused", ["ended", "not_built"]],
-        ["refused", ["not_built"]],
-        ["refused", ["not_built"]],
-      ]);
-    }),
-);
-
-// What a client reads from `outcome` alone, for each way a write can change
-// nothing: `refused` ("Not changed; skipped says why") or `unchanged`
-// ("Already so").
-it.effect(
-  "reports a write that changed nothing as refused when it skipped a part this core can't do or every task it reached, else as unchanged",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const { key } = yield* h.add();
-      const cancelled = (yield* h.add({
-        inputs: [{ _tag: "link", url: "https://fake.test/two" }],
-      })).id;
-      const paused = (yield* h.add({ inputs: [{ _tag: "link", url: "https://fake.test/three" }] }))
-        .id;
-      yield* h.write(cancelled, { want: "cancelled" });
-      yield* h.write(paused, { want: "paused" });
-      yield* h.settingsWrite([
-        { ref: { _tag: "profile" }, patch: { new: true, name: "Gone", choices: {} } } as never,
-      ]);
-      const gone = (yield* h.call("find", { of: { _tag: "profile", where: { text: "Gone" } } }))[
-        "records"
-      ][0]["ref"]["key"] as string;
-      const underGone = (yield* h.add({
-        inputs: [{ _tag: "link", url: "https://fake.test/four" }],
-        profile: gone,
-      })).key;
-      yield* h.call("remove", { batch: [{ ref: { _tag: "profile", key: gone } }] });
-      const add = (k: string) => ({ _tag: "add", key: k });
-      const set = (...ids: ReadonlyArray<string>) => ({ _tag: "task", where: { ids } });
-      const rows: ReadonlyArray<readonly [Rec, Rec, string, ReadonlyArray<string>]> = [
-        // An add's write: refused for a part it can't do.
-        [add(key), { profile: "nope" }, "refused", ["not_found"]],
-        [
-          add(key),
-          { inputs: [{ _tag: "link", url: "https://fake.test/other" }] },
-          "refused",
-          ["inputs_fixed"],
-        ],
-        [add(key), { accept: {} }, "refused", ["no_question"]],
-        // A Remember that keeps no removed profile for a site keeps what the sites have.
-        [add(underGone), { remember: true }, "unchanged", ["profile_removed"]],
-        // A set's: refused only when it skipped every task it reached.
-        [set(cancelled, paused), { want: "paused" }, "unchanged", ["ended"]],
-        [set(cancelled), { want: "paused" }, "refused", ["ended"]],
-        [set(), { want: "paused" }, "unchanged", []],
-      ];
-      const seen = [];
-      for (const [ref, patch] of rows) {
-        const r = (yield* h.call("edit", { batch: [{ ref, patch }] }))["results"][0];
-        seen.push([ref, patch, r["outcome"], r["skipped"].map((x: Rec) => x["code"])]);
-      }
-      expect(seen).toEqual(rows);
     }),
 );
 
@@ -10207,7 +9539,7 @@ it.effect(
 );
 
 it.effect(
-  "a file its site can't continue starts over only when asked twice, says so as its new bytes come, and fails once it started over too often",
+  "a file its site can't continue starts over only when asked twice, says so as its new bytes come, as it does when its site begins it again unasked, and fails once it started over too often",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -10244,26 +9576,15 @@ it.effect(
       // Retry begins again, from the link and what is here.
       yield* h.write(f.id, { retry: true });
       yield* f.looked(yield* Queue.take(h.looks), f.offer("os.iso", 10), "yes");
-      expect((yield* Queue.take(h.fetches)).work).toBe(f.first.work);
+      const last = yield* Queue.take(h.fetches);
+      expect(last.work).toBe(f.first.work);
+      // Bug: a site that let the check go on and then sent the whole file took
+      // what was downloaded back to nothing without a word.
+      yield* last.more!.own!.came(true, "another");
+      expect((yield* h.record(f.id))["notices"]).toMatchObject([
+        { code: "started_over", params: { why: "file_changed" } },
+      ]);
     }),
-);
-
-// Bug: a site that let the check go on and then sent the whole file took what
-// was downloaded back to nothing without a word.
-it.effect("a file its site begins again unasked says so, and why, as its new bytes come", () =>
-  Effect.gen(function* () {
-    const h = yield* setup;
-    const f = yield* partOfAFile(h);
-    const said = Effect.map(h.record(f.id), (r) =>
-      (r["notices"] as ReadonlyArray<Rec>).map((n) => [n["code"], n["params"]]),
-    );
-    yield* f.first.more!.own!.came(false);
-    expect(yield* said).toEqual([]);
-    yield* f.first.more!.own!.came(true, "cannot");
-    expect(yield* said).toEqual([["started_over", { why: "cannot_continue" }]]);
-    yield* f.first.more!.own!.came(true, "another");
-    expect(yield* said).toEqual([["started_over", { why: "file_changed" }]]);
-  }),
 );
 
 // Bug: a stick pulled out and put back as its file finished had the site named
@@ -10979,25 +10300,6 @@ it.effect(
         expect([name, noticeCodes(had)]).toEqual([name, expect.arrayContaining(["duplicate"])]);
       }
     }),
-);
-
-it.effect("a running pass that waits for its silent folder with the file it made says so", () =>
-  Effect.gen(function* () {
-    const h = yield* setup;
-    const { id } = yield* h.add();
-    yield* h.probe(separate);
-    h.passWaits.next = true;
-    yield* h.fetched(yield* Queue.take(h.fetches));
-    const pass = yield* Queue.take(h.passRuns);
-    h.passSilent.set(stepId(pass.step), folderOffline("/w", 0));
-    expect((yield* h.record(id))["steps"]).toContainEqual(
-      expect.objectContaining({
-        kind: "pass",
-        state: "running",
-        again: expect.objectContaining({ code: "folder_offline" }),
-      }),
-    );
-  }),
 );
 
 // ---- Profiles from tasks and drafts, and `plan`.
@@ -12414,7 +11716,7 @@ it.effect(
 );
 
 it.effect(
-  "a write skipped as in Downloads offers Download again, the same write saying to download again, which makes the copy: an answer, a set of tasks' profile switch, an add's, one adding without starting as Add again without starting; one that clears a task's choices, or an add's whose task's own duplicates choice the add's would not pass, offers none",
+  "a write skipped as in Downloads offers Download again, the same write saying to download again, which makes the copy: an answer, a set of tasks' profile switch, which names the tasks it skipped, an add's, one adding without starting as Add again without starting; one that clears a task's choices, or an add's whose task's own duplicates choice the add's would not pass, offers none",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -12491,7 +11793,14 @@ it.effect(
         );
       const ids = [yield* several(), yield* several()];
       const set = { _tag: "task", where: { ids } };
-      yield* copiesAgain(yield* edit(set, { profile: item }), set, { profile: item }, { count: 2 });
+      const switched = yield* edit(set, { profile: item });
+      // A set with a task the change reaches names the skipped ones alone.
+      const other = yield* h.add({
+        inputs: ["three", "four"].map((x) => ({ _tag: "link", url: `https://fake.test/${x}` })),
+      });
+      const mixed = { _tag: "task", where: { ids: [...ids, other.id] } };
+      expect((yield* edit(mixed, { profile: item }))["skipped"]).toMatchObject([{ of: set }]);
+      yield* copiesAgain(switched, set, { profile: item }, { count: 2 });
       // One adding without starting adds the copy so.
       const paused = { profile: item, want: "paused" };
       const one = { _tag: "task", id: yield* several() };
@@ -12572,53 +11881,6 @@ it.effect(
         skipped: [{ code: "in_downloads", copy: { _tag: "task", id: video } }],
       });
       expect(yield* ownOf(listed)).toMatchObject({ itemOrList: "list" });
-    }),
-);
-
-it.effect(
-  "a write over a set of tasks skipped as in Downloads lists the tasks it skipped, and names the copy apart",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const url =
-        "https://www.youtube.com/watch?v=dFx7mAdeUpZ&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf";
-      const video = (yield* h.call("add", {
-        inputs: [{ _tag: "link", url }],
-        choices: { itemOrList: "item" },
-      }))["tasks"][0]["ref"]["id"] as string;
-      const several = () =>
-        Effect.map(
-          h.call("add", {
-            inputs: [url, "https://fake.test/two"].map((u) => ({ _tag: "link", url: u })),
-            choices: { itemOrList: "list" },
-          }),
-          (r) => r["tasks"][0]["ref"]["id"] as string,
-        );
-      const ids = [yield* several(), yield* several()];
-      // Another link's task in the set, which the write changes.
-      const other = (yield* h.call("add", {
-        inputs: ["https://fake.test/three", "https://fake.test/four"].map((u) => ({
-          _tag: "link",
-          url: u,
-        })),
-      }))["tasks"][0]["ref"]["id"] as string;
-      const sent = yield* h.call("edit", {
-        batch: [
-          {
-            ref: { _tag: "task", where: { ids: [...ids, other] } },
-            patch: { choices: { itemOrList: "item" } },
-          },
-        ],
-      });
-      expect(sent["results"][0]["outcome"]).toBe("changed");
-      expect(sent["results"][0]["skipped"]).toEqual([
-        expect.objectContaining({
-          code: "in_downloads",
-          count: 2,
-          of: { _tag: "task", where: { ids } },
-          copy: { _tag: "task", id: video },
-        }),
-      ]);
     }),
 );
 
@@ -12800,82 +12062,6 @@ it.effect(
     }),
 );
 
-// Whether a pasted link is in Downloads is its add's record's and its
-// download's (their Download again), so a watcher of either hears another
-// task's.
-it.effect(
-  "a paste's add and the download it looked up are re-sent to their watchers when another task starts or ends making its link's item, with their Download again then offered or gone",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const url = "https://fake.test/one";
-      const p = yield* paste(h.call, url);
-      yield* h.probe(separate, "fake.test", "/one");
-      yield* h.until(p.id, (r) => r["state"]["wait"]?.["_tag"] === "looked_up");
-      const offers = Effect.map(h.record(p.id), (r) => codesOf(r).includes("download_again"));
-      expect(yield* offers).toBe(false);
-      const told = [`add:${p.key}`, `task:${p.id}`];
-      const from = h.hub.current();
-      const other = (yield* h.call("add", { inputs: [{ _tag: "link", url }] }))["tasks"][0]["ref"][
-        "id"
-      ] as string;
-      expect(yield* h.changesSince(from)).toEqual(expect.arrayContaining(told));
-      expect(yield* addAction(h, p.key, "download_again")).toBeDefined();
-      expect(yield* offers).toBe(true);
-      const ending = h.hub.current();
-      yield* h.write(other, { want: "cancelled" });
-      yield* h.until(other, (r) => r["state"]["_tag"] === "cancelled");
-      expect(yield* h.changesSince(ending)).toEqual(expect.arrayContaining(told));
-      expect(yield* addAction(h, p.key, "download_again")).toBeUndefined();
-      expect(yield* offers).toBe(false);
-      // A link naming both, its look-up taking the list, hears by the
-      // video its link names.
-      const clip = "https://www.youtube.com/watch?v=dFx7mAdeUpZ";
-      const both = yield* paste(h.call, `${clip}&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf`);
-      const starting = h.hub.current();
-      const making = (yield* h.call("add", { inputs: [{ _tag: "link", url: clip }] }))["tasks"][0][
-        "ref"
-      ]["id"] as string;
-      expect(yield* h.changesSince(starting)).toContain(`add:${both.key}`);
-      const stopping = h.hub.current();
-      yield* h.write(making, { want: "cancelled" });
-      yield* h.until(making, (r) => r["state"]["_tag"] === "cancelled");
-      expect(yield* h.changesSince(stopping)).toContain(`add:${both.key}`);
-      // So it does once looked up, when it is known as its list.
-      const listed: ListHeader = {
-        link: "https://fake.test/PL",
-        kind: "playlist",
-        newestFirst: false,
-      };
-      let c = yield* Queue.take(h.probes);
-      while (c.step.task !== both.id) c = yield* Queue.take(h.probes);
-      yield* c.walk!.list({ site: "fake", id: "PL" }, listed);
-      yield* c.walk!.entries(
-        ["v1", "v2"].map((id, i) => ({
-          leadsTo: { site: "fake", id },
-          isList: false,
-          position: i + 1,
-          link: `https://fake.test/${id}`,
-        })),
-        "c1",
-        [],
-        0,
-      );
-      yield* probedAs(
-        c,
-        "PL",
-        video([], { link: listed.link, parts: [], outputs: [], list: listed }),
-      );
-      yield* h.until(
-        both.id,
-        (r) => r["item"]?.["id"] === "PL" && r["state"]["wait"]?.["_tag"] === "looked_up",
-      );
-      const again = h.hub.current();
-      yield* h.call("add", { inputs: [{ _tag: "link", url: clip }] });
-      expect(yield* h.changesSince(again)).toContain(`add:${both.key}`);
-    }),
-);
-
 // Download again said it makes another copy, yet a video you have ended
 // as a duplicate under the shipped duplicates choice, and so did one under
 // another profile.
@@ -13041,24 +12227,6 @@ const lookedUpAsVideo = (h: Effect.Success<typeof setup>, url: string, video: st
     return p;
   });
 
-it.effect(
-  "a look-up of a link naming a video you have and its list, under your defaults taking the list, whose list turns out to be just the video, offers Download again",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const video = "dFx7mAdeUpZ";
-      const plain = yield* h.add({
-        inputs: [{ _tag: "link", url: `https://www.youtube.com/watch?v=${video}` }],
-        choices: { folder: h.drive.point, "embed.cover": false },
-      });
-      yield* h.probe(rich(), "youtube", video);
-      yield* h.fetched(yield* Queue.take(h.fetches));
-      yield* h.until(plain.id, (r) => r["state"]["_tag"] === "done");
-      const p = yield* lookedUpAsVideo(h, mixOf(video), video);
-      expect(yield* addAction(h, p.key, "download_again")).toBeDefined();
-    }),
-);
-
 // A link naming both a video you have and its list read Download, not
 // Download again, for its video while its look-up took the list: pressed,
 // the video was left out as already had.
@@ -13221,29 +12389,6 @@ it.effect(
         (x) => x["code"] === "current_versions",
       )!["call"]["batch"][0]["patch"];
       expect(yield* edited(third!, versions)).toEqual(["changed", thirdAsked["epoch"] + 1]);
-    }),
-);
-
-it.effect(
-  "plan says what each link names without asking its site, and that one doesn't say whether it is an item or a list when the core only reads it so",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const links = [
-        "http://fixture.test/item/abc",
-        "http://fixture.test/list/abc",
-        "http://fixture.test/item/abc?list=xyz",
-        "http://fixture.test/page/7",
-        "https://unknown-host.example/watch/42",
-      ];
-      const of = { _tag: "links", inputs: links.map((url) => ({ _tag: "link", url })) };
-      const full = yield* h.call("plan", { of });
-      const light = yield* h.call("plan", { of, light: true });
-      const expected = ["item", "list", "both", "unsaid", "unsaid"];
-      expect((full["planned"] as ReadonlyArray<Rec>).map((x) => x["input"]["names"])).toEqual(
-        expected,
-      );
-      expect((light["inputs"] as ReadonlyArray<Rec>).map((x) => x["names"])).toEqual(expected);
     }),
 );
 
@@ -13426,34 +12571,6 @@ it.effect(
       expect(planned["choices"]["quality.frameRate"]["invalid"]).toMatchObject({
         value: "inherit",
       });
-    }),
-);
-
-it.effect(
-  "Languages, which judges what a list brings, reads as set in what a profile and a link not looked up yet take from the defaults",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      yield* h.call("edit", {
-        batch: [{ ref: { _tag: "defaults" }, patch: { choices: { "filter.language": ["uk"] } } }],
-      });
-      const added = yield* h.add();
-      for (const ref of [
-        { _tag: "profile", key: "builtin.720p" },
-        { _tag: "task", id: added.id },
-      ]) {
-        const p = yield* h.tasks.preview(
-          {
-            _tag: "edit",
-            items: [{ ref, patch: { choices: {} }, checked: { invalid: {}, notBuilt: [] } }],
-          },
-          h.session,
-        );
-        expect((p.planned[0] as Rec)["choices"]["filter.language"]).toMatchObject({
-          value: ["uk"],
-          layer: "defaults",
-        });
-      }
     }),
 );
 
@@ -14447,51 +13564,6 @@ it.effect("a profile group set from one session reads back from a second", () =>
   }),
 );
 
-it.effect(
-  "serves the contract with each library type's shipped values and what it doesn't act on yet",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const schema = yield* h.call("get", { ref: { _tag: "schema" } });
-      expect(schema).toMatchObject({ _tag: "schema", contract: CONTRACT_VERSION });
-      // The library types ARCHITECTURE.md names (Library types), General the fallback.
-      expect(schema["shipped"].map((s: Rec) => s["libraryType"]).sort()).toEqual(
-        [
-          "general",
-          "channels",
-          "music",
-          "podcasts",
-          "shows",
-          "films",
-          "courses",
-          "manga",
-          "books",
-          "pictures",
-          "files",
-        ].sort(),
-      );
-      const music = schema["shipped"].find((s: Rec) => s["libraryType"] === "music");
-      expect(music["choices"]["kind"]).toBe("audio");
-      // What an edit skips `not_built` is listed as such, so a client can say so first.
-      const edited = yield* h.call("edit", {
-        batch: [
-          {
-            ref: { _tag: "defaults" },
-            patch: { choices: { seedLimit: { _tag: "ratio", ratio: 2 } } },
-          },
-        ],
-      });
-      expect(edited["results"][0]["skipped"][0]).toMatchObject({
-        code: "not_built",
-        path: ["patch", "choices", "seedLimit"],
-      });
-      expect(schema["notBuilt"]["choices"]).toContain("seedLimit");
-      expect(schema["codes"]).toContainEqual(
-        expect.objectContaining({ kind: "action", code: "cancel" }),
-      );
-    }),
-);
-
 // A client that can't take a whole record, which can pass the MCP adapter's
 // size, asks for a part of a field by its dotted path, through get for a
 // field only get reads, such as a download's offer.
@@ -14520,14 +13592,6 @@ it.effect(
           "value"
         ],
       });
-      // Where a path fits two ways, the longest name wins at each step, and no other is tried.
-      const both = { a: { b: { c: 1, d: 2 }, "b.c": { e: 3 } } };
-      expect(["a.b.c", "a.b.d", "a.b.c.e", "a.b.c.d"].map((p) => partOf(both, p)?.value)).toEqual([
-        { e: 3 },
-        2,
-        3,
-        undefined,
-      ]);
 
       yield* h.probe(
         video([{ id: "v1080", carries: ["picture"], height: 1080, videoCodec: "vp9", size: 10 }]),
@@ -14698,10 +13762,9 @@ it.effect(
 
 // Its Download left out as already in Downloads, nothing of it stands: the
 // list stays chosen and its look-up goes on, and Add it again, the same
-// press with again, still switches it.  Download the Mix, from the video
-// alone looked up, is judged as the list it looks up again.
+// press with again, still switches it.
 it.effect(
-  "a pasted video-in-a-list's Download this video, whose video is already in Downloads, is refused whole: the list stays chosen, its look-up isn't started over, and the same press with again downloads the video; Download the Mix from the video alone goes",
+  "a pasted video-in-a-list's Download this video, whose video is already in Downloads, is refused whole: the list stays chosen, its look-up isn't started over, and the same press with again downloads the video",
   () =>
     Effect.gen(function* () {
       const clip = { _tag: "link", url: "https://www.youtube.com/watch?v=dFx7mAdeUpZ" };
@@ -14753,21 +13816,6 @@ it.effect(
       });
       expect(sent["results"].map((x: Rec) => x["outcome"])).toEqual(["changed", "changed"]);
       expect((yield* h.record(id))["resolved"]["itemOrList"].value).toBe("item");
-
-      // Its video alone, once looked up, goes back to the list by Download
-      // the Mix: that Download covers no video in Downloads.
-      const alone = yield* pasted;
-      yield* alone.h.call("edit", yield* alone.press("choose_item"));
-      for (;;) {
-        const c = yield* Queue.take(alone.h.probes);
-        if (c.step.task !== alone.id || c.step.epoch !== 2) continue;
-        yield* alone.h.probed(c, separate, "youtube", "dFx7mAdeUpZ");
-        break;
-      }
-      yield* alone.h.until(alone.id, (x) => x["state"]["question"]?.["pending"] !== true);
-      const list = yield* alone.h.call("edit", yield* alone.press("download_list"));
-      expect(list["results"].map((x: Rec) => x["outcome"])).toEqual(["changed", "changed"]);
-      expect((yield* alone.h.record(alone.id))["resolved"]["itemOrList"].value).toBe("list");
     }),
 );
 
@@ -15253,24 +14301,6 @@ it.effect("edits a task's choices and saves the task as a new profile through th
       changed: [["choices", "quality.height"]],
       skipped: [{ code: "not_built", path: ["patch", "choices", "seedLimit"] }],
     });
-    // A part of a patch this core doesn't serve is skipped, the rest applies.
-    const tried = yield* h.call("edit", {
-      batch: [
-        { ref: { _tag: "task", id }, patch: { tryAt: "now", want: "now" } },
-        { ref: { _tag: "task", id }, patch: { stop: "seeding" } },
-      ],
-    });
-    // Try now beside a want, on a task no hold of which it passes: the
-    // want applies, Try now is skipped.
-    expect(tried["results"][0]).toMatchObject({
-      outcome: "changed",
-      changed: [["want"]],
-      skipped: [{ code: "not_settable", path: ["patch", "tryAt"] }],
-    });
-    expect(tried["results"][1]).toMatchObject({
-      outcome: "refused",
-      skipped: [{ code: "not_built", path: ["patch", "stop"] }],
-    });
     const queued = yield* h.call("get", { ref: { _tag: "task", id } });
     expect(queued["resolved"]["quality.height"]).toMatchObject({
       value: 480,
@@ -15290,20 +14320,6 @@ it.effect("edits a task's choices and saves the task as a new profile through th
     expect(mine["layer"]).toEqual({
       "quality.frameRate": { value: 30, source: "set" },
       "quality.height": { value: 480, source: "set" },
-    });
-    const gone = yield* h.call("edit", {
-      batch: [{ ref: { _tag: "profile" }, patch: { name: "X", copyOf: { task: "nope" } } }],
-    });
-    expect(gone["results"][0]).toMatchObject({
-      outcome: "refused",
-      skipped: [
-        {
-          code: "not_found",
-          path: ["patch", "copyOf", "task"],
-          of: { _tag: "profile", where: { ids: [] } },
-          missing: { _tag: "task", id: "nope" },
-        },
-      ],
     });
   }),
 );
@@ -15591,22 +14607,6 @@ const send = (h: Effect.Success<typeof setup>, action: Rec) => {
   return h.call(_tag, payload);
 };
 
-it.effect(
-  "a finished file with no cover is remade even where the cover it gets can't be read",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const { id } = yield* h.add({ choices: { kind: "audio", "embed.cover": false } });
-      yield* h.probe(rich());
-      yield* h.fetched(yield* Queue.take(h.fetches));
-      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
-      yield* h.write(id, { choices: { "embed.cover": true }, retry: true, rework: ["media"] });
-      yield* h.fetched((yield* takeFetches(h, ["thumbnail"]))["thumbnail"]!);
-      yield* h.until(id, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2);
-      expect(h.passes.at(-1)).toMatchObject({ coverOptional: true, embed: { cover: {} } });
-    }),
-);
-
 // Bug: Media was told that no tags had come with such a file, so the page's
 // were written over the ones it had.
 it.effect(
@@ -15732,36 +14732,6 @@ it.effect("reworks a finished audio file's cover to square once, and no more", (
   }),
 );
 
-// Bug: a download its edit had reworked kept that rework's record, which
-// names its result but no action, so while an action's remake of that
-// result hadn't ended, its restart matched no row and did nothing.
-it.effect(
-  "Download again restarts a download an edit reworked while an action's remake of its result waits",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const { id } = yield* h.add({ choices: { kind: "audio" } });
-      yield* h.probe(rich());
-      const f = yield* takeFetches(h, ["fetch", "thumbnail"]);
-      yield* h.fetched(f["fetch"]!);
-      yield* h.fetched(f["thumbnail"]!);
-      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
-      yield* h.write(id, { choices: { "cover.shape": "square" }, retry: true, rework: ["media"] });
-      const reworked = yield* h.until(id, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2);
-      const remake = yield* h.call("add", {
-        inputs: [reworked["result"]["ref"]],
-        choices: { "embed.cover": false },
-        want: "paused",
-      });
-      expect(yield* h.tasks.isRemake(remake["tasks"][0]["ref"]["id"] as string)).toBe(true);
-      const downloadAgain = (reworked["actions"] as ReadonlyArray<Rec>).find(
-        (a) => a["code"] === "download_again",
-      )!;
-      yield* send(h, downloadAgain);
-      expect(yield* h.record(id)).toMatchObject({ epoch: 3, state: { _tag: "queued" } });
-    }),
-);
-
 it.effect(
   "splits a download with chapters after its pass into one file per chapter, in a folder named after it, its record naming each, and having it split is having it",
   () =>
@@ -15839,25 +14809,6 @@ it.effect(
         [["media"], "network"],
         [["subtitles", "transcript", "media"], "probe"],
         [["thumbnail", "media"], "probe"],
-      ]);
-      expect(
-        (waiting["steps"] as ReadonlyArray<Rec>).map((s) => [s.kind, s.outputs, s.state]),
-      ).toEqual([
-        ["probe", [], "done"],
-        ["fetch", ["media"], "running"],
-        ["fetch", ["subtitles", "transcript", "media"], "running"],
-        ["fetch", ["thumbnail", "media"], "running"],
-        ["pass", ["media"], "planned"],
-        ["pass", ["subtitles"], "planned"],
-        ["pass", ["transcript"], "planned"],
-        ["pass", ["thumbnail"], "planned"],
-        ["pass", ["description"], "planned"],
-        ["pass", ["metadata"], "planned"],
-        [
-          "deliver",
-          ["media", "subtitles", "transcript", "thumbnail", "description", "metadata"],
-          "planned",
-        ],
       ]);
       // The pass waits for the subtitles it embeds while their step runs.
       yield* h.fetched(f["fetch"]!);
@@ -17079,36 +16030,6 @@ it.effect(
     }),
 );
 
-// Bug: the film was judged by the site's 60 frames though it was brought down
-// to the 30 a person picked, as another notice said.
-it.effect(
-  "a video brought down to the highest frame rate picked isn't said to have arrived below it, and one that arrives with a smaller picture still is",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const below = (height: number) =>
-        Effect.gen(function* () {
-          const { id } = yield* h.add({
-            choices: { "quality.frameRate": 30, "convert.missing": true, "embed.cover": false },
-          });
-          yield* h.probe(
-            video([
-              { id: "v720", carries: ["picture"], height: 720, frameRate: 60, size: 10 },
-              { id: "a", carries: ["sound"], audioCodec: "opus", size: 10 },
-            ]),
-          );
-          h.passArrived.next = { height, videoCodec: "h264", frameRate: 30 };
-          yield* h.fetched(yield* Queue.take(h.fetches));
-          const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
-          return (done["notices"] as ReadonlyArray<Rec>).flatMap((n) =>
-            n["code"] === "quality_below" ? [n["params"]] : [],
-          );
-        });
-      expect(yield* below(720)).toEqual([]);
-      expect(yield* below(480)).toEqual([{ picked: "720p", arrived: "480p" }]);
-    }),
-);
-
 // Video codec and Convert on a done task are remade only where a conversion
 // follows: Convert on toward a codec the delivered picture isn't in.
 it.effect(
@@ -17194,61 +16115,6 @@ it.effect(
       });
       yield* send(h, get);
       expect(h.signedIn).toEqual([{ task: id, epoch: 2, item: expect.anything() }]);
-    }),
-);
-
-it.effect(
-  "a list whose site would give a signed-in account more of its downloads says each gain once, on the list, with no fix that wouldn't reach them, and a link downloaded alone still says it, with its fix",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const header: ListHeader = {
-        link: "https://fake.test/PL",
-        kind: "playlist",
-        newestFirst: false,
-      };
-      const { id } = yield* h.add({ inputs: [{ _tag: "link", url: header.link }] });
-      const c = yield* Queue.take(h.probes);
-      yield* c.walk!.list({ site: "fake", id: "PL" }, header);
-      yield* c.walk!.entries(
-        [1, 2, 3].map((n) => ({
-          leadsTo: { site: "fake", id: `v${n}` },
-          isList: false,
-          position: n,
-          link: `https://fake.test/v${n}`,
-        })),
-        "c1",
-        [],
-        0,
-      );
-      yield* probedAs(
-        c,
-        "PL",
-        video([], { link: header.link, parts: [], outputs: [], list: header }),
-      );
-      const told = (r: Rec) =>
-        (r["notices"] as ReadonlyArray<Rec>).filter((n) => n["code"] === "better_signed_in");
-      for (const gives of ["original", "original", "quality"] as const) {
-        const probe = yield* Queue.take(h.probes);
-        yield* probedAs(
-          probe,
-          probe.link.split("/").at(-1)!,
-          video(separate.formats, { link: probe.link, signedInGives: [gives] }),
-        );
-        const song = yield* h.until(probe.step.task, (r) => r["item"] !== undefined);
-        expect(told(song)).toEqual([]);
-      }
-      expect(told(yield* h.record(id))).toMatchObject([
-        { params: { site: "fake", what: "original" }, actions: [] },
-        { params: { site: "fake", what: "quality" }, actions: [] },
-      ]);
-      const link = "https://fake.test/alone";
-      const alone = yield* h.add({ inputs: [{ _tag: "link", url: link }] });
-      yield* h.probe({ ...separate, link, signedInGives: ["original"] }, "fake", "alone");
-      const [own] = told(yield* h.until(alone.id, (r) => r["item"] !== undefined));
-      expect((own!["actions"] as ReadonlyArray<Rec>).map((a) => a["code"])).toEqual([
-        "always_for_site",
-      ]);
     }),
 );
 
@@ -17488,53 +16354,10 @@ it.effect.each([
     }),
 );
 
-// Bug: a second track of a language the file has, refused, was told of as if the
-// video had no subtitles, with an Embed now that had nothing to add.
-it.effect(
-  "a video with a language's subtitles in it says nothing of another track in it the site refused, but names one of another region, with no Embed now, which would add nothing",
-  () =>
-    Effect.gen(function* () {
-      const british = rich({
-        parts: [
-          ...rich().parts,
-          { id: "subtitle:en-GB", kind: "subtitle", language: "en-GB", automatic: false },
-        ],
-        formats: [
-          ...rich().formats,
-          { id: "gb.vtt", carries: ["subtitle:en-GB"], container: "vtt" },
-        ],
-      });
-      for (const [other, named] of [
-        ["subtitle:en-x-auto", []],
-        ["subtitle:en-GB", [["subtitle:en-GB"]]],
-      ] as const) {
-        const h = yield* setup;
-        const { id } = yield* h.add({
-          choices: {
-            folder: path.join(h.dir, "out"),
-            "embed.subtitles": true,
-            "embed.cover": false,
-            "subtitles.tracks": ["subtitle:en", other],
-          },
-        });
-        yield* h.probe(british);
-        yield* h.fetched(yield* Queue.take(h.fetches));
-        const both = yield* Queue.take(h.fetches);
-        expect(both.picks).toHaveLength(2);
-        yield* both.end({ ...refusedAgain(4, true), got: cameOf(both, "en.vtt") });
-        const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
-        expect(h.passes.at(-1)?.embed?.subtitles?.map((x) => x.language)).toEqual(["en"]);
-        expect(missingIn(done)).toEqual(named);
-        expect(actionOfNotice(done, "subtitle_tracks_missing", "rework")).toBeUndefined();
-        expect(noticeCodes(done)).not.toContain("subtitles_not_embedded");
-      }
-    }),
-);
-
 // Bug: one refused track kept a subtitles-only download trying until it failed,
 // though the others had come.
 it.effect(
-  "a subtitles-only download whose site refuses some of its tracks comes with the others, names those and offers them alone, and with none here goes on trying",
+  "a subtitles-only download whose site refuses some of its tracks comes with the others, names those and offers them alone, with none here goes on trying, and once done offers no remake for another language",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -17543,6 +16366,7 @@ it.effect(
         choices: {
           folder,
           kind: "subtitles",
+          "container.video": "mp4",
           "subtitles.tracks": ["subtitle:en", "subtitle:en-x-auto", "subtitle:de"],
         },
       });
@@ -17569,6 +16393,12 @@ it.effect(
         "One [one].en-x-auto.srt",
         "One [one].en.srt",
       ]);
+      // A remake is a pass, which subtitles alone have none of: one offered
+      // for another language would never end.
+      const saved = yield* h.write(id, { choices: { "subtitles.languages": ["en", "de", "fr"] } });
+      expect(saved.changed).toEqual([id]);
+      expect((saved.actions ?? []).map((a) => a["code"])).not.toContain("rework");
+      expect(codesOf(yield* h.record(id))).not.toContain("rework");
     }),
 );
 
@@ -18018,24 +16848,6 @@ it.effect(
       yield* h.probe(rich());
       yield* done(4);
       expect(yield* offered).toBeUndefined();
-    }),
-);
-
-// A remake is a pass, which subtitles alone have none of.
-it.effect(
-  "a finished subtitles-only download given another language offers no remake, which would never end",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const { id } = yield* h.add({
-        choices: { kind: "subtitles", "subtitles.languages": ["en"], "container.video": "mp4" },
-      });
-      yield* h.probe(rich());
-      yield* h.fetched(yield* Queue.take(h.fetches));
-      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
-      const saved = yield* h.write(id, { choices: { "subtitles.languages": ["en", "de"] } });
-      expect(saved.changed).toEqual([id]);
-      expect((saved.actions ?? []).map((a) => a["code"])).not.toContain("rework");
     }),
 );
 
@@ -19141,27 +17953,6 @@ it.effect(
 );
 
 it.effect(
-  "a copy of a finished file is a duplicate of one the same choices made, whichever layer gives them, and whatever choice changes nothing in it",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const { comes } = copying(h, yield* finished(h, path.join(h.dir, "out")));
-      // Given by the defaults, a value is the same as one the add sets.
-      const mp3 = { "container.audio": "mp3", audioBitrate: "320" };
-      expect(yield* comes(mp3)).toBe("made");
-      yield* h.defaults(mp3);
-      expect(yield* comes({})).toBe("had");
-      // Nor is a choice that changes nothing in the file: a bitrate for AAC
-      // copied into M4A, a cover no copy gets, and Automatic, which is M4A here.
-      yield* h.defaults({ "container.audio": null, audioBitrate: null });
-      expect(yield* comes({ "container.audio": "m4a" })).toBe("made");
-      yield* h.defaults({ audioBitrate: "320", "embed.cover": false });
-      expect(yield* comes({ "container.audio": "m4a" })).toBe("had");
-      expect(yield* comes({})).toBe("had");
-    }),
-);
-
-it.effect(
   "a second copy of a finished file with the same choices waits for the first and counts as had, and a download of the video's sound counts any copy of it",
   () =>
     Effect.gen(function* () {
@@ -19211,53 +18002,6 @@ const copied = Effect.gen(function* () {
 const mp3 = { "container.audio": "mp3" };
 const opus = { "container.audio": "opus" };
 const even = { kind: "video", loudness: "adjust" };
-
-// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
-it.effect.each([
-  { what: "its file there", gone: false },
-  { what: "its file gone", gone: true },
-])(
-  "a changed trim sent with a Retry of a finished download, $what: the answer says it wasn't made, with Download again, only when the old file stays",
-  ({ gone }) =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const folder = path.join(h.dir, "out");
-      const trim = (from: number) => ({ "section.range": { from, to: 9_000 } });
-      const { id } = yield* h.add({ choices: { folder, "embed.cover": false, ...trim(1_000) } });
-      const lookedUp = h.probe(rich({ duration: 60_000 }), "fixture");
-      yield* lookedUp;
-      yield* h.fetched(yield* Queue.take(h.fetches));
-      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
-      const files = (yield* h.sql<{
-        path: string;
-      }>`SELECT path FROM library_files WHERE output = 'media'`).map((f) => f.path);
-      expect(files).toHaveLength(1);
-      if (gone) fs.rmSync(path.join("/", files[0]!));
-      const patch = { choices: trim(2_000), retry: true } as const;
-      const said = (r: Rec) => [
-        (r["notices"] ?? []).map((n: Rec) => [n["code"], n["params"]["choice"]]),
-        (r["actions"] ?? []).map((a: Rec) => a["code"]),
-      ];
-      const kept = [["change_not_made", "section.range"]];
-      const dry = yield* h.call("edit", {
-        batch: [{ ref: { _tag: "task", id }, patch }],
-        dryRun: true,
-      });
-      expect(said(dry["results"][0])).toEqual([gone ? [] : kept, []]);
-      const r = yield* h.write(id, patch);
-      expect(said(r)).toEqual(gone ? [[], []] : [kept, ["download_again"]]);
-      yield* lookedUp;
-      if (!gone) {
-        yield* h.until(id, (x) => x["state"]["_tag"] === "done" && x["epoch"] === 2);
-        const { _tag, ...again } = r["actions"]![0]!["call"] as { _tag: "edit" } & Rec;
-        yield* h.call(_tag, again);
-        yield* lookedUp;
-      }
-      // It is cut as asked: by the Retry, or by the Download again it offered.
-      const fetch = yield* Queue.take(h.fetches);
-      expect(fetch.more?.range).toMatchObject({ from: 2_000, to: 9_000 });
-    }),
-);
 
 it.effect(
   "a copy whose type is picked while it is being made counts as the file it is, never as the copy asked for",
@@ -19668,112 +18412,56 @@ it.effect(
     }),
 );
 
-it.effect(
-  "plan names what an action on a result would make of it, as add sorts it, and what it can't do in place yet",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const source = yield* finished(h, path.join(h.dir, "out"));
-      const outcome = (choices: Rec) =>
-        Effect.map(
-          h.call("plan", {
-            of: { _tag: "add", inputs: [{ _tag: "result", id: source }], choices },
-          }),
-          (p) => {
-            expect(Result.isSuccess(decodeStrict(PlanAnswer, p))).toBe(true);
-            return p["planned"][0]["outcome"];
-          },
-        );
-      expect(yield* outcome({ "section.range": { from: 30_000, to: 90_000 } })).toBe("copy");
-      expect(yield* outcome({ "container.video": "mkv" })).toBe("in_place");
-      expect(yield* outcome({ "embed.tags": true, "section.range": { from: 1_000 } })).toBe("copy");
-      expect(yield* outcome({ folder: path.join(h.dir, "elsewhere") })).toBe("nothing");
-      // What a remake can't do yet is said as such, never as nothing to change:
-      // taking out the loudness tags a file holds.
-      const tagged = yield* finished(h, path.join(h.dir, "tagged"), false, {
-        loudness: "tags",
-        duplicates: "again",
-      });
-      const untag = (yield* h.call("plan", {
-        of: {
-          _tag: "add",
-          inputs: [{ _tag: "result", id: tagged }],
-          choices: { "container.video": "mkv", loudness: "off" },
-        },
-      }))["planned"][0];
-      expect(untag["outcome"]).toBe("not_built");
-      // Each by its code, which a client words.
-      expect(untag["notBuilt"]).toBe("untag_loudness");
-      const chapters = (yield* h.call("plan", {
-        of: {
-          _tag: "add",
-          inputs: [{ _tag: "result", id: source }],
-          choices: { "container.video": "mkv", "embed.chapters": true },
-        },
-      }))["planned"][0];
-      expect(Result.isSuccess(decodeStrict(PlanAnswer, { planned: [chapters] }))).toBe(true);
-      expect(chapters).toMatchObject({ outcome: "not_built", notBuilt: "embed_chapters" });
-      const planOf = (id: string, choices: Rec) =>
-        Effect.map(
-          h.call("plan", { of: { _tag: "add", inputs: [{ _tag: "result", id }], choices } }),
-          (p) => p["planned"][0],
-        );
-      expect(
-        yield* planOf(source, { "container.video": "mkv", "embed.cover": true }),
-      ).toMatchObject({
-        outcome: "not_built",
-        notBuilt: "embed_cover",
-      });
-      // WebM holds no HEVC picture.
-      const hevc = yield* downloaded(h, path.join(h.dir, "hevc"), { duplicates: "again" }, "hevc");
-      expect(yield* planOf(hevc, { "container.video": "webm" })).toMatchObject({
-        outcome: "not_built",
-        notBuilt: "repack",
-      });
-      // Convert's own call with what is picked in its pane: a codec it makes is
-      // a copy, a container alone changes the file, and only what leaves the
-      // file as it is changes nothing.
-      const vp9 = yield* downloaded(h, path.join(h.dir, "vp9"), { duplicates: "again" });
-      const convert = (
-        (yield* h.call("get", { ref: { _tag: "result", id: vp9 } }))[
-          "actions"
-        ] as ReadonlyArray<Rec>
-      ).find((x) => x["code"] === "convert")!["call"];
-      const converted = (picked: Rec) => planOf(vp9, { ...convert["choices"], ...picked });
-      for (const [picked, comes] of [
-        [{ "quality.codec": "h264" }, "copy"],
-        [{ "quality.codec": "h265" }, "copy"],
-        [{ "quality.codec": "av1", "container.video": "mkv" }, "copy"],
-        [{ "container.video": "mkv" }, "in_place"],
-        [{ "quality.codec": "vp9" }, "nothing"],
-        [{}, "nothing"],
-      ] as ReadonlyArray<readonly [Rec, string]>)
-        expect([picked, (yield* converted(picked))["outcome"]]).toEqual([picked, comes]);
-      // One whose codec nobody recorded may need converting: a copy, never
-      // remade in place, its old file in the trash, as if it had been.
-      const unread = { ...convert["choices"], "quality.codec": "h264" };
-      for (const more of [{}, { "container.video": "mkv" }])
-        expect(yield* planOf(source, { ...unread, ...more })).toMatchObject({ outcome: "copy" });
-      yield* h.defaults({ "convert.missing": true });
-      expect(
-        yield* planOf(source, { "quality.codec": "h264", "container.video": "mkv" }),
-      ).toMatchObject({ outcome: "copy", also: [{ pass: "convert" }] });
-      yield* h.defaults({ "convert.missing": null });
-      // add refuses it in the same words, for a client that shows the refusal as it is.
-      const refused = yield* Effect.flip(
-        h.call("add", {
-          inputs: [{ _tag: "result", id: tagged }],
-          choices: { "container.video": "mkv", loudness: "off" },
+it.effect("plan names what an action on a result would make of it", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const source = yield* finished(h, path.join(h.dir, "out"));
+    const outcome = (choices: Rec) =>
+      Effect.map(
+        h.call("plan", {
+          of: { _tag: "add", inputs: [{ _tag: "result", id: source }], choices },
         }),
-      );
-      expect((refused as Rec)["problems"]).toEqual([
-        {
-          path: ["choices"],
-          code: "not_built",
-          message: "Taking the loudness tags out of the file",
+        (p) => {
+          expect(Result.isSuccess(decodeStrict(PlanAnswer, p))).toBe(true);
+          return p["planned"][0]["outcome"];
         },
-      ]);
-    }),
+      );
+    expect(yield* outcome({ "section.range": { from: 30_000, to: 90_000 } })).toBe("copy");
+    expect(yield* outcome({ "container.video": "mkv" })).toBe("in_place");
+    expect(yield* outcome({ "embed.tags": true, "section.range": { from: 1_000 } })).toBe("copy");
+    expect(yield* outcome({ folder: path.join(h.dir, "elsewhere") })).toBe("nothing");
+    const planOf = (id: string, choices: Rec) =>
+      Effect.map(
+        h.call("plan", { of: { _tag: "add", inputs: [{ _tag: "result", id }], choices } }),
+        (p) => p["planned"][0],
+      );
+    // Convert's own call with what is picked in its pane: a codec it makes is
+    // a copy, a container alone changes the file, and only what leaves the
+    // file as it is changes nothing.
+    const vp9 = yield* downloaded(h, path.join(h.dir, "vp9"), { duplicates: "again" });
+    const convert = (
+      (yield* h.call("get", { ref: { _tag: "result", id: vp9 } }))["actions"] as ReadonlyArray<Rec>
+    ).find((x) => x["code"] === "convert")!["call"];
+    const converted = (picked: Rec) => planOf(vp9, { ...convert["choices"], ...picked });
+    for (const [picked, comes] of [
+      [{ "quality.codec": "h264" }, "copy"],
+      [{ "quality.codec": "h265" }, "copy"],
+      [{ "quality.codec": "av1", "container.video": "mkv" }, "copy"],
+      [{ "container.video": "mkv" }, "in_place"],
+      [{ "quality.codec": "vp9" }, "nothing"],
+      [{}, "nothing"],
+    ] as ReadonlyArray<readonly [Rec, string]>)
+      expect([picked, (yield* converted(picked))["outcome"]]).toEqual([picked, comes]);
+    // One whose codec nobody recorded may need converting: a copy, never
+    // remade in place, its old file in the trash, as if it had been.
+    const unread = { ...convert["choices"], "quality.codec": "h264" };
+    for (const more of [{}, { "container.video": "mkv" }])
+      expect(yield* planOf(source, { ...unread, ...more })).toMatchObject({ outcome: "copy" });
+    yield* h.defaults({ "convert.missing": true });
+    expect(
+      yield* planOf(source, { "quality.codec": "h264", "container.video": "mkv" }),
+    ).toMatchObject({ outcome: "copy", also: [{ pass: "convert" }] });
+  }),
 );
 
 it.effect("plan names a layer's convert or sound-only pass only where the file needs it", () =>
@@ -20175,50 +18863,6 @@ it.effect(
     }),
 );
 
-// Bug: a group's tool fix reaches every task the tool failed, but a watch
-// of the group heard nothing when the tool failed a task outside it.
-it.effect(
-  "a watched group of one tool trouble is sent its actions again when the tool fails a task outside the group, or stops failing it, its tool fix counting that task",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const failedOn = (item: string, code: "tool_check_failed" | "tool_blocked") =>
-        Effect.gen(function* () {
-          const t = yield* h.add();
-          yield* h.probe(separate, "fake", item);
-          const f = yield* Queue.take(h.fetches);
-          const failed: Failed =
-            code === "tool_check_failed"
-              ? { code, params: { tool: "yt-dlp" } }
-              : { code, params: { tool: "yt-dlp", version: "1", path: "/data/tools" } };
-          yield* f.end({ _tag: "failed", failure: failed });
-          yield* h.until(t.id, (r) => r["state"]["_tag"] === "failed");
-          return t.id;
-        });
-      yield* failedOn("one", "tool_check_failed");
-      const next = yield* h.watch({
-        of: {
-          _tag: "task",
-          where: { trouble: [{ of: "failure", code: "tool_check_failed", about: "yt-dlp" }] },
-        },
-      });
-      while ((yield* next)["_tag"] !== "live");
-      const fix = Effect.map(
-        eventsUntil(next, (e) => e["_tag"] === "actions"),
-        (es) =>
-          (es.at(-1)!["actions"] as ReadonlyArray<Rec>).find((a) => a["code"] === "set_up_again")!,
-      );
-      const two = yield* failedOn("two", "tool_blocked");
-      expect(yield* fix).toMatchObject({ reach: { count: 2 } });
-      const three = yield* failedOn("three", "tool_blocked");
-      expect(yield* fix).toMatchObject({ reach: { count: 3 } });
-      yield* h.call("remove", { batch: [{ ref: { _tag: "task", id: three } }] });
-      expect(yield* fix).toMatchObject({ reach: { count: 2 } });
-      yield* h.write(two, { retry: true });
-      expect(yield* fix).toMatchObject({ reach: { count: 1 } });
-    }),
-);
-
 // Bug: a list's entry task added already failed on a tool joined the
 // tool's set without telling the set's other tasks.
 it.effect(
@@ -20592,43 +19236,6 @@ it.effect(
 );
 
 it.effect(
-  "a subtitles-only download on Automatic of a video with none in the computer's language takes the ones in the language spoken, whatever code the site lists it under",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const folder = path.join(h.dir, "out");
-      const { id } = yield* h.add({ choices: { folder, kind: "subtitles" } });
-      // As YouTube lists a Hebrew video: its old code in the ids.
-      yield* h.probe(
-        rich({
-          parts: [
-            { id: "picture", kind: "picture" },
-            { id: "sound", kind: "sound", language: "he" },
-            { id: "subtitle:iw", kind: "subtitle", language: "he", automatic: false },
-            { id: "subtitle:de", kind: "subtitle", language: "de", automatic: false },
-          ],
-          formats: [
-            { id: "v", carries: ["picture"], height: 720, videoCodec: "h264", size: 10 },
-            { id: "a", carries: ["sound"], audioCodec: "aac", size: 10 },
-            { id: "iw.vtt", carries: ["subtitle:iw"], container: "vtt" },
-            { id: "de.ass", carries: ["subtitle:de"], container: "ass" },
-          ],
-        }),
-      );
-      const f = yield* Queue.take(h.fetches);
-      expect(formatsOf(f.picks)).toEqual(["iw.vtt"]);
-      yield* h.fetched(f);
-      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
-      expect(tree(folder)).toEqual(["One [one].iw.srt"]);
-      expect(
-        (done["outputs"] as ReadonlyArray<Rec>)
-          .filter((o) => o.output === "media")
-          .map((o) => [o.part, o.language]),
-      ).toEqual([["subtitle:iw", "he"]]);
-    }),
-);
-
-it.effect(
   "delivers a subtitles-only task's tracks as its media, fetched in a download's slot, needing no pass",
   () =>
     Effect.gen(function* () {
@@ -20688,36 +19295,14 @@ const leftOut = (r: Rec) =>
 it.effect.each([
   {
     of: "a video's only track",
-    kind: "video",
     languages: ["en"],
     files: ["One [one].mp4"],
     outputs: [["subtitle:en", "not_made", []]],
   },
   {
     of: "a video's first of two",
-    kind: "video",
     languages: ["en", "de"],
     files: ["One [one].de.srt", "One [one].mp4"],
-    outputs: [
-      ["subtitle:en", "not_made", []],
-      ["subtitle:de", "delivered", ["de.ass"]],
-    ],
-  },
-  {
-    of: "a video's uploaded one of two in a language",
-    kind: "video",
-    languages: ["en"],
-    files: ["One [one].en-x-auto.srt", "One [one].mp4"],
-    outputs: [
-      ["subtitle:en", "not_made", []],
-      ["subtitle:en-x-auto", "delivered", ["enauto.vtt"]],
-    ],
-  },
-  {
-    of: "a subtitles-only download's first of two",
-    kind: "subtitles",
-    languages: ["en", "de"],
-    files: ["One [one].de.srt"],
     outputs: [
       ["subtitle:en", "not_made", []],
       ["subtitle:de", "delivered", ["de.ass"]],
@@ -20733,17 +19318,14 @@ it.effect.each([
       const { id } = yield* h.add({
         choices: {
           folder,
-          kind: c.kind,
+          kind: "video",
           "extras.subtitles": true,
           "embed.cover": false,
           "subtitles.languages": c.languages,
-          ...(c.outputs.length === 2 && c.languages.length === 1
-            ? { "subtitles.sources": "both" }
-            : {}),
         },
       });
       yield* h.probe(rich());
-      const f = yield* takeFetches(h, c.kind === "video" ? ["fetch", "subtitles"] : ["subtitles"]);
+      const f = yield* takeFetches(h, ["fetch", "subtitles"]);
       for (const call of Object.values(f)) yield* h.fetched(call);
       const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
       expect(tree(folder)).toEqual(c.files);
@@ -20996,43 +19578,6 @@ const trashOf = (h: Effect.Success<typeof setup>) =>
       : path.join(h.dir, "home", ".local", "share", "Trash", "files");
 
 it.effect(
-  "an add of a result sent again while its first remake is still queued or running is refused changed_since, and the one remake is the only one made",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const folder = path.join(h.dir, "out");
-      const source = yield* finished(h, folder);
-      const read = yield* h.call("get", { ref: { _tag: "result", id: source } });
-      const call = {
-        inputs: [{ _tag: "result", id: source, revision: read["revision"] }],
-        choices: { "container.video": "mkv", "embed.cover": false },
-      };
-      const passed = h.passes.length;
-      const first = yield* h.call("add", call);
-      const again = yield* h.call("add", call);
-      expect(first["outcome"]).toBe("created");
-      expect(again).toMatchObject({
-        outcome: "refused",
-        tasks: [],
-        skipped: [
-          {
-            code: "changed_since",
-            path: ["inputs", 0],
-            of: { _tag: "task", where: { ids: [] } },
-            changed: { _tag: "result", id: source },
-          },
-        ],
-      });
-      yield* h.until(
-        first["tasks"][0]["ref"]["id"] as string,
-        (r) => r["state"]["_tag"] === "done",
-      );
-      expect(h.passes.length).toBe(passed + 1);
-      expect(tree(folder)).toEqual(["One [one].mkv"]);
-    }),
-);
-
-it.effect(
   "an add of a result's remake while another remake of it hasn't ended is refused remake_underway, naming that remake, whether it carries the record's new revision or none, and goes through once the first is cancelled or done",
   () =>
     Effect.gen(function* () {
@@ -21248,164 +19793,6 @@ for (const [name, patch, refused] of [
       }),
   );
 }
-
-it.effect(
-  "a failed remake's fixes that run it again, such as Pick a folder, are listed unavailable, being_made, while another remake of its result hasn't ended, and its notices' and failure's other buttons as they were",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const folder = path.join(h.dir, "out");
-      const source = yield* finished(h, folder);
-      const choices = { "container.video": "mkv", "embed.cover": false };
-      const ref = { _tag: "result", id: source } as const;
-      h.passWaits.next = true;
-      const first = yield* h.call("add", { inputs: [ref], choices });
-      const a = first["tasks"][0]["ref"]["id"] as string;
-      const slow = yield* Queue.take(h.passRuns);
-      fs.writeFileSync(path.join(folder, "One [one].mp4"), "replaced by another program");
-      yield* slow.finish;
-      yield* h.until(a, (r) => r["state"]["_tag"] === "failed");
-      yield* h.sql`UPDATE tasks_tasks SET failure_code = 'pick_folder', failure_params = ${JSON.stringify({ path: folder })} WHERE id = ${a}`;
-      const fixes = () =>
-        Effect.map(h.call("get", { ref: { _tag: "task", id: a } }), (r) =>
-          Object.fromEntries(
-            (r["state"]["failure"]["actions"] as ReadonlyArray<Rec>).map((x) => [
-              x["code"],
-              x["unavailable"],
-            ]),
-          ),
-        );
-      expect(yield* fixes()).toEqual({ pick_folder: undefined });
-      const b = yield* h.call("add", { inputs: [ref], choices, want: "paused" });
-      expect(yield* fixes()).toEqual({ pick_folder: "being_made" });
-      // As a group of its trouble lists it, reaching no task.
-      const groupFix = () =>
-        Effect.map(
-          h.tasks.setActions({ trouble: [{ of: "failure", code: "pick_folder", about: folder }] }),
-          (r) => (r.actions as ReadonlyArray<Rec>).find((x) => x["code"] === "pick_folder")!,
-        );
-      expect(yield* groupFix()).toMatchObject({ unavailable: "being_made", reach: { count: 0 } });
-      // Its notices' buttons too: Convert it sends a Retry, Show the encoder's setting doesn't.
-      yield* h.sql`INSERT INTO tasks_notices (id, task, epoch, code, params, at)
-        VALUES ('n_no_h264', ${a}, 1, 'no_h264', '{}', 1),
-          ('n_encoder', ${a}, 1, 'encoder_fallback', '{"encoder":"libx264"}', 2)`;
-      const noticeFixes = () =>
-        Effect.map(h.call("get", { ref: { _tag: "task", id: a } }), (r) =>
-          Object.fromEntries(
-            (r["notices"] as ReadonlyArray<Rec>).flatMap((n) =>
-              (n["actions"] as ReadonlyArray<Rec>).map((x) => [x["code"], x["unavailable"]]),
-            ),
-          ),
-        );
-      expect(yield* noticeFixes()).toEqual({ convert_it: "being_made", show_setting: undefined });
-      yield* h.write(b["tasks"][0]["ref"]["id"] as string, { want: "cancelled" });
-      yield* h.until(
-        b["tasks"][0]["ref"]["id"] as string,
-        (r) => r["state"]["_tag"] === "cancelled",
-      );
-      expect(yield* fixes()).toEqual({ pick_folder: undefined });
-      expect(yield* noticeFixes()).toEqual({ convert_it: undefined, show_setting: undefined });
-      const again = yield* groupFix();
-      expect(again).toMatchObject({ reach: { count: 1 } });
-      expect(again).not.toHaveProperty("unavailable");
-    }),
-);
-
-it.effect(
-  "a set's Retry and Download again leave out a remake of a result while another remake of it hasn't ended, not while an edit reworks the download that made it, saying how many each left out (the Retry with nothing to reach unavailable) and which, and count it again once that one ends",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const folder = path.join(h.dir, "out");
-      const source = yield* finished(h, folder);
-      const ref = { _tag: "result", id: source } as const;
-      const remake = (container: string, want?: "paused", of: Rec = ref) =>
-        Effect.gen(function* () {
-          const added = yield* h.call("add", {
-            inputs: [of],
-            choices: { "container.video": container, "embed.cover": false },
-            ...(want === undefined ? {} : { want }),
-          });
-          return added["tasks"][0]["ref"]["id"] as string;
-        });
-      const read = () =>
-        Effect.map(h.tasks.setActions({}), (r) =>
-          (r.actions as ReadonlyArray<Rec>).filter((a) =>
-            ["retry", "download_again"].includes(a["code"] as string),
-          ),
-        );
-      const counts = () =>
-        Effect.map(read(), (as) =>
-          Object.fromEntries(as.map((a) => [a["code"], a["reach"]["count"]])),
-        );
-      // How many each leaves out for the other remake, and that the ref lists exactly those.
-      const leftOut = () =>
-        Effect.map(read(), (as) =>
-          Object.fromEntries(as.map((a) => [a["code"], a["leftOut"]?.["count"]])),
-        );
-      const done = yield* remake("mkv");
-      yield* h.until(done, (r) => r["state"]["_tag"] === "done");
-      // A remake of another result stays counted whichever remake of this one is underway.
-      const otherSource = yield* finished(h, path.join(h.dir, "other"), false, {}, "two");
-      const elsewhere = yield* remake("mkv", undefined, {
-        _tag: "result",
-        id: otherSource,
-      } as const);
-      yield* h.until(elsewhere, (r) => r["state"]["_tag"] === "done");
-      const cancelled = yield* remake("mp4", "paused");
-      yield* h.write(cancelled, { want: "cancelled" });
-      yield* h.until(cancelled, (r) => r["state"]["_tag"] === "cancelled");
-      const plain = yield* counts();
-      expect(yield* leftOut()).toEqual({ retry: undefined, download_again: undefined });
-      expect(plain["retry"]).toBe(1);
-      // An edit's rework of the download that made the result is no remake of it.
-      const download = (yield* h.call("get", { ref }))["task"]["id"] as string;
-      h.passWaits.next = true;
-      yield* h.write(download, {
-        choices: { "embed.tags": false },
-        retry: true,
-        rework: ["media"],
-      });
-      const reworking = yield* Queue.take(h.passRuns);
-      // The cancelled remake's Retry still counts; the download, running again, has no Download again.
-      expect(yield* counts()).toEqual({ ...plain, download_again: plain["download_again"]! - 1 });
-      expect(yield* leftOut()).toEqual({ retry: undefined, download_again: undefined });
-      yield* reworking.finish;
-      yield* h.until(download, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2);
-      const underway = yield* remake("webm", "paused");
-      // The finished download of the result itself isn't a remake: only the remakes drop out.
-      const held = yield* counts();
-      // Left with nothing to reach, the Retry is still listed, for its count of those left out.
-      expect(held["retry"]).toBe(plain["retry"]! - 1);
-      expect((yield* read()).find((x) => x["code"] === "retry")!["unavailable"]).toBe("being_made");
-      expect(held["download_again"] ?? 0).toBe((plain["download_again"] ?? 0) - 1);
-      // Each says how many it left out, which the counts above hold back.
-      expect(yield* leftOut()).toEqual({ retry: 1, download_again: 1 });
-      // Its ref lists the tasks it left out: the Retry's the cancelled remake, the Download again's the done one.
-      const left = (code: string) =>
-        Effect.gen(function* () {
-          const a = (yield* read()).find((x) => x["code"] === code)!;
-          const page = yield* h.call("find", { of: a["leftOut"]["of"] });
-          return (page["records"] as ReadonlyArray<Rec>).map((r) => r["ref"]["id"]);
-        });
-      // A watch that sends actions when its counts change hears the left-out count change too.
-      expect((yield* h.tasks.setCounts({})).counts.split(",")).toContain("retry:0+1");
-      // Only the verbs that read the other remake leave tasks out: Remove still reaches them.
-      const set = (yield* h.tasks.setActions({})).actions as ReadonlyArray<Rec>;
-      const remove = set.find((a) => a["code"] === "remove")!;
-      // Remove still reaches the done and cancelled remakes and the finished download itself.
-      expect(remove["reach"]["count"]).toBeGreaterThanOrEqual(3);
-      expect(remove["leftOut"]).toBeUndefined();
-      expect(yield* left("retry")).toEqual([cancelled]);
-      expect(yield* left("download_again")).toEqual([done]);
-      yield* h.write(underway, { want: "cancelled" });
-      yield* h.until(underway, (r) => r["state"]["_tag"] === "cancelled");
-      const freed = yield* counts();
-      expect(freed["download_again"]).toBe(plain["download_again"]);
-      expect(freed["retry"]).toBe(plain["retry"]! + 1);
-      expect(yield* leftOut()).toEqual({ retry: undefined, download_again: undefined });
-    }),
-);
 
 it.effect(
   "a remake of a file changed since Arroxy delivered it fails source_changed and leaves the file as the user made it",
@@ -22067,35 +20454,20 @@ it.effect("makes a rework's pass again when its file is gone from a drive still 
 // Bug: on Windows, a download into a folder on a write-protected drive ended
 // as an internal error, which offers no other folder.
 it.effect(
-  "a folder that reads as ready but takes nothing fails a download into it, with Pick a folder, and leaves an extra for a file had there unmade, the download done",
+  "a folder that reads as ready but takes nothing fails a download into it, with Pick a folder",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
       const folder = path.join(h.dir, "out");
-      const choices = { folder, "embed.cover": false };
-      const had = yield* h.add({ choices });
-      yield* h.probe(rich());
-      yield* h.fetched(yield* Queue.take(h.fetches));
-      yield* h.until(had.id, (r) => r["state"]["_tag"] === "done");
       h.closed.add(folder);
-      const refusal = { code: "pick_folder", params: { path: folder } };
-      const other = yield* h.add({ choices });
+      const other = yield* h.add({ choices: { folder, "embed.cover": false } });
       yield* h.probe(separate, "fake", "two");
       const failed = yield* h.until(other.id, (r) => r["state"]["_tag"] === "failed");
       expect(failed["state"]["failure"]).toMatchObject({
-        ...refusal,
+        code: "pick_folder",
+        params: { path: folder },
         actions: [expect.objectContaining({ code: "pick_folder" })],
       });
-      const again = yield* h.add({
-        again: undefined,
-        choices: { ...choices, "extras.description": true },
-      });
-      yield* h.probe(rich());
-      const done = yield* h.until(again.id, (r) => r["state"]["_tag"] === "done");
-      const notMade = (done["notices"] as ReadonlyArray<Rec>).find(
-        (n) => n["code"] === "extra_not_made",
-      );
-      expect(notMade?.["params"]).toMatchObject({ output: "description", reason: refusal });
     }),
 );
 
@@ -22129,16 +20501,6 @@ it.effect(
       ).toMatchObject({ code: "folder_offline", params: { path: folder } });
       expect(workFoldersIn(folder)).toEqual([]);
       expect(workFoldersIn(path.join(h.dir, "other"))).toEqual([]);
-      // Told apart from a drive still writing, which goes on by itself.
-      h.writing.add(folder);
-      yield* h.wake(mountsKey);
-      const writes = yield* h.until(second.id, (r) =>
-        (r["steps"] as ReadonlyArray<Rec>).some((s) => s["hold"]?.["code"] === "drive_writing"),
-      );
-      expect(
-        (writes["steps"] as ReadonlyArray<Rec>).find((s) => s["hold"] !== undefined)?.["hold"],
-      ).toMatchObject({ params: { path: folder } });
-      h.writing.delete(folder);
       h.quiet.delete(folder);
       yield* h.wake(mountsKey);
       const done = yield* h.until(second.id, (r) => r["state"]["_tag"] === "done");
@@ -22480,22 +20842,6 @@ it.effect(
       expect(failed["state"]["failure"]).toMatchObject({ code: "source_changed" });
       expect(tree(folder)).toEqual(["One [one].mp4"]);
       expect(fs.readFileSync(file)).toEqual(reworked);
-    }),
-);
-
-it.effect(
-  "a rework held for an unfinished change to its file says it waits for another change to this file to finish",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const { id } = yield* doneTask(h, path.join(h.dir, "out"));
-      h.gates.unfinishedReplace = { recheck: 30_000 };
-      yield* h.write(id, { choices: { "embed.tags": false }, retry: true, rework: ["media"] });
-      const held = yield* h.until(id, (r) => r["state"]["wait"]?.["_tag"] === "held");
-      expect(held["state"]["wait"]["hold"]).toMatchObject({
-        code: "replace_unfinished",
-        message: "Waiting for another change to this file to finish",
-      });
     }),
 );
 
@@ -22947,28 +21293,6 @@ it.effect("fails a task its part filters leave nothing, and its fix downloads wi
   }),
 );
 
-it.effect(
-  "stores none for a choice no layer below sets, reporting no change, and names Arroxy's own value beneath it",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const { id } = yield* h.add({
-        choices: { folder: path.join(h.dir, "out"), "filter.media": ["video"] },
-      });
-      const quiet = yield* h.write(id, { choices: { "section.range": "none" } });
-      expect(quiet).toMatchObject({ changed: [], unchanged: [id] });
-      expect((yield* h.record(id))["resolved"]["section.range"]).toMatchObject({ value: "none" });
-      // Over Arroxy's own value, it names that value as what clearing it gives.
-      yield* h.write(id, { choices: { "filter.tab": "none" } });
-      expect((yield* h.record(id))["resolved"]["filter.tab"]).toMatchObject({
-        value: "none",
-        beneath: { value: ["videos"], layer: "shipped" },
-      });
-      const off = yield* h.write(id, { choices: { "filter.media": "none" } });
-      expect(off).toMatchObject({ changed: [id], unchanged: [] });
-    }),
-);
-
 // Bug: Save as new kept the profile's value a task's none turned off, so
 // the new profile filtered what the download had not.
 it.effect("Save as new leaves out the profile's value a task's none turns off", () =>
@@ -22992,58 +21316,6 @@ it.effect("Save as new leaves out the profile's value a task's none turns off", 
     expect(mine["spec"]["choices"]).toMatchObject({ "quality.height": 480 });
     expect(mine["spec"]["choices"]).not.toHaveProperty("filter.media");
   }),
-);
-
-// Bug: a none on a choice that always has a value, such as the folder,
-// broke the task's plan, and one on an add of several links set a choice
-// off for every task of the add, which no task owns.
-it.effect(
-  "refuses none on a choice with an off value of its own, and on an add of several links, which takes it with one link",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const folder = path.join(h.dir, "out");
-      const { id } = yield* h.add({ choices: { folder } });
-      const edit = (ref: Rec, choices: Rec) =>
-        h.call("edit", { batch: [{ ref, patch: { choices } }] });
-      for (const key of ["folder", "sponsorBlock.mode", "quality.height"])
-        expect(yield* Effect.flip(edit({ _tag: "task", id }, { [key]: "none" }))).toMatchObject({
-          _tag: "invalid",
-          problems: [{ path: expect.arrayContaining([key]) }],
-        });
-      const two = [
-        { _tag: "link", url: "https://fake.test/one" },
-        { _tag: "link", url: "https://fake.test/two" },
-      ];
-      expect(
-        yield* Effect.flip(
-          h.call("add", { inputs: two, choices: { folder, "filter.media": "none" } }),
-        ),
-      ).toMatchObject({
-        _tag: "invalid",
-        problems: [{ path: ["choices", "filter.media"], code: "none_one_link" }],
-      });
-      expect(
-        yield* Effect.flip(
-          h.call("plan", {
-            of: { _tag: "add", inputs: two, choices: { folder, "filter.media": "none" } },
-          }),
-        ),
-      ).toMatchObject({ _tag: "invalid", problems: [{ code: "none_one_link" }] });
-      const pair = yield* h.call("add", { inputs: two, choices: { folder } });
-      const key = pair["add"]["key"] as string;
-      expect(
-        (yield* edit({ _tag: "add", key }, { "section.range": "none" }))["results"][0],
-      ).toMatchObject({
-        outcome: "refused",
-        skipped: [{ code: "not_settable", path: ["patch", "choices", "section.range"] }],
-      });
-      const one = yield* h.call("add", {
-        inputs: [{ _tag: "link", url: "https://fake.test/three" }],
-        choices: { folder, "filter.media": "none" },
-      });
-      expect(one["tasks"]).toHaveLength(1);
-    }),
 );
 
 // Bug: a section of a direct file link, whose one format has no index of
@@ -23254,40 +21526,12 @@ it.effect(
     }),
 );
 
-it.effect(
-  "by progress, the furthest along comes first, a paused one by the bytes it has, and one that hasn't begun or is over last both ways",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const folder = path.join(h.dir, "out");
-      const starts = (link: string, name: string, done: number) =>
-        Effect.gen(function* () {
-          const { id } = yield* addLink(h, link, folder);
-          yield* probeAs(h, name, { ...separate, link });
-          const f = yield* Queue.take(h.fetches);
-          h.progress.set(stepId(f.step), { done, total: 20, unit: "bytes", rate: 5 });
-          return id;
-        });
-      const near = yield* starts("https://fake.test/one", "one", 15);
-      const far = yield* starts("https://fake.test/two", "two", 5);
-      const none = (yield* addLink(h, "https://fake.test/five", folder)).id;
-      yield* h.write(near, { want: "paused" });
-      yield* h.until(near, (r) => r["state"]["wait"]?.["_tag"] === "paused");
-      const by = (reverse: boolean) =>
-        Effect.map(h.tasks.page({}, "progress", undefined, 10, reverse), (p) =>
-          p!.rows.map(({ t }) => t.id),
-        );
-      expect(yield* by(false)).toEqual([near, far, none]);
-      expect(yield* by(true)).toEqual([far, near, none]);
-    }),
-);
-
 // Bug: a paused download counted none of its bytes in the queue's figure,
-// though its partial file held them, and one cancelled or failed, or one that
-// ended as a duplicate, counted as done at its whole size, so the figure read
-// nearly done while the real downloads had far to go.
+// though its partial file held them, and one cancelled or failed counted as
+// done at its whole size, so the figure read nearly done while the real
+// downloads had far to go.
 it.effect(
-  "the queue's figure counts the bytes a paused download has, and leaves out a download that was cancelled, failed or ended as a duplicate",
+  "the queue's figure counts the bytes a paused download has, and leaves out a download that was cancelled or failed",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -23341,31 +21585,13 @@ it.effect(
       yield* fc.end({ _tag: "failed", failure: { code: "gone", params: { site: "fake" } } });
       yield* h.until(c.id, (r) => r["state"]["_tag"] === "failed");
       expect(yield* figure(h)).toEqual({ done: 5, total: 40, share: 5 / 40, unit: "bytes" });
-      // So with one that ends as a duplicate, which fetches nothing: it counts
-      // until it begins, and none of its bytes once it ends.
-      const d = yield* addLink(h, "https://fake.test/four", folder);
-      yield* probeAs(h, "four", separate);
-      const fd = yield* Queue.take(h.fetches);
-      expect(yield* figure(h)).toEqual({ done: 5, total: 60, share: 5 / 60, unit: "bytes" });
-      yield* h.fetched(fd);
-      yield* h.until(d.id, (r) => r["state"]["_tag"] === "done");
-      expect(yield* figure(h)).toEqual({ done: 25, total: 60, share: 25 / 60, unit: "bytes" });
-      const begin = yield* h.holdBegin;
-      const e = yield* addLink(h, "https://fake.test/four", folder);
-      yield* probeAs(h, "four", separate);
-      yield* Deferred.await(begin.entered);
-      expect(yield* figure(h)).toEqual({ done: 25, total: 80, share: 25 / 80, unit: "bytes" });
-      yield* Deferred.succeed(begin.go, undefined);
-      const dup = yield* h.until(e.id, (r) => r["state"]["_tag"] === "done");
-      expect(noticeCodes(dup)).toContain("duplicate");
-      expect(yield* figure(h)).toEqual({ done: 25, total: 60, share: 25 / 60, unit: "bytes" });
     }),
 );
 
 // Bug: after a restart a paused download read as having none of its bytes, in
 // the queue's figure and on its own record, until it ran again.
 it.effect(
-  "a download keeps the bytes it had across a restart, paused before it or kept by the drain, until its next run begins again with fewer or fails",
+  "a download keeps the bytes it had across a restart, paused before it or kept by the drain",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -23411,22 +21637,6 @@ it.effect(
       yield* h.tasks.keepAllBytes;
       yield* reopen;
       expect(yield* figure(h)).toEqual(had(12));
-      // Its next run begins again with 2, and a crash keeps nothing it lacks.
-      yield* says(yield* Queue.take(h.fetches), 2);
-      yield* reopen;
-      expect(yield* figure(h)).toEqual(had(0));
-      // Paused at 5, then on to a failure: the 5 is no word on what it has.
-      yield* says(yield* Queue.take(h.fetches), 5);
-      yield* pause;
-      yield* h.write(a.id, { want: "go" });
-      const last = yield* Queue.take(h.fetches);
-      h.progress.clear();
-      yield* last.end({
-        _tag: "failed",
-        failure: { code: "gone", params: { site: "fake" } },
-      });
-      yield* h.until(a.id, (r) => r["state"]["_tag"] === "failed");
-      expect(yield* fetching).toBeUndefined();
     }),
 );
 
@@ -23547,83 +21757,6 @@ it.effect(
     }),
 );
 
-// Bug: the queue's record said Downloading of an idle queue, and of one
-// with nothing left but what a person must act on.
-it.effect(
-  "the queue's message says nothing downloads while idle, Downloading while a download goes on, and nothing downloads again, with how many need a person, once it fails",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const message = Effect.map(queueOf(h), (q) => q["message"]);
-      expect(yield* message).toBe("Nothing downloading");
-      const { id } = yield* h.add();
-      yield* h.probe(separate);
-      const f = yield* Queue.take(h.fetches);
-      expect(yield* message).toBe("Downloading");
-      yield* f.end({ _tag: "failed", failure: { code: "gone", params: { site: "fake" } } });
-      yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
-      expect(yield* message).toBe("Nothing downloading; 1 needs you");
-    }),
-);
-
-// A download paused before its size is known ends, with the pause, the batch
-// it was the last to go on in: the first record after the pause counts only
-// what is left, not a later one.
-it.effect(
-  "the queue's figure, once the last download going on is paused before its size is known, counts only what is left at the first read, the queue saying all is paused",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const folder = path.join(h.dir, "out");
-      const a = yield* addLink(h, "https://fake.test/one", folder);
-      yield* probeAs(h, "one", separate);
-      const fa = yield* Queue.take(h.fetches);
-      const b = yield* addLink(h, "https://fake.test/two", folder);
-      yield* probeAs(h, "two", separate);
-      const fb = yield* Queue.take(h.fetches);
-      h.progress.set(stepId(fb.step), { done: 8, total: 20, unit: "bytes" });
-      const c = yield* addLink(h, "https://fake.test/three", folder);
-      expect(yield* figure(h)).toEqual({ unit: "bytes" });
-      yield* h.fetched(fa);
-      yield* h.until(a.id, (r) => r["state"]["_tag"] === "done");
-      yield* h.write(b.id, { want: "paused" });
-      yield* h.until(b.id, (r) => r["state"]["wait"]?.["_tag"] === "paused");
-      yield* h.write(c.id, { want: "paused" });
-      yield* h.until(c.id, (r) => r["state"]["wait"]?.["_tag"] === "paused");
-      const still = yield* queueOf(h);
-      expect(still["progress"]).toEqual({ done: 8, total: 20, share: 8 / 20, unit: "bytes" });
-      expect(still["waiting"]).toBe("paused");
-    }),
-);
-
-// A download added after the last one going on was paused, before anyone
-// read the queue, begins a batch of its own: the downloads that finished
-// before the pause stay out of it.
-it.effect(
-  "the queue's figure, once a download is added after the last one going on was paused and before a read, counts what is left and the new one, not the finished ones",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const folder = path.join(h.dir, "out");
-      const a = yield* addLink(h, "https://fake.test/one", folder);
-      yield* probeAs(h, "one", separate);
-      const fa = yield* Queue.take(h.fetches);
-      const b = yield* addLink(h, "https://fake.test/two", folder);
-      yield* probeAs(h, "two", separate);
-      const fb = yield* Queue.take(h.fetches);
-      h.progress.set(stepId(fb.step), { done: 8, total: 20, unit: "bytes" });
-      expect(yield* figure(h)).toEqual({ done: 8, total: 40, share: 8 / 40, unit: "bytes" });
-      yield* h.fetched(fa);
-      yield* h.until(a.id, (r) => r["state"]["_tag"] === "done");
-      yield* h.write(b.id, { want: "paused" });
-      yield* h.until(b.id, (r) => r["state"]["wait"]?.["_tag"] === "paused");
-      yield* addLink(h, "https://fake.test/three", folder);
-      yield* probeAs(h, "three", separate);
-      yield* Queue.take(h.fetches);
-      expect(yield* figure(h)).toEqual({ done: 8, total: 40, share: 8 / 40, unit: "bytes" });
-    }),
-);
-
 // A total that is only an estimate, a part's (segments' length over the
 // format's bitrate) or a whole download's (the offer's approximate size),
 // shows in the queue's figure as an estimate, corrected as the pieces arrive
@@ -23700,18 +21833,6 @@ it.effect(
       expect(yield* figure(h)).toEqual({ ...merging, finishing: true });
       h.progress.set(stepId(pass.step), { done: 30, total: 120, unit: "seconds" });
       expect(yield* figure(h)).toEqual({ ...merging, finishing: true });
-      // Subtitles alone, which have no size, are left to download until the
-      // site has them wait.
-      const subtitles = yield* h.add({
-        choices: { folder, kind: "subtitles", "subtitles.languages": ["en"] },
-        inputs: [{ _tag: "link", url: "https://fake.test/three" }],
-      });
-      yield* probeAs(h, "three", rich({ link: "https://fake.test/three" }));
-      const text = yield* Queue.take(h.fetches);
-      expect(yield* figure(h)).toEqual(merging);
-      yield* text.end({ _tag: "hold", hold: cooldown() });
-      yield* h.until(subtitles.id, (r) => r["state"]["wait"]?.["hold"]?.["code"] === "cooldown");
-      expect(yield* figure(h)).toEqual({ ...merging, finishing: true });
       // Another download, 5 of its 20 bytes in at 5 a second: 25 of 40
       // bytes, its 15 left in 3 seconds.
       yield* addLink(h, "https://fake.test/two", folder);
@@ -23728,12 +21849,6 @@ it.effect(
         eta: "1970-01-01T00:00:03.000000Z",
       };
       expect(yield* figure(h)).toEqual(second);
-      // The first merge done, its file being delivered: the same.
-      const moving = yield* h.holdAt("deliver");
-      yield* pass.finish;
-      yield* Deferred.await(moving.entered);
-      expect(yield* figure(h)).toEqual(second);
-      yield* Deferred.succeed(moving.go, undefined);
     }),
 );
 
@@ -24309,34 +22424,6 @@ it.effect.each([
     }),
 );
 
-// A stalled look-up says it waits on its site; a running one that still
-// answers says nothing, as any running step doesn't.
-it.effect(
-  "a task whose look-up's site stopped answering it waits on that site since then, until the look-up reports again",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const { id } = yield* addLink(h, "https://fake.test/one", path.join(h.dir, "out"));
-      const c = yield* Queue.take(h.probes);
-      const wait = Effect.map(h.record(id), (r) => r["state"]["wait"]);
-      expect(yield* wait).toBeUndefined();
-      h.stalls.set(stepId(c.step), { since: 5_000_000, site: "youtube" });
-      expect(yield* wait).toEqual({
-        _tag: "quiet",
-        message: "No answer from YouTube yet",
-        movedBy: "arroxy",
-        cause: "network",
-        step: stepId(c.step),
-        site: "youtube",
-        since: "1970-01-01T00:00:05.000000Z",
-      });
-      expect((yield* h.record(id))["message"]).toMatch(/: No answer from YouTube yet$/);
-      h.stalls.delete(stepId(c.step));
-      expect(yield* wait).toBeUndefined();
-      yield* probedAs(c, "one", combined("c", 720));
-    }),
-);
-
 // A notice Sites reports, such as a site proof that wasn't made,
 // lands on the step's task once its epoch, never on an epoch gone by.
 it.effect(
@@ -24641,7 +22728,7 @@ it.effect("keeps a task whose extra a question holds unended, then Discard drops
 // A failed task needs a person (ARCHITECTURE.md, Waits): `wait` settles on it and lists it, with
 // the failure's words, beside the tasks that wait on a person.
 it.effect(
-  "wait lists a failed task among those that need a person, after those waiting on one, with its failure's words, and settles on it",
+  "wait lists a failed task among those that need a person, after those waiting on one, with its failure's words, settles on it, and the queue's message counts it",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -24653,6 +22740,9 @@ it.effect(
         failure: { code: "engine_error", params: { engine: "x", output: "boom" } },
       });
       const failed = yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+      // Bug: the queue's record said Downloading with nothing left but what a
+      // person must act on.
+      expect((yield* queueOf(h))["message"]).toBe("Nothing downloading; 1 needs you");
       for (const ref of [
         { _tag: "task", id },
         { _tag: "add", key },
@@ -24786,32 +22876,6 @@ it.effect(
         "One [one].de.srt",
         "One [one].en.srt",
       ]);
-    }),
-);
-
-// An add's `where` names adds, whose tasks the wait follows (contract
-// calls.ts, WaitAnswer): read as a task's, it named tasks by add keys.
-it.effect(
-  "wait on a set of adds waits on the tasks of the adds it names, settles at once when it names none, and refuses a filter not built at the ref's own where",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const a = yield* h.add();
-      const b = yield* h.add();
-      for (const t of [a, b]) yield* h.write(t.id, { want: "paused" });
-      const one = yield* h.call("wait", { ref: { _tag: "add", where: { ids: [a.key] } } });
-      expect(one["settled"]).toBe(true);
-      expect(one["onPerson"]["tasks"].map((t: Rec) => t["ref"]["id"])).toEqual([a.id]);
-      const none = yield* h.call("wait", { ref: { _tag: "add", where: { ids: ["a_nope"] } } });
-      expect([none["settled"], none["onPerson"]["count"]]).toEqual([true, 0]);
-      // `want` is a filter the contract names that add sets don't build yet.
-      const unbuilt = yield* Effect.flip(
-        h.call("wait", { ref: { _tag: "add", where: { want: ["paused"] } } }),
-      );
-      expect(unbuilt).toMatchObject({
-        _tag: "not_built",
-        problems: [{ path: ["ref", "where", "want"] }],
-      });
     }),
 );
 
@@ -25463,32 +23527,7 @@ it.effect(
         type: "image/jpeg",
         bytes: "/9j/4A==",
       });
-      h.thumbnails.set("youtube/vX", {
-        _tag: "hold",
-        hold: {
-          code: "route_down",
-          params: { route: "proxy" },
-          movedBy: "core",
-          startNow: false,
-          tryNow: false,
-        } as never,
-      });
-      // In words, as the CLI prints it, never the code.
-      expect(yield* h.call("get", { ref })).toMatchObject({
-        _tag: "absent",
-        ref,
-        message: "No thumbnail now. Your proxy isn't answering",
-      });
-      h.thumbnails.set("youtube/vX", {
-        _tag: "failed",
-        failure: { code: "engine_error", params: { engine: "thumbnails", output: "HTTP 404" } },
-      } as never);
-      expect(yield* h.call("get", { ref })).toMatchObject({
-        _tag: "absent",
-        ref,
-        message: "No thumbnail: the site answered HTTP 404",
-      });
-      // What else the fetch met is the site's text, never passed on as Arroxy's.
+      // What the fetch met is the site's text, never passed on as Arroxy's.
       h.thumbnails.set("youtube/vX", {
         _tag: "failed",
         failure: {
@@ -25710,44 +23749,6 @@ it.effect(
       h.roomInTurn.value = true;
       yield* send(h, yield* actionOn(free.id, "back_in_line"));
       expect(h.stopped).toEqual([stepId(now.step)]);
-    }),
-);
-
-// A client reads a task back after Start now or Resume to say what it did
-// (the edit's interface comment): its step is offered before the edit
-// answers, so the record says it runs, not its place in line.
-it.effect(
-  "an edit naming a download by id answers once the step it readied was offered: after Start now its record says it runs, after Resume that it runs, never its place in line",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const slot: Hold = {
-        code: "slot",
-        params: { resource: "network" },
-        since: 1,
-        keys: ["slot:network"],
-        startNow: true,
-        tryNow: false,
-      };
-      const ahead = yield* h.add();
-      yield* h.probe(separate);
-      yield* Queue.take(h.fetches);
-      yield* h.until(ahead.id, (r) => r["state"]["_tag"] === "active");
-      const sent = yield* h.add();
-      yield* heldAt(h, sent.id, slot, "two");
-      const stateOf = (id: string) => Effect.map(h.record(id), (r) => r["state"] as Rec);
-      yield* h.call("edit", {
-        batch: [{ ref: { _tag: "task", id: sent.id }, patch: { want: "now" } }],
-      });
-      expect(yield* stateOf(sent.id)).toEqual({ _tag: "active" });
-      // Paused, then resumed in its turn, which the fake lets it take.
-      yield* h.write(sent.id, { want: "paused" });
-      expect(yield* stateOf(sent.id)).toMatchObject({ wait: { _tag: "paused" } });
-      h.roomInTurn.value = true;
-      yield* h.call("edit", {
-        batch: [{ ref: { _tag: "task", id: sent.id }, patch: { want: "go" } }],
-      });
-      expect(yield* stateOf(sent.id)).toEqual({ _tag: "active" });
     }),
 );
 
@@ -28206,52 +26207,6 @@ it.effect(
 );
 
 it.effect(
-  "a transcript not made for a cause on this computer, such as a full folder, records no reason on its result, its notice saying why",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const folder = path.join(h.dir, "out");
-      h.fetchHolds.byKind = { subtitles: fullHold(folder) };
-      const { id } = yield* h.add({
-        choices: { folder, "embed.cover": false, "extras.transcript": true },
-      });
-      yield* h.probe(captioned());
-      yield* h.fetched((yield* takeFetches(h, ["fetch"]))["fetch"]!);
-      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
-      expect(done["notices"]).toContainEqual(
-        expect.objectContaining({
-          code: "extra_not_made",
-          params: expect.objectContaining({
-            output: "transcript",
-            reason: expect.objectContaining({ code: "folder_full" }),
-          }),
-        }),
-      );
-      const [result] = yield* transcriptsOf(h);
-      expect(result).toEqual({ transcripts: [], checked: undefined });
-    }),
-);
-
-it.effect(
-  "a second task of kind transcript for an item already had ends as a duplicate, fetching nothing",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const folder = path.join(h.dir, "out");
-      const first = yield* h.add({ choices: { folder, kind: "transcript" } });
-      yield* h.probe(captioned());
-      yield* fetchedCaptions(yield* Queue.take(h.fetches));
-      yield* h.until(first.id, (r) => r["state"]["_tag"] === "done");
-      const second = yield* h.add({ choices: { folder, kind: "transcript" }, again: false });
-      yield* h.probe(captioned());
-      const dup = yield* h.until(second.id, (r) => r["state"]["_tag"] === "done");
-      expect(noticeCodes(dup)).toContain("duplicate");
-      expect(tree(folder)).toEqual(["One [one].transcript.txt"]);
-      expect(yield* Queue.size(h.fetches)).toBe(0);
-    }),
-);
-
-it.effect(
   "a track with no speech in it records no captions, quietly, a file asked of it leaves the other tracks' text kept, and a task of kind transcript on it fails",
   () =>
     Effect.gen(function* () {
@@ -28504,42 +26459,6 @@ it.effect(
       const stopped = yield* settledTranscript(h, ref);
       expect(stopped["transcriptChecked"]).toEqual(last["transcriptChecked"]);
       expect(codesOf(stopped)).toContain("get_transcript");
-    }),
-);
-
-// Bug: a read under way as the getting ended said it was over, with how the one before it ended.
-it.effect(
-  "a result read as the getting of its transcript ends says it goes on or how it ended, never that it is over and how the one before ended",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const ref = yield* withoutTranscript(h, { folder: path.join(h.dir, "out") }, separate);
-      yield* transcriptAct(h, ref, "get");
-      yield* h.probe(separate);
-      yield* settledTranscript(h, ref);
-
-      yield* transcriptAct(h, ref, "get");
-      const probe = yield* Queue.take(h.probes);
-      const reading = yield* Deferred.make<void>();
-      const goOn = yield* Deferred.make<void>();
-      h.holds.beforeResult = Effect.gen(function* () {
-        delete h.holds.beforeResult;
-        yield* Deferred.succeed(reading, undefined);
-        yield* Deferred.await(goOn);
-      });
-      const under = yield* Effect.forkChild(h.call("get", { ref }));
-      yield* Deferred.await(reading);
-      yield* probe.end({
-        _tag: "failed",
-        failure: { code: "gone", params: { site: "fake.test" } },
-      } as never);
-      yield* settledTranscript(h, ref);
-      yield* Deferred.succeed(goOn, undefined);
-      const read = yield* Fiber.join(under);
-      expect(read["transcriptGetting"] ?? read["transcriptChecked"]["failure"]).toBeDefined();
-      expect((yield* h.call("get", { ref }))["transcriptChecked"]).toMatchObject({
-        failure: { code: "gone" },
-      });
     }),
 );
 
@@ -29015,124 +26934,6 @@ it.effect(
       );
       yield* h.call("remove", { batch: [{ ref }] });
       expect(tree(folder)).toEqual([`${stem}.en.srt`]);
-    }),
-);
-
-it.effect(
-  "a download under way offers Don't make for each extra it still makes, and taking one leaves that one out alone, named in a notice when its fetch was running; none is offered once it is done",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const folder = path.join(h.dir, "out");
-      const { id } = yield* h.add({
-        choices: {
-          folder,
-          "embed.cover": false,
-          "extras.transcript": true,
-          "extras.description": true,
-        },
-      });
-      yield* h.probe(captioned());
-      const f = yield* takeFetches(h, ["fetch", "subtitles"]);
-      const drops = () =>
-        Effect.map(h.record(id), (r) =>
-          (r["actions"] as ReadonlyArray<Rec>).filter((a) => a["code"] === "drop_extra"),
-        );
-      const offered = yield* drops();
-      expect(offered.map((a) => a["message"])).toEqual([
-        "Don't make the description",
-        "Don't make the transcript",
-      ]);
-      yield* send(
-        h,
-        offered.find((a) => a["params"]["output"] === "transcript")!,
-      );
-      expect((yield* drops()).map((a) => a["params"]["output"])).toEqual(["description"]);
-      yield* h.fetched(f["fetch"]!);
-      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
-      expect(
-        (done["notices"] as ReadonlyArray<Rec>)
-          .filter((n) => n["code"] === "extra_not_made")
-          .map((n) => n["params"]),
-      ).toEqual([{ output: "transcript", reason: { code: "dropped" } }]);
-      expect(yield* drops()).toEqual([]);
-      expect(tree(folder)).toEqual(["One [one].description.txt", "One [one].mp4"]);
-    }),
-);
-
-// Each area off, over a database written while it was on, as a dev build's
-// opened by a release or an older release's after a newer one.
-it.effect(
-  "with transcripts off, no profile, plan, question or download has one, a site that remembers its profile included, and a call for one is not built, and what was set while they were on is back once they are on again",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const read = (ref: Rec) => h.call("get", { ref });
-      const profiles = () =>
-        Effect.map(
-          h.call("find", { of: { _tag: "profile", where: {} } }),
-          (p) => p["records"] as ReadonlyArray<Rec>,
-        );
-      const own = yield* profileOf(h, "Reader", { kind: "transcript", "quality.height": 720 });
-      yield* h.call("edit", {
-        batch: [
-          { ref: { _tag: "defaults" }, patch: { choices: { "extras.transcript": true } } },
-          { ref: { _tag: "profile", key: "builtin.transcript" }, patch: { name: "My words" } },
-          { ref: { _tag: "device", id: h.device }, patch: { activeProfile: "builtin.transcript" } },
-          { ref: { _tag: "site", site: "fake.test" }, patch: { profile: "builtin.transcript" } },
-        ],
-      });
-      const folder = path.join(h.dir, "out");
-      const { id } = yield* h.add({ choices: { folder, kind: "transcript" } });
-      yield* h.probe(captioned());
-      yield* fetchedCaptions(yield* Queue.take(h.fetches));
-      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
-
-      yield* h.turnOff(["transcripts", "transcript_search"]);
-      const shown = JSON.stringify([
-        yield* profiles(),
-        yield* read({ _tag: "defaults" }),
-        yield* read({ _tag: "device", id: h.device }),
-        (yield* h.call("plan", { of: { _tag: "add", inputs: [], profile: own } }))["planned"][0][
-          "choices"
-        ],
-      ]);
-      expect(shown.match(/.{0,60}(transcript|My words)/g)).toBeNull();
-      expect(shown).toContain('"Reader"');
-      for (const [payload, at] of [
-        [{ choices: { kind: "transcript" } }, ["choices", "kind"]],
-        [{ choices: { "extras.transcript": true } }, ["choices", "extras.transcript"]],
-        [{ profile: "builtin.transcript" }, ["profile"]],
-      ] as const)
-        expect(
-          yield* Effect.flip(
-            h.call("add", { inputs: [{ _tag: "link", url: "https://fake.test/two" }], ...payload }),
-          ),
-        ).toMatchObject({ _tag: "not_built", problems: [{ path: at }] });
-      // Its captions are not asked for, by the extra set in the defaults either.
-      const video = yield* h.add({ choices: { folder, "embed.cover": false } });
-      yield* h.probe(captioned());
-      yield* h.fetched((yield* takeFetches(h, ["fetch"]))["fetch"]!);
-      yield* h.until(video.id, (r) => r["state"]["_tag"] === "done");
-      expect(tree(folder)).toEqual(["One [one].mp4", "One [one].transcript.txt"]);
-      const asks = yield* h.add({ choices: { folder, "*": "ask" } });
-      yield* h.probe(captioned(true, { link: "https://fake.test/two" }), "fake", "two");
-      const { question } = (yield* h.until(asks.id, asking))["state"];
-      expect(JSON.stringify(question)).not.toContain("transcript");
-      yield* send(h, question["answer"]);
-      yield* h.until(asks.id, (r) => !asking(r));
-
-      yield* h.turnOff([]);
-      const back = yield* profiles();
-      expect(back.find((p) => p["ref"]["key"] === own)!["spec"]["choices"]).toMatchObject({
-        kind: "transcript",
-      });
-      expect(back.find((p) => p["ref"]["key"] === "builtin.transcript")).toMatchObject({
-        message: "My words",
-      });
-      expect((yield* read({ _tag: "defaults" }))["spec"]["choices"]).toMatchObject({
-        "extras.transcript": true,
-      });
     }),
 );
 

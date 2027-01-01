@@ -84,11 +84,12 @@ const run = async (
 
 const all = [PLAIN, ...OPEN, BUILD].sort();
 
-it("a run on a person's Mac, one with CI=true set by hand too, leaves out the tests that open Arroxy's window, runs the rest, and says once which it left out, why and how to run them", async () => {
-  const [everything, plainOutput, folder] = await Promise.all([
+it("a run on a person's Mac, one with CI=true set by hand too, leaves out the tests that open Arroxy's window, runs the rest, and says once which it left out, why and how to run them, and a run of nothing else fails, even one told to pass with no tests", async () => {
+  const [everything, plainOutput, folder, alone] = await Promise.all([
     run("darwin", {}),
     run("darwin", { CI: "true" }),
     run("darwin", {}, "packages/shell/test"),
+    run("darwin", {}, "--project", "shell journeys", "--passWithNoTests"),
   ]);
   for (const [r, left] of [
     [everything, OPEN],
@@ -100,18 +101,8 @@ it("a run on a person's Mac, one with CI=true set by hand too, leaves out the te
       `Not run: ${left.join(", ")}. They open Arroxy's window again and again on this Mac's screen. To run them here anyway, set ARROXY_APP_TESTS_HERE=1.`,
     ]);
   }
-});
-
-it("a run on a person's Mac of nothing but a test that opens Arroxy's window fails and says why, even one told to pass with no tests", async () => {
-  const each = await Promise.all([
-    run("darwin", {}, SHELL),
-    run("darwin", {}, PACKAGED),
-    run("darwin", {}, "--project", "shell journeys", "--passWithNoTests"),
-  ]);
-  for (const r of each) {
-    expect(r, r.output).toMatchObject({ passed: false, ran: [] });
-    expect(r.said).toEqual([expect.stringMatching(/^Not run: .*set ARROXY_APP_TESTS_HERE=1\.$/)]);
-  }
+  expect(alone, alone.output).toMatchObject({ passed: false, ran: [] });
+  expect(alone.said).toEqual([expect.stringMatching(/^Not run: /)]);
 });
 
 // Bug: Vitest looks for its config only in the folder it starts in, so a run

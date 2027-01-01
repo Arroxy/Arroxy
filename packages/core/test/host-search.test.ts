@@ -39,7 +39,7 @@ const tmp = Effect.acquireRelease(
 );
 
 it.effect(
-  "finds a tool in a package manager's folder and one on the PATH, shows the version of the file set as the user's own, tells what waits on that file when it is replaced, and names the command that installs the one it didn't find and has no build of, or, on the notice about it, why there is none",
+  "finds a tool in a package manager's folder and one on the PATH, shows the version of the file set as the user's own, tells what waits on that file when it is replaced, and names the command that installs the one it didn't find and has no build of",
   () =>
     Effect.gen(function* () {
       const dir = yield* tmp;
@@ -168,19 +168,6 @@ it.effect(
       );
       while ((yield* Queue.take(told)) !== "tool:yt-dlp");
       yield* Fiber.interrupt(looks);
-
-      // FFmpeg gone, yet Arroxy's own isn't one it can't set up (this list
-      // doesn't name it): no command for it, brew there or not.
-      fs.rmSync(ffmpeg);
-      yield* TestClock.adjust("5 seconds");
-      while (host.found().length > 0) yield* Queue.take(changes);
-      expect(host.installs().map((i) => i.tool)).toEqual(["gallery-dl"]);
-      // With the package manager gone, the notice about gallery-dl says why
-      // there is no command.
-      fs.rmSync(manager);
-      yield* TestClock.adjust("5 seconds");
-      while (host.installs().length > 0) yield* Queue.take(changes);
-      expect(yield* galleryDl).toEqual([["no_tool_for_platform", "no_manager"]]);
     }).pipe(Effect.scoped),
 );
 

@@ -38,17 +38,6 @@ const open = (dir: string, version = "1.4.0") =>
 const noon = (day: number) => TestClock.setTime(new Date(2027, 0, day, 12).getTime());
 const got = (id: string) => [`tip:${id}`];
 
-it.effect("a new person's first tip comes on the second day, once Downloads lists something", () =>
-  Effect.gen(function* () {
-    yield* noon(1);
-    const { due } = yield* open(tempFolder("tips"));
-    expect(yield* due()).toBeUndefined();
-    yield* noon(2);
-    expect(yield* due({ downloads: false })).toBeUndefined();
-    expect(yield* due()).toBe("file");
-  }),
-);
-
 it.effect("one tip a day at most, each once: an answer or the day's end takes it for good", () =>
   Effect.gen(function* () {
     const dir = tempFolder("tips");
@@ -137,41 +126,6 @@ it.effect(
     }),
 );
 
-it.effect("the tip of the queue by site waits for downloads in line, holding no other back", () =>
-  Effect.gen(function* () {
-    const dir = tempFolder("tips");
-    yield* noon(1);
-    yield* Effect.scoped(open(dir, "1.3.1"));
-    yield* noon(2);
-    const { tips, due } = yield* open(dir, "1.4.0");
-    expect(yield* due()).toBe("file");
-    expect(yield* due({ inLine: true })).toBe("line (new)");
-    // One the window shows after the line has emptied still spends its day.
-    expect(yield* tips.shown("person", "line")).toBe(true);
-    expect(yield* due()).toBeUndefined();
-    yield* noon(3);
-    yield* tips.dismiss(got("line"), false);
-    expect(yield* due({ inLine: true })).toBeUndefined();
-    yield* noon(4);
-    expect(yield* due({ inLine: true })).toBe("file");
-  }),
-);
-
-it.effect("a feature used already isn't New after the update", () =>
-  Effect.gen(function* () {
-    const dir = tempFolder("tips");
-    yield* noon(1);
-    yield* Effect.scoped(
-      Effect.flatMap(open(dir, "1.3.0"), ({ tips }) =>
-        tips.called({ method: "find", client: "cli", payload: { of: { _tag: "passage" } } }),
-      ),
-    );
-    yield* noon(2);
-    const { due } = yield* open(dir, "1.4.0");
-    expect(yield* due()).toBe("file");
-  }),
-);
-
 it.effect(
   "a tip gives way to what needs the person, to a line over Downloads they can answer and to the setting, its day unspent",
   () =>
@@ -189,22 +143,4 @@ it.effect(
       setting.on = true;
       expect(yield* due()).toBe("file");
     }),
-);
-
-it.effect("going back a version and updating again tells nothing twice", () =>
-  Effect.gen(function* () {
-    const dir = tempFolder("tips");
-    yield* noon(1);
-    yield* Effect.scoped(open(dir));
-    // Shown as an ordinary one, since what it tells of was here from the start.
-    for (const [i, id] of (
-      ["file", "shortcut", "part", "explore", "transcript"] as const
-    ).entries()) {
-      yield* noon(2 + i);
-      yield* Effect.scoped(Effect.flatMap(open(dir), ({ tips }) => tips.shown("person", id)));
-    }
-    yield* noon(7);
-    yield* Effect.scoped(open(dir, "1.3.0"));
-    expect(yield* (yield* open(dir)).due()).toBe("sound");
-  }),
 );

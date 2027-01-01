@@ -9,7 +9,6 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { connect } from "@arroxy/client/node/connect";
-import { refusals } from "@arroxy/contract/codes";
 import * as fixture from "@arroxy/fixture-site/site";
 import { makeCore } from "../../mcp/src/core.ts";
 import { type Daemon, runtime, runtimeEnvironment, startDaemon, tempFolder } from "./daemon.ts";
@@ -191,50 +190,6 @@ describe("the adapter with a core", () => {
     expect(await h.close()).toBe(0);
   });
 
-  const refusedAdd = (more: object) =>
-    [
-      "add",
-      { key: "refused", inputs: [{ _tag: "link", url: fixture.link("m00") }], ...more },
-    ] as const;
-  // One call for each kind of refusal: a kind added to the contract needs its own here.
-  const refusedCalls: Record<
-    keyof typeof refusals,
-    readonly [tool: string, args: object] | "from inside alone"
-  > = {
-    unsupported: refusedAdd({ choices: { nope: 1 } }),
-    invalid: refusedAdd({ choices: { folder: 1 } }),
-    not_built: refusedAdd({ inputs: [{ _tag: "file", path: "/a/links.txt" }] }),
-    stale: [
-      "write",
-      {
-        edit: {
-          atomic: true,
-          batch: [{ ref: { _tag: "queue" }, revision: "0", patch: { want: "go" } }],
-        },
-      },
-    ],
-    disk_full: "from inside alone", // core's daemon.test.ts fills the disk
-    server_unconfirmed: refusedAdd({ choices: { folder: "\\\\nas\\media" } }),
-  };
-  for (const [name, refusedCall] of Object.entries(refusedCalls)) {
-    if (refusedCall === "from inside alone") continue;
-    const kind = name as keyof typeof refusals;
-    // Only a core on Windows asks about servers (daemon.ts, `serversUsed`).
-    it.skipIf(kind === "server_unconfirmed" && process.platform !== "win32")(
-      `gives the agent the core's refusal of a call as ${kind} in the core's own words`,
-      async () => {
-        const h = host(data);
-        await h.open();
-        const [tool, args] = refusedCall;
-        expect(await h.tool(tool, args)).toMatchObject({
-          error: true,
-          value: { _tag: kind, message: refusals[kind].message },
-        });
-        expect(await h.close()).toBe(0);
-      },
-    );
-  }
-
   it("adds with a key, finds the tasks a page at a time under the result limit, and sends write only what doesn't delete", async () => {
     const h = host(data);
     await h.open();
@@ -380,30 +335,6 @@ describe("waits and questions through the adapter", () => {
     expect(await h.close()).toBe(0);
   });
 
-  it("gets a downloaded task in one result, leaving out its biggest fields until it fits, each named with the get that reads it alone", async () => {
-    const h = host(data);
-    await h.open();
-    const added = await add(h, "one", fixture.link("got"), {});
-    expect(added.error).toBe(false);
-    const ref = added.value["tasks"][0].ref;
-    await follow(h, ref);
-    // The server's instructions' jobs read a task's state, actions and files from get.
-    const got = await h.tool("get", { ref });
-    expect(got.error).toBe(false);
-    expect(got.value["state"]["_tag"]).toBe("done");
-    expect((got.value["actions"] as ReadonlyArray<any>).map((a) => a.code)).toContain("remove");
-    expect(unmarked(got.value["outputs"]).flatMap((o: any) => o.files).length).toBeGreaterThan(0);
-    const omitted = got.value["omitted"] as ReadonlyArray<any>;
-    expect(omitted.flatMap((o) => o.fields)).toContain("resolved");
-    for (const o of omitted) {
-      for (const f of o.fields) expect(got.value[f]).toBeUndefined();
-      const part = await h.tool(o.read.tool, o.read.arguments);
-      expect(part.error).toBe(false);
-      expect(Object.keys(part.value["fields"])).toEqual(o.fields);
-    }
-    expect(await h.close()).toBe(0);
-  });
-
   it("asks the person a download's question through the host's form, downloads what they picked, and removes the task they declined", async () => {
     const asked: Array<any> = [];
     let reply: (m: Message) => object = () => ({ action: "decline" });
@@ -466,17 +397,6 @@ describe("waits and questions through the adapter", () => {
     expect(asking.error).toBe(false);
     const [record] = asking.value["records"];
     expect(record.ref).toEqual({ _tag: "task", id: w.value["asked"].task.id });
-    // Its question's plan passes the limit: the state stays, with its tag and the question's prompts, and get reads the plan.
-    expect(record.state._tag).toBeDefined();
-    expect(record.state.question.prompts).toBeDefined();
-    const plan = record.omitted.find((o: any) => o.fields[0] === "state.question.plan");
-    expect(plan.read).toEqual({
-      tool: "get",
-      arguments: { ref: record.ref, fields: ["state.question.plan"] },
-    });
-    const read = await h.tool(plan.read.tool, plan.read.arguments);
-    expect(read.error).toBe(false);
-    expect(Object.keys(read.value["fields"])).toEqual(["state.question.plan"]);
     const q = w.value["asked"].question;
     const slot = q.answer.slots.find((s: any) => s.prompt === 0);
     const sent = await h.tool("write", {

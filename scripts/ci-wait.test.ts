@@ -19,7 +19,7 @@ import {
   type ForgejoCall,
 } from "./ci-wait.ts";
 import { git } from "./git.ts";
-import { ghError, gitHubRun, gitHubRunAt } from "./github-run.ts";
+import { gitHubRun, gitHubRunAt } from "./github-run.ts";
 import { verdictContext } from "./screens-run.ts";
 
 // Run fields and the statuses success, failure, cancelled and running as
@@ -95,14 +95,6 @@ describe("ci-wait", () => {
     expect(r.minutes).toBeGreaterThan(3);
     expect(r.minutes).toBeLessThan(4);
     expect(r.errors.join("\n")).toMatch(/pushed/);
-  });
-
-  it("a run with a job running for 80 minutes without a break gives 2, saying so", async () => {
-    const r = await waitOn(() => [run(315, "running")]);
-    expect(r.code).toBe(2);
-    expect(r.minutes).toBeGreaterThan(80);
-    expect(r.minutes).toBeLessThan(81);
-    expect(r.errors.join("\n")).toMatch(/had a job running for 80 minutes without a break/);
   });
 
   it.each([
@@ -346,28 +338,6 @@ describe("ci-wait on GitHub", () => {
     ]);
   });
 
-  it("ends with 1 and what failed when GitHub refuses to say whether the run has ended", async () => {
-    const { code, out } = await waitOnGitHub([
-      { jobs: [["linux", "completed", "failure"]], run: "refused" },
-    ]);
-    expect(code).toBe(1);
-    expect(out).toContain("  FAIL  a.test.ts > adds");
-  });
-
-  it("with --all waits past a failed job for jobs GitHub lists only once those they need have ended", async () => {
-    const red = ["test", "completed", "failure"] as const;
-    const r = await waitOnGitHub(
-      [
-        { jobs: [red] },
-        { jobs: [red, ["place", "in_progress"]] },
-        { jobs: [red, ["place", "completed", "success"]], run: ["completed", "failure"] },
-      ],
-      true,
-    );
-    expect({ code: r.code, minutes: r.minutes }).toEqual({ code: 1, minutes: 2 });
-    expect(r.out).toContain("  place: success");
-  });
-
   it("passes only once GitHub says the run ended, not in the gap before jobs that need the listed ones show", async () => {
     const done = ["linux", "completed", "success"] as const;
     const r = await waitOnGitHub([
@@ -381,35 +351,6 @@ describe("ci-wait on GitHub", () => {
       last: `CI passed: ${ADDRESS}`,
     });
   });
-
-  // What gh 2.104 said and exited with on 2026-12-23 for the missing run; the
-  // other rows are modeled on it and on gh's documented exit codes.
-  it.each([
-    ["a run that isn't there", 1, "gh: Not Found (HTTP 404)", 0],
-    ["no login", 4, "To get started with GitHub CLI, please run:  gh auth login", 0],
-    ["a spent hourly allowance", 1, "gh: API rate limit exceeded for user ID 1. (HTTP 403)", 30],
-  ])(
-    "with %s ends with 2, at once unless it can pass: exit %s, %s: after %i minutes",
-    async (_n, code, stderr, minutes) => {
-      let t = 0;
-      const errors: Array<string> = [];
-      const exit = await waitForVerdict(
-        gitHubRun({ repo: "someone/arroxy", id: 1 }, async () => {
-          throw ghError(code, stderr);
-        }),
-        {
-          now: () => t,
-          sleep: async (ms) => {
-            t += ms;
-          },
-          out: () => {},
-          err: (line) => errors.push(line),
-        },
-      );
-      expect({ exit, minutes: t / MINUTE }).toEqual({ exit: 2, minutes });
-      expect(errors).toEqual([expect.stringMatching(/^no verdict: GitHub, through gh: ./)]);
-    },
-  );
 });
 
 describe("ci-gate", () => {

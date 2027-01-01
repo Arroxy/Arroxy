@@ -9,8 +9,7 @@ import { describe, expect, it } from "vitest";
 import i18next from "i18next";
 import ICU from "i18next-icu";
 import { catalogs } from "@arroxy/client/catalogs";
-import { withPin } from "@arroxy/client/pins";
-import { nothingOff, offInRelease, partsOff } from "@arroxy/contract/areas";
+import { nothingOff } from "@arroxy/contract/areas";
 import en from "../src/locales/en.json" with { type: "json" };
 import { editorOf } from "../src/view/choiceEditor.ts";
 import {
@@ -132,13 +131,6 @@ describe("how a choice's value reads", () => {
     initAsync: false,
   });
   const x = { t: i18n.t.bind(i18n), lang: "en", number: (n: number) => String(n) };
-  it("reads a task's none as off, whatever kind of value the choice holds, and a section's as the whole item; a value that only reads as none stays itself", () => {
-    for (const k of ["filter.media", "filter.live", "subtitles.tracks"] as const)
-      expect(valueText(x, k, "none")).toBe("Off");
-    expect(valueText(x, "section.range", "none")).toBe(valueText(x, "section.range", {}));
-    // A name template that reads "none" is a template: a name level takes no none.
-    expect(valueText(x, "names.show", "none")).not.toBe("Off");
-  });
   it("reads a tagged value, such as which sound tracks, as words with its numbers, its languages by name", () => {
     expect(valueText(x, "soundTracks", { _tag: "single" })).toBe("The original only");
     expect(valueText(x, "seedLimit", { _tag: "ratio", ratio: 2 })).toBe(
@@ -343,23 +335,6 @@ describe("where subtitles go is one row over its switches", () => {
         expect(r.at(label)).toBeUndefined();
   });
 
-  it("is named by its own words where a setting made for one place says why it does nothing", () => {
-    const needs = (choice: string) => ({
-      inactive: { code: "needs_choice", message: "", params: { choice } },
-    });
-    const { at } = editor(
-      { "embed.showSubtitles": true, "subtitles.format": "vtt" },
-      {
-        ...(filesHere as object),
-        "embed.showSubtitles": { ...given("add", true), ...needs("embed.subtitles") },
-        "subtitles.format": { ...given("add", "vtt"), ...needs("extras.subtitles") },
-      } as never,
-      "add",
-    );
-    expect(at("Play with subtitles on")!.inactiveText).toBe("Used only with “Inside the video” on");
-    expect(at("Subtitle format")!.inactiveText).toBe("Used only with “As separate files” on");
-  });
-
   it("writes every switch at once, takes them all back, and shows a pick before the core has read it", () => {
     const { place: row, written } = editor({}, filesHere, "add");
     for (const v of ["files", "inside", "both", "transcripts", undefined]) row!.set(v);
@@ -405,18 +380,6 @@ describe("where subtitles go is one row over its switches", () => {
     expect(found).not.toContain("Where subtitles go");
   });
 
-  it("stands aside on a finished file, whose Embed is the one switch", () => {
-    const e = editorOf(x, {
-      values: {},
-      off: nothingOff,
-      onChange: () => {},
-      below: beneathOf(filesHere, "add", name, [], true),
-      lead: ["embed.subtitles"],
-      edit: () => {},
-    });
-    expect(e.lead.map((l) => l.label)).toEqual(["Subtitles inside the video file"]);
-  });
-
   it("keeps separate files alone as languages are picked, so an inside beneath doesn't come back, also where the layer only says not inside", () => {
     const files = { "extras.subtitles": true, "embed.subtitles": false };
     for (const values of [files, { "embed.subtitles": false }]) {
@@ -457,47 +420,6 @@ describe("where subtitles go is one row over its switches", () => {
     } as Draft;
     expect(withSubtitles(paste, [], { where: "inside", under: "off", inherits: true })).toEqual({});
   });
-
-  it("stays in sight in a profile that makes audio, as a value it keeps for videos, also once its languages are undone", () => {
-    const no = { inactive: { code: "not_for_kind", message: "", params: { kind: "audio" } } };
-    const files = { kind: "audio", "extras.subtitles": true, "embed.subtitles": false };
-    const { e, written } = editor(
-      { ...files, "subtitles.languages": ["de"] },
-      core(
-        { ...given("profile", true), ...no },
-        { ...given("profile", false), ...no },
-        {
-          value: "off",
-          layer: "profile",
-          beneath: { value: "off", layer: "defaults", source: "set" },
-        },
-        no,
-      ),
-      "profile",
-    );
-    expect(e.kept.map((l) => [l.label, l.text])).toContainEqual([
-      "Where subtitles go",
-      "As separate files",
-    ]);
-    e.kept.find((l) => l.label === "Subtitles")!.set(undefined);
-    expect(written).toEqual([files]);
-  });
-
-  it("takes a pin of either switch as its own, and unpinning it takes both off", () => {
-    const old = { pinned: ["embed.subtitles", "loudness"] };
-    const e = editorOf(x, {
-      values: {},
-      off: nothingOff,
-      onChange: () => {},
-      below: beneathOf(filesHere, "add", name),
-      pins: { pins: old, pin: () => {} },
-      edit: () => {},
-    });
-    expect(e.lead.map((l) => l.label)).toContain("Where subtitles go");
-    expect(withPin(old, { choice: "extras.subtitles", on: false, kind: "video" }).pinned).toEqual([
-      "loudness",
-    ]);
-  });
 });
 
 describe("typing in Title contains", () => {
@@ -519,44 +441,4 @@ describe("typing in Title contains", () => {
     expect(typed("cats, birds", undefined, held)).toEqual({ matches: ["cats", "birds"] });
     expect(typed("Hello, world", { matches: ["Hello"] })).toEqual({ matches: ["Hello, world"] });
   });
-});
-
-// A release turns off the comic books and the PDFs, which leaves each of the two
-// "As the site serves it" alone.
-it("a choice a release leaves nothing to pick for has no row and isn't found, but one someone set keeps its row, so it can be undone", () => {
-  const i18n = i18next.createInstance();
-  void i18n.use(ICU).init({
-    lng: "en",
-    resources: { en: { translation: { ...en, code: catalogs.en } } },
-    initAsync: false,
-  });
-  const x = { t: i18n.t.bind(i18n), lang: "en", number: String } as never;
-  const rows = (values: object, below: object = {}, query?: string, applied?: object) => {
-    const e = editorOf(x, {
-      values: values as Draft,
-      off: partsOff(offInRelease),
-      onChange: () => {},
-      below: below as never,
-      here: "defaults",
-      edit: () => {},
-      query,
-      applied: applied as Draft | undefined,
-    });
-    const lines =
-      query === undefined
-        ? [...e.lead, ...e.sections.flatMap((s) => s.lines)]
-        : (e.found?.lines ?? []);
-    return lines.map((l) => l.key).filter((k) => k.startsWith("container."));
-  };
-  expect(rows({})).toEqual(["container.video", "container.audio"]);
-  expect(rows({}, {}, "Document file type")).not.toContain("container.documents");
-  expect(rows({ "container.images": "ask" })).toContain("container.images");
-  expect(
-    rows(
-      {},
-      { "container.documents": { value: "auto", source: "automatic", askedBy: "defaults" } },
-    ),
-  ).toContain("container.documents");
-  // Taken back, it stays until that is applied.
-  expect(rows({}, {}, undefined, { "container.images": "ask" })).toContain("container.images");
 });

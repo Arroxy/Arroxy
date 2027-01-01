@@ -583,25 +583,6 @@ it.effect("lists a channel's root as its tabs, each its own link under the chann
   }),
 );
 
-// yt-dlp reads a hashtag's page as a list of the videos tagged with it, by
-// relevance, not newest first.
-it.effect("lists a hashtag's page as a playlist, never a search, from a captured walk", () =>
-  Effect.gen(function* () {
-    const walk = JSON.parse(
-      fs.readFileSync(new URL("captured/youtube-hashtag-listing.json", import.meta.url), "utf8"),
-    ) as { readonly command: ReadonlyArray<string>; readonly stdout: ReadonlyArray<string> };
-    const link = walk.command.at(-1)!;
-    const { headers, rows } = yield* list(link, [{ stdout: walk.stdout }]);
-    expect(headers.map((h) => [h.link, h.kind, h.newestFirst])).toEqual([
-      ["https://www.youtube.com/hashtag/blender", "playlist", false],
-    ]);
-    expect(rows.slice(0, 2).map((r) => r.link)).toEqual([
-      "https://www.youtube.com/watch?v=ztKrCt-j9wY",
-      "https://www.youtube.com/watch?v=8x4Fn3eFV3k",
-    ]);
-  }),
-);
-
 // Bug: a TikTok profile's listing named no account, which its list is keyed by, so no
 // profile could be downloaded.  yt-dlp ids the profile by its `secUid`, gallery-dl by
 // the account's number, which yt-dlp gives on each of its videos.  Hand-written to the

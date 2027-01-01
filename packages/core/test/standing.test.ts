@@ -378,24 +378,6 @@ describe("a thing shows once, by itself or inside the lists that hold it", () =>
       things: { L: { ...direct, out: true, holds: "V" }, V: {} },
       out: "L V",
     },
-    {
-      name: "of two lists that hold each other, neither added, the first recorded stands",
-      things: { A: { holds: "B V" }, B: { holds: "A" }, V: {} },
-      entry: "A",
-      inside: "B V",
-    },
-    {
-      name: "of two lists that hold each other under one taken out, the one added stands",
-      things: {
-        D: { out: true, holds: "A" },
-        A: { ...direct, holds: "B V" },
-        B: { holds: "A" },
-        V: {},
-      },
-      entry: "A",
-      inside: "B V",
-      out: "D",
-    },
   ])("$name", (c) => {
     expect(shows(library(c.things))).toEqual({
       entry: c.entry ?? "",

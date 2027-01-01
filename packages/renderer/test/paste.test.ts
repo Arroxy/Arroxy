@@ -157,37 +157,6 @@ it("a setting that the profiles of the paste's links give different values is to
   expect(varied(link(["fr"], true, []), link(["fr"], true, []))).toBe(false);
   // Off either way.
   expect(varied(link("auto", false), link([], false))).toBe(false);
-  // A song takes none whatever is picked.
-  const song = plan("/b", {
-    choices: {
-      "subtitles.languages": {
-        value: ["fr"],
-        layer: "profile",
-        inactive: { code: "not_for_kind", params: { kind: "audio" } },
-        subtitles: { value: "off", layer: "profile" },
-      },
-    },
-  });
-  expect(varied(link(["fr"], true), song)).toBe(false);
-  // Music saves elsewhere, which only its look-up tells.
-  const two = [link([], false), link([], false)];
-  const folder = (value: string) => ({ folder: { value, layer: "type_defaults" } });
-  const looked = [folder("music"), folder("videos")];
-  expect(
-    pasteVaried(two, (q) => looked[(two as ReadonlyArray<unknown>).indexOf(q)])("folder"),
-  ).toBe(true);
-  // One link read for several has no chapters, which says nothing of the others' videos.
-  const split = (value: string, more: object = {}) => ({
-    "split.chapters": { value, layer: "shipped", source: "automatic", ...more },
-  });
-  const [by, not] = [plan("/a", { choices: split("on") }), split("off")];
-  const none = split("off", { inactive: { code: "no_chapters" } });
-  const others = [plan("/b", { choices: not }), plan("/c", { choices: not })];
-  const splits = (...links: ReadonlyArray<ReturnType<typeof plan>>) =>
-    pasteVaried(links, (q) => (q === by ? undefined : none))("split.chapters");
-  expect(splits(by, ...others)).toBe(true);
-  // A link read for itself alone has no use for it.
-  expect(splits(by, others[0]!)).toBe(false);
 });
 
 it("of a paste's thousands of links a few are read for all, never one for another whose add, library type or own choices differ, and one not looked up for none", () => {

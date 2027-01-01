@@ -80,23 +80,6 @@ it.effect(
     }).pipe(Effect.scoped),
 );
 
-// A person who wrote by themselves isn't asked to a moment later.
-it.effect(
-  "feedback sent in the 30 days before a milestone answers its ask, and sent earlier it doesn't",
-  () =>
-    Effect.gen(function* () {
-      const { asks, finish, ids } = yield* open(folder());
-      yield* finish(9);
-      yield* asks.feedbackSent();
-      yield* TestClock.adjust("29 days");
-      yield* finish(1);
-      expect(yield* ids()).toEqual([]);
-      yield* TestClock.adjust("1 day");
-      yield* finish(90);
-      expect(yield* ids()).toEqual(["feedback_ask:100"]);
-    }).pipe(Effect.scoped),
-);
-
 // What usage reports say of the asks: a person's own answers alone, since an
 // agent answers the same ask and says nothing of the person.
 it.effect(

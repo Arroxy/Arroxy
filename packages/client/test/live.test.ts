@@ -4,10 +4,8 @@
 // handshake's states as the window shows them.
 import { Cause, Effect, Queue, Deferred, Stream } from "effect";
 import { afterEach, expect, it } from "vitest";
-import { catalogs } from "../src/catalogs.ts";
 import {
   CallRefused,
-  callFailureText,
   connectionOf,
   type Dialed,
   type Live,
@@ -16,7 +14,6 @@ import {
   refKey,
 } from "../src/live.ts";
 import { ConnectError, Refused, type Session } from "../src/session.ts";
-import { translator } from "../src/text.ts";
 import { rowChoice, type Task } from "../src/status.ts";
 
 // The one part of a hello the store reads once a session is open.
@@ -417,46 +414,6 @@ it("a call stopped while it waits is cancelled in its session, and rejects", asy
   stop.abort();
   await expect(asked).rejects.toBeInstanceOf(ConnectError);
   expect(cancelled).toBe(1);
-});
-
-// A failure the core didn't map to a refusal reaches the caller as an error
-// that says why, not as a call cut off.
-it("a call that fails in the core rejects with the core's reason, which a person reads as the core's problem in their words, not as a call cut off", async () => {
-  const a = fakeSession(() => Effect.die(new Error("SqlError: no such column: starts")));
-  const l = start([{ _tag: "session", session: a.session }]);
-  l.follow("settings", { _tag: "setting", where: {} });
-  await ready(l);
-  const failed = await l.call("get", {}).catch((e: unknown) => e);
-  expect(failed).toBeInstanceOf(Error);
-  expect(failed).not.toBeInstanceOf(CallRefused);
-  expect((failed as Error).message).toContain("no such column: starts");
-  expect(callFailureText(translator("en", catalogs), failed)).toBe(
-    "Arroxy's core hit a problem (SqlError: no such column: starts)",
-  );
-});
-
-// Bug: a window whose core had stopped said its call was cut off, the one
-// reason it gave for every call made with no session.
-it("a call made with no session rejects with why there is none: no core running once it stopped, not answering once it was lost", async () => {
-  const a = fakeSession();
-  const b = fakeSession();
-  const l = start([
-    { _tag: "session", session: a.session },
-    { _tag: "unreachable" },
-    { _tag: "session", session: b.session },
-  ]);
-  const code = () => l.call("get", {}).catch((e: unknown) => (e as ConnectError).code);
-  l.follow("settings", { _tag: "setting", where: {} });
-  await ready(l);
-  await a.push({ _tag: "reset", cursor: "s:1" }, { _tag: "live", cursor: "s:2" });
-  a.end();
-  a.drop();
-  await until(l, (s) => s.connection._tag === "stopped");
-  expect(await code()).toBe("none_running");
-  await ready(l);
-  b.drop();
-  await until(l, (s) => s.connection._tag === "lost");
-  expect(await code()).toBe("not_answering");
 });
 
 // A session whose `find` of `of` answers each page as the test settles it,

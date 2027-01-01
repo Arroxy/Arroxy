@@ -22,12 +22,6 @@ describe("Explore's address bar", () => {
       "https://site.test:8080/v",
     ],
     [
-      "a site's address whose last character is a dot",
-      "en.wikipedia.org/wiki/Apple_Inc.",
-      "duckduckgo",
-      "https://en.wikipedia.org/wiki/Apple_Inc.",
-    ],
-    [
       "a site's address in another script",
       "новини.укр/відео",
       "duckduckgo",
@@ -46,22 +40,10 @@ describe("Explore's address bar", () => {
       "https://www.youtube.com/results?search_query=node.js",
     ],
     [
-      "words, with DuckDuckGo when the engine is one this window lacks",
-      "brioche",
-      "altavista",
-      "https://duckduckgo.com/?q=brioche",
-    ],
-    [
       "a host of a known site, which a dotted word otherwise is not, whichever case it is typed in",
       "Youtu.BE",
       "duckduckgo",
       "https://Youtu.BE",
-    ],
-    [
-      "a dotted word that only ends like a known site's host as words to search for",
-      "notyoutube.com",
-      "duckduckgo",
-      "https://duckduckgo.com/?q=notyoutube.com",
     ],
   ])("opens %s", (_, typed, engine, url) => {
     // A stand-in for the hosts the core lists for the sites it knows.

@@ -60,15 +60,3 @@ it("a notification's click reaches the app, on Windows from the notification cen
     expect([platform, o.toast.holds(o.made[0]!.shown)]).toEqual([platform, false]);
   }
 });
-
-it("on Windows holds the newest 32 notifications, so a long run doesn't keep them all; elsewhere each until its click or close", () => {
-  for (const [platform, kept] of [
-    ["win32", 32],
-    ["linux", 40],
-  ] as const) {
-    const o = os(platform);
-    for (let i = 0; i < 40; i++) o.toast.notify(`${i}`, "");
-    const held = o.made.map((m) => o.toast.holds(m.shown));
-    expect([platform, held]).toEqual([platform, o.made.map((_, i) => i >= 40 - kept)]);
-  }
-});

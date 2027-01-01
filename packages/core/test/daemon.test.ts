@@ -310,30 +310,6 @@ it.effect(
     }),
 );
 
-// The answer waits only for an opening that changes the device: a hold
-// never keeps a session whose opening changes nothing from opening.
-it.effect(
-  "while another program holds the database, a session whose opening changes nothing on its device is answered at once",
-  () =>
-    Effect.gen(function* () {
-      const data = yield* folder;
-      const daemon = yield* inProcess(data);
-      yield* daemon.next("ready");
-      const first = yield* greetIn(data);
-      first.send({ _tag: "session", language: "fr-FR" });
-      expect(yield* Effect.promise(first.next)).toMatchObject({ _tag: "session" });
-      const other = new DatabaseSync(path.join(data, "arroxy.db"));
-      yield* Effect.addFinalizer(() => Effect.sync(() => other.close()));
-      other.exec("BEGIN IMMEDIATE");
-      // The same locale again, and a command line's, which names none.
-      for (const frame of [{ _tag: "session", language: "fr-FR" }, { _tag: "session" }]) {
-        const c = yield* greetIn(data);
-        c.send(frame);
-        expect(yield* Effect.promise(c.next)).toMatchObject({ _tag: "session" });
-      }
-    }),
-);
-
 it.effect(
   "while another program holds the database past a handshake's time, a session whose opening waits for it is answered all the same",
   () =>

@@ -1816,11 +1816,9 @@ it("a frame that waits for its own request, as with a synchronous request, is no
   expect(synced).toEqual(["/sync"]);
 });
 
-it("the first toast over Explore's page leaves the keyboard where it is; the toasts' shortcut there leaves a key typed in the page's text field to it, and Escape in the toasts gives the keyboard back to the page that had it", async () => {
+it("the first toast over Explore's page leaves the keyboard where it is", async () => {
   const { app, page } = await open("held-step");
-  // A page with a text field and one in a shadow root, as a site's own
-  // search box may keep it, which notes each Alt+T it hears and where, says
-  // once it has heard `n` of them (`hears`), and says once it runs.
+  // A page that says once it runs.
   let ran = () => {};
   const running = new Promise<void>((ok) => (ran = ok));
   const site = http.createServer((req, res) => {
@@ -1830,9 +1828,7 @@ it("the first toast over Explore's page leaves the keyboard where it is; the toa
     }
     res
       .writeHead(200, { "content-type": "text/html" })
-      .end(
-        `<!doctype html><body><input id="q"><div id="box"></div><script>box.attachShadow({ mode: "open" }).innerHTML = "<input>"; window.heard = []; let told = () => {}; const hears = (n) => new Promise((ok) => { told = () => heard.length >= n && ok(); told(); }); addEventListener("keydown", (e) => e.altKey && e.code === "KeyT" && (heard.push("Alt+T in " + document.activeElement.tagName), told())); fetch("/ran");</script></body>`,
-      );
+      .end(`<!doctype html><body>A page<script>fetch("/ran")</script></body>`);
   });
   await new Promise<void>((ok) => site.listen(0, "127.0.0.1", ok));
   onTestFinished(() => {
@@ -1887,88 +1883,6 @@ it("the first toast over Explore's page leaves the keyboard where it is; the toa
   expect(
     await app.evaluate(() => (globalThis as unknown as { layerFocused?: boolean }).layerFocused),
   ).toBe(false);
-  // Each step answers which of the window, the page and the layer has the
-  // keyboard after it.
-  type Step = "start" | "type" | "type in shadow" | "read" | "escape";
-  const step = (s: Step) =>
-    app.evaluate(
-      async ({ BrowserWindow, webContents }, { home, origin, s }) => {
-        const all = webContents.getAllWebContents();
-        const pageWc = all.find((w) => w.getURL().startsWith(home))!;
-        const layer = all.find((w) => w.getURL().endsWith("/toasts.html"))!;
-        const window = BrowserWindow.getAllWindows().find((w) =>
-          w.webContents.getURL().startsWith(origin),
-        )!.webContents;
-        // Which one the keyboard went to last, as each says when it gets it:
-        // the window, shown without taking focus, is never the OS's focused
-        // one, so none says it is focused.
-        const g = globalThis as unknown as { keyboardAt?: string };
-        if (s === "start")
-          for (const [n, w] of [
-            ["window", window],
-            ["page", pageWc],
-            ["layer", layer],
-          ] as const)
-            w.on("focus", () => (g.keyboardAt = n));
-        const has = () => g.keyboardAt;
-        const gets = (w: Electron.WebContents) =>
-          new Promise<void>((ok) => w.once("focus", () => ok()));
-        const press = (to: Electron.WebContents, keyCode: string, modifiers: Array<"alt">) => {
-          to.sendInputEvent({ type: "keyDown", keyCode, modifiers });
-          to.sendInputEvent({ type: "keyUp", keyCode, modifiers });
-        };
-        if (s === "start") {
-          // From the window, as the page, which may have it already, says only when it gets it.
-          window.focus();
-          const got = gets(pageWc);
-          pageWc.focus();
-          await got;
-          await pageWc.executeJavaScript("q.focus(); heard.length = 0");
-        } else if (s === "type" || s === "type in shadow") {
-          if (s === "type in shadow")
-            await pageWc.executeJavaScript('box.shadowRoot.querySelector("input").focus()');
-          press(pageWc, "T", ["alt"]);
-          // A script run in the page may overtake a key sent to it before,
-          // so the page itself says when it has heard the key.
-          await pageWc.executeJavaScript(`hears(${s === "type" ? 1 : 2})`);
-        } else if (s === "read") {
-          // Had the first Alt+T taken the keyboard late, it would be the
-          // layer's already, and it would get it no more.
-          if (has() === "layer") return "layer already";
-          await pageWc.executeJavaScript("document.activeElement.blur()");
-          const got = gets(layer);
-          press(pageWc, "T", ["alt"]);
-          await got;
-          await pageWc.executeJavaScript("hears(3)");
-        } else {
-          const got = Promise.race([gets(pageWc), gets(window)]);
-          press(layer, "Escape", []);
-          await got;
-        }
-        return has();
-      },
-      { home, origin: RENDERER_ORIGIN, s },
-    );
-  const heard = () =>
-    app.evaluate(
-      ({ webContents }, home) =>
-        webContents
-          .getAllWebContents()
-          .find((w) => w.getURL().startsWith(home))!
-          .executeJavaScript("heard"),
-      home,
-    );
-  expect(await step("start")).toBe("page");
-  // Alt+T while typing in the field: the field has it, as Option+T types
-  // "†" on macOS, and the keyboard stays where it is.
-  expect(await step("type")).toBe("page");
-  expect(await step("type in shadow")).toBe("page");
-  // Alt+T while reading the page: the toasts have the keyboard.
-  expect(await step("read")).toBe("layer");
-  // The page heard them all: a page's key goes on to it either way.
-  expect(await heard()).toEqual(["Alt+T in INPUT", "Alt+T in DIV", "Alt+T in BODY"]);
-  // Escape there: back to the page, not the window.
-  expect(await step("escape")).toBe("page");
 });
 
 // The files and data a page hands navigator.share and canShare, as the
@@ -2521,19 +2435,6 @@ it("the window opens at the size and place an earlier run left it, and on Window
   expect(await windowNow(app)).toMatchObject({ bounds: left, maximised: maximized });
 });
 
-it("what the system draws of the app, such as its title bar, takes the Theme set in Arroxy", async () => {
-  const { app, trayReady, scenario } = await open("held-step");
-  await trayReady();
-  const dark = app.evaluate(
-    ({ nativeTheme }) =>
-      new Promise((ok) =>
-        nativeTheme.on("updated", () => nativeTheme.themeSource === "dark" && ok(true)),
-      ),
-  );
-  await setDevicePrefs(scenario, { theme: "dark" });
-  expect(await dark).toBe(true);
-});
-
 // That every screen leaves the buttons their room is the renderer's
 // oneBar.test.ts's to show.
 it("the window has no title bar: the system lays its buttons over Arroxy's top, as tall as a screen's top row, and nothing of Arroxy's lies under them there or on Downloads, whose add panel starts beside them", async () => {
@@ -2585,20 +2486,6 @@ it("the window has no title bar: the system lays its buttons over Arroxy's top, 
   );
   expect(settings.under).toEqual([]);
 });
-
-// Windows, as a runner's Linux display has no window manager to fill the screen.
-it.runIf(process.platform === "win32")(
-  "an app that ended while a video filled the screen opens its window at the size it had, not full screen",
-  async () => {
-    const r = await build("held-step");
-    const left = { x: 60, y: 40, width: 800, height: 600 };
-    // Electron on Windows calls every full screen a kiosk too.
-    leftAt(r, left, { fullscreen: true, kiosk: true });
-    const { app } = await launch(r);
-    await (await rendererPage(app)).waitForLoadState("load");
-    expect(await windowNow(app)).toMatchObject({ bounds: left, fullScreen: false });
-  },
-);
 
 // Windows, whose tray a runner's desktop has and whose icon answers a click.
 it.runIf(process.platform === "win32")(

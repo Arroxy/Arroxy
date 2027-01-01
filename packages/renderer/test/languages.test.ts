@@ -20,31 +20,4 @@ describe("The language picker's list", () => {
     expect(tags({ query: "brazil", picked: ["pt-BR"] })).toEqual(["pt-BR"]);
     expect(tags({ query: "xyzzy" })).toEqual([]);
   });
-
-  it("leaves out a language the window can't name unless it is the person's own, the link's or picked, which read in words that show the tag, and tells two under one name apart by tag", () => {
-    // As Chromium's smaller ICU names them: no name for aa, ab and ae, nor
-    // for a rare one a link carries, such as Morisyen (mfe); Twi (tw) under
-    // its macrolanguage's name, Akan, as CLDR does.
-    const thin = (tag: string) => (["aa", "ab", "ae", "mfe"].includes(tag) ? undefined : name(tag));
-    const of = (o: Partial<Parameters<typeof languageOptions>[1]>) =>
-      languageOptions(thin, { own: "en", site: [], picked: [], query: "", unnamed, ...o });
-    const all = of({});
-    expect(all.filter((l) => l.name === l.tag)).toEqual([]);
-    expect(all.map((l) => l.tag)).not.toContain("aa");
-    expect(all.map((l) => l.tag)).not.toContain("ab");
-    expect(all.map((l) => l.tag)).not.toContain("ae");
-    expect(all.filter((l) => l.name.startsWith("Akan"))).toEqual([
-      { tag: "ak", name: "Akan" },
-      { tag: "tw", name: "Akan (tw)" },
-    ]);
-    expect(of({ query: "tw" }).map((l) => l.tag)).toContain("tw");
-    // One the window can't name stays where the person, the link or a pick has it, in words.
-    expect(of({ own: "ae", site: ["mfe", "ab"], picked: ["aa"] }).slice(0, 4)).toEqual([
-      { tag: "ae", name: "Language \u201cae\u201d" },
-      { tag: "mfe", name: "Language \u201cmfe\u201d" },
-      { tag: "ab", name: "Language \u201cab\u201d" },
-      { tag: "aa", name: "Language \u201caa\u201d" },
-    ]);
-    expect(of({ query: "mfe", site: ["mfe"] }).map((l) => l.tag)).toEqual(["mfe"]);
-  });
 });

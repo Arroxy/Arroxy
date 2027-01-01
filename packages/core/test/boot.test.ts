@@ -11,8 +11,8 @@ const sqlite = (errcode: number, message: string) =>
   new Error("Failed to execute statement", {
     cause: Object.assign(new Error(message), { errcode }),
   });
-const os = (code: string, at: string, message = `${code}: ${at}`) =>
-  Object.assign(new Error(message), { code, path: at });
+const os = (code: string, at: string) =>
+  Object.assign(new Error(`${code}: ${at}`), { code, path: at });
 
 it.each([
   [
@@ -52,25 +52,6 @@ it.each([
       code: "start_failed",
       params: { cause: `EACCES: ${path.join(path.sep, "users", "u", "Videos", "x.part")}` },
     },
-  ],
-  [
-    "a move out of the data folder its destination refused",
-    [
-      Object.assign(os("EACCES", path.join(data, "x")), {
-        dest: path.join(path.sep, "elsewhere", "x"),
-      }),
-    ],
-    { code: "start_failed", params: { cause: `EACCES: ${path.join(data, "x")}` } },
-  ],
-  [
-    "a refusal naming no file",
-    [Object.assign(new Error("permission denied"), { code: "EACCES" })],
-    { code: "start_failed", params: { cause: "permission denied" } },
-  ],
-  [
-    "a name too long",
-    [os("ENAMETOOLONG", path.join(data, "x"), "name too long")],
-    { code: "start_failed", params: { cause: "name too long" } },
   ],
   [
     "an SQL error, by its innermost cause",

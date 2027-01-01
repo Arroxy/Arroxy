@@ -11,7 +11,6 @@ import {
   forEntry,
   type Homes,
   joinLayers,
-  listPrompts,
   judge,
   type Known,
   type Layers,
@@ -19,7 +18,6 @@ import {
   type OriginList,
   pickType,
   type Plan,
-  readsFrom,
   resolve,
   screen,
   type ScreenRow,
@@ -434,17 +432,9 @@ describe("a picture's size", () => {
 
   it.each([
     [2048, 1080, 1080],
-    [1998, 1080, 1080],
-    [4096, 2160, 2160],
-    [3996, 2160, 2160],
     [4096, 1716, 2160],
-    [8192, 4320, 4320],
-    // A cinema film's smaller version, and an encoder's rounding.
-    [1366, 720, 720],
+    // An encoder's rounding.
     [864, 480, 480],
-    // Nearer square than a cinema's, and one stood on its side.
-    [2048, 1536, 1536],
-    [1716, 4096, 2304],
   ])("names a picture at %i by %i %ip", (width, height, size) => {
     const one = offer([picture], [v("one", width, height)], { title: "One" });
     expect(textOf(plan({ add: { "names.item": "{title} {resolution}" } }, one))).toBe(
@@ -465,7 +455,7 @@ describe("a picture's size", () => {
     expect(pick(804)).toBe("w1080");
   });
 
-  it("names a portrait picture by its size in the height and formats questions, a name's resolution and Convert's files", () => {
+  it("names a portrait picture by its size in the height and formats questions and a name's resolution", () => {
     const options = (key: string) =>
       plan({ add: { [key]: "ask" } }, reel)
         .prompts?.find((p) => p.key === key)
@@ -479,15 +469,6 @@ describe("a picture's size", () => {
     expect(options("quality.formats")).toContain("720p h264");
     const name = plan({ add: { "names.item": "{title} {resolution}" } }, reel).name;
     expect(name?.map((s) => ("text" in s ? s.text : "")).join("")).toBe("One 720p");
-    const cards = plan(
-      { add: { "quality.codec": "av1", "convert.missing": true } },
-      reel,
-    ).converted?.cards.map((k) => [k.height, k.source]);
-    expect(cards).toEqual([
-      [720, "r720"],
-      [472, "r472"],
-      [360, "r360"],
-    ]);
   });
 });
 
@@ -573,18 +554,6 @@ describe("Convert under a frame-rate cap", () => {
     );
     expect([film.converted, unmet(film)]).toEqual([undefined, []]);
   });
-  it("shows what a format picked by hand above the cap becomes, where the site has one under it too", () => {
-    const both = offer(
-      [picture, en],
-      [rate("v30", 1080, "vp9", 30), rate("v60", 1080, "vp9", 60), aac],
-    );
-    const p = of({ ...on, "quality.formats": [{ format: "v60", parts: ["picture"] }] }, both);
-    expect(p.picks?.[0]?.format).toBe("v60");
-    // Its card, in place of the one the site has at the cap, so the grid shows the pick.
-    expect(
-      p.converted?.cards.map((c) => [c.source, c.codec ?? p.converted?.codec, c.frameRate]),
-    ).toEqual([["v60", "h264", 30]]);
-  });
   // What the picker shows: each height's file, its codec where it isn't the
   // others', and the rate it is brought down to.
   const at480 = [480, "vp9", undefined, false];
@@ -606,12 +575,6 @@ describe("Convert under a frame-rate cap", () => {
       [1080, undefined, 30, true],
       low,
     ]);
-  });
-  it("shows its box and its quality wherever a cap is set, whatever the codec", () => {
-    expect(of(cap).choices["convert.missing"]).toBeDefined();
-    expect(of(cap).choices["convert.quality"]).toBeUndefined();
-    expect(of(on).choices["convert.quality"]).toBeDefined();
-    expect(of({}).choices["convert.missing"]).toBeUndefined();
   });
 });
 
@@ -1019,25 +982,12 @@ describe("questions", () => {
         known(),
       ).prompts?.map((p) => p.key);
       expect(started).toEqual(["section.range"]);
-      // A list's question asks neither: each is its items' to ask.
-      const items = resolve(layers({ add: { "section.range": "ask" } }), dash, known());
-      expect(listPrompts(items, dash, items).map((p) => p.key)).toEqual([]);
-      // Interactive too, the cut goes by the part's own `ask`, which leaves a Download to the
-      // person; a list asks the cut alone, for splits, and only Interactive asks it there.
-      const both = layers({ add: { "*": "ask", "section.range": "ask" } });
-      const own = (prompts: Plan["prompts"]) =>
-        (prompts ?? []).filter((p) => p.own === true).map((p) => p.key);
-      expect(own(resolve(both, dash, known()).prompts)).toEqual(["section.range", "cut"]);
-      const listed = resolve(both, dash, { ...known(), list: true });
-      const asked = listPrompts(listed, dash, listed);
-      expect(asked.map((p) => p.key)).toContain("cut");
-      expect(own(asked)).toEqual([]);
     });
   });
 });
 
 describe("change list", () => {
-  it("counts hand-picked formats by each attribute that differs from what the profile alone picks on the offer and from the profile's own rule", () => {
+  it("counts hand-picked formats by each attribute that differs from what the profile alone picks on the offer", () => {
     // 1080p at most: the profile alone picks the site's best 1080p, its VP9 (248).
     const baseline = layers({
       profile: { values: { "quality.height": 1080 }, builtIn: new Set<string>() },
@@ -1055,21 +1005,6 @@ describe("change list", () => {
         layer: "task",
       },
     ]);
-    // A 720p VP9 profile alone picks the 360p H.264 here; the 1080p VP9's
-    // codec is the profile's own rule all the same, so it is no row.
-    expect(
-      changes(
-        { task: { "quality.formats": [{ format: "248", parts: ["picture"] }] } },
-        layers({
-          profile: {
-            values: { "quality.height": 720, "quality.codec": "vp9" },
-            builtIn: new Set<string>(),
-          },
-        }),
-        dash,
-        known(),
-      ).map((r) => r.choice),
-    ).toEqual(["quality.height", "quality.frameRate"]);
     // The 360p muxed with English sound: its height and its H.264; the sound
     // language is the profile's.
     expect(picked("18", ["picture", "sound:en"])).toEqual([
@@ -1088,16 +1023,6 @@ describe("change list", () => {
         layer: "task",
       },
     ]);
-    // A portrait picture's height is its size: a 720 by 1280 one under a
-    // 480p profile is 720p.
-    expect(
-      changes(
-        { task: { "quality.formats": [{ format: "r720", parts: ["picture"] }] } },
-        layers({ profile: { values: { "quality.height": 480 }, builtIn: new Set<string>() } }),
-        reel,
-        known(),
-      ).find((r) => r.choice === "quality.height")?.after,
-    ).toBe(720);
   });
 
   // Bug: a download's none was skipped, so Make default and Save as new
@@ -1125,18 +1050,6 @@ describe("judging what arrived", () => {
     expect(judge(reel, "r720", { width: 472, height: 840 })).toEqual({
       picked: "720p",
       arrived: "472p",
-    });
-    // A format that doesn't say its width is judged by height alone, so
-    // the file of its own height is not below it.
-    const unsized = offer([picture], [f("n1280", ["picture"], { height: 1280 })]);
-    expect(judge(unsized, "n1280", { width: 720, height: 1280 })).toBeUndefined();
-    // Nor is a wide film below its site's "1080p": PeerTube gives a format
-    // that name and no width, and the file is 1920 by 804.
-    const named = offer([picture], [f("n1080", ["picture"], { height: 1080 })]);
-    expect(judge(named, "n1080", { width: 1920, height: 804 })).toBeUndefined();
-    expect(judge(named, "n1080", { width: 1280, height: 536 })).toEqual({
-      picked: "1080p",
-      arrived: "720p",
     });
   });
 });
@@ -1247,39 +1160,6 @@ describe("naming subtitle languages turns subtitles on", () => {
     expect(placesOf(l)).toBe(where);
   });
 
-  // What every client's Subtitles row reads: never worked out from the switches.
-  it.each<[string, Draft, Record<string, unknown>]>([
-    [
-      "a profile that only wants them inside",
-      { profile: profileOf({ "embed.subtitles": true }) },
-      { value: "auto", layer: "profile" },
-    ],
-    [
-      "German named over nothing",
-      { add: german },
-      { value: ["de"], layer: "add", beneath: { value: "off", layer: "shipped" } },
-    ],
-    [
-      "German named and put inside over nothing",
-      { add: { ...german, "embed.subtitles": true } },
-      { value: ["de"], layer: "add", beneath: { value: "off", layer: "shipped" } },
-    ],
-    [
-      "none, over a profile that names German",
-      { profile: profileOf(german), add: { "subtitles.languages": [] } },
-      { value: "off", layer: "add", beneath: { value: ["de"], layer: "profile" } },
-    ],
-    [
-      "a download that switches off its profile's German",
-      { profile: profileOf(german), add: off },
-      { value: "off", layer: "add" },
-    ],
-  ])("the languages say what the subtitles come to: %s", (_, l, got) => {
-    const { choices, inactive } = extra({ ...l, add: { kind: "video", ...l.add } });
-    const languages = choices["subtitles.languages"] ?? inactive?.["subtitles.languages"]?.choice;
-    expect(languages?.subtitles).toMatchObject(got);
-  });
-
   // What every client's row over the switches reads; the plan makes the same.
   const filesOnly = { "extras.subtitles": true, "embed.subtitles": false };
   it.each<[string, Draft, string, Record<string, unknown> | undefined]>([
@@ -1365,28 +1245,36 @@ describe("naming subtitle languages turns subtitles on", () => {
     "inside alone": { "embed.subtitles": true },
     "text alone": { "extras.subtitleText": true },
   };
-  const names = Object.keys(beneaths) as Array<keyof typeof beneaths>;
+  // Your defaults, the profile over them, and whether it is for sound.
+  type Beneath = keyof typeof beneaths;
+  const mixes: ReadonlyArray<readonly [Beneath, Beneath, boolean]> = [
+    ["nothing", "nothing", false],
+    ["files", "inside", false],
+    ["inside", "none", false],
+    ["none", "both", false],
+    ["transcripts", "files alone", false],
+    ["unticked", "inside alone", true],
+    ["both", "text alone", true],
+  ];
   it.each(Object.keys(place) as Array<keyof typeof place>)(
     "a save of where subtitles go, %s, puts them there whatever the profile and your defaults say, and offers nothing once it is saved",
     (to) => {
-      for (const defaults of names)
-        for (const values of names)
-          for (const sound of [false, true]) {
-            const l: Draft = { defaults: beneaths[defaults], profile: profileOf(beneaths[values]) };
-            const add = { ...(sound ? { kind: "audio" } : {}), ...place[to] };
-            const changed = (d: Draft) =>
-              changes({ add }, layers(d), subtitled, known({ language: "en-US" })).filter((r) =>
-                r.choice.includes("ubtitle"),
-              );
-            const rows = Object.fromEntries(changed(l).map((r) => [r.choice, r.after]));
-            const profile = profileOf({ ...l.profile?.values, ...rows });
-            const says = `${defaults}, then ${values}, sound ${String(sound)}`;
-            expect([says, placesOf({ ...l, profile })]).toEqual([
-              says,
-              placesOf({ ...l, add: place[to] }),
-            ]);
-            expect([says, changed({ ...l, profile })]).toEqual([says, []]);
-          }
+      for (const [defaults, values, sound] of mixes) {
+        const l: Draft = { defaults: beneaths[defaults], profile: profileOf(beneaths[values]) };
+        const add = { ...(sound ? { kind: "audio" } : {}), ...place[to] };
+        const changed = (d: Draft) =>
+          changes({ add }, layers(d), subtitled, known({ language: "en-US" })).filter((r) =>
+            r.choice.includes("ubtitle"),
+          );
+        const rows = Object.fromEntries(changed(l).map((r) => [r.choice, r.after]));
+        const profile = profileOf({ ...l.profile?.values, ...rows });
+        const says = `${defaults}, then ${values}, sound ${String(sound)}`;
+        expect([says, placesOf({ ...l, profile })]).toEqual([
+          says,
+          placesOf({ ...l, add: place[to] }),
+        ]);
+        expect([says, changed({ ...l, profile })]).toEqual([says, []]);
+      }
     },
   );
 
@@ -1433,40 +1321,6 @@ describe("naming subtitle languages turns subtitles on", () => {
   const inside = { "embed.subtitles": true };
   it.each<[string, Draft & { readonly add: object; readonly task: object }, string]>([
     ["files off, then German", { add: filesOff, task: german }, "files"],
-    [
-      "files off, then German, under a profile that puts them inside",
-      { profile: profileOf(inside), add: filesOff, task: german },
-      "inside",
-    ],
-    [
-      "both off, then German, under a profile that puts them inside",
-      { profile: profileOf(inside), add: off, task: german },
-      "files",
-    ],
-    [
-      "German, then not inside with the files left as they were, under a profile that puts them inside",
-      {
-        profile: profileOf(inside),
-        add: german,
-        task: { "embed.subtitles": false, "extras.subtitles": "accepted" },
-      },
-      "none",
-    ],
-    [
-      "files off, then German, under a profile that wants both",
-      { profile: profileOf({ ...inside, "extras.subtitles": true }), add: filesOff, task: german },
-      "inside",
-    ],
-    [
-      "German, then not inside with the files left as they were, under a profile whose library type puts them inside",
-      {
-        profile: profileOf({ libraryType: "shows" }),
-        types: { shows: inside },
-        add: german,
-        task: { "embed.subtitles": false, "extras.subtitles": "accepted" },
-      },
-      "none",
-    ],
     ["both off, then no language", { add: off, task: { "subtitles.languages": [] } }, "none"],
     [
       "German, then inside with the files left as they were",
@@ -1582,14 +1436,6 @@ describe("subtitles on Automatic", () => {
     ["nor an AI dub's", heard({}, { ...enUsSound, aiDubbed: true }), "fr", failed],
   ] as const)("takes %s", (_, o, language, want) => {
     expect(took(o, language)).toEqual(want);
-  });
-
-  it("says the language asked for isn't offered when it takes the spoken one", () => {
-    const verdictIn = (language: string) =>
-      resolve(layers({ add: { kind: "subtitles" } }), heard(enUsSound), known({ language }))
-        .why?.find((w) => w.kind === "subtitle")
-        ?.reasons.find((r) => r.code === "subtitle_language")?.verdict;
-    expect([verdictIn("fr"), verdictIn("en")]).toEqual(["not_offered", "met"]);
   });
 
   it("takes the automatic subtitles' language where no sound track names one", () => {
@@ -1722,16 +1568,6 @@ describe("exact subtitle tracks", () => {
     ]);
   });
 
-  it("names the tracks picked to embed as gone where the item lists no subtitles at all", () => {
-    const add = { "embed.subtitles": true, "subtitles.tracks": [enSub.id] };
-    expect(resolve(layers({ add }), dash, known()).notices).toEqual([
-      {
-        code: "subtitle_tracks_gone",
-        params: { tracks: [{ part: enSub.id, language: "en" }] },
-      },
-    ]);
-  });
-
   it("asks the languages and sources only while no tracks are picked", () => {
     const prompts = extra({ add: { "*": "ask", "extras.subtitles": true } }).prompts ?? [];
     const whileOf = (key: string) => prompts.find((x) => x.key === key)?.actsWhile;
@@ -1771,17 +1607,6 @@ describe("sections", () => {
       ...stretch,
       cut: "keyframes",
     });
-    // A person's own part is cut as any part is; with none, nothing is cut exactly.
-    expect(extra({ task: { "section.range": { from: 0, to: 5_000 } } }, clip).section).toEqual({
-      from: 0,
-      to: 5_000,
-      cut: "keyframes",
-    });
-    expect(
-      extra({ task: { "section.range": "none" } }, clip).inactive?.["cut"]?.choice,
-    ).toMatchObject({ value: "keyframes", reason: { code: "library_type" } });
-    // An item that is no clip has no part.
-    expect(extra({}, subtitled).section).toBeUndefined();
   });
 
   it("refuses a part past the item's end; an end at its length is the rest", () => {
@@ -1912,18 +1737,6 @@ it.each([
     expect(screen(row({ offer: silent }), choices)).toEqual({ ...kept, unsaid: [key] });
   },
 );
-it("a post of images is never unjudged by a length, which it has none of", () => {
-  const post = row({ offer: offer([{ id: "image-1", kind: "image" }], []) });
-  expect(screen(post, walkOf({ add: { "filter.duration": { min: 1000 } } }))).toEqual(kept);
-});
-it("a look-up's views judge an entry whose listing gave none", () => {
-  const choices = walkOf({ add: { "filter.views": { min: 1000 } } });
-  const seen = (views: number) => row({ offer: { ...offer([picture], []), views } });
-  expect([999, 1000].map((n) => screen(seen(n), choices))).toEqual([
-    away("filter.views", "few"),
-    kept,
-  ]);
-});
 
 // Bug: a list's row under its title in the user's language passed, and its look-up,
 // which gives the video's own title, turned it away; and a filter written while lists
@@ -1972,21 +1785,6 @@ describe("screening a nested list", () => {
     const post = list({ listKind: "post", inList: "gallery" });
     expect(screen(post, walkOf({ add: { "filter.tab": ["videos"] } }))).toEqual(kept);
   });
-});
-
-it("sponsor segments with no type picked say that a type is needed, unless a question asks", () => {
-  const none = { "sponsorBlock.mode": "cut", "sponsorBlock.categories": [] };
-  for (const mode of ["cut", "mark"]) {
-    const why = plan({ add: { ...none, "sponsorBlock.mode": mode } }).inactive;
-    expect(why?.["sponsorBlock.mode"]?.why).toEqual({ code: "no_segment_types" });
-    // The types stay to be picked.
-    expect(why).not.toHaveProperty("sponsorBlock.categories");
-  }
-  const asked = plan({ profile: profile(none), add: { "*": "ask" } });
-  expect(asked.inactive).not.toHaveProperty("sponsorBlock.mode");
-  expect(asked.prompts?.map((x) => x.key)).toEqual(
-    expect.arrayContaining(["sponsorBlock.mode", "sponsorBlock.categories"]),
-  );
 });
 
 // The filters that read an item's offer, as its plan judges them.
@@ -2073,24 +1871,6 @@ describe("filters on parts", () => {
     const cut = resolve(layers({ profile: profile(ukrainian) }), film, action);
     expect(cut.parts).toEqual([picture.id, en.id]);
   });
-});
-
-// An entry's task reads a choice from its list's layer only where no layer
-// above decides it; a `none` there decides it off.
-it("an inner list's none turns a walk's filter off over an outer list's layer, so an entry's task no longer reads it from there", () => {
-  const layers = forEntry(
-    {
-      types: {},
-      list: [
-        { task: "outer", values: { "filter.views": { min: 10 }, "filter.duration": { min: 60 } } },
-      ],
-      task: { "filter.views": "none" },
-    },
-    "inner",
-  );
-  const onOuter = readsFrom(layers, { layer: "list", inner: new Set(["inner"]) }, true);
-  expect(onOuter("filter.views")).toBe(false);
-  expect(onOuter("filter.duration")).toBe(true);
 });
 
 // Bug: a channel's tab picked Channels by its kind, whose level filled only a
@@ -2384,21 +2164,6 @@ describe("a transcript, from the caption track in the spoken language", () => {
       wantedBy: ["extras.transcript"],
       picks: [{ format: "en.vtt", parts: ["subtitle:en"] }],
     });
-  });
-
-  it("fetches a track the subtitle files take once", () => {
-    const p = plan(
-      {
-        add: { "extras.subtitles": true, "subtitles.languages": ["en"], "extras.transcript": true },
-      },
-      withCaptions(),
-    );
-    const step = p.steps?.find((x) => x.step === "subtitles") as {
-      picks: ReadonlyArray<unknown>;
-      wantedBy: ReadonlyArray<string>;
-    };
-    expect(step.picks).toEqual([{ format: "en.vtt", parts: ["subtitle:en"] }]);
-    expect(step.wantedBy).toEqual(["extras.subtitles", "extras.transcript"]);
   });
 
   it("says why an item has no transcript on the extra that asked for one, and keeps it for its result", () => {

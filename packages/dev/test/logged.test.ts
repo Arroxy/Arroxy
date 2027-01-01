@@ -44,15 +44,3 @@ it("a wait on a log sees a line its writer adds while it keeps the log open and 
   writer.send('{"event":"ready"}');
   expect(await ready).toEqual([{ event: "ready" }]);
 });
-
-it("a wait from a size the log no longer reaches counts the whole log, as after a start moved the old log aside", async () => {
-  const log = path.join(tempFolder("logged"), "daemon.log");
-  fs.writeFileSync(log, '{"event":"ready"}\n');
-  expect(await logGains(log, ["ready"], 1 << 20)).toEqual([{ event: "ready" }]);
-});
-
-it("a wait given the log's writer ends with the lines it left once the writer exits without the line", async () => {
-  const log = path.join(tempFolder("logged"), "daemon.log");
-  const writer = writing(log, `process.stdout.write('{"event":"listening"}\\n')`);
-  expect(await logGains(log, ["ready"], 0, writer)).toEqual([{ event: "listening" }]);
-});

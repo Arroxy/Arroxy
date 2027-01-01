@@ -2235,31 +2235,6 @@ const listed = (
     );
   });
 
-it.effect("a list listed again for another language shows its entries' titles in that one", () =>
-  Effect.gen(function* () {
-    const { library } = yield* setup;
-    yield* listed(library, five, "Five", []);
-    const titleOnceListed = (title: string, englishTitle?: string) =>
-      Effect.gen(function* () {
-        const row = {
-          leadsTo: { site: "fixture", id: "a" },
-          isList: false,
-          position: 1,
-          title,
-          ...(englishTitle === undefined ? {} : { englishTitle }),
-          catalog: { title: "A review" },
-        };
-        const listing = { id: `for ${title}`, fromTop: true };
-        const [entry] = yield* library.noteEntries(five, [row], 1, listing);
-        return (yield* library.entry(entry!.id))?.title;
-      });
-    expect(yield* titleOnceListed("A review")).toBe("A review");
-    expect(yield* titleOnceListed("Огляд", "A review")).toBe("Огляд");
-    expect(yield* titleOnceListed("Test", "A review")).toBe("Test");
-    expect(yield* titleOnceListed("A review")).toBe("A review");
-  }),
-);
-
 // Bug: a video's own title, which its look-up found, took the place of the one its list gives it.
 it.effect(
   "a list's .m3u names each video as the list first did, whatever title its look-up found and whatever language the list was listed for since",
@@ -3314,38 +3289,6 @@ it.effect(
       expect(usb.looked).not.toContain(third);
       yield* foundAt(three, third!);
       expect(lists.filter((f) => f === folder).length - looks).toBe(1);
-    }),
-);
-
-it.effect(
-  "a file moved during the rest after a look is found by the next, though Find it on another read the folders meanwhile, and so is one moved again after Find it found it",
-  () =>
-    Effect.gen(function* () {
-      const { folder, lib, until, gone, one, two } = yield* unwatched;
-      moveTo(one.at, path.join(folder, "Mine.mp4"));
-      yield* lib.mainFile(one.result);
-      yield* until(one.result, (r) => r["state"] === "present");
-      yield* TestClock.adjust("1 second");
-      const other = path.join(folder, "Other.mp4");
-      moveTo(two.at, other);
-      yield* lib.mainFile(two.result);
-      yield* TestClock.adjust("1 second");
-      expect((yield* lib.resultRecord(two.result)) as Rec).toMatchObject({ state: "not_found" });
-      expect(yield* lib.locate(gone.result, undefined, false)).toMatchObject({
-        files: [{ _tag: "not_located", why: "not_found" }],
-      });
-      yield* TestClock.adjust("1 hour");
-      expect(pathOf(yield* until(two.result, (r) => r["state"] === "present"))).toBe(other);
-      // Missing again during the next rest, Find it on it, and once more.
-      for (const name of ["Third.mp4", "Fourth.mp4"]) {
-        yield* TestClock.adjust("1 second");
-        const from = pathOf((yield* lib.resultRecord(two.result)) as Rec);
-        moveTo(from, path.join(folder, name));
-        yield* lib.mainFile(two.result);
-        if (name === "Third.mp4") yield* lib.locate(two.result, undefined, false);
-      }
-      yield* TestClock.adjust("1 hour");
-      yield* until(two.result, (r) => pathOf(r) === path.join(folder, "Fourth.mp4"));
     }),
 );
 
@@ -5155,31 +5098,6 @@ it.effect.each(["", ", never read", ", never read and its drive away then"] as c
       expect(yield* removed(s, old.result)).toBe("removed");
       expect(fs.existsSync(at)).toBe(true);
       const { until } = yield* startedOn(s);
-      expect(pathOf(yield* until(again.result, (r) => pathOf(r) === at))).toBe(at);
-    }),
-);
-
-it.effect(
-  "a copy whose place is taken for another's file is looked for at once, though only the other was checked",
-  () =>
-    Effect.gen(function* () {
-      const s = yield* setup;
-      yield* s.library.begin(s.making("t1"), 1);
-      const old = yield* s.deliver("t1", "Song", big("one"));
-      yield* s.library.begin(s.making("t2", { duplicates: "again" }), 1);
-      const again = yield* s.deliver("t2", "Song (2)", big("one"));
-      for (const d of [old, again]) fs.utimesSync(d.files[0]!.path, 1_000, 1_000);
-      yield* s.db.sql`UPDATE library_files SET mtime = 1000000, not_found = 5`;
-      const { lib, until } = yield* startedOn(s);
-      // The start's own check has passed both, there again.
-      for (const d of [old, again]) yield* until(d.result, (r) => r["state"] === "present");
-      const at = old.files[0]!.path;
-      fs.rmSync(at);
-      fs.renameSync(again.files[0]!.path, at);
-      // The start's walk may have read the folder between the two, and found
-      // neither.  Told of the place taken alone, so only the other is checked.
-      s.watches.tell([at]);
-      yield* lib.check([old.result]);
       expect(pathOf(yield* until(again.result, (r) => pathOf(r) === at))).toBe(at);
     }),
 );

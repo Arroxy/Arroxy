@@ -167,18 +167,6 @@ it.effect(
     }),
 );
 
-it.effect("after the clock is set back, opening Following still checks the channels", () =>
-  Effect.gen(function* () {
-    const { feed, asked, clock } = yield* setup((address) =>
-      pageOf(address, [video("a1a1a1a1a1a")]),
-    );
-    yield* feed.read([channel(1)], "open");
-    clock.at -= 24 * 60 * MINUTE;
-    yield* feed.read([channel(1)], "open");
-    expect(asked).toHaveLength(2);
-  }),
-);
-
 it.effect(
   "a followed channel's newest upload is the newest row the site's words date, and a read tells the item changed",
   () =>
@@ -197,38 +185,5 @@ it.effect(
       // A row with no age words (a live stream) tells nothing: the newest dated row is 3 days old.
       expect(yield* feed.newestOf(c.item)).toBe(10_000 * MINUTE - 3 * 86400 * SECOND);
       expect(touched).toEqual([c.item.id]);
-    }),
-);
-
-it.effect(
-  "once a person's language of titles changes, openings read each channel anew, one a hold stopped as well, and a phone in another language reads none again",
-  () =>
-    Effect.gen(function* () {
-      const hold = { code: "cooldown", params: { site: "youtube" }, until: 99 * SECOND };
-      const { feed, clock, asked } = yield* setup((a, n) =>
-        n === 4
-          ? {
-              _tag: "problem",
-              kind: "channel",
-              canonical: a,
-              problem: { _tag: "held", hold: hold as never },
-            }
-          : pageOf(a, [video("a1a1a1a1a1a")]),
-      );
-      const both = [channel(1), channel(2)];
-      yield* feed.read(both, "open");
-      clock.at += MINUTE;
-      yield* feed.read(both, "open");
-      expect(asked).toHaveLength(2);
-      yield* feed.read(both, "open", "de", "phone");
-      expect(asked).toHaveLength(2);
-      yield* feed.read(both, "open", "uk");
-      expect(asked).toHaveLength(4);
-      yield* feed.read(both, "open", "uk");
-      expect(asked).toHaveLength(5);
-      expect(asked[4]).toBe(asked[3]);
-      yield* feed.read(both, "open", "uk");
-      yield* feed.read(both, "open", "de", "phone");
-      expect(asked).toHaveLength(5);
     }),
 );

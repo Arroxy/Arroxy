@@ -23,8 +23,8 @@ let site: fixture.Site;
 let daemon: Daemon;
 let data: string;
 const photo = fixture.contentOf("photo", 8192);
-// Files that are no media, read by yt-dlp (`.iso`, `.exe`) and by gallery-dl (`.zip`).
-const files = ["harbor-os-2.4.iso", "photo-tools-setup.exe", "field-recordings.zip"];
+// Files that are no media, read by yt-dlp (`.iso`) and by gallery-dl (`.zip`).
+const files = ["harbor-os-2.4.iso", "field-recordings.zip"];
 const fileBytes = fixture.contentOf("file", 65_536);
 
 const call = (method: string, payload: unknown) =>

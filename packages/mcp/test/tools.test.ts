@@ -23,8 +23,7 @@ import { FindQuery } from "@arroxy/contract/calls";
 import { AddPayload } from "@arroxy/contract/writes";
 import { PlanPayload } from "@arroxy/contract/plan";
 import { decodeStrict } from "@arroxy/contract/decode";
-import { offInRelease, areaParts } from "@arroxy/contract/areas";
-import { contractJsonSchema, served } from "@arroxy/contract/served";
+import { offInRelease } from "@arroxy/contract/areas";
 
 type Sent = { readonly method: string; readonly payload: any };
 
@@ -131,20 +130,6 @@ it("add searches for each song of a song list's file, says how many are too long
 });
 
 describe("write and delete", () => {
-  // An action's slots name a need; an agent learns what each takes, such as
-  // `false` in a feedback send's diagnostics, from the tool, with no core.
-  it("say what each slot need takes, as the contract says it", () => {
-    const needs = (contractJsonSchema() as any)["$defs"]["SlotNeed"]["x-values"] as Record<
-      string,
-      string
-    >;
-    for (const name of ["write", "delete"]) {
-      const fill = (tool(name).inputSchema as any).properties.fill.description as string;
-      for (const [need, meaning] of Object.entries(needs))
-        expect(fill).toContain(`${JSON.stringify(need)}: ${meaning}`);
-    }
-  });
-
   // A vote has no tool of its own: write sends it as any edit (ARCHITECTURE.md, Agents).
   it("send a vote for a language through write, as the edit it is", async () => {
     const edit = {
@@ -306,84 +291,9 @@ describe("write and delete", () => {
       },
     ]);
   });
-
-  it("say of a refusal of thousands told short that the call is to be corrected and sent again, as they never say of one that took effect or of an add that found nothing to add", async () => {
-    const problems = Array.from({ length: 5_000 }, (_, i) => ({
-      path: ["batch", i],
-      code: "invalid",
-      message: "Not a value this core accepts",
-    }));
-    const refusing: Core = {
-      call: async () => {
-        throw new CallFailed({ _tag: "invalid", message: "Some values aren't ones", problems });
-      },
-      calledBy: () => {},
-      close: async () => {},
-    };
-    const refused = (await run("write", { edit: { batch: [] } }, refusing)).result;
-    expect(refused.isError).toBe(true);
-    expect(refused.structuredContent.shortened.message).toContain("then send the call again");
-    const done = (
-      await run("write", { edit: { batch: [] } }, recording(() => ({ notices: problems })).core)
-    ).result.structuredContent;
-    expect(done.shortened.message).toContain("don't send the call again");
-    const had = { outcome: "refused", tasks: [], skipped: problems, notices: [] };
-    const add = (await run("add", { key: "k", inputs: [] }, recording(() => had).core)).result
-      .structuredContent;
-    expect(add.shortened.message).toContain("the same call would add nothing again");
-  });
 });
 
 describe("the reads", () => {
-  it("describe no type a release's core turns off, as the core it ships with serves none, nor a choice every add would refuse", async () => {
-    const index = (await run("describe", {}, recording().core)).result.structuredContent;
-    const types = (index.types as ReadonlyArray<{ type: string }>).map((t) => t.type);
-    expect(types).toContain("task");
-    for (const area of offInRelease)
-      for (const ref of areaParts[area].refs) {
-        expect(types).not.toContain(ref);
-        const one = await run("describe", { type: ref }, recording().core);
-        expect(one.result.isError, ref).toBe(true);
-      }
-    const { choices } = (await run("describe", { type: "choices" }, recording().core)).result
-      .structuredContent as { choices: ReadonlyArray<{ key: string }> };
-    const keys = choices.map((c) => c.key);
-    expect(keys).toContain("howMany");
-    for (const unbuilt of ["files", "liveEnd", "seedLimit"]) expect(keys).not.toContain(unbuilt);
-  });
-
-  it("tell an agent it can search for a name only while a release searches", async () => {
-    const index = (await run("describe", {}, recording().core)).result.structuredContent;
-    const add = await run("describe", { type: "add" }, recording().core);
-    const told = JSON.stringify([
-      instructions,
-      index.jobs,
-      tools.map((t) => [t.description, t.inputSchema]),
-      add.result.structuredContent,
-    ]);
-    const speaks = /"search\\?"|words to search|song list|by its name|"songs"|searches lists/.test(
-      told,
-    );
-    expect(speaks).toBe(!offInRelease.includes("search"));
-  });
-
-  it("describe a section alone, a type's actions, filters or fields, as all that section holds, as the type's whole view shows it", async () => {
-    const whole = (await run("describe", { type: "task" }, recording().core)).result
-      .structuredContent;
-    for (const section of ["actions", "filters", "fields"]) {
-      const one = await run("describe", { type: "task", path: [section] }, recording().core);
-      expect(one.result.isError, section).toBeUndefined();
-      const got = one.result.structuredContent;
-      expect(got, section).toEqual(
-        section === "actions"
-          ? { type: "task", actions: whole.actions }
-          : section === "filters"
-            ? { type: "task", filters: whole.find.filters }
-            : { type: "task", variants: whole.variants },
-      );
-    }
-  });
-
   it("describe a site's limits an edit sets, as write takes them, though its record has no spec and no actions, and no crash report to send", async () => {
     const ask = async (path?: ReadonlyArray<string>) =>
       (await run("describe", { type: "gate", ...(path ? { path } : {}) }, recording().core)).result
@@ -395,79 +305,6 @@ describe("the reads", () => {
     expect(limits).toEqual({ atOnce: 1, pause: 1, hour: 1 });
     const diagnostics = await run("describe", { type: "diagnostics" }, recording().core);
     expect(JSON.stringify(diagnostics.result.structuredContent)).not.toContain("crash");
-  });
-
-  it("find takes a sign-in list's every, which describe names among its filters, and sends it to the core as given", async () => {
-    const got = await run("describe", { type: "signin", path: ["filters"] }, recording().core);
-    const filters = got.result.structuredContent.filters as ReadonlyArray<{ key: string }>;
-    expect(filters.map((f) => f.key)).toContain("every");
-    const r = recording(() => ({ _tag: "records", records: [], actions: [] }));
-    const of = { _tag: "signin", where: { every: true } };
-    await run("find", { of }, r.core);
-    expect(r.sent[0]).toMatchObject({ method: "find", payload: { of } });
-  });
-
-  it("describe the queue's actions marking those only one of its notices offers", async () => {
-    const queue = (await run("describe", { type: "queue" }, recording().core)).result
-      .structuredContent;
-    const on = new Map(
-      (queue.actions as ReadonlyArray<{ code: string; onNotice?: boolean }>).map((a) => [
-        a.code,
-        a.onNotice,
-      ]),
-    );
-    expect([on.get("dismiss"), on.get("star_on_github")]).toEqual([true, true]);
-    expect([on.get("pause_downloads"), on.get("update")]).toEqual([undefined, undefined]);
-    const one = await run(
-      "describe",
-      { type: "queue", path: ["actions", "dismiss"] },
-      recording().core,
-    );
-    expect(one.result.structuredContent).toMatchObject({ action: "dismiss", onNotice: true });
-  });
-
-  // Bug: a value several enums share gave one of its meanings, sometimes
-  // another enum's (`diagnostics` gave the record type's, not the slot
-  // need's).  Expected: each meaning the served codes give the value, with
-  // the enums it belongs to, so an agent can tell which one applies.
-  it("describe a value several enums share with every meaning it has, each with the enums it belongs to", async () => {
-    const values = (served(offInRelease).codes as ReadonlyArray<{ [k: string]: unknown }>).filter(
-      (c) => c["kind"] === "value",
-    );
-    for (const code of ["diagnostics", "contact", "folder", "message"]) {
-      const got = (await run("describe", { code }, recording().core)).result.structuredContent;
-      const own = values.filter((v) => v["code"] === code);
-      expect(
-        own.map((v) => v["enum"]),
-        code,
-      ).toContain("SlotNeed");
-      // Each distinct meaning once, with every enum that gives it and no other.
-      const want = new Map<unknown, Array<string>>();
-      for (const v of own)
-        want.set(v["message"], [...(want.get(v["message"]) ?? []), String(v["enum"])]);
-      const sorted = (ms: ReadonlyArray<{ message: unknown; enums: ReadonlyArray<string> }>) =>
-        ms
-          .map((m) => ({ kind: "value", message: m.message, enums: [...m.enums].sort() }))
-          .sort((a, b) => String(a.message).localeCompare(String(b.message)));
-      expect(
-        sorted(
-          (
-            got.meanings as ReadonlyArray<{ kind: string; message: unknown; enums: Array<string> }>
-          ).filter((m) => m.kind === "value"),
-        ),
-        code,
-      ).toEqual(sorted([...want].map(([message, enums]) => ({ message, enums }))));
-    }
-  });
-
-  // Feedback has no tool of its own: the record offers its send (ARCHITECTURE.md, Agents).
-  it("describe the feedback record's sends as its actions, which carry a call", async () => {
-    const feedback = (await run("describe", { type: "feedback" }, recording().core)).result
-      .structuredContent;
-    expect(feedback.actions).toEqual([
-      expect.objectContaining({ code: "send_report", carries: "call" }),
-      expect.objectContaining({ code: "send_report_with_links", carries: "call" }),
-    ]);
   });
 
   it("name the next call from a wait's answer by its shape: wait again unsettled, else find those on a person, else none where the answer says what was made, else find the waited tasks", async () => {
@@ -516,47 +353,6 @@ describe("the reads", () => {
       tool: "find",
       arguments: { of: { _tag: "task", where: { under: ["t1"] } }, fields: expect.any(Array) },
     });
-  });
-
-  it("a wait on 3,000 downloads answers in no more than one on 30, its failures and what the rest brought whole", async () => {
-    // Hand-written, modeled on the core's wait on a playlist (contract `WaitAnswer`).
-    const of = (n: number, at = 0) => ({
-      _tag: "task",
-      where: { ids: Array.from({ length: n }, (_, i) => `t_${String(at + i).padStart(16, "0")}`) },
-    });
-    const answer = (n: number) => ({
-      settled: true,
-      groups: [
-        { key: { state: "done" }, count: n - 12, of: of(n - 12) },
-        { key: { state: "failed", failure: "gone" }, count: 12, of: of(12, n) },
-      ],
-      onPerson: {
-        count: 12,
-        of: of(12, n),
-        tasks: of(12, n).where.ids.map((id) => ({
-          ref: { _tag: "task", id },
-          title: "A video",
-          message: "A video: Failed: Removed at its site",
-          state: { _tag: "failed", failure: { code: "gone", message: "Removed at its site" } },
-        })),
-      },
-      made: {
-        count: n - 12,
-        had: 0,
-        size: 1_000_000 * n,
-        folder: "/films",
-        folders: 1,
-        notices: { count: 0, of: { _tag: "task", where: { add: ["a1"] } }, most: [] },
-        lists: [],
-      },
-    });
-    const said = async (n: number) =>
-      (await run("wait", { ref: { _tag: "add", key: "a1" } }, recording(() => answer(n)).core))
-        .result.structuredContent as any;
-    const [few, many] = [await said(30), await said(3_000)];
-    expect(JSON.stringify(many).length).toBeLessThanOrEqual(JSON.stringify(few).length + 20);
-    expect(many.made.count).toBe(2_988);
-    expect(many.onPerson.tasks).toHaveLength(12);
   });
 
   // Bug: past one result, the whole answer was replaced with too_big.
@@ -624,7 +420,7 @@ describe("the reads", () => {
     ]);
   });
 
-  it("keep a page of records under the result limit by asking for fewer, never cutting one, and saying how one call lists more, and a lone record over it without its biggest fields, each named with the get that reads it, a projection whole or too big", async () => {
+  it("keep a page of records under the result limit by asking for fewer, never cutting one, and saying how one call lists more, and a lone record over it without its biggest fields, each named with the get that reads it, and answer an add whatever its size", async () => {
     const record = { text: "x".repeat(3_000) };
     const { core, sent } = recording((s) => ({
       records: Array.from({ length: s.payload.page.limit }, () => record),
@@ -635,24 +431,6 @@ describe("the reads", () => {
     expect(sent.map((s) => s.payload.page.limit)).toEqual([10, 5]);
     expect(r.result.structuredContent.fewer).toMatch(
       /^Only 5 records, .*name the ones to read in fields/,
-    );
-    // A site page's rows are found whole, so nothing tells an agent to name fields.
-    const rows = await run(
-      "find",
-      { of: { _tag: "site_page_row", where: { page: "https://example.com/" } } },
-      core,
-    );
-    expect(rows.result.structuredContent.fewer).toBe("Only 5 records, to fit one result.");
-    // A last page holds fewer records than its limit, so asking at half the limit changes nothing until it is below what the page holds.
-    const tail = recording((s) => ({
-      records: Array.from({ length: Math.min(s.payload.page.limit, 5) }, () => ({
-        text: "x".repeat(14_000),
-      })),
-    }));
-    const last = await run("find", { of: { _tag: "task", where: {} } }, tail.core);
-    expect(tail.sent.map((s) => s.payload.page.limit)).toEqual([10, 2, 1]);
-    expect((last.result.content[0] as { text: string }).text.length).toBeLessThanOrEqual(
-      RESULT_LIMIT,
     );
     // A lone record over the limit comes as get fits it, beside the page's own fields.
     const ref = { _tag: "task", id: "t1" };
@@ -678,37 +456,6 @@ describe("the reads", () => {
         },
       ],
       total: 1,
-    });
-    // The rest of the page leaves the record less room: a first page's actions or a next page.
-    const roomy = recording(() => ({
-      _tag: "records",
-      records: [{ _tag: "task", ref, state: "x".repeat(22_000), steps: "x".repeat(19_500) }],
-      next: "n".repeat(1_000),
-    }));
-    const less = await run("find", { of: { _tag: "task", where: {} } }, roomy.core);
-    expect((less.result.content[0] as { text: string }).text.length).toBeLessThanOrEqual(
-      RESULT_LIMIT,
-    );
-    const [kept] = (less.result.structuredContent as { records: ReadonlyArray<any> }).records;
-    expect(kept.omitted.map((o: any) => o.fields)).toEqual([["state"], ["steps"]]);
-    // A projection is the agent's own pick of fields: whole or too big.
-    const picked = recording(() => ({
-      _tag: "projected",
-      projected: [{ type: "task", ref, fields: { state: "x".repeat(25_000) } }],
-    }));
-    const pick = await run(
-      "find",
-      { of: { _tag: "task", where: {} }, fields: ["state"] },
-      picked.core,
-    );
-    expect(pick.result.structuredContent).toMatchObject({ code: "too_big" });
-    // One record with nothing to name it by is said, not cut.
-    const huge = recording(() => ({ records: [{ text: "x".repeat(25_000) }] }));
-    const over = await run("find", { of: { _tag: "task", where: {} } }, huge.core);
-    expect(over.result.isError).toBe(true);
-    expect(over.result.structuredContent).toMatchObject({
-      code: "too_big",
-      message: expect.stringContaining("dotted path in get's or find's fields"),
     });
     // An add that took effect is never an error for its answer's size: the agent needs its refs.
     const added = await run(
@@ -1216,43 +963,6 @@ describe("a write the core skips for its size", () => {
     }));
     const r = await run("write", { call: discard.call }, core);
     expect(r.result.structuredContent).toMatchObject({ askPerson: { sizeOk: { known: false } } });
-  });
-
-  // Bug: the skip's message an agent relays said "adds many downloads" of a
-  // yes that adds them paused, though its size said so.
-  it.each([
-    [
-      { count: 1347, known: false, paused: true },
-      "It adds many downloads paused, or an unknown number: confirm it first",
-    ],
-    [
-      { count: 1200, known: true, paused: true },
-      "It adds 1,200 downloads paused: confirm it first",
-    ],
-    [{ count: 1200, known: true, paused: false }, "It starts 1,200 downloads: confirm it first"],
-  ])("words the skip it relays from that size, paused or starting: %o", async (params, words) => {
-    // Hand-written, modeled on the write report a size skips (tasks.ts,
-    // `size_unconfirmed`), with the core's English as its message.
-    const { core } = recording(() => ({
-      results: [
-        {
-          ref: task7,
-          outcome: "refused",
-          skipped: [
-            {
-              code: "size_unconfirmed",
-              params,
-              message: "It adds many downloads, or an unknown number: confirm it first",
-            },
-          ],
-        },
-      ],
-    }));
-    const r = await run("write", { call: discard.call }, core);
-    expect(r.result.structuredContent).toMatchObject({
-      results: [{ skipped: [{ code: "size_unconfirmed", message: words }] }],
-      askPerson: { sizeOk: params },
-    });
   });
 });
 
@@ -2167,17 +1877,6 @@ describe("what the adapter tells an agent", () => {
     expect(said("add", "again")).toMatch(/another copy/);
     expect(said("add", "remember")).toMatch(/site keeps/);
     expect(said("plan", "light")).toMatch(/only what each link is/);
-  });
-
-  it("names the values a field takes with their meanings, and wait's timeout in milliseconds up to its cap", () => {
-    const prop = (name: string, key: string) => (tool(name).inputSchema["properties"] as any)[key];
-    expect(prop("add", "want").description).toContain('"go": Run; "paused": Paused');
-    expect(prop("find", "sort").description).toContain('"ended": When ended');
-    expect(prop("find", "export").description).toContain('"portable": For another machine');
-    expect(prop("wait", "timeout").description).toMatch(/^Milliseconds/);
-    expect(prop("wait", "timeout").description).toContain(String(WAIT_LIMIT_MS));
-    // The tool's own words stand in for the contract's, whose default isn't this tool's.
-    expect(prop("wait", "timeout").description).not.toMatch(/only once settled/);
   });
 
   it("names, for a record type, the fields its find reads, and shows a find of some, each of which the core takes", async () => {

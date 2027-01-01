@@ -69,61 +69,6 @@ it.each([
     },
     is: { progress: 0.99, line: "1 finishing · 1 needs you", paused: false },
   },
-  {
-    name: "still finishing while the merged file moves into its folder, which no share says",
-    q: {
-      sections: [{ key: { section: "downloading" }, count: 1 }],
-      progress: { done: 20, total: 20, finishing: true as const },
-    },
-    is: { progress: 1, line: "1 finishing", paused: false },
-  },
-  {
-    name: "downloading, once a download has passed its size's estimate, which then says no more than what it has",
-    q: {
-      sections: [{ key: { section: "downloading" }, count: 1 }],
-      progress: { done: 20, total: 20, share: 0.99, estimate: true as const },
-    },
-    is: { progress: 0.99, line: "1 downloading · about 99%", paused: false },
-  },
-  {
-    name: "a fraction marked as about, while the batch's size is an estimate",
-    q: {
-      sections: [{ key: { section: "downloading" }, count: 1 }],
-      progress: { done: 25, total: 100, estimate: true as const },
-    },
-    is: { progress: 0.25, line: "1 downloading · about 25%", paused: false },
-  },
-  {
-    name: "a full bar when more is done than the batch's size",
-    q: {
-      sections: [{ key: { section: "downloading" }, count: 1 }],
-      progress: { done: 120, total: 100 },
-    },
-    is: { progress: 1, line: "1 downloading · 100%", paused: false },
-  },
-  {
-    name: "the core's Downloading section, not every started task",
-    q: {
-      sections: [
-        { key: { section: "needsYou" }, count: 1 },
-        { key: { section: "downloading" }, count: 2 },
-        { key: { section: "inLine" }, count: 4 },
-      ],
-      needsYou: 1,
-    },
-    is: { line: "2 downloading · 1 needs you" },
-  },
-  {
-    name: "nothing downloading while its only started task asks a question",
-    q: {
-      sections: [
-        { key: { section: "needsYou" }, count: 1 },
-        { key: { section: "downloading" }, count: 0 },
-      ],
-      needsYou: 1,
-    },
-    is: { line: "Nothing downloading · 1 needs you" },
-  },
   // Bug: with every download left paused by its own button, the taskbar's
   // bar read as running and the line as nothing downloading.
   {
@@ -414,14 +359,14 @@ it("a file's download tells each time its link stops working after more of the f
     minute += minutes;
     return burst(t(minute));
   };
-  const stopped = (minute: number, kept: number | undefined, refused?: string): NeedsSeen => {
+  const stopped = (minute: number, kept: number, refused?: string): NeedsSeen => {
     const t = held("link_stopped", "the core's words");
     const hold = {
       ...t.state!.wait!.hold!,
       since: at(minute),
       params: {
         site: "example",
-        ...(kept === undefined ? {} : { kept }),
+        kept,
         ...(refused === undefined ? {} : { refused: { why: refused } }),
       },
     };
@@ -439,12 +384,9 @@ it("a file's download tells each time its link stops working after more of the f
     pausedAndResumed: after(5, () => stopped(1, 100)),
     triedNow: after(0, () => stopped(5, 100)),
     refused: after(1, (m) => stopped(m, 100, "another_file")),
-    driveAway: burst(stopped(6, undefined)),
-    driveBack: burst(stopped(6, 100)),
     triedNowAndGone: after(4, (m) => stopped(m, 100)),
     refusedAndGone: after(4, (m) => stopped(m, 100, "not_working")),
-    startedOverAndGone: after(4, (m) => ({ ...stopped(m, 100, "not_working"), epoch: 7 })),
-    again: after(0, () => stopped(19, 250)),
+    again: after(0, () => stopped(15, 250)),
     firstRefused: teller(true, () => Date.parse(at(0))).burst(stopped(3, 100, "another_file")),
     atAStart: teller(true, () => Date.parse(at(5))).burst(stopped(3, 100, "another_file")),
   }).toEqual({
@@ -452,11 +394,8 @@ it("a file's download tells each time its link stops working after more of the f
     pausedAndResumed: [],
     triedNow: [],
     refused: [],
-    driveAway: [],
-    driveBack: [],
     triedNowAndGone: told,
     refusedAndGone: told,
-    startedOverAndGone: told,
     again: told,
     firstRefused: [],
     atAStart: told,

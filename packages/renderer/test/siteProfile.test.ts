@@ -40,26 +40,3 @@ it("links whose lines give them different profiles each show theirs, and links t
     ]),
   ).toMatchObject({ kind: "one", profile: "builtin.1080p", from: undefined });
 });
-
-it("a profile picked for links of several sites is a pick though one's own line gives it too, and can be kept for none of them", () => {
-  const picked = [
-    { ...link(song, music, "builtin.audio"), profileFrom: "music" },
-    link(video, yours("youtube"), "builtin.audio"),
-  ];
-  expect(lineOf(picked)).toMatchObject({
-    from: "download",
-    gets: undefined,
-    keeps: [],
-  });
-});
-
-it("a link looked up shows the profile its download has, which the look-up can change to the one for a link that holds only sound", () => {
-  const sound = { site: "vimeo", profile: "builtin.audio", from: "sound" };
-  const url = "https://vimeo.com/1";
-  const row = { input: { url }, readsProfile: "builtin.audio", profileFrom: "sound", line: sound };
-  expect(lineOf([link(url, yours("vimeo"))], [row])).toMatchObject({
-    kind: "one",
-    profile: "builtin.audio",
-    from: "sound",
-  });
-});

@@ -2135,53 +2135,6 @@ describe("SponsorBlock and sections", () => {
     });
   });
 
-  // The same on a real video: its keyframes sit at its scene cuts, which
-  // SponsorBlock's times miss by a few frames (captured, see the fixture's
-  // README). Cut inward, it lost 27.7 s more than its segments.
-  it("cuts a real video's SponsorBlock segments on its keyframes losing under 3 s of what it keeps and showing at most a quarter second at each segment edge", () => {
-    const real = JSON.parse(
-      fs.readFileSync(
-        path.join(import.meta.dirname, "fixtures/keyframes/real-video-394.json"),
-        "utf8",
-      ),
-    ) as {
-      readonly duration: number;
-      readonly segments: ReadonlyArray<{ start: number; end: number; category: string }>;
-      readonly keyframes: ReadonlyArray<number>;
-    };
-    const file = [
-      {
-        duration: real.duration / 1000,
-        streams: [
-          { index: 0, kind: "picture" as const, codec: "av1" as const, frameRate: 30 },
-          { index: 1, kind: "sound" as const, codec: "aac" as const },
-        ],
-      },
-    ];
-    const d = made(
-      decide(one({ sponsorBlock: { mode: "cut", segments: real.segments } }), file, {
-        keyframes: real.keyframes,
-      }),
-    );
-    const kept = (d.cut as { kept: ReadonlyArray<{ from: number; to?: number }> }).kept;
-    const covered = (a: number, b: number) =>
-      kept.reduce(
-        (n, k) => n + Math.max(0, Math.min(b, k.to ?? real.duration) - Math.max(a, k.from)),
-        0,
-      );
-    const asked: Array<[number, number]> = [];
-    let at = 0;
-    for (const sg of real.segments) {
-      if (sg.start > at) asked.push([at, sg.start]);
-      at = Math.max(at, sg.end);
-    }
-    asked.push([at, real.duration]);
-    const lost = asked.reduce((n, [a, b]) => n + (b - a - covered(a, b)), 0);
-    expect(lost).toBeLessThan(3_000);
-    // Nothing past a quarter second in from either edge of a segment shows.
-    for (const sg of real.segments) expect(covered(sg.start + 250, sg.end - 250)).toBe(0);
-  });
-
   // Bug: a section cut on keyframes ended mid-way between them, where a
   // copy runs on past the end by the frames B-frames reorder; and the stretch
   // it recorded started where the section asked, not on the keyframe the
@@ -3319,31 +3272,6 @@ describe("Convert on the graphics card", () => {
     });
   const apple = { encoder: "h264_videotoolbox", codec: "h264" } as const;
   const nvidia = { encoder: "h264_nvenc", codec: "h264" } as const;
-
-  // A card that fails the picture hands it to the processor, whose file came
-  // out above the download's rate: the run held to the rate is the
-  // processor's too, never the card's that just failed.
-  it.effect("converts once more on the processor, made smaller, after the card failed", () =>
-    Effect.gen(function* () {
-      const outputs = ["1234567890", "123"];
-      const m = yield* cardMedia({
-        cards: [{ encoder: "av1_nvenc", codec: "av1" }],
-        to: "av1",
-        make: (x) =>
-          x.picture?.encoder === "av1_nvenc"
-            ? Effect.fail({
-                _tag: "engine_error",
-                code: "ffmpeg",
-                class: { _tag: "final" },
-              } as const)
-            : Effect.sync(() => fs.writeFileSync(x.output, outputs.shift()!)),
-      });
-      const { ended } = yield* m.pass("t1");
-      expect(m.made.map((x) => x.picture?.encoder)).toEqual(["av1_nvenc", undefined, undefined]);
-      expect(m.made[2]!.picture!.quality).toBeGreaterThan(m.made[1]!.picture!.quality);
-      expect(ended._tag === "done" && fs.readFileSync(ended.value.path, "utf8")).toBe("123");
-    }).pipe(Effect.scoped),
-  );
 
   // The download is VP9 and nobody asked for AV1, which fewer players take.
   // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen

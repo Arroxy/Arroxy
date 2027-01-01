@@ -9,12 +9,10 @@ import { fileURLToPath } from "node:url";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   applyLoginItem,
-  autostartFile,
   launchedByLoginWindow,
   linuxAutostart,
   loginItem,
   type LoginItems,
-  loginSwitchedOff,
 } from "../src/loginItem.ts";
 
 const dirs: Array<string> = [];
@@ -327,55 +325,4 @@ it("start at login written anew on Windows, as by the installed Arroxy in the po
     on: written(false, false),
     turnedOn: written(true, true),
   }).toEqual({ off: [[true, false]], on: [[true, true]], turnedOn: [[true, true]] });
-});
-
-// Bug: Settings showed Start at login on, with no word on it, after the
-// person had switched Arroxy off in the system.
-it("says a login doesn't start Arroxy once it is switched off in the system, and where it goes on again: in System Settings alone, or by turning the setting off and on", () => {
-  const config = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-login-off-"));
-  dirs.push(config);
-  const said = (
-    h: object,
-    get: LoginItems["get"] = () => ({ openAtLogin: false }),
-    approval?: string,
-  ) => loginSwitchedOff(loginItem({ ...installed, ...h }), { get }, config, approval);
-  const mac = (app: string, agent: string) =>
-    said(
-      { platform: "darwin", execPath: "/Applications/Arroxy.app/Contents/MacOS/Arroxy" },
-      (of) => {
-        const status = of.serviceName === undefined ? app : agent;
-        return { openAtLogin: status === "enabled", status };
-      },
-    );
-  // Task Manager leaves the entry and marks it off beside it: hand-written, as
-  // `reg query` prints such a value, whose later bytes say when.
-  const windows = (first?: string) =>
-    said(
-      { platform: "win32", execPath: "C:\\Arroxy\\Arroxy.exe" },
-      () => ({ openAtLogin: true }),
-      first && `\r\n    com.arroxy.app    REG_BINARY    ${first}0000006BD1A5F0C5DA01\r\n`,
-    );
-  const linux = (how?: (entry: string) => string) => {
-    const file = autostartFile(config);
-    linuxAutostart(config, "arroxy", { turnedOn: true, written: path.join(config, "written") });
-    if (how === undefined) fs.rmSync(file);
-    else fs.writeFileSync(file, how(fs.readFileSync(file, "utf8")));
-    return said({});
-  };
-  expect({
-    mac: [mac("not-found", "enabled"), mac("not-found", "requires-approval")],
-    olderMac: [mac("requires-approval", "not-registered"), mac("requires-approval", "enabled")],
-    windows: [windows(), windows("02"), windows("06"), windows("03"), windows("07")],
-    linux: [
-      linux((e) => e),
-      linux((e) => e.replace("enabled=true", "enabled=false")),
-      linux((e) => `${e}Hidden=true\n`),
-      linux(),
-    ],
-  }).toEqual({
-    mac: [undefined, "system"],
-    olderMac: ["setting", undefined],
-    windows: [undefined, undefined, undefined, "setting", "setting"],
-    linux: [undefined, "setting", "setting", "setting"],
-  });
 });

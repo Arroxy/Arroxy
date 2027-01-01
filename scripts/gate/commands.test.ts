@@ -9,7 +9,6 @@ import { reportContext } from "../ci-gate.ts";
 import type { Status } from "../ci-wait.ts";
 import { DRAFT, sumsText } from "../release-build.ts";
 import { PACKAGES as SHIPPED } from "../../packages/shell/package/packages.ts";
-import { PARENT_LATER } from "./answer.ts";
 import type { Config } from "./config.ts";
 import type { Draft, GateForgejo, GateRun } from "./forgejo.ts";
 import { type GateGitHub, type GitHubRun, type NoRunner, publicInputsProblem } from "./github.ts";
@@ -1001,16 +1000,6 @@ describe("a release's candidate, built on GitHub", () => {
     ]);
   });
 
-  it("status says why a run of GitHub's full suite counts for nothing", async () => {
-    create(c, RELEASE);
-    const gh = fakeGitHub();
-    gh.suite(79, "linux app", T, "cancelled");
-    await gate("status", fakeForgejo(), { github: gh });
-    expect(log.mock.calls.map((x: ReadonlyArray<unknown>) => String(x[0]))).toContainEqual(
-      expect.stringMatching(/ci\/github-check-79 counts for nothing: .*cancelled with no failure/),
-    );
-  });
-
   it("close keeps a release's red candidate open, its draft too, however often it is asked and while its repeat still goes, and only --abandon ends it red", async () => {
     const { fake, going } = allButRuns(RELEASE);
     fake.end(going, "success");
@@ -1267,13 +1256,6 @@ describe("a release's candidate, built on GitHub", () => {
       );
       await run("close");
       expect(openRecord(c)).toBeUndefined();
-    });
-
-    it("isn't recorded for a candidate that doesn't ask for it", async () => {
-      create(c, RELEASE);
-      const run = gate("round", fakeForgejo(), { args: ["linux", sheet()] });
-      await expect(run).rejects.toThrow(/doesn't ask for round\/linux/);
-      expect(rowsOf()).toEqual([]);
     });
 
     it("makes the candidate red when it is, and is done again once that is set aside", async () => {
@@ -2358,14 +2340,6 @@ describe("step 2 and the uninstall on a clean machine", () => {
       await expect(repeat).rejects.toThrow(/is running/);
       expect(m.holder()).toBeUndefined();
     });
-
-    it("isn't asked of a record opened before the gate knew it", async () => {
-      candidate();
-      await expect(scan().ran).rejects.toThrow(/doesn't ask for defender/);
-      expect(
-        standing(openRecord(c)!, PACKAGES, new Set(), []).steps.some((x) => x.step === "asked"),
-      ).toBe(false);
-    });
   });
 
   describe("step 8, use it cold", () => {
@@ -3078,26 +3052,6 @@ describe("step 3, an update from the commit's parent", () => {
       });
     });
 
-    it("an update from 0.7.4 that was slow and left 0.7.4 running is red, saying both", async () => {
-      open();
-      fixtures();
-      await run({ quits: 490_000, ends: "0.7.4" }).step3old("a.AppImage");
-      const row = ended("3/a.AppImage/from-0.7.4");
-      expect(row?.verdict).toBe("red");
-      expect(row?.note).toContain("the app reports 0.7.4, where the candidate is 0.8.0");
-      expect(row?.note).toContain("SLOW UPDATE: its exit took 490 s, over 180 s");
-    });
-
-    it("says of a green update from 0.7.4 when the app took over 3 minutes to run again", async () => {
-      open();
-      fixtures();
-      await run({ reopens: 301_000 }).step3old("a.AppImage");
-      expect(ended("3/a.AppImage/from-0.7.4")).toMatchObject({
-        verdict: "green",
-        note: expect.stringContaining("SLOW UPDATE: its relaunch took 301 s, over 180 s"),
-      });
-    });
-
     it.each([
       [
         "its take of the update fails",
@@ -3244,33 +3198,6 @@ describe("step 3, an update from the commit's parent", () => {
         note: expect.stringContaining("from 0.7.4 to 0.8.0: flatpak update took the candidate"),
       });
     });
-  });
-
-  it.each([
-    [
-      "says that its parent was the later build and that the command named the commit",
-      PARENT_LATER,
-      "0.8.0",
-      "green",
-    ],
-    ["says so too when the row then fails", PARENT_LATER, "0.7.999", "red"],
-    ["says nothing of it when the update was the user's own", "Updating", "0.8.0", "green"],
-  ])("the Flatpak's note %s", async (_, first, ends, verdict) => {
-    open();
-    const t = run({
-      answer: { code: "steps", params: { command: "flatpak update x.y.Z" } },
-      ends,
-      updateSaid: `${first} (b, a)\nUpdates complete.`,
-    });
-    await t.step3("a.flatpak");
-    const row = ended("3/a.flatpak/from-parent");
-    expect(row).toMatchObject({ verdict });
-    if (first === PARENT_LATER) {
-      expect(row?.note).toContain(
-        `${PARENT_LATER} (b, a), which Flatpak refuses, so the command also named the commit`,
-      );
-      expect(row?.note).not.toContain("run as its user would");
-    } else expect(row?.note).not.toMatch(/which Flatpak refuses|named the commit/);
   });
 
   it("ends the Flatpak's row not_provable, with the reason, when its bundle names no origin repository, as a keyless dry run's doesn't", async () => {

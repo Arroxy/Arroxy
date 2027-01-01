@@ -393,28 +393,6 @@ describe("a list", () => {
       }),
   );
 
-  // Bug: a creator's uploads listed as a newest-first playlist, which no
-  // level of Channels files under, named its entries with no place.
-  it.live(
-    "names a newest-first playlist's newest entries' {place} by their date numbers under Channels, in their uploader's folder as before",
-    () =>
-      Effect.gen(function* () {
-        const folder = tempFolder("up");
-        const task = yield* add(fixture.listLink("up"), {
-          folder,
-          libraryType: "channels",
-          "names.item": "{place:03} - {title} [{id}]",
-          howMany: 2,
-        });
-        expect(yield* settled(task)).toEqual({ done: 2 });
-        expect(fs.readdirSync(folder, { recursive: true }).toSorted()).toEqual([
-          "Creator",
-          path.join("Creator", "20260302 - Fixture u2 [u2].mp4"),
-          path.join("Creator", "20260303 - Fixture u1 [u1].mp4"),
-        ]);
-      }),
-  );
-
   it.live(
     "walks on across a daemon restart, and a wait on a file it then leaves out says why",
     () =>

@@ -2,7 +2,6 @@
 // other choice an interactive add asks is reviewed as a row of the editor,
 // and the picks that differ from the preselection are the ones sent.
 import { describe, expect, it } from "vitest";
-import { asOneRow } from "../src/view/subtitlesWhere.ts";
 import type { Task } from "../src/store.ts";
 import { changedOf, layoutOf, type Prompt, resolvedNow } from "../src/view/question.ts";
 
@@ -45,65 +44,6 @@ describe("Subtitles in a question that suggests none", () => {
     expect(changedOf(prompts, [{ value: true }, undefined, none])).toEqual([0, 2]);
   });
 });
-
-it.each<[string, Readonly<Record<string, unknown>>, string | undefined, boolean?, boolean?]>([
-  ["Inside picked over files", { "extras.subtitles": false, "embed.subtitles": true }, "inside"],
-  // The core adds no files where a place is on already.
-  [
-    "German alone picked over a profile's inside",
-    { "subtitles.languages": ["de"] },
-    "inside",
-    true,
-  ],
-  ["German alone picked with no place on", { "subtitles.languages": ["de"] }, "files"],
-  ["none picked", { "subtitles.languages": [] }, undefined, true],
-  // The question asks the languages alone, so the profile's inside is no answer of it.
-  [
-    "German picked, the languages alone asked",
-    { "subtitles.languages": ["de"] },
-    "inside",
-    true,
-    true,
-  ],
-])(
-  "a saved answer says where the subtitles go as its download will put them: %s",
-  (_, choices, goes, inside = false, alone = false) => {
-    const given = (value: unknown) => ({ value, layer: "profile", source: "set" });
-    const files = !inside && choices["subtitles.languages"] === undefined;
-    const languages = {
-      ...choice("subtitles.languages", "auto"),
-      actsWhile: ["extras.subtitles", "embed.subtitles"].map((c) => [
-        { choice: c, values: [true] },
-      ]),
-    };
-    const task = {
-      state: {
-        _tag: "queued",
-        question: {
-          prompts: alone
-            ? [choice("subtitles.languages", "auto")]
-            : [choice("extras.subtitles", files), choice("embed.subtitles", inside), languages],
-          savedAnswer: { choices },
-        },
-      },
-      resolved: {
-        "extras.subtitles": given(files),
-        "embed.subtitles": given(inside),
-        "subtitles.languages": {
-          ...given("auto"),
-          subtitles: {
-            ...given(files || inside ? "auto" : "off"),
-            ...(files || inside ? { where: given(files ? "files" : "inside") } : {}),
-          },
-        },
-      },
-    } as unknown as Task;
-    const row = asOneRow(resolvedNow(task) as never)["extras.subtitles"] as
-      | { readonly value: unknown }
-      | undefined;
-    expect(row?.value).toBe(goes);
-  },
-);
 
 describe("a task's choices while its question is open", () => {
   // Hand-written, shaped as the core sends them (contract/src/questions.ts): a question

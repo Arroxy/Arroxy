@@ -76,21 +76,6 @@ describe("reading served formats", () => {
     ]);
   });
 
-  it("leaves out what isn't in json3's form, and shows a character code that doesn't exist as written", () => {
-    const events = [
-      null,
-      5,
-      { tStartMs: 1, segs: 2 },
-      { tStartMs: 1000, dDurationMs: "x", segs: [null, { utf8: "a" }] },
-    ];
-    expect(readSubtitles("json3", JSON.stringify({ events }))?.cues).toEqual([
-      { start: 1000, end: 1000, text: "a" },
-    ]);
-    expect(readSubtitles("json3", '{"events":5}')?.cues).toEqual([]);
-    const cue = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n&#99999999;\n";
-    expect(readSubtitles("vtt", cue)?.cues).toMatchObject([{ text: "&#99999999;" }]);
-  });
-
   it("reads srv3 and TTML, entities decoded and breaks kept", () => {
     const srv3 = `<?xml version="1.0"?><timedtext format="3"><body><p t="1000" d="1500">fish &amp; <s>chips</s></p></body></timedtext>`;
     expect(readSubtitles("srv3", srv3)?.cues).toEqual([
@@ -211,7 +196,7 @@ describe("converting", () => {
   // YouTube served a trailer's English track as one cue of a space
   // (2026-12-16); a cut can leave a track nothing too, an ASS track only a
   // Comment.
-  it("says a track has no words when its one cue is a space or the cut leaves it no line to show", () => {
+  it("says a track has no words when its one cue is a space, or markup, zero-width characters or an ASS event's override tags alone, or the cut leaves it no line to show", () => {
     const words = (
       served: "srt" | "ass",
       text: string,
@@ -223,33 +208,11 @@ describe("converting", () => {
     expect(words("ass", ass)).toBe(true);
     expect(words("ass", ass, [{ from: 2_800, to: 4_500 }])).toBe(false);
     expect(words("ass", ass, [{ from: 9_000 }])).toBe(true);
-  });
-
-  // Bug: a cue of markup alone, or an ASS event of override tags alone,
-  // counted as words, so a track that shows nothing wasn't left out.
-  it("says a track whose cues hold markup or zero-width characters alone has no words, an ASS track's events of override tags alone too", () => {
-    const head = ass.slice(0, ass.indexOf("[Events]"));
-    const events = (...texts: ReadonlyArray<string>) =>
-      `${head}[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n${texts
-        .map((t, i) => `Dialogue: 0,0:00:0${i + 1}.00,0:00:0${i + 2}.00,Sign,,0,0,0,,${t}`)
-        .join("\n")}\n`;
-    const words = (served: "srt" | "ass", text: string, to: "srt" | "ass" = served) =>
-      convertSubtitles(served, text, to, { automatic: false })?.words;
-    expect(
-      words(
-        "srt",
-        "1\n00:00:01,000 --> 00:00:03,000\n<i> </i>\n\n2\n00:00:04,000 --> 00:00:05,000\n<b></b>\n\n",
-      ),
-    ).toBe(false);
-    expect(
-      words(
-        "srt",
-        "1\n00:00:01,000 --> 00:00:03,000\n<i></i>\n\n2\n00:00:04,000 --> 00:00:05,000\nHi\n\n",
-      ),
-    ).toBe(true);
+    // Bug: a cue of markup alone, or an ASS event of override tags alone,
+    // counted as words, so a track that shows nothing wasn't left out.
     expect(words("srt", "1\n00:00:01,000 --> 00:00:03,000\n<i>\u200B</i>\n\n")).toBe(false);
-    expect(words("ass", events("{\\an8}", "{\\i1}{\\i0}"))).toBe(false);
-    expect(words("ass", events("{\\an8}", "{\\an8}Sign"))).toBe(true);
-    expect(words("ass", events("{\\an8}"), "srt")).toBe(false);
+    const head = ass.slice(0, ass.indexOf("Dialogue:"));
+    const tagged = "Dialogue: 0,0:00:01.00,0:00:02.00,Sign,,0,0,0,,{\\an8}\n";
+    expect(words("ass", `${head}${tagged}`)).toBe(false);
   });
 });

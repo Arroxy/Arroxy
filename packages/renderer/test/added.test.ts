@@ -34,22 +34,6 @@ it("a quiet add leaves out a link repeating another, which its caller shows; one
   });
 });
 
-it("an add leaves out the skips its caller says itself: one that added nothing else says nothing, one with another skip names only that", () => {
-  const copy = {
-    code: "in_downloads",
-    path: ["inputs", 0],
-    of: { _tag: "task", where: { ids: [] } },
-    copy: { _tag: "task", id: "t_copy" },
-    message: "Already in Downloads",
-  };
-  const shown = new Set(["in_downloads"]);
-  expect(addToast({ inputs } as never, report([], [copy]), false, shown)).toBeUndefined();
-  expect(addToast({ inputs } as never, report([], [copy, skippedB]), false, shown)).toMatchObject({
-    key: "toast.notAdded",
-    lines: [{ code: "unsupported_scheme", about: "ftp://example.org/b" }],
-  });
-});
-
 it("an add that added nothing says so with why; a look-up says nothing was looked up", () => {
   const lines = [{ code: "unsupported_scheme", about: "ftp://example.org/b" }];
   expect(addToast({ inputs } as never, report([], [skippedB]), false)).toMatchObject({

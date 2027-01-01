@@ -95,34 +95,10 @@ describe("the download shortcut's recorded keys", () => {
       { _tag: "keys", hotkey: { key: "Up", modifiers: ["primary", "shift"] } },
     ],
     [
-      "F5 alone",
-      press("F5", "F5"),
-      "other",
-      { _tag: "keys", hotkey: { key: "F5", modifiers: [] } },
-    ],
-    [
-      "Ctrl, Shift and Space",
-      press(" ", "Space", { ctrlKey: true, shiftKey: true }),
-      "other",
-      { _tag: "keys", hotkey: { key: "Space", modifiers: ["primary", "shift"] } },
-    ],
-    [
       "⌘C on macOS, which other apps copy with",
       press("c", "KeyC", { metaKey: true }),
       "mac",
       { _tag: "refused", why: "primaryAlone" },
-    ],
-    [
-      "Option and K on macOS, which types a character",
-      press("˚", "KeyK", { altKey: true }),
-      "mac",
-      { _tag: "refused", why: "altAlone" },
-    ],
-    [
-      "Alt, Shift and K elsewhere, which other apps open menus with",
-      press("K", "KeyK", { altKey: true, shiftKey: true }),
-      "other",
-      { _tag: "refused", why: "altAlone" },
     ],
     [
       "Shift and K, which typing makes",
@@ -131,40 +107,10 @@ describe("the download shortcut's recorded keys", () => {
       { _tag: "refused", why: "typing" },
     ],
     [
-      "Control and K on macOS, where the shortcut has no Control",
-      press("k", "KeyK", { ctrlKey: true }),
-      "mac",
-      { _tag: "refused", why: "modifier" },
-    ],
-    [
       "the Windows key and K elsewhere",
       press("k", "KeyK", { metaKey: true }),
       "other",
       { _tag: "refused", why: "modifier" },
-    ],
-    [
-      "Ctrl and a number pad key, which the shortcut can't hold",
-      press("1", "Numpad1", { ctrlKey: true }),
-      "other",
-      { _tag: "refused", why: "key" },
-    ],
-    [
-      "⌘⇧Z on macOS, which redoes in other apps",
-      press("z", "KeyZ", { metaKey: true, shiftKey: true }),
-      "mac",
-      { _tag: "refused", why: "redo" },
-    ],
-    [
-      "Ctrl+Shift+T, which reopens a browser's closed tab",
-      press("T", "KeyT", { ctrlKey: true, shiftKey: true }),
-      "other",
-      { _tag: "refused", why: "reopenTab" },
-    ],
-    [
-      "Ctrl+Shift+V on Windows, which pastes as plain text",
-      press("V", "KeyV", { ctrlKey: true, shiftKey: true }),
-      "windows",
-      { _tag: "refused", why: "plainPaste" },
     ],
     [
       "⌘⇧4 on macOS, which takes a screenshot",

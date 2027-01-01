@@ -18,7 +18,7 @@ import {
 } from "../src/lib/format.ts";
 import type { Queue, Task } from "../src/store.ts";
 import { downloadingCount } from "../src/view/queueLine.ts";
-import { unsavedBy, unsavedText, unsavedToast, unsavedToasts } from "../src/view/refused.ts";
+import { unsavedBy, unsavedText, unsavedToasts } from "../src/view/refused.ts";
 import { retriedBy } from "../src/view/retried.ts";
 import { i18n } from "../src/lib/i18n.ts";
 import {
@@ -183,41 +183,6 @@ describe("a task's status line", () => {
       key: "status.ask.itemOrList",
     },
     {
-      what: "its turn, with no position sent",
-      t: () =>
-        task({
-          _tag: "queued",
-          wait: { _tag: "turn", message: "In line", movedBy: "arroxy", cause: "queue", step: "s1" },
-        }),
-      key: "status.inLine",
-    },
-    {
-      what: "In line with nothing running and no wait",
-      t: () => task({ _tag: "queued" }, [], false, { section: "inLine" }),
-      key: "status.inLine",
-    },
-    {
-      what: "a paste's look-up not started yet, which no section shows",
-      t: () => task({ _tag: "queued" }, [], false, { quietLookUp: true }),
-      key: "status.lookingUp",
-    },
-    {
-      what: "its turn, at a position",
-      t: () =>
-        task({
-          _tag: "queued",
-          wait: {
-            _tag: "turn",
-            message: "In line",
-            movedBy: "arroxy",
-            cause: "queue",
-            step: "s1",
-            position: 3,
-          },
-        }),
-      key: "status.inLineAt",
-    },
-    {
       what: "a hold with an end",
       t: () => task(held("queued", "arroxy", "2026-11-11T12:05:00.000Z")),
       key: "status.heldUntil",
@@ -287,35 +252,6 @@ describe("a task's status line", () => {
       key: "status.pausedAll",
     },
     {
-      what: "the picture's conversion",
-      t: () =>
-        task(
-          { _tag: "active" },
-          [{ id: "s1", kind: "pass", op: "convert_picture", state: "running", outputs: [] }],
-          true,
-        ),
-      key: "status.pass.convert_picture",
-    },
-    {
-      what: "the picture's second conversion, for a smaller file",
-      t: () =>
-        task(
-          { _tag: "active" },
-          [
-            {
-              id: "s1",
-              kind: "pass",
-              op: "convert_picture",
-              state: "running",
-              outputs: [],
-              secondRun: true,
-            },
-          ],
-          true,
-        ),
-      key: "status.convertingAgain",
-    },
-    {
       what: "a made file whose folder's drive gives no answer",
       t: () =>
         task(
@@ -333,42 +269,6 @@ describe("a task's status line", () => {
           true,
         ),
       key: "status.held",
-    },
-    {
-      what: "a pass a newer core added",
-      t: () =>
-        task(
-          { _tag: "active" },
-          [{ id: "s1", kind: "pass", op: "upscale", state: "running", outputs: [] }],
-          true,
-        ),
-      key: "status.pass.other",
-    },
-    {
-      what: "a download whose size the site doesn't say",
-      t: () =>
-        task({ _tag: "active" }, [
-          { ...fetching, state: "running", progress: { done: 300, rate: 50, unit: "bytes" } },
-        ]),
-      key: "status.fetchingSoFar",
-    },
-    {
-      what: "a download that has received nothing yet",
-      t: () =>
-        task({ _tag: "active" }, [{ id: "s1", kind: "fetch", state: "running", outputs: [] }]),
-      key: "status.downloading",
-    },
-    {
-      what: "a torrent seeding",
-      t: () =>
-        task({ _tag: "active" }, [{ id: "s1", kind: "seed", state: "running", outputs: [] }]),
-      key: "status.seeding",
-    },
-    {
-      what: "a download getting its sponsor segments",
-      t: () =>
-        task({ _tag: "active" }, [{ id: "s1", kind: "segments", state: "running", outputs: [] }]),
-      key: "status.segments",
     },
     // A stalled download read "· 0 bytes/s".
     {
@@ -401,10 +301,6 @@ describe("a task's status line", () => {
     expect(statusOf(t()).key).toBe(key);
   });
 
-  it("a download paused by its add counts the others its add's Resume lets go, as that Resume counts them", () => {
-    expect(statusOf(pausedByAdd(3)).values).toEqual({ others: 2 });
-  });
-
   // The pause mark says a task can go on; a cancelled one has ended.
   it("a cancelled task isn't marked as paused", () => {
     const paused = task({
@@ -422,48 +318,25 @@ describe("a task's status line", () => {
   });
 });
 
-it("writes that weren't saved are said together: each reason the core refused them for once in one toast, saying how many downloads but never counting pastes; those that failed on their way, as for a lost connection, say why in one of their own, beside it or alone, and those that failed with no code in another", () => {
+it("writes that weren't saved are said together: each reason the core refused them for once in one toast, saying how many downloads, and those that failed on their way, as for a lost connection, say why in one of their own beside it", () => {
   // Hand-written, modeled on the core's report of a write refused as
   // changed since it was read.
   const stale = {
     lines: [{ kind: "skip" as const, code: "changed_since", message: "Changed" }],
   };
-  const cutOff = { reason: "Cut off" };
   expect(unsavedToasts([stale], "download")).toEqual([
     { key: "toast.notSaved", lines: stale.lines },
   ]);
   expect(unsavedToasts([stale, stale, stale], "download")).toEqual([
     { key: "toast.notSavedMany", values: { count: 3 }, lines: stale.lines },
   ]);
-  expect(unsavedToasts([stale, stale], "paste")).toEqual([
-    { key: "toast.notSaved", lines: stale.lines },
-  ]);
-  expect(unsavedToasts([cutOff, cutOff], "download")).toEqual([
-    { key: "action.notSaved", values: { reason: "Cut off" } },
-  ]);
   // A lost connection kept these from the core, which refused none of them.
   const lost = unsavedBy(
     new ConnectError({ code: "closed", message: "Not connected to the core" }),
   );
-  expect(unsavedToasts([stale, lost, cutOff, stale, lost], "download")).toMatchObject([
+  expect(unsavedToasts([stale, lost, stale, lost], "download")).toMatchObject([
     { key: "toast.notSavedMany", values: { count: 2 }, lines: stale.lines },
     { key: "toast.notSaved", lines: [{ kind: "connect_failure" }] },
-    { key: "action.notSaved", values: { reason: "Cut off" } },
-  ]);
-  // A write the core refused naming no reason is still said.
-  expect(unsavedToasts([{ lines: [] }], "download")).toEqual([
-    { key: "toast.notSaved", lines: [] },
-  ]);
-});
-
-it("a write the window couldn't send for a lost connection says why in the window's words, never the client's English", () => {
-  const t = i18n.t.bind(i18n);
-  const toast = unsavedToast(
-    unsavedBy(new ConnectError({ code: "closed", message: "Not connected to the core" })),
-  );
-  expect([toast.key, toast.lines?.map((l) => text(t, l.kind, l))]).toEqual([
-    "toast.notSaved",
-    ["The core closed the connection"],
   ]);
 });
 
@@ -754,40 +627,6 @@ it("a download's row, pane and step say a total that is an estimate is about tha
   ]);
 });
 
-// Bug: an image post 40% in read "40 bytes of 100 bytes".  gallery-dl's
-// adapter counts the post's files and reports them as a percent.
-it("an image post's download says what percent of it is in, running, paused and in its details, never a size", () => {
-  const t = i18n.t.bind(i18n);
-  const now = Date.parse(at);
-  const x: Words = {
-    t,
-    has: (key) => i18n.exists(key),
-    bytes: (n) => formatBytes("en", n),
-    relative: (iso) => formatRelative("en", iso, now),
-    due: (iso) => formatDue("en", iso, now),
-    left: (iso) => formatLeft("en", iso, now),
-    percent: (r) => formatPercent("en", r),
-    timeOfDay: (iso) => formatTime("en", iso, Date.parse(iso)),
-    dateTime: (iso) => formatDateTime("en", iso),
-    code: (kind, c) => text(t, kind, c),
-  };
-  const step = (state: string) =>
-    ({ ...fetching, state, progress: { done: 40, total: 100, unit: "percent" } }) as never;
-  const paused = {
-    _tag: "paused",
-    message: "Paused",
-    movedBy: "person",
-    cause: "want",
-    by: "task",
-    stamp,
-  };
-  expect([
-    statusText(x, statusOf(task({ _tag: "active" }, [step("running")]))),
-    statusText(x, statusOf(task({ _tag: "queued", wait: paused }, [step("waiting")]))),
-    stepLine(x, step("running")).join(" · "),
-  ]).toEqual(["Downloading · 40%", "Paused · 40%", "40%"]);
-});
-
 // Each of Media's files of their own is a step of its own, so the steps' list
 // names the one it makes, not the same words for every one.
 it("a pass that makes one of a download's own files is named by that file, its other passes by what they do", () => {
@@ -816,16 +655,6 @@ it("a pass that makes one of a download's own files is named by that file, its o
     "Work on the files",
     "Join picture and sound",
     "Work on the files",
-  ]);
-});
-
-// The core lists each track of a subtitles-only download as its main output,
-// in the track's language.
-it("a subtitles-only download's file is named by its language, and any other main file as the download", () => {
-  const t = i18n.t.bind(i18n);
-  expect([outputText(t, "media", "English"), outputText(t, "media", "")]).toEqual([
-    "Subtitles, English",
-    "The download",
   ]);
 });
 

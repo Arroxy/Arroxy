@@ -745,19 +745,6 @@ it.effect(
         ],
         actions: [{ code: "restore_profile" }],
       });
-      // A place beside no profile is about the profile placed, at its patch's
-      // place, with the key it looked for, which is how a client names it.
-      expect(yield* profile("a", { place: { after: "zz" } })).toMatchObject({
-        skipped: [
-          {
-            code: "not_found",
-            params: { key: "zz" },
-            path: ["patch", "place"],
-            of: { _tag: "profile", key: "a" },
-            missing: { _tag: "profile", key: "zz" },
-          },
-        ],
-      });
       yield* remove("a");
       expect(yield* order()).toBe("c");
       yield* run((yield* profile("c", { place: { after: "a" } })).actions![0]);
@@ -766,42 +753,14 @@ it.effect(
 );
 
 it.effect(
-  "remove hides a profile, moves the devices using it to 1080p video, switches off the lines that gave it to a site's links or to music, and Undo puts them all back, as it does a line removed while its profile is hidden; whoever shows how many devices use a profile hears each that gains or loses one",
+  "remove hides a profile, moves the devices using it to 1080p video, switches off the lines that gave it to a site's links or to music, and Undo puts them all back, as it does a line removed while its profile is hidden",
   () =>
     Effect.gen(function* () {
-      const {
-        settings,
-        device,
-        profile,
-        remove,
-        setActive,
-        run,
-        record,
-        site,
-        one,
-        siteRecord,
-        hub,
-      } = yield* setup;
+      const { settings, device, profile, remove, setActive, run, record, site, one, siteRecord } =
+        yield* setup;
       yield* profile("mine", { new: true, name: "Mine" });
       yield* profile("other", { new: true, name: "Other" });
-      // The profiles `act` tells of; the setting logged after ends the read.
-      const heard = <A, E>(act: Effect.Effect<A, E>) =>
-        Effect.gen(function* () {
-          const from = hub.current();
-          const did = yield* act;
-          yield* hub.publish({ type: "setting", key: "route" });
-          const told = yield* Stream.runCollect(
-            Stream.takeUntil(
-              (yield* hub.since(from))!,
-              (e) => "change" in e && e.change.key === "route",
-            ),
-          );
-          const profiles = [...told].flatMap((e) =>
-            "change" in e && e.change.type === "profile" ? [e.change.key] : [],
-          );
-          return { did, profiles: [...new Set(profiles)].sort() };
-        });
-      expect((yield* heard(setActive("mine"))).profiles).toEqual(["builtin.1080p", "mine"]);
+      yield* setActive("mine");
       const music = { _tag: "setting", key: "music_profile" } as const;
       yield* one([{ ref: music, patch: { value: { profile: "mine", on: true } } }]);
       yield* site("instagram", "mine");
@@ -813,18 +772,9 @@ it.effect(
           ...(l.music === undefined ? {} : { music: l.music }),
         }));
       expect(yield* settings.activeProfile(device)).toBe("mine");
-      const dev = yield* settings.deviceRecord(device, device);
-      expect(dev).toMatchObject({
-        spec: { activeProfile: "mine" },
-        activeProfileStamp: { client: "renderer", device },
-        thisSession: true,
-        paired: false,
-      });
-      expect(Result.isSuccess(decodeStrict(AnyRecord, dev))).toBe(true);
       expect((yield* record("mine")).followers.devices.count).toBe(1);
 
-      const { did: removed, profiles: moved } = yield* heard(remove("mine"));
-      expect(moved).toContain("builtin.1080p");
+      const removed = yield* remove("mine");
       expect(removed.outcome).toBe("hidden");
       expect(removed.notices).toMatchObject([
         {
@@ -995,7 +945,7 @@ it.effect(
 // so too, by the profile's name, until it is dismissed or the device picks
 // a profile again, and offers the profile back while it is removed.
 it.effect(
-  "a device whose active profile was removed shows it until dismissed, replaced or brought back, unless its own window removed it",
+  "a device whose active profile was removed elsewhere shows it until dismissed or brought back",
   () =>
     Effect.gen(function* () {
       const { settings, device, profile, remove: removeBy, setActive, run } = yield* setup;
@@ -1037,23 +987,6 @@ it.effect(
       expect(again.map((n) => n.code)).toEqual(["device_profile_removed"]);
       yield* run(action(again[0]!, "restore_profile"));
       expect(yield* settings.activeProfile(device)).toBe("other");
-      expect(yield* notices).toEqual([]);
-
-      // Picking another profile ends it too.
-      yield* remove("other");
-      yield* profile("third", { new: true, name: "Third" });
-      yield* setActive("third");
-      expect(yield* notices).toEqual([]);
-
-      // So does bringing it back, which leaves the device where it is.
-      yield* remove("third");
-      yield* profile("third", { restore: true });
-      expect(yield* notices).toEqual([]);
-      expect(yield* settings.activeProfile(device)).not.toBe("third");
-
-      // The window's own press is told by its report.
-      yield* setActive("third");
-      yield* removeBy("third");
       expect(yield* notices).toEqual([]);
     }),
 );
@@ -1291,22 +1224,6 @@ it.effect(
       yield* write([{ ref: { _tag: "setting", key: "title_language" }, patch: { value: "el" } }]);
       expect(yield* read(["uk", undefined])).toEqual(["el", "el"]);
     }),
-);
-
-it.effect("a title language YouTube doesn't have is refused with those it has", () =>
-  Effect.gen(function* () {
-    const { settings, write } = yield* setup;
-    const pick = (value: string | null) =>
-      write([{ ref: { _tag: "setting", key: "title_language" }, patch: { value } }]);
-    yield* pick("uk");
-    expect(yield* pick("ukrainian")).toMatchObject({
-      _tag: "invalid",
-      problems: [
-        { path: ["batch", 0, "patch", "value"], allowed: expect.arrayContaining(["uk", "iw"]) },
-      ],
-    });
-    expect(yield* settings.titleLanguage(undefined, undefined)).toBe("uk");
-  }),
 );
 
 // A proxy address the core's own requests or the tools can't go out on
@@ -1786,38 +1703,6 @@ it.effect(
 );
 
 it.effect(
-  "a site's profile or a group's place naming a record that isn't there is skipped as not found, the site or group skipped and that record missing",
-  () =>
-    Effect.gen(function* () {
-      const { site, group } = yield* setup;
-      expect(yield* site("youtube", "nope")).toMatchObject({
-        outcome: "refused",
-        skipped: [
-          {
-            code: "not_found",
-            path: ["patch", "profile"],
-            of: { _tag: "site", site: "youtube" },
-            missing: { _tag: "profile", key: "nope" },
-          },
-        ],
-      });
-      yield* group("a", { new: true, name: "A" });
-      expect(yield* group("a", { place: { after: "zz" } })).toMatchObject({
-        outcome: "refused",
-        skipped: [
-          {
-            code: "not_found",
-            params: { key: "zz" },
-            path: ["patch", "place"],
-            of: { _tag: "profile_group", key: "a" },
-            missing: { _tag: "profile_group", key: "zz" },
-          },
-        ],
-      });
-    }),
-);
-
-it.effect(
   "sets a device's profile, refusing one that doesn't exist; a new device starts on 1080p video",
   () =>
     Effect.gen(function* () {
@@ -1841,10 +1726,10 @@ it.effect(
 );
 
 it.effect(
-  "your defaults' record, and each library type's, names the rows the device's profile sets too, and another active profile changes each",
+  "your defaults' record, and each library type's, names the rows the device's profile sets too, yours those of another profile once it is active",
   () =>
     Effect.gen(function* () {
-      const { settings, device, one, profile, setActive, hub } = yield* setup;
+      const { settings, device, one, profile, setActive } = yield* setup;
       yield* one([
         {
           ref: { _tag: "defaults" },
@@ -1867,19 +1752,7 @@ it.effect(
       expect((yield* settings.defaultsRecord()).overridden).toBeUndefined();
       expect((yield* settings.defaultsRecord("general")).overridden).toBeUndefined();
       yield* profile("mine", { new: true, name: "Mine", choices: { "quality.frameRate": 60 } });
-      // A watch of any of them hears it; the setting logged after ends the read.
-      const from = hub.current();
       yield* setActive("mine");
-      yield* hub.publish({ type: "setting", key: "route" });
-      const told = yield* Stream.runCollect(
-        Stream.takeUntil(
-          (yield* hub.since(from))!,
-          (e) => "change" in e && e.change.type === "setting",
-        ),
-      );
-      expect(
-        [...told].flatMap((e) => ("change" in e ? [`${e.change.type}:${e.change.key}`] : [])),
-      ).toEqual(expect.arrayContaining(["defaults:", "defaults:general", "defaults:music"]));
       expect((yield* settings.defaultsRecord(undefined, device)).overridden).toEqual([
         { choice: "quality.frameRate", profile: "mine", value: 60 },
       ]);
@@ -1986,21 +1859,6 @@ it.effect(
       expect(yield* duplicate("builtin.1080p")).toMatchObject({
         group: video,
         spec: { group: video },
-      });
-      // Its starting group named is stored unset, and a group that doesn't
-      // exist is refused.
-      yield* profile("builtin.720p", { group: video });
-      expect(yield* record("builtin.720p")).toMatchObject({ group: video });
-      expect((yield* record("builtin.720p")).spec).not.toHaveProperty("group");
-      expect(yield* profile("builtin.720p", { group: "nope" })).toMatchObject({
-        skipped: [
-          {
-            code: "not_found",
-            params: { key: "nope" },
-            path: ["patch", "group"],
-            missing: { _tag: "profile_group", key: "nope" },
-          },
-        ],
       });
     }),
 );

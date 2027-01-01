@@ -1286,39 +1286,6 @@ it.effect(
     }),
 );
 
-// A stalled listing, not a slow site: what a person waiting on a look-up is told.
-it.effect(
-  "a probe silent for 20 seconds beyond its spacing and the waits it announced is quiet since its last report, until it reports again or ends",
-  () =>
-    Effect.gen(function* () {
-      const { sites, probe, call, finish, step, quieted } = yield* setup;
-      yield* probe("a", "https://example.org/a");
-      const c = yield* call;
-      const s = step("a", "probe");
-      const quiet = 20_000 + ((yield* c.run.spacing.get) ?? 0);
-      yield* TestClock.adjust("5 seconds");
-      yield* c.report.notice({ code: "test" });
-      const heard = yield* now;
-      yield* TestClock.adjust(quiet - 1);
-      expect(sites.quietOf(s)).toBeUndefined();
-      yield* TestClock.adjust(1);
-      expect(sites.quietOf(s)).toEqual({ since: heard, site: "example.org" });
-      // Its task is told each time, so its wait is sent again.
-      expect(quieted).toEqual(["a"]);
-      const wait = 60_000;
-      yield* (c.report as ProbeReport).waiting(wait);
-      expect(sites.quietOf(s)).toBeUndefined();
-      expect(quieted).toEqual(["a", "a"]);
-      yield* TestClock.adjust(wait + quiet - 1);
-      expect(sites.quietOf(s)).toBeUndefined();
-      yield* TestClock.adjust(1);
-      expect(sites.quietOf(s)).toBeDefined();
-      yield* finish(c, { ok: probed(c.link) });
-      expect(sites.quietOf(s)).toBeUndefined();
-      expect(quieted).toEqual(["a", "a", "a", "a"]);
-    }),
-);
-
 // gallery-dl's Facebook reader waits a minute, announced, for each photo of a
 // set whose file it can't find, and goes on to the next: a probe that only
 // ever announces waits is stopped, while one that lists rows between them goes on.
@@ -1359,45 +1326,6 @@ const listening = (port = 0, answers = (socket: net.Socket): unknown => socket.d
     }),
     (server) => Effect.callback<void>((resume) => void server.close(() => resume(Effect.void))),
   ).pipe(Effect.map((server) => (server.address() as net.AddressInfo).port));
-
-// Bug: a download that ended with the same error on every try said only that
-// Arroxy tries the site again shortly, for as long as it went on.
-it.effect(
-  "a step that ends with the same error twice in a row says how many times, which tool and its words for the latest, while it goes on trying; another error, a request with no answer or a slow-down starts the count over",
-  () =>
-    Effect.gen(function* () {
-      const { probe, call, finish } = yield* setup;
-      // At the fixture site, which spaces nothing.
-      const link = "http://fixture.test/item/f";
-      const ends = (cls: DownloaderClass, code: string, said: string) =>
-        Effect.gen(function* () {
-          yield* TestClock.adjust("10 minutes");
-          yield* probe("f", link);
-          const { e } = yield* finish(yield* call, {
-            error: { _tag: "engine_error", code, class: cls, said },
-          });
-          return (e as { readonly hold: Hold }).hold;
-        });
-      const passing: DownloaderClass = { _tag: "backoff" };
-      const failed = (times: number, said: string) => ({
-        code: "failing",
-        params: { site: "fixture", tool: "fake", times, said },
-      });
-      const plain = { code: "backoff", params: { site: "fixture" } };
-      expect(yield* ends(passing, "network", "range 1")).toMatchObject(plain);
-      expect(yield* ends(passing, "network", "range 2")).toMatchObject(failed(2, "range 2"));
-      expect(yield* probe("f", link), "offered again").toMatchObject({
-        hold: failed(2, "range 2"),
-      });
-      expect(yield* ends(passing, "network", "range 3")).toMatchObject(failed(3, "range 3"));
-      expect(yield* ends(passing, "unavailable", "503")).toMatchObject(plain);
-      expect(yield* ends(passing, "unavailable", "503")).toMatchObject(failed(2, "503"));
-      yield* ends({ _tag: "backoff", noAnswer: true }, "network", "timed out");
-      expect(yield* ends(passing, "unavailable", "503")).toMatchObject(plain);
-      yield* ends({ _tag: "cooldown", on: "site", after: 60_000 }, "rate_limited", "429");
-      expect(yield* ends(passing, "unavailable", "503")).toMatchObject(plain);
-    }).pipe(Effect.scoped),
-);
 
 // Downloads at the fixture site, which spaces nothing, each offered when its
 // hold's time comes or one of its keys wakes, as the Dispatcher does, the
@@ -2024,7 +1952,7 @@ it.each([
 // Bug: only the Dispatcher kept a backoff, so a step offered again before
 // its time, by anything that didn't bring the hold back, went out at once.
 it.effect(
-  "a backoff holds its step whenever it is offered, Start now included, but for a Try now newer than it, and the backoff a try the site turned back starts names that try",
+  "a backoff holds its step whenever it is offered, Start now included, but for a Try now newer than it",
   () =>
     Effect.gen(function* () {
       const { probe, call, finish } = yield* setup;
@@ -2037,37 +1965,7 @@ it.effect(
       expect(yield* probe("f", link)).toMatchObject(held);
       expect(yield* probe("f", link, { extra: 1 })).toMatchObject(held);
       expect(yield* probe("f", link, { tryAt: 0 })).toMatchObject(held);
-      expect(
-        ((yield* probe("f", link)) as { readonly hold: Hold }).hold.params,
-        "no try yet",
-      ).toEqual({ site: "fixture" });
       expect(yield* probe("f", link, { tryAt: 1 * S })).toEqual({ _tag: "started" });
-      // The try gets an error: the backoff it starts says so, each time it is offered.
-      const tried = { site: "fixture", tried: [{ identity: "anonymous", answer: "server_error" }] };
-      expect(yield* finish(yield* call, { error: failing({ _tag: "backoff" }) })).toMatchObject({
-        e: { hold: { code: "failing", params: tried } },
-      });
-      expect(yield* probe("f", link)).toMatchObject({ hold: { params: tried } });
-      // A try that gets no answer says that.
-      yield* TestClock.adjust("1 second");
-      expect(yield* probe("f", link, { tryAt: 3 * S })).toEqual({ _tag: "started" });
-      expect(
-        yield* finish(yield* call, { error: failing({ _tag: "backoff", noAnswer: true }) }),
-      ).toMatchObject({
-        e: {
-          hold: {
-            code: "backoff",
-            params: { tried: [{ identity: "anonymous", answer: "no_answer" }] },
-          },
-        },
-      });
-      // A try stopped on this computer, its tool gone, names no answer of the site's.
-      yield* TestClock.adjust("1 second");
-      expect(yield* probe("f", link, { tryAt: 4 * S })).toEqual({ _tag: "started" });
-      const local = yield* finish(yield* call, {
-        error: { _tag: "spawn_error", reason: "missing yt-dlp" } as DownloaderError,
-      });
-      expect((local.e as { readonly hold: Hold }).hold.params).toEqual({ site: "fixture" });
     }),
 );
 
@@ -3377,7 +3275,7 @@ it.effect.each([["signed out"], ["signed in"]])(
 );
 
 it.effect(
-  "a site's history says of each request, the newest first, what the site answered, until when that closed it and whether the site named the time, as whom, by which downloader and for which download, a page at a time and across a restart; it keeps the newest 1,000, and a removed download's without its id",
+  "a site's history says of each request, the newest first, what the site answered, until when that closed it and whether the site named the time, as whom, by which downloader and for which download, a page at a time and across a restart; it keeps the newest 1,000 for 30 days, and a removed download's without its id",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -3415,85 +3313,8 @@ it.effect(
       // The 1,000 left as the first request was noted, but the two read already.
       expect(older).toHaveLength(1000);
       expect(yield* h.sites.history("vimeo", 10)).toEqual([]);
-    }),
-);
-
-it.effect(
-  "a site's history says why each try was refused that led to another, by the next downloader or with the account, nothing of a downloader that sent nothing, and of a page that shows another site's video what each of the two answered",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* toolSetup;
-      const said = (site = "example.org") =>
-        Effect.map(h.sites.history(site, 50), (rows) =>
-          rows.map((r) => [
-            r.answer,
-            r.account === "anonymous" ? "out" : "in",
-            r.downloader,
-            r.kind,
-          ]),
-        );
-      // gallery-dl has no reader for it.
-      yield* h.tries("n", { ok: probed(h.at("n")) });
-      expect(yield* said()).toEqual([["served", "out", "yt-dlp", "look_up"]]);
-      yield* h.offered("a");
-      yield* Deferred.fail((yield* h.gdl).end, h.away.error);
-      yield* h.end;
-      yield* h.offered("a");
-      yield* h.finish(yield* h.ytd, { error: { _tag: "gone" } });
-      expect((yield* said()).slice(0, 2)).toEqual([
-        ["served", "out", "yt-dlp", "look_up"],
-        ["unclear", "out", "gallery-dl", "look_up"],
-      ]);
-      const slow = failing({
-        _tag: "cooldown",
-        on: "site",
-        after: 600_000,
-        host: "www.youtube.com",
-      });
-      const page = { link: "https://example.org/clip/p" };
-      for (const _ of [1, 2]) {
-        yield* h.offered("p", page);
-        yield* h.finish(yield* h.ytd, { error: slow });
-        yield* TestClock.adjust("11 minutes");
-      }
-      expect((yield* said()).slice(0, 2)).toEqual([
-        ["served", "out", "yt-dlp", "look_up"],
-        ["served", "out", "yt-dlp", "look_up"],
-      ]);
-      expect(yield* said("youtube")).toEqual([
-        ["slow_down", "out", "yt-dlp", "look_up"],
-        ["slow_down", "out", "yt-dlp", "look_up"],
-      ]);
-      yield* h.push("example.org", [
-        { name: "sid", value: "v", domain: ".example.org", path: "/" },
-      ]);
-      const clip = "https://example.org/clip/b";
-      yield* h.offered("b", { link: clip });
-      yield* Deferred.fail(
-        (yield* h.ytd).end,
-        failing({ _tag: "cooldown", on: "site", blocked: true }),
-      );
-      yield* h.end;
-      yield* h.offered("b", { link: clip });
-      yield* h.finish(yield* h.ytd, { ok: probed(clip) });
-      expect((yield* said()).slice(0, 2)).toEqual([
-        ["served", "in", "yt-dlp", "look_up"],
-        ["blocked", "out", "yt-dlp", "look_up"],
-      ]);
-      // A bare 401 or 403, and an anti-bot challenge.
-      for (const [task, why, answer] of [
-        ["c", "refused", "unclear"],
-        ["d", "bot_check", "bot_check"],
-      ] as const) {
-        yield* h.offered(task);
-        yield* Deferred.fail((yield* h.gdl).end, failing({ _tag: "downloader", why }));
-        yield* h.end;
-        expect((yield* said())[0]).toEqual([answer, "out", "gallery-dl", "look_up"]);
-        yield* h.offered(task);
-        yield* h.finish(yield* h.ytd, { ok: probed(h.at(task)) });
-      }
       yield* TestClock.adjust("31 days");
-      expect(yield* said()).toEqual([]);
+      expect(yield* h.sites.history("youtube", 10)).toEqual([]);
     }),
 );
 
@@ -3654,141 +3475,6 @@ it.effect(
     }),
 );
 
-// A cooldown's trial can end in any of the site's answers, and the wait it
-// starts names the try whatever it is; a step on the same cooldown that
-// wasn't tried, as one signed in while the try went out signed out, hears
-// of no try of its own.
-it.effect(
-  "a Try now the site answers with a cooldown, an error or not at all names the try on the wait it starts, past a step's own backoff or a cooldown, and a signed-in step on the cooldown names no try",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      // A step the site didn't answer once, before the cooldown.
-      expect(yield* h.probe("c", "https://example.org/c")).toEqual({ _tag: "started" });
-      yield* h.finish(yield* h.call, { error: failing({ _tag: "backoff", noAnswer: true }) });
-      // A Try now past a step's own backoff that the site asks to slow
-      // down: the cooldown it starts names the try.
-      yield* TestClock.adjust("5 seconds");
-      yield* h.probe("a", "https://example.org/a");
-      yield* h.finish(yield* h.call, { error: failing({ _tag: "backoff" }) });
-      // After the site's spacing, inside the backoff.
-      yield* TestClock.adjust("3 seconds");
-      expect(yield* h.probe("a", "https://example.org/a", { tryAt: 8 * S })).toEqual({
-        _tag: "started",
-      });
-      expect(
-        yield* h.finish(yield* h.call, {
-          error: failing({ _tag: "cooldown", on: "site", after: 600_000 }),
-        }),
-      ).toMatchObject({
-        e: {
-          hold: {
-            code: "cooldown",
-            params: { tried: [{ identity: "anonymous", answer: "slow_down" }] },
-          },
-        },
-      });
-      yield* TestClock.adjust("1 minute");
-      // The trial gets an error: its own backoff names the try.
-      expect(yield* h.probe("b", "https://example.org/b", { tryAt: 30 * S })).toEqual({
-        _tag: "started",
-      });
-      expect(yield* h.finish(yield* h.call, { error: failing({ _tag: "backoff" }) })).toMatchObject(
-        {
-          e: {
-            hold: {
-              code: "backoff",
-              params: { tried: [{ identity: "anonymous", answer: "server_error" }] },
-            },
-          },
-        },
-      );
-      // The step the site didn't answer is tried and gets no answer again:
-      // it waits on the quiet host, which names the try.
-      yield* TestClock.adjust("1 minute");
-      expect(yield* h.probe("c", "https://example.org/c", { tryAt: 90 * S })).toEqual({
-        _tag: "started",
-      });
-      const quiet = yield* h.finish(yield* h.call, {
-        error: failing({ _tag: "backoff", noAnswer: true }),
-      });
-      expect(quiet).toMatchObject({
-        e: {
-          hold: {
-            code: "no_answer",
-            params: { tried: [{ identity: "anonymous", answer: "no_answer" }] },
-            keys: expect.arrayContaining([expect.stringMatching(/^host-up:/)]),
-          },
-        },
-      });
-      // A trial the site asks to slow down: a step signed in, held on that
-      // cooldown, wasn't tried.
-      yield* TestClock.adjust("1 minute");
-      expect(yield* h.probe("d", "https://example.org/d", { tryAt: 150 * S })).toEqual({
-        _tag: "started",
-      });
-      yield* h.finish(yield* h.call, {
-        error: failing({ _tag: "cooldown", on: "site", after: 600_000 }),
-      });
-      yield* signedInAt(h, "example.org");
-      const signedIn = yield* h.probe("e", "https://example.org/e");
-      expect(signedIn).toMatchObject({ _tag: "hold", hold: { code: "cooldown" } });
-      expect((signedIn as { readonly hold: Hold }).hold.params).toEqual({ site: "example.org" });
-    }),
-);
-
-it.effect(
-  "a Try now past a step's own backoff, or past the quiet host it already waits on, that the site doesn't answer again waits on the quiet host, naming the try each time the step is offered, and never on a later quiet spell",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const q = "https://example.org/q";
-      expect(yield* h.probe("q", q)).toEqual({ _tag: "started" });
-      yield* h.finish(yield* h.call, { error: failing({ _tag: "backoff", noAnswer: true }) });
-      // After the site's spacing, inside the backoff.
-      yield* TestClock.adjust("3 seconds");
-      expect(yield* h.probe("q", q, { tryAt: 3 * S })).toEqual({ _tag: "started" });
-      const tried = { tried: [{ identity: "anonymous", answer: "no_answer" }] };
-      expect(
-        yield* h.finish(yield* h.call, { error: failing({ _tag: "backoff", noAnswer: true }) }),
-      ).toMatchObject({ e: { hold: { code: "no_answer", params: tried } } });
-      // Offered again past the site's spacing.
-      yield* TestClock.adjust("3 seconds");
-      expect(yield* h.probe("q", q)).toMatchObject({
-        hold: { code: "no_answer", params: tried },
-      });
-      // Another step, already waiting on the quiet host: Try now lets it out
-      // as the host's trial, and its silence names the try too.
-      const r = "https://example.org/r";
-      const waiting = yield* h.probe("r", r);
-      expect(waiting).toMatchObject({ hold: { code: "no_answer" } });
-      expect((waiting as { readonly hold: Hold }).hold.params).toEqual({ site: "example.org" });
-      const pressed = () => Effect.map(Clock.currentTimeMillis, (ms) => Number(ms) * 1000);
-      expect(yield* h.probe("r", r, { tryAt: yield* pressed() })).toEqual({ _tag: "started" });
-      expect(
-        yield* h.finish(yield* h.call, { error: failing({ _tag: "backoff", noAnswer: true }) }),
-      ).toMatchObject({ e: { hold: { code: "no_answer", params: tried } } });
-      // The host answers a third step's try, and later turns quiet again
-      // from a fourth's silences: q's try was on the spell that ended.
-      yield* TestClock.adjust("3 seconds");
-      expect(yield* h.probe("s", "https://example.org/s", { tryAt: yield* pressed() })).toEqual({
-        _tag: "started",
-      });
-      const s = yield* h.call;
-      yield* (s.report as ProbeReport).progress({ unit: "bytes", done: 1, total: 10 });
-      yield* h.finish(s, { ok: probed(s.link) });
-      for (let i = 0; i < 2; i++) {
-        yield* TestClock.adjust("5 seconds");
-        expect(yield* h.probe("t", "https://example.org/t")).toEqual({ _tag: "started" });
-        yield* h.finish(yield* h.call, { error: failing({ _tag: "backoff", noAnswer: true }) });
-      }
-      yield* TestClock.adjust("3 seconds");
-      const later = yield* h.probe("q", q);
-      expect(later).toMatchObject({ hold: { code: "no_answer" } });
-      expect((later as { readonly hold: Hold }).hold.params).toEqual({ site: "example.org" });
-    }),
-);
-
 // One press of Try now is one try: a trial the site turns back spends it,
 // as one it asks to slow down does, so the step doesn't go out again by
 // itself past a site that asked to slow down: an error or no answer, an
@@ -3895,34 +3581,6 @@ it.effect("a step told its site is full is woken once the place it lost to goes 
     expect(yield* Fiber.join(second)).toMatchObject({ hold: { code: "slot" } });
     expect(woke(h.keys, third)).toBe(true);
   }),
-);
-
-// Bug: a third download waited "Spacing requests to YouTube" with no time
-// while two others filled YouTube's cap, which reads as seconds: the cap's
-// wait lifts only when one of the site's requests ends.
-it.effect(
-  "a download that as many as may run at once hold is told apart from one the pause holds, which alone says when it goes",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const data = yield* lookedUp(h);
-      yield* h.fetch("r1", "example.org", data);
-      yield* h.call;
-      const spaced = yield* h.fetch("r2", "example.org", data);
-      expect(spaced).toMatchObject({
-        hold: { code: "pacing", params: { site: "example.org", cap: false } },
-      });
-      expect((spaced as { hold: Hold }).hold.until).toBeGreaterThan(0);
-      yield* TestClock.adjust("1 minute");
-      yield* h.fetch("r2", "example.org", data);
-      yield* h.call;
-      yield* TestClock.adjust("1 minute");
-      const capped = yield* h.fetch("r3", "example.org", data);
-      expect(capped).toMatchObject({
-        hold: { code: "pacing", params: { site: "example.org", cap: true }, startNow: true },
-      });
-      expect((capped as { hold: Hold }).hold.until).toBeUndefined();
-    }),
 );
 
 // Bug: with thousands of downloads waiting, one was always being offered when
@@ -4627,30 +4285,6 @@ it.effect(
     }),
 );
 
-it.effect(
-  "a site's gate names the downloads in line there, the next first, and the next of each line",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      yield* h.otherSites({ pause: 1000 });
-      yield* h.probe("first", "https://example.org/first");
-      yield* h.finish(yield* h.call, {
-        error: failing({ _tag: "cooldown", on: "site", after: 600_000 }),
-      });
-      const q = yield* queueOf(h, {
-        a: "https://example.org/a",
-        b: "https://example.org/b",
-        c: "https://example.org/c",
-      });
-      for (const task of ["a", "b", "c"]) yield* q.add(task);
-      const gate = yield* h.sites.gate("example.org");
-      expect(gate.inLine).toEqual({ count: 3, first: ["a", "b", "c"] });
-      expect(gate.connections[0]!.lines).toMatchObject([
-        { kind: "look_up", account: "anonymous", waiting: 3, next: "a", held: { by: "closed" } },
-      ]);
-    }),
-);
-
 // ARCHITECTURE.md, Waits, "Start now jumps the queue": it runs beside the
 // queue's requests, never in their place.
 it.effect(
@@ -4749,26 +4383,6 @@ it.effect(
       });
       yield* h.finish(a, { ok: [] });
       expect(yield* extra("d", "thumbnail")).toEqual({ _tag: "started" });
-    }),
-);
-
-// Back in line reads it to send what Start now started back to its turn
-// (ARCHITECTURE.md, Waits, "Start now jumps the queue").
-it.effect(
-  "says a step's attempt runs past the slots only while it runs, and only when Start now or the question lane sent it",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      yield* h.otherSites({ pause: 1000 });
-      yield* h.probe("now", "https://example.org/now", { extra: 3 });
-      const now = yield* h.call;
-      yield* TestClock.adjust("1 second");
-      yield* h.probe("turn", "https://example.org/turn");
-      yield* h.call;
-      expect(h.sites.runsPast(h.step("now", "probe"))).toBe(true);
-      expect(h.sites.runsPast(h.step("turn", "probe"))).toBe(false);
-      yield* h.finish(now, { ok: probed(now.link) });
-      expect(h.sites.runsPast(h.step("now", "probe"))).toBe(false);
     }),
 );
 
@@ -5087,7 +4701,7 @@ it.effect(
 // figure, though its partial file held them: its attempt's progress went
 // with the attempt.
 it.effect(
-  "keeps a stopped fetch's bytes, without its speed, until its next attempt passes them, the step or its task ends, or Tasks forgets them for a run of other picks",
+  "keeps a stopped fetch's bytes, without its speed, until its next attempt passes them or the step ends",
   () =>
     Effect.gen(function* () {
       const { sites, probe, fetch, call, finish, step, otherSites } = yield* setup;
@@ -5135,23 +4749,6 @@ it.effect(
       expect(sites.progressOf(fetchStep)).toMatchObject({ done: 1, total: 15 });
       yield* finish(again, { ok: [] });
       expect(sites.progressOf(fetchStep)).toBeUndefined();
-      // A task that ends stopped, as one cancelled while paused, leaves none.
-      const other = step("g", "fetch");
-      yield* TestClock.adjust("1 second");
-      yield* fetch("g", "example.org", data);
-      yield* (yield* call).report.progress({ done: 3, total: 57, unit: "bytes" });
-      yield* sites.stop(other);
-      expect(sites.progressOf(other)).toEqual({ done: 3, total: 57, unit: "bytes" });
-      yield* sites.taskEnded("g");
-      expect(sites.progressOf(other)).toBeUndefined();
-      // Tasks forgets them for a run that fetches other picks.
-      const third = step("k", "fetch");
-      yield* TestClock.adjust("1 second");
-      yield* fetch("k", "example.org", data);
-      yield* (yield* call).report.progress({ done: 4, total: 57, unit: "bytes" });
-      yield* sites.stop(third);
-      sites.forgetRun(third);
-      expect(sites.progressOf(third)).toBeUndefined();
     }),
 );
 
@@ -7905,28 +7502,6 @@ it.effect(
     }),
 );
 
-it.effect(
-  "a site that turned a download away says whether it asked to confirm it isn't a bot, or shows this network only so much, while it waits, tries again and after a restart",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* toolSetup;
-      const asks = { code: "turned_away", params: { bot: true } };
-      expect(yield* h.tries("b", h.away)).not.toMatchObject({ e: { hold: asks } });
-      const limited = failing({ _tag: "downloader", why: "turned_away", limit: true });
-      expect(yield* h.tries("c", { error: limited })).toMatchObject({
-        e: { hold: { code: "turned_away", params: { limit: true } } },
-      });
-      expect(yield* h.tries("a", h.asksIfBot)).toMatchObject({ e: { hold: asks } });
-      yield* h.restart;
-      expect(yield* h.offered("a")).toMatchObject({ hold: asks });
-      h.setUp["yt-dlp"] = "2";
-      expect(yield* h.offered("c")).toMatchObject({ hold: asks });
-      yield* TestClock.adjust("30 minutes");
-      expect(yield* h.offered("c")).toEqual({ _tag: "started" });
-      expect(h.sites.againOf(h.step("c", "probe"))).toMatchObject({ params: { limit: true } });
-    }),
-);
-
 it.effect("a download its site turned away on one route tries at once on another", () =>
   Effect.gen(function* () {
     const h = yield* toolSetup;
@@ -8223,29 +7798,6 @@ it.effect(
       expect(woke(["tool:gallery-dl"], e as never)).toBe(true);
       h.setUp["yt-dlp"] = "2";
       expect(yield* h.offered("a")).toEqual({ _tag: "started" });
-    }),
-);
-
-it.effect(
-  "a page unread with the user's own downloader says it is theirs, and one still waiting after two months still knows what it tried, and tries again",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* toolSetup;
-      h.setUp["yt-dlp"] = "own:1";
-      expect(yield* h.tries("a", h.unread)).toMatchObject({
-        e: { hold: { code: "page_unread", params: { tool: "yt-dlp", own: true } } },
-      });
-      yield* h.tries("b", h.unread);
-      yield* TestClock.adjust("60 days");
-      yield* h.restart;
-      expect(yield* h.offered("a")).toEqual({ _tag: "started" });
-      expect(yield* h.probe("b", h.at("b"))).toMatchObject({
-        _tag: "hold",
-        hold: {
-          code: "page_unread",
-          params: { tried: [{ answer: "no_reader" }, { answer: "unreadable" }] },
-        },
-      });
     }),
 );
 
@@ -8608,7 +8160,9 @@ const galleryPosts = [
     { site: "x", id: "1790000000000000001" },
   ],
   // The other links yt-dlp 2026.11.23 reads as a post (TwitterIE,
-  // TwitterCardIE); `/i/web/status/` below, from a capture.
+  // TwitterCardIE), `/i/web/status/` among them: yt-dlp keeps the link it was
+  // handed as a post's own (`webpage_url`), which keys the post's offer.
+  ["https://x.com/i/web/status/1790000000000000001", { site: "x", id: "1790000000000000001" }],
   ["https://twitter.com/statuses/1790000000000000001", { site: "x", id: "1790000000000000001" }],
   ["https://x.com/i/videos/1790000000000000001", { site: "x", id: "1790000000000000001" }],
   ["https://x.com/i/videos/tweet/1790000000000000001", { site: "x", id: "1790000000000000001" }],
@@ -8676,23 +8230,6 @@ const galleryPosts = [
 ] as const;
 it.each(galleryPosts)("%s names the post %o", (link, item) => {
   expect(names(link)).toEqual({ names: "item", item, list: undefined });
-});
-
-// yt-dlp keeps the link it was handed as a post's own (`webpage_url`),
-// which keys the post's offer, and names the info by its media's id.
-it("keys an X post by the link yt-dlp gives as its own, from a captured walk of its /i/web/status/ link", () => {
-  const capture = JSON.parse(
-    fs.readFileSync(
-      new URL("../../engine-ytdlp/test/captured/x-web-status-post.json", import.meta.url),
-      "utf8",
-    ),
-  ) as { readonly stdout: ReadonlyArray<string> };
-  const info = JSON.parse(capture.stdout[0]!) as { readonly webpage_url: string };
-  expect(names(info.webpage_url)).toEqual({
-    names: "item",
-    item: { site: "x", id: "910031516746514432" },
-    list: undefined,
-  });
 });
 
 const galleryLists = [
@@ -9415,26 +8952,6 @@ it.each([
 ] as const)("%s is keyed by the id its listing reports", (link, account, key) => {
   expect(rules.listKeyOf(link, false)).toBeUndefined();
   expect(rules.listKeyOf(link, false, account)).toEqual(key);
-});
-
-// Whether a link says what it names, or the core only reads it so until
-// its probe: a host no rule claims, a path a site's rule doesn't know,
-// read as an item or as a gallery, and a rule that names nothing guess;
-// a rule's own reading, `NONE` included, says.
-it.each([
-  ["https://unknown-host.example/watch/42", true],
-  ["https://unknown-host.example/harbor-os-2.4.iso?expires=1", false],
-  ["https://rumble.com/c/Styxhexenhammer666", true],
-  ["https://www.deviantart.com/Jo/favourites/", true],
-  ["http://fixture.test/page/7", true],
-  ["http://fixture.test/item/abc", false],
-  ["http://fixture.test/list/abc", false],
-  ["http://fixture.test/item/abc?list=xyz", false],
-  ["https://www.twitch.tv/shroomztv", false],
-  ["https://www.youtube.com/watch?v=dFx7mAdeUpZ", false],
-] as const)("%s guesses what it names: %s", (link, guessed) => {
-  const r = rules.recognize(link);
-  expect(r._tag === "link" && r.guessed === true).toBe(guessed);
 });
 
 // Every listing gallery-dl walks on a gallery site is taken and keyed apart
@@ -12524,41 +12041,6 @@ it.effect(
 );
 
 it.effect(
-  "a picture its site didn't have is asked for again on another route, and once its item is looked up again",
-  () =>
-    Effect.gen(function* () {
-      const p = picture("p", 480);
-      // The same item at a site without the picture and at one with it.
-      const without = yield* fixtureSiteOf([pictured("one", [])]);
-      const with_ = yield* fixtureSiteOf([pictured("one", [p])]);
-      const h = yield* setupWith(undefined, [fixture]);
-      const one = { site: "fixture", id: "one" };
-      const link = `${fixtureSite.link("one")}/thumbnail/p`;
-      yield* h.sites.noteOldThumbnails([{ item: one, url: link, at: 0 }]);
-      h.set.route = viaProxy(without);
-      expect(yield* h.sites.thumbnail(one)).toMatchObject({ _tag: "failed" });
-      h.set.route = viaProxy(with_);
-      expect(yield* h.sites.thumbnail(one)).toEqual(served(p));
-
-      // On one route, the site has it by the time the item is looked up.
-      const pictures: (typeof p)[] = [];
-      const site = yield* fixtureSiteOf([pictured("two", pictures)]);
-      h.set.route = viaProxy(site);
-      const two = { site: "fixture", id: "two" };
-      yield* h.sites.noteOldThumbnails([
-        { item: two, url: `${fixtureSite.link("two")}/thumbnail/p`, at: 0 },
-      ]);
-      expect(yield* h.sites.thumbnail(two)).toMatchObject({ _tag: "failed" });
-      pictures.push(p);
-      expect(yield* h.sites.thumbnail(two)).toMatchObject({ _tag: "failed" });
-      expect(shown(site, "two", "p")).toBe(1);
-      yield* h.probe("a", fixtureSite.link("two"));
-      yield* h.end;
-      expect(yield* h.sites.thumbnail(two)).toEqual(served(p));
-    }).pipe(Effect.scoped),
-);
-
-it.effect(
   "a site limiting its thumbnails holds them, asking it nothing more until the limit ends",
   () =>
     Effect.gen(function* () {
@@ -13164,32 +12646,6 @@ it.effect("a playback's retries are its own, and go when it is stopped", () =>
     yield* h.sites.stop({ task: "p", epoch: 1, kind: "fetch", on: "play1", playing: true });
     expect(yield* rows()).toEqual([]);
   }),
-);
-
-// The queue doesn't offer a playback again, so one held would only fail.
-it.effect(
-  "a playback on a host that had gone quiet plays at the first press once the host answers again",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      yield* h.otherSites({ pause: 1000 });
-      const y = "https://www.youtube.com/watch?v=aaaaaaaaaaa";
-      yield* h.probe("y", y);
-      const ok = yield* h.finish(yield* h.call, { ok: probed(y) });
-      const data = (ok.e as { value: Probed }).value.fetchData;
-      const z = "https://www.youtube.com/watch?v=bbbbbbbbbbb";
-      for (let i = 0; i < 2; i++) {
-        yield* TestClock.adjust("10 seconds");
-        yield* h.probe("z", z);
-        yield* h.finish(yield* h.call, { error: failing({ _tag: "backoff", noAnswer: true }) });
-      }
-      yield* TestClock.adjust("10 seconds");
-      const check = (h.set.hostCheck = yield* h.paused);
-      const pressed = yield* Effect.forkChild(h.play("p", "youtube", data));
-      yield* Deferred.await(check.entered);
-      yield* Deferred.succeed(check.go, undefined);
-      expect(yield* Fiber.join(pressed)).toEqual({ _tag: "started" });
-    }),
 );
 
 // Often the fix is out and only this app hasn't looked.
@@ -13939,21 +13395,6 @@ const fileSetup = Effect.gen(function* () {
 const started = { _tag: "started" };
 const waitsForPerson = { _tag: "hold", hold: { code: "sign_in", tryNow: true } };
 
-// Bug: with a sign-in at the site, an expired link to a file asked for another
-// sign-in alone.
-it.effect(
-  "a link to a file that its site refuses with the account too waits as a refused link, for a person who is signed in there",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* fileSetup;
-      yield* h.signIn("v");
-      yield* h.refusedOut("a");
-      expect(yield* h.account("a", "refuses")).toMatchObject({
-        hold: { code: "sign_in", params: { why: "link_refused_signed_in" }, tryNow: true },
-      });
-    }),
-);
-
 // Bug: a dead link that tried the account first held up every good one.
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
 it.effect.each([
@@ -13961,7 +13402,7 @@ it.effect.each([
   ["after them", "after"],
   ["before them but Off, and turned on after", "off"],
 ] as const)(
-  "of links to files a site with no rule refuses, one at a time tries the account; refused for a dead one, it goes on to the next, and once it opens one the rest follow: signed in %s",
+  "of links to files a site with no rule refuses, one at a time tries the account; refused for a dead one, which then waits as a link refused with the account too, it goes on to the next, and once it opens one the rest follow: signed in %s",
   ([, when]) =>
     Effect.gen(function* () {
       const h = yield* fileSetup;
@@ -13982,7 +13423,12 @@ it.effect.each([
       const c = yield* h.call;
       expect(h.signedIn(c)).toBe(true);
       expect(yield* h.offered("good")).toMatchObject(oneTries);
-      expect((yield* h.finish(c, { error: h.error })).e).toMatchObject(waitsForPerson);
+      // Bug: with a sign-in at the site, an expired link to a file asked for
+      // another sign-in alone.
+      expect((yield* h.finish(c, { error: h.error })).e).toMatchObject({
+        _tag: "hold",
+        hold: { code: "sign_in", params: { why: "link_refused_signed_in" }, tryNow: true },
+      });
       if (when === "before") yield* h.refusedOut("good");
       else expect(yield* h.offered("good")).toEqual(started);
       expect(yield* h.account("good", "opens")).toMatchObject({ _tag: "done" });

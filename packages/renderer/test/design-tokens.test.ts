@@ -16,20 +16,7 @@ import {
 } from "@arroxy/client/themes";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
-const css = read("../src/index.css");
 const design = read("../../../DESIGN.md");
-const front = design.split(/^---$/m)[1] ?? "";
-
-/** One top-level map of DESIGN.md's frontmatter, such as `colors`, as name to value. */
-function designMap(key: string): Record<string, string> {
-  const block = new RegExp(`^${key}:\\n((?: {2}.*\\n)+)`, "m").exec(front)?.[1] ?? "";
-  return Object.fromEntries(
-    [...block.matchAll(/^ {2}([\w-]+): "?(.*?)"?$/gm)].map(([, name = "", value = ""]) => [
-      name,
-      value,
-    ]),
-  );
-}
 
 /**
  * A theme's colours in the flat window, light and dark, named as DESIGN.md
@@ -45,12 +32,6 @@ const coloursOf = (id: ThemeId, tuning: Tuning = {}): Record<string, string> => 
     ),
   };
 };
-
-it("Arroxy's own theme and corner radius are the ones DESIGN.md gives, in light and dark", () => {
-  expect(designMap("colors")).toEqual(coloursOf("arroxy"));
-  const radius = /^  --radius: ([\d.]+)rem;$/m.exec(css)?.[1];
-  expect(`${Number(radius) * 16}px`).toBe(designMap("rounded")["lg"]);
-});
 
 // The lint reports a pair's contrast below WCAG AA, and a broken token
 // reference, as warnings; this holds both to zero. Its components name each

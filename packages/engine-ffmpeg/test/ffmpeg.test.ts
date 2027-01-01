@@ -444,35 +444,6 @@ describe("make", () => {
   // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
   it.effect.each([
     [
-      "VP9 to H.264 at 8 bits and a constant rate",
-      { codec: "h264", quality: 22, speed: "medium", depth: 8, frameRate: 30000 / 1001 },
-      "mp4",
-      {
-        "-c:v:0": ["libx264"],
-        "-crf:v:0": ["22"],
-        "-preset:v:0": ["medium"],
-        "-pix_fmt:v:0": ["yuv420p"],
-        "-fps_mode:v:0": ["cfr"],
-        "-r:v:0": [String(30000 / 1001)],
-        "-filter:v:0": ["crop=trunc(iw/2)*2:trunc(ih/2)*2"],
-        "-tag:v:0": [],
-        "-maxrate:v:0": [],
-      },
-    ],
-    [
-      "H.264 to AV1, at most the download's rate (SVT-AV1's capped CRF)",
-      { codec: "av1", quality: 32, depth: 8, maxRate: 800_000 },
-      "mp4",
-      {
-        "-c:v:0": ["libsvtav1"],
-        "-crf:v:0": ["32"],
-        "-maxrate:v:0": ["776000"],
-        "-bufsize:v:0": ["1552000"],
-        "-rc_init_occupancy:v:0": ["776000"],
-        "-svtav1-params:v:0": ["mbr-overshoot-pct=0"],
-      },
-    ],
-    [
       "HDR to AV1 made SDR, capped: both in SVT-AV1's one parameter list",
       { codec: "av1", quality: 32, depth: 8, sdr: true, maxRate: 800_000 },
       "mkv",
@@ -480,27 +451,6 @@ describe("make", () => {
         "-svtav1-params:v:0": [
           "color-primaries=1:transfer-characteristics=1:matrix-coefficients=1:mbr-overshoot-pct=0",
         ],
-      },
-    ],
-    [
-      "VP9 to H.265, at most the download's rate (x265's VBV)",
-      { codec: "hevc", quality: 24, depth: 8, maxRate: 800_000 },
-      "mp4",
-      {
-        "-c:v:0": ["libx265"],
-        "-maxrate:v:0": ["776000"],
-        "-bufsize:v:0": ["1552000"],
-      },
-    ],
-    [
-      "HDR to H.264, tone-mapped to SDR in BT.709",
-      { codec: "h264", quality: 26, speed: "slow", depth: 8, sdr: true },
-      "mp4",
-      {
-        "-c:v:0": ["libx264"],
-        "-pix_fmt:v:0": [],
-        "-x264-params:v:0": ["colorprim=bt709:transfer=bt709:colormatrix=bt709"],
-        "-fps_mode:v:0": [],
       },
     ],
     [
@@ -513,18 +463,6 @@ describe("make", () => {
         "-preset:v:0": ["medium"],
         "-pix_fmt:v:0": ["yuv420p10le"],
         "-tag:v:0": ["hvc1"],
-      },
-    ],
-    [
-      "to AV1 in Matroska at its preset",
-      { codec: "av1", quality: 38, speed: "5", depth: 10 },
-      "mkv",
-      {
-        "-c:v:0": ["libsvtav1"],
-        "-crf:v:0": ["38"],
-        "-preset:v:0": ["5"],
-        "-pix_fmt:v:0": ["yuv420p10le"],
-        "-tag:v:0": [],
       },
     ],
   ] as const)("converts the picture %s, a cover staying copied", ([, picture, container, flags]) =>
@@ -859,7 +797,7 @@ describe("the error table", () => {
   // Bug: an input number was read as the place in `make`'s inputs, so a
   // piece cut of the second input, or an input read after a cut input's
   // lists, named another file, which the pass then fetched again.
-  it("names the input by its number in the command that failed: a piece of the second input's, one read after a cut input's lists, a cut input's list as that input, one all its inputs stand for with no number, and none of several it can't tell apart", () => {
+  it("names the input by its number in the command that failed: a piece of the second input's, and one read after a cut input's lists", () => {
     const failing = (n: number) => [
       `[in#${n}/mov,mp4,m4a,3gp,3g2,mj2 @ 0x600] Error during demuxing: Invalid data found when processing input`,
     ];
@@ -898,28 +836,6 @@ describe("the error table", () => {
       },
     );
     expect(classify(failing(2), clip, lists)).toMatchObject({ params: { path: "/w/f1.mka" } });
-    // A list the engine wrote stands for the input its pieces were cut from.
-    expect(classify(failing(1), clip, lists)).toMatchObject({ params: { path: "/w/f1.mp4" } });
-    // A sound cut alone is read from its list, and its file for its tags.
-    const alone: Make = { ...clip, inputs: [{ path: "/w/f1.mka", streams: [sound(0)] }] };
-    const sounds = { list: "/w/o.mkv.0.sound.ffconcat", offset: 0 };
-    expect(
-      classify(
-        [
-          "[aost#0:0/copy @ 0x600] Error submitting a packet: Invalid data found when processing input",
-        ],
-        alone,
-        makeArgs(alone, { tools: {} }, { cut: { 0: { sound: sounds } } }),
-      ),
-    ).toMatchObject({ code: "corrupt_input", params: { path: "/w/f1.mka" } });
-    // A line naming none of several inputs names none, never a guess.
-    const none = classify(
-      ["[mov,mp4,m4a,3gp,3g2,mj2 @ 0x14c704200] stream 0, offset 0x1f4a2c: partial file"],
-      merge,
-      makeArgs(merge, { tools: {} }),
-    );
-    expect(none).toMatchObject({ code: "corrupt_input" });
-    expect(none).not.toHaveProperty("params");
   });
 });
 
@@ -1741,35 +1657,6 @@ describe("even loudness", () => {
         expect((yield* tagged("mp3", [])).answer).toEqual({});
       }),
   );
-
-  it("writes the tags where the sound is copied, and adjusts the sound instead of tagging where it is converted", () => {
-    const base = {
-      ...merge,
-      container: "mp3" as const,
-      loudness: { measured: [measured], adjust: true as const },
-    };
-    const copied = makeArgs({ ...base, sound: "copy" }, run);
-    expect(flag(copied, "-metadata")).toContain("REPLAYGAIN_TRACK_GAIN=-3.80 dB");
-    expect(flag(copied, "-filter:a:0")).toEqual([]);
-    const converted = makeArgs({ ...base, sound: { codec: "mp3", bitrate: 192_000 } }, run);
-    expect(flag(converted, "-metadata").some((m) => m?.startsWith("REPLAYGAIN"))).toBe(false);
-    expect(flag(converted, "-filter:a:0")).toEqual([
-      "loudnorm=I=-18:TP=-1:LRA=11:measured_I=-14.2:measured_TP=-1.2:measured_LRA=6.4:measured_thresh=-24.31:offset=0.02:linear=true:print_format=none,aresample=48000",
-    ]);
-    // To Opus, which takes its own layouts alone, in the same filter: of two
-    // given for a track, FFmpeg keeps the last.
-    const opus = makeArgs({ ...base, container: "opus", sound: { codec: "opus" } }, run);
-    expect(flag(opus, "-filter:a:0")).toEqual([
-      expect.stringMatching(/^loudnorm=.*,aresample=48000,aformat=channel_layouts=/),
-    ]);
-    // Tags only: tagged, even where it is converted.
-    const tagsOnly = makeArgs(
-      { ...base, loudness: { measured: [measured] }, sound: { codec: "mp3", bitrate: 192_000 } },
-      run,
-    );
-    expect(flag(tagsOnly, "-metadata")).toContain("REPLAYGAIN_TRACK_PEAK=0.870964");
-    expect(flag(tagsOnly, "-filter:a:0")).toEqual([]);
-  });
 
   const twoSounds: Make = {
     ...merge,

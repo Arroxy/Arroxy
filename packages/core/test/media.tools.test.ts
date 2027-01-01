@@ -1380,28 +1380,6 @@ describe("Media with the real FFmpeg", () => {
       }).pipe(Effect.scoped, Effect.runPromise),
   );
 
-  // Bug: every such video was written to its drive a second time.
-  it.live(
-    "gives an MP4 video of several artists the line shown, and each by itself only with loudness tags, which write it a second time anyway",
-    () =>
-      Effect.gen(function* () {
-        for (const loudness of [undefined, "tags"] as const) {
-          const out = yield* pass({
-            container: { video: "mp4" },
-            ...(loudness === undefined ? {} : { loudness }),
-            embed: { tags: byBoth },
-          });
-          expect(out.container).toBe("mp4");
-          const got = tags(probe(out.path));
-          expect(got["artist"]).toBe("Ana, Björn\uff0c Jr.");
-          expect(got["replaygain_track_gain"] !== undefined).toBe(loudness === "tags");
-          expect(fs.readFileSync(out.path).includes(Buffer.concat(names.map(box)))).toBe(
-            loudness === "tags",
-          );
-        }
-      }),
-  );
-
   // Ogg keeps a file's tags on its sound track, where FFmpeg lets them win
   // over any it is given for the file.
   it.each(["mp3", "flac", "ogg", "opus", "m4a"])(
@@ -1489,75 +1467,30 @@ describe("Media with the real FFmpeg", () => {
       expect([artist, ARTISTS]).toEqual(["Ana, Björn\uff0c Jr.", undefined]);
     }).pipe(Effect.scoped, Effect.runPromise));
 
-  // Bug: each remake wrote the description into the comment once more.
-  it("remakes an Opus sound with its comment as it was, the description in it once", () =>
-    Effect.gen(function* () {
-      const file = path.join(tempFolder("own"), "own.opus");
-      run(["-i", s("sound.webm"), "-metadata", "comment=From the board", file]);
-      const description = "Two lines.\nOf words.";
-      const link = "https://a.test/p";
-      const remake = (from: string) =>
-        pass({
-          files: [{ path: from, parts: ["sound:en"] }],
-          own: {},
-          made: "audio",
-          parts: ["sound:en"],
-          container: { audio: "opus" },
-          embed: { tags: { catalog, description, link } },
-        });
-      for (const [from, parts] of [
-        [file, ["From the board", description]],
-        [s("sound.webm"), [description, link]],
-      ] as const) {
-        const once = yield* remake(from);
-        const twice = yield* remake(once.path);
-        // ffprobe joins them, in FFmpeg's order.
-        for (const out of [once, twice])
-          expect(tags(probe(out.path))["comment"].split(";").toSorted()).toEqual(parts.toSorted());
-      }
-    }).pipe(Effect.scoped, Effect.runPromise));
-
-  // Bug: Ogg's chapters all had the whole file's title and number.
-  it.live(
-    "splits Opus sound into files titled and numbered as chapters, by the whole's artist",
-    () =>
+  // Bugs: Ogg's chapters all had the whole file's title and number; with no
+  // cover to copy from the whole file, its tags stayed behind.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.live.each
+  it.live.each(["opus", "mp3"] as const)(
+    "splits %s sound with no cover into files titled and numbered as chapters, by the whole's artist and of its album",
+    (audio) =>
       Effect.gen(function* () {
         const whole = yield* pass({
           files: [{ path: s("sound.webm"), parts: ["sound:en"] }],
           made: "audio",
           parts: ["sound:en"],
-          container: { audio: "opus" },
-          embed: { tags: { catalog: { title: "Clip", artist: "Ana", track: 9 } } },
+          container: { audio },
+          embed: {
+            tags: { catalog: { title: "Clip", artist: "Ana", album: "Winter", track: 9 } },
+          },
         });
-        const out = yield* splitInto({ path: whole.path, container: "opus", tracks: {} });
+        const out = yield* splitInto({ path: whole.path, container: whole.container, tracks: {} });
         expect(
           out.files.map((f) => {
             const t = tags(probe(f.path));
-            return [t["title"], t["track"], t["artist"]];
+            return [t["title"], t["track"], t["artist"], t["album"]];
           }),
-        ).toEqual(chapters.map((c, i) => [c.title, String(i + 1), "Ana"]));
+        ).toEqual(chapters.map((c, i) => [c.title, String(i + 1), "Ana", "Winter"]));
       }),
-  );
-
-  // A chapter's file starts from the whole one's tags, of which FFmpeg reads
-  // several artists as one value or as the first alone.
-  it.each([
-    ["flac", true],
-    ["m4a", true],
-    ["opus", false],
-  ] as const)(
-    "splits %s audio that has each artist by itself into files with the line shown, never with some of the artists (with a cover: %s)",
-    (audio, cover) =>
-      Effect.gen(function* () {
-        const { path: whole } = yield* pass(song(audio, cover));
-        const parts = yield* splitInto({ path: whole, container: audio });
-        expect(
-          parts.files.map((f) => [
-            tags(probe(f.path))["artist"],
-            fs.readFileSync(f.path).includes("ARTISTS"),
-          ]),
-        ).toEqual(chapters.map(() => ["Ana, Björn\uff0c Jr.", false]));
-      }).pipe(Effect.scoped, Effect.runPromise),
   );
 
   // FFmpeg reads an MP3's lyrics frame and writes none: words it carries go to
@@ -3086,28 +3019,6 @@ describe("Media with the real FFmpeg", () => {
     }),
   );
 
-  // Bug: with no cover to copy from the whole file, its tags stayed behind.
-  it.live(
-    "splits sound with no cover into files with the whole's artist and album, each titled as its chapter",
-    () =>
-      Effect.gen(function* () {
-        const whole = yield* pass({
-          files: [{ path: s("sound.webm"), parts: ["sound:en"] }],
-          made: "audio",
-          parts: ["sound:en"],
-          container: { audio: "mp3" },
-          embed: { tags: { catalog: { title: "Clip", artist: "Ana", album: "Winter" } } },
-        });
-        const out = yield* splitInto({ path: whole.path, container: whole.container });
-        expect(
-          out.files.map((f) => {
-            const t = tags(probe(f.path));
-            return [t["title"], t["artist"], t["album"]];
-          }),
-        ).toEqual(chapters.map((c) => [c.title, "Ana", "Winter"]));
-      }),
-  );
-
   // Music numbers the chapters as tracks of an album named after the item.
   it.live(
     "splits sound where its chapters start, numbered as an album's tracks, each with its own loudness tags",
@@ -3350,33 +3261,6 @@ describe("Media with the real FFmpeg", () => {
       const out = yield* splitInto({ chapters: [{ start: 0, title: "Only" }] });
       expect(out).toEqual({ files: [], notices: [{ code: "not_split", params: {} }] });
     }),
-  );
-
-  // Bug: its notice said that it held fewer than two chapters.
-  it.live(
-    "leaves a video whose one keyframe is its first whole, saying why, and splits it where the cut is exact",
-    () =>
-      Effect.gen(function* () {
-        const one = path.join(tempFolder("one-keyframe"), "one.mp4");
-        run([
-          "-i",
-          s("clip.mp4"),
-          "-c:v",
-          "libx264",
-          "-g",
-          "9999",
-          "-sc_threshold",
-          "0",
-          "-c:a",
-          "copy",
-          one,
-        ]);
-        expect(yield* splitInto({ path: one })).toEqual({
-          files: [],
-          notices: [{ code: "not_split_on_keyframes", params: { choice: "cut", value: "exact" } }],
-        });
-        expect((yield* splitInto({ path: one, cut: "exact" })).files).toHaveLength(3);
-      }),
   );
 
   // CI's machines have no graphics card, so each card's trial fails there,

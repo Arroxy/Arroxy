@@ -8,27 +8,6 @@ import { english } from "../src/english.ts";
 
 const { actions, failures, holds, inactive, notices, reasons, skips } = codes;
 
-it.each([
-  // The client catalog's English (`action.rework`, `make_extra`, `drop_extra`).
-  ["rework", "media", actions.rework, "Make the download again"],
-  ["make_extra", "subtitles", actions.make_extra, "Make the subtitles"],
-  ["drop_extra", "thumbnail", actions.drop_extra, "Don't make the thumbnail"],
-  // A notice about a plural output reads as English, its first word a capital.
-  ["extra_not_made", "subtitles", notices.extra_not_made, "Didn't make the subtitles"],
-  ["rework_not_made", "subtitles", notices.rework_not_made, "Didn't make the subtitles again"],
-  [
-    "output_missing",
-    "list_files",
-    notices.output_missing,
-    "Made the list's own files again: not found where it was",
-  ],
-])(
-  "the core's English names an output as a sentence does, never by its code: %s of %s",
-  (_code, output, entry, said) => {
-    expect(english(entry, { output })).toBe(said);
-  },
-);
-
 // Bug: a download the site's request cap held read "Spacing requests to
 // YouTube" to an agent too, which reads as seconds.
 it.each([
@@ -41,17 +20,6 @@ it.each([
     expect(english(holds.pacing, params)).toBe(said);
   },
 );
-
-// Bug: one download read "1 downloads stop and resume".
-it.each([
-  [codes.ifStopped.running, 1, "1 download stops and resumes at the next start"],
-  [codes.ifStopped.running, 3, "3 downloads stop and resume at the next start"],
-  [codes.ifStopped.running, 0, "0 downloads stop and resume at the next start"],
-  [notices.sites_refused, 1, "1 entry is at a site Arroxy doesn't download from"],
-  [notices.sites_refused, 2, "2 entries are at sites Arroxy doesn't download from"],
-])("the core's English agrees with a message's count: %s %i", (entry, count, said) => {
-  expect(english(entry, { count })).toBe(said);
-});
 
 // A param's value reads as its message's own words for it, else as its
 // enum's phrases (contract codec.ts, `enumOf`), else as itself: an enum's

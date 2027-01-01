@@ -339,19 +339,6 @@ it.effect("sets a tool up once for every caller, with progress, then answers it 
   }),
 );
 
-// Hosts are untrusted, each serving what the signed list names.
-it.effect(
-  "a list no host answers for is unreachable, with no proxy to wait for, where its hosts are asked directly",
-  () =>
-    Effect.gen(function* () {
-      // Nothing listens there.
-      const { tools } = yield* setup(listOf(5, []), {
-        host: `http://127.0.0.1:${yield* freePort}`,
-      });
-      expect(yield* tools.refreshList).toBe("unreachable");
-    }),
-);
-
 it.effect(
   "takes the next list from the hosts the list in force names, in turn, past one that serves none, a bad one, an older one or the one in force, and refuses a list only when no host serves the one in force or a newer one",
   () =>

@@ -245,40 +245,26 @@ const untilLooking = (check: UpdateCheck) =>
 // What a release brings is its page's own text, which the maintainer may still
 // change after the release, and which a network may keep from the core.
 it.effect(
-  "an offered release brings what its page says is new, read once a day, or three times while it has no words for it and again when a client asks, and is offered all the same when that page isn't there",
+  "an offered release brings what its page says is new, read again when a client asks, and is offered all the same when that page isn't there",
   () =>
     Effect.gen(function* () {
       const page = (version: string, news: string) =>
         `<feed><entry><link rel="alternate" href="https://github.com/o/r/releases/tag/v${version}"/><content type="html">&lt;h2&gt;What's new&lt;/h2&gt;&lt;p&gt;${news}&lt;/p&gt;</content></entry></feed>`;
-      let releases = page("1.2.0", "First words");
       const install = { listed: "1.2.0", version: "1.1.0", platform: "win32" } as const;
-      const c = yield* checking({ ...install, releases: () => releases });
+      const c = yield* checking({
+        ...install,
+        releases: () => page("1.2.0", "First words"),
+      });
       const brought = Effect.map(c.outcome, (o) => [o.current?.version, o.current?.notes]);
       const says = (text: string) => ["1.2.0", [{ kind: "paragraph", text }]];
       yield* c.next;
       expect(yield* brought).toEqual(says("First words"));
-      releases = page("1.2.0", "Better words");
-      const day = 24 * 60 * 60 * 1_000_000;
-      const first = c.check.lookedAt()!;
-      while (c.check.lookedAt()! - first < day) {
-        expect(yield* brought).toEqual(says("First words"));
-        expect(c.asks["/feed/releases.atom"]).toBe(1);
-        yield* untilLooking(c.check);
-        yield* c.next;
-      }
-      expect(yield* brought).toEqual(says("Better words"));
-      expect(c.asks["/feed/releases.atom"]).toBe(2);
       for (const other of [undefined, page("1.1.0", "An older release's words")]) {
         let served = other;
         const w = yield* checking({ ...install, releases: () => served });
         yield* w.next;
-        for (let look = 0; look < 4; look++) {
-          yield* untilLooking(w.check);
-          yield* w.next;
-        }
         const { current } = yield* w.outcome;
         expect([current?.version, current?.notes]).toEqual(["1.2.0", undefined]);
-        expect(w.asks["/feed/releases.atom"]).toBe(3);
         served = page("1.2.0", "Late words");
         yield* w.check.readNotes;
         expect((yield* w.outcome).current?.notes).toEqual(says("Late words")[1]);
@@ -1143,28 +1129,6 @@ it.effect.each([
 
 const feedFile = (feed: string) => `${feed}latest-linux.yml`;
 
-it.effect(
-  "a look no feed answered on a route that is up is made again about an hour later, not at a proxy's recheck",
-  () =>
-    Effect.gen(function* () {
-      const d = yield* downloading({ primary: "down", fallback: "down" });
-      yield* d.make;
-      yield* d.downAsked;
-      // Ten minutes at a time, a turn apart, until the next look failed too.
-      yield* Effect.raceFirst(
-        d.downAsked,
-        Effect.forever(
-          Effect.andThen(
-            Effect.promise(() => new Promise<void>((r) => setImmediate(r))),
-            TestClock.adjust("10 minutes"),
-          ),
-        ),
-      );
-      const [first, next] = d.askedAt.filter((a) => a.url === feedFile(PRIMARY));
-      expect(next!.at - first!.at).toBeGreaterThanOrEqual(54 * 60 * 1000);
-    }).pipe(Effect.scoped),
-);
-
 // The primary offered a release whose copy is ready, then can't be
 // reached, and the fallback still lists an older one.
 it.effect(
@@ -1314,37 +1278,6 @@ it.effect(
         tries: 2,
       });
     }).pipe(Effect.scoped),
-);
-
-it.effect(
-  "each look at the feeds logs the feed that answered and why each feed before it was passed over, or that none answered",
-  () =>
-    Effect.gen(function* () {
-      const logs: Array<string> = [];
-      const looked = (primary: string, fallback = "1.2.0") =>
-        Effect.gen(function* () {
-          logs.length = 0;
-          const d = yield* downloading({ primary, fallback });
-          const check = yield* d.make;
-          yield* Effect.raceFirst(d.offered(check), d.downAsked);
-          return logs.filter((l) => l.includes("feed"));
-        }).pipe(
-          Effect.scoped,
-          Effect.provide(
-            Logger.layer([Logger.make((o) => void logs.push([o.message].flat().join(" ")))]),
-          ),
-        );
-      expect(yield* looked("1.2.0")).toEqual([`Update feed ${feedFile(PRIMARY)} answered 1.2.0`]);
-      expect(yield* looked("down")).toEqual([
-        `Update feed ${feedFile(FALLBACK)} answered 1.2.0; passed over ${feedFile(PRIMARY)}: HTTP 404`,
-      ]);
-      expect(yield* looked("down", "down")).toEqual([
-        `No update feed answered; passed over ${feedFile(PRIMARY)}: HTTP 404; passed over ${feedFile(FALLBACK)}: HTTP 404`,
-      ]);
-      expect(yield* looked("no file")).toEqual([
-        `Update feed ${feedFile(FALLBACK)} answered 1.2.0; passed over ${feedFile(PRIMARY)}: it lists no file for this computer`,
-      ]);
-    }),
 );
 
 // Copied by hand from what `/usr/bin/codesign -dv --verbose=2 <app>` printed

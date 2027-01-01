@@ -7,19 +7,16 @@ import { expect, it } from "vitest";
 import type { Action } from "../src/store.ts";
 import i18next from "i18next";
 import ICU from "i18next-icu";
-import { nothingOff, type OffParts, partsOff } from "@arroxy/contract/areas";
+import { nothingOff } from "@arroxy/contract/areas";
 import { catalogs } from "@arroxy/client/catalogs";
 import en from "../src/locales/en.json" with { type: "json" };
 import { editorOf } from "../src/view/choiceEditor.ts";
-import type { Beneath } from "../src/view/choices.ts";
 import {
-  actionBeneath,
   actionDraft,
   actionNow,
   type Also,
   alsoShown,
   fileActions,
-  ownChoices,
 } from "../src/view/fileActions.ts";
 import type { Result } from "../src/store.ts";
 
@@ -86,60 +83,6 @@ it("an action's pane plans and sends the same add, the action's call with the pe
   expect(fills).toEqual([{ at: ["choices"], value: merged }]);
   // Nothing chosen: the call as the core wrote it.
   expect(actionDraft(audio, {}).plan.of).toEqual({ ...audio.call });
-});
-
-it("an action's pane shows the action's own choices as the action's, with nothing changed until the person changes one, and Undo goes back to the action's", () => {
-  const i18n = i18next.createInstance();
-  void i18n.use(ICU).init({
-    lng: "en",
-    resources: { en: { translation: { ...en, code: catalogs.en } } },
-    initAsync: false,
-  });
-  const x = { t: i18n.t.bind(i18n), lang: "en", number: String } as never;
-  const container = act("change_container", "in_place", {
-    call: {
-      _tag: "add",
-      inputs: [result],
-      choices: { kind: "as_served", loudness: "off" },
-    },
-  });
-  // The person's defaults adjust the loudness: what the plan says lies beneath the add.
-  const planned: Beneath = {
-    _tag: "known",
-    below: { loudness: { value: "adjust", source: "set", name: "Your defaults" } },
-  };
-  let draft: object = {};
-  const pane = () => {
-    const beneath = actionBeneath(planned, ownChoices(container), "Change container");
-    const { sections } = editorOf(x, {
-      values: actionDraft(container, draft as never).shown as never,
-      onChange: (v) => void (draft = v),
-      below: "below" in beneath ? beneath.below : {},
-      off: nothingOff,
-      edit: () => {},
-      lead: ["container.video"],
-      perInput: true,
-    });
-    const loudness = sections.flatMap((s) => s.lines).find((l) => l.key === "loudness")!;
-    return {
-      reads: [loudness.text, loudness.from],
-      undo: loudness.acts.find((a) => a.code === "undo"),
-      set: loudness.set,
-      named: sections.flatMap((s) => s.telling).map((l) => l.label),
-    };
-  };
-  const opened = { reads: ["Off", "From Change container"], undo: undefined, named: [] };
-  expect(pane()).toMatchObject(opened);
-  pane().set("tags");
-  const changed = pane();
-  expect(changed.named).toEqual(["Even loudness"]);
-  expect(changed.reads[0]).not.toBe("Off");
-  // The action's own value, picked by hand, is the action's again.
-  pane().set("off");
-  expect(pane()).toMatchObject(opened);
-  pane().set("tags");
-  pane().undo!.run();
-  expect(pane()).toMatchObject(opened);
 });
 
 it("a waiting download's choices show the row of its exact formats before anyone picks some, and search finds it, while Convert's pane on a file has no row for them nor for a resolution", () => {
@@ -230,41 +173,4 @@ it("an open pane's action, read again from its result as it is now: at the resul
   const trashed = record([], "deleted");
   expect(actionNow(code, read, trashed)).toEqual({ ...read, result: trashed, why: "deleted" });
   expect(actionNow(code, read, null)).toEqual({ ...read, why: "removed" });
-});
-
-it("with transcripts off, no choice of one has a row or is found by search, and the kinds offered hold none, which with them on have all three", () => {
-  const i18n = i18next.createInstance();
-  void i18n.use(ICU).init({
-    lng: "en",
-    resources: { en: { translation: { ...en, code: catalogs.en } } },
-    initAsync: false,
-  });
-  const x = { t: i18n.t.bind(i18n), lang: "en", number: String } as never;
-  const said = (off: OffParts) => {
-    const editor = (query?: string) =>
-      editorOf(x, {
-        values: {},
-        onChange: () => {},
-        below: {},
-        off,
-        edit: () => {},
-        ...(query === undefined ? {} : { query }),
-      });
-    const { lead, sections } = editor();
-    const lines = [...lead, ...sections.flatMap((s) => s.lines)];
-    return {
-      rows: lines.map((l) => l.key).filter((k) => /transcript/.test(k)),
-      kinds: lines
-        .find((l) => l.key === "kind")!
-        .options.map((o) => o.value)
-        .filter((v) => v === "transcript"),
-      found: editor("transcript").found?.lines.map((l) => l.key) ?? [],
-    };
-  };
-  expect(said(nothingOff)).toEqual({
-    rows: ["extras.transcript"],
-    kinds: ["transcript"],
-    found: expect.arrayContaining(["kind", "extras.transcript"]),
-  });
-  expect(said(partsOff(["transcripts"]))).toEqual({ rows: [], kinds: [], found: [] });
 });

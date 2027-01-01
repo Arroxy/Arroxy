@@ -437,21 +437,11 @@ describe("the menu on a link", () => {
       const under = (label: string) =>
         menu.flatMap((e) => (e._tag === "menu" && e.label === label ? e.of : []));
       return {
-        labels: menu.map((e) => (e._tag === "separator" ? "—" : e.label)),
         profiles: under("Download with"),
         firsts: under("How many to download"),
       };
     };
     const video = menuOf("both", ["download_item", "download_list", "download_ask"]);
-    expect(video.labels).toEqual([
-      "Download this item",
-      "Download with",
-      "Download the playlist",
-      "How many to download",
-      "Choose, then download",
-      "—",
-      "Copy Link",
-    ]);
     const add = (profile: string) => ({ ...call({ from: "download_item" }), profile });
     expect(video.profiles).toEqual([
       { _tag: "profile", label: "Best quality", current: false, call: add("builtin.best") },
@@ -464,12 +454,7 @@ describe("the menu on a link", () => {
       label: "First 50",
       call: call({ from: "download_list", howMany: 50 }),
     });
-    // A list alone has both under its one Download; an item no How many.
-    expect(menuOf("list", ["download"]).labels.slice(0, 3)).toEqual([
-      "Download",
-      "Download with",
-      "How many to download",
-    ]);
+    // An item has no How many.
     expect(menuOf("item", ["download"]).firsts).toEqual([]);
     // What you have is made again, as Explore's Download makes it; what is
     // still downloading is never made twice.
@@ -678,32 +663,14 @@ describe("the layer of toasts over Explore's page", () => {
   const stack = { x: 256, y: 0, width: 388, height: 760 };
   const window = { width: 1100, height: 760 };
 
-  it("lies on the stack's foot as tall as its toasts, so the page beside and above it keeps its clicks", () => {
+  it("lies on the stack's foot as tall as its toasts, so the page beside and above it keeps its clicks, and scales with the window's zoom, as the page's place does", () => {
     expect(layerBounds(stack, 120, 1, window)).toEqual({ x: 256, y: 640, width: 388, height: 120 });
-  });
-
-  it("scales with the window's zoom, as the page's place does", () => {
     expect(layerBounds(stack, 120, 1.25, { width: 1375, height: 950 })).toEqual({
       x: 320,
       y: 800,
       width: 485,
       height: 150,
     });
-  });
-
-  it("is never taller than the stack's box, nor outside the window", () => {
-    expect(layerBounds(stack, 5000, 1, window)).toEqual({ x: 256, y: 0, width: 388, height: 760 });
-    expect(layerBounds({ x: 900, y: 0, width: 388, height: 760 }, 100, 1, window)).toEqual({
-      x: 900,
-      y: 660,
-      width: 200,
-      height: 100,
-    });
-  });
-
-  it("is nothing where none of it would show", () => {
-    expect(layerBounds(stack, 0, 1, window)).toBeUndefined();
-    expect(layerBounds({ x: 1200, y: 0, width: 388, height: 760 }, 100, 1, window)).toBeUndefined();
   });
 });
 

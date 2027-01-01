@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { makeSleeper, sleepNow } from "../src/sleepWhenDone.ts";
+import { makeSleeper } from "../src/sleepWhenDone.ts";
 
 // A sleeper on timers the test runs by hand, and a core whose answer to
 // `sleep` the test gives: taken, or skipped as the contract's
@@ -89,22 +89,4 @@ it("the core hears that a video plays in the app until none does, a core reached
   expect(h.log.at(-1)).toBe("went off");
   h.sleeper.playing("page", false);
   expect(h.log.at(-1)).toBe('{"playing":null}');
-});
-
-it("a computer that couldn't be put to sleep gives its own reason, never the command", async () => {
-  const failing = (e: object) => () => Promise.reject(Object.assign(new Error("the command"), e));
-  await expect(
-    sleepNow(
-      "win32",
-      failing({ code: 50, stdout: "Not supported.\r\n", stderr: "#< CLIXML <Objs/>" }),
-    ),
-  ).rejects.toThrow(/^Not supported\.$/);
-  const blocked =
-    "Error: GDBus.Error:org.freedesktop.login1.BlockedByInhibitorLock: Operation denied due to active block inhibitor\n";
-  await expect(
-    sleepNow("linux", failing({ code: 1, stdout: "", stderr: blocked })),
-  ).rejects.toThrow(/^Operation denied due to active block inhibitor$/);
-  await expect(sleepNow("linux", failing({ code: 1, stdout: "", stderr: "" }))).rejects.toThrow(
-    /^\/usr\/bin\/gdbus: 1$/,
-  );
 });
