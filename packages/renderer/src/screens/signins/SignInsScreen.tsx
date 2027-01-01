@@ -124,7 +124,7 @@ function ModePicker({
       >
         {inherit === undefined ? null : (
           <>
-            <SelectItem value="">{x.t("sites.default", { value: inherit })}</SelectItem>
+            <SelectItem value="">{x.t("signIns.default", { value: inherit })}</SelectItem>
             <SelectSeparator />
           </>
         )}
@@ -618,7 +618,7 @@ function UsePicker({ r, site }: { r: SignIn; site: string }) {
         align="start"
         className="w-auto min-w-(--anchor-width)"
       >
-        <SelectItem value="">{x.t("sites.default", { value: items[0]!.label })}</SelectItem>
+        <SelectItem value="">{x.t("signIns.default", { value: items[0]!.label })}</SelectItem>
         <SelectSeparator />
         {uses.map((u) => (
           <SelectItem key={u} value={u}>

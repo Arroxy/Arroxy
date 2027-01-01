@@ -3058,6 +3058,7 @@
     "noSiteMatches": "No site matches.",
     "empty": "No site has a sign-in or a profile of its own",
     "emptyHint": "Sign in where a video needs an account. Give a site its own profile to download it differently.",
+    "default": "Default ({value})",
     "cookiesFile": {
       "how": "How do I get a cookies.txt file?",
       "title": "Get a cookies.txt file",

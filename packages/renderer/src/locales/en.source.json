@@ -10983,6 +10983,10 @@
       "text": "Sign in where a video needs an account. Give a site its own profile to download it differently.",
       "note": "Line under that heading saying what the two buttons below it are for."
     },
+    "default": {
+      "text": "Default ({value})",
+      "note": "First item of a short list on the Sites screen that says where one website's sign-in comes from, or when its downloads use it. Picking it follows the choice made for every site, which {value} names."
+    },
     "cookiesFile": {
       "how": {
         "text": "How do I get a cookies.txt file?",

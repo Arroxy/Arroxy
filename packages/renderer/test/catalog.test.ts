@@ -6,7 +6,7 @@
 import { catalogs } from "@arroxy/client/catalogs";
 import { names, namer, noNames } from "@arroxy/client/names";
 import { text } from "@arroxy/client/text";
-import { readdirSync, readFileSync } from "node:fs";
+import { globSync, readdirSync, readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 import { actionLabel, i18n, languages, paramWords, withProfiles } from "../src/lib/i18n.ts";
 import { pseudoLocales } from "../src/lib/pseudo.ts";
@@ -153,4 +153,20 @@ it("words a notice's profiles by the names of the profile records the window wat
   expect(text(t, "notice", notice("p_x", "p_1"), undefined, name)).toBe(
     "Its profile p_x was removed, so it uses My videos",
   );
+});
+
+it("has each text the window asks for by name, where a key it lacks shows as the key itself", () => {
+  const src = new URL("../src/", import.meta.url);
+  const asked = globSync("**/*.{ts,tsx}", { cwd: src }).flatMap((file) =>
+    // What a call of `t` starts with: a key, or the keys a condition picks from.
+    [...readFileSync(new URL(file, src), "utf8").matchAll(/\bt\(([^(){}]*)/g)].flatMap(
+      ([, first]) =>
+        [...first!.matchAll(/(?:^|[?:])\s*"([\w-]+(?:\.[\w-]+)+)"/g)].map(([, key]) => ({
+          file,
+          key: key!,
+        })),
+    ),
+  );
+  expect(asked.length).toBeGreaterThan(1000);
+  expect(asked.filter(({ key }) => !i18n.exists(key))).toEqual([]);
 });
