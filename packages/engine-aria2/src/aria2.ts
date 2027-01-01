@@ -167,14 +167,13 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
             }
           }
 
-          const size = now.size!;
-          const of = ofVersion(versionSaid(now));
           let fresh = a.fresh === true || kept === undefined;
-          let connections = Math.max(1, most);
           // Once each: what it doesn't get past twice is the other one's to try.
           let broke = false;
           let changed = false;
           for (;;) {
+            const size = now.size!;
+            const of = ofVersion(versionSaid(now));
             let began = false;
             const program = programFor({
               tool,
@@ -185,7 +184,7 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
               url: file.from.url,
               headers: file.from.headers,
               size,
-              connections,
+              connections: Math.max(1, most),
               progress: (done, rate) =>
                 a.report.progress({ done, total: size, unit: "bytes", rate }),
               used: a.report.used,
@@ -266,15 +265,16 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
                 changed = true;
                 fresh = true;
                 if (!began) yield* a.report.beganAgain?.("another") ?? Effect.void;
+                now = yield* Effect.mapError(see(file.from), notServed);
+                if (now.size === undefined) return yield* takeOver(a, holds, name, true);
                 break;
               case "refused": {
                 // Its words say too little: the site is asked what it is.
                 const again = yield* Effect.result(see(file.from));
                 if (Result.isFailure(again)) return yield* Effect.fail(notServed(again.failure));
-                // It serves one, so it was several that it refused.
-                if (connections === 1) return yield* takeOver(a, holds, name, true);
-                connections = 1;
-                break;
+                // It serves this, so it is aria2-next that it refuses, which goes
+                // down to one connection by itself.
+                return yield* takeOver(a, holds, name, true);
               }
               case "broken":
                 if (broke && !e.came) return yield* takeOver(a, holds, name, true);

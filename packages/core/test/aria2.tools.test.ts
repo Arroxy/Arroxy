@@ -159,17 +159,20 @@ const setup = (
       }),
     ).pipe(Effect.provide(layer));
   const layer = Layer.mergeAll(spawner, NodeFileSystem.layer, FetchHttpClient.layer);
-  // Runs until the site has sent this much and the core has made a note of some.
+  // The core's note of what is safely there, if it has made one.
+  const note = () => {
+    const file = path.join(folder, ".kept.hold.0.json");
+    if (!fs.existsSync(file)) return undefined;
+    return (JSON.parse(fs.readFileSync(file, "utf8")) as { safe?: { mark: string } }).safe;
+  };
+  // Runs until the site has sent this much and the core has made a note of it.
   const until = (sent: number) =>
     Effect.gen(function* () {
+      const before = JSON.stringify(note());
       const fiber = yield* Effect.forkChild(Effect.exit(fetch()));
       yield* Effect.promise(async () => {
-        const safe = () =>
-          fs
-            .readdirSync(folder)
-            .filter((f) => f.endsWith(".json"))
-            .some((f) => fs.readFileSync(path.join(folder, f), "utf8").includes('"safe"'));
-        while (link.sent < sent || !safe()) await new Promise((r) => setTimeout(r, 50));
+        while (link.sent < sent || JSON.stringify(note()) === before)
+          await new Promise((r) => setTimeout(r, 50));
       });
       return fiber;
     });
@@ -180,6 +183,7 @@ const setup = (
     others,
     fetch,
     until,
+    note,
     done: () => done,
     whole: (version = 0) => fs.readFileSync(path.join(folder, "0.bin")).equals(versions[version]!),
   };
@@ -201,12 +205,18 @@ describe("a large file by aria2-next", () => {
   it.live("goes on after a stop with what it has", () =>
     Effect.gen(function* () {
       const t = setup({ rate: 1 << 20 });
-      yield* Fiber.interrupt(yield* t.until(SIZE / 2));
-      t.link.rate = 16 << 20;
+      yield* Fiber.interrupt(yield* t.until(SIZE / 4));
+      const { mark } = t.note()!;
       const before = t.link.sent;
-      yield* t.fetch();
+      t.link.rate = 256 << 10;
+      const fiber = yield* t.until(before + 1);
+      // It left alone what the core wrote past the file's end.
+      expect(t.note()!.mark).toBe(mark);
+      t.link.rate = 16 << 20;
+      yield* Fiber.join(fiber);
       expect(t.whole()).toBe(true);
-      expect(t.link.sent - before).toBeLessThan(SIZE * 0.75);
+      // All but what was under way as it was stopped.
+      expect(t.link.sent).toBeLessThan(SIZE * 1.05);
       expect(t.again).toEqual([]);
     }),
   );

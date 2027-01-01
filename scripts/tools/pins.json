@@ -543,7 +543,7 @@
   "aria2-next": {
     "version": "3.1.5",
     "licence": "GPL-2.0-or-later",
-    "note": "Upstream's bare programs of its v3.1.5 release, each SHA-256 its line in the release's checksums.sha256; the licences of it and of the libraries linked into it come from the tag's commit. Unsigned on every system. A newer version is pinned by hand, never taken by itself, and only after it passes the tests of packages/engine-aria2 with real files: the core's hold on a half file (packages/core/src/holds.ts) counts on how it opens and empties one.",
+    "note": "Upstream's bare programs of its v3.1.5 release, each SHA-256 its line in the release's checksums.sha256; the licences of it and of the libraries linked into it come from the tag's commit. Unsigned on every system. A newer version is pinned by hand, never taken by itself, and only after packages/core/test/aria2.tools.test.ts passes with it: the core's hold on a half file (packages/core/src/holds.ts) counts on how it opens and empties one.",
     "platforms": {
       "win32-x64": {
         "assets": [
