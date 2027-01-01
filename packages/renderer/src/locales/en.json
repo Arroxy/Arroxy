@@ -25,7 +25,14 @@
     "figureDownloading": "Downloading · {figure}",
     "figureFinishing": "Finishing · {size}",
     "figurePaused": "Paused · {figure}",
-    "canDo": "What Arroxy can do"
+    "canDo": "What Arroxy can do",
+    "entry": {
+      "up": "Move up",
+      "down": "Move down",
+      "hide": "Hide from the sidebar",
+      "keep": "Keep in the sidebar",
+      "change": "Change the sidebar…"
+    }
   },
   "library": {
     "search": "Title, artist or file",
@@ -2344,6 +2351,7 @@
     "found": "Found settings",
     "section": {
       "appearance": "Appearance",
+      "sidebar": "Sidebar",
       "computer": "This computer",
       "library": "Library",
       "explore": "Explore",
@@ -2368,6 +2376,18 @@
       "system": "Like the system",
       "light": "Light",
       "dark": "Dark"
+    },
+    "sidebar": {
+      "pages": "Pages",
+      "pagesHint": "Drag to change the order, or press a handle. A hidden page still opens from links and notices, and shows in the sidebar while it is open or needs you.",
+      "below": "Below the pages",
+      "belowHint": "These keep their places. Settings always shows.",
+      "always": "Always shows",
+      "move": "Move {name}",
+      "moveKeys": "Up and down arrow keys move it",
+      "moved": "{name}, {at} of {count}",
+      "shows": "{name} in the sidebar",
+      "community": "Discord and Telegram"
     },
     "theme": {
       "arroxy": "Arroxy",
@@ -2678,6 +2698,7 @@
       "font": "typeface letters inter",
       "textSize": "font bigger larger smaller letters",
       "zoom": "scale bigger larger smaller",
+      "sidebar": "menu navigation order reorder rearrange move hide show entries",
       "language": "translation locale",
       "closeToTray": "background minimize exit quit tray",
       "notifications": "alerts messages sound popup",

@@ -1417,6 +1417,8 @@ it.effect("keeps a device's preferences and locale, and the language an add reso
           contrast: "stronger",
           downloadsSide: "left",
           downloadsPosition: "over",
+          sidebarOrder: ["explore", "downloads"],
+          sidebarHidden: ["agents", "community"],
           accent: 293,
           font: "Georgia",
           textSize: 16,
@@ -1453,6 +1455,8 @@ it.effect("keeps a device's preferences and locale, and the language an add reso
         contrast: "stronger",
         downloadsSide: "left",
         downloadsPosition: "over",
+        sidebarOrder: ["explore", "downloads"],
+        sidebarHidden: ["agents", "community"],
         accent: 293,
         font: "Georgia",
         textSize: 16,
@@ -1463,6 +1467,15 @@ it.effect("keeps a device's preferences and locale, and the language an add reso
     });
     expect(rec).not.toHaveProperty("activeProfileStamp");
     expect(Result.isSuccess(decodeStrict(AnyRecord, rec))).toBe(true);
+    // An entry only a newer Arroxy has, left by it in the same database, is skipped: sent, it
+    // would have the whole record refused, every other preference with it.
+    yield* sql`
+      UPDATE settings_devices SET sidebar_order = '["smell","explore"]', sidebar_hidden = '["smell"]'
+      WHERE id = ${device}`;
+    const newer = yield* settings.deviceRecord(device, "other");
+    expect(newer).toMatchObject({ spec: { theme: "dark", sidebarOrder: ["explore"] } });
+    expect(newer).not.toHaveProperty("spec.sidebarHidden");
+    expect(Result.isSuccess(decodeStrict(AnyRecord, newer))).toBe(true);
   }),
 );
 

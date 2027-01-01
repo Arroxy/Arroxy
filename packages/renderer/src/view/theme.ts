@@ -29,9 +29,12 @@ export type Colours = Pick<
   Prefs,
   "theme" | "lightTheme" | "darkTheme" | "contrast" | "accent" | "glass"
 >;
-type Shown = Colours & Text & Pick<Prefs, "language" | "zoom">;
+type Shown = Colours & Text & Pick<Prefs, "language" | "zoom" | "sidebarOrder" | "sidebarHidden">;
 
-/** The look, language and zoom the core last gave this window; Arroxy's own as the system and 100% when none was kept. */
+const idsOf = (v: unknown): ReadonlyArray<string> =>
+  Array.isArray(v) ? v.filter((id) => typeof id === "string") : [];
+
+/** The look, language, zoom and sidebar the core last gave this window; Arroxy's own as the system and 100% when none was kept. */
 export const lastShown = (): Shown => {
   try {
     // Before the language was kept too, the theme alone was, under its own key.
@@ -49,6 +52,8 @@ export const lastShown = (): Shown => {
       textSize: typeof v.textSize === "number" ? v.textSize : 14,
       language: typeof v.language === "string" ? v.language : "",
       zoom: typeof v.zoom === "number" && v.zoom > 0 ? v.zoom : 100,
+      sidebarOrder: idsOf(v.sidebarOrder),
+      sidebarHidden: idsOf(v.sidebarHidden),
     };
   } catch {
     return {
@@ -62,6 +67,8 @@ export const lastShown = (): Shown => {
       textSize: 14,
       language: "",
       zoom: 100,
+      sidebarOrder: [],
+      sidebarHidden: [],
     };
   }
 };

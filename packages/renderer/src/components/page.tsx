@@ -220,19 +220,25 @@ export function Page({
   );
 }
 
+/** `reset`: once the user set something in it, the mark that puts it all back. */
 export function Group({
   title,
   hint,
+  reset,
   children,
 }: {
   title: string;
   hint?: ReactNode;
+  reset?: { readonly label: string; readonly onReset: () => void } | undefined;
   children: ReactNode;
 }) {
   const finding = useFind() !== "";
   return (
     <section className={cn(finding && hideWhenEmpty)}>
-      <h2 className="px-1 text-base font-semibold">{title}</h2>
+      <h2 className="flex min-h-6 items-center gap-1 px-1 text-base font-semibold">
+        {title}
+        {reset ? <ResetMark {...reset} /> : null}
+      </h2>
       {hint ? <p className="px-1 text-xs text-muted-foreground">{hint}</p> : null}
       <div className="mt-3 divide-y rounded-lg border">
         <FindScope title={title}>{children}</FindScope>

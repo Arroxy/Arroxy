@@ -2,6 +2,7 @@
 // show, in what order and how wide, kept for this device, with whether
 // Downloads shows cards or the table.  A column the person never touched
 // follows the window's room: the usual few, and in a wide window more.
+import { filledIn, placedAt as takingPlace } from "../lib/order";
 import type { DoneSort } from "./doneSort";
 
 export const columnIds = [
@@ -201,13 +202,8 @@ export const visibleIn = (
 
 /** Every column in order, one a later version adds beside the column it comes after. */
 export const orderIn = (of: TableOf<string>, l: Layout): ReadonlyArray<ColumnId> => {
-  const out: Array<ColumnId> = l.order.filter((id) => id !== "name");
-  for (const [i, id] of of.ids.entries()) {
-    if (id === "name" || out.includes(id)) continue;
-    const before = of.ids.slice(0, i).findLast((b) => out.includes(b));
-    out.splice(before === undefined ? 0 : out.indexOf(before) + 1, 0, id);
-  }
-  return ["name", ...out];
+  const others = (ids: ReadonlyArray<ColumnId>) => ids.filter((id) => id !== "name");
+  return ["name", ...filledIn(others(l.order), others(of.ids))];
 };
 
 /** `order` with a column moved by one place among those that show; the same where it can't. */
@@ -226,13 +222,7 @@ export const placedAt = (
   order: ReadonlyArray<ColumnId>,
   id: ColumnId,
   on: ColumnId,
-): ReadonlyArray<ColumnId> => {
-  if (id === on || id === "name" || on === "name") return order;
-  const after = order.indexOf(id) < order.indexOf(on);
-  const rest = order.filter((c) => c !== id);
-  rest.splice(rest.indexOf(on) + (after ? 1 : 0), 0, id);
-  return rest;
-};
+): ReadonlyArray<ColumnId> => (id === "name" || on === "name" ? order : takingPlace(order, id, on));
 
 const read = (key: string): unknown => {
   try {

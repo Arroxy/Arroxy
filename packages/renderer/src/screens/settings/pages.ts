@@ -10,6 +10,7 @@ import { nameLevels } from "@arroxy/contract/values";
 
 export type Page =
   | "appearance"
+  | "sidebar"
   | "computer"
   | "library"
   | "explore"
@@ -35,7 +36,7 @@ export const headings: ReadonlyArray<{
   readonly id: "app" | "downloading" | "defaults" | "arroxy";
   readonly pages: ReadonlyArray<Page>;
 }> = [
-  { id: "app", pages: ["appearance", "computer", "library", "explore", "ai", "voice"] },
+  { id: "app", pages: ["appearance", "sidebar", "computer", "library", "explore", "ai", "voice"] },
   { id: "downloading", pages: ["downloads", "links", "speed", "limits", "converting", "network"] },
   { id: "defaults", pages: ["pinned", "video", "subtitles", "lists", "extras"] },
   { id: "arroxy", pages: ["updates", "logs", "about"] },
@@ -166,7 +167,14 @@ export const landing = (
   readonly site?: string;
 } => {
   if (at === undefined) return { page: "appearance" };
-  if (at === "about" || at === "updates" || at === "links" || at === "ai" || at === "appearance")
+  if (
+    at === "about" ||
+    at === "updates" ||
+    at === "links" ||
+    at === "ai" ||
+    at === "appearance" ||
+    at === "sidebar"
+  )
     return { page: at };
   if (at === "limits") return { page: at };
   if (at.startsWith("limits.")) return { page: "limits", site: at.slice("limits.".length) };

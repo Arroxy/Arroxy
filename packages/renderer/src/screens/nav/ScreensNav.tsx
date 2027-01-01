@@ -1,8 +1,12 @@
 // The sidebar's top and its screens: the mascot and Arroxy's name, each
-// screen with its count, then the Coming group; and, for the sidebar's foot,
-// What Arroxy can do, the community's links and Settings.  The window draws them, and
-// so do the demonstrations, which show the window as the user will see it.
-// Both sit inside a SidebarProvider.
+// screen with its count, in the person's order, then the Coming group; and, for
+// the sidebar's foot, What Arroxy can do, Feedback, the community's links and
+// Settings.  The window draws them, and so do the demonstrations, which show the
+// window as the user will see it.  Both sit inside a SidebarProvider.
+//
+// An entry the person hid draws nothing but while its page is open, whose name
+// the lit entry alone says, or while it asks something.  `data-entry` tells a
+// right click which entry it is on (EntryMenu.tsx).
 import { Fragment } from "react";
 import {
   Bot,
@@ -12,10 +16,13 @@ import {
   KeyRound,
   Library,
   Lightbulb,
+  type LucideIcon,
+  MessageSquare,
   Rocket,
   ScrollText,
   Settings,
   SlidersHorizontal,
+  Users,
 } from "lucide-react";
 import type { TipId } from "@arroxy/contract/features";
 import { APP_LINKS } from "@arroxy/client/appLinks";
@@ -30,16 +37,17 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarSeparator,
 } from "@/components/ui/sidebar";
 import { useText } from "@/i18n";
 import { useOff } from "@/store";
-import { useLibraryOn } from "@/view/libraryEntries";
 import { cn } from "@/lib/utils";
 import { lastShown } from "@/view/openText";
 import { useTopOfSidebar } from "@/view/topRow";
 import { ComingNav } from "@/screens/coming/ComingNav";
-import { Busy } from "@/screens/transcripts/make/TextsLine";
-import type { At, Screen } from "@/view/nav";
+import { Busy, useTextsAsk } from "@/screens/transcripts/make/TextsLine";
+import { type At, type Screen, useFeedbackPane } from "@/view/nav";
+import { type ScreenEntry, screenOf, useSidebarEntries } from "@/view/sidebarEntries";
 import { tipControl } from "@/view/tipControl";
 
 /** The tip of a screen's button, for those that have one. */
@@ -47,6 +55,23 @@ const tipOf: { readonly [S in Screen]?: typeof TipId.strict.Type } = {
   explore: "explore",
   agents: "agent",
 };
+const icons: Readonly<Record<ScreenEntry, LucideIcon>> = {
+  downloads: Download,
+  library: Library,
+  transcripts: ScrollText,
+  profiles: SlidersHorizontal,
+  sites: KeyRound,
+  explore: Compass,
+  agents: Bot,
+};
+/** An entry's icon, for Settings' list of them too. */
+export const entryIcons = {
+  ...icons,
+  coming: Rocket,
+  can_do: Lightbulb,
+  feedback: MessageSquare,
+  community: Users,
+} as const;
 
 /**
  * The sidebar's header and content: `screen` is the one shown; `needs`,
@@ -66,25 +91,29 @@ export function ScreensNav({
   const top = useTopOfSidebar();
   const x = useText();
   const off = useOff();
-  const library = useLibraryOn();
-  const transcripts = off !== undefined && !off.has("transcripts");
-  const nav = [
-    { id: "queue", icon: Download, badge: needs, says: "nav.needYou", warn: true },
-    ...(library
-      ? ([{ id: "library", icon: Library, badge: 0, says: "", warn: false }] as const)
-      : []),
-    ...(transcripts
-      ? ([{ id: "transcripts", icon: ScrollText, badge: 0, says: "", warn: false }] as const)
-      : []),
-    { id: "profiles", icon: SlidersHorizontal, badge: 0, says: "", warn: false },
-    { id: "signIns", icon: KeyRound, badge: 0, says: "", warn: false },
-    { id: "explore", icon: Compass, badge: 0, says: "", warn: false },
-    { id: "agents", icon: Bot, badge: 0, says: "", warn: false },
-  ] as const;
+  const { screens, shows } = useSidebarEntries();
+  const textsAsk = useTextsAsk() > 0;
+  const nav = screens.map((entry) => {
+    const id = screenOf[entry];
+    return {
+      entry,
+      id,
+      icon: icons[entry],
+      badge: id === "queue" ? needs : 0,
+      shown: shows(entry, screen === id || (id === "transcripts" && textsAsk)),
+    };
+  });
+  const onStudio = screen === "coming" && at.coming === "studio";
+  const studio =
+    off?.has("speech") === false && shows("transcripts", onStudio) && shows("coming", onStudio);
+  const here = screen === "coming" && !(onStudio && studio);
   // An entry's name with what its count counts, so a screen reader hears both.
-  const named = (id: (typeof nav)[number]["id"], badge: number, says: string) =>
+  const named = (id: (typeof nav)[number]["id"], badge: number) =>
     badge
-      ? x.t("nav.counted", { screen: x.t(`nav.${id}`), count: x.t(says, { count: badge }) })
+      ? x.t("nav.counted", {
+          screen: x.t(`nav.${id}`),
+          count: x.t("nav.needYou", { count: badge }),
+        })
       : x.t(`nav.${id}`);
   return (
     <>
@@ -106,43 +135,42 @@ export function ScreensNav({
       <SidebarContent>
         <SidebarGroup>
           <SidebarMenu>
-            {nav.map(({ id, icon: Icon, badge, says, warn }) => (
+            {nav.map(({ entry, id, icon: Icon, badge, shown }) => (
               <Fragment key={id}>
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    isActive={screen === id}
-                    {...tipControl(tipOf[id])}
-                    className="data-active:text-sidebar-primary"
-                    // Back to what Transcripts showed; pressed there, to its first page.
-                    onClick={() =>
-                      go(id, id === "transcripts" && screen !== id ? lastShown() : undefined)
-                    }
-                    tooltip={named(id, badge, says)}
-                    aria-label={badge ? named(id, badge, says) : undefined}
-                  >
-                    <Icon aria-hidden />
-                    <span>{x.t(`nav.${id}`)}</span>
-                    {id === "transcripts" ? <Busy /> : null}
-                  </SidebarMenuButton>
-                  {badge ? (
-                    <SidebarMenuBadge
-                      className={cn(
-                        warn
-                          ? "bg-warning text-warning-foreground peer-hover/menu-button:text-warning-foreground peer-data-active/menu-button:text-warning-foreground"
-                          : // The grey over the page's own ground: on glass the grey alone is see-through.
-                            "bg-background bg-linear-to-r from-muted to-muted text-foreground peer-hover/menu-button:text-foreground peer-data-active/menu-button:text-foreground group-data-[collapsible=icon]:ring-1 group-data-[collapsible=icon]:ring-muted-foreground",
-                        // On the rail it stands on the icon's upper corner: more digits run along the icon's top edge, and larger words grow up from it, never down over its middle.
-                        "group-data-[collapsible=icon]:top-auto! group-data-[collapsible=icon]:-end-1 group-data-[collapsible=icon]:bottom-4.5 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:min-h-4 group-data-[collapsible=icon]:min-w-4 group-data-[collapsible=icon]:px-0.5 group-data-[collapsible=icon]:text-2xs group-data-[collapsible=icon]:leading-none",
-                      )}
-                      aria-hidden
+                {shown ? (
+                  <SidebarMenuItem data-entry={entry}>
+                    <SidebarMenuButton
+                      isActive={screen === id}
+                      {...tipControl(tipOf[id])}
+                      className="data-active:text-sidebar-primary"
+                      // Back to what Transcripts showed; pressed there, to its first page.
+                      onClick={() =>
+                        go(id, id === "transcripts" && screen !== id ? lastShown() : undefined)
+                      }
+                      tooltip={named(id, badge)}
+                      aria-label={badge ? named(id, badge) : undefined}
                     >
-                      {x.number(badge)}
-                    </SidebarMenuBadge>
-                  ) : null}
-                </SidebarMenuItem>
-                {id === "transcripts" && off?.has("speech") === false ? (
+                      <Icon aria-hidden />
+                      <span>{x.t(`nav.${id}`)}</span>
+                      {id === "transcripts" ? <Busy /> : null}
+                    </SidebarMenuButton>
+                    {badge ? (
+                      <SidebarMenuBadge
+                        className={cn(
+                          "bg-warning text-warning-foreground peer-hover/menu-button:text-warning-foreground peer-data-active/menu-button:text-warning-foreground",
+                          // On the rail it stands on the icon's upper corner: more digits run along the icon's top edge, and larger words grow up from it, never down over its middle.
+                          "group-data-[collapsible=icon]:top-auto! group-data-[collapsible=icon]:-end-1 group-data-[collapsible=icon]:bottom-4.5 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:min-h-4 group-data-[collapsible=icon]:min-w-4 group-data-[collapsible=icon]:px-0.5 group-data-[collapsible=icon]:text-2xs group-data-[collapsible=icon]:leading-none",
+                        )}
+                        aria-hidden
+                      >
+                        {x.number(badge)}
+                      </SidebarMenuBadge>
+                    ) : null}
+                  </SidebarMenuItem>
+                ) : null}
+                {id === "transcripts" && studio ? (
                   <StudioEntry
-                    active={screen === "coming" && at.coming === "studio"}
+                    active={onStudio}
                     onClick={() => go("coming", { coming: "studio" })}
                   />
                 ) : null}
@@ -150,7 +178,7 @@ export function ScreensNav({
             ))}
           </SidebarMenu>
         </SidebarGroup>
-        <ComingNav screen={screen} at={at} go={go} />
+        {shows("coming", here) ? <ComingNav screen={screen} at={at} go={go} /> : null}
       </SidebarContent>
     </>
   );
@@ -181,19 +209,47 @@ function StudioEntry({ active, onClick }: { active: boolean; onClick: () => void
   );
 }
 
-/** The entry of What Arroxy can do, in the sidebar's foot. */
+/** What Arroxy can do, over the line that sets off the rest of the sidebar's foot; hidden, its line goes with it. */
 export function CanDoEntry({ active, onClick }: { active: boolean; onClick: () => void }) {
   const x = useText();
+  const { shows } = useSidebarEntries();
+  if (!shows("can_do", active)) return null;
   return (
-    <SidebarMenuItem>
+    <>
+      <SidebarMenu>
+        <SidebarMenuItem data-entry="can_do">
+          <SidebarMenuButton
+            isActive={active}
+            className="data-active:text-sidebar-primary"
+            onClick={onClick}
+            tooltip={x.t("nav.canDo")}
+          >
+            <Lightbulb aria-hidden />
+            <span>{x.t("nav.canDo")}</span>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      </SidebarMenu>
+      <SidebarSeparator />
+    </>
+  );
+}
+
+/** Feedback's entry, where this core takes any. */
+export function FeedbackEntry() {
+  const x = useText();
+  const { offered, open, show } = useFeedbackPane();
+  const { shows } = useSidebarEntries();
+  if (!offered || !shows("feedback", open)) return null;
+  return (
+    <SidebarMenuItem data-entry="feedback">
       <SidebarMenuButton
-        isActive={active}
+        isActive={open}
         className="data-active:text-sidebar-primary"
-        onClick={onClick}
-        tooltip={x.t("nav.canDo")}
+        onClick={() => show()}
+        tooltip={x.t("nav.feedback")}
       >
-        <Lightbulb aria-hidden />
-        <span>{x.t("nav.canDo")}</span>
+        <MessageSquare aria-hidden />
+        <span>{x.t("nav.feedback")}</span>
       </SidebarMenuButton>
     </SidebarMenuItem>
   );
@@ -212,8 +268,13 @@ const COMMUNITY = [
  */
 export function CommunityLinks() {
   const x = useText();
+  const { shows } = useSidebarEntries();
+  if (!shows("community", false)) return null;
   return (
-    <SidebarMenuItem className="flex flex-wrap gap-0.5 group-data-[collapsible=icon]:flex-col">
+    <SidebarMenuItem
+      data-entry="community"
+      className="flex flex-wrap gap-0.5 group-data-[collapsible=icon]:flex-col"
+    >
       {COMMUNITY.map(({ k, name, icon: Icon }) => (
         <SidebarMenuButton
           key={k}

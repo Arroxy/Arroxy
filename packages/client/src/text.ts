@@ -726,6 +726,7 @@ export const notKilledText = (t: Translate, n: NotKilled): string =>
 const prefRow: { readonly [pref: string]: string } = {
   hotkey: "hotkeyOn",
   darkTheme: "lightTheme",
+  sidebarHidden: "sidebarOrder",
 };
 
 /**

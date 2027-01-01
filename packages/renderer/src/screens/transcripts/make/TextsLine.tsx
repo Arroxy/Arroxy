@@ -378,10 +378,13 @@ export function ListTexts({ list, item }: { list: string; item: At["list"] }) {
   );
 }
 
+/** How many videos wait for the person to say what language they are in. */
+export const useTextsAsk = () => useOfQueue((q) => q.makingText?.languageNeeded?.count ?? 0);
+
 /** Beside the page's name in the sidebar, from any page: transcripts are being made, or Arroxy asks something about them. */
 export function Busy() {
   const x = useText();
-  const asks = useOfQueue((q) => q.makingText?.languageNeeded?.count ?? 0);
+  const asks = useTextsAsk();
   const goes = useOfQueue((q) => q.makingText !== undefined && moves(q.makingText));
   if (asks === 0 && !goes) return null;
   const says = asks > 0 ? x.t("making.language.many", { count: asks }) : x.t("making.work");

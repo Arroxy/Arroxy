@@ -67,7 +67,14 @@ import {
   settingFields,
   settingKeyMessages,
 } from "@arroxy/contract/values";
-import { Hotkey as HotkeyDef, type HotkeyOs, hotkeyRefusal } from "@arroxy/contract/writes";
+import {
+  Hotkey as HotkeyDef,
+  type HotkeyOs,
+  hotkeyRefusal,
+  SidebarHideable,
+  SidebarScreen,
+  sidebarScreens,
+} from "@arroxy/contract/writes";
 import * as path from "node:path";
 import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
@@ -1043,6 +1050,8 @@ interface DeviceRow {
   readonly one_profile: number | null;
   readonly downloads_side: string | null;
   readonly downloads_position: string | null;
+  readonly sidebar_order: string | null;
+  readonly sidebar_hidden: string | null;
   readonly search_on: string | null;
   readonly names_on: string | null;
   readonly removed_profile: string | null;
@@ -1088,6 +1097,8 @@ const devicePrefs = [
   ["oneProfile", "one_profile", "bool", "keep"],
   ["downloadsSide", "downloads_side", "text", "restore"],
   ["downloadsPosition", "downloads_position", "text", "restore"],
+  ["sidebarOrder", "sidebar_order", "ids", "restore"],
+  ["sidebarHidden", "sidebar_hidden", "ids", "restore"],
   ["searchOn", "search_on", "text", "restore"],
   ["namesOn", "names_on", "text", "restore"],
 ] as const;
@@ -1104,18 +1115,38 @@ const storedPref = (how: (typeof devicePrefs)[number][2], v: unknown): string | 
     ? v === true
       ? 1
       : 0
-    : how === "hotkey"
-      ? JSON.stringify({
-          key: (v as Hotkey).key,
-          modifiers: [...new Set((v as Hotkey).modifiers)].sort(),
-        })
-      : (v as string | number);
+    : how === "ids"
+      ? JSON.stringify([...new Set(v as ReadonlyArray<string>)])
+      : how === "hotkey"
+        ? JSON.stringify({
+            key: (v as Hotkey).key,
+            modifiers: [...new Set((v as Hotkey).modifiers)].sort(),
+          })
+        : (v as string | number);
+// The ids this version knows in each list of them.
+const knownIds = {
+  sidebarOrder: Schema.is(SidebarScreen.strict),
+  sidebarHidden: Schema.is(SidebarHideable.strict),
+} satisfies {
+  readonly [
+    F in Extract<(typeof devicePrefs)[number], readonly [string, string, "ids", string]>[0]
+  ]: (id: unknown) => boolean;
+};
 const readPref = (
+  f: (typeof devicePrefs)[number][0],
   how: (typeof devicePrefs)[number][2],
   v: string | number,
   os: HotkeyOs | undefined,
 ): unknown => {
   if (how === "bool") return v === 1;
+  // An id only a newer Arroxy has, which it left in the same database, is skipped: the
+  // contract would refuse the whole record for it.
+  if (how === "ids") {
+    const known = (JSON.parse(String(v)) as ReadonlyArray<unknown>).filter(
+      knownIds[f as keyof typeof knownIds],
+    );
+    return known.length === 0 ? undefined : known;
+  }
   if (how !== "hotkey") return v;
   // A stored hotkey the contract or this computer no longer takes, such as
   // one `hotkeyRefusal` refuses, reads as unset: Arroxy's shipped keys.
@@ -1144,6 +1175,8 @@ export const shippedDevice = {
   searchEngine: "duckduckgo",
   downloadsSide: "right",
   downloadsPosition: "beside",
+  sidebarOrder: sidebarScreens,
+  sidebarHidden: [],
   searchOn: "youtube",
   namesOn: "youtube",
 } as const;
@@ -2462,8 +2495,9 @@ export const makeSettings = (
       for (const [f, column, how] of devicePrefs) {
         const v = p[f];
         if (v === undefined) continue;
-        // "" is unset, as `deviceRow` reads it.
-        const stored = v === null || v === "" ? null : storedPref(how, v);
+        // "" is unset, as `deviceRow` reads it, and so is a list of nothing.
+        const empty = v === null || v === "" || (Array.isArray(v) && v.length === 0);
+        const stored = empty ? null : storedPref(how, v);
         if (stored === row[column]) continue;
         sets.push([column, stored]);
         changed.push([f]);
@@ -3570,7 +3604,7 @@ export const makeSettings = (
       for (const [f, column, how, restores] of devicePrefs) {
         const v = d[column];
         const read =
-          v === null ? undefined : readPref(how, v, id === (yield* thisDevice) ? os : undefined);
+          v === null ? undefined : readPref(f, how, v, id === (yield* thisDevice) ? os : undefined);
         if (read !== undefined) spec[f] = read;
         if (restores === "restore" && v !== null) restore[f] = null;
       }

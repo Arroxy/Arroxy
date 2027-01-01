@@ -13,17 +13,13 @@ import {
   useRef,
   useState,
 } from "react";
-import { MessageSquare } from "lucide-react";
 import { toast as showToast } from "sonner";
 import {
   Sidebar,
   SidebarFooter,
   SidebarInset,
   SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
   SidebarProvider,
-  SidebarSeparator,
 } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { DirectionProvider } from "@base-ui/react/direction-provider";
@@ -62,7 +58,14 @@ import { SignInsScreen } from "@/screens/signins/SignInsScreen";
 import { pageMin } from "@/screens/explore/DownloadsPanel";
 import { ExploreScreen } from "@/screens/explore/ExploreScreen";
 import { QueueFigure } from "@/screens/nav/QueueFigure";
-import { CanDoEntry, CommunityLinks, ScreensNav, SettingsEntry } from "@/screens/nav/ScreensNav";
+import { useEntryMenu } from "@/screens/nav/EntryMenu";
+import {
+  CanDoEntry,
+  CommunityLinks,
+  FeedbackEntry,
+  ScreensNav,
+  SettingsEntry,
+} from "@/screens/nav/ScreensNav";
 import { AgentsScreen } from "@/screens/agents/AgentsScreen";
 import { ComingPage } from "@/screens/coming/ComingPage";
 import { bridge } from "@/live/bridge";
@@ -160,6 +163,7 @@ function usePrefs() {
   useZoomKeys();
   const { theme, lightTheme, darkTheme, contrast, accent, glass, font, textSize, zoom, language } =
     s.prefs;
+  const { sidebarOrder, sidebarHidden } = s.prefs;
   // Only the core's own answer is kept; before it, the store gives the kept one.
   const ready = s.connection._tag === "ready";
   useEffect(() => {
@@ -175,6 +179,8 @@ function usePrefs() {
         textSize,
         language,
         zoom,
+        sidebarOrder,
+        sidebarHidden,
       });
   }, [
     theme,
@@ -187,6 +193,8 @@ function usePrefs() {
     textSize,
     language,
     zoom,
+    sidebarOrder,
+    sidebarHidden,
     ready,
   ]);
   useEffect(
@@ -306,10 +314,6 @@ function Window() {
 
 // Its loops draw parts of many screens, so its code loads when it first opens.
 const CanDoPage = lazy(() => import("@/screens/canDo/CanDoPage"));
-
-// A sidebar item.  The sidebar is never a sheet over the screen, so a pick
-// leaves it as it is.
-const NavButton = SidebarMenuButton;
 
 // Only a checkout's app has the dev Scenarios screen: a package's build
 // defines `__ARROXY_PACKAGED__` as true, which leaves these two out of the
@@ -882,6 +886,7 @@ function Frame({
   const panelShows = useDownloadsPanel().open === true && onExplore;
   const crowded = useNarrower(parseFloat(sidebarWidth(s.prefs.textSize)) + pageMin + paneMin);
   const folded = panelShows && crowded;
+  const entries = useEntryMenu();
 
   return (
     <EditLayerCtx.Provider value={edit.open}>
@@ -909,34 +914,18 @@ function Frame({
                     collapsible="icon"
                     role="navigation"
                     aria-label={x.t("app.name")}
+                    onContextMenu={entries.onContextMenu}
                   >
+                    {entries.menu}
                     <TopArea whole>
                       <ScreensNav screen={screen} at={at} go={setScreen} needs={s.queue.needsYou} />
                     </TopArea>
                     <SidebarFooter>
-                      <SidebarMenu>
-                        <CanDoEntry
-                          active={screen === "canDo"}
-                          onClick={() => setScreen("canDo")}
-                        />
-                      </SidebarMenu>
-                      <SidebarSeparator />
+                      <CanDoEntry active={screen === "canDo"} onClick={() => setScreen("canDo")} />
                       <SidebarFigure />
                       <SidebarAsk />
                       <SidebarMenu>
-                        {offered ? (
-                          <SidebarMenuItem>
-                            <NavButton
-                              isActive={feedbackOpen}
-                              className="data-active:text-sidebar-primary"
-                              onClick={() => openFeedback()}
-                              tooltip={x.t("nav.feedback")}
-                            >
-                              <MessageSquare aria-hidden />
-                              <span>{x.t("nav.feedback")}</span>
-                            </NavButton>
-                          </SidebarMenuItem>
-                        ) : null}
+                        <FeedbackEntry />
                         <CommunityLinks />
                         {DevScenariosItem === undefined ? null : (
                           <Suspense fallback={null}>

@@ -265,6 +265,9 @@ export type Prefs = {
   readonly downloadsSide: "right" | "left";
   /** Whether they stand beside that page or over it. */
   readonly downloadsPosition: "beside" | "over";
+  /** The sidebar's screens from the top, and the entries it hides, by the contract's ids (view/sidebarEntries.ts). */
+  readonly sidebarOrder: ReadonlyArray<string>;
+  readonly sidebarHidden: ReadonlyArray<string>;
   /** The search words typed in the add bar go to, by its key; nothing until the core says. */
   readonly searchOn: string | undefined;
   /** The same for a list of names. */

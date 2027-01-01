@@ -127,7 +127,7 @@ export function ComingNav({
     <SidebarGroup className="py-0">
       <NotedLive />
       <SidebarMenu>
-        <SidebarMenuItem>
+        <SidebarMenuItem data-entry="coming">
           <DropdownMenu>
             <DropdownMenuTrigger
               render={

@@ -817,6 +817,14 @@ Where the core takes no feedback the line stays, since it needs no core.
 About has both links too, and so has the Mac's Help menu.
 Why: people who want to ask or to hear news look beside Feedback; two full entries would read as two more of Arroxy's screens and, in a low window, push two of the real ones out of sight.
 
+**The sidebar is the person's to arrange, in Settings.**
+Settings' page Sidebar lists its pages, each with a handle that drags, moves by ↑ and ↓, or, pressed, opens a menu that does, and a switch; the entries below them can be hidden and keep their places.
+A right click on an entry hides it, or moves a page by one, and leads to that page in Settings; nothing in the sidebar itself drags, where a press that slips would move an entry.
+Downloads always shows, since it counts what waits for the person, and so does Settings, the way back.
+A hidden entry is out of sight, with no More in its place, and shows where it stood only while its page is open or asks something: with the sidebar open the lit entry is a page's only title.
+One a later version brings shows after the one it usually follows, whatever the person moved.
+What comes and goes by itself (the figure, an offer, an update) is no entry and can't be hidden; Studio's line goes with Transcripts and with Coming soon.
+
 **A tip of one control in sight hangs on that control; any other is a box over the downloads.**
 Where what a tip tells of starts at one button of the window, the tip is a bubble whose arrow points at that button, ringed in the accent: a box elsewhere would have to describe where to look.
 The sidebar's buttons count, since they are in sight beside Downloads, so Explore's and Agents' tips hang there, as another view's hangs on the switch.

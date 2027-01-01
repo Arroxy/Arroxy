@@ -103,6 +103,28 @@
     "canDo": {
       "text": "What Arroxy can do",
       "note": "Entry at the foot of the sidebar, with a light bulb, and the title of the page it opens: every feature with a short animation."
+    },
+    "entry": {
+      "up": {
+        "text": "Move up",
+        "note": "Menu item, in the menu a right click opens on an entry of the left navigation sidebar: moves that entry one place up."
+      },
+      "down": {
+        "text": "Move down",
+        "note": "Menu item, in the menu a right click opens on an entry of the left navigation sidebar: moves that entry one place down."
+      },
+      "hide": {
+        "text": "Hide from the sidebar",
+        "note": "Menu item, in the menu a right click opens on an entry of the left navigation sidebar: takes that entry out of the sidebar. Its page stays and still opens from links."
+      },
+      "keep": {
+        "text": "Keep in the sidebar",
+        "note": "Menu item in place of 'Hide from the sidebar' on an entry the person hid, which shows only while its page is open: shows it always again."
+      },
+      "change": {
+        "text": "Change the sidebar…",
+        "note": "Last item of the menu a right click opens on an entry of the left navigation sidebar: opens the settings page that sets the order of all entries and hides some."
+      }
     }
   },
   "library": {
@@ -8344,6 +8366,10 @@
         "text": "Appearance",
         "note": "Name of the first Settings section, in the side navigation. Holds light or dark, color themes, size and language."
       },
+      "sidebar": {
+        "text": "Sidebar",
+        "note": "Name of the Settings section, in the side navigation, that sets the order of the entries of the app's left navigation sidebar and hides some."
+      },
       "computer": {
         "text": "This computer",
         "note": "Name of a Settings section in the side navigation for options tied to this particular computer: tray, shortcut, notifications, terminal command."
@@ -8442,6 +8468,48 @@
       "dark": {
         "text": "Dark",
         "note": "Choice for the theme option: the dark color scheme."
+      }
+    },
+    "sidebar": {
+      "pages": {
+        "text": "Pages",
+        "note": "Title over the list of the sidebar's pages (Downloads, Library and so on) in the settings of the sidebar. The person drags them into order and switches some off."
+      },
+      "pagesHint": {
+        "text": "Drag to change the order, or press a handle. A hidden page still opens from links and notices, and shows in the sidebar while it is open or needs you.",
+        "note": "Under the title Pages. The handle is the small grip at the start of each row, which drags; pressed, it opens a menu with Move up and Move down. 'Needs you': the page asks the person something."
+      },
+      "below": {
+        "text": "Below the pages",
+        "note": "Title over the list of the smaller entries under the sidebar's pages: Coming soon, What Arroxy can do, Feedback, Discord and Telegram."
+      },
+      "belowHint": {
+        "text": "These keep their places. Settings always shows.",
+        "note": "Under the title Below the pages: these entries can be hidden but not moved, and the entry Settings can't be hidden."
+      },
+      "always": {
+        "text": "Always shows",
+        "note": "At the end of the row of Downloads in the list of the sidebar's pages, in place of a switch: this page can't be hidden."
+      },
+      "move": {
+        "text": "Move {name}",
+        "note": "Spoken name of the handle that moves a page up or down the sidebar. {name} is the page's name, such as Library."
+      },
+      "moveKeys": {
+        "text": "Up and down arrow keys move it",
+        "note": "Spoken after the name of the handle that moves a page up or down the sidebar: what keys do on it."
+      },
+      "moved": {
+        "text": "{name}, {at} of {count}",
+        "note": "Spoken after an entry was moved by key: its name, such as Library, its new place and how many there are, such as 'Library, 2 of 7'."
+      },
+      "shows": {
+        "text": "{name} in the sidebar",
+        "note": "Spoken name of the switch that shows or hides an entry of the sidebar. {name} is the entry's name, such as Library."
+      },
+      "community": {
+        "text": "Discord and Telegram",
+        "note": "Name of one row in the list of the sidebar's entries: the two links to the project's Discord and Telegram, which show and hide together. Keep both names."
       }
     },
     "theme": {
@@ -9563,6 +9631,10 @@
       "zoom": {
         "text": "scale bigger larger smaller",
         "note": "Never shown: words people type in Settings' search to find the choice of how large everything in the window is when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "sidebar": {
+        "text": "menu navigation order reorder rearrange move hide show entries",
+        "note": "Never shown: words people type in Settings' search to find the list that sets the order of the sidebar's entries and hides some when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
       },
       "language": {
         "text": "translation locale",

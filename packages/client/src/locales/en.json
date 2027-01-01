@@ -1716,6 +1716,7 @@
       "searchOn": "Search on",
       "downloadsSide": "Side of the Downloads panel",
       "downloadsPosition": "Position of the Downloads panel",
+      "sidebarOrder": "Entries of the sidebar",
       "notifications": "Tell me when Arroxy needs me",
       "clipboardWatch": "Fill in links I copy",
       "hotkeyOn": "Download shortcut",

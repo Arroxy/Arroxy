@@ -1093,6 +1093,30 @@ const DownloadsPosition = enumOf("DownloadsPosition", {
   beside: "Beside the site, which narrows",
   over: "Over the site, which keeps its width",
 });
+const sidebarScreenNames = {
+  downloads: "Downloads",
+  library: "Library",
+  transcripts: "Transcripts",
+  profiles: "Profiles",
+  sites: "Sites",
+  explore: "Explore",
+  agents: "Agents",
+} as const;
+// The screens a window's sidebar lists, by id, in the order Arroxy ships.
+export const SidebarScreen = enumOf("SidebarScreen", sidebarScreenNames);
+export const sidebarScreens = Object.keys(sidebarScreenNames) as ReadonlyArray<
+  typeof SidebarScreen.strict.Type
+>;
+const { downloads: _downloads, ...hideableScreens } = sidebarScreenNames;
+// What a sidebar can hide: never Downloads, which counts what waits for the
+// person, nor Settings, which shows an entry again.
+export const SidebarHideable = enumOf("SidebarHideable", {
+  ...hideableScreens,
+  coming: "Coming soon",
+  can_do: "What Arroxy can do",
+  feedback: "Feedback",
+  community: "Discord and Telegram",
+});
 const Zoom = Schema.Int.check(
   Schema.isBetween({ minimum: 50, maximum: 300 }, takesNote("zoom_percent", { min: 50, max: 300 })),
 );
@@ -1112,6 +1136,8 @@ export const DeviceShipped = struct({
   searchEngine: opt(SearchEngine),
   downloadsSide: opt(DownloadsSide),
   downloadsPosition: opt(DownloadsPosition),
+  sidebarOrder: opt(arr(SidebarScreen)),
+  sidebarHidden: opt(arr(SidebarHideable)),
   searchOn: opt(SearchKey),
   namesOn: opt(SearchKey),
 });
@@ -1162,6 +1188,14 @@ export const DeviceW = writable(
       DownloadsPosition,
       "Whether its Downloads stand beside Explore's page or over it",
     ),
+    // A screen it doesn't name, such as one a later version brings, stands
+    // after the one it follows as Arroxy ships them.
+    sidebarOrder: unsettable(
+      arr(SidebarScreen),
+      "The screens its window's sidebar lists, from the top",
+    ),
+    // A hidden one still opens from wherever something leads to it.
+    sidebarHidden: unsettable(arr(SidebarHideable), "What its window's sidebar leaves out"),
     searchOn: unsettable(SearchKey, "The search its typed words go to"),
     namesOn: unsettable(SearchKey, "The search a list of names goes to"),
   },

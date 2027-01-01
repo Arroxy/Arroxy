@@ -57,6 +57,7 @@ import { englishTitles } from "./migrations/english-titles.ts";
 import { unsaid } from "./migrations/unsaid.ts";
 import { failing } from "./migrations/failing.ts";
 import { downloadsSide } from "./migrations/downloads-side.ts";
+import { sidebar } from "./migrations/sidebar.ts";
 import { feedbackSent } from "./migrations/feedback-sent.ts";
 import { fewOfMany } from "./migrations/few-of-many.ts";
 import { first } from "./migrations/first.ts";
@@ -166,6 +167,7 @@ const shipped: ReadonlyArray<ReadonlyArray<string>> = [
   paces,
   postTurns,
   reading,
+  sidebar,
 ];
 /** What a core with every area on runs: a release's, then what no release keeps yet. */
 export const allMigrations: ReadonlyArray<ReadonlyArray<string>> = [...shipped, texts];

@@ -35,6 +35,7 @@ import {
   Mic,
   Monitor,
   Palette,
+  PanelLeft,
   Paperclip,
   Pin,
   RefreshCw,
@@ -135,6 +136,7 @@ import { Logs } from "./Logs";
 import { headings, landing, type Page, pageOfChoice } from "./pages";
 import { Models } from "./models/Models";
 import { Reset } from "./Reset";
+import { SidebarPage } from "./Sidebar";
 import { TitleLanguage } from "./TitleLanguage";
 import { Tools } from "./Tools";
 import { LibrarySection } from "./Library";
@@ -143,6 +145,7 @@ import { type LedSite, SiteLimitsPage } from "./SiteLimitsPage";
 
 const icons: Record<Page, LucideIcon> = {
   appearance: Palette,
+  sidebar: PanelLeft,
   computer: Monitor,
   library: LibraryIcon,
   explore: Compass,
@@ -584,6 +587,8 @@ function PageOf({
   switch (k) {
     case "appearance":
       return <Appearance titles={<SettingRow k="title_language" />} />;
+    case "sidebar":
+      return <SidebarPage />;
     case "computer":
       return <Computer />;
     case "library":

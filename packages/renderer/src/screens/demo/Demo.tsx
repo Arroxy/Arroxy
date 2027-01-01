@@ -10,13 +10,7 @@ import { ClipboardList, SlidersHorizontal, X } from "lucide-react";
 import { NoCommands } from "@/commands/dispatch";
 import { MainFeet } from "@/components/main-foot";
 import { Button } from "@/components/ui/button";
-import {
-  Sidebar,
-  SidebarFooter,
-  SidebarMenu,
-  SidebarProvider,
-  SidebarSeparator,
-} from "@/components/ui/sidebar";
+import { Sidebar, SidebarFooter, SidebarMenu, SidebarProvider } from "@/components/ui/sidebar";
 import { useText } from "@/i18n";
 import { useReducedMotion } from "@/lib/reducedMotion";
 import { cn } from "@/lib/utils";
@@ -239,10 +233,7 @@ export function DemoWindow({
             >
               <ScreensNav screen={screen} at={{}} go={none} needs={0} />
               <SidebarFooter>
-                <SidebarMenu>
-                  <CanDoEntry active={false} onClick={none} />
-                </SidebarMenu>
-                <SidebarSeparator />
+                <CanDoEntry active={false} onClick={none} />
                 {figure}
                 <SidebarMenu>
                   <SettingsEntry active={false} onClick={none} />

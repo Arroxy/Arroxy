@@ -207,12 +207,24 @@ const devicePrefs = [
   "hotkey",
   "downloadsSide",
   "downloadsPosition",
+  "sidebarOrder",
+  "sidebarHidden",
   "searchOn",
   "namesOn",
 ] as const satisfies ReadonlyArray<Pref>;
 
-const prefsOf = (d: Device | undefined, engine: string | null): Prefs => {
-  const spec = (d?.spec ?? {}) as Partial<{
+// Those shown as the person left them before the core has them: a list, sent
+// whole, so that each change builds on the one before it.
+const shownAtOnce = ["sidebarOrder", "sidebarHidden"] as const satisfies ReadonlyArray<Pref>;
+
+/** `pending`: this window's changes that `d` doesn't hold yet (`heldPrefs`). */
+const prefsOf = (
+  d: Device | undefined,
+  engine: string | null,
+  pending: Readonly<Record<string, unknown>> = {},
+): Prefs => {
+  const ahead = shownAtOnce.filter((k) => k in pending).map((k) => [k, pending[k] ?? undefined]);
+  const spec = { ...d?.spec, ...Object.fromEntries(ahead) } as Partial<{
     activeProfile: string;
     theme: Prefs["theme"];
     lightTheme: string;
@@ -228,13 +240,15 @@ const prefsOf = (d: Device | undefined, engine: string | null): Prefs => {
     closeToTray: boolean;
     downloadsSide: string;
     downloadsPosition: string;
+    sidebarOrder: ReadonlyArray<string>;
+    sidebarHidden: ReadonlyArray<string>;
     hotkeyOn: boolean;
     hotkey: NonNullable<Prefs["hotkey"]>;
     zoom: number;
     searchOn: string;
     namesOn: string;
   }>;
-  // Until the core answers, the colours, text, language and zoom it last gave.
+  // Until the core answers, the colours, text, language, zoom and sidebar it last gave.
   const kept = d === undefined ? lastShown() : undefined;
   return {
     activeProfile: d === undefined ? undefined : spec.activeProfile,
@@ -258,6 +272,8 @@ const prefsOf = (d: Device | undefined, engine: string | null): Prefs => {
     downloadsSide: (spec.downloadsSide ?? d?.shipped.downloadsSide) === "left" ? "left" : "right",
     downloadsPosition:
       (spec.downloadsPosition ?? d?.shipped.downloadsPosition) === "over" ? "over" : "beside",
+    sidebarOrder: spec.sidebarOrder ?? d?.shipped.sidebarOrder ?? kept?.sidebarOrder ?? [],
+    sidebarHidden: spec.sidebarHidden ?? d?.shipped.sidebarHidden ?? kept?.sidebarHidden ?? [],
     searchOn: spec.searchOn ?? d?.shipped.searchOn,
     namesOn: spec.namesOn ?? d?.shipped.namesOn,
     userSet: new Set<Pref>([
@@ -282,6 +298,7 @@ const reportOf = (answer: unknown): WriteReport | undefined => {
 // preference changes it holds until it has its device record.
 type Own = {
   readonly prefs: ReturnType<typeof heldPrefs>;
+  readonly pending: Readonly<Record<string, unknown>>;
   readonly toasts: ReadonlyArray<Toast>;
   readonly setToasts: React.Dispatch<React.SetStateAction<ReadonlyArray<Toast>>>;
   readonly engine: string | null;
@@ -430,17 +447,19 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       (device, patch, o) => {
         // No revision: a patch holds only what the person just picked, so the last pick wins,
         // and one made before the record shows the one before it isn't refused as stale.
-        void unsaved(
-          core()
-            .call("edit", { batch: [{ ref: device.ref, patch }] })
-            .then(reportOf),
-        ).then((u) => {
-          if (u === undefined || o?.refused?.(u)) return;
-          setToasts((ts) => [...ts, { id: nextToast++, ...unsavedToast(u) }]);
+        const answer = core()
+          .call("edit", { batch: [{ ref: device.ref, patch }] })
+          .then(reportOf);
+        return unsaved(answer).then(async (u) => {
+          if (u === undefined) return Number((await answer)?.results[0]?.revision ?? 0);
+          if (!o?.refused?.(u)) setToasts((ts) => [...ts, { id: nextToast++, ...unsavedToast(u) }]);
+          return undefined;
         });
       },
+      shownAtOnce,
     ),
   );
+  const pending = prefs.pending.use();
   const [offered] = useState(() => new Set<string>());
   // In a layout effect, so a link is known before the link box, which takes it in an effect, adds it.
   useLayoutEffect(() => {
@@ -453,9 +472,9 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo(
     () => ({
       core: core(),
-      own: { prefs, toasts, setToasts, engine, setEngine, copied, setCopied, offered },
+      own: { prefs, pending, toasts, setToasts, engine, setEngine, copied, setCopied, offered },
     }),
-    [prefs, toasts, engine, copied, offered],
+    [prefs, pending, toasts, engine, copied, offered],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -730,7 +749,7 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
       records<Defaults | TypeDefaults>(s, "defaults").find(
         (d): d is TypeDefaults => "libraryType" in d.ref && d.ref.libraryType === "files",
       ) ?? noFileDefaults,
-    prefs: prefsOf(device, engine),
+    prefs: prefsOf(device, engine, own.pending),
     ...(device === undefined ? {} : { device }),
     ...(votes === undefined ? {} : { votes }),
     connection: connectionOf(s),

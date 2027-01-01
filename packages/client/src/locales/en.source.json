@@ -5927,6 +5927,10 @@
         "text": "Position of the Downloads panel",
         "note": "Name of the option that says whether the list of downloads stands beside the site shown in the built-in browser or over it. Shown in a list of settings to put back, and in a button's hint."
       },
+      "sidebarOrder": {
+        "text": "Entries of the sidebar",
+        "note": "Name of the option that holds the order of the entries of the app's left navigation sidebar and which are hidden. Shown in a list of settings to put back, and in a button's hint."
+      },
       "notifications": {
         "text": "Tell me when Arroxy needs me",
         "note": "Label of an on/off switch: show system notifications when the app needs the person's attention."

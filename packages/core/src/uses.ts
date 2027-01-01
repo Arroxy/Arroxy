@@ -240,6 +240,8 @@ const deviceNames = {
   searchEngine: "search_engine",
   downloadsSide: "downloads_side",
   downloadsPosition: "downloads_position",
+  sidebarOrder: "sidebar_order",
+  sidebarHidden: "sidebar_hidden",
   searchOn: "search_on",
   namesOn: "names_on",
 } as const satisfies { readonly [K in DevicePref]: string };
