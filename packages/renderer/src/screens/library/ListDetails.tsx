@@ -3,6 +3,7 @@
 // it comes from, the first of what it holds and the way to all of it, and the
 // transcripts made of it.
 import {
+  Folder,
   AudioLines,
   Download,
   File,
@@ -29,15 +30,23 @@ import { useHowMany } from "@/screens/transcripts/make/TextsLine";
 import { useMakingMoves, useReadingOn } from "@/screens/transcripts/make/words";
 import { useTexts } from "@/screens/transcripts/set/texts";
 import { useTranslates } from "@/screens/transcripts/translate/Translate";
-import { type Action, type LibraryItem, type Queue, usePages } from "@/store";
+import {
+  type Action,
+  type LibraryItem,
+  type OwnFolder,
+  type Queue,
+  useOwnFolders,
+  usePages,
+} from "@/store";
 import { useAct } from "@/view/action";
 import { keyOf } from "@/view/itemKey";
 import { arrivedOf, wordOf } from "@/view/libraryEntries";
 import { useGo, useItemPane } from "@/view/nav";
+import { folderTitle } from "@/view/ownFolders";
 import { BesideFiles } from "./BesideFiles";
 import { Picture, SaidLine, useItemWords } from "./bits";
 import { ItemMenu } from "./ItemMenu";
-import { actionOf, Chip, Fact, LinkLine, Links, OfSite, Row } from "./parts";
+import { actionOf, Chip, Fact, LinkLine, Links, OfSite, Row, useOnly } from "./parts";
 import type { ItemActs } from "./useItemActs";
 
 /** The site of the courses made of the person's own folders, which nothing was downloaded for. */
@@ -72,6 +81,13 @@ export function ListDetails({
   const get = actionOf(item, "get_missing");
   const folder = item.list?.folders[0]?.folder;
   const wrong = away(item);
+  const only = useOnly();
+  // A section's key goes on from its course's.
+  const its = (f: OwnFolder) =>
+    f.courses?.find((c) => site === FOLDER && c.item && `${id}/`.startsWith(`${c.item.id}/`));
+  const mine = useOwnFolders()?.find(its);
+  // Where the whole folder is the course, the Library has nothing of it to show but this.
+  const alone = mine !== undefined && its(mine)?.path === "";
   const open = x.t("library.showThem", { count: have, word });
   return (
     <Pane
@@ -155,6 +171,19 @@ export function ListDetails({
               title={x.t("library.getMissing", { count: get.size?.count ?? 0 })}
               sub={l?.missing ? x.t("library.missing", { count: l.missing }) : undefined}
               onClick={() => void acts.getMissing(item)}
+            />
+          ) : null}
+          {mine ? (
+            <LinkLine
+              icon={<Folder aria-hidden />}
+              title={<bdi>{folderTitle(mine)}</bdi>}
+              sub={x.t("library.folders.promise")}
+              does={x.t("library.details.allInFolder")}
+              onClick={
+                alone
+                  ? undefined
+                  : () => only({ folder: { id: mine.ref.id, name: folderTitle(mine) } })
+              }
             />
           ) : null}
           <OfSite item={item} again />

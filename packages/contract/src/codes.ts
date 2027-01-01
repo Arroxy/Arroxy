@@ -2476,7 +2476,7 @@ export const actions = {
   forget_not_found: a("Forget files not found"),
   read_again: a("Try again"), // to read the files it couldn't
   remove_folder: a("Take out of the Library; its files stay"),
-  make_course: a("Make its folder a course"),
+  make_course: a("Make the folder a course"),
   not_a_course: a("Not a course: show its files one by one"),
   // Texts and answers (writes.ts, "Texts").  Slots: the language, and a yes
   // to the size (`textsOk`).
@@ -3159,7 +3159,7 @@ export const actionOn = {
   forget_not_found: ["own_folder"],
   read_again: ["own_folder"],
   remove_folder: ["own_folder"],
-  make_course: ["item"],
+  make_course: ["item", "own_folder"],
   not_a_course: ["item"],
   make_text: ["task", "result", "item"], // of a set of downloads or things too
   text_from_sound: ["result", "item"],

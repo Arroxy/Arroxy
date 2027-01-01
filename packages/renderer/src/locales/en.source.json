@@ -706,6 +706,18 @@
         "text": "Sync this folder",
         "note": "In a folder's menu in the Library's Folders: looks through this one for new, changed and missing files."
       },
+      "makeCourse": {
+        "text": "Make it a course",
+        "note": "Button on a folder of the person's own videos: Arroxy then shows them as one course, whose videos are lessons played in order."
+      },
+      "openCourse": {
+        "text": "Open",
+        "note": "Button beside the name of a course found in a folder of the person's own: opens the course."
+      },
+      "openCourseName": {
+        "text": "Open {name}",
+        "note": "What a screen reader says for that button. {name} is the course."
+      },
       "courses": {
         "text": "Courses in it",
         "note": "Over a list of ticks in Folders, under one of the person's own folders: the folders inside it that Arroxy shows as courses, each with a tick the person can take off."
@@ -14133,6 +14145,46 @@
         "note": "What the feature does and how to use it, under its animation. Trim, Extract audio and Convert are items of the menu; use their translations. ⋯ stays as it is."
       }
     },
+    "own_folder": {
+      "name": {
+        "text": "Videos you already have",
+        "note": "On the page 'What Arroxy can do'. Name of a feature in its list."
+      },
+      "what": {
+        "text": "In the Library, press Add a folder. Your own videos and music show beside your downloads, and Arroxy never changes the files.",
+        "note": "On the page 'What Arroxy can do'. What the feature does, under its animation. Library is the screen's name and Add a folder a button there; use their translations."
+      }
+    },
+    "course": {
+      "name": {
+        "text": "Take a course",
+        "note": "On the page 'What Arroxy can do'. Name of a feature in its list."
+      },
+      "what": {
+        "text": "Add a folder of lessons to the Library, then press Make it a course. They play one after another, and Arroxy remembers where you stopped. If the files are numbered, it becomes a course by itself.",
+        "note": "On the page 'What Arroxy can do'. What the feature does, under its animation. Make it a course is a button; use its translation."
+      }
+    },
+    "note": {
+      "name": {
+        "text": "Notes while you watch",
+        "note": "On the page 'What Arroxy can do'. Name of a feature in its list."
+      },
+      "what": {
+        "text": "Press N or the pencil on the player, and type. The note keeps the time and the picture, in a folder you choose.",
+        "note": "On the page 'What Arroxy can do'. What the feature does, under its animation. N is a key and stays as it is. The player is the one in the Library."
+      }
+    },
+    "said": {
+      "name": {
+        "text": "Find where it was said",
+        "note": "On the page 'What Arroxy can do'. Name of a feature in its list."
+      },
+      "what": {
+        "text": "In Transcripts, search for a word. Arroxy shows the videos that say it, and opens one right at that place.",
+        "note": "On the page 'What Arroxy can do'. What the feature does, under its animation. Transcripts is the name of a screen: what videos say, as text."
+      }
+    },
     "group": {
       "ways": {
         "text": "Ways to download",
@@ -14149,6 +14201,10 @@
       "after": {
         "text": "After the download",
         "note": "Heading of a group: read a video's words, cut or convert a file."
+      },
+      "library": {
+        "text": "In your Library",
+        "note": "Heading of a group: your own videos, courses, notes, finding what was said. Library is the name of a screen."
       }
     },
     "more": {
@@ -14187,6 +14243,18 @@
       "lastVideo": {
         "text": "Open your last video",
         "note": "Button under a feature's animation. Opens the details of the video that finished last."
+      },
+      "library": {
+        "text": "Open the Library",
+        "note": "Button under a feature's animation. Opens the screen Library."
+      },
+      "folders": {
+        "text": "Open Folders",
+        "note": "Button under a feature's animation. Opens the Library with the list of the person's own folders beside it."
+      },
+      "transcripts": {
+        "text": "Open Transcripts",
+        "note": "Button under a feature's animation. Opens the screen Transcripts."
       },
       "inApp": {
         "text": "This is in the Arroxy app on your computer.",
@@ -14307,6 +14375,30 @@
       "line5": {
         "text": "Leave it for one hour.",
         "note": "In an animation of the page 'What Arroxy can do'. A line said in the same video."
+      },
+      "folder": {
+        "text": "Family videos",
+        "note": "In an animation of the page 'What Arroxy can do'. Name of a folder on the person's computer."
+      },
+      "course": {
+        "text": "Guitar for beginners",
+        "note": "In an animation of the page 'What Arroxy can do'. Name of a folder of lessons, which becomes a course."
+      },
+      "lesson1": {
+        "text": "Holding the guitar",
+        "note": "In an animation of the page 'What Arroxy can do'. Title of a lesson."
+      },
+      "lesson2": {
+        "text": "Your first chords",
+        "note": "In an animation of the page 'What Arroxy can do'. Title of a lesson."
+      },
+      "lesson3": {
+        "text": "A whole song",
+        "note": "In an animation of the page 'What Arroxy can do'. Title of a lesson."
+      },
+      "noteText": {
+        "text": "Thumb behind the neck",
+        "note": "In an animation of the page 'What Arroxy can do'. A note typed while a guitar lesson plays: how to hold the thumb."
       }
     },
     "used": {
@@ -14493,6 +14585,46 @@
       "try": {
         "text": "Try the table",
         "note": "Button in the tip about the table: switches the downloads list to it."
+      }
+    },
+    "own_folder": {
+      "lead": {
+        "text": "Already have videos on your computer?",
+        "note": "In the tip above the downloads, one a day. Its first words, in bold."
+      },
+      "text": {
+        "text": "In the Library, add their folder: they show beside your downloads.",
+        "note": "In the tip above the downloads, one a day. Follows the bold words. Library is the name of a screen."
+      }
+    },
+    "course": {
+      "lead": {
+        "text": "Learning from videos?",
+        "note": "In the tip above the downloads, one a day. Its first words, in bold."
+      },
+      "text": {
+        "text": "In the Library, add a folder of lessons and make it a course: they play in order, and Arroxy remembers where you stopped.",
+        "note": "In the tip above the downloads, one a day. Follows the bold words. Library is the name of a screen."
+      }
+    },
+    "note": {
+      "lead": {
+        "text": "Want to remember a moment?",
+        "note": "In the tip above the downloads, one a day. Its first words, in bold."
+      },
+      "text": {
+        "text": "While a video plays in the Library, press N and type a note. It keeps the time and the picture.",
+        "note": "In the tip above the downloads, one a day. Follows the bold words. N is a key and stays as it is."
+      }
+    },
+    "said": {
+      "lead": {
+        "text": "Looking for something said in a video?",
+        "note": "In the tip above the downloads, one a day. Its first words, in bold."
+      },
+      "text": {
+        "text": "Search for it in Transcripts: Arroxy shows the videos that say it, and where.",
+        "note": "In the tip above the downloads, one a day. Follows the bold words. Transcripts is the name of a screen."
       }
     }
   },

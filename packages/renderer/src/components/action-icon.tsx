@@ -54,6 +54,7 @@ export const actionIcons: Readonly<Record<string, LucideIcon>> = {
   start_now: Zap,
   limit_speed: Gauge,
   change_folder: FolderInput,
+  play_file: Play,
   open_file: File,
   open_with: AppWindow,
   show_folder: FolderOpen,

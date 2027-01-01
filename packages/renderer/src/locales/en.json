@@ -190,6 +190,9 @@
       "more": "More for {name}",
       "only": "Show only this folder",
       "syncOne": "Sync this folder",
+      "makeCourse": "Make it a course",
+      "openCourse": "Open",
+      "openCourseName": "Open {name}",
       "courses": "Courses in it",
       "moreCourses": "{count, plural, one {Show # more} other {Show # more}}",
       "forget": "{count, plural, one {Forget the file not found} other {Forget the # files not found}}",
@@ -3989,11 +3992,28 @@
       "name": "Cut or convert a file",
       "what": "Open the ⋯ menu of a finished video: Trim, Extract audio or Convert. You get a copy, and the video stays."
     },
+    "own_folder": {
+      "name": "Videos you already have",
+      "what": "In the Library, press Add a folder. Your own videos and music show beside your downloads, and Arroxy never changes the files."
+    },
+    "course": {
+      "name": "Take a course",
+      "what": "Add a folder of lessons to the Library, then press Make it a course. They play one after another, and Arroxy remembers where you stopped. If the files are numbered, it becomes a course by itself."
+    },
+    "note": {
+      "name": "Notes while you watch",
+      "what": "Press N or the pencil on the player, and type. The note keeps the time and the picture, in a folder you choose."
+    },
+    "said": {
+      "name": "Find where it was said",
+      "what": "In Transcripts, search for a word. Arroxy shows the videos that say it, and opens one right at that place."
+    },
     "group": {
       "ways": "Ways to download",
       "just": "Get just what you want",
       "meanwhile": "While you do something else",
-      "after": "After the download"
+      "after": "After the download",
+      "library": "In your Library"
     },
     "more": "And more",
     "go": {
@@ -4005,6 +4025,9 @@
       "profile": "Show Audio only",
       "more": "Show it in Downloads",
       "lastVideo": "Open your last video",
+      "library": "Open the Library",
+      "folders": "Open Folders",
+      "transcripts": "Open Transcripts",
       "inApp": "This is in the Arroxy app on your computer."
     },
     "smaller": {
@@ -4037,7 +4060,13 @@
       "line2": "Take 500 grams of flour and a little salt.",
       "line3": "Now the water, not too cold.",
       "line4": "More flour on the table, so it doesn't stick.",
-      "line5": "Leave it for one hour."
+      "line5": "Leave it for one hour.",
+      "folder": "Family videos",
+      "course": "Guitar for beginners",
+      "lesson1": "Holding the guitar",
+      "lesson2": "Your first chords",
+      "lesson3": "A whole song",
+      "noteText": "Thumb behind the neck"
     },
     "used": "You use this"
   },
@@ -4107,6 +4136,22 @@
       "lead": "You have room for the table.",
       "text": "It shows more downloads at once, with size, speed and folder.",
       "try": "Try the table"
+    },
+    "own_folder": {
+      "lead": "Already have videos on your computer?",
+      "text": "In the Library, add their folder: they show beside your downloads."
+    },
+    "course": {
+      "lead": "Learning from videos?",
+      "text": "In the Library, add a folder of lessons and make it a course: they play in order, and Arroxy remembers where you stopped."
+    },
+    "note": {
+      "lead": "Want to remember a moment?",
+      "text": "While a video plays in the Library, press N and type a note. It keeps the time and the picture."
+    },
+    "said": {
+      "lead": "Looking for something said in a video?",
+      "text": "Search for it in Transcripts: Arroxy shows the videos that say it, and where."
     }
   },
   "crash": {

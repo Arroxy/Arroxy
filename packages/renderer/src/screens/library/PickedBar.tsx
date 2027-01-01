@@ -194,13 +194,14 @@ export function PickedBar({
       ) : null}
       {items.some((i) => isList(i) || speaks(i)) ? (
         <>
-          <Later area="speech" id="makeTranscripts">
+          {/* What only comes later gives its room to what can be done now. */}
+          <Later area="speech" id="makeTranscripts" className="@max-4xl/bar:hidden">
             <span className={pill}>
               <AudioLines aria-hidden />
               {x.t("library.makeTexts")}
             </span>
           </Later>
-          <Later area="translate" id="translateTexts">
+          <Later area="translate" id="translateTexts" className="@max-4xl/bar:hidden">
             <span className={pill}>
               <Languages aria-hidden />
               {x.t("text.translate.button")}

@@ -322,6 +322,22 @@ export const makeFolderCourses = (
         for (const r of yield* rowsOf(folder)) if (r.list !== null) yield* end(r.list);
         yield* sql`DELETE FROM library_folder_courses WHERE folder = ${folder}`;
       }),
+    /**
+     * Whether `folder` itself is offered to be made a course: it holds two videos or more, the
+     * first of them no episodes, and neither it nor a folder in it is a course, or was said to
+     * be none and still has files.
+     */
+    mayBe: (folder: string) =>
+      Effect.gen(function* () {
+        const first = yield* sql<{ readonly path: string }>`SELECT path FROM library_found
+          WHERE folder = ${folder} AND kind = 'video' AND not_found IS NULL LIMIT 20`;
+        if (first.length < 2 || first.some((f) => isEpisode(path.parse(f.path).name))) return false;
+        const settled = yield* sql`SELECT 1 FROM library_folder_courses AS c
+          WHERE folder = ${folder} AND (list IS NOT NULL OR (said = 0 AND (path = '' OR EXISTS (
+            SELECT 1 FROM library_found AS f WHERE f.folder = c.folder
+              AND substr(f.path, 1, length(c.path) + 1) = c.path || ${path.sep})))) LIMIT 1`;
+        return settled.length === 0;
+      }),
     /** The courses of a folder, and the folders in it the person said are none, in the order of their names. */
     of: (folder: string) =>
       Effect.map(rowsOf(folder), (rows) =>

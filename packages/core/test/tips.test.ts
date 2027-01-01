@@ -113,7 +113,7 @@ it.effect(
       );
       yield* noon(3);
       // Transcripts came in 1.3.1, any file before the version they came from.
-      const { tips, due } = yield* open(dir, "1.4.0");
+      const { tips, due } = yield* open(dir, "1.3.1");
       expect(yield* due()).toBe("transcript (new)");
       yield* tips.shown("person", "transcript");
       yield* noon(4);

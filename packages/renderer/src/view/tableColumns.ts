@@ -56,6 +56,8 @@ const nameRoom = 360;
 const EDGES = 100;
 /** The status's start where it says a running download's speed and time left too, in px at the usual text size. */
 const STATUS_WITH_BOTH = 232;
+/** How wide a column of the table `of` starts, whatever shows beside it. */
+export const sizeIn = (of: TableOf<string>, id: ColumnId) => of.sizes?.[id] ?? columnSizes[id].size;
 /**
  * How wide a column starts in `width` rem of room, in px at the usual text
  * size: the status wider while neither the speed nor the time left has a
@@ -64,23 +66,28 @@ const STATUS_WITH_BOTH = 232;
  * names less than their own start, since the names need it more.
  */
 export const startOf = (
+  of: TableOf<string>,
   id: ColumnId,
   visible: Readonly<Record<ColumnId, boolean>>,
   width: number,
 ): number => {
-  const { size } = columnSizes[id];
-  if (id !== "status" || width < CHANNEL_ROOM || visible.speed || visible.left) return size;
+  const size = sizeIn(of, id);
+  if (id !== "status" || !of.ids.includes("speed") || width < CHANNEL_ROOM) return size;
+  if (visible.speed || visible.left) return size;
   const names = columnIds.reduce(
-    (left, c) =>
-      c === "name" || c === "status" || !visible[c] ? left : left - columnSizes[c].size,
+    (left, c) => (c === "name" || c === "status" || !visible[c] ? left : left - sizeIn(of, c)),
     width * 16 - EDGES - STATUS_WITH_BOTH,
   );
   return names < columnSizes.name.size ? size : STATUS_WITH_BOTH;
 };
 /** How many times their starting widths the columns get in `width` rem, never less nor much more. */
-export const shareOf = (visible: Readonly<Record<ColumnId, boolean>>, width: number) => {
+export const shareOf = (
+  of: TableOf<string>,
+  visible: Readonly<Record<ColumnId, boolean>>,
+  width: number,
+) => {
   const others = columnIds.filter((id) => id !== "name" && visible[id]);
-  const start = others.reduce((n, id) => n + startOf(id, visible, width), nameRoom);
+  const start = others.reduce((n, id) => n + startOf(of, id, visible, width), nameRoom);
   return Math.min(1.6, Math.max(1, (width * 16 - EDGES) / start));
 };
 
@@ -92,6 +99,8 @@ export type TableOf<Sort extends string> = {
   /** Where this device keeps its layout. */
   readonly key: string;
   readonly ids: ReadonlyArray<ColumnId>;
+  /** The columns that start narrower here than `columnSizes` says, since they say less. */
+  readonly sizes?: Partial<Readonly<Record<ColumnId, number>>>;
   /** Whether a column the person never touched shows in `width` rem of room. */
   readonly starts: (id: ColumnId, width: number) => boolean;
   /** The orders a column's heading gives, on the first press and on the next; a column without any can't be sorted by. */
@@ -143,6 +152,8 @@ const BY_ROOM = 66;
 export const libraryTable: TableOf<LibrarySort> = {
   key: "arroxy.library.columns",
   ids: ["name", "type", "length", "status", "by", "size", "site", "added"],
+  // Its status is mostly empty and its dates have no time; the names need the room.
+  sizes: { type: 80, length: 84, status: 132, added: 108 },
   starts: (id, width) =>
     id === "by" ? width >= BY_ROOM : id === "site" ? width >= WIDE_ROOM : true,
   sorts: {

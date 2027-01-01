@@ -144,6 +144,7 @@ export const areaParts: { readonly [S in Area]: Parts } = {
     refs: ["own_folder", "beside_file"],
     fields: { item: ["beside"] },
     where: { item: ["inFolder"] },
+    enums: { Feature: ["own_folder", "course"], TipId: ["own_folder", "course"] },
     report: ["document"],
     actions: [
       "sync_folder",
@@ -186,7 +187,7 @@ export const areaParts: { readonly [S in Area]: Parts } = {
       result: ["saveNote", "play", "leftAt", "read", "goOn"],
       found_file: ["saveNote", "play", "leftAt", "read", "goOn"],
     },
-    enums: { DeviceOpened: ["go_on"] },
+    enums: { DeviceOpened: ["go_on"], Feature: ["note"], TipId: ["note"] },
     report: ["leftAt"],
     actions: ["save_note", "open_note", "play_file"],
     codes: [
@@ -344,6 +345,7 @@ export const areaParts: { readonly [S in Area]: Parts } = {
   transcript_search: {
     ...nothing,
     fields: { result: ["hits", "described", "description"], item: ["said"] },
+    enums: { Feature: ["said"], TipId: ["said"] },
   },
   drop_extras: { ...nothing, actions: ["drop_extra"] },
   // No core makes one yet: the planner refuses them by this list, on or off

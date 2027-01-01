@@ -16,12 +16,14 @@
 // (`canDo.play`).
 import type { ReactNode } from "react";
 import { Copy, Download, ExternalLink, type LucideIcon, Wand2 } from "lucide-react";
+import { lengthText } from "@arroxy/client/length";
 import { startTimeTyped } from "@arroxy/client/startTime";
 import type { Feature } from "@arroxy/contract/features";
 import type { Keys } from "@/commands/keys";
 import type { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { KeysPill } from "@/screens/firstStart/Rows";
+import type { LibraryPage } from "./LibraryPages";
 import { type Art, pictureOf } from "./pictures";
 
 export type X = ReturnType<typeof useText>;
@@ -75,6 +77,8 @@ export type Frame = {
   readonly above?: { readonly name: string; readonly body: ReactNode };
   /** Explore's page, in place of Downloads, which then stands beside it. */
   readonly page?: { readonly address: string; readonly body: ReactNode };
+  /** The Library or Transcripts, in place of Downloads. */
+  readonly library?: LibraryPage;
   /** What the link box holds, looked up. */
   readonly box?: Thing | undefined;
   /** When the box's download waits to start. */
@@ -150,6 +154,8 @@ const inPopup = (says: string): Aim => ({ in: POPUPS, says });
 const inPane = (says: string): Aim => ({ in: "[data-aim=pane]", says });
 const inList = (says: string): Aim => ({ in: "[data-aim=list]", says });
 const inBar = (says: string): Aim => ({ in: "[data-aim=filters]", says });
+/** In the Library or Transcripts. */
+const inMain = (says: string): Aim => ({ in: "[data-aim=main]", says });
 
 const things = (x: X) => {
   const video = (id: Art, by: string, size: number, length: number): Thing => ({
@@ -182,6 +188,20 @@ const things = (x: X) => {
     },
   } satisfies Record<string, Thing>;
 };
+
+/** The lessons of the loops' course, by their places. */
+const lessonsOf = (x: X): ReadonlyArray<Thing> =>
+  (["lesson1", "lesson2", "lesson3"] as const).map((id, i) => ({
+    id,
+    link: "",
+    title: x.t(`canDo.play.${id}`),
+    size: 60e6,
+    length: [184_000, 246_000, 312_000][i]!,
+    art: id,
+  }));
+/** What the loops' one video says, line by line, and when. */
+const linesOf = (x: X) => ([1, 2, 3, 4, 5] as const).map((n) => x.t(`canDo.play.line${n}`));
+export const lineAt = (n: number) => 4_000 + n * 19_000;
 
 /** When the night's download starts: the time typed in the loop, as the app reads it. */
 export const nextTwo = () => startTimeTyped("02:00")!;
@@ -608,6 +628,137 @@ export const scenes: Record<Feature, Scene> = {
                 ? inPane(x.t("actionPane.makeCopy"))
                 : undefined,
         press: during(t, 1200, 1500) || during(t, 3700, 4000) || during(t, 6700, 7000),
+      };
+    },
+  },
+  own_folder: {
+    length: 10_500,
+    still: 8000,
+    beside: true,
+    play: (t, x) => {
+      const { bread, train, kite, harbour } = things(x);
+      const name = x.t("canDo.play.folder");
+      const read = t > 6200;
+      return {
+        library: {
+          shows: "library",
+          things: read ? [kite, harbour, bread, train] : [bread, train],
+          picks: during(t, 1700, 3900) ? name : undefined,
+          folders: t >= 3900,
+          folder: t < 3900 ? undefined : { name, files: read ? 2 : 0, reads: !read, course: false },
+        },
+        aim: t < 2000 ? inMain(x.t("library.folders.add")) : t < 4000 ? aims.web : undefined,
+        press: during(t, 1400, 1700) || during(t, 3600, 3900),
+      };
+    },
+  },
+  course: {
+    length: 13_500,
+    still: 1800,
+    beside: true,
+    play: (t, x) => {
+      const lessons = lessonsOf(x);
+      const name = x.t("canDo.play.course");
+      const is = t > 2400;
+      if (t < 4700)
+        return {
+          library: {
+            shows: "library",
+            things: is ? [{ ...lessons[0]!, title: name }] : lessons,
+            course: is ? name : undefined,
+            folders: true,
+            folder: { name, files: 3, reads: false, course: is },
+          },
+          aim: is
+            ? inMain(x.t("library.folders.openCourseName", { name }))
+            : inMain(x.t("library.folders.makeCourse")),
+          press: during(t, 2100, 2400) || during(t, 4400, 4700),
+        };
+      const second = t >= 9500;
+      return {
+        library: {
+          shows: "course",
+          name,
+          lessons,
+          ...(t < 6500
+            ? {}
+            : {
+                plays: second
+                  ? { at: 1, far: 0.5 * share(t, 9500, 13_500) }
+                  : { at: 0, far: share(t, 6500, 9300) },
+              }),
+        },
+        aim: t < 6600 ? inMain(x.t("playing.play")) : undefined,
+        press: during(t, 6200, 6500),
+      };
+    },
+  },
+  note: {
+    length: 11_000,
+    still: 5200,
+    beside: true,
+    play: (t, x) => {
+      const words = [...x.t("canDo.play.noteText")];
+      const saved = t >= 7000;
+      const waits = during(t, 2200, 7000);
+      const far = (ms: number) => 0.3 + 0.03 * share(ms, 0, 2200);
+      return {
+        library: {
+          shows: "course",
+          name: x.t("canDo.play.course"),
+          lessons: lessonsOf(x),
+          plays: {
+            at: 1,
+            far: saved ? 0.33 + 0.05 * share(t, 7000, 11_000) : far(Math.min(t, 2200)),
+            paused: waits,
+          },
+          note:
+            t < 2200
+              ? undefined
+              : {
+                  text: words
+                    .slice(0, Math.floor(share(t, 2900, 5000) * (words.length + 0.01)))
+                    .join(""),
+                  saved,
+                  at: 0.33,
+                },
+        },
+        aim:
+          t < 2300
+            ? inMain(x.t("playing.note"))
+            : during(t, 5500, 7000)
+              ? inMain(x.t("playing.noteSave"))
+              : undefined,
+        press: during(t, 1900, 2200) || during(t, 6700, 7000),
+      };
+    },
+  },
+  said: {
+    length: 11_000,
+    still: 4500,
+    beside: true,
+    play: (t, x) => {
+      const { bread } = things(x);
+      const word = x.t("canDo.play.word");
+      const lines = linesOf(x);
+      const at = 3;
+      const says = [1, at].map((n) => ({ at: lineAt(n), text: lines[n]! }));
+      return {
+        library: {
+          shows: "transcripts",
+          typed: [...word]
+            .slice(0, Math.floor(share(t, 1400, 2500) * (word.length + 0.01)))
+            .join(""),
+          found: t < 3000 ? [] : [{ of: bread, lines: says }],
+          ...(t < 6000 ? {} : { open: { of: bread, lines, at: t < 9000 ? at : at + 1 } }),
+        },
+        aim:
+          t < 1500
+            ? "[data-aim=search]"
+            : during(t, 3600, 6000)
+              ? inMain(`${lengthText(lineAt(at))}${lines[at]}`)
+              : undefined,
+        press: during(t, 1100, 1300) || during(t, 5700, 6000),
       };
     },
   },

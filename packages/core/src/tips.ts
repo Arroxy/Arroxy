@@ -42,9 +42,13 @@ const tips: { readonly [T in Tip]: { readonly since?: string } } = {
   part: {},
   explore: {},
   transcript: { since: "1.3.1" },
+  own_folder: { since: "1.4.0" },
+  said: { since: "1.4.0" },
   sound: {},
   several_links: {},
   start_time: { since: "1.2.0" },
+  note: { since: "1.4.0" },
+  course: { since: "1.4.0" },
   agent: {},
   change: {},
   sleep: { since: "1.2.0" },
@@ -76,7 +80,7 @@ const ofMarks = (marks: ReadonlyArray<string>): ReadonlyArray<FeatureId> =>
 
 type Obj = { readonly [k: string]: unknown };
 
-/** The features a call used: its marks', and the two no mark tells of, links added together and a transcript read. */
+/** The features a call used: its marks', and those no mark tells of: links added together, a transcript read or searched, a folder added or made a course, and the person's own words noted at a moment, where the mark is any text's that went into a note. */
 export const featuresOf = (c: Call): ReadonlyArray<FeatureId> => {
   const marks = usesOf(c);
   const p = (c.payload ?? {}) as Obj;
@@ -85,10 +89,41 @@ export const featuresOf = (c: Call): ReadonlyArray<FeatureId> => {
       ? (p["inputs"] as ReadonlyArray<Obj>).filter((i) => i["_tag"] === "link").length
       : 0;
   const read = (p["of"] ?? p["ref"]) as Obj | undefined;
+  const results = ((c.answer ?? {}) as Obj)["results"] as ReadonlyArray<Obj> | undefined;
+  // What was done to folders of the person's own.
+  const folders =
+    c.method === "edit" && p["dryRun"] !== true && Array.isArray(p["batch"])
+      ? (p["batch"] as ReadonlyArray<Obj>).flatMap((i, n) =>
+          (i["ref"] as Obj)["_tag"] === "own_folder" && results?.[n]?.["outcome"] === "changed"
+            ? [(i["patch"] ?? {}) as Obj]
+            : [],
+        )
+      : [];
+  const wrote =
+    marks.includes("note") &&
+    (p["batch"] as ReadonlyArray<Obj>).some(
+      (i) =>
+        ((i["patch"] as Obj | undefined)?.["saveNote"] as Obj | undefined)?.["text"] !== undefined,
+    );
+  const where = (read?.["where"] ?? {}) as Obj;
   return [
     ...ofMarks(marks),
     ...(links > 1 ? (["several_links"] as const) : []),
     ...(read?.["_tag"] === "passage" ? (["transcript"] as const) : []),
+    ...(folders.some((f) => f["path"] !== undefined) ? (["own_folder"] as const) : []),
+    ...(folders.some((f) => (f["course"] as Obj | undefined)?.["is"] === true)
+      ? (["course"] as const)
+      : []),
+    ...(wrote ? (["note"] as const) : []),
+    ...(c.method === "find" &&
+    read?.["_tag"] === "item" &&
+    where["text"] !== undefined &&
+    Array.isArray(where["textIn"]) &&
+    where["textIn"].includes("transcript") &&
+    // The window's Library counts by itself the videos that say what is searched there.
+    (c.client !== "renderer" || where["textIn"].length > 1)
+      ? (["said"] as const)
+      : []),
   ];
 };
 /** The features a finished download used; one made from a finished file is a change of that file, whatever it set. */

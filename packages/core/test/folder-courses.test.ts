@@ -160,7 +160,19 @@ it.effect(
       expect(yield* courses.holds("d", "📚 Art")).toBe(true);
       yield* say("📚 Art", true);
       expect(shown()).toContainEqual({ "📚 Art": ["ink: a", { More: ["pen: b"] }] });
+      expect(yield* courses.mayBe("d")).toBe(false);
       yield* sql.withTransaction(courses.leave("d"));
       expect(lists.size).toBe(0);
+      // A folder of videos that is no course may be made one, until the person says it is or is none.
+      expect(yield* courses.mayBe("d")).toBe(true);
+      // One in it said to be none counts only while it has files.
+      yield* sql`DELETE FROM library_found WHERE path LIKE 'Old%'`;
+      yield* say("📚 Art", false);
+      expect(yield* courses.mayBe("d")).toBe(false);
+      yield* put("ink", "a.mp4");
+      yield* put("pen", "b.mp4");
+      expect(yield* courses.mayBe("d")).toBe(true);
+      yield* say("", false);
+      expect(yield* courses.mayBe("d")).toBe(false);
     }).pipe(Effect.scoped),
 );

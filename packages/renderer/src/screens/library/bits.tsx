@@ -6,6 +6,7 @@ import {
   CloudOff,
   File,
   FileText,
+  GraduationCap,
   Image as ImageIcon,
   Layers,
   type LucideIcon,
@@ -13,10 +14,13 @@ import {
   Trash2,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { type LibraryItem, useStoreNow } from "@/store";
+import { type LibraryItem, type OwnFolder, useStoreNow } from "@/store";
+import { useAct } from "@/view/action";
 import { useGoing } from "@/view/libraryTrash";
+import { offers } from "@/view/ownFolders";
 import { arrivedOf, isAway, isList, makerOf, sortOf, wordOf } from "@/view/libraryEntries";
 
 /**
@@ -242,3 +246,16 @@ export function SaidLine({ parts }: { parts: ReadonlyArray<Said> }) {
 export const ListMark = () => (
   <Layers aria-hidden className="me-1 inline size-3.5 shrink-0 align-[-0.15em]" />
 );
+
+/** What makes a course of a folder of the person's own, where the core offers that. */
+export function MakeCourse({ folder, size }: { folder: OwnFolder; size: "xs" | "sm" }) {
+  const x = useText();
+  const act = useAct();
+  const make = offers(folder, "make_course");
+  return make === undefined ? null : (
+    <Button size={size} variant="outline" onClick={() => void act(make)}>
+      <GraduationCap aria-hidden />
+      {x.t("library.folders.makeCourse")}
+    </Button>
+  );
+}

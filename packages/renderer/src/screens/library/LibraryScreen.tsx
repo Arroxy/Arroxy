@@ -60,6 +60,7 @@ import { EntryGrid } from "./EntryGrid";
 import { TakenOutLine, useColumnLines, usePickedName, useTotal } from "./LibraryColumn";
 import { ListPage } from "./ListPage";
 import { PickedBar, PickedMenu } from "./PickedBar";
+import { MakeCourse } from "./bits";
 import { useItemActs } from "./useItemActs";
 import { usePicks } from "./usePicks";
 
@@ -326,6 +327,12 @@ function FoldedFilters({ on, children }: { on: number; children: ReactNode }) {
   );
 }
 
+/** What makes a course of the folder whose files show, where they are seen to belong together. */
+function AsCourse({ id }: { id: string }) {
+  const folder = useOwnFolders()?.find((f) => f.ref.id === id);
+  return folder ? <MakeCourse folder={folder} size="sm" /> : null;
+}
+
 /** What is picked and how many things that leaves, and the way back to everything. */
 function Picks({
   picked,
@@ -357,6 +364,7 @@ function Picks({
         </Button>
       ) : null}
       {picked.folder ? <WhileThere id={picked.folder.id} /> : null}
+      {picked.folder ? <AsCourse id={picked.folder.id} /> : null}
       {picked.takenOut ? (
         <span className="text-xs text-muted-foreground">{x.t("library.takenOutHint")}</span>
       ) : null}

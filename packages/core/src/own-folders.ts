@@ -157,6 +157,8 @@ export interface Folder {
   readonly trouble: Trouble | undefined;
   /** The folders in it that are courses, and those the person said are none. */
   readonly courses: ReadonlyArray<FolderCourse>;
+  /** Whether it is offered to be made a course itself (folder-courses.ts, `mayBe`). */
+  readonly mayBeCourse: boolean;
   /** What `act` would do something by now. */
   readonly can: ReadonlyArray<Act>;
 }
@@ -2043,6 +2045,7 @@ export const makeOwnFolders = (o: {
           ...n!,
           trouble: parsed<Trouble | undefined>(f.trouble, undefined),
           courses: yield* o.courses?.of(f.id) ?? Effect.succeed([]),
+          mayBeCourse: !syncing && (yield* o.courses?.mayBe(f.id) ?? Effect.succeed(false)),
           can: (Object.keys(can) as Array<Act>).filter((a) => can[a]),
         } satisfies Folder;
       });

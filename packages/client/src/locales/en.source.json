@@ -1549,12 +1549,12 @@
       "note": "Button on something the person took out of the Library; shows it in the Library again. It undoes Take out of the Library: keep the two parallel."
     },
     "make_course": {
-      "text": "Make its folder a course",
+      "text": "Make the folder a course",
       "note": "In the menu of a video or song from a folder of the person's own: shows that folder as one course, its files as lessons and the folders in it as sections. Nothing on the disk changes."
     },
     "not_a_course": {
       "text": "Not a course: show its files one by one",
-      "note": "In the menu of a course Arroxy made of a folder of the person's own: its files show in the Library by themselves again. It undoes Make its folder a course."
+      "note": "In the menu of a course Arroxy made of a folder of the person's own: its files show in the Library by themselves again. It undoes Make the folder a course."
     },
     "get_missing": {
       "text": "Get all that is missing",
@@ -7612,6 +7612,10 @@
         "text": "It has no file of its own to write a note on",
         "note": "Said by the command line's `library note` for a thing with no file of its own, such as a playlist."
       },
+      "noPictureToNote": {
+        "text": "It has no video, so there is no picture to save. Leave out {flag}.",
+        "note": "Error of the command that writes a note on a moment of a video or song, where the person asked to save the picture too and the thing is sound alone. {flag} is the option --picture."
+      },
       "libraryEmpty": {
         "text": "Nothing here yet: what you download shows here",
         "note": "Printed by the command line's `library list` while the Library holds nothing."
@@ -7715,6 +7719,10 @@
       "folderDrive": {
         "text": "left out {folder}: it is a drive of its own; add it by itself",
         "note": "Under a folder of the person's own in the command line's `folder show`: a drive or share mounted inside it, which Arroxy doesn't look through. {folder} is its path."
+      },
+      "folderCourse": {
+        "text": "a course: {folder}: {command}",
+        "note": "Under a folder of the person's own in the command line's `folder show`: it, or a folder in it, is a course in the Library. {folder} is its name or path, {command} the command that shows that course."
       },
       "libraryHolds": {
         "text": "{count, plural, one {# in it} other {# in it}}",

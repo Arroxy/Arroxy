@@ -39,7 +39,8 @@ import {
 } from "@/view/forgets";
 import { pick, usePicked } from "@/view/libraryEntries";
 import { folderTitle, offers, syncable, useFolderActs } from "@/view/ownFolders";
-import { SaidLine } from "./bits";
+import { useGo } from "@/view/nav";
+import { MakeCourse, SaidLine } from "./bits";
 
 export function FoldersPane({ onClose }: { onClose: () => void }) {
   const x = useText();
@@ -135,7 +136,7 @@ export function FoldersPane({ onClose }: { onClose: () => void }) {
               onNo={() => answered(f.ref.id)}
             />
           ) : (
-            <Row
+            <FolderRow
               key={f.ref.id}
               folder={f}
               acts={acts}
@@ -191,7 +192,8 @@ function Downloads() {
   );
 }
 
-function Row({
+/** One folder, with what is in it and what can be done with it. */
+export function FolderRow({
   folder: f,
   acts,
   onTakeOut,
@@ -316,7 +318,7 @@ function Row({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <Courses folder={f} onSay={(path, is) => void acts.course(f, path, is)} />
+      <Courses folder={f} onSay={(path, is) => void acts.course(f, path, is)} onClose={onClose} />
     </li>
   );
 }
@@ -326,14 +328,22 @@ const FEW = 8;
 function Courses({
   folder: f,
   onSay,
+  onClose,
 }: {
   folder: OwnFolder;
   onSay: (path: string, is: boolean) => void;
+  onClose: () => void;
 }) {
   const x = useText();
+  const go = useGo();
   const [all, setAll] = useState(false);
   const courses = f.courses ?? [];
-  if (courses.length === 0) return null;
+  if (courses.length === 0)
+    return (
+      <div className="w-full ps-9 pb-2.5 empty:hidden">
+        <MakeCourse folder={f} size="xs" />
+      </div>
+    );
   const shown = all || courses.length <= FEW + 1 ? courses : courses.slice(0, FEW);
   return (
     <fieldset className="flex w-full min-w-0 flex-col gap-0.5 ps-9 pe-2 pb-2.5">
@@ -349,6 +359,23 @@ function Courses({
           <bdi className="truncate" title={c.path}>
             {c.path === "" ? folderTitle(f) : c.path}
           </bdi>
+          {c.item === undefined ? null : (
+            <Button
+              size="xs"
+              variant="outline"
+              className="ms-auto shrink-0"
+              aria-label={x.t("library.folders.openCourseName", {
+                name: c.path === "" ? folderTitle(f) : c.path,
+              })}
+              onClick={(e) => {
+                e.preventDefault();
+                go("library", { list: c.item! });
+                onClose();
+              }}
+            >
+              {x.t("library.folders.openCourse")}
+            </Button>
+          )}
         </Label>
       ))}
       {shown.length < courses.length ? (

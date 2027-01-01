@@ -46,6 +46,7 @@ import {
   placedAt,
   readLayout,
   shareOf,
+  sizeIn,
   startOf,
   type TableOf,
   untouched,
@@ -79,16 +80,14 @@ export function useColumns<Sort extends string>(of: TableOf<Sort>, room: number)
   const visible = visibleIn(of, layout, room);
   // Room past what the columns start with goes to all of them alike, the name too.  A width the
   // person set leaves the share of the others as it is, so an edge follows the pointer that drags it.
-  const share = Math.round(shareOf(visible, room) * 50) / 50;
-  const statusStart = startOf("status", visible, room);
+  const share = Math.round(shareOf(of, visible, room) * 50) / 50;
+  const statusStart = startOf(of, "status", visible, room);
   const defs = useMemo(
     (): Array<ColumnDef<typeof features, Record<string, never>>> =>
       of.ids.map((id) => ({
         id,
         size: Math.round(
-          (id === "status" ? statusStart : columnSizes[id].size) *
-            scale *
-            (id === "name" ? 1 : share),
+          (id === "status" ? statusStart : sizeIn(of, id)) * scale * (id === "name" ? 1 : share),
         ),
         minSize: Math.round(columnSizes[id].min * scale),
         maxSize: Math.round(640 * scale),

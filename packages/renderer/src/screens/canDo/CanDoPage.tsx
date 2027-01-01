@@ -13,13 +13,17 @@ import {
   ClipboardList,
   Compass,
   Files,
+  FolderOpen,
+  GraduationCap,
   Keyboard,
   ListVideo,
   type LucideIcon,
   Moon,
   Music,
+  NotebookPen,
   Scissors,
   ScrollText,
+  TextSearch,
 } from "lucide-react";
 import type { Feature } from "@arroxy/contract/features";
 import { CrashGuard } from "@/components/crash-guard";
@@ -28,11 +32,11 @@ import { Button } from "@/components/ui/button";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { type Task, usePaged, useStore } from "@/store";
-import { type At, type Screen, useGo } from "@/view/nav";
+import { type At, FOLDERS, type Screen, useGo, useItemPane } from "@/view/nav";
 import { Stage } from "./Stage";
 
 /** Every feature in its group, in the order the page lists them. */
-const groups = ["ways", "just", "meanwhile", "after"] as const;
+const groups = ["ways", "just", "library", "meanwhile", "after"] as const;
 const features: Record<
   Feature,
   { readonly in: (typeof groups)[number]; readonly icon: LucideIcon }
@@ -49,11 +53,20 @@ const features: Record<
   sleep: { in: "meanwhile", icon: BedDouble },
   transcript: { in: "after", icon: ScrollText },
   change: { in: "after", icon: AudioLines },
+  own_folder: { in: "library", icon: FolderOpen },
+  course: { in: "library", icon: GraduationCap },
+  note: { in: "library", icon: NotebookPen },
+  said: { in: "library", icon: TextSearch },
 };
 const inGroup = (group: (typeof groups)[number]) =>
   (Object.keys(features) as ReadonlyArray<Feature>).filter((f) => features[f].in === group);
 
-type Way = { readonly label: string; readonly to: readonly [Screen, At?] };
+type Way = {
+  readonly label: string;
+  readonly to: readonly [Screen, At?];
+  /** With the person's own folders beside it. */
+  readonly folders?: true;
+};
 const paste: Way = { label: "paste", to: ["queue", { downloads: "box" }] };
 const finishedNewest = { _tag: "task", where: { state: ["done"], listTask: false } };
 /** The features used on a video already downloaded. */
@@ -87,6 +100,13 @@ const wayTo = (feature: Feature, shell: boolean, task: string | undefined): Way 
       return { label: "agents", to: ["agents"] };
     case "sound":
       return { label: "profile", to: ["profiles", { profile: "builtin.audio" }] };
+    case "own_folder":
+    case "course":
+      return { label: "folders", to: ["library"], folders: true };
+    case "note":
+      return { label: "library", to: ["library"] };
+    case "said":
+      return { label: "transcripts", to: ["transcripts"] };
     case "sleep":
       return { label: "more", to: ["queue", { downloads: "more" }] };
     case "transcript":
@@ -117,6 +137,7 @@ function Shown({ feature, under = false }: { feature: Feature; under?: boolean }
   const x = useText();
   const s = useStore();
   const go = useGo();
+  const pane = useItemPane();
   const lastVideo = useLastVideo(onVideo.has(feature));
   const way = wayTo(feature, s.shell !== undefined, lastVideo);
   // Unfolded low in the window, it moves up as far as it needs to be seen whole.
@@ -140,7 +161,14 @@ function Shown({ feature, under = false }: { feature: Feature; under?: boolean }
         </p>
       ) : null}
       {way ? (
-        <Button size="sm" className="self-start" onClick={() => go(...way.to)}>
+        <Button
+          size="sm"
+          className="self-start"
+          onClick={() => {
+            go(...way.to);
+            if (way.folders) pane.show(FOLDERS);
+          }}
+        >
           {x.t(`canDo.go.${way.label}`)}
         </Button>
       ) : (

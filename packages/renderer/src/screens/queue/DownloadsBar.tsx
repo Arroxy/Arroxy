@@ -191,6 +191,8 @@ export function DownloadsBar({
             // On a phone they share the line, however little is left between them, and take a second only past that.
             "@max-[19.25rem]/bar:justify-between @max-[19.25rem]/bar:gap-x-0.5 @max-lg/bar:flex-wrap",
             short ? "flex-[1_1_16rem]" : "flex-[1_1_22.5rem]",
+            // What doesn't fit beside the chips goes under them whole, never its last button alone.
+            "@max-lg/bar:basis-auto @max-lg/bar:gap-1",
           )}
         >
           <FindBox

@@ -47,6 +47,7 @@ import type { Draft } from "@/view/choices";
 import { everything } from "@/view/downloads";
 import { sidebarWidth } from "@/view/text";
 import { ExplorePage } from "./ExplorePage";
+import { LibraryPages } from "./LibraryPages";
 import { plannedOf, resultOf, Side } from "./panes";
 import { made } from "@/screens/demo/made";
 import { pictureOf } from "./pictures";
@@ -489,11 +490,23 @@ export function Stage({ feature }: { feature: Feature }) {
                 ) : null}
                 <div className="relative overflow-hidden rounded-xl border bg-background">
                   <DemoWindow
-                    screen={f.page ? "explore" : "queue"}
+                    screen={
+                      f.page
+                        ? "explore"
+                        : f.library === undefined
+                          ? "queue"
+                          : f.library.shows === "transcripts"
+                            ? "transcripts"
+                            : "library"
+                    }
                     height={f.above ? SHORT : TALL}
                     figure={<Figure rows={rows} />}
                   >
-                    {f.page ? (
+                    {f.library ? (
+                      <div data-aim="main" className="flex min-h-0 flex-1 flex-col">
+                        <LibraryPages page={f.library} />
+                      </div>
+                    ) : f.page ? (
                       <ExplorePage
                         {...f.page}
                         downloads={

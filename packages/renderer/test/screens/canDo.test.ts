@@ -10,7 +10,7 @@ beforeAll(async () => {
 });
 afterAll(() => browser?.close());
 
-/** Longer than any loop of the page, in ms of its clock, and the step it is played in. */
+/** Longer than any loop of the page, in ms of its clock, and the step it is played in until it comes round. */
 const ROUND = 15_000;
 const STEP = 200;
 
@@ -37,7 +37,9 @@ test("every feature on What Arroxy can do plays its loop to the end with its poi
     await feature.click();
     const stage = page.locator("#main [inert]");
     await expect(stage).toHaveCount(1);
-    for (let at = 0; at < ROUND; at += STEP) await page.clock.runFor(STEP);
+    const played = () => stage.getAttribute("data-played");
+    for (let at = 0; at < ROUND && (await played()) === null; at += STEP)
+      await page.clock.runFor(STEP);
     await expect(stage).toHaveAttribute("data-played", "");
     const missed = await stage.getAttribute("data-lost");
     const name = await feature.textContent();

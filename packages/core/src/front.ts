@@ -1112,17 +1112,28 @@ export const makeFront = (deps: {
       ref,
       message: path.basename(f.path) || f.path,
       notices: [],
-      actions: f.can.map((act) => {
-        const { code, patch } = folderActs[act];
-        return {
-          code,
-          message: actions[code].message,
-          call:
-            patch === undefined
-              ? { _tag: "remove", batch: [{ ref }] }
-              : { _tag: "edit", batch: [{ ref, patch }] },
-        };
-      }),
+      actions: [
+        ...f.can.map((act) => {
+          const { code, patch } = folderActs[act];
+          return {
+            code,
+            message: actions[code].message,
+            call:
+              patch === undefined
+                ? { _tag: "remove", batch: [{ ref }] }
+                : { _tag: "edit", batch: [{ ref, patch }] },
+          };
+        }),
+        ...(f.mayBeCourse
+          ? [
+              {
+                code: "make_course",
+                message: actions.make_course.message,
+                call: { _tag: "edit", batch: [{ ref, patch: { course: { path: "", is: true } } }] },
+              },
+            ]
+          : []),
+      ],
       path: f.path,
       driveAway: f.driveAway,
       state: f.state !== "syncing" ? f.state : f.looking ? "looking" : "reading",

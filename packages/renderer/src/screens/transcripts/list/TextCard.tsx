@@ -59,6 +59,12 @@ export const textFile = (item: LibraryItem, results: ReadonlyArray<Result>): Fil
       : { own: speaking.ref.id };
 };
 
+/** Where a name has the words searched. */
+const inName = (name: string, words: string) => {
+  const at = name.toLowerCase().indexOf(words.toLowerCase());
+  return at < 0 ? [] : [{ from: at, to: at + words.length }];
+};
+
 export const TextCard = memo(function TextCard({
   item,
   results,
@@ -166,7 +172,12 @@ export const TextCard = memo(function TextCard({
           <Picture item={item.ref} own={alone?.kind} large={inList} />
           <span className="min-w-0 flex-1">
             <span dir="auto" className="block truncate text-sm font-semibold">
-              {item.message}
+              {/* One found by its name alone says so there. */}
+              {words && hits === undefined && describing === undefined
+                ? matchPieces(item.message, inName(item.message, words)).map((p, i) =>
+                    p.hit ? <mark key={i}>{p.text}</mark> : p.text,
+                  )
+                : item.message}
             </span>
             <span className="block truncate text-xs text-muted-foreground">
               {away === "not_found" || away === "offline" ? (

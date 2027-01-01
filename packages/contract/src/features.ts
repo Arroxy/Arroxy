@@ -13,6 +13,10 @@ const features = {
   sleep: "Sleep when done",
   transcript: "Read a video's words",
   change: "Cut or convert a file",
+  own_folder: "Videos you already have",
+  course: "Take a course",
+  note: "Notes while you watch",
+  said: "Find where it was said",
 } as const;
 /**
  * What Arroxy can do, as the page "What Arroxy can do" lists it and a tip

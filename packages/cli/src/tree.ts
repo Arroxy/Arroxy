@@ -3236,6 +3236,16 @@ const folderLines = (r: Obj, w: Wording): ReadonlyArray<string> => {
     `  ${folderFacts(r, w)}`,
     ...parts("tree.folderUnread", unread),
     ...parts("tree.folderDrive", drives),
+    ...((r["courses"] ?? []) as ReadonlyArray<Obj>).flatMap((c) =>
+      c["item"] === undefined
+        ? []
+        : [
+            `  ${say("tree.folderCourse", {
+              folder: String(c["path"]) || path.basename(String(r["path"])),
+              command: commandLine(["arroxy", "library", "show", ...refWords(c["item"] as Obj)]),
+            })}`,
+          ],
+    ),
     `  ${commandLine(["arroxy", "library", "list", "--in-folder", ...refWords(r["ref"] as Obj)])}`,
   ];
 };
@@ -4481,14 +4491,25 @@ export const fromSchema = (view: SchemaView): ReadonlyArray<Built> =>
       : [t.type === "reset_arroxy" ? resetCommand : commandsFor(view, t)]),
   ]);
 
-// One file of a thing's record, where a write names a file and any of its says which thing is meant.
-const anyFile = (record: Obj) => {
+// The file of a thing's record that a write names where it is about the thing: its video, where it
+// has one beside a sound copy.
+const fileOfThing = (record: Obj) => {
   const list = (key: string) => (record[key] as ReadonlyArray<Obj> | undefined) ?? [];
-  return [
-    ...list("results").flatMap((g) => g["results"] as ReadonlyArray<Obj>),
-    ...list("found").map((f) => f["ref"] as Obj),
-  ][0];
+  const files = [
+    ...list("results").flatMap((g) =>
+      (g["results"] as ReadonlyArray<Obj>).map((ref) => ({ ...g, ref })),
+    ),
+    ...list("found").map((f) => ({ ...f, ref: f["ref"] as Obj })),
+  ] as ReadonlyArray<Obj & { readonly ref: Obj }>;
+  const here = files.filter((f) => f["state"] === "present");
+  const video = here.find((f) => f["kind"] === "video");
+  return (video ?? here[0] ?? files[0])?.ref;
 };
+/** Whether one of them is a video, wherever it is now: a note then keeps its picture if it can. */
+const hasVideo = (record: Obj) =>
+  (["results", "found"] as const).some((key) =>
+    ((record[key] as ReadonlyArray<Obj> | undefined) ?? []).some((f) => f["kind"] === "video"),
+  );
 
 // The Library: each thing the person has files of, once, a playlist with
 // what it holds as one (ARCHITECTURE.md, Library, "The Library shows each
@@ -4650,7 +4671,9 @@ const library: Shelf = {
             yield* emit("record", record, () => absentText("library", record, true));
             return yield* new Exit({ code: exitCodes.failed });
           }
-          const file = anyFile(record);
+          const file = fileOfThing(record);
+          if (picture && file !== undefined && !hasVideo(record))
+            return yield* usageSay("tree.noPictureToNote", { flag: "--picture" });
           if (file === undefined) {
             yield* emit("error", { code: "no_file" }, () => say("tree.nothingToNote"));
             return yield* new Exit({ code: exitCodes.failed });
@@ -4678,7 +4701,7 @@ const library: Shelf = {
           yield* emit("record", record, () => absentText("library", record, true));
           return yield* new Exit({ code: exitCodes.failed });
         }
-        const file = anyFile(record);
+        const file = fileOfThing(record);
         const report =
           file && (yield* send({ _tag: "edit", batch: [{ ref: file, patch: { goOn: false } }] }));
         const result = (report?.["results"] as ReadonlyArray<Obj> | undefined)?.[0];

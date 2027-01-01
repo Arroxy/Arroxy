@@ -187,6 +187,7 @@ export const actionHelp: {
     stop_sync: "Stop looking through it or reading its files; sync goes on from there",
     forget_not_found: "Forget the files the last sync didn't find; it deletes none",
     read_again: "Try again to read the files Arroxy couldn't",
+    make_course: "Make it a course, whose videos play in order as its lessons",
     remove_folder:
       "Take it out of the Library; its files stay where they are, and what was played there is forgotten",
   },

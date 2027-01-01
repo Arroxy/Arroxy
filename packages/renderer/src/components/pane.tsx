@@ -230,7 +230,7 @@ export function Pane({
             tabIndex={focusRef && !page ? -1 : undefined}
             className="truncate rounded-sm text-sm leading-tight font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
-            {title}
+            <bdi>{title}</bdi>
           </h2>
           {context ? (
             <p className="truncate text-xs leading-tight text-muted-foreground">{context}</p>

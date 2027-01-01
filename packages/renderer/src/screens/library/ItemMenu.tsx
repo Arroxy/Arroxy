@@ -43,17 +43,20 @@ function FileItems({
   id,
   acts,
   without = [],
+  unless,
 }: {
   id: string;
   acts: ItemActs;
   without?: ReadonlyArray<Action> | undefined;
+  /** One the menu has already. */
+  unless: (a: Action) => boolean;
 }) {
   const result = useResultNow(id);
   const label = useActionText();
   const pane = useActionPane();
   return onFile.flatMap((code) => {
     const a = (result?.actions as ReadonlyArray<Action> | undefined)?.find((k) => k.code === code);
-    if (!result || a === undefined || a.unavailable !== undefined) return [];
+    if (!result || a === undefined || a.unavailable !== undefined || unless(a)) return [];
     if (without.some((k) => k.code === code)) return [];
     return (
       <DropdownMenuItem
@@ -100,6 +103,9 @@ export function ItemMenu({
   const whole = isPlayed(usePlayedTo(item));
   const found = isList(item) ? undefined : foundActions(item);
   const result = isList(item) ? undefined : resultOf(item);
+  // Play, which stands first, is the same.
+  const twice = (a: Action) => a.code === "play_file" && plays && playable(item);
+  const files = found?.filter((a) => !twice(a));
   // A thing's own says it of a file of the person's own, which has no record.
   const make = result === undefined ? actionOf(item, "make_text") : undefined;
   const get = actionOf(item, "get_missing");
@@ -130,8 +136,10 @@ export function ItemMenu({
           {x.t("action.reveal")}
         </DropdownMenuItem>
       ) : null}
-      {found ? <FoundItems actions={make ? [...found, make] : found} acts={acts} /> : null}
-      {result === undefined ? null : <FileItems id={result} acts={acts} without={found} />}
+      {files ? <FoundItems actions={make ? [...files, make] : files} acts={acts} /> : null}
+      {result === undefined ? null : (
+        <FileItems id={result} acts={acts} without={found} unless={twice} />
+      )}
       {get ? (
         <DropdownMenuItem onClick={() => acts.getMissing(item)}>
           <ActionIcon code="download_again" />
