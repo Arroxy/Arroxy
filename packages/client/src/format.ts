@@ -127,8 +127,12 @@ export const formatLeft = (lang: string, iso: string, now: number): string | und
  * to the minute, so it never says less than is left, and in seconds under a
  * minute; none once `iso` has come.
  */
-export const formatWait = (lang: string, iso: string, now: number): string | undefined => {
-  const s = Math.ceil((Date.parse(iso) - now) / 1000);
+export const formatWait = (lang: string, iso: string, now: number): string | undefined =>
+  formatHours(lang, Date.parse(iso) - now);
+
+/** So many ms in words, as `formatWait` says them, such as "1 hr 48 min"; none for none. */
+export const formatHours = (lang: string, ms: number): string | undefined => {
+  const s = Math.ceil(ms / 1000);
   if (!(s > 0)) return undefined;
   const unit = lengthIn(lang);
   if (s < 60) return unit(s, "second");

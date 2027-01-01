@@ -72,6 +72,22 @@ const patchDeletes = (
         // A push replaces the whole jar and drops the cookies it leaves out.
         ...(patch["push"] !== undefined ? [["push"]] : []),
       ];
+    // A transcript Arroxy made, which can only be made anew.
+    case "result":
+    case "found_file":
+      return patch["removeText"] === undefined ? [] : [["removeText"]];
+    // The texts made of the files it forgets go along, and the summaries and chats about them.
+    case "own_folder":
+      return patch["forgetNotFound"] === true ? [["forgetNotFound"]] : [];
+    // A key is kept nowhere else, and goes with its address.  One just being
+    // added has none to lose.
+    case "ai_service":
+      return ref["id"] === undefined
+        ? []
+        : [
+            ...(patch["key"] === null ? [["key"]] : []),
+            ...(patch["address"] === undefined ? [] : [["address"]]),
+          ];
     // Whatever its parts: even the profiles, a Restore away each, go as many
     // at once.
     case "reset_arroxy":

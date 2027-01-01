@@ -106,6 +106,11 @@ export const consentAddingOnly = (
 /** The versions `dir`'s list, signed by `publicKey`, says were withdrawn. */
 export const withdrawnIn = (dir: string, publicKey: string): ReadonlyArray<string> =>
   signedList(dir, publicKey).withdrawn ?? [];
+/** The `models` the list `dir` serves names, for the next list to name too. */
+export const modelsIn = (dir: string, publicKey: string): Pick<Manifest, "models"> => {
+  const { models } = signedList(dir, publicKey);
+  return models === undefined ? {} : { models };
+};
 
 /**
  * `built`'s tools, each followed by the version `dir`'s list carries for

@@ -100,6 +100,7 @@ import {
   consentAddingOnly,
   servedFiles,
   servedSources,
+  modelsIn,
   withdrawnIn,
   withPrevious,
 } from "./previous.ts";
@@ -604,6 +605,8 @@ const manifest: Manifest = {
           settings.consentRegions,
         ),
       }),
+  // The models are scripts/models/update.ts's to change: a tool's build carries them.
+  ...(args.previous === undefined ? {} : modelsIn(path.resolve(args.previous), publicKey)),
   ...(withdrawn.length === 0 ? {} : { withdrawn }),
 };
 const bytes = encodeList(manifest);

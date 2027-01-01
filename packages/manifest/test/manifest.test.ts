@@ -79,6 +79,31 @@ describe("the list", () => {
       expect(seen(core), core).toEqual(["4", "0"]);
     expect(seen("2.0.0")).toEqual(["5", "4", "0"]);
   });
+  it("skips a model it can't use whole, and never the list for it", () => {
+    const name = `en.${sha.slice(0, 8)}.gz`;
+    const good = {
+      does: "speech",
+      name: "tinyasr",
+      by: "Someone",
+      licence: "Apache-2.0",
+      marks: { en: { mark: "good", wrong: 8 }, xx: { mark: "splendid" } },
+      needs: { hear: { en: { pack: name } } },
+      files: { [name]: { sha256: sha, size: 10 } },
+    };
+    const models = {
+      good,
+      // A file under a name that another version could have too, one that
+      // leaves the folder, and one `needs` names that isn't listed.
+      unnamed: { ...good, files: { "en.gz": { sha256: sha, size: 10 } }, needs: {} },
+      outside: { ...good, files: { [`../${name}`]: { sha256: sha, size: 10 } }, needs: {} },
+      lacking: { ...good, files: {} },
+      newer: { ...good, does: "voices" },
+    };
+    const decoded = decodeList(encodeList({ ...list(1), models } as never));
+    if (decoded._tag === "bad") throw new Error(decoded.why);
+    expect(decoded.list.models).toEqual({ good: { ...good, marks: { en: good.marks.en } } });
+    expect(Object.keys(decoded.list.tools)).toEqual(["yt-dlp"]);
+  });
   it("puts a gated version below the one it comes after, and before every version once that one is gone", () => {
     const gated = [{ version: "2", if: { core: "1.0.1" }, after: "3" }];
     expect(seenBy("1.0.1", ["3", "1"], gated)).toEqual(["3", "2", "1"]);

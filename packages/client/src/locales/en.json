@@ -229,7 +229,10 @@
     "started_over": "{why, select, cannot_continue {Started over: the site can't continue a file from the middle} file_changed {Started over: the file changed at its site} other {Started over}}",
     "profile_removed_lines": "{count, plural, one {# line of Profiles for links used this profile, and is off now} other {# lines of Profiles for links used this profile, and are off now}}",
     "link_profiles": "New: Arroxy can pick the profile by itself",
-    "started_over_drive": "Started over: the drive lost part of the file while it was being saved"
+    "started_over_drive": "Started over: the drive lost part of the file while it was being saved",
+    "signs_out_everywhere": "{name} will be signed out everywhere on this computer, in your terminal too",
+    "switches_everywhere": "{name} will use the new account everywhere on this computer, in your terminal too",
+    "sign_in_stays": "{name} couldn't be signed out, so its sign-in is still on this computer. Once the program works again, start Arroxy anew, and it signs it out"
   },
   "hold": {
     "slot": "Waiting for a free {resource, select, network {download} probe {lookup} cpu {CPU} gpu {GPU} upload {upload} other {{resource}}} slot",
@@ -414,6 +417,8 @@
     "unfollow_channel": "Unfollow channel",
     "take_out": "Take out of the Library",
     "put_back": "Put back",
+    "make_course": "Make its folder a course",
+    "not_a_course": "Not a course: show its files one by one",
     "get_missing": "Get all that is missing",
     "move_to_trash": "Move to trash",
     "trash_listed": "Move to trash",
@@ -579,7 +584,14 @@
     "pick_tracks_again": "Pick the subtitles again",
     "use_track_languages": "Use the subtitles in {languages} instead",
     "use_own_key": "Use your own {site} key",
-    "turn_on_link_profiles": "Try it"
+    "turn_on_link_profiles": "Try it",
+    "check_service": "Check this AI again",
+    "sign_in_service": "Sign in",
+    "stop_signing_in": "Stop signing in",
+    "switch_account": "Switch account",
+    "sign_out_service": "Sign out",
+    "add_account": "Add another account",
+    "remove_service": "Remove this AI, with its key or sign-in"
   },
   "action_on": {
     "add": {
@@ -678,7 +690,7 @@
     "cleared_here": "Signed out of {site} in Arroxy: Explore clears its cookies",
     "token_sign_in_not_supported_yet": "{site} sign-in isn't supported in this release: it doesn't take the cookies Arroxy signs in with",
     "not_located": "{path} wasn't found: {why, select, not_found {none of the folders Arroxy looks in holds it} folder_gone {its folder isn't there. If you deleted it, remove the download from the list instead} offline {its drive isn't connected} folder_offline {a folder Arroxy looks in didn't answer} unreadable {{file} couldn't be read} missing {there's no file at {file}} taken {{file} belongs to another download, or to another part of this one} other {{why}}}",
-    "not_opened": "Not opened: {why, select, not_here {only a client on the computer Arroxy runs on can open a file} not_done {the download isn't finished} no_file {its file isn't there} offline {its drive isn't connected} refused {this computer won't open that path} shown {its folder was shown instead} no_app {no app on this computer opens this kind of file, so its folder was shown} no_display {the computer Arroxy runs on has no screen to open it on} no_chooser {this computer couldn't show a window to choose an app in} failed {the computer's opener couldn't be started} other {{why}}}",
+    "not_opened": "Not opened: {why, select, not_here {only a client on the computer Arroxy runs on can open a file} not_done {the download isn't finished} no_file {its file isn't there} offline {its drive isn't connected} refused {this computer won't open that path} shown {its folder was shown instead} no_app {no app on this computer opens this kind of file, so its folder was shown} no_display {the computer Arroxy runs on has no screen to open it on} no_chooser {this computer couldn't show a window to choose an app in} not_shown {Arroxy can't show this kind of file} failed {the computer's opener couldn't be started} other {{why}}}",
     "not_saved": "Not saved: {why, select, no_transcript {this download has no such transcript} offline {its drive isn't connected} path_too_long {its name would be too long for that folder} failed {its folder couldn't be written to} other {{why}}}",
     "sleep_unavailable": "{why, select, server {Can't sleep when done: Arroxy runs on a server, which it never puts to sleep} no_app {Open the Arroxy app on the computer that downloads, and it can sleep when done} other {Can't sleep when done: {why}}}",
     "not_sleeping": "Not put to sleep: {why, select, off {Sleep when done is off} not_done {downloads aren't done} too_soon {its countdown hasn't ended} too_late {its countdown ended a while ago} other {{why}}}",
@@ -697,6 +709,7 @@
     "missing": "Required",
     "conflict": "Can't be given together",
     "not_built": "Known to this core but not built yet",
+    "comes_later": "Comes in a later release of Arroxy",
     "file_not_built": "Arroxy can't take a file from your computer yet; give it a link",
     "hotkey_os_keys": "Not keys this computer's shortcut may take: {why, select, typing {typing needs keys with Shift or nothing} primaryAlone {other apps use Cmd or Ctrl with one key for their own commands} altAlone {Alt or Option without Cmd or Ctrl types characters or opens menus} redo {other apps redo with Cmd or Ctrl, Shift and Z} screenshot {macOS takes screenshots with Cmd, Shift and 3, 4 or 5} reopenTab {browsers reopen a closed tab with Cmd or Ctrl, Shift and T} plainPaste {other apps paste as plain text with Cmd or Ctrl, Shift and V} altGr {Ctrl and Alt together type characters on Windows, as AltGr} other {{why}}}",
     "route_address": "Not a proxy address Arroxy can use ({why, select, socks4 {SOCKS4 isn't supported} kind {not a kind of proxy Arroxy uses} unreadable {not an address} other {{why}}}); give one such as http://host:8080, socks5://host:1080 or host:8080",
@@ -756,13 +769,13 @@
     "part": {
       "settings": "Settings and defaults",
       "profiles": "My own profiles ({count, number})",
-      "sign_ins": "Sign-ins ({count, plural, one {# site} other {# sites}})",
+      "sign_ins": "Sign-ins ({count, plural, one {# site} other {# sites}}{services, plural, =0 {} one { and # AI service} other { and # AI services}})",
       "downloads": "Downloads list ({count, number})"
     },
     "hint": {
       "settings": "Back to Arroxy's own, with the built-in profiles. Your folders, proxy, “Always one profile”, usage reports choice and “Open Arroxy when you log in” stay. Can't be undone.",
       "profiles": "The ones you made. You can restore each one later.",
-      "sign_ins": "{sites, plural, =0 {Your sign-in settings and site keys go.} other {Arroxy signs out of each and forgets it.{settings, plural, =0 {} other { Your sign-in settings and site keys go too.}}}} Can't be undone.",
+      "sign_ins": "{sites, plural, =0 {{settings, plural, =0 {} other {Your sign-in settings and site keys go.}}} other {Arroxy signs out of each and forgets it.{settings, plural, =0 {} other { Your sign-in settings and site keys go too.}}}}{services, plural, =0 {} one { The AI service you set up goes, its key with it.} other { The AI services you set up go, their keys with them.}} Can't be undone.",
       "downloads": "Every row goes.{running, plural, =0 {} one { # running download stops.} other { # running downloads stop.}}{unfinished, plural, =0 {} one { # unfinished file is deleted.} other { # unfinished files are deleted.}} Can't be undone.",
       "none": "Nothing here to reset."
     },
@@ -780,6 +793,34 @@
     "done": "Reset: {what}.",
     "stayed": "Not reset, since something changed meanwhile: {what}.",
     "cut": "Arroxy stopped during the reset. If the reset had begun, it goes on by itself once Arroxy runs again, and a notice says what was reset."
+  },
+  "ai_key": {
+    "unencrypted": "This address doesn't start with https, so your key and what a video says travel unencrypted. On another network, such as a café's, they go to whatever answers at this address. An https address prevents both.",
+    "if_unencrypted": "If this is another computer on your network and its address doesn't start with https, your key and what a video says travel unencrypted. On another network, such as a café's, they go to whatever answers at that address. An https address prevents both."
+  },
+  "ready_question": {
+    "summary": {
+      "name": "Summary",
+      "ask": "Sum up this video"
+    },
+    "points": {
+      "name": "Key points",
+      "ask": "List the key points"
+    },
+    "chapters": {
+      "name": "Chapters",
+      "ask": "Split it into chapters, each with the time it begins"
+    },
+    "quiz": {
+      "name": "Quiz me",
+      "ask": "Ask me five questions about it, and give the answers at the end"
+    }
+  },
+  "forgets": {
+    "line": "Deleted for good: {what}.",
+    "texts": "{count, plural, one {# transcript Arroxy made} other {# transcripts Arroxy made}}",
+    "summaries": "{count, plural, one {# summary} other {# summaries}}",
+    "chats": "{count, plural, one {# chat} other {# chats}}"
   },
   "terms": {
     "title": "Before you start",
@@ -929,6 +970,7 @@
     "drives": "{count, plural, one {# other drive in it left out} other {# other drives in it left out}}",
     "synced": "Synced {when}",
     "new": "{count, plural, one {# new} other {# new}}",
+    "changed": "{count, plural, one {# changed} other {# changed}}",
     "nothingNew": "nothing new",
     "notFound": "{count, plural, one {# not found} other {# not found}}",
     "unreadable": "{count, plural, one {# couldn't be read} other {# couldn't be read}}"
@@ -1232,6 +1274,12 @@
     "js-runtime": {
       "name": "JavaScript runtime",
       "about": "Runs the scripts YouTube's player and site proofs need"
+    },
+    "tinyasr": {
+      "about": "Makes transcripts from the sound, on this computer"
+    },
+    "tinytranslate": {
+      "about": "Translates transcripts, on this computer"
     },
     "vibe-server": {
       "about": "Makes transcripts from speech"
@@ -1547,6 +1595,7 @@
       "arroxys": "Arroxy's own",
       "shared": "Shared key",
       "arroxys_language": "Same as Arroxy",
+      "until_picked": "Not picked yet",
       "none": "None",
       "unanswered": "Not answered yet"
     },
@@ -1680,6 +1729,60 @@
       "sign_ins": "sign-ins",
       "profiles": "own profiles",
       "settings": "settings"
+    },
+    "TextState": {
+      "waiting": "Waits its turn",
+      "paused": "Waits for downloads to resume",
+      "asking_site": "Asking the site for its captions",
+      "getting_model": "Getting the model it needs",
+      "language_needed": "Waits for you to say which language is spoken",
+      "writing": "Being written",
+      "unwritten": "Ended without a text"
+    },
+    "TextUnwritten": {
+      "stopped": "It was stopped",
+      "restarted": "Arroxy closed meanwhile, and doing it again may cost money",
+      "ai_changed": "The AI moved to another address meanwhile, or can cost money now",
+      "site": "The site gave no answer; it can be made from the sound",
+      "no_sound": "The file has no sound",
+      "no_speech": "Nothing is said in it",
+      "no_text": "There is no transcript to translate",
+      "no_model": "No model on this computer knows the language well enough",
+      "model_failed": "The model couldn’t be downloaded",
+      "away": "The file isn’t where it was, or its drive isn’t connected",
+      "ai": "The AI didn’t answer",
+      "failed": "Something went wrong"
+    },
+    "AiState": {
+      "off": "Off",
+      "unset": "Needs a key or an address",
+      "checking": "Checking…",
+      "signing_in": "Waits for you to finish signing in, in your browser",
+      "ready": "Ready",
+      "trouble": "Can’t answer now"
+    },
+    "AiTrouble": {
+      "missing": "Not on this computer",
+      "outdated": "Too old for Arroxy to ask it safely",
+      "signed_out": "Not signed in, or its key isn’t accepted",
+      "limit": "Its limit is reached",
+      "unreachable": "Can’t be reached",
+      "no_such_model": "It no longer has this model",
+      "too_long": "The text is longer than this model can read",
+      "changed": "It moved to another address meanwhile, or can cost money now",
+      "failed": "It failed"
+    },
+    "AiColour": {
+      "blue": "Blue",
+      "green": "Green",
+      "orange": "Orange",
+      "pink": "Pink",
+      "purple": "Purple"
+    },
+    "AiEffort": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
     }
   },
   "choice": {
@@ -1899,6 +2002,10 @@
       "auto": "Automatic",
       "cpu": "Never: the processor only"
     },
+    "play_in": {
+      "arroxy": "In Arroxy",
+      "player": "In your own player"
+    },
     "range": {
       "any": {
         "min": "At least {min}",
@@ -2055,8 +2162,14 @@
     "show_tipsHint": "One a day at most, above your downloads. After an update, a tip about what's new.",
     "related_videos": "Show related videos",
     "related_videosHint": "Turn it off to see a video and nothing else beside it.",
+    "play_in": "Where the Library plays",
+    "play_inHint": "What a double-click on a film or song in the Library does. Arroxy goes on from where you left it.",
     "title_language": "Title language",
     "title_languageHint": "Shows YouTube titles in this language when the uploader has translated them. Title filters use these titles too. Files keep the original title.",
+    "your_languages": "Your languages",
+    "your_languagesHint": "Offered first when Arroxy translates, sums up or explains. What you pick there is added here.",
+    "notes_folder": "Folder for notes",
+    "notes_folderHint": "Each video gets one Markdown note here. It can be your Obsidian vault, or a folder in it.",
     "usage_reports": "Send anonymous usage reports",
     "usage_reportsHint": "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, whether YouTube asked for an anti-bot code and got one, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files (and the type of those other files, such as ZIP or PDF, never their names), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value.",
     "usage_reportsUnanswered": "Not answered yet, so nothing is sent. If you say yes, Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, whether YouTube asked for an anti-bot code and got one, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files (and the type of those other files, such as ZIP or PDF, never their names), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value.",
@@ -2083,7 +2196,11 @@
     "music_profile": "Music",
     "podcasts_profile": "Podcasts",
     "pictures_profile": "Only pictures",
-    "sound_profile": "Only sound"
+    "sound_profile": "Only sound",
+    "answers_model": "Main AI model",
+    "answer_length": "Length of answers",
+    "ready_questions": "Ready questions",
+    "translator": "What translates"
   },
   "cli": {
     "tree": {
@@ -2126,10 +2243,24 @@
       "noMatch": "No {words} matches",
       "itemFolder": "in {folder}",
       "itemHas": "has {have, number} of the {kept, number} you chose",
+      "itemMaking": "{kind}: a download is making it",
       "itemPart": "{kind}, only a part of it: {state}",
       "foundFile": "{kind} in your folder: {path}{state, select, not_found { (not found)} offline { (its drive is not connected)} unreadable { (couldn't be read)} other {}}",
+      "besideFile": "Goes with it: {path}",
+      "besideMore": "{count, plural, one {# more goes} other {# more go}} with it, in its folder",
+      "notesIn": "Your notes: {path}",
       "nothingToOpen": "No file of it is here to open",
+      "nothingToNote": "Arroxy has no file of it to note anything on",
       "libraryEmpty": "Nothing here yet: what you download shows here",
+      "goOnNone": "Nothing to go on with: what you play in Arroxy and leave midway shows here, and the next part of a course, album or playlist you began",
+      "goesOnPart": "{word, select, lessons {lesson} tracks {track} episodes {episode} videos {video} other {item}} {number, number} of {list}",
+      "goesOnIn": "in {list}",
+      "goesOnFrom": "from {at}",
+      "goOnOff": "Taken off. It is back once you play it, or any part of its list, again.",
+      "markedPlayed": "Marked as played",
+      "markedNotPlayed": "Marked as not played",
+      "markUnchanged": "Nothing to change",
+      "goOnNotThere": "It isn't among what to go on with: arroxy library list --go-on shows what is",
       "gatesIdle": "No site is in use now, and none has turned Arroxy away. See every site's limits: {command}",
       "gateOpen": "Open: it lets Arroxy in",
       "gateClosed": "{only, select, yes {Closed to links {by} looks up {to, select, in {with your account} other {signed out}}} other {{to, select, all {Closed} in {Closed to your account} out {Closed to downloads that go signed out} other {Closed to subtitles and pictures}}}}{trying, select, yes {} other { until {time}}}{proxy, select, proxy { through a proxy you don''t use now} direct { without your proxy} other {}}: {why, select, blocked {it refused this network} bot_check {it asked if Arroxy is a bot} unclear {it refused several downloads in a row and didn't say why} other {it asked Arroxy to slow down}}{trying, select, yes {. One request tries it now for all who wait} other {{named, select, yes {, and named the time} other {; the time is Arroxy's guess}}}}",
@@ -2209,9 +2340,15 @@
       "encodersOrder": "encoders as --set names them, in the order above: {encoders}",
       "nameItemAs": "Name the item as {form}, or by its link",
       "nameListAs": "Name the list as {form}, or by its link",
+      "findItsName": "Find it by its title: {command}",
       "coreNamesNo": "The core names no {want} for {word}{why, select, none {} other {: {why}}}",
       "needsApp": "{label} needs the Arroxy app: only a person can do it there",
       "doneForNow": "done for now: nothing runs, and nothing starts by itself within the hour",
+      "makingTexts": "transcripts and translations: {done} of {asked} done",
+      "makingTextNow": "now: {title}{share, select, none {} other {, {share}}}",
+      "textsPaused": "wait for the downloads to resume",
+      "textsNeedLanguage": "need you to say which language is spoken",
+      "textsUnwritten": "ended without a text",
       "updateChecked": "Last checked: {time}",
       "sleepsAt": "sleeps at {at}: arroxy queue dont-sleep keeps the computer awake",
       "doesntApplySet": "{verb} doesn't apply to this set now.",
@@ -2241,7 +2378,11 @@
       "newLinkNeeds": "{label} needs the new link: {command}",
       "severalFolders": "Several of your folders are called {name}. Name one by its path:",
       "pauseNotTime": "--pause takes a time such as 10s or 1m30s, or 0 for none, not {value}",
-      "limitsNone": "Give at least one limit to set: --at-once, --pause or --hour, such as: {command}"
+      "limitsNone": "Give at least one limit to set: --at-once, --pause or --hour, such as: {command}",
+      "modelNone": "no language here yet: each comes when it is first needed",
+      "modelHere": "here: {languages}",
+      "modelGood": "can get: {languages}",
+      "modelWeak": "knows less well: {languages}"
     },
     "core": {
       "startDevDaemon": "Start this checkout's dev daemon: {command}",
@@ -2353,6 +2494,7 @@
       "noFlag": "{command} has no flag {flag}.",
       "didYouMean": "Did you mean {names}?",
       "everythingItTakes": "Everything it takes: {command}",
+      "comesLater": "{name} comes in a later release of Arroxy",
       "schemaUnreadable": "{message}, though its contract version is this CLI's: the core's bug, so no command can be built from it"
     },
     "agents": {
@@ -2437,11 +2579,30 @@
       "notDone": "{download} has no finished file yet, so nothing it says can be read",
       "none": "no transcript yet",
       "getIt": "get it from the site: {command}",
+      "hearIt": "make it from the sound: {command}",
       "asking": "asking the site for its captions…",
       "badTime": "{flag} takes a time in the file, such as 1:30, 1:02:05 or 90, not {given}",
       "noLanguage": "no transcript in {given}; it has {languages}",
       "noMatch": "nothing said matches those words",
-      "nothing": "nothing is said there"
+      "nothing": "nothing is said there",
+      "making": "{does, select, translation {translating it…} other {making it from the sound, which takes minutes…}}",
+      "notMade": "{does, select, translation {no translation} other {no transcript}}: {why}",
+      "chooseAi": "The AI chosen to translate isn’t set up, or none is chosen. See yours with {list}, and choose one with {command}",
+      "sayLanguage": "Say which language is spoken in it, such as with: {command}",
+      "spokenAlone": "--spoken goes with --from-sound or --translate",
+      "noteAlone": "--note doesn't go with --save or --find; --from and --to say which part",
+      "notBesideYours": "Arroxy writes no file beside your own ones; --note adds the text to your notes",
+      "untranslated": "{count, plural, one {# line has no translation} other {# lines have no translation}}: the same command tries them again",
+      "translatedBy": "translated by {by}",
+      "earlier": "made from an earlier transcript; to translate the one there is now: {command}",
+      "againAlone": "--again goes with --translate, which names the language",
+      "bothAlone": "--both goes with --translate and --save, or with --translate and --note without --from and --to: it puts the translation under what was said",
+      "bothGone": "the transcript it was made from is gone, so the translation stands alone",
+      "readIt": "read what it says: {command}",
+      "ofList": "{download} is a list. Name one of its videos: {command}",
+      "makeAll": "make the transcripts of all its videos: {command}",
+      "translateAll": "translate those that are there: {command}",
+      "whichFile": "It has several files, or no video or sound. Name one it shows: {command}"
     },
     "import": {
       "noQuestion": "There's no question about your earlier Arroxy: it was answered, or this Arroxy found none.",
@@ -2514,8 +2675,18 @@
       "readAgain": "read it again: {command}",
       "addAnyway": "to add them paused anyway, run it again with --yes",
       "startAnyway": "to start them anyway, run it again with --yes",
+      "textsSize": "{ai, select, all {{count, plural, one {# transcript goes} other {# transcripts go}} to {name} to be translated} some {It makes {count, plural, one {# text} other {# texts}}, and {translated, plural, one {# transcript goes} other {# transcripts go}} to {name} to be translated} other {It makes {count, plural, one {a transcript of # video} other {transcripts of # videos}}}}{costs, select, true {, which can cost money} other {}}: {hours, plural, =0 {less than an hour} one {about # hour} other {about # hours}} of sound{unknown, plural, =0 {} other {, # of unknown length, each taken as an hour}}",
+      "textsAsk": "{size}. Go ahead?",
+      "askingToTranslate": "asking {by} to translate{costs, select, true {, which can cost money} other {}}…",
+      "textsAnyway": "to go ahead, run it again with --yes",
+      "inLanguage": "{count, plural, one {in that language already, so nothing to translate} other {# in that language already, so nothing to translate there}}",
+      "underWay": "{count, plural, one {being made already} other {# being made already}}",
+      "pickNotes": "pick it with: {command}",
       "actionRun": "{action}: {command}",
       "now": "now: {now}",
+      "folderAdded": "Added to the Library: {name}",
+      "folderGoesOn": "Arroxy is looking through {name}",
+      "folderFollow": "See how far it is: {command}",
       "actionInApp": "{action}: in the Arroxy app",
       "runInTerminal": "Run this in a terminal on the computer Arroxy runs on:\n  {command}",
       "signInInWindow": "{label}: in the window's sidebar, open Sites, then sign in from the site's row.",
@@ -2532,7 +2703,7 @@
       "updateDownload": "{intro, select, no {} other {Version {version} is out. }}To update, download it from {link}",
       "updateOther": "{intro, select, no {} other {Version {version} is out. }}{how}",
       "updatePortable": "{state, select, downloading {Version {version} is downloading.} ready {The installer for version {version} is downloaded. To install it, restart Arroxy from its own window.} saved {Arroxy {version} is in the Downloads folder of the computer Arroxy runs on. Open it there, then delete the old file.} other {{intro, select, no {} other {Version {version} is out. }}The portable version doesn't update itself. Switch to the installed version, or download the new file.}}",
-      "folderFilesStay": "The Library no longer shows it; its files stay where they are"
+      "folderFilesStay": "The Library no longer shows it; its files and your notes stay where they are. Arroxy forgot what was played there"
     },
     "follow": {
       "stateCount": "{count} {state}",
@@ -2716,6 +2887,34 @@
       "restStays": "That line is always on. To give it another profile: {command}",
       "staysOff": "Only a site's line can be removed; switch this one off: {command}",
       "noLine": "{line} has no line of its own. To give it one: {command}"
+    },
+    "ask": {
+      "oneOf": "give one of: a question in quotes, --ready, --summary, --explain with a time, --history or --new",
+      "languageOfSummary": "--language is for --summary and --explain: a question is answered in its own language",
+      "noReady": "no ready question is called {given}. There are: {names}",
+      "asking": "asking {by}{costs, select, true {, which can cost money} other {}}…",
+      "unconfirmed": "{name} would answer now{costs, select, true {, which can cost money} other {}}. Ask it?",
+      "gone": "the answer is gone: its file or chat was removed meanwhile",
+      "notWhole": "{state, select, stopped {This answer was stopped before its end.} other {{trouble, select, missing {{by} isn’t on this computer.} outdated {{by} is too old for Arroxy to ask it safely: update it first.} signed_out {{by} isn’t signed in, or doesn’t take its key.} limit {{by} has reached its limit.} unreachable {{by} can’t be reached.} no_such_model {{by} is no longer offered.} too_long {The text is longer than {by} can read.} changed {{by} moved to another address meanwhile, or can cost money now, so nothing was sent. Ask again.} other {{by} didn’t answer.}}}}",
+      "instead": "{name} can read all of it. Pick it with {command}, then ask again.",
+      "nothingYet": "nothing was asked about it yet",
+      "summaryBy": "Summary, by {by}",
+      "questionBy": "> {question} ({by})",
+      "newAsk": "{count, plural, one {Forget # question and its answer?} other {Forget # questions and their answers?}} This can't be undone.",
+      "newNeedsYes": "to begin a new chat, say yes to forgetting the one before, or add --yes",
+      "newBegun": "a new chat: what was asked before is forgotten",
+      "noAi": "No AI is picked, so nothing was asked.",
+      "setUp": "See which you have with arroxy ai list, then pick one with arroxy ai use.",
+      "sayLanguage": "Add --language, such as --language de. The first one you pick is used from then on."
+    },
+    "ai": {
+      "none": "No AI {ai}. See them: arroxy ai list",
+      "noModel": "{ai} has no model {model}. See its models: {command}",
+      "noEffort": "{model} takes no effort: leave --effort out",
+      "whichModel": "Name one of its models too. See them: {command}",
+      "second": "Another account of {ai}",
+      "elsewhere": "{address}, on another computer",
+      "cloud": "{model}, in the cloud: may cost money"
     }
   },
   "refusal": {

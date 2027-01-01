@@ -16,6 +16,8 @@
 
 import { BUILT_IN_PREFIX, Bytes, isPathText } from "@arroxy/contract/base";
 import { catalog, type Imported, reworkEnds } from "@arroxy/contract/codes";
+import type { Read } from "@arroxy/contract/codec";
+import type { TextsSize } from "@arroxy/contract/texts";
 import { ChoiceKey, SettingKey } from "@arroxy/contract/values";
 import type { NotKilled } from "./bridge.ts";
 import type { Catalog } from "./catalogCheck.ts";
@@ -50,6 +52,9 @@ export const english = en;
  * code of the core names, or `connect_failure`: why a client has no session
  * with a core, by the client's own `ConnectError` code (`connectFailureText`),
  * or `reset`: Reset Arroxy's question, the same on every client (reset.ts),
+ * or `ai_key`: what a person reads before a key goes to an address without
+ * https: `unencrypted` of a service whose record says so, `if_unencrypted`
+ * where none is there to say it,
  * or `call_failure`: a failure no refusal or connection names, the core's own bug
  * or the OS's, as a client tells them apart (live.ts, `callFailureLines`).
  */
@@ -68,6 +73,8 @@ export type CodeKind =
   | "own_folder"
   | "imported"
   | "reset"
+  | "ai_key"
+  | "forgets"
   | "terms"
   | "cli"
   | "shell"
@@ -475,7 +482,7 @@ const recordOf = (c: Coded): string | undefined => {
  * Why the core skipped something it was asked to do: a skip in the `skip`
  * catalog's words, except `ignored_input`, a link the core doesn't download,
  * which says why in its `reason`'s own words (`ignored`), as the core's
- * message does.  A skip carries no message the core can't have: the code
+ * message does, and `texts_unconfirmed`, which says its size.  A skip carries no message the core can't have: the code
  * stands in when it came without one.
  */
 export const skipText = (
@@ -484,6 +491,23 @@ export const skipText = (
   name: Namer = namer(t, noNames),
 ): string => {
   const message = skip.message ?? skip.code;
+  if (skip.code === "texts_unconfirmed") {
+    const { size } = (skip.params ?? {}) as { readonly size?: Read<typeof TextsSize> };
+    const unknown = size?.unknownLength ?? 0;
+    return size === undefined
+      ? message
+      : t(codeKey("cli", "report.textsSize"), {
+          ai: size.ai === undefined ? "none" : size.ai.videos === size.videos ? "all" : "some",
+          name: size.ai?.name ?? "",
+          translated: size.ai?.videos ?? 0,
+          costs: size.ai?.costs === true,
+          count: size.videos,
+          // One of unknown length counts as an hour, as the core counts it.
+          hours: Math.round(size.length / 3_600_000 + unknown),
+          unknown,
+          defaultValue: message,
+        });
+  }
   const reason =
     skip.code === "ignored_input"
       ? (skip.params as { readonly reason?: Coded } | undefined)?.reason
@@ -944,7 +968,8 @@ export const settingHintText = (
 
 /**
  * A setting's value in the words Settings shows it in, for the values it
- * shows as words: a switch, a level of converting on the graphics card, where sign-ins come from and when they are used, how
+ * shows as words: a switch, a level of converting on the graphics card, where
+ * sign-ins come from and when they are used, where the Library plays, how
  * Arroxy connects, the language of titles by its name, and the speed limit
  * in MB/s, the unit its field takes, in `lang`; undefined for any other, which a client shows as it is.
  */
@@ -957,7 +982,7 @@ export const settingValueText = (
   if (typeof value === "boolean")
     return t(codeKey("choice", value ? "on" : "off"), { defaultValue: String(value) });
   if (
-    (key === "encoder" || key === "sign_in_mode" || key === "sign_in_use") &&
+    (key === "encoder" || key === "sign_in_mode" || key === "sign_in_use" || key === "play_in") &&
     typeof value === "string"
   )
     return t(codeKey("choice", `${key}.${value}`), { defaultValue: value });

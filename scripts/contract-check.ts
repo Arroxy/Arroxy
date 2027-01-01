@@ -129,11 +129,11 @@ export const breaks = (before: Json, after: Json): ReadonlyArray<string> => {
   // A member's key: its tag where it has one, with the key its `ref` names (a
   // setting's record), else its code (a notice's, an
   // action's, a failure's), else what its `ref` names (an edit's item), else
-  // its one type, else its definition's name; members alike count by their
-  // order.
+  // the one sort of record its `of` names (a find's, a watch's), else its one
+  // type, else its definition's name; members alike count by their order.
   const keyed = (ms: ReadonlyArray<Json>, side: 0 | 1) => {
     const n = new Map<string, number>();
-    return ms.map((m) => {
+    return ms.flatMap((m) => {
       const d = deref(m, side);
       const field = (of: Json, key: string) =>
         (of["properties"] as Json | undefined)?.[key] as Json | undefined;
@@ -146,6 +146,11 @@ export const breaks = (before: Json, after: Json): ReadonlyArray<string> => {
       // A setting's by its key too.
       const ref = field(d, "ref");
       const edits = ref && [only(deref(ref, side), "_tag"), only(deref(ref, side), "key")];
+      const of = field(d, "of");
+      const sorts = of && new Set(members(of, side).map((m) => only(deref(m, side), "_tag")));
+      // Every sort it is of is turned off, so it takes nothing.
+      if (sorts?.size === 0) return [];
+      const sort = sorts?.size === 1 ? [...sorts][0] : undefined;
       const t = typesOf(d);
       const base =
         tag !== undefined
@@ -154,14 +159,16 @@ export const breaks = (before: Json, after: Json): ReadonlyArray<string> => {
             ? `code ${code}`
             : edits?.[0] !== undefined
               ? `edits ${edits.filter((e) => e !== undefined).join(" ")}`
-              : t !== undefined && t.size === 1
-                ? `type ${[...t][0]}`
-                : refName(m) !== undefined
-                  ? `ref ${refName(m)}`
-                  : "member";
+              : sort !== undefined
+                ? `of ${sort}`
+                : t !== undefined && t.size === 1
+                  ? `type ${[...t][0]}`
+                  : refName(m) !== undefined
+                    ? `ref ${refName(m)}`
+                    : "member";
       const c = n.get(base) ?? 0;
       n.set(base, c + 1);
-      return [c === 0 ? base : `${base} #${c + 1}`, m] as const;
+      return [[c === 0 ? base : `${base} #${c + 1}`, m] as const];
     });
   };
   // An integer's exclusive bound is the inclusive one next to it: past 0 is

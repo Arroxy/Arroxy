@@ -44,7 +44,9 @@ export const folderStanding = (
   if (trouble?.code === "drive_away" || f.toRead > 0) return [say("cutShort")];
   return [
     ...(f.synced === undefined ? [] : [say("synced", { when: time(f.synced) })]),
-    ...(f.lastSync.new === 0 ? [say("nothingNew")] : some("new", f.lastSync.new)),
+    ...(f.lastSync.new + f.lastSync.changed === 0 ? [say("nothingNew")] : []),
+    ...some("new", f.lastSync.new),
+    ...some("changed", f.lastSync.changed),
     ...some("notFound", f.notFound),
     ...some("unreadable", f.unreadable),
     ...some("unseen", trouble?.unread?.length),

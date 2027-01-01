@@ -11,7 +11,7 @@ import { typedLink } from "@arroxy/client/links";
 import { namer, noNames } from "@arroxy/client/names";
 import { fixAfterText } from "@arroxy/client/text";
 import { Core } from "./fixed.ts";
-import { emit, Exit, exitCodes, Json } from "./out.ts";
+import { confirmed, emit, exact, Exit, exitCodes, Json, stderr } from "./out.ts";
 import type { CodeKind, Coded } from "@arroxy/client/text";
 import { say, wordsFor } from "./say.ts";
 import {
@@ -37,7 +37,10 @@ type Obj = { readonly [k: string]: unknown };
 const ownNouns: { readonly [type: string]: string } = {
   add: "request",
   own_folder: "folder",
+  found_file: "file",
   gate: "limits",
+  text_model: "models",
+  ai_service: "ai",
 };
 export const nounOf = (type: string) => ownNouns[type] ?? type.replaceAll("_", "-");
 // A noun as a sentence says it, in the glossary's words: `profile group`
@@ -45,7 +48,8 @@ export const nounOf = (type: string) => ownNouns[type] ?? type.replaceAll("_", "
 // What the library holds are items.
 // Whose limits: a site's.
 export const wordsOf = (noun: string) =>
-  noun === "library" ? "item" : noun === "limits" ? "site" : noun.replaceAll("-", " ");
+  ({ library: "item", limits: "site", models: "model", ai: "AI" })[noun] ??
+  noun.replaceAll("-", " ");
 
 // Each noun's line in the help, in a user's words; a record type a newer
 // core adds shows the contract's own message.
@@ -59,6 +63,10 @@ export const nounHelp: { readonly [type: string]: string } = {
     "Your downloaded files, as the library records them. An action on one makes a copy beside it or makes it again, such as `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`; `result show <id>` lists the actions that fit it",
   own_folder:
     "Folders of videos and music you already have, which the Library shows beside your downloads: `arroxy folder add ~/Movies` adds one. Arroxy only reads them and never changes your files",
+  text_model:
+    "The models on this computer that make transcripts from the sound and translate them. What is needed comes by itself; `arroxy models get tinyasr --language uk` gets a language ahead of need",
+  ai_service:
+    "The AIs that sum up videos and answer about them: your own Claude Code, Codex or OpenCode, an app such as Ollama, or a company's with your key. `arroxy ai key openai` gives a key, which only this computer keeps",
   gate: "Whether each site lets Arroxy in now, how much of its limits is used and what goes next there: `arroxy limits list` shows the sites in use, with `--every true` all, and `arroxy limits show youtube` one",
   site_answer:
     "What a site answered each of Arroxy's latest requests, the newest first, such as why it is closed: `arroxy site-answer list --site youtube`",
@@ -118,6 +126,14 @@ export const searchActionHelp: {
   },
 };
 
+// What a file's text takes, the same on a result and a thing of the Library.
+const textHelp = {
+  say_language:
+    "Say which language is spoken, such as --language uk, where its transcript waits for that, or where it was made from the sound in the wrong one, which makes it again",
+  translate_text: "Translate its transcript, such as --language de",
+  remove_text: "Remove a transcript Arroxy made, from the sound or as a translation",
+};
+
 // An action's line in the help where its message, written for one record,
 // says less than the command does, by type and code, in a user's words:
 // help has no record to fill a message's `{path}` or `{output}` from.
@@ -150,15 +166,29 @@ export const actionHelp: {
     test_encoder: "Test one of Convert's encoders again",
     restore_encoder: "Give one of Convert's encoders back Arroxy's numbers",
     install_tool: "Install the tool with this computer's package manager",
+    stop_making_text: "Stop making every transcript and translation",
     start_fresh: "Bring nothing over from old Arroxy",
     leave_behind: "Leave behind what old Arroxy still holds",
+  },
+  text_model: {
+    get_model: "Get a language ahead of need, such as --language uk",
+    stop_model: "Stop getting its languages",
+    remove_model: "Remove its languages from this computer; each comes again when needed",
+  },
+  ai_service: {
+    check_service: "Look again whether it can answer",
+    sign_in_service: "Sign in to it, in the browser of the computer Arroxy runs on",
+    switch_account: "Sign in with another account in place of this one",
+    sign_out_service: "Sign it out",
+    add_account: "Add a second account of the same program, for Arroxy alone",
   },
   own_folder: {
     sync_folder: "Look through it for new, changed and missing files",
     stop_sync: "Stop looking through it or reading its files; sync goes on from there",
     forget_not_found: "Forget the files the last sync didn't find; it deletes none",
     read_again: "Try again to read the files Arroxy couldn't",
-    remove_folder: "Take it out of the Library; its files stay where they are",
+    remove_folder:
+      "Take it out of the Library; its files stay where they are, and what was played there is forgotten",
   },
   import: {
     bring_over_everything: "Bring everything over, sign-ins made in Explore included",
@@ -182,13 +212,25 @@ export const actionHelp: {
   item: {
     show_folder: "Show where your own file of it is",
     open_file: "Open your own file of it",
+    ...textHelp,
+    stop_making_text:
+      "Stop making its transcript and translations, or those of all a playlist holds with --list",
+    make_texts_again:
+      "Try again the transcripts and translations that failed of what a playlist holds, with --list",
+    dismiss_unwritten: "Leave those of what a playlist holds, with --list, that failed without one",
   },
   result: {
+    ...textHelp,
     open_with: "Open it in an app you choose on the screen",
     show_folder: "Show its file in its folder, or where it is",
     use_this_file: "Use a file found by its name as this result's file",
   },
   task: {
+    make_text: "Make transcripts of finished downloads, such as all of a playlist's with --under",
+    stop_making_text:
+      "Stop making and translating the transcripts of finished downloads, such as all of a playlist's with --under",
+    translate_text:
+      "Translate the transcripts of finished downloads, such as --under <playlist> --language de",
     open_with: "Open it in an app you choose on the screen",
     take_kind: "Download the entries it turned away as the kind they are, such as images",
     use_container: "Make it in the file format offered, such as mkv",
@@ -269,9 +311,23 @@ const notFoundText = (s: {
     ? say("report.notFoundRecord", { record: named(nounOf(String(s.missing["_tag"])), s.missing) })
     : say("report.notFoundNone");
 };
+/** What says that a text isn't translated since it is in that language already; undefined for any other skip. */
+export const inLanguageText = (s: Read<typeof Skip>) =>
+  s.code === "no_text_from" && (s.params as Obj | undefined)?.["why"] === "same_language"
+    ? say("report.inLanguage", { count: s.count })
+    : undefined;
+// What says that a text is being made already, which is no refusal either.
+const underWayText = (s: Read<typeof Skip>) =>
+  s.code === "no_text_from" && (s.params as Obj | undefined)?.["why"] === "under_way"
+    ? say("report.underWay", { count: s.count })
+    : undefined;
 // A skip's lines, at `indent`: why, a missing record named, and the keys
 // nearest it.
-export const skipLines = (w: Words, s: Read<typeof Skip>, indent: string) => [
+export const skipLines = (w: Words, s: Read<typeof Skip>, indent: string) => {
+  const there = inLanguageText(s) ?? underWayText(s);
+  return there === undefined ? whyLines(w, s, indent) : [`${indent}${there}`];
+};
+const whyLines = (w: Words, s: Read<typeof Skip>, indent: string) => [
   `${indent}${say("report.skipped", { why: s.code === "not_found" ? notFoundText(s) : w.skip(s) })}`,
   ...nearestText(s.nearest as ReadonlyArray<Obj> | undefined, `${indent}  `),
 ];
@@ -414,11 +470,135 @@ export const sizeSkip = (json: unknown) =>
     .results.flatMap((r) => r.skipped)
     .find((s) => s.code === "size_unconfirmed");
 
+/**
+ * Sends a write that may make many texts, and where the core asks for a yes
+ * to how many first (contract `TextsSize`), asks the person and sends it again
+ * with the size they were told, as long as it grows meanwhile; with `yes`, given
+ * to any size before, it only says it.  Its last report:
+ * the refusal where nobody can be asked or they say no, which `reportWrite` words.
+ */
+export const sendTexts = <E, R>(
+  send: (textsOk: Obj | undefined) => Effect.Effect<unknown, E, R>,
+  yes = false,
+) =>
+  Effect.gen(function* () {
+    const w = yield* Wording;
+    let report = yield* send(undefined);
+    for (;;) {
+      const skip = read(WriteReport, report)
+        .results.flatMap((r) => r.skipped)
+        .find((s) => s.code === "texts_unconfirmed");
+      const size = (skip?.params as Obj | undefined)?.["size"] as Obj | undefined;
+      if (skip === undefined || size === undefined) return report;
+      if (yes) yield* stderr(w.skip(skip));
+      else if (!(yield* confirmed(say("report.textsAsk", { size: w.skip(skip) }), false)))
+        return report;
+      report = yield* send(size);
+    }
+  });
+
+/** What the setting `key` holds. */
+/** What the setting `key` is set to, or ships as. */
+export const setTo = (key: string) =>
+  Effect.gen(function* () {
+    const r = (yield* (yield* Core).call("get", { ref: { _tag: "setting", key } })) as Obj;
+    return (r["spec"] as Obj | undefined)?.["value"];
+  });
+/** The AI `pick` names as a line says it, one that was removed by its model alone, and whether it can cost money. */
+const aiSaid = (pick: Obj) =>
+  Effect.gen(function* () {
+    const { service, model } = pick;
+    const ref = { _tag: "ai_service", id: service };
+    const s = exact((yield* (yield* Core).call("get", { ref })) as Obj);
+    const m = ((s["models"] ?? []) as ReadonlyArray<Obj>).find((x) => x["id"] === model);
+    const name = String(m?.["name"] ?? model);
+    return {
+      by: s["_tag"] === "absent" ? name : `${name}, ${String(s["message"])}`,
+      costs: s["costs"] === true || m?.["elsewhere"] === true,
+    };
+  });
+/**
+ * Who answers as it is set now, as the line that says it has them, and as a
+ * write's `told` does; undefined where that is nobody.
+ */
+export const whoAnswers = Effect.gen(function* () {
+  const pick = yield* setTo("answers_model");
+  if (typeof pick !== "object" || pick === null) return undefined;
+  const said = yield* aiSaid(pick as Obj);
+  return { said, told: { pick, ...(said.costs ? { costs: true } : {}) } };
+});
+/**
+ * `payload`, a write that has texts translated, with who does it named in it, so
+ * that the words go to no other, such as an AI picked since where Arroxy's own
+ * does it or nobody; where that is an AI and there is anything to translate, it is
+ * said first, and that it can cost money.
+ */
+export const namingTranslator = (payload: Obj) =>
+  Effect.gen(function* () {
+    const core = yield* Core;
+    const kept = yield* setTo("translator");
+    const by = (kept === "main" ? yield* setTo("answers_model") : undefined) ?? kept ?? "computer";
+    const said = typeof by === "object" ? yield* aiSaid(by as Obj) : undefined;
+    const told = {
+      pick: said === undefined ? "computer" : by,
+      ...(said?.costs === true ? { costs: true } : {}),
+    };
+    const named: Obj = {
+      ...payload,
+      batch: (payload["batch"] as ReadonlyArray<Obj>).map((i) => {
+        const patch = i["patch"] as Obj;
+        return {
+          ...i,
+          patch: { ...patch, translate: { ...(patch["translate"] as Obj), by, told } },
+        };
+      }),
+    };
+    if (said === undefined) return named;
+    const dry = read(WriteReport, yield* core.call("edit", { ...named, dryRun: true }));
+    // One that goes on already is only moved ahead, and stays with whom it was asked of.
+    if (dry.results.some((r) => r.outcome === "changed" && r.changed.length > 0))
+      yield* stderr(say("report.askingToTranslate", said));
+    return named;
+  });
+
+// What a skip's words don't say: how to go on after it.
+const afterSkip = (s: Read<typeof Skip>) =>
+  s.code === "texts_unconfirmed"
+    ? [say("report.textsAnyway")]
+    : s.code === "note_not_saved" && (s.params as Obj | undefined)?.["why"] === "no_folder"
+      ? [say("report.pickNotes", { command: "arroxy setting set notes_folder ~/Notes" })]
+      : [];
+
+/**
+ * How a folder of the person's own stands: how many files it has, then what
+ * goes on with it or what its last sync found.
+ */
+export const folderFacts = (f: Obj, w: Words): string =>
+  [say("tree.folderFiles", { count: Number(f["files"]) }), ...w.folder(f)].join(" · ");
+
+// What a write did to a folder of the person's own, as it is now: that it is
+// in the Library, or being looked through, which goes on after the command
+// ends and is followed in the list.
+const folderNow = (f: Obj, added: boolean, w: Words): ReadonlyArray<string> => {
+  const name = String(f["message"]);
+  const goesOn = f["state"] === "looking" || f["state"] === "reading";
+  return [
+    added
+      ? say("report.folderAdded", { name })
+      : goesOn
+        ? say("report.folderGoesOn", { name })
+        : name,
+    `  ${folderFacts(f, w)}`,
+    ...(goesOn ? [`  ${say("report.folderFollow", { command: "arroxy folder list" })}`] : []),
+  ];
+};
+
 // A write's report: each ref's outcome, and the actions it offers (Undo)
 // with the command that sends each.  A ref `refused` exits 1; one refused
 // because its record changed since it was read, or its reach expired, says
-// to read it again.
-export const reportWrite = (json: unknown) =>
+// to read it again.  `added`: the command adds the folders it names, which
+// their reports don't tell from a change.
+export const reportWrite = (json: unknown, added = false) =>
   Effect.gen(function* () {
     const w = yield* Wording;
     const { results, notices } = read(WriteReport, json);
@@ -456,23 +636,32 @@ export const reportWrite = (json: unknown) =>
           const ref = (r.created ?? r.ref) as Obj;
           const noun = nounOf(String(ref["_tag"]));
           const stale = r.skipped.some((s) => s.code === "changed_since" || s.code === "expired");
+          const now = nows[i];
+          const folder = now !== undefined && ref["_tag"] === "own_folder" ? records[i] : undefined;
           return [
             // `refused` is the contract's word; a person reads what happened.
-            say("report.outcome", {
-              what: isSet(ref) ? setWords(String(ref["_tag"]), r.reach as Obj) : named(noun, ref),
-              outcome: r.outcome,
-            }),
+            ...(folder !== undefined
+              ? folderNow(folder, added, w)
+              : [
+                  say("report.outcome", {
+                    what: isSet(ref)
+                      ? setWords(String(ref["_tag"]), r.reach as Obj)
+                      : named(noun, ref),
+                    outcome: r.outcome,
+                  }),
+                ]),
             ...(ref["_tag"] === "own_folder" && r.outcome === "removed"
               ? [`  ${say("report.folderFilesStay")}`]
               : []),
-            ...(nows[i] === undefined
+            ...(now === undefined || folder !== undefined
               ? []
               : [
-                  `  ${say("report.now", { now: nows[i]!.headline })}`,
-                  ...nows[i]!.changed.map((l) => `    ${l}`),
+                  `  ${say("report.now", { now: now.headline })}`,
+                  ...now.changed.map((l) => `    ${l}`),
                 ]),
             ...r.skipped.flatMap((s) => [
               ...skipLines(w, s, "  "),
+              ...afterSkip(s).map((l) => `    ${l}`),
               // A remake of a file another remake of it hasn't finished: that remake.
               ...(s.code === "remake_underway" && s.remaking?._tag === "task" && "id" in s.remaking
                 ? [
@@ -722,12 +911,14 @@ export const updateLines = (
 
 /**
  * Whether only the Arroxy app carries out `a`: the core sends no call for
- * it, and a terminal can't show it.  Every such action in the catalog is
+ * it, and a terminal can't show it; or its call, `play_file`'s, gives paths
+ * for a player of the session that asks.  Every such action in the catalog is
  * the desktop app's (Restart to update, sign-ins in Explore); one another
  * client carries out would need the catalog to say whose it is.
  */
 export const appOnly = (a: Obj) =>
-  a["call"] === undefined && shownInTerminal(a) === undefined && reportCommand(a) === undefined;
+  a["code"] === "play_file" ||
+  (a["call"] === undefined && shownInTerminal(a) === undefined && reportCommand(a) === undefined);
 
 // The command that does what a call does: an edit that sets
 // one record's plain fields, unguarded by a revision, as that record's

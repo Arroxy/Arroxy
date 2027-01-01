@@ -439,6 +439,7 @@ const byCode: { readonly [codeParam: string]: (r: Rng) => Json } = {
   "go_back_route.earlier": (r) => str(r),
   "go_back_route.to": (r) => one(r, ["system", "direct", "proxy"]),
   "started_over.why": (r) => one(r, ["cannot_continue", "file_changed"]),
+  "remove_text.made": (r) => one(r, ["speech", "translated"]),
   "started_over_often.why": (r) => one(r, ["cannot_continue", "file_changed"]),
   "extra_not_made.reason": (r) => {
     const { cause: _, ...reason } = reasonOf(r, [holds, failures, extraEnds]);

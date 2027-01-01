@@ -35,6 +35,29 @@ export interface Going {
   readonly files: number;
   readonly notFound: number; // of those, no longer where they were
 }
+/** What goes for good with files' records (library.ts, `forgets`), as the contract's report says it. */
+export interface Forgets {
+  readonly texts: number;
+  readonly chats: number;
+  readonly apart?: { readonly summaries: number; readonly chats: number };
+}
+export const nothingForgotten: Forgets = { texts: 0, chats: 0 };
+export const forgetsAny = (f: Forgets): boolean => f.texts + f.chats > 0;
+export const bothForget = (a: Forgets, b: Forgets): Forgets => {
+  const sum = (of: "summaries" | "chats") => (a.apart?.[of] ?? 0) + (b.apart?.[of] ?? 0);
+  return {
+    texts: a.texts + b.texts,
+    chats: a.chats + b.chats,
+    ...(a.apart === undefined && b.apart === undefined
+      ? {}
+      : { apart: { summaries: sum("summaries"), chats: sum("chats") } }),
+  };
+};
+/** What goes so beside it only on another yes: to the files that go for good, and to the things of unknown origin. */
+export interface ForgetsToo {
+  readonly forGood: Forgets;
+  readonly unknownToo?: Forgets;
+}
 /** What a person is asked before a trash. */
 export interface TrashQuestion extends Going {
   /** Names what this question listed, for the yes. */
@@ -50,6 +73,9 @@ export interface TrashQuestion extends Going {
   // The files that keep a result here, of things whose origin is known, and
   // a list's own that the trash wouldn't take once the list ends.
   readonly held: ReadonlyArray<Held>;
+  /** Of what goes on the yes, the texts made here, the summaries and the chats, which can't come back. */
+  readonly forgets: Forgets;
+  readonly forgetsToo: ForgetsToo;
 }
 /** Why a look at a result's files says it stays. */
 type HeldWhy = Exclude<LeftFile["why"], "refused" | "not_deleted">;
@@ -64,10 +90,12 @@ export const goesForGood = (f: Pick<LeftFile, "why">) => trashWont.some((w) => w
  * What a trash did, and what it left, also of what its question said stays
  * for its files.  `own`: the own files of lists that ended, or that the next
  * yes ends, which stay.  `listed`: names what it left that goes for good on a
- * yes to each such file.
+ * yes to each such file, and `forgetsToo` what goes along then.
  */
 export interface Trashed {
   readonly removed: number;
+  readonly forgets: Forgets;
+  readonly forgetsToo: ForgetsToo;
   readonly left: ReadonlyArray<{ readonly result: string; readonly met: RemovedResult }>;
   readonly own: ReadonlyArray<Held>;
   readonly listed?: string;
@@ -143,6 +171,7 @@ export interface TrashDeps {
     unknown
   >;
   readonly remove: RemoveResult;
+  readonly forgets: (results: ReadonlyArray<string>) => Effect.Effect<Forgets, unknown>;
   readonly trashLook: LibraryHost["trashLook"];
   // The files of these results that a result not among them records too,
   // which stay with it, by where they are now.
@@ -206,6 +235,7 @@ export const makeTrash = ({
   check,
   viewOf,
   remove,
+  forgets,
   trashLook,
   sharedBy,
   listFiles,
@@ -426,6 +456,8 @@ export const makeTrash = ({
             look.trashTakes,
           )
         : [];
+      const forgetsOf = (of: ReadonlyArray<Listed["results"][number]>) =>
+        forgets(of.map((r) => r.id));
       const named = [...stays].slice(0, NAMED);
       const titles = new Map(
         (yield* sql<ItemKey & { readonly title: string | null }>`
@@ -443,6 +475,11 @@ export const makeTrash = ({
           why,
         })),
         staying: stays.size,
+        forgets: yield* forgetsOf(goes.filter((r) => !r.unknown)),
+        forgetsToo: {
+          forGood: yield* forgetsOf(results.filter((r) => !r.unknown && r.forGood.length > 0)),
+          unknownToo: yield* forgetsOf(goes.filter((r) => r.unknown)),
+        },
         held: [
           ...[...held, ...results.map((r) => ({ ...r, files: r.forGood }))]
             .filter((h) => !h.unknown && h.files.length > 0)
@@ -613,6 +650,7 @@ export const makeTrash = ({
       const own: Array<OwnLeft> = []; // of lists that ended
       const trashTakes = trashLook();
       let removed = 0;
+      let forgot = nothingForgotten;
       const toGo = new Map(
         q.results.filter((r) => unknownToo || !r.unknown).map((r) => [r.id, r] as const),
       );
@@ -660,6 +698,8 @@ export const makeTrash = ({
                     trashTakes,
                     still: stillTakes(r.thing),
                   });
+                // Asked before it goes, after which nobody can tell.
+                const its = yield* forgets([id]);
                 let met = yield* removes(r.revision);
                 if (met._tag === "changed_since") {
                   const now = yield* goesAt(r);
@@ -668,6 +708,7 @@ export const makeTrash = ({
                 toGo.delete(id);
                 if (met._tag === "removed") {
                   removed++;
+                  forgot = bothForget(forgot, its);
                   yield* downloads.removed(id);
                   continue;
                 }
@@ -722,6 +763,8 @@ export const makeTrash = ({
           : [];
       return {
         removed,
+        forgets: forgot,
+        forgetsToo: { forGood: yield* forgets(asks.map((r) => r.id)) },
         left,
         own: heldOf([...own, ...ownNext]),
         ...(asks.length === 0 && ownLeft.length === 0

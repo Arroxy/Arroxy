@@ -173,7 +173,7 @@ What an item or a list is, such as an album's artist and track or a show's seaso
 A program the core sets up, updates apart from Arroxy's releases and runs, such as yt-dlp, FFmpeg or BgUtils. An MCP tool is always called that, never a tool alone.
 
 **engine**:
-The code that does a step's work behind one of the two engine interfaces, a downloader or a processor, usually by running a tool.
+The code that does a step's work behind one of the engine interfaces, a downloader, a processor, a hearer or a translator, usually by running a tool.
 
 **gated version**:
 A tool's version that the tools list gives only to the Arroxy releases that meet its conditions, such as one that breaks something in an older release.
@@ -189,6 +189,12 @@ One downloader's attempt at a probe in its site's order, and what it answered wh
 
 **processor**:
 An engine that makes outputs from what a task already has, its files or its catalog fields, such as FFmpeg, `vibe-server` or an NFO writer.
+
+**hearer**:
+An engine that writes down speech as lines with their times, and guesses the language spoken, such as tinyasr.
+
+**translator**:
+An engine that translates a text's lines, such as tinytranslate.
 
 **attempt**:
 One try at a step with one engine, ending in success or an error; a downloader's attempt also has an identity and a route. Strategies the engine tries inside it, such as yt-dlp's player clients, are not attempts.
@@ -295,14 +301,29 @@ What a person sees of the library: each thing it has files of, once, by itself o
 **hold** (of a list):
 That a list's add kept a thing, so the Library shows it inside the list; it ends when the list is moved to the trash, never when the list changes at its site. _Avoid_: on its own where a step's hold, a wait, could be meant.
 
+**go on with**:
+What the Library offers to play next: a thing left midway, or, in a list such as a course or an album, the part left midway, else the next. A list offers one part at a time, and is taken off the offers until any of it is played again. _Avoid_: resume, which a paused download does.
+
 **Take out**:
 Hiding a thing from the Library while its files stay; it shows under Taken out until Put back. _Avoid_: remove, which takes files or a download's row.
 
 **own folder**:
 A folder of videos or music a person added to the Library, on the core's machine. Its files show there, and Arroxy never changes anything in it. _Avoid_: look-in folder, which Arroxy searches for its own downloads; a list's own folder, which holds what the list downloads.
 
+**course** (of a folder):
+A folder inside an own folder, or the own folder itself, that the Library shows as one list, each video in it a lesson. Arroxy takes a folder for one by its numbered names; the person can make any folder one, or none. _Avoid_: playlist, which a site has.
+
+**section**:
+A folder right inside such a course, with the lessons in it; so too a list that another list holds, as its page shows it. _Avoid_: on its own for the sections of Downloads, where the screen isn't clear; chapter, which is a part of one video.
+
+**document** (of a course):
+A file such as a PDF that lies among a course's lessons in an own folder and shows with the lesson, the section or the course it goes with. _Avoid_: found file, which is a video or music; attachment; material.
+
 **found file**:
-A video or music file in an own folder, with the subtitle files beside it. It is no result: Arroxy didn't make it. What it says by its own subtitles is its transcript.
+A video or music file of the person's own that Arroxy reads and never changes, with the subtitle files beside it: one in an own folder, or an opened file. It is no result: Arroxy didn't make it. What it says by its own subtitles is its transcript.
+
+**opened file**:
+A found file the person opened by itself. It stands under Your files on Transcripts, beside those of own folders, until they take it off, the file staying; it doesn't show in the Library, and doesn't count as had.
 
 **Sync**:
 Looking through an own folder for new, changed and gone files, which only a person starts.
@@ -314,7 +335,28 @@ Sending a thing's files, or those that only a list brought, to the system's tras
 A button over the Library or Downloads that shows only one sort of thing, such as Videos or Music.
 
 **transcript**:
-What an item says, as text with the time each line was said, made from the subtitles an item comes with. The library keeps one of every subtitle track a download takes, so a search finds the moment something was said.
+What an item says, as text with the time each line was said, made from the subtitles an item comes with, or by Arroxy from its sound. The library keeps one of every subtitle track a download takes, so a search finds the moment something was said.
+
+**translation**:
+A transcript made from another one, line for line and with its times, by Arroxy's own model or a service. It outlives the one it was made from. _Avoid_: the site's machine-translated captions, which Arroxy doesn't keep as a transcript.
+
+**text model**:
+A model Arroxy gets and runs on the core's computer, to make transcripts from the sound or to translate them. _Avoid_: AI model, which a service has.
+
+**service**:
+What answers for an AI: an agent program the person has, an app that runs models on their computer, or a company's by their own key. A second account of a program is a service of its own. Arroxy has none of its own.
+
+**answer**:
+What a service wrote about one file's transcript: a summary, a reply to a question, or an explanation of a word or line. It is no transcript, and no search finds it. _Avoid_: a question's answer, which a person gives to Arroxy.
+
+**chat**:
+The questions a person asked about one file, with their answers. A file has one; New chat forgets its questions and keeps the summary.
+
+**ready question**:
+A question one press asks in a chat, by a button with a name of its own: Arroxy's, such as Key points, or one the person wrote.
+
+**note**:
+A video's own Markdown file in the folder the person picked, such as an Obsidian vault, to which Arroxy adds what they save, or write themselves at a moment of it, and changes nothing. Arroxy reads it back to list them.
 
 **Transcripts**:
 The page that finds what a user's videos say: it lists those with a transcript and those without, and searches transcripts, names and descriptions. Capitalized as the page's name; the code calls its screen `transcripts`.

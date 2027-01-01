@@ -12,14 +12,15 @@
 import * as fs from "node:fs";
 import { forGoodOf } from "@arroxy/client/forGood";
 import { type Names, names, namesQuery, noNames } from "@arroxy/client/names";
+import { laterView } from "@arroxy/client/later";
 import { songsIn } from "@arroxy/client/song-list";
 import { SEARCH_WORDS_MAX } from "@arroxy/contract/values";
 import { readSchema, type SchemaView } from "@arroxy/client/schema";
 import { decodeStrict, forward } from "@arroxy/contract/decode";
-import { catalog } from "@arroxy/contract/codes";
+import { catalog, problems as problemCodes } from "@arroxy/contract/codes";
 import { served } from "@arroxy/contract/served";
 import { FindQuery, isPartKey } from "@arroxy/contract/calls";
-import { choicesNotBuilt, offInRelease } from "@arroxy/contract/areas";
+import { areasOff, choicesNotBuilt, offInRelease } from "@arroxy/contract/areas";
 import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/server";
 import { Result } from "effect";
 import { CallFailed, type Core } from "./core.ts";
@@ -38,7 +39,9 @@ import {
 } from "./trash.ts";
 import { answerOf, unwrap, wrap, wrapPlanPayload } from "./untrusted.ts";
 import { answeredForGood, forGoodForm, noOwnForGood } from "./forGood.ts";
+import { answeredForgetting, forgetting, forgettingForm, namesIn } from "./forgetting.ts";
 import { answeredTakeOut, takeOutWith, takesOut } from "./ownFolders.ts";
+import { answeredTexts, noOwnTextsYes, textsAsked } from "./manyTexts.ts";
 import { resets, resetWith } from "./reset.ts";
 import { shortened } from "./shortened.ts";
 import { answeredLinks, linksAmongOthers, linksForm, linksSkip, noOwnYes } from "./links.ts";
@@ -97,11 +100,12 @@ let schemaView: SchemaView | undefined;
 // with no core, from the contract version this adapter was built with, as
 // the release's core serves it, without the areas it turns off and the choices
 // none acts on yet.
-const schema = (): SchemaView =>
-  (schemaView ??= readSchema({
-    ...served(offInRelease),
-    notBuilt: { choices: choicesNotBuilt },
-  } as never));
+const shipped = () => ({
+  ...served(offInRelease),
+  off: areasOff(offInRelease),
+  notBuilt: { choices: choicesNotBuilt },
+});
+const schema = (): SchemaView => (schemaView ??= readSchema(shipped() as never));
 
 /**
  * The add the server's instructions and describe's jobs show an agent,
@@ -176,11 +180,12 @@ const JOBS = [
 const libraryJobs = (view: SchemaView): ReadonlyArray<string> =>
   view.types.some((t) => t.type === "item" && t.actions.some((a) => a.code === "move_to_trash"))
     ? [
-        `See what the person has: find ${LIBRARY_EXAMPLE}: each video, song or document once, and each playlist with what it holds; where also takes text, chip and site. Get one for its actions: take_out hides it and keeps its files, put_back brings it back. Its move_to_trash, sent through delete, only asks: tell the person how many files would go and what stays and why (askPerson.trash), and on their yes send the answer's trash_listed action through delete, or trash_unknown_too where they want what is of unknown origin gone too; a host with forms then asks the person itself.`,
+        `See what the person has: find ${LIBRARY_EXAMPLE}: each video, song or document once, and each playlist with what it holds; where also takes text, chip, site, listGroup (playlists, albums or channels) and transcriptWithin. Get one for its actions: take_out hides it and keeps its files, put_back brings it back. Its move_to_trash, sent through delete, only asks: tell the person how many files would go and what stays and why (askPerson.trash), and on their yes send the answer's trash_listed action through delete, or trash_unknown_too where they want what is of unknown origin gone too; a host with forms then asks the person itself.`,
       ]
     : [];
 
 // Whether the core whose schema is `view` serves the person's own folders.
+const makesTexts = (view: SchemaView) => view.types.some((t) => t.type === "text_model");
 const servesFolders = (view: SchemaView) => view.types.some((t) => t.type === "own_folder");
 const folderJobs = (view: SchemaView): ReadonlyArray<string> =>
   servesFolders(view)
@@ -192,6 +197,43 @@ const folderJobs = (view: SchemaView): ReadonlyArray<string> =>
 /** The write that adds a folder of the person's own, as write takes it. */
 export const FOLDER_EXAMPLE = JSON.stringify({
   edit: { batch: [{ ref: { _tag: "own_folder" }, patch: { path: "/Users/me/Movies" } }] },
+});
+
+// The jobs of texts Arroxy makes, adds to notes and translates, where the core serves them.
+// Asking an AI is said to be the person's: an agent reads the text and answers by itself, and
+// changes no AI of the person's.
+const textJobs = (view: SchemaView): ReadonlyArray<string> => {
+  const onResult = (code: string) =>
+    view.types.some((t) => t.type === "result" && t.actions.some((a) => a.code === code));
+  const translates = onResult("translate_text");
+  return [
+    ...(view.types.some((t) => t.type === "text_model")
+      ? [
+          `Make a transcript where the site has no captions: write {"makeText": {}} on the result, which asks the site first and then listens to the sound on the person's computer, or {"makeText": {"fromSound": true}} for the sound alone; then wait on the result, which takes minutes for an hour of speech, and find its passages. Its makingText says how far it is, or why there is none: language_needed asks the person which language is spoken, which say_language's slot takes. One made from the sound in the wrong language is made again with the right one, {"makeText": {"fromSound": true, "language": "en"}}, and stays until the new one is there. Of a playlist, find its things by where.list: that page's makingText says how far they are, and its stop_making_text ends them alone, where the queue's ends everything. Many at once need the person's yes, which a host with forms asks for itself; elsewhere askPerson.textsOk says how much it is: ask them, and only on their yes send the same write with that size as textsOk beside what it asks for.`,
+          `Read a video or sound file the person has on this computer: write ${FILE_EXAMPLE} with its path. The report's created names it, a found_file, or the result it was downloaded as: write makeText on that ref, wait on it, then find passages with where.result its id. It is read and never changed.`,
+        ]
+      : []),
+    ...(onResult("save_note")
+      ? [
+          `Save what a video says to the person's own notes, such as their Obsidian vault: write {"saveNote": {"whole": {"source": "uploaded", "language": "en"}}} on the result, its transcript named as its transcripts name it${translates ? ', and "under": "uk" beside whole where its translation into that language is to stand under each paragraph,' : ","} or {"saveNote": {"lines": {"from": 61000, "to": 75000}}} for what is said between two times in milliseconds, kept as one quote. It only ever adds, at the end of the video's note, and the report's note_saved names the file. Skipped for want of a folder, ask the person to pick one in Arroxy's Settings: only they can.`,
+        ]
+      : []),
+    ...(translates
+      ? [
+          `Translate a transcript so that the person can read it in Arroxy: write {"translate": {"to": "uk"}} on the result, then wait on it; its transcripts then have one whose source is translated, with untranslated for the lines that got none, which the same write tries again. One marked earlier is of a transcript that another took the place of: it is shown as it is, and only "again": true beside "to" translates the current one in its place, which loses that one, so ask the person first. language_needed asks which language the text is in: ask the person, then write say_language with it. It is skipped person_only where an AI service of the person's translates, which may cost them: ask them to translate it in Arroxy. For your own reading, translate the passages yourself.`,
+        ]
+      : []),
+    ...(view.types.some((t) => t.type === "ai_chat")
+      ? [
+          `Sum up a video, answer about it or explain a word in it: find its passages and do it yourself, with their times. Arroxy's own summaries and chats are the person's, asked of an AI they picked and may pay for, so only they can ask for one. Read what they have with get {"ref": {"_tag": "ai_chat", "of": {"_tag": "result", "id": "r_1"}}} and find {"of": {"_tag": "ai_answer", "where": {"of": {"_tag": "result", "id": "r_1"}}}}.`,
+        ]
+      : []),
+  ];
+};
+
+/** The write that opens a file of the person's own, as write takes it. */
+export const FILE_EXAMPLE = JSON.stringify({
+  edit: { batch: [{ ref: { _tag: "found_file" }, patch: { path: "/Users/me/lecture.mp4" } }] },
 });
 
 /** The search for what stands in the Library by itself, written as find takes it. */
@@ -221,17 +263,32 @@ const describeTool: Tool = {
   },
   run: async (args) => {
     const view = schema();
-    if (typeof args["code"] === "string") {
-      const code = describeCode(view, args["code"], [...Object.keys(catalog), "value", "choice"]);
+    // What this release lacks and a later one has is no typo: that is said of it.
+    const orLater = (of: (view: SchemaView) => Obj): Obj => {
+      const found = of(view);
+      if (typeof found["error"] !== "string") return found;
+      const later = laterView(shipped());
+      if (later === undefined || typeof of(later)["error"] === "string") return found;
+      const { message } = problemCodes.comes_later;
+      throw new CallFailed({ code: "comes_later", message });
+    };
+    const named = args["code"];
+    if (typeof named === "string") {
+      const kinds = [...Object.keys(catalog), "value", "choice"];
+      const code = orLater((v) => describeCode(v, named, kinds));
       if (typeof code["error"] === "string") throw new Bad(code["error"]);
       return code;
     }
-    if (typeof args["type"] !== "string")
-      return { ...index(view), jobs: [...JOBS, ...libraryJobs(view), ...folderJobs(view)] };
+    const type = args["type"];
+    if (typeof type !== "string")
+      return {
+        ...index(view),
+        jobs: [...JOBS, ...libraryJobs(view), ...folderJobs(view), ...textJobs(view)],
+      };
     const path = args["path"];
     if (path !== undefined && !(Array.isArray(path) && path.every((p) => typeof p === "string")))
       throw new Bad("path must be a list of words");
-    const found = describeType(view, args["type"], path as ReadonlyArray<string> | undefined);
+    const found = orLater((v) => describeType(v, type, path as ReadonlyArray<string> | undefined));
     // A typo is no answer: the agent reads what it may name instead.
     if (typeof found["error"] === "string")
       throw new Bad(
@@ -744,12 +801,46 @@ const written = async (
     throw new Bad("send a report with links in a call of its own");
   const doing = forms === true ? settingAmongOthers(given) : undefined;
   if (doing !== undefined) throw new Bad(`${doing} in a call of its own`);
-  const own = noOwnSettingYes(forms === true ? noOwnForGood(noOwnYes(given)) : given);
+  const own = noOwnTextsYes(
+    noOwnSettingYes(forms === true ? noOwnForGood(noOwnYes(given)) : given),
+    forms === true,
+  );
+  // An additive tool can't destroy: the core refuses a whole call, naming each
+  // ref, when any part of it deletes something that can't come back.
+  const guard = (p: Obj) =>
+    !destroys && (method === "edit" || method === "remove" || method === "add")
+      ? { ...p, noDelete: true }
+      : p;
   if (round !== undefined) {
+    const made = await answeredTexts(round.state, round.response, (p) =>
+      answer(core, method, guard(p), signal),
+    );
+    if (made !== undefined) {
+      // More to make by now than the person was told.
+      const more = made["asked"] === undefined ? textsAsked(made, own, forms === true) : undefined;
+      return more === undefined ? made : "form" in more ? new Ask(...more.form) : more.told;
+    }
     const finished = await answeredForGood(round.state, round.response, (p) =>
       answer(core, "remove", p, signal),
     );
     if (finished !== undefined) return finished;
+    const went = answeredForgetting(round.state, round.response);
+    if (went === "kept") return { asked: { outcome: "kept" } };
+    if (went !== undefined) return answer(core, went.method, went.payload, signal);
+  }
+  // What goes for good while the files stay is the person's to say (forgetting.ts).
+  const goes =
+    destroys && forms === true && round === undefined && makesTexts(schema())
+      ? forgetting(method, own)
+      : undefined;
+  if (goes === "mixed")
+    throw new Bad(
+      "remove transcripts, files not found or an opened file each in a call of its own, since the person is asked",
+    );
+  if (goes !== undefined) {
+    const dry = unwrap(await answer(core, method, { ...own, dryRun: true }, signal)) as Obj;
+    const form = forgettingForm(goes, method, own, dry, await namesIn(goes, own, find));
+    if (form !== undefined) return new Ask(...form);
   }
   // What goes to the trash is the person's to say (trash.ts): the yes sent is theirs.
   const said = round === undefined ? undefined : answeredTrash(round.state, round.response);
@@ -774,7 +865,12 @@ const written = async (
       throw new Bad("remove results, whose files go to the trash, in a call of their own");
     if (of === "many")
       throw new Bad(`remove at most ${MOST} results in one call, since the person is asked`);
-    if (of?.named !== undefined) return new Ask(...resultsForm({ ...of, named: of.named }));
+    if (of?.named !== undefined) {
+      const report = makesTexts(schema())
+        ? (unwrap(await answer(core, "remove", { ...of.payload, dryRun: true }, signal)) as Obj)
+        : {};
+      return new Ask(...resultsForm({ ...of, named: of.named, report }));
+    }
     if (of !== undefined) sends = of.payload;
   }
   const payload =
@@ -788,12 +884,7 @@ const written = async (
             round.response,
           );
   if (payload === undefined) return { asked: { outcome: "not_sent" } };
-  // The core refuses a whole call, naming each ref, when any part of it
-  // deletes something that can't come back: an additive tool can't destroy.
-  const guarded =
-    !destroys && (method === "edit" || method === "remove" || method === "add")
-      ? { ...payload, noDelete: true }
-      : payload;
+  const guarded = guard(payload);
   // A record's offered add, such as a channel's videos, is still an add,
   // whose answer can't be asked again: its tasks are asked for a page at a
   // time, as the add tool asks.
@@ -820,6 +911,9 @@ const written = async (
   if (links !== undefined && forms === true && payload["dryRun"] !== true)
     return new Ask(...linksForm(links));
   if (links !== undefined) return { ...report, askPerson: { links } };
+  const texts =
+    payload["dryRun"] === true ? undefined : textsAsked(report, payload, forms === true);
+  if (texts !== undefined) return "form" in texts ? new Ask(...texts.form) : texts.told;
   // What would go to the trash, and stay (contract `TrashQuestion`).
   const trash = (report["results"] as ReadonlyArray<Obj> | undefined)?.flatMap((x) =>
     x["trash"] === undefined ? [] : [x["trash"]],

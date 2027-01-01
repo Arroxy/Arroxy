@@ -17,12 +17,11 @@ const defsOf = (off: ReadonlyArray<Area>) => servedWith(off).jsonSchema["$defs"]
 // Every place a name shows in the served contract: as a value or a key.
 const names = (off: ReadonlyArray<Area>) => JSON.stringify(servedWith(off));
 const pascal = (tag: string) => tag.replace(/(^|_)(.)/g, (_, __, c: string) => c.toUpperCase());
+// Of one thing and of a set of them.
 const itemPatch = (defs: Node) =>
-  Object.keys(
-    (defs["EditItem"]["anyOf"] as ReadonlyArray<Node>).find((m) =>
-      m["properties"]?.["ref"]?.["properties"]?.["_tag"]?.["enum"]?.includes("item"),
-    )?.["properties"]["patch"]["properties"] ?? {},
-  );
+  (defs["EditItem"]["anyOf"] as ReadonlyArray<Node>)
+    .filter((m) => m["properties"]?.["ref"]?.["properties"]?.["_tag"]?.["enum"]?.includes("item"))
+    .flatMap((m) => Object.keys(m["properties"]["patch"]["properties"] ?? {}));
 
 test.each(Object.keys(areaParts) as ReadonlyArray<Area>)(
   "the contract a core serves with %s off names none of what it owns, which it names with it on",
@@ -68,6 +67,17 @@ test.each(Object.keys(areaParts) as ReadonlyArray<Area>)(
       expect(itemPatch(onDefs)).toContain(f);
       expect(itemPatch(offDefs)).not.toContain(f);
     }
+    // What an edit's intent takes, in whichever of its forms.
+    const takes = (defs: Node, intent: string) =>
+      (defs["EditItem"]["anyOf"] as ReadonlyArray<Node>)
+        .map((m) => m["properties"]?.["patch"]?.["properties"]?.[intent])
+        .flatMap((x?: Node) => (x?.["anyOf"] ?? [x ?? {}]) as ReadonlyArray<Node>)
+        .flatMap((form) => Object.keys(form["properties"] ?? {}));
+    for (const [intent, fs] of Object.entries(parts.forms))
+      for (const f of fs) {
+        expect(takes(onDefs, intent)).toContain(f);
+        expect(takes(offDefs, intent)).not.toContain(f);
+      }
     const values: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
       ...Object.entries(parts.values).map(([key, vs]) => [valuesEnum(key), vs] as const),
       ["BuiltInCode", parts.builtIns],

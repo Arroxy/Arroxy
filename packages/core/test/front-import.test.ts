@@ -70,7 +70,7 @@ const harness = (state: {
   // Library's results, for a removal of some.
   results?: Pick<
     Parameters<typeof makeFront>[0]["results"],
-    "removeResult" | "removing" | "forget"
+    "removeResult" | "removing" | "forget" | "forgets"
   >;
   // The languages the core's votes went for; none where it takes no votes.
   voted?: ReadonlyArray<string>;
@@ -573,6 +573,7 @@ it.effect(
             gone: [],
             trashTakes: () => Effect.succeed("takes"),
           }),
+          forgets: () => Effect.succeed({ texts: 0, chats: 0 }),
           removeResult: (id, _revision, how) =>
             Effect.gen(function* () {
               if (id === "a" && how !== "look") yield* pass(how === "judge" ? checking : trashing);

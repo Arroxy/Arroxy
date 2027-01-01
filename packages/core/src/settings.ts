@@ -75,6 +75,7 @@ import type { GiveUpAfter } from "./giving-up.ts";
 import type { Change, Hub } from "./hub.ts";
 import { commandLine, jsonWord } from "@arroxy/os/commandLine";
 import { idFrom, randomId } from "./ids.ts";
+import { isLanguage } from "./languageTag.ts";
 import { type AllLimits, asksMore, OTHER_SITES, type OwnLimits } from "./site-gates.ts";
 import type { BrowserSetting, Mode, SignInsSettings, Use } from "./signins.ts";
 import { type Micros, now as clockNow, rfc3339 } from "./time.ts";
@@ -373,6 +374,7 @@ const resetWith: { readonly [K in SettingKey]: "settings" | "sign_ins" | "keep" 
   show_tips: "settings",
   title_language: "settings",
   related_videos: "settings",
+  play_in: "settings",
   incoming_port: "settings",
   usage_reports: "keep",
   terms: "keep",
@@ -389,6 +391,12 @@ const resetWith: { readonly [K in SettingKey]: "settings" | "sign_ins" | "keep" 
   podcasts_profile: "settings",
   pictures_profile: "settings",
   sound_profile: "settings",
+  your_languages: "settings",
+  translator: "settings",
+  answers_model: "settings",
+  answer_length: "settings",
+  ready_questions: "settings",
+  notes_folder: "keep",
 };
 // What a setting ships as, when it ships set: the one source of these
 // values, which Host reads too.  `usage_reports` ships unset: its value is
@@ -407,8 +415,13 @@ export const shippedSettings: Obj = {
   remove_done: false,
   show_tips: true,
   related_videos: true,
+  play_in: "arroxy",
   sign_in_mode: "auto",
   sign_in_use: "needed",
+  translator: "computer",
+  answer_length: "normal",
+  // Quiz me waits to be turned on.
+  ready_questions: { shown: ["summary", "points", "chapters"] },
   encoder: "auto", // Convert's graphics card when it passed Arroxy's test
   ...shippedLines,
 };
@@ -417,7 +430,8 @@ export const shippedSettings: Obj = {
 // automatic count, and connections each tool's own; a tool's file and the
 // encoders' numbers Arroxy's, and so the pinned choices; a site's key the
 // downloader's shared one; titles in the language Arroxy is shown in; and no
-// cookies file or browser read, and no look-in folder beyond the download
+// cookies file or browser read, no AI picked, no folder for notes, the
+// languages those a person picks from then on, and no look-in folder beyond the download
 // folders.  Every other setting ships a value, but usage reports (`unanswered`
 // while they ship off) and one this core doesn't act on yet, which means
 // nothing; the core's test holds every setting to that.
@@ -433,13 +447,28 @@ const unsetMeaningOf = (key: string): string | undefined => {
           ? "shared"
           : key === "title_language"
             ? "arroxys_language"
-            : key === "cookies_file" || key === "browser" || key === "library.look_in"
-              ? "none"
-              : key === "pinned_choices"
-                ? "arroxys"
-                : undefined;
+            : key === "your_languages"
+              ? "until_picked"
+              : key === "cookies_file" ||
+                  key === "browser" ||
+                  key === "library.look_in" ||
+                  key === "answers_model" ||
+                  key === "notes_folder"
+                ? "none"
+                : key === "pinned_choices"
+                  ? "arroxys"
+                  : undefined;
 };
 export type SettingKey = keyof typeof settingFields;
+/** A language's code as it is always written, so that one typed as `DE` is `de`; what is no code stays. */
+export const languageTag = (code: string): string => {
+  try {
+    return Intl.getCanonicalLocales(code)[0] ?? code;
+  } catch {
+    return code;
+  }
+};
+type ReadyQuestions = (typeof settingFields)["ready_questions"]["strict"]["Type"];
 
 // The setting `pinned_choices` may hold a choice this core doesn't know, one a
 // newer core stored.  No contract of its age can name it, so it is left out of
@@ -2122,6 +2151,27 @@ export const makeSettings = (
     });
   };
 
+  // The languages as they are kept: each once, its first place its own; none
+  // is none picked yet.
+  const languagesStored = (value: unknown) =>
+    !Array.isArray(value)
+      ? value
+      : value.length === 0
+        ? null
+        : [...new Set(value.map((l) => languageTag(String(l))))];
+  // The ready questions as they are kept, the spaces around a name and what it
+  // asks aside.
+  const questionsStored = (value: unknown) => {
+    if (typeof value !== "object" || value === null) return value;
+    const { shown, own = [] } = value as ReadyQuestions;
+    return {
+      shown: [...new Set(shown)],
+      ...(own.length > 0 && {
+        own: own.map((q) => ({ ...q, name: q.name.trim(), ask: q.ask.trim() })),
+      }),
+    };
+  };
+
   // Refuses a write that gives `profile`, at `at` in its patch, a place in
   // which only a shown one may stand, offering its Restore; none when it may.
   const unusable = (ref: Obj, profile: string, at: Path, revision: number) =>
@@ -2170,11 +2220,15 @@ export const makeSettings = (
       const value =
         key === "library.look_in"
           ? lookInStored(p["value"])
-          : key === "pinned_choices"
-            ? withUnknownPins(p["value"], now.value)
-            : p["goBack"] === true
-              ? yield* routeBefore
-              : p["value"];
+          : key === "your_languages"
+            ? languagesStored(p["value"])
+            : key === "ready_questions"
+              ? questionsStored(p["value"])
+              : key === "pinned_choices"
+                ? withUnknownPins(p["value"], now.value)
+                : p["goBack"] === true
+                  ? yield* routeBefore
+                  : p["value"];
       // The same yes to usage reports again answers their question anew, where
       // the stored one was given to earlier words.
       const anew = key === "usage_reports" && value === true && now.words < WORDS;
@@ -2247,6 +2301,22 @@ export const makeSettings = (
             now.revision,
           );
       }
+      const noLanguage =
+        key === "your_languages" && Array.isArray(value)
+          ? value.find((l) => !isLanguage(String(l)))
+          : undefined;
+      if (noLanguage !== undefined)
+        return refused(
+          ref,
+          skipOf("not_a_language", ref, { given: String(noLanguage) }, ["patch", "value"]),
+          now.revision,
+        );
+      // A button with no name, or one that asks nothing.
+      if (
+        key === "ready_questions" &&
+        (value as ReadyQuestions | null)?.own?.some((q) => q.name === "" || q.ask === "") === true
+      )
+        return refused(ref, skipOf("not_settable", ref, {}, ["patch", "value"]), now.revision);
       const link = key === "route" && value !== null ? p["ifAnswers"] : undefined;
       // Kept already where the route now is one `use_proxy` set.
       const before = link === undefined ? undefined : yield* routeBefore;

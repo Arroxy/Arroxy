@@ -477,6 +477,7 @@ const setup = Effect.gen(function* () {
         })),
       })),
     told: () => Effect.void,
+    besideMoved: () => Effect.void,
   });
   type Gate = { readonly entered: Deferred.Deferred<void>; readonly go: Deferred.Deferred<void> };
   const gates: {
@@ -5962,6 +5963,12 @@ it.effect(
         (a) => a["code"] === "get_subtitles",
       );
       expect(all!["reach"]["count"]).toBe(2);
+      // Of every download, Make a transcript reaches those with no text alone.
+      const every = yield* h.call("find", { of: { _tag: "task", where: {} } });
+      const making = (every["actions"] as ReadonlyArray<Rec>).find(
+        (a) => a["code"] === "make_text",
+      );
+      expect(making!["reach"]["count"]).toBe(2);
       // A watch of them hears a transcript come, which changes no download.
       const watched = yield* h.watch({
         of: { _tag: "task", where: { transcript: false } },
@@ -12780,6 +12787,12 @@ it.effect(
           Effect.flatten(h.watch({ of: { _tag: "item", where: { following: true } } })),
         ),
       ).toMatchObject({ _tag: "not_built", problems: [{ path: ["of", "where", "following"] }] });
+      // What a mistyped name could have been names none either.
+      const mistyped = JSON.stringify(
+        yield* Effect.flip(h.call("get", { ref: { _tag: "setting", key: "relatd_videos" } })),
+      );
+      expect(mistyped).toContain('"route"');
+      expect(mistyped).not.toContain("related_videos");
       expect(yield* task()).not.toContain('"extras.transcript"');
       expect(yield* planned()).not.toContain("extras.transcript");
       expect(yield* settings()).not.toContain("related_videos");
@@ -12837,7 +12850,7 @@ it.effect("clearing Downloads changes nothing the Library shows", () =>
 );
 
 it.effect(
-  "a video is taken out of the Library and put back with its file in place, and goes to the trash only once its question is answered",
+  "a video is taken out of the Library and put back with its file in place, and goes to the trash only once its question, which counts the chat that goes with it for good, is answered",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -12879,14 +12892,18 @@ it.effect(
       expect((yield* h.call("remove", { batch: [{ ref }] }))["results"]).toMatchObject([
         { outcome: "refused", skipped: [{ code: "asks_first" }] },
       ]);
+      const [result] = (yield* h.call("find", { of: { _tag: "result", where: {} } }))["records"];
+      yield* h.sql`INSERT INTO ask_answers (id, result, kind, text, state, made_with, at)
+        VALUES ('a_1', ${result["ref"]["id"]}, 'summary', 'It is short.', 'done', 'An AI', 1)`;
       const question = (yield* send(h, offered(back!, "move_to_trash")))["results"][0];
       expect(question["trash"]).toMatchObject({ things: 1, files: 1, notFound: 0, staying: 0 });
+      const summary = { texts: 0, chats: 1, apart: { summaries: 1, chats: 0 } };
+      expect(question["forgets"]).toEqual(summary);
       expect(question["actions"].map((a: Rec) => a["code"])).toEqual(["trash_listed"]);
       expect(fs.existsSync(file)).toBe(true);
-      const [result] = (yield* h.call("find", { of: { _tag: "result", where: {} } }))["records"];
       expect(yield* transcriptAct(h, result["ref"], "get")).toBe("changed");
       expect((yield* send(h, offered(question, "trash_listed")))["results"]).toMatchObject([
-        { outcome: "removed", skipped: [] },
+        { outcome: "removed", skipped: [], forgets: summary },
       ]);
       expect(fs.existsSync(file)).toBe(false);
       // Nothing goes on asking its site for its transcript.
@@ -13048,6 +13065,40 @@ it.effect(
       yield* hears(send(h, offered(now, "take_out")), (e) => e["_tag"] === "left");
     }),
 );
+
+it.effect(
+  "the texts of a playlist's downloads leave out a video the person took out of it, whichever way the playlist is named, and take it in again once it is put back",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const list = yield* playlistOf(h, ["v1", "v2", "v3"]);
+      for (const name of ["v1", "v2", "v3"]) yield* list.got(name);
+      const reached = Effect.forEach(
+        [{ under: [list.root] }, { origin: [list.root] }, { origin: [{ site: "fake", id: "PL" }] }],
+        (where) =>
+          Effect.map(
+            h.call("find", { of: { _tag: "task", where } }),
+            (r) => offered(r, "make_text")["reach"]["count"] as number,
+          ),
+      );
+      const press = (code: string) =>
+        Effect.gen(function* () {
+          const video = yield* h.call("get", { ref: { _tag: "item", site: "fake", id: "v2" } });
+          yield* send(h, offered(video, code));
+        });
+      expect(yield* reached).toEqual([3, 3, 3]);
+      yield* press("take_out");
+      expect(yield* reached).toEqual([2, 2, 2]);
+      // So does a translation of the whole playlist, which may cost money; the video's own takes it.
+      const texts = (id: string) => h.tasks.textTasksOf({ _tag: "task", id });
+      expect(yield* texts(list.root)).not.toContain(list.task("v2"));
+      expect(yield* texts(list.root)).toContain(list.task("v3"));
+      expect(yield* texts(list.task("v2"))).toEqual([list.task("v2")]);
+      yield* press("put_back");
+      expect(yield* reached).toEqual([3, 3, 3]);
+    }),
+);
+
 // Puts files in a folder of the person's own, each holding so many seconds of
 // its item, and adds the folder to the Library; answers where it is.
 const inOwnFolder = (
@@ -13117,14 +13168,14 @@ it.effect(
       ]);
       expect(yield* search(["transcript"])).toEqual([["/one", [[file["ref"]["id"], 1]]]]);
       expect(yield* search()).toEqual([["/named", undefined]]);
-      // Only a download can be got its subtitles: a file of theirs without any is in neither list.
+      // A file of theirs without any is one a text can still be made of.
       const listed = (transcript: string) =>
         Effect.map(
           h.call("find", { of: { _tag: "item", where: { transcript: [transcript] } } }),
           ({ records: rs }) => rs.map((r: Rec) => r["ref"]["id"]),
         );
       expect(yield* listed("kept")).toEqual(["/one"]);
-      expect(yield* listed("none")).toEqual([]);
+      expect(yield* listed("none")).toEqual(["/named"]);
       // A watch of such a search lets it go once its subtitles do.
       const saying = yield* openedOn(h, {
         _tag: "item",
@@ -13390,7 +13441,7 @@ it.effect(
 );
 
 it.effect(
-  "Move to trash of a playlist on a drive with no trash names its files, its .m3u among them, and leaves them, asked or done, and offers Delete for good, whose call takes them and the playlist; asked of several things together, it asks each drive once",
+  "Move to trash of a playlist on a drive with no trash names its files, its .m3u among them, and leaves them, asked or done, and offers Delete for good, whose call takes them and the playlist, and says which chats go with them; asked of several things together, it asks each drive once",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -13413,6 +13464,11 @@ it.effect(
       const trash = offered(yield* h.call("get", { ref: list.ref }), "move_to_trash");
       const videos = yield* shownIn(h, "inside");
       expect(videos).toHaveLength(2);
+      const [result] = (yield* h.call("find", { of: { _tag: "result", where: {} } }))["records"];
+      yield* h.sql`INSERT INTO ask_answers (id, result, kind, text, state, made_with, at)
+        VALUES ('a_1', ${result["ref"]["id"]}, 'summary', 'It is short.', 'done', 'An AI', 1)`;
+      const summary = { texts: 0, chats: 1, apart: { summaries: 1, chats: 0 } };
+      const onYes = { texts: 0, chats: 0, forGood: summary };
       h.drive.looks = 0;
       const both = videos.map((v) => ({ ref: v["ref"] }));
       const asked = (yield* h.call("remove", { batch: both, dryRun: true }))["results"];
@@ -13420,11 +13476,12 @@ it.effect(
       expect(h.drive.looks).toBe(1);
       const question = (yield* send(h, trash))["results"][0];
       expect(question["trash"]).toMatchObject({ things: 0, staying: 2 });
+      expect(question["forgets"]).toEqual(onYes);
       expect(asksFor(question)).toMatchObject({ deletes: true, confirm: true });
       const done = (yield* send(h, offered(question, "trash_listed")))["results"][0];
-      expect(done).toMatchObject({ outcome: "refused" });
+      expect(done).toMatchObject({ outcome: "refused", forgets: onYes });
       const gone = (yield* send(h, asksFor(done)))["results"][0];
-      expect(gone).toMatchObject({ outcome: "removed", skipped: [] });
+      expect(gone).toMatchObject({ outcome: "removed", skipped: [], forgets: summary });
       expect(files.some((f) => fs.existsSync(f))).toBe(false);
       expect(yield* shownIn(h, "entry", "inside")).toEqual([]);
     }),
@@ -26698,6 +26755,71 @@ it.effect(
       expect(read()).toBe(`${remade} retagged by another app`);
       expect(tree(folder)).toEqual(["One [one].de.srt", "One [one].en.srt", "One [one].mp4"]);
       expect(yield* h.sql`SELECT id FROM tasks_tasks WHERE of_result IS NOT NULL`).toEqual([]);
+    }),
+);
+
+// What Texts asks sites for (tasks.ts, `forTexts`), as texts.test.ts plays it.
+it.effect(
+  "captions Texts asks for as one of many wait for Resume, and those of a video asked for alone, also of one that was one of many, don't; the queue's own figure and its Stop leave both to Texts, a restart too, and what a site answers is told on the result",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const made = (name: string) =>
+        Effect.gen(function* () {
+          const link = `https://fake.test/${name}`;
+          const { id } = yield* h.add({
+            inputs: [{ _tag: "link", url: link }],
+            choices: { folder, "embed.cover": false },
+          });
+          yield* h.probe({ ...inTwo, link, catalog: { title: name } }, "fake.test", name);
+          yield* h.fetched(yield* Queue.take(h.fetches));
+          const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+          return done["result"]["ref"]["id"] as string;
+        });
+      const [alone, many, then] = [yield* made("alone"), yield* made("many"), yield* made("then")];
+      const queue = h.call("get", { ref: { _tag: "queue" } });
+      const want = (want: string) =>
+        h.call("edit", { batch: [{ ref: { _tag: "queue" }, patch: { want } }] });
+      const texts = () => h.tasks.transcript.forTexts;
+      yield* want("paused");
+      expect(yield* texts().ask(many, true)).toBe("started");
+      expect(yield* texts().ask(alone, false)).toBe("started");
+      const first = yield* Queue.take(h.probes);
+      expect(first.link).toBe("https://fake.test/alone");
+      expect(yield* queue).not.toHaveProperty("gettingText");
+      yield* h.call("edit", {
+        batch: [{ ref: { _tag: "queue" }, patch: { gettingText: "stop" } }],
+      });
+      expect(yield* texts().ask(then, true)).toBe("started");
+      yield* texts().alone([then]);
+      expect((yield* Queue.take(h.probes)).link).toBe("https://fake.test/then");
+      yield* texts().stop([then]);
+
+      // The crash takes the look-up with it.
+      h.running.clear();
+      yield* h.restart;
+      yield* texts().known;
+      expect([alone, many].map(texts().asking)).toEqual([true, true]);
+      expect(yield* queue).not.toHaveProperty("gettingText");
+      const answer = (name: string) =>
+        Effect.gen(function* () {
+          const c = yield* Queue.take(h.probes);
+          expect(c.link).toBe(`https://fake.test/${name}`);
+          const none = { ...inTwo, parts: inTwo.parts.filter((p) => p.kind !== "subtitle") };
+          yield* h.probed(c, { ...none, link: c.link }, "fake.test", name);
+        });
+      const told = (id: string) =>
+        Effect.gen(function* () {
+          yield* h.untilResult({ _tag: "result", id }, (r) => r["transcriptGetting"] === undefined);
+          return yield* h.library.transcriptTold(id, 0 as never);
+        });
+      yield* answer("alone");
+      expect(yield* told(alone)).toMatchObject({ missing: { reason: "no_captions" } });
+      expect(texts().asking(many)).toBe(true);
+      yield* want("go");
+      yield* answer("many");
+      expect(yield* told(many)).toMatchObject({ missing: { reason: "no_captions" } });
     }),
 );
 

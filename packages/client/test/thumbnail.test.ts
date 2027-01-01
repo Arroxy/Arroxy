@@ -20,3 +20,20 @@ it("lets the oldest picture go past its limit, which no longer loads", async () 
   expect(await t.url(a)).not.toBe(first);
   expect(reads).toBe(3);
 });
+
+it("a picture no list shows any more stops waiting, and one another still shows doesn't", async () => {
+  const stops = new Map<string, AbortSignal>();
+  const t = thumbnails((ref, stop) => {
+    stops.set((ref as { item: typeof a }).item.id, stop);
+    return new Promise((_, reject) =>
+      stop.addEventListener("abort", () => reject(new Error("stopped"))),
+    );
+  });
+  const [one, other] = [new AbortController(), new AbortController()];
+  const first = t.url(a, one.signal);
+  void t.url(b, one.signal);
+  void t.url(b, other.signal);
+  one.abort();
+  expect(await first).toBeUndefined();
+  expect([stops.get("a")!.aborted, stops.get("b")!.aborted]).toEqual([true, false]);
+});

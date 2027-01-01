@@ -172,6 +172,13 @@ const HIDE_MS = 3_000;
 // lets the next go while its thread is still held.
 const FLUSHES = Math.max(1, Math.floor((Number(process.env["UV_THREADPOOL_SIZE"]) || 4) / 2));
 
+/** How much of a file's start and end `Files.append` reads. */
+export const HEAD = 64 << 10;
+const TAIL = 4;
+// How long an append may give no answer: one given up on may still be written,
+// and then be asked for again.
+export const APPEND_MS = 60_000;
+
 // How much of a file `copyWhole` reads and writes at once, and how much it
 // writes between two flushes.
 const COPY_PIECE = 4 << 20;
@@ -189,7 +196,8 @@ export const fileOps = {
   // clock, a test that holds that clock still would never see the rename end.
   pause: (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms)),
   // A file holding `text`, made only where no file is.
-  createNew: (p: string, text = ""): unknown => fs.promises.writeFile(p, text, { flag: "wx" }),
+  createNew: (p: string, text: string | Uint8Array = ""): unknown =>
+    fs.promises.writeFile(p, text, { flag: "wx" }),
   // Answers once the read has let go of the file, never at its end alone:
   // Windows refuses a rename over a file still open.
   hash: (file: string, alive?: () => void, digest: Digest = "sha256"): string | Promise<string> =>
@@ -341,6 +349,11 @@ export const onceLetGo = <A>(
 // What a look at a path answers when nothing is there.
 const absent = new Set(["ENOENT", "ENOTDIR"]);
 
+/** A file open to read (`openRead`). */
+export interface OpenFile {
+  readonly stat: FileStat;
+  readonly read: (at: number, length: number) => Effect.Effect<Uint8Array, unknown>;
+}
 // Makes the file at `p`, which goes again when that fails.
 const noneLeft = async (p: string, make: () => unknown): Promise<void> => {
   try {
@@ -1034,35 +1047,98 @@ export const makeFiles = (
     // is there, or a FIFO or a device, which it never reads: a read of one
     // may never end.  What it opened is what it judges, so one put at the
     // path after a look at it is never read either.  A folder fails EISDIR,
-    // and a socket, which no open reaches, fails too.
-    read: (p: string, bytes?: number): Effect.Effect<Buffer | undefined, unknown> =>
+    // and a socket, which no open reaches, fails too.  `within`: how long it
+    // may give no answer, as `openRead`'s.
+    read: (
+      p: string,
+      bytes?: number,
+      within?: number,
+    ): Effect.Effect<Buffer | undefined, unknown> =>
       checked(
         [p],
         (b) => b === undefined,
-        on(p, async () => {
-          try {
-            // Not blocking, an open of a FIFO answers at once; and a
-            // terminal never becomes the daemon's own.  Windows has neither
-            // flag, nor a FIFO a path opens.
-            const h = await fs.promises.open(
-              p,
-              fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0) | (fs.constants.O_NOCTTY ?? 0),
-            );
+        on(
+          p,
+          async () => {
             try {
-              const st = await h.stat();
-              if (!st.isFile() && !st.isDirectory()) return undefined;
-              if (bytes === undefined) return await h.readFile();
-              const b = Buffer.alloc(bytes);
-              const { bytesRead } = await h.read(b, 0, bytes, 0);
-              return b.subarray(0, bytesRead);
-            } finally {
-              await h.close();
+              // Not blocking, an open of a FIFO answers at once; and a
+              // terminal never becomes the daemon's own.  Windows has neither
+              // flag, nor a FIFO a path opens.
+              const h = await fs.promises.open(
+                p,
+                fs.constants.O_RDONLY |
+                  (fs.constants.O_NONBLOCK ?? 0) |
+                  (fs.constants.O_NOCTTY ?? 0),
+              );
+              try {
+                const st = await h.stat();
+                if (!st.isFile() && !st.isDirectory()) return undefined;
+                if (bytes === undefined) return await h.readFile();
+                const b = Buffer.alloc(bytes);
+                const { bytesRead } = await h.read(b, 0, bytes, 0);
+                return b.subarray(0, bytesRead);
+              } finally {
+                await h.close();
+              }
+            } catch (e) {
+              return orAbsent<Buffer>(e);
             }
-          } catch (e) {
-            return orAbsent<Buffer>(e);
-          }
-        }),
+          },
+          within === undefined ? undefined : { within },
+        ),
       ),
+    // The regular file at `p`, open to be read piece by piece until the scope
+    // ends; undefined where nothing is there, or anything but a file.  `stat`
+    // is of what was opened, so a caller that knows which file it wants can
+    // tell another put at the path.  A read past the end gives no bytes.
+    // `within`: how long a read, or the close, may give no answer, as one of a
+    // file a cloud drive still has to get.
+    openRead: (
+      p: string,
+      within: number,
+    ): Effect.Effect<OpenFile | undefined, unknown, Scope.Scope> =>
+      Effect.gen(function* () {
+        // An open that answers only once it was given up on belongs to nobody, so it is closed here.
+        let over = false;
+        const h = yield* Effect.acquireRelease(
+          checked(
+            [p],
+            (x) => x === undefined,
+            on(p, async () => {
+              const x = await fs.promises
+                .open(
+                  p,
+                  fs.constants.O_RDONLY |
+                    (fs.constants.O_NONBLOCK ?? 0) |
+                    (fs.constants.O_NOCTTY ?? 0),
+                )
+                .catch(orAbsent<fs.promises.FileHandle>);
+              if (over) await x?.close();
+              return x;
+            }).pipe(Effect.onError(() => Effect.sync(() => void (over = true)))),
+          ),
+          (x) => {
+            const closed = x?.close().catch(() => undefined);
+            return Effect.ignore(on(p, () => closed, { within }));
+          },
+        );
+        if (h === undefined) return undefined;
+        const st = yield* on(p, () => h.stat({ bigint: true }).then(statOf));
+        if (!st.file) return undefined;
+        return {
+          stat: st,
+          read: (at: number, length: number) =>
+            on(
+              p,
+              async () => {
+                const b = Buffer.allocUnsafe(length);
+                const { bytesRead } = await h.read(b, 0, length, at);
+                return b.subarray(0, bytesRead);
+              },
+              { within },
+            ),
+        };
+      }),
     // A folder and the folders above it; `mode`, those it makes.  On
     // Windows a folder it makes whose name starts with a dot is hidden, as
     // other systems hide it.  Host's own `mkdir` replaces it, checking what
@@ -1102,7 +1178,10 @@ export const makeFiles = (
         ]),
       ),
     // A new file holding `text`, never replacing one there.
-    createNew: (p: string, text = ""): Effect.Effect<"made" | "taken" | "too_long", unknown> =>
+    createNew: (
+      p: string,
+      text: string | Uint8Array = "",
+    ): Effect.Effect<"made" | "taken" | "too_long", unknown> =>
       checked(
         [p],
         noEmptyAnswer,
@@ -1157,6 +1236,52 @@ export const makeFiles = (
           noneLeft(p, () =>
             renewing(p, () => fs.promises.writeFile(p, text, mode === undefined ? {} : { mode })),
           ),
+        ),
+      ),
+    // Adds to the end of the regular file at `p`, and has it on its drive
+    // before it answers.  `what` reads the file's first and last bytes and says
+    // what to add; where it says nothing, or nothing is there, nothing is done
+    // and the answer is false.  What the file holds is never written over, cut
+    // or moved, also while another program writes to it: the system itself puts
+    // each byte after the last.  So a write that fails or is cut short, as by a
+    // power cut, leaves at most a part of what was added, at the end.
+    append: (
+      p: string,
+      what: (head: Buffer, tail: Buffer) => string | undefined,
+    ): Effect.Effect<boolean, unknown> =>
+      checked(
+        [p],
+        (added) => !added,
+        on(
+          p,
+          async () => {
+            const { O_RDWR, O_APPEND, O_NONBLOCK = 0 } = fs.constants;
+            const h = await fs.promises
+              .open(p, O_RDWR | O_APPEND | O_NONBLOCK)
+              .catch(orAbsent<fs.promises.FileHandle>);
+            if (h === undefined) return false;
+            try {
+              const st = await h.stat();
+              if (!st.isFile()) return false;
+              const part = async (at: number, length: number) => {
+                const b = Buffer.alloc(length);
+                return b.subarray(0, (await h.read(b, 0, length, at)).bytesRead);
+              };
+              const text = what(
+                await part(0, Math.min(st.size, HEAD)),
+                await part(Math.max(0, st.size - TAIL), Math.min(st.size, TAIL)),
+              );
+              if (text === undefined) return false;
+              const bytes = Buffer.from(text);
+              for (let done = 0; done < bytes.length;)
+                done += (await h.write(bytes, done, bytes.length - done)).bytesWritten;
+              await fileOps.flush(h);
+              return true;
+            } finally {
+              await h.close();
+            }
+          },
+          { within: APPEND_MS },
         ),
       ),
     // A file cut to its first `size` bytes, so that a program may add to it.

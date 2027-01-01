@@ -11,6 +11,7 @@ export interface ResetPart {
   readonly running?: number;
   readonly unfinished?: number;
   readonly settings?: number;
+  readonly services?: number;
 }
 
 /** The order the question lists them in: the harmless first.  One a newer core has and this client has no words for is left out, so it is never reset unasked. */
@@ -31,15 +32,21 @@ export const resetText = (
 export const resetPartText = (
   t: Translate,
   p: ResetPart,
-): { readonly label: string; readonly hint: string } => ({
-  label: resetText(t, `part.${p.part}`, { count: p.count - (p.settings ?? 0) }),
-  hint: resetText(t, p.count === 0 ? "hint.none" : `hint.${p.part}`, {
-    running: p.running ?? 0,
-    unfinished: p.unfinished ?? 0,
-    settings: p.settings ?? 0,
-    sites: p.count - (p.settings ?? 0),
-  }),
-});
+): { readonly label: string; readonly hint: string } => {
+  const settings = p.settings ?? 0;
+  const services = p.services ?? 0;
+  const sites = p.count - settings - services;
+  return {
+    label: resetText(t, `part.${p.part}`, { count: sites, services }),
+    hint: resetText(t, p.count === 0 ? "hint.none" : `hint.${p.part}`, {
+      running: p.running ?? 0,
+      unfinished: p.unfinished ?? 0,
+      settings,
+      services,
+      sites,
+    }).trim(),
+  };
+};
 
 /** The parts named one after another, in `language`: "settings and downloads list". */
 export const resetNames = (t: Translate, language: string, parts: ReadonlyArray<string>): string =>

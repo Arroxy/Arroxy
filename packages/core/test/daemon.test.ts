@@ -21,6 +21,7 @@ import { theDisk } from "./disk.ts";
 import { greet } from "./greet.ts";
 import * as fixture from "../../fixture-site/src/site.ts";
 import { ids, requests } from "../../contract/test/rpc-lines.ts";
+import { openDatabase } from "../src/db.ts";
 import { openFresh } from "./fresh.ts";
 
 // The daemon's own signal handlers, which this process must not keep.
@@ -170,7 +171,8 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const data = yield* folder;
-      yield* Effect.scoped(openFresh(data));
+      // As this daemon, a release's, makes it: one with a later release's tables is a newer Arroxy's.
+      yield* Effect.scoped(openDatabase(data, 1, () => Effect.void, { asRelease: true }));
       const database = Effect.acquireRelease(
         Effect.sync(() => new DatabaseSync(path.join(data, "arroxy.db"))),
         (db) => Effect.sync(() => db.close()),

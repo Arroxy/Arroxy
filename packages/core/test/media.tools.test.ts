@@ -19,6 +19,7 @@ import { makeHost } from "../src/host.ts";
 import {
   type Made,
   makeMedia,
+  NO_SOUND,
   type PassEnded,
   type PassInput,
   type Passed,
@@ -829,6 +830,34 @@ describe("Media with the real FFmpeg", () => {
           ["file", "de", false, { at: 1000, end: 2000, text: "Guten Tag" }],
         ]);
         expect(yield* say("Broken.mp4", [])).toEqual([]);
+      }).pipe(Effect.scoped),
+  );
+
+  it.live(
+    "a file's sound is told by a checksum that another title, container or picture doesn't change and another recording does; what hears speech gets as many samples as it lasts",
+    () =>
+      Effect.gen(function* () {
+        const dir = tempFolder("sound");
+        const at = (f: string) => path.join(dir, f);
+        const tone = (hz: number) => `-f lavfi -i sine=frequency=${hz}:duration=3`.split(" ");
+        const picture = "-f lavfi -i testsrc2=size=64x64:rate=25:duration=3".split(" ");
+        run([...picture, ...tone(440), ..."-c:v libx264 -c:a aac".split(" "), at("a.mp4")]);
+        run(["-i", at("a.mp4"), ..."-c copy -metadata title=Other".split(" "), at("tags.mp4")]);
+        run(["-i", at("a.mp4"), ..."-vn -c copy".split(" "), at("box.mka")]);
+        run([...picture, ...tone(880), ..."-c:v libx264 -c:a aac".split(" "), at("other.mp4")]);
+        run(["-i", at("a.mp4"), ..."-an -c copy".split(" "), at("mute.mp4")]);
+        fs.writeFileSync(at("broken.mp4"), "no video at all");
+        const m = yield* media;
+        const sum = yield* m.soundOf(at("a.mp4"), { to: at("a.s16") });
+        const seconds = (f: string) => fs.statSync(at(f)).size / 2 / 16_000;
+        expect(seconds("a.s16")).toBeCloseTo(3, 0);
+        yield* m.soundOf(at("a.mp4"), { to: at("start.s16"), most: 1000 });
+        expect(seconds("start.s16")).toBeCloseTo(1, 1);
+        for (const f of ["a.mp4", "tags.mp4", "box.mka"])
+          expect([f, yield* m.soundOf(at(f))]).toEqual([f, sum]);
+        expect(yield* m.soundOf(at("other.mp4"))).not.toBe(sum);
+        expect(yield* m.soundOf(at("mute.mp4"))).toBe(NO_SOUND);
+        expect((yield* Effect.exit(m.soundOf(at("broken.mp4"))))._tag).toBe("Failure");
       }).pipe(Effect.scoped),
   );
 

@@ -40,9 +40,11 @@
 // found a list and walked it, is never counted: that list's entries are.  Each count carries the ref of
 // its entries.
 
+import * as path from "node:path";
 import { Effect } from "effect";
 import { actions } from "@arroxy/contract/codes";
 import type { EntryWhere as EntryWhereSchema } from "@arroxy/contract/refs";
+import { opensInApp } from "@arroxy/os/opening";
 import {
   type Duplicates,
   type EntryRow,
@@ -52,14 +54,16 @@ import {
   openActions,
   type ResultState,
   titleOfEntry,
+  OWN_SITE,
 } from "./library.ts";
 import { english } from "./english.ts";
 import { type Change, itemKeyOf, itemOfKey } from "./hub.ts";
 import { meant } from "./ids.ts";
+import { isShowable } from "./beside-files.ts";
 import { type DecisionRow, leftOutAs, type Lists, type NotThere, sized } from "./lists.ts";
 import { joinLayers, type Layers } from "./planner.ts";
 import { type Micros, rfc3339 } from "./time.ts";
-import type { ItemWhere } from "./library-page.ts";
+import { type ItemWhere, listGroupOf } from "./library-page.ts";
 
 type Obj = { readonly [k: string]: unknown };
 
@@ -200,6 +204,12 @@ export interface EntriesDeps {
 
 // An item's key as the hub's changes name it (`itemKeyOf`).
 const keyStr = (k: { readonly site: string; readonly id: string }) => `${k.site}\u0000${k.id}`;
+// Show in folder, as a record offers it for a file of the person's own.
+const showFolder = (at: string) => ({
+  code: "show_folder",
+  params: { path: at },
+  message: english(actions.show_folder, { path: at }),
+});
 const sameKey = (a: ItemKey, b: ItemKey) => a.site === b.site && a.id === b.id;
 const catalogOf = (e: EntryRow): Obj => {
   const title = titleOfEntry(e);
@@ -878,8 +888,9 @@ export const makeEntries = (deps: EntriesDeps) => {
   // `fields`: the ones asked for, when not all, each a field or a dotted
   // path into one.  What a list's entries, its files' states and its tasks
   // cost is spared a reader who asks for none of them, as a page of the
-  // Library's cards.
-  const itemRead = (key: ItemKey, fields?: ReadonlyArray<string>) =>
+  // Library's cards.  `alone`: it is read by itself, so with what a list's
+  // record has only where it is asked for by name (contract, `beside`).
+  const itemRead = (key: ItemKey, fields?: ReadonlyArray<string>, alone = false) =>
     Effect.gen(function* () {
       const asked = (field: string) =>
         fields === undefined ||
@@ -908,6 +919,7 @@ export const makeEntries = (deps: EntriesDeps) => {
                   }),
               nested: l.nested,
               newestFirst: l.newestFirst,
+              group: listGroupOf(l.kind),
               ...(l.libraryType === undefined ? {} : { libraryType: l.libraryType }),
               folders: asked("list.folders") ? yield* library.listFolders(key) : [],
             };
@@ -924,7 +936,8 @@ export const makeEntries = (deps: EntriesDeps) => {
         l === undefined || !(asked("actions") || asked("library"))
           ? undefined
           : yield* lacking(key);
-      const missing = lacks?.missing.length ?? 0;
+      // A list made of a folder of the person's own has all there is to get.
+      const missing = key.site === OWN_SITE ? 0 : (lacks?.missing.length ?? 0);
       const getting =
         missing === 0
           ? []
@@ -936,20 +949,31 @@ export const makeEntries = (deps: EntriesDeps) => {
               },
             ];
       const view =
-        asked("actions") || asked("library") || asked("parts")
+        asked("actions") || asked("library") || asked("hasTranscript") || asked("parts")
           ? yield* library.shownView(key)
           : undefined;
       const removed = (view?.removed ?? 0) + (lacks?.removed ?? 0);
-      const files =
-        view === undefined || !asked("library") ? undefined : yield* library.filesHeld(key);
-      const found = view === undefined || !asked("found") ? [] : yield* library.foundFiles(key);
+      const { hasTranscript, ...files } =
+        view === undefined || !(asked("library") || asked("hasTranscript"))
+          ? { hasTranscript: false }
+          : yield* library.filesHeld(key);
+      // A file opened by itself doesn't have its thing show in the Library.
+      // What can be done with the first of them is among the thing's own actions.
+      const found = asked("found") || asked("actions") ? yield* library.foundFiles(key) : [];
       const texts = yield* Effect.forEach(found, (f) => library.foundTexts(f.id));
+      const beside = (fields === undefined ? alone : asked("beside"))
+        ? yield* library.besideOf(key)
+        : undefined;
+      const played =
+        l === undefined && asked("played") ? yield* library.playedLast(key) : undefined;
+      const progress =
+        l !== undefined && asked("progress") ? yield* library.playedOf(key) : undefined;
       const parts = view === undefined || !asked("parts") ? [] : yield* library.partsOf(key);
       // Only what Arroxy downloaded goes to the trash, never a file of the person's own folder.
       const trashes =
         view !== undefined &&
         asked("actions") &&
-        (l !== undefined || (yield* library.hasResults(key)));
+        (l !== undefined ? key.site !== OWN_SITE : yield* library.hasResults(key));
       const taking =
         view === undefined
           ? []
@@ -968,13 +992,35 @@ export const makeEntries = (deps: EntriesDeps) => {
                   ]
                 : []),
             ];
+      // A course made of a folder of the person's own can be no course again, and
+      // a file of theirs in none can have its folder made one.
+      const course = asked("actions") ? yield* library.folderCourse(key) : undefined;
+      const courseCode = course?.is ? "not_a_course" : "make_course";
+      const courses =
+        course === undefined
+          ? []
+          : [
+              {
+                code: courseCode,
+                message: actions[courseCode].message,
+                call: {
+                  _tag: "edit",
+                  batch: [
+                    {
+                      ref: { _tag: "own_folder", id: course.folder },
+                      patch: { course: { path: course.path, is: !course.is } },
+                    },
+                  ],
+                },
+              },
+            ];
       const record = {
         _tag: "item",
         ref,
         revision,
         message: title,
         notices: [],
-        actions: [...following, ...getting, ...taking],
+        actions: [...following, ...getting, ...courses, ...taking],
         link: i.link,
         catalog: i.catalog,
         gone: i.gone,
@@ -993,7 +1039,10 @@ export const makeEntries = (deps: EntriesDeps) => {
                 result: { _tag: "result", id },
               })),
             }),
-        ...(view === undefined || files === undefined
+        ...(hasTranscript ? { hasTranscript: true } : {}),
+        ...(played === undefined ? {} : { played: { ...played, at: rfc3339(played.at) } }),
+        ...(progress === undefined ? {} : { progress }),
+        ...(view === undefined || !asked("library")
           ? {}
           : {
               library: {
@@ -1018,7 +1067,8 @@ export const makeEntries = (deps: EntriesDeps) => {
               found: found.map((f, n) => {
                 return {
                   ref: { _tag: "found_file", id: f.id },
-                  folder: f.folder,
+                  ...(f.folder === undefined ? {} : { folder: f.folder }),
+                  ...(f.opened === undefined ? {} : { opened: rfc3339(f.opened as Micros) }),
                   path: f.path,
                   kind: f.kind,
                   size: f.size,
@@ -1039,24 +1089,39 @@ export const makeEntries = (deps: EntriesDeps) => {
                   actions:
                     f.state !== "present"
                       ? []
-                      : [
-                          ...openActions({ _tag: "found_file", id: f.id }),
-                          {
-                            code: "show_folder",
-                            params: { path: f.path },
-                            message: english(actions.show_folder, { path: f.path }),
-                          },
-                        ],
+                      : [...openActions({ _tag: "found_file", id: f.id }), showFolder(f.path)],
                 };
               }),
+            }),
+        ...(beside === undefined || beside.count === 0
+          ? {}
+          : {
+              beside: {
+                count: beside.count,
+                files: beside.files.map((f) => ({
+                  ref: { _tag: "beside_file", id: f.id },
+                  name: path.basename(f.path),
+                  path: f.path,
+                  size: f.size,
+                  ...(isShowable(f.path) ? { shows: true } : {}),
+                  actions: f.there
+                    ? [
+                        ...(opensInApp(f.path)
+                          ? openActions({ _tag: "beside_file", id: f.id })
+                          : []),
+                        showFolder(f.path),
+                      ]
+                    : [],
+                })),
+              },
             }),
         tasks: tasks.map((id) => ({ _tag: "task", id })),
         ...(listView === undefined ? {} : { list: listView }),
       };
       return { record, decisions: c?.decisions ?? [], tasks };
     });
-  const itemRecord = (key: ItemKey, fields?: ReadonlyArray<string>) =>
-    Effect.map(itemRead(key, fields), (r) => r?.record);
+  const itemRecord = (key: ItemKey, fields?: ReadonlyArray<string>, alone = false) =>
+    Effect.map(itemRead(key, fields, alone), (r) => r?.record);
 
   // ---- Watches: records worked out when asked, so the front's `derived`
   // reads again those a change may have moved and sends the ones that did.
@@ -1293,7 +1358,7 @@ export const makeEntries = (deps: EntriesDeps) => {
       record: (key) =>
         Effect.gen(function* () {
           notes.forget(key);
-          const r = yield* itemRead(itemOfKey(key), fields);
+          const r = yield* itemRead(itemOfKey(key), fields, one !== undefined);
           if (r === undefined) return undefined;
           for (const t of r.tasks) notes.note(`task:${t}`, key);
           for (const d of r.decisions) yield* noteWalk(notes, key, d, false);

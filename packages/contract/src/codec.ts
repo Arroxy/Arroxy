@@ -314,6 +314,7 @@ export const literalOf = <const V extends boolean>(
 ): Schema.Literal<V> => described(Schema.Literal(value), name, { [String(value)]: message });
 // `true`, the only value of a flag such as `new`.
 export const Yes = described(Schema.Literal(true), "Yes", { true: "Yes" });
+export const No = described(Schema.Literal(false), "No", { false: "No" });
 
 // Members discriminated by `_tag`.
 export const oneOf = <const M extends ReadonlyArray<Field>>(

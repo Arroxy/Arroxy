@@ -79,6 +79,38 @@ export interface Tool {
   // The builds' licence, as an SPDX expression, for people reading the list.
   readonly licence?: string;
 }
+// A model that writes down speech or translates on the person's computer
+// (packages/core/src/models.ts), whatever the platform.  Its key in `models` is
+// its id, by which a core knows the engine that runs it: a core without that
+// engine never shows the model, and files its engine couldn't read come under
+// another id.
+export interface ListedModel {
+  readonly does: "speech" | "translation";
+  readonly name: string;
+  readonly by: string; // who made it
+  readonly licence: string; // the files', as an SPDX expression
+  readonly measured?: string; // whose measurement the marks go by, and when
+  // How well it knows each language, by BCP 47 tag; a translator, how well it
+  // translates into it.  `wrong`: words in 100, where that was measured.
+  // One it doesn't know isn't named.
+  readonly marks: {
+    readonly [language: string]: { readonly mark: "good" | "weak"; readonly wrong?: number };
+  };
+  // Which files a language takes, by name, in the engine's own terms
+  // (packages/engine/src/modelFiles.ts), kept unread.
+  readonly needs: ModelNeeds;
+  // Every file `needs` may name.  A name holds the first eight digits of the
+  // file's SHA-256, so it is never given to other bytes, and files of an older
+  // list and a newer one lie side by side.  Each host serves it under that name.
+  readonly files: { readonly [name: string]: ModelFile };
+}
+export interface ModelFile {
+  readonly sha256: string; // lowercase hex
+  readonly size: number; // bytes
+}
+export interface ModelNeeds {
+  readonly [use: string]: { readonly [language: string]: { readonly [part: string]: string } };
+}
 export interface Manifest {
   readonly format: 1;
   readonly sequence: number; // a newer list has a higher one
@@ -90,6 +122,8 @@ export interface Manifest {
   // the list names under its url's file name.
   readonly hosts: ReadonlyArray<string>;
   readonly tools: { readonly [tool: string]: Tool };
+  // Arroxy 1.4 and older skip it.
+  readonly models?: { readonly [id: string]: ListedModel };
   // The sites Arroxy refuses, as patterns `refuses` reads.  No reason is
   // kept: the list is public, and a refusal says only that Arroxy doesn't
   // download from the site, so a site refused for a new reason needs no
@@ -146,14 +180,20 @@ const strings = (v: unknown, ok: (s: string) => boolean) => {
   return out;
 };
 
-// A file the list names: where it is, its hash and its size.
-const file = (v: unknown): Source | undefined => {
+// A file's hash and size.
+const checked = (v: unknown): ModelFile | undefined => {
   if (!isObject(v)) return undefined;
-  const { url, sha256, size } = v;
-  if (typeof url !== "string" || !/^https?:\/\//.test(url)) return undefined;
+  const { sha256, size } = v;
   if (typeof sha256 !== "string" || !/^[0-9a-f]{64}$/.test(sha256)) return undefined;
   if (typeof size !== "number" || !Number.isSafeInteger(size) || size <= 0) return undefined;
-  return { url, sha256, size };
+  return { sha256, size };
+};
+// A file the list names: where it is, its hash and its size.
+const file = (v: unknown): Source | undefined => {
+  const is = checked(v);
+  if (is === undefined || !isObject(v)) return undefined;
+  const { url } = v;
+  return typeof url === "string" && /^https?:\/\//.test(url) ? { url, ...is } : undefined;
 };
 
 const build = (v: unknown): Build | undefined => {
@@ -197,6 +237,46 @@ const gated = (v: unknown): Gated | undefined => {
   const { after } = v;
   if (after !== undefined && typeof after !== "string") return undefined;
   return { ...of, if: conditions, ...(after === undefined ? {} : { after }) };
+};
+
+const words = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
+/** A model file's name on the hosts and on the disk: `name` with the hash it is known by before its first dot. */
+export const modelFileName = (name: string, sha256: string): string =>
+  name.replace(/^[^.]*/, (stem) => `${stem}.${sha256.slice(0, 8)}`);
+// One lacking what it needs, or naming a file it doesn't list, isn't listed
+// at all: half a model would fail only once a person had fetched it.
+const listedModel = (v: unknown): ListedModel | undefined => {
+  if (!isObject(v)) return undefined;
+  const { does, name, by, licence, measured } = v;
+  if (does !== "speech" && does !== "translation") return undefined;
+  if (!words(name) || !words(by) || !isLicence(licence)) return undefined;
+  if (!isObject(v["files"]) || !isObject(v["needs"]) || !isObject(v["marks"])) return undefined;
+  const files: Record<string, ModelFile> = {};
+  for (const [f, x] of Object.entries(v["files"])) {
+    const is = checked(x);
+    if (is === undefined || !isFolderName(f) || !f.includes(`.${is.sha256.slice(0, 8)}`))
+      return undefined;
+    files[f] = is;
+  }
+  const needs: Record<string, ModelNeeds[string]> = {};
+  for (const [use, by] of Object.entries(v["needs"])) {
+    if (!isObject(by)) return undefined;
+    const of: Record<string, { readonly [part: string]: string }> = {};
+    for (const [language, parts] of Object.entries(by)) {
+      const named = strings(parts, (f) => Object.hasOwn(files, f));
+      if (named === undefined) return undefined;
+      of[language] = named;
+    }
+    needs[use] = of;
+  }
+  const marks: Record<string, ListedModel["marks"][string]> = {};
+  for (const [language, m] of Object.entries(v["marks"])) {
+    // A mark a newer list may know is a language this core can't speak of.
+    if (!isObject(m) || (m["mark"] !== "good" && m["mark"] !== "weak")) continue;
+    const wrong = m["wrong"];
+    marks[language] = { mark: m["mark"], ...(typeof wrong === "number" ? { wrong } : {}) };
+  }
+  return { does, name, by, licence, ...(words(measured) ? { measured } : {}), marks, needs, files };
 };
 
 // An SPDX expression: identifiers, `+`, `AND`/`OR`/`WITH` and parentheses.
@@ -259,6 +339,12 @@ export const decodeList = (bytes: Uint8Array): Decoded => {
           ...(isLicence(t["licence"]) ? { licence: t["licence"] } : {}),
         };
     }
+  const models: Record<string, ListedModel> = {};
+  if (isObject(v["models"]))
+    for (const [id, m] of Object.entries(v["models"])) {
+      const is = isFolderName(id) ? listedModel(m) : undefined;
+      if (is !== undefined) models[id] = is;
+    }
   const refused = Array.isArray(v["refused"])
     ? v["refused"].filter((p: unknown): p is string => typeof p === "string" && readable(p))
     : [];
@@ -278,6 +364,7 @@ export const decodeList = (bytes: Uint8Array): Decoded => {
       expires,
       hosts,
       tools,
+      ...(Object.keys(models).length === 0 ? {} : { models }),
       refused,
       orders,
       consentRegions,
@@ -323,6 +410,10 @@ export const listSources = (list: Manifest): ReadonlyArray<string> =>
 export const buildSources = (list: Manifest, build: Build): ReadonlyArray<string> => [
   ...new Set([build.url, ...list.hosts.map((h) => `${h}/${fileOf(build.url)}`)]),
 ];
+
+/** Where a model's file is fetched from: under its name on each host of `list`, in turn. */
+export const modelSources = (list: Manifest, name: string): ReadonlyArray<string> =>
+  list.hosts.map((h) => `${h}/${name}`);
 
 // Stable bytes for signing: what the publish script writes.
 export const encodeList = (list: Manifest): Uint8Array =>

@@ -676,7 +676,6 @@
     "cleared_here": "已在 Arroxy 中登出 {site}：「探索」會清除其 Cookie",
     "token_sign_in_not_supported_yet": "此版本不支援 {site} 登入：它不接受 Arroxy 用來登入的 Cookie",
     "not_located": "找不到 {path}：{why, select, not_found {Arroxy 搜尋的資料夾中都沒有它} folder_gone {它所在的資料夾不存在。如果是您刪除的，請改為從清單中移除此下載} offline {它所在的磁碟機未連接} folder_offline {Arroxy 搜尋的某個資料夾沒有回應} unreadable {無法讀取 {file}} missing {{file} 這個位置沒有檔案} taken {{file} 屬於另一個下載，或屬於此下載的另一個部分} other {{why}}}",
-    "not_opened": "未開啟：{why, select, not_here {只有執行 Arroxy 的電腦上的用戶端才能開啟檔案} not_done {下載尚未完成} no_file {檔案不在原位置} offline {它所在的磁碟機未連接} refused {這台電腦拒絕開啟該路徑} shown {已改為顯示它所在的資料夾} no_app {這台電腦上沒有可開啟這類檔案的應用程式，因此顯示了它所在的資料夾} no_display {執行 Arroxy 的電腦沒有可用來開啟檔案的螢幕} no_chooser {這台電腦無法顯示用來選擇應用程式的視窗} failed {無法啟動電腦的檔案開啟程式} other {{why}}}",
     "not_saved": "未儲存：{why, select, no_transcript {此下載沒有這份轉錄稿} offline {它所在的磁碟機未連接} path_too_long {檔案名稱太長，超出該資料夾允許的長度} failed {無法寫入它所在的資料夾} other {{why}}}",
     "sleep_unavailable": "{why, select, server {無法在完成後睡眠：Arroxy 在伺服器上執行，而它絕不會讓伺服器進入睡眠} no_app {請在執行下載的電腦上開啟 Arroxy 應用程式，這樣電腦就能在完成後睡眠} other {無法在完成後睡眠：{why}}}",
     "not_sleeping": "未讓電腦進入睡眠：{why, select, off {「完成後睡眠」已關閉} not_done {下載尚未完成} too_soon {倒數計時尚未結束} too_late {倒數計時早已結束} other {{why}}}",
@@ -754,13 +753,11 @@
     "part": {
       "settings": "設定和預設值",
       "profiles": "我自己的預設集（{count, number}）",
-      "sign_ins": "登入資訊（{count, plural, other {# 個網站}}）",
       "downloads": "下載清單（{count, number}）"
     },
     "hint": {
       "settings": "設定和內建預設集會回到 Arroxy 的初始狀態。您的資料夾、Proxy、「一律用同一個預設集」、對使用情況報告的選擇以及「登入時開啟 Arroxy」會保留。無法復原。",
       "profiles": "您建立的預設集。之後可以逐一還原。",
-      "sign_ins": "{sites, plural, =0 {您的登入設定和網站金鑰不會保留。} other {Arroxy 會登出每個網站，並清除這些登入資訊。{settings, plural, =0 {} other {您的登入設定和網站金鑰也不會保留。}}}}無法復原。",
       "downloads": "整個清單會清空。{running, plural, =0 {} other {# 個進行中的下載會停止。}}{unfinished, plural, =0 {} other {# 個未完成的檔案會被刪除。}}無法復原。",
       "none": "這裡沒有可重設的內容。"
     },

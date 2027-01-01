@@ -184,8 +184,8 @@ export type Paging = {
   readonly first?: number;
 };
 
-/** A watch of how many records a set holds by one key, as `find` with that `groupBy` counts them. */
-export type Counting = { readonly groupBy: string };
+/** A watch of how many records a set holds by one key or several together, as `find` with that `groupBy` counts them. */
+export type Counting = { readonly groupBy: string | ReadonlyArray<string> };
 
 export type LiveState = {
   readonly connection: Connection;
@@ -421,14 +421,15 @@ const valueAt = (key: string) => `${leftOut}.${key}.value`;
 const inactiveAt = (key: string) => `${leftOut}.${key}.inactive.code`;
 // The fields a list asks for of a record, by its type; one of any other type
 // comes whole.  Of a list's item, not its completeness, which names every
-// entry several times over.
+// entry several times over, nor the documents beside it or the
+// person's notes on it, for which the core looks at a whole folder.
 const sentToLists: { readonly [type: string]: ReadonlyArray<string> } = {
   task: [
     ...fieldsBut(TaskRecord, leftOut),
     ...rowChoiceKeys.flatMap((k) => [valueAt(k), inactiveAt(k)]),
   ],
   item: [
-    ...fieldsBut(ItemRecord, "list", "tasks"),
+    ...fieldsBut(ItemRecord, "list", "tasks", "beside", "notes"),
     "list.libraryType",
     "list.newestFirst",
     "list.folders",
@@ -864,7 +865,7 @@ export const liveOn = (
       s.watch({
         of: f.of,
         ...(fields === undefined ? {} : { fields }),
-        ...(f.groupBy === undefined ? {} : { groupBy: [f.groupBy] }),
+        ...(f.groupBy === undefined ? {} : { groupBy: f.groupBy.split(" ") }),
         ...(f.paged !== undefined && startsWhole.has(typeOf(f)) ? { paged: true } : {}),
         ...(f.cursor === undefined ? {} : { cursor: f.cursor }),
       }),
@@ -1122,7 +1123,9 @@ export const liveOn = (
     },
     follow: (name, of, as) => {
       const only = typeof as === "object" && "fields" in as ? as.fields : undefined;
-      const groupBy = typeof as === "object" && "groupBy" in as ? as.groupBy : undefined;
+      // As one word for each key, so two askings compare.
+      const by = typeof as === "object" && "groupBy" in as ? as.groupBy : undefined;
+      const groupBy = typeof by === "object" ? by.join(" ") : by;
       const paging = typeof as === "object" && "sort" in as ? as : undefined;
       const actions = as === "actions";
       const whole = as === "whole";

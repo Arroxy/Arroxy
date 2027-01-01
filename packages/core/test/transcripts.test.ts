@@ -10,9 +10,9 @@ import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { migrations } from "../src/db.ts";
-import type { Line } from "../src/media-transcript.ts";
+import { type Line, placedLines } from "../src/media-transcript.ts";
 import { folders } from "../src/migrations/folders.ts";
-import { type Held, makeTranscripts, type Outcome } from "../src/transcripts.ts";
+import { type Held, makeTranscripts, onItemsClock, type Outcome } from "../src/transcripts.ts";
 import type { Micros } from "../src/time.ts";
 import { openFresh } from "./fresh.ts";
 
@@ -205,5 +205,119 @@ it.effect(
       expect(said.all("fox")).toEqual([]);
       old.exec("INSERT INTO library_text (library_text, rank) VALUES ('integrity-check', 1)");
       old.close();
+    }),
+);
+
+it.effect(
+  "the text read first is the sound's own once a person asked for it, else a person's captions before what Arroxy heard, and that before automatic ones; a translation only where nothing else is left",
+  () =>
+    Effect.gen(function* () {
+      const { store, result } = yield* setup;
+      yield* result("r1");
+      const said = [{ at: 0, end: 1000, text: "hello" }];
+      const first = Effect.map(store.of("r1"), (all) => all[0]?.source);
+      const heard = (byYou: boolean) =>
+        store.heard(
+          { result: "r1" },
+          captions(said, {
+            source: "speech",
+            madeBy: { name: "tinyasr", ...(byYou ? { byYou: true } : {}) },
+          }) as Extract<Outcome, { _tag: "made" }>,
+          at(3),
+          undefined,
+        );
+      yield* store.record("r1", captions(said, { source: "automatic" }), at(4));
+      yield* heard(false);
+      expect(yield* first).toBe("speech");
+      yield* store.record("r1", captions(said), at(2));
+      expect(yield* first).toBe("uploaded");
+      yield* heard(true);
+      expect((yield* store.of("r1"))[0]).toMatchObject({
+        source: "speech",
+        byYou: true,
+        madeWith: "tinyasr",
+      });
+
+      const { id } = (yield* store.whole("r1"))!;
+      yield* store.translated({ result: "r1" }, id, "uk", ["привіт"], { name: "x" }, at(9));
+      expect(yield* store.remove("r1", { source: "uploaded", language: "en" }, false)).toBe(
+        "not_made_here",
+      );
+      expect(yield* store.remove("r1", { source: "speech", language: "en" }, false)).toBe(
+        "removed",
+      );
+      expect(yield* first).toBe("uploaded");
+      // The translation outlives what it was made from, and says that it is of an earlier text.
+      const translation = (yield* store.of("r1")).find((t) => t.source === "translated");
+      expect(translation).toMatchObject({ language: "uk", current: false, earlier: true });
+      expect(translation).not.toHaveProperty("of");
+    }),
+);
+
+it.effect(
+  "a translation stands under each line of its text, through a cut and the same captions got again, and parts from it only once the text is another",
+  () =>
+    Effect.gen(function* () {
+      const { store, result, agrees } = yield* setup;
+      yield* result("r1");
+      const said = [
+        { at: 0, end: 1000, text: "hello" },
+        { at: 6000, end: 7000, text: "our sponsor" },
+        { at: 10_000, end: 11_000, text: "the fox" },
+        { at: 11_000, end: 12_000, text: "ran" },
+      ];
+      yield* store.record("r1", captions(said), at(1));
+      const { id } = (yield* store.whole("r1"))!;
+      const texts = ["привіт", "наш спонсор", "лисиця", ""];
+      const translate = store.translated({ result: "r1" }, id, "uk", texts, { name: "x" }, at(2));
+      expect(yield* translate).toBe(true);
+      const read = Effect.map(
+        store.passages(
+          "r1",
+          { lines: true, under: "uk" },
+          { kept: [{ from: 0, to: 5000 }, { from: 9000 }] },
+        ),
+        (ps) => ps.flatMap((p) => p.record().lines ?? []),
+      );
+      const under = [
+        { at: 0, end: 1000, text: "hello", under: "привіт" },
+        { at: 6000, end: 7000, text: "the fox", under: "лисиця" },
+        { at: 7000, end: 8000, text: "ran" },
+      ];
+      expect(yield* read).toEqual(under);
+      yield* store.record("r1", captions(said), at(3));
+      expect(yield* read).toEqual(under);
+
+      yield* store.record("r1", captions([...said, { at: 0, end: 1, text: "more" }]), at(4));
+      expect((yield* read).some((l) => "under" in l)).toBe(false);
+      expect(yield* translate).toBe(false);
+      expect((yield* store.of("r1")).map((t) => t.source)).toEqual(["uploaded", "translated"]);
+      yield* agrees;
+    }),
+);
+
+it.effect(
+  "words heard in a cut file stand where the video says them, so the file has its own times again",
+  () =>
+    Effect.sync(() => {
+      const kept = [
+        { from: 2000, to: 5000 },
+        { from: 9000, to: 12_000 },
+      ];
+      const line = { at: 2500, end: 4000, text: "the fox" };
+      const words = [
+        { at: 2500, end: 3000, from: 0, to: 3 },
+        { at: 3000, end: 4000, from: 4, to: 7 },
+      ];
+      const [there] = onItemsClock([{ ...line, words }], kept);
+      expect(there).toMatchObject({
+        at: 4500,
+        end: 10_000,
+        words: [
+          { at: 4500, end: 5000 },
+          { at: 9000, end: 10_000 },
+        ],
+      });
+      expect(placedLines([there!], kept)).toEqual([{ ...line, line: 0 }]);
     }),
 );

@@ -510,6 +510,10 @@ const itemIn = (
 };
 // How long a look at one file's header may take, in ms.
 const LOOK_MS = 60_000;
+// How long a picture of one file may take, in ms, and how far in its frame is:
+// past the titles of a long video, never far into a file with no index.
+const PICTURE_MS = 20_000;
+const pictureAt = (length: number | undefined) => Math.min((length ?? 0) * 0.1, 60);
 // How long the words inside a file may take to come, in ms: a large one on a
 // share is read whole for them.
 const WORDS_MS = 60 * 60_000;
@@ -2107,6 +2111,9 @@ const eightBitNotice = {
   retagged: "picture_made_8bit_retagged",
   sdr: "picture_made_8bit",
 } as const;
+
+/** What `soundOf` answers for a file read whole that has no sound. */
+export const NO_SOUND = "none";
 
 // `processor` is FFmpeg's unless a test passes its own.
 export const makeMedia = Effect.fn(function* (
@@ -3961,6 +3968,49 @@ export const makeMedia = Effect.fn(function* (
         } as const;
       }),
     /**
+     * Makes a small JPEG at `to` of what a file the person had already shows: a
+     * frame of a video, the one at `at` or one a little way in, or a sound's cover.  Answers `none`
+     * where it has none FFmpeg can read, `slow` where that took too long, and
+     * `later` while FFmpeg isn't set up.  It ends, and lets go of the file, when
+     * interrupted.
+     */
+    pictureOf: (a: {
+      readonly file: string;
+      readonly kind: "video" | "audio";
+      /** In seconds, where it is known. */
+      readonly length: number | undefined;
+      readonly to: string;
+      readonly width: number;
+      /** In seconds. */
+      readonly at?: number;
+    }): Effect.Effect<"made" | "none" | "slow" | "later"> =>
+      Effect.gen(function* () {
+        const ffmpeg = yield* host.readyTool("ffmpeg", yield* now);
+        if (ffmpeg === undefined) return "later";
+        const made = yield* processing(
+          ffmpeg,
+          (inst, run) =>
+            inst.poster({
+              poster: {
+                input: a.file,
+                output: a.to,
+                width: a.width,
+                ...(a.kind !== "video"
+                  ? {}
+                  : a.at === undefined
+                    ? { at: pictureAt(a.length) }
+                    : { at: a.at, exact: true }),
+              },
+              run,
+            }),
+          "media:found",
+        ).pipe(Effect.timeoutOption(PICTURE_MS), Effect.result);
+        if (made._tag === "Success") return Option.isSome(made.success) ? "made" : "slow";
+        return (made.failure as { readonly code?: string }).code === "unreadable"
+          ? "none"
+          : "later";
+      }),
+    /**
      * What a file the person had already says, by its own subtitles: those
      * `beside` it, each of which is read whole, else those `inside` it, whose
      * read may go through the whole file.  The first says best what it says
@@ -4035,6 +4085,29 @@ export const makeMedia = Effect.fn(function* (
           if ((yield* host.files.stat(a.file)) === undefined) return { _tag: "later" } as const;
         }
         return { _tag: "texts", texts } as const;
+      }),
+    /**
+     * A checksum of a file's sound, whatever its tags and container, or
+     * `NO_SOUND` for one that has none; undefined while FFmpeg isn't set up.  It
+     * reads the file through, and lets go of it when interrupted.  `into`: also
+     * writes its first sound at `to`, as what hears speech takes it, `most` ms of
+     * it where given.  Fails where the file can't be read through, with `Offline`
+     * once its drive is away, and with code `no_space` where `to` has no room.
+     */
+    soundOf: (
+      file: string,
+      into?: { readonly to: string; readonly most?: number },
+    ): Effect.Effect<string | undefined, unknown> =>
+      Effect.gen(function* () {
+        const ffmpeg = yield* host.readyTool("ffmpeg", yield* now);
+        if (ffmpeg === undefined) return undefined;
+        const sum = yield* processing(
+          ffmpeg,
+          (inst, run) => inst.sound({ path: file, ...into, run }),
+          "media:sound",
+          // A drive that left fails the look, which says more than FFmpeg does.
+        ).pipe(Effect.tapError(() => host.files.stat(file)));
+        return sum ?? NO_SOUND;
       }),
     drain: Effect.suspend(() => {
       draining = true;

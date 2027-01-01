@@ -71,6 +71,7 @@ import type { Route } from "../src/settings.ts";
 import type { OwnLimits } from "../src/site-gates.ts";
 import { now, rfc3339 } from "../src/time.ts";
 import type { ItemKey } from "../src/library.ts";
+import { makePictureCache, type PictureCache } from "../src/picture-cache.ts";
 import { makeHub } from "../src/hub.ts";
 import type { Looks } from "../src/connections.ts";
 import {
@@ -532,55 +533,60 @@ const setupWith = (
           l,
         );
       });
-    const make = makeSites({
-      rules,
-      host: {
-        ...base,
-        runFolderState,
-        lease,
-        hostWait: (...args) =>
+    const makeWith = (pictures: PictureCache) =>
+      makeSites({
+        pictures,
+        rules,
+        host: {
+          ...base,
+          runFolderState,
+          lease,
+          hostWait: (...args) =>
+            Effect.suspend(() => {
+              const p = pause.next;
+              delete pause.next;
+              return Effect.andThen(
+                p === undefined
+                  ? Effect.void
+                  : Effect.andThen(Deferred.succeed(p.entered, undefined), Deferred.await(p.go)),
+                base.hostWait(...args),
+              );
+            }),
+          refuses: (link: string) => refuses(refusing.patterns)(link),
+          // The order the tools list in force gives (`orders`), which a test
+          // sets as a newer list would change it.
+          orders: () => orders.value,
+          ...hostWith,
+        },
+        settings,
+        onProgress: () => Effect.void,
+        onQuiet: (step) => Effect.sync(() => void quieted.push(step.task)),
+        onNotice: (step, code, params) =>
+          Effect.sync(() => void notices.push({ task: step.task, code, params })),
+        onKey,
+        heldOn: (key) => line.heldOn(key),
+        inLines: () => queued.by?.inLines() ?? [],
+        offerLines: (of) => Effect.suspend(() => queued.by?.offerLines(of) ?? Effect.void),
+        gateChanged: () => Effect.void,
+        lineTold: (l) =>
           Effect.suspend(() => {
-            const p = pause.next;
-            delete pause.next;
-            return Effect.andThen(
-              p === undefined
-                ? Effect.void
-                : Effect.andThen(Deferred.succeed(p.entered, undefined), Deferred.await(p.go)),
-              base.hostWait(...args),
-            );
+            told.push(l);
+            return queued.by?.lineTold(l) ?? Effect.void;
           }),
-        refuses: (link: string) => refuses(refusing.patterns)(link),
-        // The order the tools list in force gives (`orders`), which a test
-        // sets as a newer list would change it.
-        orders: () => orders.value,
-        ...hostWith,
-      },
-      settings,
-      onProgress: () => Effect.void,
-      onQuiet: (step) => Effect.sync(() => void quieted.push(step.task)),
-      onNotice: (step, code, params) =>
-        Effect.sync(() => void notices.push({ task: step.task, code, params })),
-      onKey,
-      heldOn: (key) => line.heldOn(key),
-      inLines: () => queued.by?.inLines() ?? [],
-      offerLines: (of) => Effect.suspend(() => queued.by?.offerLines(of) ?? Effect.void),
-      gateChanged: () => Effect.void,
-      lineTold: (l) =>
-        Effect.suspend(() => {
-          told.push(l);
-          return queued.by?.lineTold(l) ?? Effect.void;
-        }),
-      reoffer: (step) => Effect.sync(() => line.reoffer(step)),
-      dataFolder: dir,
-      sql,
-      stamp,
-      signIns,
-      engines: typeof engines === "function" ? engines(calls) : (engines ?? [fake(calls)]),
-      ...(budget === undefined ? {} : { freshBudget: budget }),
-      ...(thumbnailBudget === undefined ? {} : { thumbnailBudget }),
-      ...(pageReaders === undefined ? {} : { pageReaders }),
-      ...(looks === undefined ? {} : { looks }),
-    });
+        reoffer: (step) => Effect.sync(() => line.reoffer(step)),
+        dataFolder: dir,
+        sql,
+        stamp,
+        signIns,
+        engines: typeof engines === "function" ? engines(calls) : (engines ?? [fake(calls)]),
+        ...(budget === undefined ? {} : { freshBudget: budget }),
+        ...(pageReaders === undefined ? {} : { pageReaders }),
+        ...(looks === undefined ? {} : { looks }),
+      });
+    const make = Effect.flatMap(
+      makePictureCache({ sql, files: base.files, dataFolder: dir, stamp, budget: thumbnailBudget }),
+      makeWith,
+    );
     sites = yield* make;
     // Sets a person's own limits of every site without a rule, as Settings does.
     const otherSites = (to: OwnLimits) =>

@@ -19,7 +19,7 @@
 // each attempt on the route setting; the tools each call declares,
 // readied by Host before the call takes a slot; the classes backoff,
 // cooldown, reprobe, not yet and identity; which route an attempt takes and,
-// once seeding is built, the incoming port; and the thumbnail cache.  Each
+// once seeding is built, the incoming port; and the links of thumbnails.  Each
 // site's pacing, and the cooldowns that hold every step they cover, are its
 // gate's (`site-gates.ts`).  A backoff holds only its own step: a limit that is the site's is
 // a cooldown.  Cooldowns and each step's backoff are kept in Sites' tables
@@ -196,6 +196,7 @@ import {
   type SignInState,
 } from "./signins.ts";
 import { codeOf, dataFolderFiles as files, refusedByOs } from "./files.ts";
+import { onceEach, type PictureCache } from "./picture-cache.ts";
 import { holdsIn } from "./holds.ts";
 import { fetchInto, isSettling, settlesIn, settleAll } from "./partials.ts";
 import {
@@ -4511,9 +4512,6 @@ const THUMBNAIL_TYPES: ReadonlySet<string> = new Set([
 const PAGE_MAX = 8 * 1024 * 1024;
 // One thumbnail's bytes at most: a 1280-px JPEG is a few hundred kB.
 const THUMBNAIL_MAX = 4 * 1024 * 1024;
-// What the cache in the data folder may hold, in bytes, past which the
-// least recently served go.
-const THUMBNAIL_BUDGET = 100 * 1024 * 1024;
 // How many items' thumbnail links are kept, past which the oldest go.
 const THUMBNAIL_ROWS = 100_000;
 // How long a picture link that twice in a row got no answer, or a server's
@@ -4994,8 +4992,7 @@ const STANDS_LIMIT = Duration.seconds(10);
 // stamp clock (Tasks' `stamp`), which Try now's `tryAt` is read on.
 // `rules`, the site rules this core goes by; `engines`, downloaders that
 // replace the rules' own, which tests set; `freshBudget`, what fresh offers may hold
-// (`FRESH_BUDGET`), `thumbnailBudget`, what the thumbnail cache may
-// (`THUMBNAIL_BUDGET`), and `looks`, how its connections are looked at
+// (`FRESH_BUDGET`), and `looks`, how its connections are looked at
 // (connections.ts), which tests replace.
 export const makeSites = Effect.fn(function* (deps: {
   readonly host: Host;
@@ -5028,11 +5025,12 @@ export const makeSites = Effect.fn(function* (deps: {
   readonly dataFolder: string;
   readonly sql: SqlClient.SqlClient;
   readonly stamp: Effect.Effect<Micros, unknown>;
+  /** Where the pictures it fetches for clients are kept. */
+  readonly pictures: PictureCache;
   readonly signIns: SitesSignIns;
   readonly rules: SiteRules;
   readonly engines?: ReadonlyArray<Downloader>;
   readonly freshBudget?: number;
-  readonly thumbnailBudget?: number;
   readonly looks?: Looks;
   // The readers of sites' pages, which tests replace.
   readonly pageReaders?: ReadonlyArray<Reader>;
@@ -9877,27 +9875,14 @@ export const makeSites = Effect.fn(function* (deps: {
   // ---- Thumbnails for clients (see docs/adr/0011-every-request-on-the-users-route.md).  An item's thumbnail link is the
   // one `thumbnailLink` picks from the newest probe or listing that showed
   // it, else the one old Arroxy kept (`noteOldThumbnails`), kept in the database (`sites_thumbnail_links`) so a restart, which
-  // forgets fresh offers, keeps it.  The picture is cached in the data folder's `thumbnails`
-  // folder, one file per item, and served from there until the item's link
-  // changes or the cache's budget evicts it; no time ends it.  A fetch is
+  // forgets fresh offers, keeps it.  The picture is kept (picture-cache.ts)
+  // and served from there until the item's link changes or the cache's
+  // budget evicts it.  A fetch is
   // one anonymous GET, never with a sign-in, on the route in force, through
   // the gate (the route down, a cooldown at the item's site on the route
   // that covers thumbnails), then the site's thumbnail allowance, which
   // waits its turn rather than answering a hold, so a picker's pictures
   // arrive one after another.
-  const thumbnailsDir = path.join(dataFolder, "thumbnails");
-  const thumbnailBudget = deps.thumbnailBudget ?? THUMBNAIL_BUDGET;
-  // A file a crash left behind, or one no row names any more, goes at start.
-  {
-    yield* Effect.orDie(files.mkdir(thumbnailsDir));
-    const named = new Set(
-      (yield* sql<{ readonly file: string }>`SELECT file FROM sites_thumbnails`.pipe(
-        Effect.orDie,
-      )).map((r) => r.file),
-    );
-    for (const name of yield* Effect.orDie(files.readdir(thumbnailsDir)))
-      if (!named.has(name)) yield* Effect.ignore(files.remove(path.join(thumbnailsDir, name)));
-  }
   // The thumbnail links a probe or a listing's rows showed, by their items.
   const noteThumbnails = (pictured: ReadonlyArray<readonly [ItemKey, string]>) =>
     noted(
@@ -10128,132 +10113,24 @@ export const makeSites = Effect.fn(function* (deps: {
         }),
       );
     });
-  // Past the cache's budget, the least recently served go, never `keep`.
-  const evict = (keep: ItemKey) =>
-    Effect.gen(function* () {
-      const total =
-        (yield* sql<{ readonly total: number | null }>`
-        SELECT sum(size) AS total FROM sites_thumbnails`)[0]?.total ?? 0;
-      if (total <= thumbnailBudget) return;
-      let left = total;
-      const rows = yield* sql<{
-        readonly site: string;
-        readonly id: string;
-        readonly file: string;
-        readonly size: number;
-      }>`SELECT site, id, file, size FROM sites_thumbnails ORDER BY served`;
-      for (const r of rows) {
-        if (left <= thumbnailBudget) break;
-        if (r.site === keep.site && r.id === keep.id) continue;
-        yield* sql`DELETE FROM sites_thumbnails WHERE site = ${r.site} AND id = ${r.id}`;
-        yield* Effect.ignore(files.remove(path.join(thumbnailsDir, r.file)));
-        left -= r.size;
-      }
-    }).pipe(Effect.orDie);
-  // Writes an item's thumbnail into the cache, replacing its last; one that
-  // can't be written is still served, only not kept.
-  const keepThumbnail = (item: ItemKey, url: string, type: string, bytes: Uint8Array) =>
-    Effect.gen(function* () {
-      const revision = createHash("sha256").update(bytes).digest("hex");
-      const file = createHash("sha256")
-        .update(JSON.stringify([item.site, item.id]))
-        .digest("hex");
-      const dest = path.join(thumbnailsDir, file);
-      const part = `${dest}.${yield* Random.nextIntBetween(0, 2 ** 31)}.part`;
-      const written = yield* Effect.result(
-        Effect.gen(function* () {
-          yield* files.mkdir(thumbnailsDir);
-          const w = yield* files.writer(part, false);
-          yield* Effect.ensuring(w.write(bytes), w.close);
-          yield* files.rename(part, dest);
-        }),
-      );
-      if (written._tag === "Failure") {
-        yield* Effect.ignore(files.remove(part));
-        yield* Effect.logWarning("a thumbnail couldn't be kept", written.failure);
-        return revision;
-      }
-      yield* sql`INSERT INTO sites_thumbnails (site, id, url, file, type, size, revision, served)
-        VALUES (${item.site}, ${item.id}, ${url}, ${file}, ${type}, ${bytes.length}, ${revision},
-          ${yield* stamped})
-        ON CONFLICT (site, id) DO UPDATE SET url = excluded.url, file = excluded.file,
-          type = excluded.type, size = excluded.size, revision = excluded.revision,
-          served = excluded.served`.pipe(Effect.orDie);
-      yield* evict(item);
-      return revision;
-    });
+  const fetchedOnce = onceEach<ThumbnailAnswer>();
   const thumbnail = (item: ItemKey): Effect.Effect<ThumbnailAnswer> =>
     Effect.gen(function* () {
       const url = yield* thumbnailLinkOf(item);
-      const cached = (yield* sql<{
-        readonly url: string;
-        readonly file: string;
-        readonly type: string;
-        readonly size: number;
-        readonly revision: string;
-      }>`SELECT url, file, type, size, revision FROM sites_thumbnails
-        WHERE site = ${item.site} AND id = ${item.id}`.pipe(Effect.orDie))[0];
-      if (cached !== undefined && (url === undefined || url === cached.url)) {
-        const bytes = yield* files
-          .read(path.join(thumbnailsDir, cached.file))
-          .pipe(Effect.orElseSucceed(() => undefined));
-        if (bytes !== undefined && bytes.length === cached.size) {
-          yield* sql`UPDATE sites_thumbnails SET served = ${yield* stamped}
-            WHERE site = ${item.site} AND id = ${item.id}`.pipe(Effect.orDie);
-          return {
-            _tag: "thumbnail",
-            type: cached.type,
-            bytes,
-            revision: cached.revision,
-          } as const;
-        }
-        // Gone from the folder: fetched again where its link is known.
-        yield* sql`DELETE FROM sites_thumbnails
-          WHERE site = ${item.site} AND id = ${item.id}`.pipe(Effect.orDie);
-      }
+      const kept = yield* deps.pictures.get(item, url);
+      if (kept !== undefined) return { _tag: "thumbnail", ...kept } as const;
       if (url === undefined) return { _tag: "absent" } as const;
-      // One fetch of an item's picture at a time: a second ask waits for
-      // the first's answer, and asks again itself only if the first was
-      // stopped.
-      const key = JSON.stringify([item.site, item.id, url]);
-      const fetched = Effect.gen(function* () {
-        const got = yield* fetchThumbnail(item.site, url);
-        if (got._tag !== "fetched") return got;
-        const revision = yield* keepThumbnail(item, url, got.type, got.bytes);
-        return { _tag: "thumbnail", type: got.type, bytes: got.bytes, revision } as const;
-      });
-      // The look for one going, its entry and its end go in together, so no
-      // stop between them leaves the item's next ask waiting on an answer
-      // that never comes, and no two asks both fetch.
-      return yield* Effect.uninterruptibleMask((restore) =>
+      return yield* fetchedOnce(
+        JSON.stringify([item.site, item.id, url]),
         Effect.gen(function* () {
-          const going = thumbnailsGoing.get(key);
-          if (going !== undefined)
-            return yield* restore(Deferred.await(going)).pipe(
-              Effect.catchCause((c) =>
-                Cause.hasInterruptsOnly(c) ? restore(thumbnail(item)) : Effect.failCause(c),
-              ),
-            );
-          const answer = Deferred.makeUnsafe<ThumbnailAnswer>();
-          thumbnailsGoing.set(key, answer);
-          return yield* restore(fetched).pipe(
-            Effect.onExit((exit) =>
-              Effect.andThen(
-                Effect.sync(() => {
-                  if (thumbnailsGoing.get(key) === answer) thumbnailsGoing.delete(key);
-                }),
-                Exit.isSuccess(exit)
-                  ? Deferred.succeed(answer, exit.value)
-                  : Cause.hasInterruptsOnly(exit.cause)
-                    ? Deferred.interrupt(answer)
-                    : Deferred.failCause(answer, exit.cause),
-              ),
-            ),
-          );
+          const got = yield* fetchThumbnail(item.site, url);
+          if (got._tag !== "fetched") return got;
+          const picture = yield* deps.pictures.keep(item, url, got.type, got.bytes);
+          return { _tag: "thumbnail", ...picture } as const;
         }),
+        thumbnail(item),
       );
     });
-  const thumbnailsGoing = new Map<string, Deferred.Deferred<ThumbnailAnswer>>();
 
   // ---- Site pages: a read, never an add (see docs/adr/0016-a-site-page-is-a-read.md).  Reads go on the
   // user's route through the reader's own client, under the site's pacing

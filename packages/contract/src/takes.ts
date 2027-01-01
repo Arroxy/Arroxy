@@ -77,6 +77,7 @@ export const takes = {
   message_at_most_characters: e("a message of at most {max} characters", { max: Schema.Int }),
   search_words: e("words separated by single spaces, with none at either end"),
   search_words_at_most_characters: e("words of at most {max} characters", { max: Schema.Int }),
+  note_at_most_characters: e("a note of at most {max} characters", { max: Schema.Int }),
   contact_at_most_characters: e("a contact of at most {max} characters", { max: Schema.Int }),
   at_most_screenshots: e("at most {max} screenshots", { max: Schema.Int }),
   // `names`: the fields, in one list.

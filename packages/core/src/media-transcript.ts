@@ -156,36 +156,70 @@ export const placedLines = (
         : [{ at: span.start, end: span.end, text: l.text, line }];
   });
 
-// The transcript file's line saying where its text came from.  English: the
-// core keeps no catalog of its own for the words of a file it writes.
-export const sourceLine = (t: {
-  readonly source: "uploaded" | "automatic" | "file";
-  readonly language?: string | undefined;
-  readonly inSpokenLanguage: boolean;
-}) =>
-  (t.source === "file"
-    ? "From the file's own subtitles"
-    : `From the ${t.source === "automatic" ? "site's automatic" : "uploader's"} captions`) +
-  `${t.language === undefined ? "" : `, ${t.language}`}` +
-  `${t.inSpokenLanguage ? "" : " (not confirmed as the spoken language)"}`;
+const languages = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
+// A language's English name; a site's own word for one, which is no tag, stays as it is.
+const languageNamed = (tag: string): string => {
+  try {
+    return languages.of(tag) ?? tag;
+  } catch {
+    return tag;
+  }
+};
+const sources = {
+  uploaded: "From the uploader's captions",
+  automatic: "From the site's automatic captions",
+  file: "From your file's own subtitles",
+  speech: "Written from the sound",
+  translated: "A translation",
+} as const;
+
+// The line of a saved text saying where it came from, in the words the window
+// has for it (`details.transcript.source`), so that a file and the page it was
+// saved from say the same.  `under`: the language of the translation that
+// stands under it.  English: the core keeps no catalog of its own for the words
+// of a file it writes.
+export const sourceLine = (
+  t: {
+    readonly source: keyof typeof sources;
+    readonly language?: string | undefined;
+    readonly inSpokenLanguage: boolean;
+  },
+  under?: string,
+) =>
+  [
+    sources[t.source],
+    ...(t.language === undefined ? [] : [languageNamed(t.language)]),
+    ...(t.inSpokenLanguage || t.source === "translated"
+      ? []
+      : ["maybe not the language it's spoken in"]),
+    ...(under === undefined ? [] : [`with a translation into ${languageNamed(under)}`]),
+  ].join(", ");
 
 interface Head {
   readonly title: string;
   readonly link: string;
   readonly source: string;
 }
+// A line to be saved, with its translation where both are asked for.
+type Saved = Line & { readonly under?: string | undefined };
+const says = (l: Line) => l.text.trim() !== "";
+// `below`: what ends a paragraph's line before the translation under it.  A
+// line that says nothing, as one a translation has nothing for, takes no room,
+// and a paragraph of such lines alone is left out.
 const paragraphs = (
-  lines: ReadonlyArray<Line>,
+  lines: ReadonlyArray<Saved>,
   chapters: ReadonlyArray<number> | undefined,
   lead: (time: string) => string,
+  below = "\n",
 ) =>
-  passagesOf(lines, chapters).map(
-    (p) =>
-      `${lead(clock(p.at))}${lines
-        .slice(p.first, p.last + 1)
-        .map((l) => l.text)
-        .join(" ")}\n`,
-  );
+  passagesOf(lines, chapters).flatMap((p) => {
+    const its = lines.slice(p.first, p.last + 1).filter(says);
+    if (its.length === 0) return [];
+    const under = its.flatMap((l) => l.under ?? []).join(" ");
+    return [
+      `${lead(clock(p.at))}${its.map((l) => l.text).join(" ")}${under === "" ? "" : below + under}\n`,
+    ];
+  });
 
 // The file beside the media, `<stem>.transcript.txt`: the item's title, its
 // link and where the transcript came from, a blank line, then each passage
@@ -205,11 +239,12 @@ export type TranscriptFormat = "text" | "timed_text" | "markdown" | SubtitleForm
 
 // The text of the file a transcript is saved as, with its ending.  A
 // subtitle file is made from the lines as they were said, one cue each;
-// the others from passages.
+// the others from passages.  A translation stands under the line, or the
+// passage, it is of.
 export const savedAs = (
   format: TranscriptFormat,
   head: Head,
-  lines: ReadonlyArray<Line>,
+  lines: ReadonlyArray<Saved>,
   chapters?: ReadonlyArray<number>,
 ): { readonly text: string; readonly ext: string } => {
   switch (format) {
@@ -234,7 +269,7 @@ export const savedAs = (
           `<${head.link}>  `,
           head.source,
           "",
-          ...paragraphs(lines, chapters, (t) => `**${t}** `),
+          ...paragraphs(lines, chapters, (t) => `**${t}** `, "  \n"),
         ].join("\n"),
         ext: "md",
       };
@@ -242,9 +277,46 @@ export const savedAs = (
       return {
         text: writeSubtitles(
           format,
-          lines.map((l) => ({ start: l.at, end: l.end, text: l.text })),
+          lines.filter(says).map((l) => ({
+            start: l.at,
+            end: l.end,
+            text: l.under === undefined ? l.text : `${l.text}\n${l.under}`,
+          })),
         ),
         ext: format,
       };
   }
+};
+
+/**
+ * The places of the lines that a write names by their times (contract, writes.ts,
+ * `LinesOf`), first and last; undefined where none is there.  Captions may
+ * overlap, and a line named by its own times is meant alone.
+ */
+export const linesNamed = (
+  lines: ReadonlyArray<{ readonly at: number; readonly end: number }>,
+  { from, to }: { readonly from: number; readonly to: number },
+): { readonly first: number; readonly last: number } | undefined => {
+  if (lines.length === 0) return undefined;
+  if (to <= from) {
+    // Times are shown by the second, so one that begins within it is the one meant.
+    const second = Math.floor(from / 1000);
+    const begins = lines.findIndex((l) => Math.floor(l.at / 1000) === second);
+    const n =
+      begins >= 0
+        ? begins
+        : Math.max(
+            0,
+            lines.findLastIndex((l) => l.at <= from),
+          );
+    return { first: n, last: n };
+  }
+  const those = (is: (l: { readonly at: number; readonly end: number }) => boolean) => {
+    const first = lines.findIndex(is);
+    return first < 0 ? undefined : { first, last: lines.findLastIndex(is) };
+  };
+  const within = those((l) => l.at >= from && l.end <= to);
+  return within && lines[within.first]!.at === from && lines[within.last]!.end === to
+    ? within
+    : those((l) => l.at < to && l.end > from);
 };

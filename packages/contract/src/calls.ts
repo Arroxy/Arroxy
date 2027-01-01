@@ -67,6 +67,10 @@ import {
   DeviceField,
   GateField,
   OwnFolderField,
+  TextModelField,
+  AiServiceField,
+  AiChatField,
+  AiAnswerField,
   EntryField,
   ItemField,
   ProfileField,
@@ -83,6 +87,7 @@ import {
   SiteField,
   TaskField,
   ListedTaskState,
+  MakingTexts,
   MadeResult,
   ListedField,
   PassageField,
@@ -111,6 +116,13 @@ import {
   GateMany,
   GateOne,
   OwnFolderMany,
+  TextModelMany,
+  TextModelOne,
+  AiServiceMany,
+  AiServiceOne,
+  AiChatOne,
+  AiAnswerMany,
+  AiAnswerOne,
   DeviceOne,
   OwnFolderOne,
   VoteOne,
@@ -161,6 +173,7 @@ import {
   DiagnosticsOne,
   FeedbackOne,
   FoundFileOne,
+  BesideFileOne,
   ImportOne,
   GoBackOne,
   ResetOne,
@@ -172,6 +185,8 @@ import {
   EditItem,
   EditPayload,
   OwnFolderNew,
+  FoundFileNew,
+  AiServiceNew,
   ProfileGroupNew,
   ProfileNew,
   RemovePayload,
@@ -226,8 +241,9 @@ export const Refusal = annotate(
 
 // ---- Reports.
 
-// A ref a write named: any ref, or a found file, which only a write names.
-const Named = anyOf([Ref, FoundFileOne]);
+// A ref a write named: any ref, or a found file or a document beside one, which only a write names.
+// Named in the schema, or every skip would hold it whole.
+const Named = annotate(anyOf([Ref, FoundFileOne, BesideFileOne]), { identifier: "NamedRef" });
 
 // What one ref of a write didn't do: a code, how many records it covers and
 // the ref that lists them, whatever the code; an add's own skip, of an
@@ -282,7 +298,9 @@ export const PlaybackPaths = struct({
 });
 
 // The ref an item named: as `Named`, or a create under a generated key.
-const ItemRef = opaque(anyOf([Named, ProfileNew, ProfileGroupNew, DeviceNew, OwnFolderNew]));
+const ItemRef = opaque(
+  anyOf([Named, ProfileNew, ProfileGroupNew, DeviceNew, OwnFolderNew, FoundFileNew, AiServiceNew]),
+);
 
 // The question before an item's files go to the trash, a list's among them
 // (core, standing.ts): how many files go, of how many things, with those no
@@ -328,6 +346,15 @@ export const TrashQuestion = struct({
   staying: Schema.Int,
 });
 
+// `texts`: the transcripts Arroxy made.  `chats`: the files an AI was asked
+// about, for a summary alone too, which a client that knows no `apart` calls
+// chats; `apart`, beside it where there is any: how many of those files have a
+// summary and how many a chat.
+const Forgets = {
+  texts: Schema.Int,
+  chats: Schema.Int,
+  apart: opt(struct({ summaries: Schema.Int, chats: Schema.Int })),
+};
 // One per batch item, in order.
 export const RefReport = struct({
   // As the item named it, opaque like every ref the core composes: a
@@ -347,13 +374,28 @@ export const RefReport = struct({
     hidden: "Hidden from pickers",
     refused: "Not changed; skipped says why",
   }),
-  created: opt(CoreRef), // the key a create under a generated key got; a feedback send, which makes no record, answers `sent`
+  created: opt(opaque(Named)), // the key a create under a generated key got, or the file one opened by its path is; a feedback send, which makes no record, answers `sent`
   changed: arr(PathIn),
   layer: opt(LayerCode), // where choices landed (an only task's go to its add)
   skipped: arr(Skip),
   trash: opt(TrashQuestion), // a dry run's, for an item's removal
+  // Of a removal, and of forgetting an own folder's missing files, where it
+  // takes any: the transcripts Arroxy made of those files and the summaries
+  // and chats about them, which can't come back.  A dry run says what would go.  Beside them,
+  // and not counted in them, what goes along only on another yes: `forGood`, on
+  // the report's `delete_for_good`, and `unknownToo`, on its `trash_unknown_too`.
+  forgets: opt(
+    struct({ ...Forgets, forGood: opt(struct(Forgets)), unknownToo: opt(struct(Forgets)) }),
+  ),
   // A `play`'s paths, to the session that asked alone.
   playback: opt(PlaybackPaths),
+  // Beside the `playback` of a file from the disk, which plays whole as its
+  // `media`: where the person left it; absent for one never played, or played
+  // to its end.
+  leftAt: opt(Offset),
+  // A `show`'s, to the session that asked alone: the document's path on the
+  // daemon's loopback server, as `PlaybackPaths` has them, and its size.
+  document: opt(struct({ path: OwnText, size: Bytes })),
   reach: struct({ tasks: Tally, adds: Tally }), // how far the change reaches
   notices: arr(Notice),
   // What applies to the change just made, such as Remove's, Update's,
@@ -499,6 +541,8 @@ const findExtras = {
       name: "By name, A to Z, numbers in it by their value",
       relevance:
         "Of items found by a text: those whose name holds it, then those whose transcript says it, then those whose site's description does, the best match first in each",
+      listed:
+        "Of items a list holds: by their numbers in it, then those of the lists it holds, newest first",
       site: "By the site it is from, A to Z as by name; tasks from no site come last",
       channel:
         "By who made it, such as its channel, A to Z as by name, a link's own file by its host; tasks that name no one come last",
@@ -510,6 +554,7 @@ const findExtras = {
         "By the folder an ended task's files are in, A to Z as by name, a list by the one that holds all of its downloads'; tasks without a file come last",
       progress:
         "By how much of it is downloaded, the furthest along first; lists, and tasks that haven't begun, whose size isn't known, or that ended, come last",
+      read: "By when the person last opened an item's text, latest first; those never opened come last",
       newest:
         "By when an item's newest file was made, a list's of all it holds, newest first; items without files come last",
     }),
@@ -544,7 +589,13 @@ const gateQuery = {
   of: ofRecords(oneOf([GateMany, GateOne])),
   fields: onlyFields(GateField),
 } as const;
-type Query = Queries[number] | typeof folderQuery | typeof gateQuery;
+const textQueries = [
+  { of: ofRecords(oneOf([TextModelMany, TextModelOne])), fields: onlyFields(TextModelField) },
+  { of: ofRecords(oneOf([AiServiceMany, AiServiceOne])), fields: onlyFields(AiServiceField) },
+  { of: ofRecords(AiChatOne), fields: onlyFields(AiChatField) },
+  { of: ofRecords(oneOf([AiAnswerMany, AiAnswerOne])), fields: onlyFields(AiAnswerField) },
+] as const;
+type Query = Queries[number] | typeof folderQuery | typeof gateQuery | (typeof textQueries)[number];
 const findOf = <Qx extends Query>(q: Qx) =>
   checked(struct({ ...q, ...findExtras }), oneMode as never);
 const watchOf = <Qx extends Query>(q: Qx) =>
@@ -602,6 +653,10 @@ export const FindQuery = annotate(
     commentsFind,
     findOf(folderQuery),
     answersFind,
+    findOf(textQueries[0]),
+    findOf(textQueries[1]),
+    findOf(textQueries[2]),
+    findOf(textQueries[3]),
   ]),
   {
     identifier: "FindQuery",
@@ -612,8 +667,13 @@ const next = opt(PageToken);
 // On a set's first page: how many records the set holds, and its actions,
 // each a verb with its reach (outcomes.ts, Action).  The core works out
 // which verbs apply to which records; a client shows them and sends their
-// calls unread.
-const setPage = { total: opt(Tallied), actions: opt(arr(Action)) };
+// calls unread.  Of a set of things that names lists, `makingText`: the queue's
+// figure of the texts being made, of that set alone.
+const setPage = {
+  total: opt(Tallied),
+  actions: opt(arr(Action)),
+  makingText: opt(MakingTexts),
+};
 export const FindPage = oneOf([
   // `problem`: a site page's rows that this read couldn't give, such as a
   // next page the site held or refused, which is no end of the rows.
@@ -652,7 +712,15 @@ export const FindPage = oneOf([
 // the watch sends each record that changes, or `left` for one that isn't in the
 // set, whether the client has it or not.
 export const WatchPayload = annotate(
-  anyOf([...watches, watchOf(gateQuery), watchOf(folderQuery)]),
+  anyOf([
+    ...watches,
+    watchOf(gateQuery),
+    watchOf(folderQuery),
+    watchOf(textQueries[0]),
+    watchOf(textQueries[1]),
+    watchOf(textQueries[2]),
+    watchOf(textQueries[3]),
+  ]),
   {
     identifier: "WatchPayload",
   },
@@ -672,6 +740,7 @@ export const WatchEvent = oneOf([
   // client was sent before the cursor; the client ignores it.
   tagged("left", { cursor: Cursor, ref: CoreRef }),
   tagged("counts", { cursor: Cursor, groups: arr(Group) }),
+  // Of a set of tasks alone: another set's are read with its first page.
   tagged("actions", { cursor: Cursor, total: Tallied, actions: arr(Action) }),
   tagged("live", { cursor: Cursor }),
 ]);
@@ -679,7 +748,7 @@ export const WatchEvent = oneOf([
 export const WaitPayload = struct({
   ref: reqDescribed(
     WaitableRef,
-    "The download or add to wait for, or a set of downloads by a where; or a result, until its transcript is no longer being got",
+    "The download or add to wait for, or a set of downloads by a where; or one file, until its transcript is no longer being got",
   ),
   // Answer after this long, settled or not, measured on the core's clock
   // from when the call arrives, so no client's clock matters.
@@ -714,9 +783,11 @@ export const WaitPayload = struct({
 // task or add the core has none of is refused as `invalid`, `not_found` at
 // `ref`: a mistyped id must not read as a wait that ended.
 //
+// Waiting on a result or a found file waits for its `makingText` too, until all
+// of it has ended or waits for a person: for a language, or for Resume.
 // Waiting on a result waits for `transcriptGetting` to go, at once where none
 // goes on, or where the queue's pause holds it, which `onPerson` counts.  It
-// has no groups, and waits on a person for nothing else: what only one can
+// has no groups, and waits on a person for nothing more: what only one can
 // lift ends the getting, and the result's record says so (`transcriptChecked`).
 //
 // `made`, once settled: what the downloads that are done brought, for whoever
@@ -740,7 +811,7 @@ export const WaitAnswer = struct({
   groups: arr(Group),
   onPerson: struct({
     count: Schema.Int,
-    of: CoreRef,
+    of: opaque(Named),
     tasks: arr(
       struct({
         ref: TaskOne,
@@ -838,6 +909,10 @@ export const GetPayload = annotate(
     getOf(SiteOne, SiteField),
     getOf(DeviceOne, DeviceField),
     getOf(OwnFolderOne, OwnFolderField),
+    getOf(TextModelOne, TextModelField),
+    getOf(AiServiceOne, AiServiceField),
+    getOf(AiChatOne, AiChatField),
+    getOf(AiAnswerOne, AiAnswerField),
     getOf(GateOne, GateField),
     getOf(SitePageOne, SitePageField),
     getOf(SearchSuggestionsOne, SearchSuggestionsField),

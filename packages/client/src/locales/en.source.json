@@ -853,6 +853,18 @@
     "started_over_drive": {
       "text": "Started over: the drive lost part of the file while it was being saved",
       "note": "Note on a download of a file that Arroxy began again from the beginning by itself, as started_over: here because the drive (a memory stick, disk or network share) it saved to was pulled out and put back, or failed for a moment, so part of the file never reached it."
+    },
+    "signs_out_everywhere": {
+      "text": "{name} will be signed out everywhere on this computer, in your terminal too",
+      "note": "Shown before the person signs a program out in Arroxy, since it is the same sign-in they use outside Arroxy. {name} is the program, such as Claude Code."
+    },
+    "switches_everywhere": {
+      "text": "{name} will use the new account everywhere on this computer, in your terminal too",
+      "note": "Shown before the person switches a program to another account in Arroxy, since it is the same sign-in they use outside Arroxy. {name} is the program, such as Claude Code."
+    },
+    "sign_in_stays": {
+      "text": "{name} couldn't be signed out, so its sign-in is still on this computer. Once the program works again, start Arroxy anew, and it signs it out",
+      "note": "Said after the person removed a second account of an AI program, such as Claude Code, that couldn't be signed out because the program is gone or failed. {name} is what they called the account."
     }
   },
   "hold": {
@@ -1536,6 +1548,14 @@
       "text": "Put back",
       "note": "Button on something the person took out of the Library; shows it in the Library again. It undoes Take out of the Library: keep the two parallel."
     },
+    "make_course": {
+      "text": "Make its folder a course",
+      "note": "In the menu of a video or song from a folder of the person's own: shows that folder as one course, its files as lessons and the folders in it as sections. Nothing on the disk changes."
+    },
+    "not_a_course": {
+      "text": "Not a course: show its files one by one",
+      "note": "In the menu of a course Arroxy made of a folder of the person's own: its files show in the Library by themselves again. It undoes Make its folder a course."
+    },
     "get_missing": {
       "text": "Get all that is missing",
       "note": "Button on a playlist or channel in the Library; downloads everything of it that was chosen but never arrived, such as failed or cancelled downloads."
@@ -2200,6 +2220,34 @@
     "turn_on_link_profiles": {
       "text": "Try it",
       "note": "Button of the notice that the app can pick a profile by itself: switches that on. A message with Undo follows."
+    },
+    "check_service": {
+      "text": "Check this AI again",
+      "note": "Action on an AI the person can connect to Arroxy, such as Claude Code or OpenAI. Looks again whether it can answer."
+    },
+    "sign_in_service": {
+      "text": "Sign in",
+      "note": "Action on an AI the person can connect to Arroxy, such as Claude Code or OpenAI. The program opens its own sign-in page in the browser."
+    },
+    "stop_signing_in": {
+      "text": "Stop signing in",
+      "note": "Action on an AI the person can connect to Arroxy, such as Claude Code or OpenAI. Ends a sign-in that waits in the browser."
+    },
+    "switch_account": {
+      "text": "Switch account",
+      "note": "Action on an AI the person can connect to Arroxy, such as Claude Code or OpenAI. Signs in with another account in place of this one."
+    },
+    "sign_out_service": {
+      "text": "Sign out",
+      "note": "Action on an AI the person can connect to Arroxy, such as Claude Code or OpenAI. Ends the program's sign-in."
+    },
+    "add_account": {
+      "text": "Add another account",
+      "note": "Action on an AI the person can connect to Arroxy, such as Claude Code or OpenAI. Arroxy then has a second account of the same program."
+    },
+    "remove_service": {
+      "text": "Remove this AI, with its key or sign-in",
+      "note": "Action on an AI the person can connect to Arroxy, such as Claude Code or OpenAI. Its key, or a second account's sign-in, is deleted."
     }
   },
   "action_on": {
@@ -2534,8 +2582,8 @@
       "note": "Answer of Find it, or of Move to trash, for a downloaded file it could not locate. {path} is where the file used to be; {why} says why: no folder Arroxy searches has it, the folder it was in is gone too (then the person can take the download off Arroxy's list, which deletes nothing), its drive isn't connected, a folder Arroxy searches is on a drive that didn't respond, or the file the person chose ({file}) could not be read, isn't there or is a folder, or already belongs to another download. {candidates}, files with the same name, is not shown."
     },
     "not_opened": {
-      "text": "Not opened: {why, select, not_here {only a client on the computer Arroxy runs on can open a file} not_done {the download isn't finished} no_file {its file isn't there} offline {its drive isn't connected} refused {this computer won't open that path} shown {its folder was shown instead} no_app {no app on this computer opens this kind of file, so its folder was shown} no_display {the computer Arroxy runs on has no screen to open it on} no_chooser {this computer couldn't show a window to choose an app in} failed {the computer's opener couldn't be started} other {{why}}}",
-      "note": "Reason a finished download's file was not opened in its app. {why} says why: the client is not on the computer running Arroxy, the download isn't finished, the file is gone, its drive isn't connected, the path is one the computer won't open, the file's folder was shown instead because the file isn't a kind that only shows or plays, no app on the computer opens files of its kind (so its folder was shown), the computer Arroxy runs on has no screen at all (such as a server), no window came after “Open with…” (action.open_with) that asks which app to use, or the computer's opener couldn't start."
+      "text": "Not opened: {why, select, not_here {only a client on the computer Arroxy runs on can open a file} not_done {the download isn't finished} no_file {its file isn't there} offline {its drive isn't connected} refused {this computer won't open that path} shown {its folder was shown instead} no_app {no app on this computer opens this kind of file, so its folder was shown} no_display {the computer Arroxy runs on has no screen to open it on} no_chooser {this computer couldn't show a window to choose an app in} not_shown {Arroxy can't show this kind of file} failed {the computer's opener couldn't be started} other {{why}}}",
+      "note": "Reason a finished download's file was not opened in its app. {why} says why: the client is not on the computer running Arroxy, the download isn't finished, the file is gone, its drive isn't connected, the path is one the computer won't open, the file's folder was shown instead because the file isn't a kind that only shows or plays, no app on the computer opens files of its kind (so its folder was shown), the computer Arroxy runs on has no screen at all (such as a server), no window came after “Open with…” (action.open_with) that asks which app to use, Arroxy has no view of its own for a document of this kind, as it has for a PDF, or the computer's opener couldn't start."
     },
     "not_saved": {
       "text": "Not saved: {why, select, no_transcript {this download has no such transcript} offline {its drive isn't connected} path_too_long {its name would be too long for that folder} failed {its folder couldn't be written to} other {{why}}}",
@@ -2602,6 +2650,10 @@
     "not_built": {
       "text": "Known to this core but not built yet",
       "note": "Validation message that a feature or option is recognised but not yet implemented."
+    },
+    "comes_later": {
+      "text": "Comes in a later release of Arroxy",
+      "note": "Validation message, often alone, that what the person asked for is not in this release of Arroxy and will be in a later one."
     },
     "file_not_built": {
       "text": "Arroxy can't take a file from your computer yet; give it a link",
@@ -2826,8 +2878,8 @@
         "note": "Checkbox in the question that resets the app: the download profiles the person made. {count} is how many there are."
       },
       "sign_ins": {
-        "text": "Sign-ins ({count, plural, one {# site} other {# sites}})",
-        "note": "Checkbox in the question that resets the app: the accounts Arroxy is signed in with. {count} is the number of sites."
+        "text": "Sign-ins ({count, plural, one {# site} other {# sites}}{services, plural, =0 {} one { and # AI service} other { and # AI services}})",
+        "note": "Checkbox in the question that resets the app: the accounts Arroxy is signed in with. {count} is the number of sites. {services} is the number of AI services the person set up, such as OpenAI with their key; that part is left out at 0."
       },
       "downloads": {
         "text": "Downloads list ({count, number})",
@@ -2844,8 +2896,8 @@
         "note": "Line under the My own profiles checkbox in the question that resets the app: the profiles go, and each can be brought back from the profiles screen."
       },
       "sign_ins": {
-        "text": "{sites, plural, =0 {Your sign-in settings and site keys go.} other {Arroxy signs out of each and forgets it.{settings, plural, =0 {} other { Your sign-in settings and site keys go too.}}}} Can't be undone.",
-        "note": "Line under the Sign-ins checkbox in the question that resets the app. {sites} is how many sites it is signed in to; each: every one of them. {settings} is how many settings about sign-ins the person changed, such as the browser or cookies file they come from or a site's own key; that sentence is left out at 0. Keep the space at its start."
+        "text": "{sites, plural, =0 {{settings, plural, =0 {} other {Your sign-in settings and site keys go.}}} other {Arroxy signs out of each and forgets it.{settings, plural, =0 {} other { Your sign-in settings and site keys go too.}}}}{services, plural, =0 {} one { The AI service you set up goes, its key with it.} other { The AI services you set up go, their keys with them.}} Can't be undone.",
+        "note": "Line under the Sign-ins checkbox in the question that resets the app. {sites} is how many sites it is signed in to; each: every one of them. {settings} is how many settings about sign-ins the person changed, such as the browser or cookies file they come from or a site's own key; that sentence is left out at 0. {services} is how many AI services the person set up, such as OpenAI with their own key; that sentence is left out at 0. Keep the space at the start of each sentence that has one."
       },
       "downloads": {
         "text": "Every row goes.{running, plural, =0 {} one { # running download stops.} other { # running downloads stop.}}{unfinished, plural, =0 {} one { # unfinished file is deleted.} other { # unfinished files are deleted.}} Can't be undone.",
@@ -2905,6 +2957,76 @@
     "cut": {
       "text": "Arroxy stopped during the reset. If the reset had begun, it goes on by itself once Arroxy runs again, and a notice says what was reset.",
       "note": "Brief pop-up said when Arroxy's background service ended, as in a crash, while it was resetting what the person picked. It isn't known here whether the reset had begun. One that had is finished by itself at the next start, and a notice then lists what was reset; one that hadn't is gone, and the person may press Reset again."
+    }
+  },
+  "ai_key": {
+    "unencrypted": {
+      "text": "This address doesn't start with https, so your key and what a video says travel unencrypted. On another network, such as a café's, they go to whatever answers at this address. An https address prevents both.",
+      "note": "On Settings, AI. Under the field for the key of an AI server on another computer of the person's network, whose address starts with http. “What a video says” is its transcript, which goes to the server with the key. “They” are both. “Whatever answers”: a stranger's computer may have the same address there."
+    },
+    "if_unencrypted": {
+      "text": "If this is another computer on your network and its address doesn't start with https, your key and what a video says travel unencrypted. On another network, such as a café's, they go to whatever answers at that address. An https address prevents both.",
+      "note": "Under the field for the key of an AI server whose address the person types beside it, and on the command line before it asks for an AI's key. Arroxy doesn't know the address yet there, so the person checks whether it applies. “They” are the key and what the video says."
+    }
+  },
+  "ready_question": {
+    "summary": {
+      "name": {
+        "text": "Summary",
+        "note": "Button over the question field of a chat with an AI about a video. One press asks a ready question."
+      },
+      "ask": {
+        "text": "Sum up this video",
+        "note": "The question the button Summary asks an AI about a video, in the person’s own words. The AI answers in the language it is written in."
+      }
+    },
+    "points": {
+      "name": {
+        "text": "Key points",
+        "note": "Button over the question field of a chat with an AI about a video. One press asks a ready question."
+      },
+      "ask": {
+        "text": "List the key points",
+        "note": "The question the button Key points asks an AI about a video, in the person’s own words. The AI answers in the language it is written in."
+      }
+    },
+    "chapters": {
+      "name": {
+        "text": "Chapters",
+        "note": "Button over the question field of a chat with an AI about a video. One press asks a ready question."
+      },
+      "ask": {
+        "text": "Split it into chapters, each with the time it begins",
+        "note": "The question the button Chapters asks an AI about a video, in the person’s own words. The AI answers in the language it is written in."
+      }
+    },
+    "quiz": {
+      "name": {
+        "text": "Quiz me",
+        "note": "Button over the question field of a chat with an AI about a video. One press asks a ready question."
+      },
+      "ask": {
+        "text": "Ask me five questions about it, and give the answers at the end",
+        "note": "The question the button Quiz me asks an AI about a video, in the person’s own words. The AI answers in the language it is written in."
+      }
+    }
+  },
+  "forgets": {
+    "line": {
+      "text": "Deleted for good: {what}.",
+      "note": "Line before a question whether videos, or a folder of them, leave Arroxy’s Library: what is deleted with them and can’t come back. {what} is one or more of the next three, joined as a list."
+    },
+    "texts": {
+      "text": "{count, plural, one {# transcript Arroxy made} other {# transcripts Arroxy made}}",
+      "note": "Part of the line “Deleted for good”: transcripts that Arroxy made by listening to the videos or by translating, unlike those their sites gave."
+    },
+    "summaries": {
+      "text": "{count, plural, one {# summary} other {# summaries}}",
+      "note": "Part of the line “Deleted for good”: summaries of videos that an AI wrote when the person asked for them."
+    },
+    "chats": {
+      "text": "{count, plural, one {# chat} other {# chats}}",
+      "note": "Part of the line “Deleted for good”: what the person asked an AI about a video, with its answers. One video has one chat, so several chats are about several videos."
     }
   },
   "terms": {
@@ -3388,9 +3510,13 @@
       "text": "{count, plural, one {# new} other {# new}}",
       "note": "Beside a folder in the Library's Folders and in the command line's `folder list`, after when it was synced: how many new files were found then."
     },
+    "changed": {
+      "text": "{count, plural, one {# changed} other {# changed}}",
+      "note": "Beside a folder in the Library's Folders and in the command line's `folder list`, after when it was synced: how many of its files had changed since the sync before."
+    },
     "nothingNew": {
       "text": "nothing new",
-      "note": "Beside a folder in the Library's Folders and in the command line's `folder list`, after when it was synced: no new file was found."
+      "note": "Beside a folder in the Library's Folders and in the command line's `folder list`, after when it was synced: no new or changed file was found."
     },
     "notFound": {
       "text": "{count, plural, one {# not found} other {# not found}}",
@@ -4362,6 +4488,18 @@
       "about": {
         "text": "Runs the scripts YouTube's player and site proofs need",
         "note": "What a tool does, shown under its name in Settings › Updates and tools: the JavaScript runtime, which runs the scripts YouTube's player and site proofs need."
+      }
+    },
+    "tinyasr": {
+      "about": {
+        "text": "Makes transcripts from the sound, on this computer",
+        "note": "What a tool does, shown under its name in Settings › Updates and tools: tinyasr, which listens to a video's sound and writes down what is said, without sending it anywhere."
+      }
+    },
+    "tinytranslate": {
+      "about": {
+        "text": "Translates transcripts, on this computer",
+        "note": "What a tool does, shown under its name in Settings › Updates and tools: tinytranslate, which translates a video's transcript into another language, without sending it anywhere."
       }
     },
     "vibe-server": {
@@ -5371,6 +5509,10 @@
         "text": "Same as Arroxy",
         "note": "What the title language setting means while the user leaves it empty: YouTube's titles come in the same language as Arroxy's own window. Shown as the setting's value and as the first choice of its menu, above the languages."
       },
+      "until_picked": {
+        "text": "Not picked yet",
+        "note": "What the setting for the person's languages means while it is empty: Arroxy adds each language they pick when they translate or ask an AI. Shown as the setting's value and as the first choice of its menu, above the languages."
+      },
       "none": {
         "text": "None",
         "note": "What a file or browser setting means while the user leaves it empty: nothing is read. Shown as the setting's value or an empty field's placeholder."
@@ -5812,6 +5954,186 @@
       "settings": {
         "text": "settings",
         "note": "Name of a part of a reset inside a notice's sentence, in a list, as in \"downloads list and sign-ins\". The app's settings."
+      }
+    },
+    "TextState": {
+      "waiting": {
+        "text": "Waits its turn",
+        "note": "Where work on a video’s transcript or translation stands."
+      },
+      "paused": {
+        "text": "Waits for downloads to resume",
+        "note": "Where work on a video’s transcript or translation stands. Downloads are paused, and the site’s captions are asked for first."
+      },
+      "asking_site": {
+        "text": "Asking the site for its captions",
+        "note": "Where work on a video’s transcript or translation stands."
+      },
+      "getting_model": {
+        "text": "Getting the model it needs",
+        "note": "Where work on a video’s transcript or translation stands. The model is a file that runs on the person’s computer."
+      },
+      "language_needed": {
+        "text": "Waits for you to say which language is spoken",
+        "note": "Where work on a video’s transcript or translation stands."
+      },
+      "writing": {
+        "text": "Being written",
+        "note": "Where work on a video’s transcript or translation stands."
+      },
+      "unwritten": {
+        "text": "Ended without a text",
+        "note": "Where work on a video’s transcript or translation stands."
+      }
+    },
+    "TextUnwritten": {
+      "stopped": {
+        "text": "It was stopped",
+        "note": "Why Arroxy couldn’t make a video’s transcript or translate it. By the person."
+      },
+      "restarted": {
+        "text": "Arroxy closed meanwhile, and doing it again may cost money",
+        "note": "Why Arroxy couldn’t make a video’s transcript or translate it. A paid AI translates."
+      },
+      "ai_changed": {
+        "text": "The AI moved to another address meanwhile, or can cost money now",
+        "note": "Why Arroxy stopped translating a video’s transcript: nothing more was sent, and the person may ask again. The AI is one of theirs."
+      },
+      "site": {
+        "text": "The site gave no answer; it can be made from the sound",
+        "note": "Why Arroxy couldn’t make a video’s transcript or translate it."
+      },
+      "no_sound": {
+        "text": "The file has no sound",
+        "note": "Why Arroxy couldn’t make a video’s transcript or translate it."
+      },
+      "no_speech": {
+        "text": "Nothing is said in it",
+        "note": "Why Arroxy couldn’t make a video’s transcript or translate it."
+      },
+      "no_text": {
+        "text": "There is no transcript to translate",
+        "note": "Why Arroxy couldn’t make a video’s transcript or translate it."
+      },
+      "no_model": {
+        "text": "No model on this computer knows the language well enough",
+        "note": "Why Arroxy couldn’t make a video’s transcript or translate it."
+      },
+      "model_failed": {
+        "text": "The model couldn’t be downloaded",
+        "note": "Why Arroxy couldn’t make a video’s transcript or translate it."
+      },
+      "away": {
+        "text": "The file isn’t where it was, or its drive isn’t connected",
+        "note": "Why Arroxy couldn’t make a video’s transcript or translate it."
+      },
+      "ai": {
+        "text": "The AI didn’t answer",
+        "note": "Why Arroxy couldn’t make a video’s transcript or translate it."
+      },
+      "failed": {
+        "text": "Something went wrong",
+        "note": "Why Arroxy couldn’t make a video’s transcript or translate it."
+      }
+    },
+    "AiState": {
+      "off": {
+        "text": "Off",
+        "note": "How an AI the person can connect to Arroxy stands, such as OpenAI or Ollama. Turned off by the person."
+      },
+      "unset": {
+        "text": "Needs a key or an address",
+        "note": "How an AI the person can connect to Arroxy stands, such as OpenAI or Ollama."
+      },
+      "checking": {
+        "text": "Checking…",
+        "note": "How an AI the person can connect to Arroxy stands, such as OpenAI or Ollama."
+      },
+      "signing_in": {
+        "text": "Waits for you to finish signing in, in your browser",
+        "note": "How an AI the person can connect to Arroxy stands, such as Claude Code or Codex."
+      },
+      "ready": {
+        "text": "Ready",
+        "note": "How an AI the person can connect to Arroxy stands, such as OpenAI or Ollama."
+      },
+      "trouble": {
+        "text": "Can’t answer now",
+        "note": "How an AI the person can connect to Arroxy stands, such as OpenAI or Ollama."
+      }
+    },
+    "AiTrouble": {
+      "missing": {
+        "text": "Not on this computer",
+        "note": "Why an AI the person has gives no answer."
+      },
+      "outdated": {
+        "text": "Too old for Arroxy to ask it safely",
+        "note": "Why an AI the person has gives no answer: the program must be updated first."
+      },
+      "signed_out": {
+        "text": "Not signed in, or its key isn’t accepted",
+        "note": "Why an AI the person has gives no answer."
+      },
+      "limit": {
+        "text": "Its limit is reached",
+        "note": "Why an AI the person has gives no answer."
+      },
+      "unreachable": {
+        "text": "Can’t be reached",
+        "note": "Why an AI the person has gives no answer."
+      },
+      "no_such_model": {
+        "text": "It no longer has this model",
+        "note": "Why an AI the person has gives no answer."
+      },
+      "too_long": {
+        "text": "The text is longer than this model can read",
+        "note": "Why an AI the person has gives no answer."
+      },
+      "changed": {
+        "text": "It moved to another address meanwhile, or can cost money now",
+        "note": "Why an AI the person has gives no answer: nothing was sent to it, and the person may ask again."
+      },
+      "failed": {
+        "text": "It failed",
+        "note": "Why an AI the person has gives no answer."
+      }
+    },
+    "AiColour": {
+      "blue": {
+        "text": "Blue",
+        "note": "The colour of the dot that tells two accounts of one AI program apart."
+      },
+      "green": {
+        "text": "Green",
+        "note": "The colour of the dot that tells two accounts of one AI program apart."
+      },
+      "orange": {
+        "text": "Orange",
+        "note": "The colour of the dot that tells two accounts of one AI program apart."
+      },
+      "pink": {
+        "text": "Pink",
+        "note": "The colour of the dot that tells two accounts of one AI program apart."
+      },
+      "purple": {
+        "text": "Purple",
+        "note": "The colour of the dot that tells two accounts of one AI program apart."
+      }
+    },
+    "AiEffort": {
+      "low": {
+        "text": "Low",
+        "note": "How long an AI model thinks before it answers."
+      },
+      "medium": {
+        "text": "Medium",
+        "note": "How long an AI model thinks before it answers."
+      },
+      "high": {
+        "text": "High",
+        "note": "How long an AI model thinks before it answers."
       }
     }
   },
@@ -6435,6 +6757,16 @@
         "note": "Option for which hardware converts video: never use the graphics card, only the main processor. The part after the colon explains the choice."
       }
     },
+    "play_in": {
+      "arroxy": {
+        "text": "In Arroxy",
+        "note": "Option of the setting 'Where the Library plays': a video or song plays in Arroxy's own player."
+      },
+      "player": {
+        "text": "In your own player",
+        "note": "Option of the setting 'Where the Library plays': a video or song opens in the app the computer opens such files with, such as VLC."
+      }
+    },
     "range": {
       "any": {
         "min": {
@@ -6951,6 +7283,14 @@
       "text": "Turn it off to see a video and nothing else beside it.",
       "note": "Explanation under that switch. It leaves out the list of other videos the site suggests beside a video."
     },
+    "play_in": {
+      "text": "Where the Library plays",
+      "note": "Label of a setting with two choices, In Arroxy and In your own player: where a double-click on a film or song in the Library plays it."
+    },
+    "play_inHint": {
+      "text": "What a double-click on a film or song in the Library does. Arroxy goes on from where you left it.",
+      "note": "Explanation under that setting. The second sentence says what playing in Arroxy itself is good for: a video or song starts at the place the person stopped it."
+    },
     "title_language": {
       "text": "Title language",
       "note": "Label of a menu of languages, such as Ukrainian: the language YouTube's video titles are shown in, in the lists a person adds, such as a playlist, a channel or a search."
@@ -6958,6 +7298,22 @@
     "title_languageHint": {
       "text": "Shows YouTube titles in this language when the uploader has translated them. Title filters use these titles too. Files keep the original title.",
       "note": "Explanation under that menu. Many uploaders write a video's title in several languages, and YouTube then shows the one asked for. Title filters are the user's own rules that keep or leave out a list's videos by words in their titles: they compare with the titles shown in this language. A downloaded file's name always uses the title in the uploader's own language."
+    },
+    "your_languages": {
+      "text": "Your languages",
+      "note": "Label of a setting: a list of the languages the person reads, such as Ukrainian and English. They are offered first when Arroxy translates what a video says or an AI sums it up or explains a word."
+    },
+    "your_languagesHint": {
+      "text": "Offered first when Arroxy translates, sums up or explains. What you pick there is added here.",
+      "note": "Explanation under that list of languages."
+    },
+    "notes_folder": {
+      "text": "Folder for notes",
+      "note": "Label of a setting for a folder on the computer: what the person saves from videos, such as a line, a summary or an answer, goes into notes there, one note for each video."
+    },
+    "notes_folderHint": {
+      "text": "Each video gets one Markdown note here. It can be your Obsidian vault, or a folder in it.",
+      "note": "Explanation under the notes folder setting. Obsidian is a note-taking app; a vault is what it calls its folder of notes. Markdown is a plain text format."
     },
     "usage_reports": {
       "text": "Send anonymous usage reports",
@@ -7048,6 +7404,22 @@
     "sound_profile": {
       "text": "Only sound",
       "note": "Name of a line in the list Profiles for links: which profile a link gets that holds only sound, where its own profile, such as one for video, takes none."
+    },
+    "answers_model": {
+      "text": "Main AI model",
+      "note": "Name of the setting for the AI model that writes summaries and answers questions."
+    },
+    "answer_length": {
+      "text": "Length of answers",
+      "note": "Label of a setting with three choices, Short, Normal and Detailed: how long the AI’s summaries of videos and its answers about them are."
+    },
+    "ready_questions": {
+      "text": "Ready questions",
+      "note": "Label of a setting: the buttons that ask an AI a question about a video with one press, such as Key points, Arroxy’s own and the person’s."
+    },
+    "translator": {
+      "text": "What translates",
+      "note": "Name of the setting for what translates transcripts: Arroxy's own translator or an AI model."
     }
   },
   "cli": {
@@ -7162,7 +7534,7 @@
       },
       "needsFlag": {
         "text": "{label} needs --{flag}",
-        "note": "Usage error when an action needs a value and the flag for it is missing. {label} is the action; {flag} is the flag's name: folder, file, speed-limit or start-at."
+        "note": "Usage error when an action needs a value and the flag for it is missing. {label} is the action; {flag} is the flag's name: folder, file, speed-limit, start-at or language."
       },
       "choiceTaken": {
         "text": "{action}: {flags} {count, plural, one {is a choice} other {are choices}} here, which --set writes: --set {first}='<'JSON value'>'",
@@ -7208,6 +7580,10 @@
         "text": "has {have, number} of the {kept, number} you chose",
         "note": "Under a playlist's name in the command line's `library show`: of the videos or songs the person chose from it, how many Arroxy has files of."
       },
+      "itemMaking": {
+        "text": "{kind}: a download is making it",
+        "note": "Under a thing's name in the command line's `library show`: a file of it that isn't there, but that a download under way or in line brings. {kind} is what it is, such as video."
+      },
       "itemPart": {
         "text": "{kind}, only a part of it: {state}",
         "note": "Under a thing's name in the command line's `library show`: a file that holds only a part of it, such as a clip of a video. {kind} is what it is, such as video; {state} says whether the file is there."
@@ -7216,13 +7592,65 @@
         "text": "{kind} in your folder: {path}{state, select, not_found { (not found)} offline { (its drive is not connected)} unreadable { (couldn't be read)} other {}}",
         "note": "Under a thing's name in the command line's `library show`: a file of it in a folder of the person's own. {kind} is what it is, such as Video; {path} is the file; {state} says what keeps it from being opened, in brackets, or nothing."
       },
+      "besideFile": {
+        "text": "Goes with it: {path}",
+        "note": "Under a lesson's or a course's name in the command line's `library show`: a document, such as a PDF, that lies beside it in a folder of the person's own. {path} is the file."
+      },
+      "besideMore": {
+        "text": "{count, plural, one {# more goes} other {# more go}} with it, in its folder",
+        "note": "After the lines for such documents, when there are more than are listed."
+      },
+      "notesIn": {
+        "text": "Your notes: {path}",
+        "note": "Under a thing's name in the command line's `library show`, over the person's own notes on it, each with its time. {path} is the file that holds them."
+      },
       "nothingToOpen": {
         "text": "No file of it is here to open",
         "note": "Printed by the command line's `library open` for a thing with no file on this computer now."
       },
+      "nothingToNote": {
+        "text": "Arroxy has no file of it to note anything on",
+        "note": "Said by the command line's `library note` for a thing with no file of its own, such as a playlist."
+      },
       "libraryEmpty": {
         "text": "Nothing here yet: what you download shows here",
         "note": "Printed by the command line's `library list` while the Library holds nothing."
+      },
+      "goOnNone": {
+        "text": "Nothing to go on with: what you play in Arroxy and leave midway shows here, and the next part of a course, album or playlist you began",
+        "note": "Printed by the command line's `library list --go-on` while the person left nothing midway."
+      },
+      "goesOnPart": {
+        "text": "{word, select, lessons {lesson} tracks {track} episodes {episode} videos {video} other {item}} {number, number} of {list}",
+        "note": "In brackets after a thing's name in the command line's `library list --go-on`, such as “lesson 3 of Watercolour from zero”: the part of a list the person goes on with. {number} is its number in the list; {list} is the list's name; {word} is what the list's things are called: lessons of a course, tracks of an album, episodes of a podcast or show, videos of a playlist, else items."
+      },
+      "goesOnIn": {
+        "text": "in {list}",
+        "note": "In the same place as “lesson 3 of Watercolour from zero”, where the part has no number in its list. {list} is the list's name."
+      },
+      "goesOnFrom": {
+        "text": "from {at}",
+        "note": "After “lesson 3 of Watercolour from zero” and a comma, or alone after a film's name: where its player goes on. {at} is a time in the video, such as 7:11."
+      },
+      "goOnOff": {
+        "text": "Taken off. It is back once you play it, or any part of its list, again.",
+        "note": "Printed by the command line's `library stop-go-on`, which takes a video, or the course or playlist it is in, off the list of what to go on with."
+      },
+      "markedPlayed": {
+        "text": "Marked as played",
+        "note": "Printed by the command line's `library mark-played`, which counts a video, or all a playlist or course holds, as played to its end."
+      },
+      "markedNotPlayed": {
+        "text": "Marked as not played",
+        "note": "Printed by the command line's `library mark-not-played`, which counts a video, or all a playlist or course holds, as never played."
+      },
+      "markUnchanged": {
+        "text": "Nothing to change",
+        "note": "Printed by the command line's `library mark-played` and `library mark-not-played` where the thing was marked so already, or has no video or sound to play."
+      },
+      "goOnNotThere": {
+        "text": "It isn't among what to go on with: arroxy library list --go-on shows what is",
+        "note": "Printed by the command line's `library stop-go-on` for a thing that isn't on that list. “arroxy library list --go-on” is a command line: keep it as it is."
       },
       "gatesIdle": {
         "text": "No site is in use now, and none has turned Arroxy away. See every site's limits: {command}",
@@ -7528,6 +7956,10 @@
         "text": "Name the list as {form}, or by its link",
         "note": "Usage error of a command that takes one list (a playlist, a channel). {form} is the literal syntax <site>/<id> to type, which stays as is."
       },
+      "findItsName": {
+        "text": "Find it by its title: {command}",
+        "note": "Second line of a command line error, after main words that ask for an item's or a list's short name or link where a title was typed. {command} is a shell command to run, which lists what has that title, each with its short name."
+      },
       "coreNamesNo": {
         "text": "The core names no {want} for {word}{why, select, none {} other {: {why}}}",
         "note": "Error line when a link could not be turned into the item or list asked for. {want} is item or list in English words; {word} is the link or id as typed; {why} is the core's reason and is none when the core gave no reason."
@@ -7539,6 +7971,26 @@
       "doneForNow": {
         "text": "done for now: nothing runs, and nothing starts by itself within the hour",
         "note": "Line of the CLI's queue view when downloads are done for now. Lowercase, like the view's other lines."
+      },
+      "makingTexts": {
+        "text": "transcripts and translations: {done} of {asked} done",
+        "note": "Line of the CLI's queue view while Arroxy makes the texts of videos on this computer, and for those that ended without one. Lowercase, like the view's other lines."
+      },
+      "makingTextNow": {
+        "text": "now: {title}{share, select, none {} other {, {share}}}",
+        "note": "Under the CLI's line about transcripts and translations: the video whose text is being made, and how much of it is done, such as 40%, or none where that isn't known."
+      },
+      "textsPaused": {
+        "text": "wait for the downloads to resume",
+        "note": "Under the CLI's line about transcripts and translations, before a count and a command: videos whose text waits for Resume downloads."
+      },
+      "textsNeedLanguage": {
+        "text": "need you to say which language is spoken",
+        "note": "Under the CLI's line about transcripts and translations, before a count and a command."
+      },
+      "textsUnwritten": {
+        "text": "ended without a text",
+        "note": "Under the CLI's line about transcripts and translations, before a count and a command: videos whose transcript or translation couldn't be made."
       },
       "updateChecked": {
         "text": "Last checked: {time}",
@@ -7659,6 +8111,22 @@
       "limitsNone": {
         "text": "Give at least one limit to set: --at-once, --pause or --hour, such as: {command}",
         "note": "Usage error of `arroxy limits set <site>` with no limit named. {command} is an example command line."
+      },
+      "modelNone": {
+        "text": "no language here yet: each comes when it is first needed",
+        "note": "Line of arroxy models show for a speech or translation model that has none of its languages on this computer."
+      },
+      "modelHere": {
+        "text": "here: {languages}",
+        "note": "Line of arroxy models show: the languages whose files are on this computer. {languages} is a list of names with codes, such as Ukrainian (uk), German (de)."
+      },
+      "modelGood": {
+        "text": "can get: {languages}",
+        "note": "Line of arroxy models show: languages a speech or translation model knows well and can get. {languages} as above."
+      },
+      "modelWeak": {
+        "text": "knows less well: {languages}",
+        "note": "Line of arroxy models show: languages a speech or translation model makes many mistakes in. {languages} as above."
       }
     },
     "core": {
@@ -8074,6 +8542,10 @@
         "text": "Everything it takes: {command}",
         "note": "Last line after a usage error of the command line: the command that shows all the flags and arguments. {command} is a shell command to run, which ends with --help."
       },
+      "comesLater": {
+        "text": "{name} comes in a later release of Arroxy",
+        "note": "The command line's answer to a command or flag this release doesn't have yet and a later one will. {name} is the command as typed, such as `arroxy ask` or `arroxy transcript --translate`, and stays as is."
+      },
       "schemaUnreadable": {
         "text": "{message}, though its contract version is this CLI's: the core's bug, so no command can be built from it",
         "note": "Error of the command line when the core's list of commands can't be read although the versions match. {message} is a technical reason in English."
@@ -8338,6 +8810,10 @@
         "text": "get it from the site: {command}",
         "note": "Output of arroxy transcript under why there is no transcript: the command that asks the site for its captions."
       },
+      "hearIt": {
+        "text": "make it from the sound: {command}",
+        "note": "Output of arroxy transcript under why there is no transcript: the command that has Arroxy write down what is said, on this computer."
+      },
       "asking": {
         "text": "asking the site for its captions…",
         "note": "Line of arroxy transcript --get while the site is asked for what a video says, which takes some seconds or longer."
@@ -8357,6 +8833,78 @@
       "nothing": {
         "text": "nothing is said there",
         "note": "Output of arroxy transcript when the transcript, or the part asked for with --from and --to, has no words."
+      },
+      "making": {
+        "text": "{does, select, translation {translating it…} other {making it from the sound, which takes minutes…}}",
+        "note": "Line of arroxy transcript --from-sound or --translate while Arroxy makes the text of a video on this computer."
+      },
+      "notMade": {
+        "text": "{does, select, translation {no translation} other {no transcript}}: {why}",
+        "note": "Output of arroxy transcript when Arroxy couldn’t make or translate a video’s text. {why} says why, such as: Nothing is said in it."
+      },
+      "chooseAi": {
+        "text": "The AI chosen to translate isn’t set up, or none is chosen. See yours with {list}, and choose one with {command}",
+        "note": "Follows arroxy transcript’s line that no translation was made. {list} and {command} are commands to copy, such as arroxy ai list."
+      },
+      "sayLanguage": {
+        "text": "Say which language is spoken in it, such as with: {command}",
+        "note": "Follows arroxy transcript’s line that no transcript was made, where Arroxy can’t tell the language by itself. {command} is a command to copy, such as arroxy transcript r_1 --from-sound --spoken uk."
+      },
+      "spokenAlone": {
+        "text": "--spoken goes with --from-sound or --translate",
+        "note": "Error of arroxy transcript when --spoken, the language spoken in a video, is given alone. Keep both flags as they are."
+      },
+      "noteAlone": {
+        "text": "--note doesn't go with --save or --find; --from and --to say which part",
+        "note": "Error of arroxy transcript when --note, which adds to the person's notes, is given together with --save or --find. Keep the flags as they are."
+      },
+      "notBesideYours": {
+        "text": "Arroxy writes no file beside your own ones; --note adds the text to your notes",
+        "note": "Error of arroxy transcript when --save, which saves a transcript beside a download’s file, is used on a file of the person’s own that they opened, which Arroxy only reads. Keep --note as it is."
+      },
+      "untranslated": {
+        "text": "{count, plural, one {# line has no translation} other {# lines have no translation}}: the same command tries them again",
+        "note": "Said by the command line before a translation it shows, when some lines couldn't be translated."
+      },
+      "translatedBy": {
+        "text": "translated by {by}",
+        "note": "Said by the command line before a translation it shows. {by} is the model that made it, such as tinytranslate, or an AI's model and service."
+      },
+      "earlier": {
+        "text": "made from an earlier transcript; to translate the one there is now: {command}",
+        "note": "Said by the command line before a translation it shows, when another transcript has taken the place of the one it was made from, such as the uploader’s captions in place of the automatic ones. {command} is the command that translates anew."
+      },
+      "againAlone": {
+        "text": "--again goes with --translate, which names the language",
+        "note": "Usage error when --again is typed without --translate. Both stay as typed."
+      },
+      "bothAlone": {
+        "text": "--both goes with --translate and --save, or with --translate and --note without --from and --to: it puts the translation under what was said",
+        "note": "Said by the command line when --both, which saves a transcript with its translation under each line, to a file or to the person’s notes, was typed without the options it needs, or with those that take only a part of it. All the options are typed as they are."
+      },
+      "bothGone": {
+        "text": "the transcript it was made from is gone, so the translation stands alone",
+        "note": "Said by the command line before it saves a translation that was to stand under what was said (--both), when that transcript is no longer there."
+      },
+      "readIt": {
+        "text": "read what it says: {command}",
+        "note": "Said by the command line after it opened a video or sound file. {command} is the command that makes its transcript, if it has none, and prints it."
+      },
+      "ofList": {
+        "text": "{download} is a list. Name one of its videos: {command}",
+        "note": "Error of a command that reads or asks about one video, when a playlist or channel was named. {download} is what the user typed; {command} is the command that lists its videos."
+      },
+      "makeAll": {
+        "text": "make the transcripts of all its videos: {command}",
+        "note": "Line under the error that a playlist was named where one video is needed. {command} is the command that makes them."
+      },
+      "translateAll": {
+        "text": "translate those that are there: {command}",
+        "note": "Line under the error that a playlist was named where one video is needed, about the transcripts of its videos. {command} is the command that translates them."
+      },
+      "whichFile": {
+        "text": "It has several files, or no video or sound. Name one it shows: {command}",
+        "note": "Error of a command that reads one video or sound file, when what was named has not exactly one. {command} is the command that lists its files."
       }
     },
     "import": {
@@ -8628,6 +9176,34 @@
         "text": "to start them anyway, run it again with --yes",
         "note": "Indented line under a write that was skipped because starting that many downloads needs the user's yes. Keep the flag name --yes unchanged."
       },
+      "textsSize": {
+        "text": "{ai, select, all {{count, plural, one {# transcript goes} other {# transcripts go}} to {name} to be translated} some {It makes {count, plural, one {# text} other {# texts}}, and {translated, plural, one {# transcript goes} other {# transcripts go}} to {name} to be translated} other {It makes {count, plural, one {a transcript of # video} other {transcripts of # videos}}}}{costs, select, true {, which can cost money} other {}}: {hours, plural, =0 {less than an hour} one {about # hour} other {about # hours}} of sound{unknown, plural, =0 {} other {, # of unknown length, each taken as an hour}}",
+        "note": "Why the command line asks before it makes or translates transcripts, and what an AI agent's question to the person says. {ai} is all where an AI translates every one of them, some where it translates {translated} of them and the rest are made from the sound, and none where no AI does; {name} is that AI, such as GPT-6, OpenAI; {costs} is true where it can cost money; {count} is how many; {hours} is how long the videos are together; {unknown} is how many of them have a length nobody knows. A question or an instruction may follow it."
+      },
+      "textsAsk": {
+        "text": "{size}. Go ahead?",
+        "note": "Yes-or-no question before many transcripts are made or translated. {size} is a sentence with no full stop, such as: It makes transcripts of 12 videos: about 14 hours of sound."
+      },
+      "askingToTranslate": {
+        "text": "asking {by} to translate{costs, select, true {, which can cost money} other {}}…",
+        "note": "Line of the command line just before the words of one or several transcripts go to an AI to be translated. {by} is the AI and its model, such as Opus, Claude Code; {costs} is true where it can cost money."
+      },
+      "textsAnyway": {
+        "text": "to go ahead, run it again with --yes",
+        "note": "Indented line under a write that was skipped because making that many transcripts needs the user's yes. Keep the flag name --yes unchanged."
+      },
+      "inLanguage": {
+        "text": "{count, plural, one {in that language already, so nothing to translate} other {# in that language already, so nothing to translate there}}",
+        "note": "Line in a terminal after the user asked to translate the transcript of a video or song, or of several: {count} of them are spoken or written in that very language, so nothing was done for those. Nothing went wrong. Short lowercase phrase."
+      },
+      "underWay": {
+        "text": "{count, plural, one {being made already} other {# being made already}}",
+        "note": "Line in a terminal after the user asked to make or translate the transcript of a video or song, or of several: for {count} of them Arroxy is working on just that already, so nothing new was begun for those. Nothing went wrong. Short lowercase phrase."
+      },
+      "pickNotes": {
+        "text": "pick it with: {command}",
+        "note": "Indented line under the error that no folder for notes is picked. {command} is the command that picks one."
+      },
       "actionRun": {
         "text": "{action}: {command}",
         "note": "Line offering an action to the user with the command that carries it out. {action} is the action's name, such as Undo, and {command} a shell command to copy."
@@ -8635,6 +9211,18 @@
       "now": {
         "text": "now: {now}",
         "note": "Line printed under a record a command changed, saying what it is now, as its own one-line summary: for a download its title and state, such as \"Tears of Steel: Paused\", for a setting its name and value. {now} is that summary, already in the user's language. The label \"now:\" starts the line."
+      },
+      "folderAdded": {
+        "text": "Added to the Library: {name}",
+        "note": "First line the command line prints after the person added a folder of their own videos and music. {name} is the folder's name."
+      },
+      "folderGoesOn": {
+        "text": "Arroxy is looking through {name}",
+        "note": "First line the command line prints after the person asked Arroxy to look through a folder of their own videos and music again. {name} is the folder's name."
+      },
+      "folderFollow": {
+        "text": "See how far it is: {command}",
+        "note": "Last line the command line prints after a folder of the person's own was added or is looked through again, which takes a while and goes on by itself. {command} is a shell command to run."
       },
       "actionInApp": {
         "text": "{action}: in the Arroxy app",
@@ -8701,7 +9289,7 @@
         "note": "Update offer on the command line of Windows' portable version, which is one file that runs without being installed and never updates itself; the text must not read as if it did. {state} says where it stands: downloading; ready, once the installer of the installed version is downloaded; saved, once the new portable file is in the Downloads folder; anything else, that it is only offered; the two commands that take it are listed further down. {version} is the new version number. {intro} is no when a notice above already says the version is out, so that sentence is left out, and yes otherwise."
       },
       "folderFilesStay": {
-        "text": "The Library no longer shows it; its files stay where they are",
+        "text": "The Library no longer shows it; its files and your notes stay where they are. Arroxy forgot what was played there",
         "note": "Printed by the command line under a folder of the person's own that they took out of the Library."
       }
     },
@@ -9411,6 +9999,106 @@
       "noLine": {
         "text": "{line} has no line of its own. To give it one: {command}",
         "note": "Refusal of `arroxy links on`, `off` and `remove` for a website that has no line in the list. {line} is what the person typed, such as vimeo. {command} is a command, which stays as it is."
+      }
+    },
+    "ask": {
+      "oneOf": {
+        "text": "give one of: a question in quotes, --ready, --summary, --explain with a time, --history or --new",
+        "note": "Error of arroxy ask, the command that asks an AI about a video, when none or several of these were given. Keep the words that begin with -- as they are."
+      },
+      "languageOfSummary": {
+        "text": "--language is for --summary and --explain: a question is answered in its own language",
+        "note": "Error of arroxy ask when --language is given beside a question. Keep the flags as they are."
+      },
+      "noReady": {
+        "text": "no ready question is called {given}. There are: {names}",
+        "note": "Error of arroxy ask when the name given after --ready is none of the ready questions. {given} is what the person typed; {names} lists those there are, such as “summary, points, chapters”."
+      },
+      "asking": {
+        "text": "asking {by}{costs, select, true {, which can cost money} other {}}…",
+        "note": "Line of arroxy ask just before a question about a video goes to an AI, which takes some seconds or longer to answer. {by} is the AI and its model, such as Opus, Claude Code; {costs} is true where it can cost money."
+      },
+      "unconfirmed": {
+        "text": "{name} would answer now{costs, select, true {, which can cost money} other {}}. Ask it?",
+        "note": "Yes-or-no question of arroxy ask, where another AI was picked than the one it named a moment before, or that one can cost money since. {name} is the AI and its model, such as Opus, Claude Code; {costs} is true where it can cost money."
+      },
+      "gone": {
+        "text": "the answer is gone: its file or chat was removed meanwhile",
+        "note": "Error of arroxy ask when the answer was removed while it was written."
+      },
+      "notWhole": {
+        "text": "{state, select, stopped {This answer was stopped before its end.} other {{trouble, select, missing {{by} isn’t on this computer.} outdated {{by} is too old for Arroxy to ask it safely: update it first.} signed_out {{by} isn’t signed in, or doesn’t take its key.} limit {{by} has reached its limit.} unreachable {{by} can’t be reached.} no_such_model {{by} is no longer offered.} too_long {The text is longer than {by} can read.} changed {{by} moved to another address meanwhile, or can cost money now, so nothing was sent. Ask again.} other {{by} didn’t answer.}}}}",
+        "note": "Last line of arroxy ask when an AI ended without a whole answer. {state} is how it ended; {trouble} why it failed; {by} the AI and its model, such as Claude Code, Opus."
+      },
+      "instead": {
+        "text": "{name} can read all of it. Pick it with {command}, then ask again.",
+        "note": "Last line of arroxy ask when a video's text was too long for the AI picked. {name} is another model the person has; {command} is the command that picks it."
+      },
+      "nothingYet": {
+        "text": "nothing was asked about it yet",
+        "note": "Line of arroxy ask --history for a video that has no summary and no questions."
+      },
+      "summaryBy": {
+        "text": "Summary, by {by}",
+        "note": "Heading over a video's summary in arroxy ask --history. {by} is the AI and its model."
+      },
+      "questionBy": {
+        "text": "> {question} ({by})",
+        "note": "Heading over an answer in arroxy ask --history: the person's own question and, in brackets, the AI and its model. Keep the > sign."
+      },
+      "newAsk": {
+        "text": "{count, plural, one {Forget # question and its answer?} other {Forget # questions and their answers?}} This can't be undone.",
+        "note": "Question of arroxy ask --new before the chat about a video is deleted, answered y or N."
+      },
+      "newNeedsYes": {
+        "text": "to begin a new chat, say yes to forgetting the one before, or add --yes",
+        "note": "Error of arroxy ask --new when the person didn't agree. Keep --yes as it is."
+      },
+      "newBegun": {
+        "text": "a new chat: what was asked before is forgotten",
+        "note": "Line of arroxy ask --new once the old chat is deleted."
+      },
+      "noAi": {
+        "text": "No AI is picked, so nothing was asked.",
+        "note": "An error of arroxy ask, which asks an AI of the person's about a video: they haven't picked one yet. Under it stands how to pick one (ask.setUp)."
+      },
+      "setUp": {
+        "text": "See which you have with arroxy ai list, then pick one with arroxy ai use.",
+        "note": "Under the error that no AI is picked, or that none can answer. Keep arroxy ai list and arroxy ai use as they are."
+      },
+      "sayLanguage": {
+        "text": "Add --language, such as --language de. The first one you pick is used from then on.",
+        "note": "Under the error of arroxy ask that no language was picked. Keep --language de as it is."
+      }
+    },
+    "ai": {
+      "none": {
+        "text": "No AI {ai}. See them: arroxy ai list",
+        "note": "Error on the command line, where a person chooses an AI model. {ai} is what they typed. Keep the command as it is."
+      },
+      "noModel": {
+        "text": "{ai} has no model {model}. See its models: {command}",
+        "note": "Error on the command line, where a person chooses an AI model. {ai} is a service, such as Claude Code; {model} what they typed; {command} a command to copy."
+      },
+      "noEffort": {
+        "text": "{model} takes no effort: leave --effort out",
+        "note": "Error on the command line, where a person chooses an AI model. {model} is a model's name. Keep --effort as it is."
+      },
+      "whichModel": {
+        "text": "Name one of its models too. See them: {command}",
+        "note": "Error on the command line, where a person chooses an AI model. {command} is a command to copy."
+      },
+      "second": {
+        "text": "Another account of {ai}",
+        "note": "Line of an AI on the command line: it is a second account of a program. {ai} is the program's id, such as claude."
+      },
+      "elsewhere": {
+        "text": "{address}, on another computer",
+        "note": "Line of an AI on the command line: where it answers. {address} is an address such as http://192.168.1.5:11434/v1."
+      },
+      "cloud": {
+        "text": "{model}, in the cloud: may cost money",
+        "note": "Line of a model on the command line: an app such as Ollama offers it, but it runs on the servers of the app's maker, who may charge for it. {model} is its name."
       }
     }
   },

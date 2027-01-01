@@ -58,13 +58,17 @@ import { itemKeyOf, makeHub } from "./hub.ts";
 import { exploreWasOff, findOldArroxy, oldArroxyQuestion, oldStyle } from "./old-arroxy.ts";
 import { oldDownloads } from "./old-downloads.ts";
 import { makeOldFiles } from "./old-files.ts";
+import { makeParts, type Parts } from "./parts.ts";
 import { itemOfTag, makeOwnFolders, type OwnFolders } from "./own-folders.ts";
+import { makeFolderCourses } from "./folder-courses.ts";
+import { makeOwnPictures } from "./own-pictures.ts";
+import { makePictureCache } from "./picture-cache.ts";
 import { oldLook } from "./old-look.ts";
 import { goBackSteps } from "./go-back.ts";
 import { serversOf } from "./servers.ts";
 import { ownFolders } from "./start-places.ts";
 import type { NotesData } from "./release-notes.ts";
-import { madeByArroxy, makeLibrary, mayHaveMadeProgramIn } from "./library.ts";
+import { madeByArroxy, makeLibrary, mayHaveMadeProgramIn, OWN_SITE } from "./library.ts";
 import { inRuns, lengthOf, LONGEST, TOO_LARGE } from "./messages.ts";
 import { isLoopbackHost, listenLoopback, type Loopback } from "./loopback.ts";
 import { makePlayback } from "./playback.ts";
@@ -584,8 +588,13 @@ export const runDaemon = (
               const gone = () => {
                 if (!sessions.delete(fiber)) return;
                 runFork(
-                  Fiber.interrupt(fiber).pipe(
+                  // What it plays ends at once, not after a long write of its that can't be
+                  // interrupted, and again after them all, for a play among them.
+                  Effect.sync(() => playback.endSession(session.id)).pipe(
+                    Effect.andThen(Fiber.interrupt(fiber)),
                     Effect.andThen(playing?.endSession(session.id) ?? Effect.void),
+                    // And the files it plays from the disk (file-play.ts).
+                    Effect.andThen(Effect.sync(() => playback.endSession(session.id))),
                     Effect.andThen(Effect.promise(() => served)),
                     Effect.andThen(current.front.sessionClosed(session)),
                   ),
@@ -658,6 +667,8 @@ export const runDaemon = (
       const hub = yield* makeHub;
       let dispatcher: Dispatcher | undefined;
       let personFolders: OwnFolders | undefined;
+      // Made below, once all they stand on is.
+      let parts: Parts | undefined;
       const fullDisk = makeFullDisk({
         folder: dataFolder,
         now,
@@ -688,6 +699,7 @@ export const runDaemon = (
               }),
           // The record says whether the database is held; in memory.
           heldChanged: hub.publish({ type: "queue", key: "" }),
+          asRelease: offParts.areas.has("speech"),
           refusedFull: fullDisk.refused,
         },
       ).pipe(Scope.provide(core));
@@ -956,13 +968,43 @@ export const runDaemon = (
         (site) => sites?.lyricsRefused(site) === true,
         !areasOff.includes("transcripts") && !areasOff.includes("transcript_search"),
         () => tasks.transcript.results(),
+        {
+          kept: !offParts.areas.has("speech"),
+          standing: (states) => parts?.texts.things(states) ?? [],
+          unwritten: () => parts?.texts.unwritten() ?? [],
+          going: (of) => parts?.texts.going(of) === true,
+          leaving: (of, gone) =>
+            parts === undefined
+              ? Effect.void
+              : Effect.all(
+                  // Playing last: a window plays its file again as its stream ends, until the
+                  // record says that the file is gone.
+                  [parts.texts.leaving(of, gone), parts.play.leaving(of)],
+                  { discard: true },
+                ),
+          forgotten: (of) => parts?.ask.forgotten(of) ?? Effect.void,
+        },
       );
-      if (!areasOff.includes("own_folders"))
+      const pictures = yield* makePictureCache({ sql, files: host.files, dataFolder, stamp });
+      // Media is made below, before a client can ask for a picture.
+      const ownPictures = makeOwnPictures({
+        sql,
+        cache: pictures,
+        files: host.files,
+        folders: () => personFolders,
+        make: (a) => media?.pictureOf(a) ?? Effect.succeed("later" as const),
+      });
+      yield* ownPictures.forget;
+      // Files opened by themselves are there without the folders too.
+      const folderCourses = makeFolderCourses(sql, library);
+      if (!offParts.areas.has("found_files"))
         personFolders = yield* makeOwnFolders({
+          folders: !offParts.areas.has("own_folders"),
           sql,
           host,
           platform: process.platform,
           library,
+          courses: folderCourses,
           read: ({ file }) =>
             media === undefined
               ? Effect.succeed({ _tag: "later" } as const)
@@ -973,7 +1015,12 @@ export const runDaemon = (
             media === undefined || areasOff.includes("transcripts")
               ? Effect.succeed({ _tag: "later" } as const)
               : media.ownText(a),
+          soundOf: (file) =>
+            media === undefined ? Effect.succeed(undefined) : media.soundOf(file),
+          forgot: Effect.suspend(() => ownPictures.forget),
           told: (folder) => Effect.asVoid(hub.publish({ type: "own_folder", key: folder })),
+          besideMoved: (items) =>
+            Effect.asVoid(hub.publishAll(items.map((i) => ({ type: "item", key: itemKeyOf(i) })))),
         }).pipe(Scope.provide(core));
       // As with old downloads: only a user's own core looks (`--old-arroxy`).
       const oldFiles =
@@ -1124,6 +1171,7 @@ export const runDaemon = (
         dataFolder,
         sql,
         stamp,
+        pictures,
         signIns,
         rules,
         itemChanged: (item) => Effect.asVoid(hub.publish({ type: "item", key: itemKeyOf(item) })),
@@ -1179,10 +1227,26 @@ export const runDaemon = (
       // same part again at every change of its record.
       const leftOut = new Set<string>();
       const served = yield* host.homes;
+      parts = yield* makeParts({
+        sql,
+        hub,
+        host,
+        settings,
+        library,
+        media,
+        tasks,
+        playback,
+        folders: personFolders,
+        off: offParts.areas,
+        dataFolder,
+      }).pipe(Scope.provide(core));
       const front = makeFront({
+        parts,
         log: activity,
         resetSql: sql,
-        ...(personFolders === undefined ? {} : { folders: personFolders }),
+        ...(personFolders === undefined || offParts.areas.has("own_folders")
+          ? {}
+          : { folders: personFolders }),
         gates: sites,
         forgetAccounts: Effect.suspend(() => sites.forgetAccounts),
         unfit: (left) => {
@@ -1281,7 +1345,18 @@ export const runDaemon = (
         signInSourceChanged: Effect.suspend(() => tasks.signInModeChanged(undefined)),
         lookInChanged: library.lookInChanged,
         lookPicked: host.lookPicked,
-        thumbnail: (item) => Effect.suspend(() => sites!.thumbnail(item)),
+        thumbnail: (item) =>
+          Effect.suspend(() =>
+            item.site === OWN_SITE
+              ? ownPictures.of(item)
+              : Effect.flatMap(sites!.thumbnail(item), (site) =>
+                  site._tag === "thumbnail"
+                    ? Effect.succeed(site)
+                    : Effect.map(ownPictures.of(item), (own) =>
+                        own._tag === "thumbnail" ? own : site,
+                      ),
+                ),
+          ),
         page: (address, titles, token, only, limit) =>
           Effect.suspend(() => sites!.page(address, titles, token, only, limit)),
         comments: (address, sort, after, limit) =>

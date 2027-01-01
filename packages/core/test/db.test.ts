@@ -11,7 +11,7 @@ import type { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 import { onTestFinished, vi } from "vitest";
 import { tips } from "../src/migrations/tips.ts";
-import { migrations, ON_CREATE_LIMIT, openDatabase } from "../src/db.ts";
+import { allMigrations, migrations, ON_CREATE_LIMIT, openDatabase } from "../src/db.ts";
 import { fileOps } from "../src/files.ts";
 import { linkProfiles } from "../src/migrations/link-profiles.ts";
 import { offersWords, wordsOfOffers } from "../src/migrations/offers-words.ts";
@@ -835,3 +835,50 @@ it("an upgrade gives the files of a list's posts that hold several the places a 
   expect(places("alone", 0)).toEqual({ a: 2048 });
   expect(places("older", 0)).toEqual({ a: 1 - middle(0) });
 });
+
+// While a release leaves out what makes texts (db.ts, `migrations`).
+it.runIf(migrations.length < allMigrations.length)(
+  "a database a release wrote goes on in a core that makes texts, with where a file was left and the person's own files as they were, and has what a new one has",
+  () => {
+    const folder = () => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-db-"));
+    const [dir, fresh] = [folder(), folder()];
+    const opened = (at: string, asRelease: boolean) =>
+      Effect.scoped(openDatabase(at, 1, () => Effect.void, { asRelease }));
+    const inside = <A>(at: string, read: (db: DatabaseSync) => A): A => {
+      const db = new DatabaseSync(path.join(at, "arroxy.db"));
+      try {
+        return read(db);
+      } finally {
+        db.close();
+      }
+    };
+    const schema = (db: DatabaseSync) =>
+      db
+        .prepare(
+          "SELECT type, name, sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY name",
+        )
+        .all();
+    const held = (db: DatabaseSync) => [
+      db.prepare("SELECT id, path, volume, opened FROM library_found").all(),
+      db.prepare("SELECT found, at, played, read FROM play_places").all(),
+      db.prepare("SELECT found, source, text, of FROM library_transcripts").all(),
+    ];
+    return Effect.gen(function* () {
+      expect((yield* opened(dir, true))._tag).toBe("open");
+      const before = inside(dir, (db) => {
+        db.exec(`INSERT INTO library_found (id, folder, volume, path, kind, size, mtime, since, opened, seen_in)
+          VALUES ('f_1', NULL, 'v', 'films/a.mp4', 'video', 5, 6, 7, 8, 1);
+          INSERT INTO play_places (found, at, played, read) VALUES ('f_1', 61000, 8, 9);
+          INSERT INTO library_transcripts (found, source, language, in_spoken_language, made_by, made, current, text, times)
+          VALUES ('f_1', 'file', 'en', 1, '{}', 9, 1, 'Hello', x'00')`);
+        return held(db);
+      });
+      expect((yield* opened(dir, false))._tag).toBe("open");
+      expect((yield* opened(fresh, false))._tag).toBe("open");
+      expect(inside(dir, held)).toEqual(before);
+      expect(inside(dir, schema)).toEqual(inside(fresh, schema));
+      // And back in the release it is a newer one's, which is said and changes nothing.
+      expect(yield* opened(dir, true)).toMatchObject({ failure: { code: "database_newer" } });
+    }).pipe(Effect.runPromise);
+  },
+);

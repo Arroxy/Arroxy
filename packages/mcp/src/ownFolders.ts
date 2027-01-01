@@ -5,6 +5,7 @@
 // each folder, and its word has to be taken.
 
 import { inQuotes } from "./pageWords.ts";
+import { goesForGood } from "./trash.ts";
 import { Ask, type Host, type Response } from "./wait.ts";
 
 type Obj = { readonly [k: string]: unknown };
@@ -26,7 +27,8 @@ export const takesOut = (payload: Obj): boolean | "mixed" => {
 
 /**
  * Carries out `payload`, a removal of folders alone, with the person's yes:
- * `find` reads the folders and `remove` sends the removal.  A form for them,
+ * `find` reads the folders and `remove` sends the removal, a dry run first,
+ * which says what goes for good with each (`forgets`).  A form for them,
  * or the removal's report, or, where the host has no forms and `ok`, the
  * folders the agent says they agreed to, doesn't name each, `askPerson.folders`.
  */
@@ -49,11 +51,17 @@ export const takeOutWith = async (
     after = page["next"];
   } while (after !== undefined);
   // One no longer there is nothing to ask about: the core says so of it.
-  const folders = all
+  const named = all
     .filter((f) => ids.includes(refOf(f)["id"]))
     .map((f) => ({ id: refOf(f)["id"], path: String(f["path"]), files: f["files"] }));
   const agreed = forms !== true && Array.isArray(ok) ? ok : [];
-  if (folders.every((f) => agreed.includes(f.id))) return remove(payload);
+  if (named.every((f) => agreed.includes(f.id))) return remove(payload);
+  const report = await remove({ ...payload, dryRun: true });
+  const reports = (report["results"] ?? []) as ReadonlyArray<Obj>;
+  const folders = named.map((f) => {
+    const forgets = reports.find((r) => refOf(r)["id"] === f.id)?.["forgets"];
+    return { ...f, ...(forgets === undefined ? {} : { forgets }) };
+  });
   if (forms !== true)
     return {
       asked: { outcome: "not_sent" },
@@ -64,8 +72,9 @@ export const takeOutWith = async (
   return new Ask(
     {
       message: [
-        `Take ${one ? "this folder" : `these ${folders.length} folders`} out of the Library? Your files stay where they are.`,
+        `Take ${one ? "this folder" : `these ${folders.length} folders`} out of the Library? Your files stay where they are, untouched, and so do your notes. Arroxy forgets what was played there and which folders are courses.`,
         ...folders.map((f) => inQuotes(f.path)),
+        ...goesForGood(report),
       ].join("\n"),
       requestedSchema: {
         type: "object",

@@ -13,7 +13,7 @@ import { Flag } from "effect/cli";
 import { lengthText, lengthTyped } from "@arroxy/client/length";
 import { folderTyped } from "@arroxy/contract/base";
 import type { Field } from "@arroxy/client/schema";
-import { jsonTyped, jsonWord } from "@arroxy/os/commandLine";
+import { jsonTyped, jsonWord, pathTyped } from "@arroxy/os/commandLine";
 import { say } from "./say.ts";
 
 type Obj = { readonly [k: string]: unknown };
@@ -38,6 +38,13 @@ const inWords = (f: Field): Field =>
     ? f
     : { ...f, description: f.description.replace(/\badd(s?)\b/g, (_, s: string) => `request${s}`) };
 const folded = (name: string) => name.toLowerCase().replace(/[-_]/g, "");
+// A filter of what some lists hold, whose flag takes each as its item's key is
+// typed, `<site>/<id>`, or as its link; the caller makes keys of them.
+const ofLists = (f: Field) => f.key === "list" && f.takes.includes("json") && f.parts === undefined;
+const listWord = (v: unknown) =>
+  plain(v) && typeof v["site"] === "string" && typeof v["id"] === "string"
+    ? `${v["site"]}/${v["id"]}`
+    : undefined;
 
 // A date typed where an instant goes is a day on this computer, by its
 // clock.  It sends that day's first moment, and for a span's `before`,
@@ -123,12 +130,13 @@ export const valueOf = (f: Field, text: string): unknown => {
   if (f.length === true) return lengthOf(text);
   if (f.bytes !== undefined) return bytesOf(text) ?? text;
   // The folder choice's text is a person's: a place goes as the core stores it.
-  if (f.key === "folder" && f.takes.includes("string")) return folderTyped(text);
+  if (f.key === "folder" && f.takes.includes("string")) return folderTyped(pathTyped(text));
   if (f.takes.includes("integer") && /^-?\d+$/.test(text)) return Number(text);
   if (f.takes.includes("number") && text.trim() !== "" && Number.isFinite(Number(text)))
     return Number(text);
   if (f.takes.includes("boolean") && (text === "true" || text === "false")) return text === "true";
-  return text;
+  // A path under any other key, such as a setting's folder.
+  return /^(?:[A-Za-z]:|~?[\\/])/.test(text) ? pathTyped(text) : text;
 };
 
 // One flag a field gives, the input key it is read back under, and what it
@@ -161,12 +169,13 @@ const soleText = (f: Field): Field | undefined =>
 // Whether the flag gives the field's whole value, its own or a tagged one's
 // word, which `ask` and `null` are.
 const typesWhole = (x: Flagged) => x.kind !== "part";
-// Whether the flag takes true and false and nothing else: not a list, not
-// a closed set of words, not `null` (which unsets) and not `ask` (a choice's).
+// Whether the flag takes true and false and nothing else, or true alone: not a
+// list, not a closed set of words, not `null` (which unsets) and not `ask` (a
+// choice's).
 const isBare = (x: Flagged, ask: boolean) =>
   x.field.takes.length === 1 &&
   x.field.takes[0] === "boolean" &&
-  x.field.words.length === 0 &&
+  x.field.words.every((w) => w === "true") &&
   !x.field.list &&
   x.field.unsets !== true &&
   !(ask && typesWhole(x));
@@ -214,10 +223,13 @@ const taggedFlags = (f: Field, as: (key: string) => string): Array<Flagged> => [
 ];
 const flagged = (fields: ReadonlyArray<Field>, as: (key: string) => string): Array<Flagged> =>
   fields.flatMap((f): Array<Flagged> =>
-    !f.takes.includes("json") || f.troubleOf !== undefined
+    !f.takes.includes("json") || f.troubleOf !== undefined || ofLists(f)
       ? [
           {
-            field: f.troubleOf === undefined ? inWords(f) : { ...f, takes: ["string"] },
+            field:
+              f.troubleOf === undefined && !ofLists(f)
+                ? inWords(f)
+                : { ...f, takes: ["string"], list: true },
             key: as(f.key),
             name: flagName(f.key),
             kind: "whole",
@@ -307,9 +319,11 @@ export const fieldFlags = (
         const said =
           f.takes.includes("boolean") && f.words.length === 0
             ? ["true", "false"]
-            : f.choice === true
-              ? f.words.map(flagName)
-              : f.words;
+            : f.words.every((w) => w === "true")
+              ? []
+              : f.choice === true
+                ? f.words.map(flagName)
+                : f.words;
         const words = [
           ...said,
           ...(o.ask === true && typesWhole(x) ? ["ask"] : []),
@@ -322,11 +336,13 @@ export const fieldFlags = (
               : "or a date, from the start of that day on this computer"
             : f.length === true
               ? timeHint
-              : f.bytes !== undefined
-                ? sizeHint
-                : f.troubleOf !== undefined
-                  ? troubleHint
-                  : undefined;
+              : f.key === "list"
+                ? "as arroxy item list shows it, or its link"
+                : f.bytes !== undefined
+                  ? sizeHint
+                  : f.troubleOf !== undefined
+                    ? troubleHint
+                    : undefined;
         const description = [
           hint === undefined || f.description === undefined
             ? f.description
@@ -382,6 +398,9 @@ export const fieldFlags = (
         const whole = kept.find((x) => typesWhole(x) && x.field.key === k);
         if (whole !== undefined && all.every((x) => scalar(x) || x === null))
           return all.map((x) => [`--${whole.name}`, typedAs(whole.field, x)] as const);
+        const lists = whole?.field.key === "list" ? all.map(listWord) : [];
+        if (lists.length > 0 && lists.every((x) => x !== undefined))
+          return lists.map((x) => [`--${whole!.name}`, x] as const);
         const troubles = whole?.field.troubleOf ? all.map((x) => troubleWords(whole.field, x)) : [];
         if (whole !== undefined && troubles.length > 0 && troubles.every((x) => x !== undefined))
           return troubles.map((x) => [`--${whole.name}`, x] as const);
@@ -428,7 +447,8 @@ export const flagHint = (fields: ReadonlyArray<Field>, key: string) => {
     f === undefined ||
     !f.takes.includes("json") ||
     f.tagged !== undefined ||
-    f.troubleOf !== undefined
+    f.troubleOf !== undefined ||
+    ofLists(f)
   )
     return `--${flagName(key)}`;
   if (f.parts === undefined) return `--set ${flagName(key)}=<JSON>`;

@@ -12,6 +12,7 @@ import { Cause, Effect, Schedule } from "effect";
 import type { SqlClient } from "effect/sql";
 import { actions, notices, type ResetPart, resetPartNames } from "@arroxy/contract/codes";
 import { english } from "./english.ts";
+import { randomId } from "./ids.ts";
 import type { ResetItem, Settings } from "./settings.ts";
 import type { SignIns } from "./signins.ts";
 import { type Micros, now, rfc3339 } from "./time.ts";
@@ -22,6 +23,7 @@ type Part = typeof ResetPart.strict.Type;
 interface Counted {
   readonly part: Part;
   readonly count: number;
+  readonly services?: number;
 }
 /** What each part holds: the downloads, and a name for each thing the others put back. */
 interface Holds extends Readonly<Record<Exclude<Part, "downloads">, ReadonlyArray<string>>> {
@@ -71,6 +73,12 @@ export const makeReset = (deps: {
   readonly leave: (part: Part) => Effect.Effect<void>;
   /** What is kept of sites' accounts, a person's limits of each included, which goes with the sign-ins. */
   readonly forgetAccounts: Effect.Effect<void, unknown>;
+  /** The AI services as the person set them, their keys with them (ai.ts), which go with the sign-ins. */
+  readonly services?: {
+    readonly held: Effect.Effect<ReadonlyArray<string>, unknown>;
+    /** Gives the name of each account whose sign-in stays. */
+    readonly forget: Effect.Effect<ReadonlyArray<string>, unknown>;
+  };
   /** An edit, or a removal, as a client's. */
   readonly write: (
     payload: { readonly batch: ReadonlyArray<object> },
@@ -106,12 +114,18 @@ export const makeReset = (deps: {
       const { signedIn, set, as } = yield* deps.signIns.resetSites;
       const sites = new Set([...signedIn, ...set]).size;
       const ofAccounts = accounts.sources.length + accounts.rest.length;
+      const services = yield* deps.services?.held ?? Effect.succeed([]);
       const edit = (batch: ReadonlyArray<object>) => ({ removing: false, batch });
       const remove = (batch: ReadonlyArray<object>) => ({ removing: true, batch });
       const signin = (site: string) => ({ _tag: "signin", site });
       const parts = [
         { part: "downloads", count, running },
-        { part: "sign_ins", count: sites + ofAccounts, settings: ofAccounts },
+        {
+          part: "sign_ins",
+          count: sites + ofAccounts + services.length,
+          settings: ofAccounts,
+          ...(services.length === 0 ? {} : { services: services.length }),
+        },
         { part: "profiles", count: profiles.length },
         { part: "settings", count: shipped.length },
       ] satisfies ReadonlyArray<Counted & Obj> as ReadonlyArray<Counted>;
@@ -122,6 +136,7 @@ export const makeReset = (deps: {
           ...signedIn.map((site) => nameOf("in", site, as(site))),
           ...set.map((site) => nameOf("set", site, as(site))),
           ...[...accounts.sources, ...accounts.rest].flatMap(choicesOf),
+          ...services.map((name) => nameOf("service", name)),
         ],
         profiles: profiles.map(({ ref, was }) => nameOf(ref, was)),
         settings: shipped.flatMap(choicesOf),
@@ -142,11 +157,28 @@ export const makeReset = (deps: {
       };
     });
 
-  const report = (done: ReadonlyArray<Part>, skipped: ReadonlyArray<Obj>): Obj => ({
+  const report = (
+    done: ReadonlyArray<Part>,
+    skipped: ReadonlyArray<Obj>,
+    told: ReadonlyArray<Obj> = [],
+  ): Obj => ({
     outcome: done.length > 0 ? "changed" : skipped.length > 0 ? "refused" : "unchanged",
     changed: done.map((p) => ["parts", p]),
     skipped,
+    notices: told,
   });
+  // That the account `name` is still signed in, which is no failure of its
+  // part: its record is gone, so another reset would offer nothing to take.
+  const stays = (name: string) =>
+    Effect.map(now, (at): Obj => ({
+      id: randomId("n"),
+      code: "sign_in_stays",
+      params: { name },
+      message: english(notices.sign_in_stays, { name }),
+      cause: notices.sign_in_stays.cause,
+      at: rfc3339(at),
+      actions: [],
+    }));
   // What the records served last held, by their revision.
   const served = new Map<string, Holds>();
   // Whether the record a yes names held all that `part` holds now.
@@ -162,11 +194,13 @@ export const makeReset = (deps: {
 
   // Takes one part, and why not where it stays: it holds something new since,
   // as a part before it may take a while in which a phone signs in or makes a
-  // profile; or a write of it failed.
+  // profile; or a write of it failed.  `tell` hears a notice for the report,
+  // whether the part went or not.
   const take = (
     job: ResetJob,
     part: Part,
     session: Session,
+    tell: (notice: Obj) => void,
   ): Effect.Effect<Obj | undefined, unknown> =>
     Effect.gen(function* () {
       const failed = deps.skip("reset_part_failed", { part });
@@ -188,7 +222,11 @@ export const makeReset = (deps: {
         };
         if (r.results.some((x) => x["outcome"] === "refused")) whole = false;
       }
-      if (part === "sign_ins") yield* deps.forgetAccounts;
+      if (part === "sign_ins") {
+        yield* deps.forgetAccounts;
+        for (const name of yield* deps.services?.forget ?? Effect.succeed([]))
+          tell(yield* stays(name));
+      }
       return whole ? undefined : failed;
     }).pipe(
       Effect.catchCause((c) =>
@@ -222,10 +260,13 @@ export const makeReset = (deps: {
       );
     });
   // Takes the parts `job` has left, each kept as gone or stayed before the next.
+  // What `take` tells is in this report alone: where a start finishes a reset
+  // that a crash cut short, nobody hears that an account's sign-in stays.
   const go = (from: ResetJob, session: Session) =>
     Effect.gen(function* () {
       let job = from;
       const skipped: Array<Obj> = [];
+      const told: Array<Obj> = [];
       const before = yield* kept;
       yield* keep(job);
       owed = undefined;
@@ -234,7 +275,7 @@ export const makeReset = (deps: {
       // In place of an earlier one's notice.
       if (before?.cut !== undefined) yield* deps.changed;
       for (const part of from.left) {
-        const why = yield* take(job, part, session);
+        const why = yield* take(job, part, session, (n) => told.push(n));
         if (why !== undefined) skipped.push(why);
         job = {
           ...job,
@@ -248,7 +289,7 @@ export const makeReset = (deps: {
       }
       if (job.cut !== undefined) yield* deps.changed;
       else yield* later(forget);
-      return report(job.done, skipped);
+      return report(job.done, skipped, told);
     });
   // One reset at a time: two at once would each take what the other counted.
   let running = false;

@@ -24,6 +24,7 @@ import {
   ClientKind,
   DeviceId,
   EntryId,
+  BesideFileId,
   FoundFileId,
   OwnFolderId,
   GroupWant,
@@ -50,6 +51,15 @@ import {
   TaskState,
   TaskWant,
 } from "./base.ts";
+import {
+  AiAnswerId,
+  AiServiceId,
+  AiState,
+  AskKind,
+  TextDoes,
+  TextModelId,
+  TextState,
+} from "./texts.ts";
 import {
   annotate,
   anyOf,
@@ -90,6 +100,7 @@ import {
   Shown,
   SettingKey,
   SignInMode,
+  ListGroup,
 } from "./values.ts";
 
 // One walk of a list task: its first walk, a walk on for more entries, or a
@@ -277,7 +288,7 @@ export const TaskWhere = where("Task", TaskId, {
 
 export const AddWhere = where("Add", AddKey, {
   subscription: optDescribed(Schema.Boolean, "Subscriptions only, or none of them"),
-  list: opt(arr(ItemKey)), // adds of these lists
+  list: optDescribed(arr(ItemKey), "Of these lists"),
   state: optDescribed(arr(SubscriptionState), "A subscription in this state"),
   want: optDescribed(arr(GroupWant), "Paused or going"),
   ...carried,
@@ -306,7 +317,7 @@ export const EntryWhere = where("Entry", EntryId, {
     OwnText,
     "Whose title contains this, or, from 4 characters on, whose item's id at its site does or whose key starts with it",
   ),
-  list: opt(arr(ItemKey)), // entries of these lists, nested lists included
+  list: optDescribed(arr(ItemKey), "Of these lists, nested lists included"),
   item: opt(arr(ItemKey)), // entries that lead to these items
   add: optDescribed(arr(AddKey), "As these adds decided them"),
   walk: opt(arr(WalkKey)), // entries these walks or checks found undecided
@@ -346,7 +357,12 @@ export const TextIn = enumOf("TextIn", {
 // Whether any words of a thing are kept, whichever of its files says them.
 export const TranscriptKept = enumOf("TranscriptKept", {
   kept: "A file of it, downloaded or in a folder of the person's own, has a transcript",
-  none: "A video or sound of it was downloaded, and none of its files has a transcript",
+  none: "It has a video or sound, downloaded or the person's own, and none of its files has a transcript, a translation aside",
+});
+// Whose a thing's file is.
+export const FileFrom = enumOf("FileFrom", {
+  downloads: "Arroxy downloaded it, and it isn't removed",
+  own: "The person's own",
 });
 export const ItemWhere = where("Item", ItemKey, {
   text: optDescribed(
@@ -359,12 +375,40 @@ export const ItemWhere = where("Item", ItemKey, {
   ),
   transcript: optDescribed(arr(TranscriptKept), "With a transcript, or without one"),
   site: atSites,
+  transcriptWithin: optDescribed(
+    arr(TranscriptKept),
+    "With a transcript, or without one, a list judged by what it holds, nested lists included: with one where anything in it has one",
+  ),
   isList: optDescribed(Schema.Boolean, "Lists only, or none of them"),
+  listGroup: optDescribed(arr(ListGroup), "Lists of these kinds only"),
   gone: optDescribed(Schema.Boolean, "Removed at its site"),
   following: optDescribed(Schema.Boolean, "Followed by the person, or not"),
+  found: optDescribed(
+    arr(FoundFileId),
+    "With one of these files of the person's own, by their ids",
+  ),
+  opened: optDescribed(Yes, "With a file the person opened by itself"),
+  read: optDescribed(Yes, "With a file whose text the person opened"),
+  // The latest played first, a few at most.  Of a course, album, playlist, show
+  // or podcast, and with `list` of any list: the one part to go on with, the one
+  // played last, or, once that was played to its end, the next that has a file to
+  // play and isn't taken out; of a list so asked for with none, its first that
+  // has one (`ItemRecord.goOn`, `first`).  Of anything else: itself, where it is long enough
+  // to be left midway and was.
+  goOn: optDescribed(Yes, "What the person can go on with: left midway, or next in its list"),
+  fileFrom: optDescribed(arr(FileFrom), "With a file from here, whether it is there now or not"),
+  list: optDescribed(
+    arr(ItemKey),
+    "Held by one of these lists, nested lists included; what the person took out of one only with shown naming taken_out",
+  ),
+  makingText: optDescribed(arr(TextState), "With a file whose text stands so"),
+  textUnwritten: optDescribed(
+    Yes,
+    "Left without the transcript or translation asked for, and not tried again or dismissed since",
+  ),
   inFolder: optDescribed(
     arr(OwnFolderId),
-    "With a file in one of these folders of the person's own",
+    "With a file in one of these folders of the person's own, or a course made of one in it",
   ),
   result: filesIn,
   kind: optDescribed(arr(Kind), "Having a result of this kind"),
@@ -513,6 +557,8 @@ export const TranscriptSource = enumOf("TranscriptSource", {
   uploaded: "The uploader's captions",
   automatic: "The site's automatic captions",
   file: "The subtitles a file of the person's own came with",
+  speech: "What Arroxy heard in the sound",
+  translated: "A translation Arroxy or an AI made of another transcript",
 });
 // A file a kept transcript is saved as.
 export const TranscriptFormat = enumOf("TranscriptFormat", {
@@ -524,12 +570,14 @@ export const TranscriptFormat = enumOf("TranscriptFormat", {
   ass: "ASS subtitles",
   lrc: "LRC, lyrics with a time a line",
 });
+// A field that takes one is on the list in areas.ts (`whichKeys`), so that a call
+// naming a source an off area owns is refused.
 export const WhichTranscript = struct({ source: TranscriptSource, language: opt(SiteText) });
 // One passage of a transcript, by when it starts in its file.
 export const PassageOne = tagged("passage", {
   result: reqDescribed(
     ResultId,
-    "Whose transcript: a result's id, or that of a file in a folder of the person's own",
+    "Whose transcript: a result's id, or that of a file of the person's own",
   ),
   at: Offset,
   transcript: optDescribed(WhichTranscript, "Of this transcript; absent: its current one"),
@@ -548,8 +596,21 @@ export const SiteOne = tagged("site", { site: SiteKey });
 export const DeviceOne = tagged("device", { id: DeviceId });
 export const GateOne = tagged("gate", { site: SiteKey });
 export const OwnFolderOne = tagged("own_folder", { id: OwnFolderId });
-// A file found in one, which only a write names: its thing's record says the rest.
+// A file found in one, or opened by itself, which only a write and a wait
+// name: its thing's record says the rest (records.ts, `found`).
 export const FoundFileOne = tagged("found_file", { id: FoundFileId });
+// A document beside a course's lessons, which only a write names: the record of
+// what it goes with says the rest (records.ts, `beside`).
+export const BesideFileOne = tagged("beside_file", { id: BesideFileId });
+// Whose text, chat or playback: a download's or a file of the person's own.
+export const TextOwner = anyOf([ResultOne, FoundFileOne]);
+export const TextModelOne = tagged("text_model", { id: TextModelId });
+export const AiServiceOne = tagged("ai_service", { id: AiServiceId });
+// Every file Arroxy can read has one chat, empty until something is asked.
+// Removing it begins a new one: its questions and their answers are forgotten,
+// and the file's summary stays.
+export const AiChatOne = tagged("ai_chat", { of: TextOwner });
+export const AiAnswerOne = tagged("ai_answer", { id: AiAnswerId });
 // What a site shows at an address, as the core reads it (ARCHITECTURE.md,
 // Site pages): the address any link to it may be written as, which the
 // record's canonical form keys.  Only `get` takes it, and a read writes
@@ -572,9 +633,12 @@ export const SearchSuggestionsOne = tagged("search_suggestions", {
 // The whole contract as JSON Schema, codes and choices included (served.ts).
 export const SchemaOne = tagged("schema", {});
 // An item's thumbnail, the picture a client shows for it, which the core
-// fetches on the user's route and keeps (see docs/adr/0011-every-request-on-the-users-route.md).  Only `get` takes it: it is
-// never found, watched or written.
-export const ThumbnailOne = tagged("thumbnail", { item: ItemKey });
+// fetches on the user's route and keeps (see docs/adr/0011-every-request-on-the-users-route.md), or makes of the person's own
+// file of it.  Only `get` takes it: it is never found, watched or written.
+// Interrupting the call ends the core's work on it.
+// With `note`, the picture saved with the person's note at that moment of it
+// (records.ts, `notes`), as it is in their folder.
+export const ThumbnailOne = tagged("thumbnail", { item: ItemKey, note: opt(Offset) });
 // A song's words, as its lyrics file holds them now.  Only `get` takes it,
 // and it asks no site: a result's `lyrics` says how they were looked up.
 export const LyricsOne = tagged("lyrics", { result: ResultId });
@@ -651,6 +715,14 @@ export const PassageWhere = annotate(
       WhichTranscript,
       "Of this one of each result's transcripts; absent: its current one",
     ),
+    // For a page that shows a text line by line: a passage is a paragraph, and
+    // whoever reads one for its words needs neither.  Both are part of what is
+    // asked, never of a passage's ref; its revision moves with either.
+    lines: optDescribed(Yes, "Each with its lines and their times"),
+    under: optDescribed(
+      OwnText,
+      "With lines: under each its translation into this language, made from that transcript",
+    ),
   }),
   { identifier: "PassageWhere" },
 );
@@ -665,6 +737,26 @@ export const SiteMany = tagged("site", { where: SiteWhere });
 export const DeviceMany = tagged("device", { where: DeviceWhere });
 export const GateMany = tagged("gate", { where: GateWhere });
 export const OwnFolderMany = tagged("own_folder", { where: OwnFolderWhere });
+export const TextModelMany = tagged("text_model", {
+  where: annotate(
+    struct({ does: optDescribed(arr(TextDoes), "Those that make transcripts, or translate") }),
+    { identifier: "TextModelWhere" },
+  ),
+});
+export const AiServiceMany = tagged("ai_service", {
+  where: annotate(struct({ state: optDescribed(arr(AiState), "In one of these states") }), {
+    identifier: "AiServiceWhere",
+  }),
+});
+export const AiAnswerMany = tagged("ai_answer", {
+  where: annotate(
+    struct({
+      of: reqDescribed(TextOwner, "About this download or file of the person's own"),
+      kind: optDescribed(arr(AskKind), "Of these kinds"),
+    }),
+    { identifier: "AiAnswerWhere" },
+  ),
+});
 export const SitePageRowMany = tagged("site_page_row", { where: SitePageRowWhere });
 export const SiteAnswerMany = tagged("site_answer", { where: SiteAnswerWhere });
 export const SiteCommentMany = tagged("site_comment", { where: SiteCommentWhere });
@@ -687,6 +779,10 @@ export const OneRef = annotate(
     SiteOne,
     DeviceOne,
     OwnFolderOne,
+    TextModelOne,
+    AiServiceOne,
+    AiChatOne,
+    AiAnswerOne,
     GateOne,
     SitePageOne,
     SearchSuggestionsOne,
@@ -722,6 +818,9 @@ export const Ref = annotate(
     SiteMany,
     DeviceMany,
     OwnFolderMany,
+    TextModelMany,
+    AiServiceMany,
+    AiAnswerMany,
     GateMany,
     SitePageRowMany,
     SiteCommentMany,
@@ -741,6 +840,10 @@ export const Ref = annotate(
     SiteOne,
     DeviceOne,
     OwnFolderOne,
+    TextModelOne,
+    AiServiceOne,
+    AiChatOne,
+    AiAnswerOne,
     GateOne,
     SitePageOne,
     SearchSuggestionsOne,
@@ -766,7 +869,13 @@ export const Ref = annotate(
 // of a whole list, which asks first (core, library-trash.ts): a dry run
 // answers the question, `RefReport.trash`, and only a call that sends its
 // `listed` back removes anything.  A folder's forgets it and what was found
-// in it, and leaves its files as they are (core, own-folders.ts).
+// in it, and leaves its files as they are (core, own-folders.ts).  A found
+// file's takes one the person opened by itself off their list, and leaves the
+// file.  Either forgets the texts Arroxy made of those files and what was
+// asked about them, which a dry run counts (`RefReport.forgets`).  An AI
+// service's forgets its key and what the person set; one Arroxy ships stays
+// on the list, turned off.  A chat's begins a new one
+// (`AiChatOne`).
 export const RemovableRef = annotate(
   oneOf([
     TaskMany,
@@ -784,14 +893,17 @@ export const RemovableRef = annotate(
     SignInOne,
     DeviceOne,
     OwnFolderOne,
+    FoundFileOne,
+    AiServiceOne,
+    AiChatOne,
     ItemOne,
   ]),
   { identifier: "RemovableRef" },
 );
 
-// What `wait` can name: anything whose tasks can settle, and a result, whose
-// transcript being got can.
-export const WaitableRef = oneOf([TaskMany, AddMany, TaskOne, AddOne, ResultOne]);
+// What `wait` can name: anything whose tasks can settle, and a file, whose
+// transcript being got, made or translated can.
+export const WaitableRef = oneOf([TaskMany, AddMany, TaskOne, AddOne, ResultOne, FoundFileOne]);
 
 // ---- groupBy, per record type.  `levels` is the library type's own levels
 // (show, season; artist, album; …), which the core resolves per library
@@ -857,6 +969,8 @@ export const ItemGroupKey = enumOf("ItemGroupKey", {
   kind: by("kind"),
   shown: by("where the Library shows it"),
   chip: by("what the Library sorts it under"),
+  listGroup: by("kind of list, things that are no list left out"),
+  transcriptWithin: by("whether it, or anything a list holds, has a transcript"),
   ...levels,
   ...catalogKeys,
 });

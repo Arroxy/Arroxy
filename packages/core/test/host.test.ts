@@ -2328,7 +2328,7 @@ describe("usage reports", () => {
         const srv = yield* collector;
         for (const [allow, marks] of [
           [false, []],
-          [true, ["cli", "used"]],
+          [true, ["cli", "go_on", "note", "own_file", "translation", "used", "window"]],
         ] as const) {
           const { host, db } = yield* machine(srv.url);
           const core = host({ allow, words: WORDS }, ["US"]);
@@ -2352,6 +2352,34 @@ describe("usage reports", () => {
                   payload: { batch: [{ ref: { _tag: "queue" }, patch }] },
                   answer: { results: [{ outcome: "changed" }] },
                 });
+              // Of texts, that something went into a note, a file of their own was opened and a
+              // translation was made, and nothing of which.
+              yield* core.called({
+                method: "edit",
+                client: "renderer",
+                payload: {
+                  batch: [
+                    { ref: { _tag: "result", id: "r" }, patch: { saveNote: { answer: "a" } } },
+                    { ref: { _tag: "found_file" }, patch: { path: "/home/anna/Letter.mp4" } },
+                  ],
+                },
+                answer: {
+                  results: [
+                    { outcome: "changed" },
+                    { outcome: "created", created: { _tag: "found_file", id: "f" } },
+                  ],
+                },
+              });
+              // That they went on with something in the Library, as its window says, and not with what.
+              yield* core.called({
+                method: "edit",
+                client: "renderer",
+                payload: {
+                  batch: [{ ref: { _tag: "device", id: "d" }, patch: { opened: "go_on" } }],
+                },
+                answer: { results: [{ outcome: "unchanged" }] },
+              });
+              yield* core.used("translation");
               expect(yield* core.tips!.used("person")).toEqual(["several_links"]);
               expect(
                 (yield* db.sql<{ mark: string }>`SELECT mark FROM host_uses

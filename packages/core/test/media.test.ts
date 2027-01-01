@@ -160,7 +160,9 @@ const breaking: Processor = {
         }),
       look: () => Effect.succeed({ about: {}, inspected: { streams: [] } }),
       still: () => Effect.void,
+      poster: () => Effect.void,
       words: () => Effect.succeed(""),
+      sound: () => Effect.succeed(undefined),
       loudness: () => Effect.succeed(undefined),
       keyframes: () => Effect.succeed({ times: [] }),
       starts: () => Effect.void,
@@ -2382,7 +2384,7 @@ describe("files of their own", () => {
           value: { files: [{ path: path.join(work, "transcript.txt") }] },
         });
         expect(fs.readFileSync(path.join(work, "transcript.txt"), "utf8")).toBe(
-          "A talk\nhttps://fixture.test/a\nFrom the site's automatic captions, en\n\n[0:02] In 2024\n",
+          "A talk\nhttps://fixture.test/a\nFrom the site's automatic captions, English\n\n[0:02] In 2024\n",
         );
       }).pipe(Effect.scoped),
   );

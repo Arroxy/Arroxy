@@ -69,12 +69,14 @@ export interface Outlook {
   readonly setup: boolean;
   /** Files are being moved or deleted, or an import runs. */
   readonly files: boolean;
+  /** Texts are being made or translated, or are in line for it. */
+  readonly texts: boolean;
 }
 
 export type SleepUnavailable = "server" | "no_app";
 export type NotSleeping = "off" | "not_done" | "too_soon" | "too_late";
 export interface SleepWaits {
-  readonly what: "downloads" | "start_time" | "playing" | "setup" | "files";
+  readonly what: "downloads" | "start_time" | "playing" | "setup" | "files" | "texts";
   readonly count?: number;
 }
 
@@ -127,9 +129,11 @@ export const makeWhenDone = (deps: {
             ? { what: "setup" }
             : o.files
               ? { what: "files" }
-              : starts > 0
-                ? { what: "start_time", count: starts }
-                : undefined;
+              : o.texts
+                ? { what: "texts" }
+                : starts > 0
+                  ? { what: "start_time", count: starts }
+                  : undefined;
     return { ...(waits === undefined ? {} : { waits }), starts: starts > 0 };
   };
   const sleepAtOf = (s: On) =>

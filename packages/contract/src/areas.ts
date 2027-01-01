@@ -21,6 +21,14 @@ const areaMessages = {
     "The media library: browsing results by their library type's levels, and the folders Arroxy looks in for moved files",
   own_folders:
     "Folders of the person's own: their video and music files in the Library, beside what Arroxy downloaded",
+  found_files:
+    "Files of the person's own, in a folder of theirs or opened by themselves (off once nothing gives any)",
+  reading: "Playing a file from the disk with its transcript beside it, and saving to notes",
+  opened_files: "Files of the person's own opened by themselves, in no folder Arroxy looks in",
+  speech: "Transcripts Arroxy makes from the sound",
+  translate: "Translating transcripts",
+  ask: "Summaries, questions and explanations about a video, answered by an AI the person has",
+  ai_sources: "Where an AI's answers come from (off once nothing asks it)",
   search:
     "Searching a site for words in place of a link, and lists of names and songs to search for",
   transcripts:
@@ -38,8 +46,8 @@ export type Area = keyof typeof areaMessages;
 type RefTag = keyof typeof recordTypes;
 /** What one area owns, as the contract names it. */
 export interface Parts {
-  // `found_file` is no record: only a write names one.
-  readonly refs: ReadonlyArray<RefTag | "found_file">;
+  // `found_file` and `beside_file` are no records: only a write names one.
+  readonly refs: ReadonlyArray<RefTag | "found_file" | "beside_file">;
   // What an add takes, by its tag (`Input`), and what a plan says of one
   // (`InputPlan`).
   readonly inputs: ReadonlyArray<string>;
@@ -56,11 +64,13 @@ export interface Parts {
   readonly fields: { readonly [tag in RefTag]?: ReadonlyArray<string> };
   // Fields of a ref's `where`, and of its edit's patch, by the ref's tag.
   readonly where: { readonly [tag in RefTag]?: ReadonlyArray<string> };
-  readonly patch: { readonly [tag in RefTag]?: ReadonlyArray<string> };
+  readonly patch: { readonly [tag in RefTag | "found_file"]?: ReadonlyArray<string> };
+  // Fields of what an edit's intent takes, by the intent, whatever it edits.
+  readonly forms: { readonly [intent: string]: ReadonlyArray<string> };
   readonly groupBy: ReadonlyArray<string>;
   readonly sorts: ReadonlyArray<string>;
   // Refs a call may not remove.
-  readonly removes: ReadonlyArray<RefTag>;
+  readonly removes: ReadonlyArray<RefTag | "found_file">;
   readonly actions: ReadonlyArray<keyof typeof actions>;
   // Codes only it gives, such as a failure's, an output's or a skip's.  A
   // record made while the area was on may still name one, which a client
@@ -68,7 +78,8 @@ export interface Parts {
   readonly codes: ReadonlyArray<string>;
   // Single values of any other enum of the contract, by the enum's name.
   readonly enums: { readonly [name: string]: ReadonlyArray<string> };
-  // Fields of an item of a removal, and of a write's report.
+  // Fields of a set's page, of an item of a removal, and of a write's report.
+  readonly page: ReadonlyArray<string>;
   readonly removal: ReadonlyArray<string>;
   readonly report: ReadonlyArray<string>;
 }
@@ -91,12 +102,14 @@ const nothing: Parts = {
   fields: {},
   where: {},
   patch: {},
+  forms: {},
   groupBy: [],
   sorts: [],
   removes: [],
   actions: [],
   codes: [],
   enums: {},
+  page: [],
   removal: [],
   report: [],
 };
@@ -128,18 +141,144 @@ export const areaParts: { readonly [S in Area]: Parts } = {
   },
   own_folders: {
     ...nothing,
-    refs: ["own_folder", "found_file"],
-    fields: { item: ["found"], passage: ["found"] },
+    refs: ["own_folder", "beside_file"],
+    fields: { item: ["beside"] },
     where: { item: ["inFolder"] },
-    enums: { TranscriptSource: ["file"] },
-    actions: ["sync_folder", "stop_sync", "forget_not_found", "read_again", "remove_folder"],
+    report: ["document"],
+    actions: [
+      "sync_folder",
+      "stop_sync",
+      "forget_not_found",
+      "read_again",
+      "remove_folder",
+      "make_course",
+      "not_a_course",
+    ],
     codes: [
       "in_own_folder",
+      "persons_files",
       "folder_never_atomic",
       "folder_listed",
       "folder_inside",
       "folder_holds",
       "folder_unreadable",
+      "folder_of_arroxys",
+    ],
+  },
+  found_files: {
+    ...nothing,
+    refs: ["found_file"],
+    fields: { item: ["found"], passage: ["found"] },
+    where: { item: ["fileFrom"] },
+    enums: { TranscriptSource: ["file"] },
+  },
+  reading: {
+    ...nothing,
+    settings: ["notes_folder", "play_in"],
+    sorts: ["listed", "read"],
+    fields: {
+      item: ["number", "read", "played", "progress", "goOn", "notes"],
+      passage: ["lines"],
+    },
+    where: { item: ["found", "read", "list", "goOn"], passage: ["lines"] },
+    patch: {
+      item: ["played", "openNote"],
+      result: ["saveNote", "play", "leftAt", "read", "goOn"],
+      found_file: ["saveNote", "play", "leftAt", "read", "goOn"],
+    },
+    enums: { DeviceOpened: ["go_on"] },
+    report: ["leftAt"],
+    actions: ["save_note", "open_note", "play_file"],
+    codes: [
+      "note_saved",
+      "note_not_saved",
+      "note_at_most_characters",
+      "person_only",
+      "texts_never_atomic",
+    ],
+  },
+  opened_files: {
+    ...nothing,
+    where: { item: ["opened"] },
+    patch: { found_file: ["path"] },
+    removes: ["found_file"],
+    actions: ["take_out_file"],
+    codes: ["not_playable_file"],
+  },
+  speech: {
+    ...nothing,
+    refs: ["text_model"],
+    fields: { item: ["makingText"], result: ["makingText"], queue: ["makingText"] },
+    where: { item: ["makingText", "textUnwritten"] },
+    patch: {
+      task: ["makeText"],
+      item: ["makeText", "makingText"],
+      result: ["makeText", "removeText"],
+      found_file: ["makeText", "removeText"],
+      queue: ["makingText"],
+    },
+    enums: {
+      TranscriptSource: ["speech"],
+      SleepWaitsFor: ["texts"],
+      SlotNeed: ["language", "textsOk"],
+    },
+    page: ["makingText"],
+    report: ["forgets"],
+    actions: [
+      "make_text",
+      "text_from_sound",
+      "say_language",
+      "stop_making_text",
+      "make_texts_again",
+      "dismiss_unwritten",
+      "remove_text",
+      "get_model",
+      "stop_model",
+      "remove_model",
+    ],
+    codes: ["texts_unconfirmed", "no_text_from", "not_made_here"],
+  },
+  translate: {
+    ...nothing,
+    settings: ["translator"],
+    where: { passage: ["under"] },
+    patch: {
+      task: ["translate"],
+      item: ["translate"],
+      result: ["translate"],
+      found_file: ["translate"],
+    },
+    forms: { saveNote: ["under"], transcript: ["under"] },
+    enums: { TranscriptSource: ["translated"] },
+    actions: ["translate_text"],
+  },
+  ask: {
+    ...nothing,
+    refs: ["ai_chat", "ai_answer"],
+    settings: ["answers_model", "answer_length", "ready_questions"],
+    forms: { saveNote: ["answer"] },
+    actions: ["stop_answer", "ask_again", "new_chat"],
+    codes: ["no_ai", "answer_underway", "ask_unconfirmed"],
+  },
+  ai_sources: {
+    ...nothing,
+    refs: ["ai_service"],
+    settings: ["your_languages"],
+    actions: [
+      "check_service",
+      "sign_in_service",
+      "stop_signing_in",
+      "switch_account",
+      "sign_out_service",
+      "add_account",
+      "remove_service",
+    ],
+    codes: [
+      "language_unset",
+      "not_a_language",
+      "signs_out_everywhere",
+      "sign_in_stays",
+      "switches_everywhere",
     ],
   },
   // A site's search link stays an add's link with it off: a list like any
@@ -171,12 +310,12 @@ export const areaParts: { readonly [S in Area]: Parts } = {
         "described",
         "description",
       ],
-      item: ["said"],
+      item: ["said", "begins", "hasTranscript"],
       queue: ["gettingText"],
     },
     where: {
       result: ["transcript", "gettingText", "textMissing", "textIn"],
-      item: ["textIn", "transcript"],
+      item: ["textIn", "transcript", "transcriptWithin"],
       task: ["transcript"],
     },
     patch: {
@@ -184,6 +323,7 @@ export const areaParts: { readonly [S in Area]: Parts } = {
       task: ["subtitles"],
       queue: ["gettingText"],
     },
+    groupBy: ["transcriptWithin"],
     builtIns: ["transcript"],
     actions: ["get_transcript", "get_subtitles", "save_transcript", "stop_text", "text_again"],
     codes: [
@@ -232,15 +372,55 @@ export const choicesNotBuilt: ReadonlyArray<keyof typeof choiceMessages> = [
   "seedLimit",
 ];
 
-/** The areas a release build's core turns off. */
+/**
+ * The areas a release build's core turns off.  This list alone turns one on:
+ * taken off it, an area is served, its locks go (`comesLater`), and the
+ * database gets the tables it keeps (the core's db.ts, `migrations`).
+ */
 export const offInRelease: ReadonlyArray<Area> = [
-  "library",
-  "own_folders",
+  "opened_files",
+  "speech",
+  "translate",
+  "ask",
   "search",
   "drop_extras",
   "file_packing",
   "youtube_view",
 ];
+
+/**
+ * The areas a person is told of while they are off: the window shows what they
+ * add in its place, locked (`ComingHere`), and a call or a command that names
+ * any of it is answered `comes_later`, where another off area's is `not_built`,
+ * as one nobody has heard of.
+ */
+export const comesLater: ReadonlyArray<Area> = [
+  "opened_files",
+  "speech",
+  "translate",
+  "ask",
+  "ai_sources",
+];
+
+// What follows from the areas turned off, so that nobody lists it, in an order in
+// which each rests on those before: a text Arroxy makes is a transcript, and a
+// translation and an answer are made from texts; what several areas share goes
+// with the last of them.
+const follows: ReadonlyArray<readonly [Area, (off: ReadonlySet<Area>) => boolean]> = [
+  ["reading", (off) => off.has("transcripts")],
+  ["opened_files", (off) => off.has("reading")],
+  ["speech", (off) => off.has("reading")],
+  ["translate", (off) => off.has("speech")],
+  ["ask", (off) => off.has("speech")],
+  ["found_files", (off) => off.has("own_folders") && off.has("opened_files")],
+  ["ai_sources", (off) => off.has("translate") && off.has("ask")],
+];
+/** The areas that are off where `off` are turned off: those, and what follows from them. */
+export const areasOff = (off: ReadonlyArray<Area>): ReadonlyArray<Area> => {
+  const all = new Set(off);
+  for (const [area, goes] of follows) if (goes(all)) all.add(area);
+  return [...all];
+};
 
 /** Everything the areas `off` own, as sets. */
 export interface OffParts {
@@ -256,17 +436,21 @@ export interface OffParts {
   readonly fields: ReadonlyMap<string, ReadonlyArray<string>>;
   readonly where: ReadonlyMap<string, ReadonlyArray<string>>;
   readonly patch: ReadonlyMap<string, ReadonlyArray<string>>;
+  readonly forms: ReadonlyMap<string, ReadonlyArray<string>>;
   readonly groupBy: ReadonlySet<string>;
   readonly sorts: ReadonlySet<string>;
   readonly removes: ReadonlySet<string>;
   readonly actions: ReadonlySet<string>;
   readonly codes: ReadonlySet<string>;
   readonly enums: ReadonlyMap<string, ReadonlyArray<string>>;
+  readonly page: ReadonlyArray<string>;
   readonly removal: ReadonlyArray<string>;
   readonly report: ReadonlyArray<string>;
   readonly none: boolean;
 }
-export const partsOff = (off: ReadonlyArray<Area>): OffParts => {
+export const partsOff = (off: ReadonlyArray<Area>): OffParts => partsOnly(areasOff(off));
+// Without what follows from them.
+const partsOnly = (off: ReadonlyArray<Area>): OffParts => {
   const ps = off.map((s) => areaParts[s]);
   const by = (pick: (p: Parts) => { readonly [tag: string]: ReadonlyArray<string> | undefined }) =>
     ps
@@ -288,17 +472,23 @@ export const partsOff = (off: ReadonlyArray<Area>): OffParts => {
     fields: by((p) => p.fields),
     where: by((p) => p.where),
     patch: by((p) => p.patch),
+    forms: by((p) => p.forms),
     groupBy: new Set(ps.flatMap((p) => p.groupBy)),
     sorts: new Set(ps.flatMap((p) => p.sorts)),
     removes: new Set(ps.flatMap((p) => p.removes)),
     actions: new Set(ps.flatMap((p) => p.actions)),
     codes: new Set(ps.flatMap((p) => p.codes)),
     enums: by((p) => p.enums),
+    page: ps.flatMap((p) => p.page),
     removal: ps.flatMap((p) => p.removal),
     report: ps.flatMap((p) => p.report),
     none: ps.length === 0,
   };
 };
+
+/** Of the areas `off`, those a person is told come later. */
+export const laterOff = (off: ReadonlyArray<Area>): OffParts =>
+  partsOnly(areasOff(off).filter((a) => comesLater.includes(a)));
 
 /** Nothing turned off, as in a dev or test core. */
 export const nothingOff: OffParts = partsOff([]);
@@ -311,12 +501,28 @@ type Path = ReadonlyArray<string | number>;
 type Obj = { readonly [k: string]: unknown };
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 
+// Where a call names one of a result's transcripts (`WhichTranscript`): a source
+// under any other key is another thing's, such as a sign-in's.
+const whichKeys: ReadonlySet<string> = new Set(["transcript", "which", "whole", "removeText"]);
+// The place in `x`, the value at `k`, of a single value of an enum that an off
+// area owns: a transcript's source, given alone too, as a wrongly shaped
+// call may, or what a device's person opened.
+const offValueIn = (off: OffParts, k: string, x: unknown): Path | undefined => {
+  const owned = (name: string, v: unknown) =>
+    typeof v === "string" && off.enums.get(name)?.includes(v) === true;
+  if (k === "opened") return owned("DeviceOpened", x) ? [] : undefined;
+  if (!whichKeys.has(k)) return undefined;
+  if (isObj(x)) return owned("TranscriptSource", x["source"]) ? ["source"] : undefined;
+  return owned("TranscriptSource", x) ? [] : undefined;
+};
+
 /**
  * The first place in a call's payload, or in an action's call, that names
  * something an off area owns: a ref of one, an input of an add, a setting's
  * ref, a device's preference, a field of
  * a `where` or of an edit's patch, a group key, a sort, a choice, a value of
- * one or a built-in profile.  Undefined when it names none.
+ * one, a transcript's source or a built-in profile.  Undefined when it names
+ * none.  `v` may be of any shape: a call the contract refuses is read too.
  */
 export const offIn = (v: unknown, off: OffParts, at: Path = []): Path | undefined => {
   if (off.none) return undefined;
@@ -343,6 +549,11 @@ export const offIn = (v: unknown, off: OffParts, at: Path = []): Path | undefine
       ref["_tag"] === "device" ? [...off.preferences] : off.patch.get(String(ref["_tag"]));
     const field = owned?.find((f) => patch[f] !== undefined);
     if (field !== undefined) return [...at, "patch", field];
+    for (const [intent, owns] of off.forms) {
+      const asks = patch[intent];
+      const form = isObj(asks) ? owns.find((f) => asks[f] !== undefined) : undefined;
+      if (form !== undefined) return [...at, "patch", intent, form];
+    }
   }
   const inputs = v["inputs"];
   if (Array.isArray(inputs)) {
@@ -373,11 +584,28 @@ export const offIn = (v: unknown, off: OffParts, at: Path = []): Path | undefine
       (y) => offChoice(off, k, y) || (typeof y === "string" && off.builtIns.has(y)),
     );
     if (named) return [...at, k];
+    const value = offValueIn(off, k, x);
+    if (value !== undefined) return [...at, k, ...value];
     const found = offIn(x, off, [...at, k]);
     if (found !== undefined) return found;
   }
   return undefined;
 };
+
+/** `allowed`, the values a wrong one's refusal names, without what an area of `off` owns. */
+export const allowedOn = (allowed: ReadonlyArray<unknown>, off: OffParts): ReadonlyArray<unknown> =>
+  allowed.filter(
+    (v) =>
+      typeof v !== "string" ||
+      !(
+        off.refs.has(v) ||
+        off.settings.has(v) ||
+        off.choices.has(v) ||
+        off.builtIns.has(v) ||
+        off.sorts.has(v) ||
+        off.enums.get("TranscriptSource")?.includes(v) === true
+      ),
+  );
 
 /**
  * `p`, a call's payload, asking for no field an area of `off` owns: a record

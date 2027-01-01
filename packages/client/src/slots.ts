@@ -18,14 +18,14 @@ export type Fill = { readonly at: SlotAt; readonly value: unknown };
  * needs.  `omit` and `include` name the choices (their keys) whose rows of a
  * change list move out of, or back into, the choices the call leaves out.
  * `sizeOk` is the person's yes to the size the action carries (contract
- * `SizeOk`): that size, or `true` for any size.  `howMany`: how many entries
+ * `SizeOk`): that size, or `true` for any size; it fills a `textsOk` too.  `howMany`: how many entries
  * each list an add's Download takes keeps, its first, or all.  `choices` are the choices a
  * result's action is given beside its own, by key; they go over the ones the
  * core wrote in the call.  `link`: a new link to the file a download holds
  * part of (`new_link`).  `byteRate` is a speed, such as Limit speed's limit,
  * in bytes per second, or `null` for none.  `startAt` is when an add's
  * downloads start, as an RFC 3339 time, or `null` for at once.  `format` is
- * the format a transcript is saved in.  `message`, `contact`, `diagnostics` and `images`
+ * the format a transcript is saved in.  `language`: a BCP 47 tag.  `message`, `contact`, `diagnostics` and `images`
  * are a feedback send's (the feedback record's `send_report`): `diagnostics`
  * `false` sends none, and a contact of only spaces clears the kept one.
  * `links` (`send_report_with_links`): the tasks whose link goes, which the
@@ -52,6 +52,7 @@ export interface SlotValues {
   readonly byteRate?: number | null;
   readonly startAt?: string | null;
   readonly format?: string;
+  readonly language?: string;
 }
 
 /**
@@ -75,7 +76,8 @@ export type SlotBad =
         | "howMany"
         | "byteRate"
         | "startAt"
-        | "format";
+        | "format"
+        | "language";
     };
 
 /**
@@ -127,6 +129,10 @@ export const fillSlots = (
       fills.push({ at, value: need === "folder" && asTyped ? folderTyped(value) : resolve(value) });
     } else if (need === "sizeOk") {
       if (values.sizeOk !== undefined) fills.push({ at, value: values.sizeOk });
+    } else if (need === "textsOk") {
+      if (values.sizeOk !== undefined) fills.push({ at, value: values.sizeOk });
+    } else if (need === "language") {
+      if (values.language !== undefined) fills.push({ at, value: values.language });
     } else if (need === "howMany") {
       if (values.howMany !== undefined) fills.push({ at, value: values.howMany });
     } else if (need === "byteRate") {
@@ -203,6 +209,8 @@ export const fillSlots = (
     return { bad: { kind: "takes_no", need: "startAt" } };
   if (values.format !== undefined && !needs.includes("format"))
     return { bad: { kind: "takes_no", need: "format" } };
+  if (values.language !== undefined && !needs.includes("language"))
+    return { bad: { kind: "takes_no", need: "language" } };
   return { fills };
 };
 

@@ -10,11 +10,13 @@ import { Effect, Option, Schema, Stream } from "effect";
 import { Argument, Command, Flag, type GlobalFlag } from "effect/cli";
 import { bytesOf, formatBytes } from "@arroxy/client/bytes";
 import { afterForGood, forGoodOf } from "@arroxy/client/forGood";
+import { bothForget, type Forgets, forgetsIn, forgetsText } from "@arroxy/client/forgets";
 import { lengthText } from "@arroxy/client/length";
 import { typedLink } from "@arroxy/client/links";
 import { lyricsFrom } from "@arroxy/client/lyrics";
+import { partWord } from "@arroxy/client/partWord";
 import { dayAhead, startTimeAhead } from "@arroxy/client/startTime";
-import { formatDateTime, formatTime } from "@arroxy/client/format";
+import { formatDateTime, formatPercent, formatTime } from "@arroxy/client/format";
 import { type Fill, fillSlots, type SlotValues } from "@arroxy/client/slots";
 import type { ActionInfo, Field, SchemaView, TypeInfo } from "@arroxy/client/schema";
 import {
@@ -35,13 +37,13 @@ import {
 } from "@arroxy/client/text";
 import { FindPage } from "@arroxy/contract/calls";
 import { placeNames, recordedStates } from "@arroxy/contract/base";
-import { skips } from "@arroxy/contract/codes";
+import { actions as actionMessages, skips } from "@arroxy/contract/codes";
 import { noInstallReasons } from "@arroxy/contract/outcomes";
 import { toolStates } from "@arroxy/contract/records";
 import { HowMany } from "@arroxy/contract/values";
 import { forward, read } from "@arroxy/contract/decode";
 import { PlanAnswer } from "@arroxy/contract/plan";
-import { commandLine, jsonTyped, jsonWord, shellWord } from "@arroxy/os/commandLine";
+import { commandLine, jsonTyped, jsonWord, pathTyped, shellWord } from "@arroxy/os/commandLine";
 import { lengthTyped } from "@arroxy/client/length";
 import { type FieldFlags, fieldFlags, flagName, keyOf, overFlags, valueOf } from "./flags.ts";
 import { decidedLegend, picksText } from "./why.ts";
@@ -50,6 +52,7 @@ import { Core, refused } from "./fixed.ts";
 import { feedbackSend, feedbackText, noAddress } from "./feedback.ts";
 import { lineValueWords } from "./links.ts";
 import { askCommand, voteFeature, voteLanguage, voteText } from "./vote.ts";
+import { aiCommands } from "./ai.ts";
 import { resetCommand } from "./reset.ts";
 import { importBring, importedParts, importText, noQuestion } from "./import.ts";
 import { goBackText, noWayBack } from "./go-back.ts";
@@ -71,6 +74,7 @@ import {
 import { canAsk, confirmed, emit, exact, Exit, exitCodes, Json, secret, stdout } from "./out.ts";
 import {
   actionHelp,
+  folderFacts,
   searchActionHelp,
   appOnly,
   callCommand,
@@ -86,13 +90,15 @@ import {
   refWords,
   absentText,
   reportWrite,
+  namingTranslator,
+  sendTexts,
   showExamples,
   sizeText,
   actionText,
   updateLines,
 } from "./report.ts";
 import { language, say, wordsFor } from "./say.ts";
-import { howManyValue, lengthOf, setPairs, stateOf, usage, usageSay } from "./values.ts";
+import { howManyValue, lengthOf, onCore, setPairs, stateOf, usage, usageSay } from "./values.ts";
 import {
   inputText,
   measureText,
@@ -129,13 +135,18 @@ const kebab = (code: string) => code.replaceAll("_", "-");
 const withSet = (given: Mutable, input: Obj) =>
   Effect.flatMap(setPairs(input["set"] as ReadonlyArray<string>), (pairs) => {
     for (const [k, v] of pairs) given[k] = overFlags(given[k], v);
-    return withFolders(given);
+    return withNamed(given);
   });
 
-// A filter whose folders of the person's own are named as `folderRef` takes
-// them.  One that isn't there is refused: it would read as an empty one.
-const withFolders = (where: Mutable) =>
+// A filter whose lists are named as an item is, and whose folders of the
+// person's own as `folderRef` takes them.  A folder that isn't there is
+// refused: it would read as an empty one.
+const withNamed = (where: Mutable) =>
   Effect.gen(function* () {
+    if (Array.isArray(where["list"]))
+      where["list"] = yield* Effect.forEach(where["list"] as ReadonlyArray<unknown>, (word) =>
+        typeof word === "string" ? itemKeyOf(word, "list") : Effect.succeed(word),
+      );
     const named = where["inFolder"];
     if (!Array.isArray(named)) return where;
     where["inFolder"] = yield* Effect.forEach(named as ReadonlyArray<string>, (word) =>
@@ -188,8 +199,10 @@ const byType = (t: TypeInfo) => t.variants.some((v) => v.ref.every((f) => !f.req
 // (`typedLink`), which the core resolves as `plan` does, asking no site:
 // what it names, its list first for `list`.  A generic site's key is its
 // host and its id the link's path, so `example.com//clip.mp4`, as Arroxy
-// prints it: a key, though it reads as a link without its scheme.
-const itemKeyOf = (word: string, want: "item" | "list") =>
+// prints it: a key, though it reads as a link without its scheme.  A word that
+// is neither, such as a title, is refused with the command that finds its key:
+// `noun`'s list.
+const itemKeyOf = (word: string, want: "item" | "list", noun = "item") =>
   Effect.gen(function* () {
     const i = word.indexOf("/");
     // `https://…` is a link: its scheme ends where its slashes start.
@@ -197,9 +210,14 @@ const itemKeyOf = (word: string, want: "item" | "list") =>
     const url = generic ? undefined : typedLink(word);
     if (url === undefined) {
       if (i > 0) return { site: word.slice(0, i), id: word.slice(i + 1) } as Obj;
-      return yield* usageSay(want === "list" ? "tree.nameListAs" : "tree.nameItemAs", {
-        form: "<site>/<id>",
-      });
+      return yield* usage(() =>
+        [
+          say(want === "list" ? "tree.nameListAs" : "tree.nameItemAs", { form: "<site>/<id>" }),
+          say("tree.findItsName", {
+            command: commandLine(["arroxy", noun, "list", "--text", word]),
+          }),
+        ].join("\n"),
+      );
     }
     const answer = yield* send({
       _tag: "plan",
@@ -270,6 +288,8 @@ const refOf = (
   json: string | undefined,
   input: Obj,
   given: Obj = {},
+  // The noun whose `list` shows an item's key, where the type is an item.
+  noun = "item",
 ) => {
   if (json !== undefined)
     return Effect.try({ try: () => JSON.parse(jsonTyped(json)) as Obj, catch: () => json }).pipe(
@@ -294,10 +314,7 @@ const refOf = (
   // A ref made of an item's key (`site` and `id`), such as an item's own:
   // `<site>/<id>`, or a link the core resolves.
   if (fields.length === 2 && fields[0]!.key === "site" && fields[1]!.key === "id")
-    return Effect.map(itemKeyOf(word, "item"), (key) => ({ _tag: t.type, ...key }) as Obj);
-  // A ref holding an item's key, such as its thumbnail's.
-  if (fields.length === 1 && fields[0]!.key === "item")
-    return Effect.map(itemKeyOf(word, "item"), (item) => ({ _tag: t.type, item }) as Obj);
+    return Effect.map(itemKeyOf(word, "item", noun), (key) => ({ _tag: t.type, ...key }) as Obj);
   if (t.type === "own_folder") return folderRef(word);
   if (fields.length === 1) return Effect.succeed({ _tag: t.type, [fields[0]!.key]: word } as Obj);
   return usageSay("tree.namedWithRef", { words: wordsOf(nounOf(t.type)) });
@@ -310,7 +327,7 @@ const foldersNamed = (word: string) =>
   Effect.gen(function* () {
     const page = yield* send({ _tag: "find", of: { _tag: "own_folder", where: {} } });
     const folders = (page["records"] as ReadonlyArray<Obj> | undefined) ?? [];
-    const typed = path.resolve(word.replace(/^~(?=[\\/]|$)/, () => os.homedir()));
+    const typed = path.resolve(pathTyped(word).replace(/^~(?=[\\/]|$)/, () => os.homedir()));
     // The core keeps where the folder really is, past any link to it.
     const real = yield* Effect.sync(() => {
       try {
@@ -339,7 +356,7 @@ const folderRef = (word: string) =>
 
 // A ref of several fields: its flags give any of them, and the word the last
 // required field they leave, such as a page's address or the words typed
-// into a search box.  With no flag, a word `<a>/<b>` gives two required
+// into a search box, or an item by `<site>/<id>` or a link, as for its thumbnail.  With no flag, a word `<a>/<b>` gives two required
 // fields, as `refText` writes the ref, and reads back what `refWords`
 // writes there: a number is its raw value, so a passage printed as
 // `r1/5000` starts at 5000 ms.  Any other word, and a lone word beside the
@@ -354,7 +371,9 @@ const flaggedRef = (t: TypeInfo, word: string | undefined, given: Obj) => {
     !f.takes.includes("string") && /^-?\d+(?:\.\d+)?$/.test(text) ? Number(text) : typed(f, text);
   if (word === undefined && left.length === 0 && Object.keys(given).length > 0) return named({});
   if (word !== undefined && left.length === 1)
-    return named({ [left[0]!.key]: typed(left[0]!, word) });
+    return left[0]!.key === "item"
+      ? Effect.flatMap(itemKeyOf(word, "item"), (item) => named({ item }))
+      : named({ [left[0]!.key]: typed(left[0]!, word) });
   const i = word?.indexOf("/") ?? -1;
   if (word !== undefined && left.length === 2 && Object.keys(given).length === 0 && i > 0)
     return named({
@@ -423,6 +442,9 @@ const tellFirst = (call: Obj) =>
     return notices.map((n) => String(n["code"]));
   });
 
+// The line that says what goes for good with a removal; none for nothing.
+const goesForGood = (of: Forgets) => forgetsText(wordsFor(), language(), of);
+
 // An action with where it sits on its record: `from` as `--from` takes it,
 // absent for the record's own.
 interface Placed {
@@ -456,11 +478,6 @@ const actionsAt = (record: Obj, from: string | undefined): ReadonlyArray<Placed>
   const known = ["own", "failure", "hold", "question"].includes(from) || from.startsWith("notice:");
   return there.length > 0 || known ? there : undefined;
 };
-
-// A path as the core takes it: one under `~` as typed, since the core reads it
-// under its own home, which may not be this command's; any other made whole
-// against the folder this command runs in.
-const onCore = (p: string) => (/^~(?:[\\/]|$)/.test(p) ? p : path.resolve(p));
 
 // What an action's slots take from the flags: `--folder` and `--file`,
 // resolved against the working directory while the core is local, except a
@@ -514,6 +531,9 @@ const fillsFor = (
           : takesNo(b.need === "byteRate" ? "--speed-limit" : `--${flagName(b.need)}`);
 };
 
+// The actions that ask for a language, of the types whose commands take one.
+const spoken = (t: TypeInfo) => t.actions.some((a) => asksLanguage.has(a.code));
+const asksLanguage: ReadonlySet<string> = new Set(["get_model", "say_language", "translate_text"]);
 // The flags every action command has; its params' and the filters' come
 // after them.
 const actionFixed = (t: TypeInfo) => [
@@ -531,6 +551,7 @@ const actionFixed = (t: TypeInfo) => [
   ...(t.type === "entry" ? entryFlagNames : []),
   ...(t.type === "add" ? ["how-many"] : []),
   ...(t.type === "result" ? ["for-good"] : []),
+  ...(spoken(t) ? ["language"] : []),
   ...(t.type === "item" ? ["unknown-too", "for-good"] : []),
 ];
 
@@ -547,18 +568,36 @@ interface Shelf {
   readonly help: string;
   /** The actions it has, each by its verb here. */
   readonly verbs: Verbs;
-  /** What `list` keeps where no flag says otherwise. */
-  readonly where: Obj;
-  readonly sort: string;
-  readonly line: (r: Obj) => string;
-  readonly none: () => ReadonlyArray<string>;
-  /** A command of its own, over what the noun's others read a record by. */
+  /** What `list` keeps besides what its flags, `asked`, say, which stand over it. */
+  readonly where: (asked: Obj) => Obj;
+  readonly sort: (asked: Obj) => string | undefined;
+  /** `beside`: what `read` gave. */
+  readonly line: (r: Obj, beside: ReadonlyMap<string, Obj>) => string;
+  /** What the lines need besides a page's own records, by the key its `line` looks it up by. */
+  readonly read: (
+    records: ReadonlyArray<Obj>,
+  ) => Effect.Effect<ReadonlyMap<string, Obj>, Effect.Error<ReturnType<typeof send>>, Core>;
+  /** What an empty list says; nothing where its flags left none. */
+  readonly none: (asked: Obj) => ReadonlyArray<string> | undefined;
+  /** Commands of its own, over what the noun's others read a record by. */
   readonly more: (a: {
     readonly ref: Argument.Argument<Option.Option<string>>;
     readonly refJson: Flag.Flag<Option.Option<string>>;
     readonly pick: (input: Obj) => ReturnType<typeof refOf>;
-  }) => Built;
+  }) => ReadonlyArray<Built>;
 }
+
+// What a shelf's page says of each record, and of none.
+const shelfLines = (shelf: Shelf, json: Obj, asked: Obj) =>
+  Effect.gen(function* () {
+    const records = (json["records"] as ReadonlyArray<Obj> | undefined) ?? [];
+    const beside = (yield* Json) ? new Map<string, Obj>() : yield* shelf.read(records);
+    const none = shelf.none(asked);
+    return {
+      of: (r: Obj) => shelf.line(r, beside),
+      ...(none === undefined ? {} : { none }),
+    };
+  });
 
 // What a type's noun has, for printing commands a user can run: its own
 // subcommands, which an action code with one of their names gives way to
@@ -572,22 +611,40 @@ interface NounCommands {
   readonly paramKeysOf: (code: string) => ReadonlyArray<string>;
   /** The subcommand an action's code is, as `verbOf` names it. */
   readonly verb: (code: string) => string;
+  /** The noun that has it, where this one, a `Shelf`, has only some of its type's. */
+  readonly elsewhere: (code: string) => string | undefined;
   /** What its `set` takes, for `callCommand`; nothing of another type's. */
   readonly setTakes: SetTakes;
+  /** Whether an action takes files off Arroxy's records, and with them the texts it made of them. */
+  readonly forgets: (code: string) => boolean;
 }
+// Those actions.  An item's Move to trash has a question of its own (`trashItem`).
+const forgetting: ReadonlySet<string> = new Set([
+  "remove",
+  "remove_folder",
+  "forget_not_found",
+  "take_out_file",
+]);
+// The types whose files Arroxy makes texts of, where the core makes any.
+const hasTexts = (t: TypeInfo) =>
+  t.type === "own_folder" ||
+  t.actions.some((a) => a.code === "remove_text" || a.code === "take_out_file");
 // An action's command's flags: its params', then the filters'.
 const actionFlags = (t: TypeInfo, params: ReadonlyArray<Field>) => {
   const own = fieldFlags(params, actionFixed(t));
   return { own, filters: fieldFlags(t.filters ?? [], [...actionFixed(t), ...own.names]) };
 };
-const nounCommands = (t: TypeInfo, verbs: Verbs = {}): NounCommands => ({
+const nounCommands = (t: TypeInfo, verbs?: Verbs): NounCommands => ({
   own: ownSubcommands(t),
   filterFlagsOf: (code) =>
     actionFlags(t, t.actions.find((a) => a.code === code)?.params ?? []).filters,
   paramFlagsOf: (code) => actionFlags(t, t.actions.find((a) => a.code === code)?.params ?? []).own,
   paramKeysOf: (code) => (t.actions.find((a) => a.code === code)?.params ?? []).map((f) => f.key),
-  verb: (code) => verbs[code] ?? verbOf(t, code),
+  verb: (code) => verbs?.[code] ?? verbOf(t, code),
+  elsewhere: (code) =>
+    verbs === undefined || verbs[code] !== undefined ? undefined : nounOf(t.type),
   setTakes: setTakesOf([t]),
+  forgets: (code) => forgetting.has(code) && hasTexts(t),
 });
 // An action's subcommand: its code in kebab case, less a last word that
 // repeats the noun it sits under (`profile duplicate`, not
@@ -615,6 +672,14 @@ const specialVerbs: { readonly [type: string]: { readonly [code: string]: string
     forget_not_found: "forget",
     remove_folder: "take-out",
   },
+  text_model: { get_model: "get", stop_model: "stop", remove_model: "remove" },
+  ai_service: {
+    check_service: "check",
+    sign_in_service: "sign-in",
+    stop_signing_in: "stop-signing-in",
+    sign_out_service: "sign-out",
+    remove_service: "remove",
+  },
 };
 // A result's actions that make no download.  Any other, a newer core's
 // included, is taken as an add of the result, whose command also takes the
@@ -631,12 +696,34 @@ const makesNoDownload: ReadonlySet<string> = new Set([
   "get_transcript",
   "stop_text",
   "save_transcript",
+  "make_text",
+  "text_from_sound",
+  "say_language",
+  "translate_text",
+  "stop_making_text",
+  "remove_text",
+  "save_note",
   "remove",
 ]);
-// An action a set of downloads offers and no download's own record does, so the
+// An action on a set of downloads and never on a download's own record, so the
 // ones named by their ids are a set too.
 const ofSetAlone = (t: { readonly type: string }, a: { readonly code: string }) =>
-  t.type === "task" && a.code === "get_subtitles";
+  t.type === "task" &&
+  ["get_subtitles", "make_text", "translate_text", "stop_making_text"].includes(a.code);
+// Translate for a set of downloads, which the core takes as it does for a set
+// of things but offers on those alone.
+const translateSet = (where: Obj): Obj => ({
+  code: "translate_text",
+  message: actionMessages.translate_text.message,
+  call: {
+    _tag: "edit",
+    batch: [{ ref: { _tag: "task", where }, patch: { translate: {} } }],
+  },
+  slots: [
+    { at: ["batch", 0, "patch", "translate", "to"], need: "language" },
+    { at: ["batch", 0, "patch", "translate", "textsOk"], need: "textsOk" },
+  ],
+});
 const aboutSubtitles =
   /^(subtitles\.(languages|sources|format|place)|extras\.subtitle.*|embed\.subtitles)$/;
 const ownSubcommands = (t: TypeInfo): ReadonlySet<string> =>
@@ -802,7 +889,7 @@ const commandText = (
       : (p.from ?? (sends(keys) === 1 ? undefined : "own"));
   if (sends(keys, from) > 1 && p.action["call"] !== undefined)
     return callCommand(p.action["call"] as Obj, n.setTakes);
-  // A file, a folder or a speed the action asks for is the person's to give:
+  // A file, a folder, a language or a speed the action asks for is the person's to give:
   // its flag is shown with a placeholder, so the command shown is one that runs.
   const asks = [
     ...new Set(
@@ -815,14 +902,16 @@ const commandText = (
               ? ["--speed-limit <speed>"]
               : need === "startAt" && code === "change_start_time"
                 ? ["--start-at <time>"]
-                : [],
+                : need === "language" && asksLanguage.has(code)
+                  ? ["--language <language>"]
+                  : [],
         ),
     ),
   ];
   return (
     commandLine([
       "arroxy",
-      noun,
+      n.elsewhere(code) ?? noun,
       n.verb(code),
       ...targetWords(ref, n.filterFlagsOf(code)),
       ...n.paramFlagsOf(code).words(given(keys)).flat(),
@@ -993,8 +1082,13 @@ const reportRemoval = (sent: Obj, forGood: boolean) =>
   Effect.gen(function* () {
     const asked = forGoodOf(sent);
     const json = yield* Json;
-    if (asked === undefined || !(forGood || (!json && (yield* canAsk))))
+    // Said before the yes, and to whoever has to give it in another command.
+    const goes = asked && !json ? goesForGood(asked.forgets) : undefined;
+    const sayGoes = goes === undefined ? Effect.void : emit("write", sent, () => goes);
+    if (asked === undefined || !(forGood || (!json && (yield* canAsk)))) {
+      yield* sayGoes;
       return yield* reportWrite(sent);
+    }
     const remove = Effect.flatMap(Core, (core) => core.call("remove", asked.payload));
     if (json)
       return yield* reportWrite(
@@ -1004,6 +1098,7 @@ const reportRemoval = (sent: Obj, forGood: boolean) =>
         ),
       );
     const before = yield* Effect.exit(reportWrite(asked.soFar));
+    yield* sayGoes;
     const yes = yield* confirmed(say("tree.forGoodAsk", { count: asked.files.length }), forGood);
     if (!yes) return yield* before;
     const done = (yield* remove) as Obj;
@@ -1059,6 +1154,11 @@ const trashItem = (
       ...(unknown === undefined || o.unknownToo || Number(unknown["things"]) === 0
         ? []
         : [say("tree.trashUnknown", { count: unknown["things"] })]),
+      ...[
+        goesForGood(
+          bothForget(forgetsIn(asked), o.unknownToo ? forgetsIn(asked, "unknownToo") : undefined),
+        ),
+      ].flatMap((l) => (l === undefined ? [] : [l])),
     ];
     const label = w.code("action", (yes ?? {}) as Coded);
     // What the yes sends may be of unknown origin alone, with no file for the trash.
@@ -1169,7 +1269,14 @@ const run = (
       yield* emit("error", { code: "needs_app", action }, () => why);
       return yield* new Exit({ code: exitCodes.failed });
     }
-    if (action["confirm"] !== undefined) {
+    // Texts that can't come back are said first, and ask for a yes of their own.
+    const dry = n.forgets(code)
+      ? yield* send({ ...(exact(action)["call"] as Obj), dryRun: true })
+      : undefined;
+    const forGood = dry === undefined ? undefined : goesForGood(forgetsIn(dry));
+    if (dry !== undefined && forGood !== undefined && !(o.yes && (yield* Json)))
+      yield* emit("write", dry, () => forGood);
+    if (action["confirm"] !== undefined || forGood !== undefined) {
       // One that deletes nothing says what it costs, as its dry run tells.
       if (action["deletes"] === undefined && !o.yes)
         yield* tellFirst(exact(action)["call"] as Obj).pipe(Effect.catchTag("Refused", refused));
@@ -1199,7 +1306,12 @@ const run = (
         label: label(),
         size: sizeText(size),
       }));
-    const f = fillsFor(action, { ...o, ...(sizeOk === undefined ? {} : { sizeOk }) });
+    // Trying texts again with a yes to any size still says first which AI they go to.
+    const textsYes = o.yes && code === "make_texts_again";
+    const f = fillsFor(action, {
+      ...o,
+      ...(sizeOk === undefined || textsYes ? {} : { sizeOk }),
+    });
     if ("bad" in f) return yield* usageSay(f.bad.key, () => ({ label: label(), ...f.bad.values }));
     if ("missing" in f && f.missing === "link")
       return yield* usageSay("tree.newLinkNeeds", () => ({
@@ -1210,6 +1322,9 @@ const run = (
       return yield* usageSay("tree.needsFlag", () => ({ label: label(), flag: f.missing }));
     if (action["code"] === "limit_speed" && o.byteRate === undefined)
       return yield* usageSay("tree.needsFlag", () => ({ label: label(), flag: "speed-limit" }));
+    // Without one it would say nothing, or take the guess Arroxy asks about unseen.
+    if (action["code"] === "say_language" && o.language === undefined)
+      return yield* usageSay("tree.needsFlag", () => ({ label: label(), flag: "language" }));
     if (action["code"] === "change_start_time" && o.startAt === undefined)
       return yield* usageSay("tree.needsFlag", () => ({ label: label(), flag: "start-at" }));
     if ("missing" in f) {
@@ -1257,7 +1372,22 @@ const run = (
       code === "look_for_update"
         ? ((yield* core.call("get", { ref })) as Obj)["updateLookedAt"]
         : undefined;
-    const answer = yield* core.call(method, payload);
+    const takesTexts = ((action["slots"] ?? []) as ReadonlyArray<Obj>).some(
+      (s) => s["need"] === "textsOk",
+    );
+    const answer = yield* takesTexts
+      ? sendTexts((textsOk) => {
+          const again = textsOk && fillsFor(action, { ...o, sizeOk: textsOk });
+          const now =
+            again !== undefined && "fills" in again
+              ? forward(exact(action)["call"] as never, again.fills as never).payload
+              : payload;
+          return Effect.flatMap(
+            code === "translate_text" ? namingTranslator(now as Obj) : Effect.succeed(now),
+            (p) => core.call(method, p),
+          );
+        }, textsYes)
+      : core.call(method, payload);
     if (code === "new_link") return yield* reportNewLink(ref, answer, o.link!);
     if (code === "look_for_update") return yield* reportLook(ref, answer, lookedBefore);
     if (code === "move_to_trash")
@@ -1705,6 +1835,7 @@ const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
       Option.getOrUndefined(input["refJson"] as Option.Option<string>),
       input,
       refFieldFlags?.values(input),
+      shelf?.noun,
     );
   // An entry is named in its list, by flags beside the list.
   const refFlags = t.type === "entry" ? entryFlags : {};
@@ -1899,10 +2030,10 @@ const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
             const after = Option.getOrUndefined(i["after"] as Option.Option<string>);
             const countBy = (i["countBy"] as ReadonlyArray<string> | undefined) ?? [];
             const counts = countBy.length > 0;
-            const order = sort ?? (counts ? undefined : shelf?.sort);
+            const order = sort ?? (counts ? undefined : shelf?.sort(where));
             const { json, page } = yield* findPage(
               t.type,
-              { ...shelf?.where, ...where },
+              { ...shelf?.where(where), ...where },
               {
                 ...(order === undefined ? {} : { sort: order }),
                 ...(i["reverse"] === true ? { reverse: true } : {}),
@@ -1967,10 +2098,7 @@ const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
                         }
                       : shelf === undefined
                         ? undefined
-                        : {
-                            of: shelf.line,
-                            ...(Object.keys(where).length === 0 ? { none: shelf.none() } : {}),
-                          };
+                        : yield* shelfLines(shelf, json, where);
             // Counts by trouble say each in one of its tasks' words.
             const troubles =
               json["_tag"] === "groups" && countBy.includes("trouble") && !(yield* Json)
@@ -2446,8 +2574,9 @@ const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
   // A vote names a feature or a language, which `feature` and `language` take.
   if (t.type === "vote") commands.push(voteFeature, voteLanguage);
   if (t.type === "own_folder") commands.push(folderAdd);
+  if (t.type === "ai_service") commands.push(...aiCommands);
   if (t.type === "gate") commands.push(limitsSet, limitsReset);
-  if (shelf !== undefined) commands.push(shelf.more({ ref: refArg, refJson: refFlag, pick }));
+  if (shelf !== undefined) commands.push(...shelf.more({ ref: refArg, refJson: refFlag, pick }));
   // The import's answer names groups and profiles, which `bring` takes.
   if (t.type === "import") commands.push(importBring);
   const own = ownSubcommands(t);
@@ -2464,6 +2593,8 @@ const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
     if (a.code === "report_download") continue;
     // I understand is `arroxy terms`, which shows what is understood first.
     if (a.code === "understand") continue;
+    // Its paths are for a player of the session that asks, which a command has none of.
+    if (a.code === "play_file") continue;
     if (t.type === "profile" && a.code === "place_profile") {
       commands.push(moveCommand(a, refArg, refFlag, pick, get));
       continue;
@@ -2611,6 +2742,18 @@ const actionCommand = (
         Flag.withDescription("The new profile's name, when the action makes one"),
         Flag.optional,
       ),
+      ...(spoken(t) && asksLanguage.has(a.code)
+        ? {
+            language: Flag.String("language").pipe(
+              Flag.withDescription(
+                a.code === "translate_text"
+                  ? "Into this language, such as uk or zh-Hant; without it, the first one you picked"
+                  : "The language, such as uk or zh-Hant",
+              ),
+              Flag.optional,
+            ),
+          }
+        : {}),
       omit: Flag.String("omit").pipe(
         Flag.withDescription("A choice of the change list to leave out; repeat for more"),
         Flag.atLeast(0),
@@ -2686,7 +2829,7 @@ const actionCommand = (
             choices[k] = overFlags(choices[k], v);
           else where[k] = overFlags(where[k], v);
         }
-        yield* withFolders(where);
+        yield* withNamed(where);
         const given = i["ref"] as Option.Option<string> | ReadonlyArray<string>;
         const typed = Option.isOption(given) ? Option.toArray(given) : given;
         const asSet = ofSetAlone(t, a) && typed.length > 0;
@@ -2738,9 +2881,12 @@ const actionCommand = (
                 timeout: Option.getOrUndefined(i["timeout"] as Option.Option<number>),
               }),
           ...optionalField("to", i),
-          ...optionalField("folder", i),
+          ...(Option.isSome(i["folder"] as Option.Option<string>)
+            ? { folder: pathTyped((i["folder"] as Option.Some<string>).value) }
+            : {}),
           ...optionalField("file", i),
           ...optionalField("name", i),
+          ...(i["language"] === undefined ? {} : optionalField("language", i)),
           ...newLinkOf(i),
           ...listField("omit", i),
           ...listField("include", i),
@@ -2767,7 +2913,10 @@ const actionCommand = (
             noun,
             n,
             { _tag: t.type, where },
-            placed(undefined, (set?.actions ?? []) as ReadonlyArray<Obj>),
+            placed(undefined, [
+              ...((set?.actions ?? []) as ReadonlyArray<Obj>),
+              ...(t.type === "task" && a.code === "translate_text" ? [translateSet(where)] : []),
+            ]),
             a.code,
             params,
             o,
@@ -2841,7 +2990,7 @@ const folderAdd = Command.make(
         ref: { _tag: "own_folder" },
         patch: { path: onCore(f) },
       }));
-      yield* reportWrite(yield* send({ _tag: "edit", batch }));
+      yield* reportWrite(yield* send({ _tag: "edit", batch }), true);
     }).pipe(Effect.catchTag("Refused", refused)),
 ).pipe(
   Command.withDescription(
@@ -3078,10 +3227,6 @@ const lyricsLines = (r: Obj): ReadonlyArray<string> =>
       : String(l["text"]),
   );
 
-// How a folder of the person's own stands: how many files it has, then what
-// goes on with it or what its last sync found.
-const folderFacts = (f: Obj, w: Wording): string =>
-  [say("tree.folderFiles", { count: Number(f["files"]) }), ...w.folder(f)].join(" · ");
 const folderLines = (r: Obj, w: Wording): ReadonlyArray<string> => {
   const { unread = [], drives = [] } = (r["trouble"] as Obj | undefined) ?? {};
   const parts = (key: string, those: unknown) =>
@@ -3094,6 +3239,45 @@ const folderLines = (r: Obj, w: Wording): ReadonlyArray<string> => {
     `  ${commandLine(["arroxy", "library", "list", "--in-folder", ...refWords(r["ref"] as Obj)])}`,
   ];
 };
+
+// A model's languages: those here, then those it can get, and how badly it
+// knows the weak ones.
+const modelLines = (r: Obj, w: Wording): ReadonlyArray<string> => {
+  const all = (r["languages"] ?? []) as ReadonlyArray<Obj>;
+  const names = (those: ReadonlyArray<Obj>) =>
+    those.map((l) => `${w.name.language(String(l["language"]))} (${String(l["language"])})`);
+  const marked = (mark: string, key: string) => {
+    const those = names(all.filter((l) => l["mark"] === mark && l["state"] !== "here"));
+    return those.length === 0 ? [] : [`  ${say(key, { languages: those.join(", ") })}`];
+  };
+  const here = names(all.filter((l) => l["state"] === "here"));
+  return [
+    `  ${here.length === 0 ? say("tree.modelNone") : say("tree.modelHere", { languages: here.join(", ") })}`,
+    ...marked("good", "tree.modelGood"),
+    ...marked("weak", "tree.modelWeak"),
+  ];
+};
+// How an AI stands, and what it offers.
+const aiState = (r: Obj, w: Wording) =>
+  r["state"] === "trouble" && r["trouble"] !== undefined
+    ? w.value("AiTrouble", String(r["trouble"]))
+    : w.value("AiState", String(r["state"]));
+const aiLines = (r: Obj, w: Wording): ReadonlyArray<string> => [
+  `  ${aiState(r, w)}`,
+  ...(r["account"] === undefined ? [] : [`  ${String(r["account"])}`]),
+  ...(r["program"] === undefined || r["program"] === (r["ref"] as Obj)["id"]
+    ? []
+    : [`  ${say("ai.second", { ai: String(r["program"]) })}`]),
+  ...(r["address"] === undefined
+    ? []
+    : [
+        `  ${r["elsewhere"] === true ? say("ai.elsewhere", { address: String(r["address"]) }) : String(r["address"])}`,
+      ]),
+  ...((r["models"] ?? []) as ReadonlyArray<Obj>).map(
+    (m) =>
+      `    ${String(m["id"])}  ${m["elsewhere"] === true ? say("ai.cloud", { model: String(m["name"]) }) : String(m["name"])}`,
+  ),
+];
 
 // How much of a site's limits is used, then of those of each account there, the
 // person's own beside Arroxy's.
@@ -3229,7 +3413,7 @@ const gateLines = (r: Obj, w: Wording): ReadonlyArray<string> => {
         return say("tree.gateLine", {
           count: Number(l["waiting"]),
           // `search` is a kind of list too, which this isn't.
-          kind: l["kind"] === "search" ? "name_search" : String(l["kind"]),
+          kind: l["kind"] === "search" ? "namedsearch" : String(l["kind"]),
           account: who(l["account"]),
           by: held === undefined ? "nothing" : String(held["by"]),
           time: held?.["until"] === undefined ? "" : time(held["until"]),
@@ -3245,7 +3429,7 @@ const siteAnswerLine = (r: Obj, w: Wording): string => {
   return say("tree.siteAnswer", {
     time: time(r["at"]),
     // `search` is a kind of list too, which this isn't.
-    kind: r["kind"] === "search" ? "name_search" : String(r["kind"]),
+    kind: r["kind"] === "search" ? "namedsearch" : String(r["kind"]),
     account: r["account"] === "anonymous" ? "out" : "in",
     proxy: r["route"] === "proxy" ? "yes" : "no",
     by: r["downloader"] === undefined ? "none" : w.name.engine(String(r["downloader"])),
@@ -3362,6 +3546,8 @@ const recordText = (
       })}`,
     );
   else if (r["_tag"] === "own_folder") lines.push(...folderLines(r, w));
+  else if (r["_tag"] === "text_model") lines.push(...modelLines(r, w));
+  else if (r["_tag"] === "ai_service") lines.push(...aiLines(r, w));
   else if (state.name !== undefined && r["maybeVisit"] !== true)
     lines.push(`  state: ${state.name}`);
   if (typeof r["want"] === "string") lines.push(`  want: ${r["want"]}`);
@@ -3522,14 +3708,21 @@ const recordText = (
   // Of one the Library shows, its files, by the command that shows them, or
   // looks for one not found; and what a list has of all its adds kept, and where.
   if (r["_tag"] === "item" && r["library"] !== undefined) {
-    for (const g of (r["results"] as ReadonlyArray<Obj> | undefined) ?? [])
-      for (const x of g["results"] as ReadonlyArray<Obj>) {
-        const at = String(g["state"]);
-        const verb = at === "not_found" ? "find-it" : "show";
+    for (const g of (r["results"] as ReadonlyArray<Obj> | undefined) ?? []) {
+      const state = String(g["state"]);
+      if (state === "deleted") continue;
+      const kind = w.value("Kind", String(g["kind"]));
+      const making = state === "being_made";
+      if (making) lines.push(`  ${say("tree.itemMaking", { kind })}`);
+      // The state is the first's: another copy's own is in its record.
+      for (const [n, x] of (g["results"] as ReadonlyArray<Obj>).entries()) {
+        const known = n === 0 && !making;
+        const verb = known && state === "not_found" ? "find-it" : "show";
         lines.push(
-          `  ${w.value("Kind", String(g["kind"]))}: ${w.value("RecordedState", at, stateWords(at))}  (arroxy result ${verb} ${refText(x)})`,
+          `  ${kind}${known ? `: ${w.value("RecordedState", state, stateWords(state))}` : ""}  (arroxy result ${verb} ${refText(x)})`,
         );
       }
+    }
     for (const p of (r["parts"] as ReadonlyArray<Obj> | undefined) ?? []) {
       const at = String(p["state"]);
       const verb = at === "not_found" ? "find-it" : "show";
@@ -3546,6 +3739,25 @@ const recordText = (
           ? []
           : [`    ${list({ _tag: "passage", where: { result: [(f["ref"] as Obj)["id"]] } })}`]),
       );
+    }
+    const beside = r["beside"] as Obj | undefined;
+    const documents = (beside?.["files"] as ReadonlyArray<Obj> | undefined) ?? [];
+    for (const f of documents) {
+      const open = (f["actions"] as ReadonlyArray<Obj>).find((a) => a["code"] === "open_file");
+      const command = open && callCommand(open["call"] as Obj, () => new Set());
+      lines.push(
+        `  ${say("tree.besideFile", { path: String(f["path"]) })}${command === undefined ? "" : `  (${command})`}`,
+      );
+    }
+    const unnamed = Number(beside?.["count"] ?? 0) - documents.length;
+    if (unnamed > 0) lines.push(`  ${say("tree.besideMore", { count: unnamed })}`);
+    const notes = r["notes"] as Obj | undefined;
+    if (notes !== undefined) {
+      lines.push(`  ${say("tree.notesIn", { path: String(notes["path"]) })}`);
+      for (const m of notes["all"] as ReadonlyArray<Obj>)
+        lines.push(
+          `    ${lengthText(Number(m["at"]))}  ${String(m["text"]).replaceAll("\n", "\n      ")}`,
+        );
     }
     const holds = r["list"] as Obj | undefined;
     const tallies = ((holds?.["completeness"] as ReadonlyArray<Obj> | undefined) ?? []).map(
@@ -3703,6 +3915,8 @@ const recordText = (
       if (wait !== undefined)
         lines.push(`    ${hold === undefined ? "waiting their turn" : w.code("hold", hold)}`);
     }
+    // The texts Arroxy makes itself, in their own line, and those that need a person.
+    lines.push(...makingLines(r["makingText"] as Obj | undefined, list).map((l) => `  ${l}`));
     // Sleep when done: its countdown, what it waits for, or why it isn't offered.
     const sleeps =
       typeof r["sleepAt"] === "string"
@@ -4105,6 +4319,32 @@ interface PageLines {
   readonly hits?: (result: unknown, transcript: unknown) => string;
 }
 
+// How the making of texts goes, as the queue says it or as a page of what
+// lists hold does of that alone, and those that need a person; none for none.
+const makingLines = (making: Obj | undefined, list: (of: Obj) => string): ReadonlyArray<string> => {
+  if (making === undefined) return [];
+  const now = making["now"] as Obj | undefined;
+  const done = (now?.["work"] as Obj | undefined)?.["done"];
+  const tallied = (key: string, words: string) => {
+    const t = making[key] as Obj | undefined;
+    return t === undefined ? [] : [`  ${words}: ${String(t["count"])}  ${list(t["of"] as Obj)}`];
+  };
+  return [
+    say("tree.makingTexts", making["together"] as { asked: number; done: number }),
+    ...(now === undefined
+      ? []
+      : [
+          `  ${say("tree.makingTextNow", {
+            title: String(now["title"] ?? ""),
+            share: typeof done === "number" ? formatPercent(language(), done) : "none",
+          })}`,
+        ]),
+    ...tallied("paused", say("tree.textsPaused")),
+    ...tallied("languageNeeded", say("tree.textsNeedLanguage")),
+    ...tallied("unwritten", say("tree.textsUnwritten")),
+  ];
+};
+
 // A page's records as the core sent them, whatever their type, and the
 // token of the next page; or its counts, each by its values with their
 // flags' names and the command that lists what it counts.
@@ -4176,6 +4416,7 @@ const pageText = (
   const problem = json["problem"] as Obj | undefined;
   if (problem !== undefined) out.push(pageProblemText(problem, w));
   else if (records.length === 0) out.push(...(lines?.none ?? [`No ${wordsOf(noun)} matches`]));
+  out.push(...makingLines(json["makingText"] as Obj | undefined, list));
   if (next !== undefined) out.push(`More: --after ${next}`);
   return out.join("\n");
 };
@@ -4223,7 +4464,9 @@ export const changedLines = (
 export const headline = (r: Obj, w: Wording) =>
   r["_tag"] === "gate"
     ? gateLimits(r)[0]!
-    : `${recordName(r, w)}${r["_tag"] === "setting" ? `: ${settingValueOf(r, w)}` : ""}`;
+    : r["_tag"] === "ai_service"
+      ? `${recordName(r, w)}: ${aiState(r, w)}`
+      : `${recordName(r, w)}${r["_tag"] === "setting" ? `: ${settingValueOf(r, w)}` : ""}`;
 
 // One command per record type the core serves.
 export const fromSchema = (view: SchemaView): ReadonlyArray<Built> =>
@@ -4232,8 +4475,20 @@ export const fromSchema = (view: SchemaView): ReadonlyArray<Built> =>
     ...(t.type === "item" && t.actions.some((a) => a.code === "take_out")
       ? [commandsFor(view, t, library)]
       : []),
-    t.type === "reset_arroxy" ? resetCommand : commandsFor(view, t),
+    // What an AI answered is `arroxy ask`'s to say.
+    ...(t.type === "ai_chat" || t.type === "ai_answer"
+      ? []
+      : [t.type === "reset_arroxy" ? resetCommand : commandsFor(view, t)]),
   ]);
+
+// One file of a thing's record, where a write names a file and any of its says which thing is meant.
+const anyFile = (record: Obj) => {
+  const list = (key: string) => (record[key] as ReadonlyArray<Obj> | undefined) ?? [];
+  return [
+    ...list("results").flatMap((g) => g["results"] as ReadonlyArray<Obj>),
+    ...list("found").map((f) => f["ref"] as Obj),
+  ][0];
+};
 
 // The Library: each thing the person has files of, once, a playlist with
 // what it holds as one (ARCHITECTURE.md, Library, "The Library shows each
@@ -4245,13 +4500,56 @@ const library: Shelf = {
     take_out: "take-out",
     put_back: "put-back",
     get_missing: "get-missing",
+    make_course: "make-course",
+    not_a_course: "not-a-course",
     move_to_trash: "remove",
   },
-  where: { shown: ["entry"] },
-  sort: "newest",
-  line: (r) => {
+  // A file opened by itself doesn't show in the Library, so whoever asks for one means it.
+  // What to go on with is a part of a list, and has an order of its own.
+  // A search looks inside lists too, where a lesson or a song lies.
+  where: ({ opened, found, goOn, text }) =>
+    opened !== undefined || found !== undefined || goOn !== undefined
+      ? {}
+      : { shown: text === undefined ? ["entry"] : ["entry", "inside"] },
+  sort: ({ goOn }) => (goOn === undefined ? "newest" : undefined),
+  // The lists its things go on in.
+  read: (records) =>
+    Effect.gen(function* () {
+      const lists = records.flatMap((r) => {
+        const list = (r["goOn"] as Obj | undefined)?.["list"] as Obj | undefined;
+        return list === undefined ? [] : [list];
+      });
+      if (lists.length === 0) return new Map<string, Obj>();
+      const { records: read } = yield* send({
+        _tag: "find",
+        of: { _tag: "item", where: { ids: lists } },
+      });
+      return new Map(
+        ((read as ReadonlyArray<Obj> | undefined) ?? []).map((r) => [refText(r["ref"] as Obj), r]),
+      );
+    }),
+  line: (r, beside) => {
     const l = (r["library"] as Obj | undefined) ?? {};
+    const list = (r["goOn"] as Obj | undefined)?.["list"] as Obj | undefined;
+    const its = list && beside.get(refText({ _tag: "item", ...list }));
+    const named = list && String(its?.["message"] ?? list["id"]);
+    const at = r["goOn"] && (r["played"] as Obj | undefined)?.["leftAt"];
     const facts = [
+      ...(named === undefined
+        ? []
+        : [
+            r["number"] === undefined
+              ? say("tree.goesOnIn", { list: named })
+              : say("tree.goesOnPart", {
+                  word: partWord(
+                    (its?.["list"] as Obj | undefined)?.["libraryType"] as string | undefined,
+                    (its?.["library"] as Obj | undefined)?.["chip"] as string | undefined,
+                  ),
+                  number: r["number"],
+                  list: named,
+                }),
+          ]),
+      ...(typeof at === "number" ? [say("tree.goesOnFrom", { at: lengthText(at) })] : []),
       ...(Number(l["things"] ?? 0) > 0 ? [say("tree.libraryHolds", { count: l["things"] })] : []),
       ...(Number(l["takenOut"] ?? 0) > 0
         ? [say("tree.libraryTakenOut", { count: l["takenOut"] })]
@@ -4260,10 +4558,15 @@ const library: Shelf = {
     const name = String(r["message"]);
     return facts.length === 0 ? name : `${name}  (${facts.join(", ")})`;
   },
-  none: () => [say("tree.libraryEmpty")],
+  none: (asked) =>
+    Object.keys(asked).length === 0
+      ? [say("tree.libraryEmpty")]
+      : asked["goOn"] !== undefined && Object.keys(asked).length === 1
+        ? [say("tree.goOnNone")]
+        : undefined,
   // A thing's file, whichever has it: a download's, or one in a folder of the
   // person's own.
-  more: ({ ref, refJson, pick }) =>
+  more: ({ ref, refJson, pick }) => [
     Command.make("open", { ref, refJson }, (input) =>
       Effect.gen(function* () {
         const of = yield* pick(input as Obj);
@@ -4290,4 +4593,105 @@ const library: Shelf = {
         );
       }).pipe(Effect.catchTag("Refused", refused)),
     ).pipe(Command.withDescription("Open its file in the app this computer opens such files with")),
+    ...[true, false].map((played) =>
+      Command.make(played ? "mark-played" : "mark-not-played", { ref, refJson }, (input) =>
+        Effect.gen(function* () {
+          const report = yield* send({
+            _tag: "edit",
+            batch: [{ ref: yield* pick(input as Obj), patch: { played } }],
+          });
+          const outcome = (report["results"] as ReadonlyArray<Obj> | undefined)?.[0]?.["outcome"];
+          if (outcome !== "changed" && outcome !== "unchanged") return yield* reportWrite(report);
+          yield* emit("write", report, () =>
+            say(
+              outcome === "unchanged"
+                ? "tree.markUnchanged"
+                : played
+                  ? "tree.markedPlayed"
+                  : "tree.markedNotPlayed",
+            ),
+          );
+        }).pipe(Effect.catchTag("Refused", refused)),
+      ).pipe(
+        Command.withDescription(
+          played
+            ? "Count it, or all a playlist holds, as played to its end, so that --go-on passes it over"
+            : "Count it, or all a playlist holds, as never played",
+        ),
+      ),
+    ),
+    Command.make(
+      "note",
+      {
+        ref,
+        refJson,
+        text: Flag.String("text").pipe(Flag.withDescription("What to write")),
+        at: Flag.String("at").pipe(
+          Flag.withDescription("The moment it is about, such as 1:23"),
+          Flag.withDefault("0:00"),
+        ),
+        picture: Flag.Boolean("picture").pipe(
+          Flag.withDescription("Save what the video shows at that moment beside it"),
+          Flag.withDefault(false),
+        ),
+      },
+      (input) =>
+        Effect.gen(function* () {
+          const { text, at, picture } = input as {
+            readonly text: string;
+            readonly at: string;
+            readonly picture: boolean;
+          };
+          const time = lengthTyped(at);
+          if (!time.ok || time.value === undefined)
+            return yield* usageSay("transcript.badTime", { flag: "--at", given: at });
+          const record = yield* send({ _tag: "get", ref: yield* pick(input as Obj) });
+          if (record["_tag"] === "absent") {
+            yield* emit("record", record, () => absentText("library", record, true));
+            return yield* new Exit({ code: exitCodes.failed });
+          }
+          const file = anyFile(record);
+          if (file === undefined) {
+            yield* emit("error", { code: "no_file" }, () => say("tree.nothingToNote"));
+            return yield* new Exit({ code: exitCodes.failed });
+          }
+          const saveNote = { at: time.value, text, ...(picture ? { picture: true } : {}) };
+          yield* reportWrite(
+            yield* send({ _tag: "edit", batch: [{ ref: file, patch: { saveNote } }] }),
+          );
+        }).pipe(Effect.catchTag("Refused", refused)),
+    ).pipe(
+      Command.withDescription(
+        "Write a note of your own on a moment of it, in the folder arroxy setting set notes_folder names; library show lists them",
+      ),
+      Command.withExamples([
+        {
+          command: 'arroxy library note <id> --at 1:23 --text "Hold the brush far from the tip"',
+          description: "A note on the moment 1:23",
+        },
+      ]),
+    ),
+    Command.make("stop-go-on", { ref, refJson }, (input) =>
+      Effect.gen(function* () {
+        const record = yield* send({ _tag: "get", ref: yield* pick(input as Obj) });
+        if (record["_tag"] === "absent") {
+          yield* emit("record", record, () => absentText("library", record, true));
+          return yield* new Exit({ code: exitCodes.failed });
+        }
+        const file = anyFile(record);
+        const report =
+          file && (yield* send({ _tag: "edit", batch: [{ ref: file, patch: { goOn: false } }] }));
+        const result = (report?.["results"] as ReadonlyArray<Obj> | undefined)?.[0];
+        if (result?.["outcome"] === "changed")
+          return yield* emit("write", report, () => say("tree.goOnOff"));
+        if (report !== undefined && result?.["outcome"] !== "unchanged")
+          return yield* reportWrite(report);
+        yield* emit("write", report ?? { code: "no_file" }, () => say("tree.goOnNotThere"));
+      }).pipe(Effect.catchTag("Refused", refused)),
+    ).pipe(
+      Command.withDescription(
+        "Take it, or the list it goes on in, off what library list --go-on shows, until it is played again",
+      ),
+    ),
+  ],
 };

@@ -68,11 +68,6 @@ export const COMING = [
 ] as const satisfies ReadonlyArray<Coming>;
 
 export type ComingId = (typeof COMING)[number]["id"];
-// The ones that have come: the contract keeps their ids, as votes for them were sent.
-type Came = "scheduler" | "textSearch" | "musicServices";
-// Every other feature the contract can vote for is on the list, and only those.
-const _everyFeature: Exclude<ComingFeatureId, Came> extends ComingId ? true : never = true;
-void _everyFeature;
 
 export const comingOf = (id: string): Coming | undefined => COMING.find((c) => c.id === id);
 

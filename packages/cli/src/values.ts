@@ -1,5 +1,6 @@
 import { Effect, Option } from "effect";
-import { jsonTyped } from "@arroxy/os/commandLine";
+import * as path from "node:path";
+import { jsonTyped, pathTyped } from "@arroxy/os/commandLine";
 import { keyOf } from "./flags.ts";
 import { emit, Exit, exitCodes } from "./out.ts";
 import { inEnglish, say } from "./say.ts";
@@ -77,3 +78,11 @@ export const entriesValue = (text: string): ReadonlyArray<unknown> =>
 // ranges, or `none`), or how many (a number, or a word the question takes).
 export const keepValue = (text: string): unknown => (text === "none" ? text : entriesValue(text));
 export const howManyValue = (text: string): unknown => (/^\d+$/.test(text) ? Number(text) : text);
+
+// A path as the core takes it: one under `~` as typed, since the core reads it
+// under its own home, which may not be this command's; any other made whole
+// against the folder this command runs in.
+export const onCore = (typed: string) => {
+  const p = pathTyped(typed);
+  return /^~(?:[\\/]|$)/.test(p) ? p : path.resolve(p);
+};

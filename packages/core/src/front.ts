@@ -71,7 +71,17 @@ import {
   withoutActions,
 } from "@arroxy/contract/records";
 import { enumInfos, served, servedInParts } from "@arroxy/contract/served";
-import { type Area, askedOn, offChoice, offIn, partsOff, withoutOff } from "@arroxy/contract/areas";
+import {
+  areasOff,
+  type Area,
+  allowedOn,
+  askedOn,
+  offChoice,
+  offIn,
+  laterOff,
+  partsOff,
+  withoutOff,
+} from "@arroxy/contract/areas";
 import { placesIn } from "@arroxy/contract/places";
 import type { Opened } from "@arroxy/os/opening";
 import { choiceMessages, settingFields } from "@arroxy/contract/values";
@@ -91,6 +101,7 @@ import { madeKinds, uses } from "./kindUses.ts";
 import { type Log, sitesIn } from "./log.ts";
 import { linesOf } from "./lyrics.ts";
 import {
+  OWN_SITE,
   isResultKey,
   type ItemKey,
   type Library,
@@ -99,7 +110,16 @@ import {
   type ResultPlace,
   type ResultWhere,
 } from "./library.ts";
-import { type AskedTogether, goesForGood, type Held } from "./library-trash.ts";
+import {
+  type AskedTogether,
+  bothForget,
+  type Forgets,
+  forgetsAny,
+  type ForgetsToo,
+  goesForGood,
+  type Held,
+  nothingForgotten,
+} from "./library-trash.ts";
 import type { EncoderNumbers, EncoderRow } from "./media.ts";
 import { isBuilt, libraryTypes, ofOneLink, subtitleAsks } from "./planner.ts";
 import {
@@ -108,6 +128,7 @@ import {
   notBuiltSettings,
   ownToolNotice,
   resetToolAction,
+  languageTag,
   type Settings,
   settingKeys,
   usageReportsAction,
@@ -173,6 +194,8 @@ import {
 import { SIGN_INS } from "./old-data.ts";
 import { type AllLimits, asksMore, limitNames, type LimitsPatch } from "./site-gates.ts";
 import type { Sites } from "./sites.ts";
+import { isOwned, isTheirs, makeOwnedFront, type OwnedType } from "./owned-front.ts";
+import type { Parts } from "./parts.ts";
 import type { Act as FolderAct, Folder, OwnFolders } from "./own-folders.ts";
 import { lookKeys, wearAurora, wearOwn } from "./old-look.ts";
 import { lengthOf, LONGEST_RECORD, MESSAGE_ROOM } from "./messages.ts";
@@ -202,7 +225,7 @@ type TranscriptAct =
   | "get"
   | "stop"
   | { readonly subtitles: Obj }
-  | { readonly save: TranscriptFormat; readonly which?: Which };
+  | { readonly save: TranscriptFormat; readonly which?: Which; readonly under?: string };
 
 type Refusal = { readonly _tag: string; readonly message: string; readonly [k: string]: unknown };
 type Path = ReadonlyArray<string | number>;
@@ -326,6 +349,7 @@ type Watched =
   | { readonly _tag: "vote" }
   | { readonly _tag: "device"; readonly id: string }
   | { readonly _tag: "own_folder"; readonly id: string }
+  | { readonly _tag: OwnedType; readonly id?: string; readonly of?: Obj }
   | { readonly _tag: "gate"; readonly site: string }
   | { readonly _tag: "site"; readonly site: string }
   | { readonly _tag: "setting" | "profile" | "profile_group"; readonly key: string }
@@ -509,8 +533,13 @@ export const makeFront = (deps: {
   readonly tasks: Tasks;
   readonly settings: Settings;
   readonly signIns: SignIns;
+  // Texts and answers (parts.ts); absent, none of it is there.
+  readonly parts?: Parts;
   // The person's own folders in the Library; absent, there are none.
-  readonly folders?: Pick<OwnFolders, "add" | "act" | "folder" | "folders" | "fileAt">;
+  readonly folders?: Pick<
+    OwnFolders,
+    "add" | "act" | "course" | "folder" | "folders" | "fileAt" | "besideAt" | "forgets"
+  >;
   // Whether each site lets Arroxy in, and who waits there; absent, none is asked.
   readonly gates?: Pick<
     Sites,
@@ -743,6 +772,8 @@ export const makeFront = (deps: {
     | "description"
     | "passages"
     | "itemsSaid"
+    | "itemsBegin"
+    | "itemsRead"
     | "saveTranscript"
     | "resultsTouchedBy"
     | "removeResult"
@@ -752,6 +783,7 @@ export const makeFront = (deps: {
     | "hadItems"
     | "trashes"
     | "forget"
+    | "forgets"
   >;
   // Reads a record as one view of the database (db.ts, `snapshot`).
   readonly snapshot: <A, E, R>(read: Effect.Effect<A, E, R>) => Effect.Effect<A, unknown, R>;
@@ -759,6 +791,7 @@ export const makeFront = (deps: {
   // What the off areas own, which the core refuses in a call and leaves
   // out of every answer (areas.ts).
   const offParts = partsOff(deps.off ?? []);
+  const laterParts = laterOff(deps.off ?? []);
   // The answer of a read: one record the contract refuses fails no other
   // (ARCHITECTURE.md, Contract and handshake).  A report of a write, or of
   // what one would do, leaves whole or fails (`encode`).
@@ -808,6 +841,7 @@ export const makeFront = (deps: {
       tasks: tasks.dues(),
       setup: settingUp(deps.tools(), deps.updateState?.()),
       files: filing > 0 || deps.upgradeImport?.bringing() === true,
+      texts: theirs?.busy() === true,
     }),
   });
   // Sleep when done's offer: Don't sleep while it is on, else itself where
@@ -911,8 +945,9 @@ export const makeFront = (deps: {
   // Stop in the place of the actions that start it, which only Tasks knows.
   const resultRecord = (id: string) =>
     Effect.gen(function* () {
-      const rec = yield* deps.results.resultRecord(id);
-      if (rec === undefined) return undefined;
+      const kept = yield* deps.results.resultRecord(id);
+      if (kept === undefined) return undefined;
+      const rec = theirs === undefined ? kept : theirs.onResult(kept);
       const inPlace = (a: (typeof rec.actions)[number]) =>
         "outcome" in a && a.outcome === "in_place";
       const busy = rec.actions.some(inPlace) ? yield* tasks.remaking(id) : undefined;
@@ -976,6 +1011,88 @@ export const makeFront = (deps: {
         return record === undefined ? undefined : { record, view };
       }),
     );
+  // Texts and answers: every record, intent and offer of theirs goes through here.
+  const theirs =
+    deps.parts === undefined
+      ? undefined
+      : makeOwnedFront({
+          parts: deps.parts,
+          skip: ({ code, params, count }, path, of) =>
+            skipEntry(code, params, path, count ?? 1, of),
+          noReach,
+          taskIds: (ref) => tasks.textTasksOf(ref as never),
+          things: (where) => tasks.entries.items.keys(where as ItemWhere),
+          firstLanguage: Effect.map(
+            settings.read("your_languages"),
+            (r) => (r.value as ReadonlyArray<string> | undefined)?.[0],
+          ),
+        });
+  /** Whether it is an AI agent's: a person's own command line is theirs. */
+  const isAgents = (session: Session) => session.client === "mcp";
+  const theirRecord = (ref: Obj, whole: boolean, session: Session) =>
+    isOwned(ref["_tag"])
+      ? (theirs?.record(ref["_tag"], theirs.keyOf(ref["_tag"], ref), whole, isAgents(session)) ??
+        Effect.succeed(undefined))
+      : Effect.succeed(undefined);
+  // Does what `item` asks of them, once `writes` is let go.  A language a
+  // person names joins theirs, though the text was there in it already.
+  const writeTheirs = (
+    item: Item,
+    removing: boolean,
+    dryRun: boolean,
+    own: boolean,
+    session: Session,
+  ) =>
+    Effect.gen(function* () {
+      if (theirs === undefined)
+        return {
+          ref: item.ref,
+          outcome: "refused",
+          changed: [],
+          skipped: [skipEntry("not_built", {}, undefined, 1, item.ref)],
+          reach: noReach,
+          notices: [],
+        } as Obj;
+      const agent = isAgents(session);
+      // A record of the front's own that the write names as it was then.
+      const of = item.ref;
+      const stands =
+        item.revision === undefined ||
+        of["where"] !== undefined ||
+        !["result", "item", "task"].includes(String(of["_tag"]))
+          ? undefined
+          : yield* readRecord(of as Watched, false, session);
+      const report = yield* theirs.write(
+        item,
+        removing,
+        { session: session.id ?? "", agent, here: own },
+        dryRun,
+        stands !== undefined && stands["revision"] !== item.revision,
+      );
+      const told = theirs.languageNamed(item);
+      const named = told === undefined ? undefined : languageTag(told);
+      if (named === undefined || dryRun || agent || report["outcome"] === "refused") return report;
+      const { value, revision } = yield* settings.read("your_languages");
+      const theirOwn = (value ?? []) as ReadonlyArray<string>;
+      if (!theirOwn.includes(named))
+        yield* settings.write(
+          [
+            {
+              ref: { _tag: "setting", key: "your_languages" },
+              patch: { value: [...theirOwn, named] },
+              // What the person changed meanwhile stands.
+              revision: String(revision),
+            },
+          ],
+          {
+            dryRun: false,
+            atomic: false,
+            who: { device: session.device, client: session.client },
+            at: yield* now,
+          },
+        );
+      return report;
+    });
   // What each of a folder's acts is offered as, in the order they show.
   const folderActs = {
     sync: { code: "sync_folder", patch: { sync: true } },
@@ -1017,6 +1134,7 @@ export const makeFront = (deps: {
       notFound: f.notFound,
       unreadable: f.unreadable,
       ...(trouble === undefined ? {} : { trouble }),
+      ...(f.courses.length === 0 ? {} : { courses: f.courses }),
     };
     const digest = createHash("sha256").update(JSON.stringify(record)).digest("hex");
     return { ...record, revision: digest.slice(0, 16) };
@@ -1188,6 +1306,13 @@ export const makeFront = (deps: {
         changed.map((k) => ["limits", k]),
       );
     });
+  // A report's `forgets`, absent where nothing goes for good.
+  const forgetsOf = (n: Forgets, too?: ForgetsToo): Obj => {
+    const more = Object.entries(too ?? {}).filter(([, f]) => f !== undefined && forgetsAny(f));
+    return !forgetsAny(n) && more.length === 0
+      ? {}
+      : { forgets: { ...n, ...Object.fromEntries(more) } };
+  };
   // Adds, syncs, stops or takes out a folder, as `x` says.
   const writeFolder = (x: Extract<Planned, { _tag: "own_folder" }>, dryRun: boolean) =>
     Effect.gen(function* () {
@@ -1207,9 +1332,9 @@ export const makeFront = (deps: {
       if (act._tag === "add") {
         const r = yield* folders.add(act.path, dryRun);
         // Of no folder there is: a skip can't name one still to be made.
-        if (r._tag === "unreadable")
+        if (r._tag === "unreadable" || r._tag === "absent" || r._tag === "of_arroxys")
           return no(
-            "folder_unreadable",
+            `folder_${r._tag}`,
             { path: act.path },
             {
               _tag: "own_folder",
@@ -1228,11 +1353,24 @@ export const makeFront = (deps: {
           ...(dryRun ? {} : { ref: { _tag: "own_folder", id: r.folder } }),
         };
       }
+      if (act._tag === "course") {
+        const did = yield* folders.course(id, act.path, act.is, dryRun);
+        if (did === undefined) return no("not_found");
+        return did ? report("changed", [["courses"]]) : report("unchanged", []);
+      }
+      // Before the act, after which nobody can tell.
+      const forgets =
+        act._tag === "remove" || act._tag === "forgetNotFound"
+          ? forgetsOf(yield* folders.forgets(id, act._tag))
+          : {};
       const did = yield* folders.act(id, act._tag, dryRun);
       if (did === undefined) return no("not_found");
-      if (act._tag === "remove") return report("removed", []);
+      if (act._tag === "remove") return { ...report("removed", []), ...forgets };
       return did
-        ? report("changed", [[act._tag === "forgetNotFound" ? "notFound" : "state"]])
+        ? {
+            ...report("changed", [[act._tag === "forgetNotFound" ? "notFound" : "state"]]),
+            ...forgets,
+          }
         : report("unchanged", []);
     });
   const readRecord = (
@@ -1255,6 +1393,11 @@ export const makeFront = (deps: {
         return settings.deviceRecord(ref.id, session.device);
       case "own_folder":
         return folderRecord(ref.id);
+      case "text_model":
+      case "ai_service":
+      case "ai_chat":
+      case "ai_answer":
+        return theirRecord(ref, false, session);
       case "gate":
         return gateRecord(ref.site);
       case "site":
@@ -1274,7 +1417,7 @@ export const makeFront = (deps: {
       case "entry":
         return tasks.entries.entryRecord(ref.at.id, ref.add === undefined ? undefined : [ref.add]);
       case "item":
-        return tasks.entries.itemRecord({ site: ref.site, id: ref.id });
+        return itemRecord({ site: ref.site, id: ref.id });
     }
   };
   // A tool's Set up again, on its notice: forgets its failures and sets it
@@ -1655,6 +1798,7 @@ export const makeFront = (deps: {
         Effect.map(now, whenDone.view),
         tasks.transcript.all,
         tasks.transcript.ended,
+        theirs?.onQueue ?? Effect.succeed(undefined),
       ]),
       (read) => {
         const [q, told, , , , ofReset, , , textEnded] = read;
@@ -1681,8 +1825,18 @@ export const makeFront = (deps: {
       },
     ).pipe(
       Effect.map(({ read, tip, used }) => {
-        const [q, core, found, numbers, own, ofReset, { sleepAt, ...sleep }, text, textEnded] =
-          read;
+        const [
+          q,
+          core,
+          found,
+          numbers,
+          own,
+          ofReset,
+          { sleepAt, ...sleep },
+          text,
+          textEnded,
+          making,
+        ] = read;
         const told: ReadonlyArray<HostNotice> = [...core, ...tip];
         const enc = deps.encoders === undefined ? undefined : encoderView(numbers, q.revision);
         const need = needsYou(q, told);
@@ -1744,6 +1898,7 @@ export const makeFront = (deps: {
           actions: [
             ...q.actions,
             ...(text === undefined ? [] : [stopText]),
+            ...(making?.actions ?? []),
             ...whenDoneActions(sleep),
             ...(enc?.actions ?? []),
             releaseNotesAction(deps.releaseNotes),
@@ -1799,6 +1954,7 @@ export const makeFront = (deps: {
           ...sleep,
           ...(sleepAt === undefined ? {} : { sleepAt: rfc3339(sleepAt) }),
           ...(text === undefined ? {} : { gettingText: text }),
+          ...(making === undefined ? {} : { makingText: making.makingText }),
           ifStopped: [
             ...(q.running.length === 0
               ? []
@@ -1861,7 +2017,7 @@ export const makeFront = (deps: {
         choices: servedChoices.filter((k) => !isBuilt(k)),
         settings: [...notBuiltSettings].filter((k) => !offParts.settings.has(k)),
       },
-      ...(deps.off === undefined || deps.off.length === 0 ? {} : { off: deps.off }),
+      ...(deps.off === undefined || deps.off.length === 0 ? {} : { off: areasOff(deps.off) }),
       sites: deps.sites,
       popular: deps.popular,
       tools: Object.entries(toolWords).map(([tool, w]) => ({ tool, ...w })),
@@ -2233,6 +2389,12 @@ export const makeFront = (deps: {
     p._tag === "held" ? { _tag: "held", hold: holdView(p.hold) } : p;
   // A followed item's record with when its channel last put a video up, from
   // the feed's cache: `get`, `find` and `watch` all say it.
+  // An item's record with the work on its files' texts, and what can be done with it.
+  // `alone`: read by itself (entries.ts, `itemRead`).
+  const itemRecord = (key: ItemKey, fields?: ReadonlyArray<string>, alone = false) =>
+    Effect.map(tasks.entries.itemRecord(key, fields, alone), withTexts);
+  const withTexts = (r: Obj | undefined) =>
+    r === undefined || theirs === undefined ? r : theirs.onItem(r);
   const withNewest = (r: Obj | undefined): Effect.Effect<Obj | undefined> =>
     r === undefined || r["followingSince"] === undefined
       ? Effect.succeed(r)
@@ -2508,29 +2670,46 @@ export const makeFront = (deps: {
   // An item's thumbnail, its bytes base64.  None known, or none Sites can
   // fetch now, a hold or a failure, reads as absent with its reason in
   // words, since a picture is never a step a person waits on.
+  const notePicture = (item: ItemKey, at: number) =>
+    Effect.map(
+      theirs?.notePicture(item, at) ?? Effect.succeed(undefined),
+      (bytes): ThumbnailAnswer =>
+        bytes === undefined
+          ? { _tag: "absent" }
+          : {
+              _tag: "thumbnail",
+              type: "image/jpeg",
+              bytes,
+              revision: createHash("sha256").update(bytes).digest("hex"),
+            },
+    );
   const thumbnailRecord = (ref: Obj) =>
-    Effect.map(deps.thumbnail(ref["item"] as ItemKey), (t) =>
-      t._tag === "thumbnail"
-        ? {
-            _tag: "thumbnail",
-            ref,
-            revision: t.revision,
-            message: "An item's thumbnail",
-            notices: [],
-            actions: [],
-            type: t.type,
-            bytes: Buffer.from(t.bytes).toString("base64"),
-          }
-        : {
-            ...absent(ref, "thumbnail"),
-            ...(t._tag === "hold"
-              ? {
-                  message: `No thumbnail now. ${english(holds[t.hold.code], t.hold.params)}`,
-                }
-              : t._tag === "failed"
-                ? { message: thumbnailFailed(t.failure) }
-                : {}),
-          },
+    Effect.map(
+      typeof ref["note"] === "number"
+        ? notePicture(ref["item"] as ItemKey, ref["note"])
+        : deps.thumbnail(ref["item"] as ItemKey),
+      (t) =>
+        t._tag === "thumbnail"
+          ? {
+              _tag: "thumbnail",
+              ref,
+              revision: t.revision,
+              message: "An item's thumbnail",
+              notices: [],
+              actions: [],
+              type: t.type,
+              bytes: Buffer.from(t.bytes).toString("base64"),
+            }
+          : {
+              ...absent(ref, "thumbnail"),
+              ...(t._tag === "hold"
+                ? {
+                    message: `No thumbnail now. ${english(holds[t.hold.code], t.hold.params)}`,
+                  }
+                : t._tag === "failed"
+                  ? { message: thumbnailFailed(t.failure) }
+                  : {}),
+            },
     );
 
   // The import's question while it is open: what old Arroxy's file brings
@@ -2636,8 +2815,9 @@ export const makeFront = (deps: {
           signIns: deps.signIns,
           leave: (part) => deps.upgradeImport?.leave(part) ?? Effect.void,
           forgetAccounts: deps.forgetAccounts ?? Effect.void,
+          ...(theirs === undefined ? {} : { services: theirs.accounts }),
           write: (payload, session, removing): Effect.Effect<unknown, unknown> =>
-            write(payload, session, removing),
+            write(payload, session, removing, true),
           skip: (code, params) => skipEntry(code, params, undefined, 1, { _tag: "reset_arroxy" }),
           changed: Effect.suspend(() => hub.publish({ type: "queue", key: "" })),
         });
@@ -2726,9 +2906,9 @@ export const makeFront = (deps: {
     if (tag === "reset_arroxy") return reset?.record(session) ?? Effect.succeed(absent(ref, tag));
     if (tag === "notes") return notesRecord(ref);
     if (tag === "schema") return schemaRead(fields);
-    return viewed(ref, readGot(ref, session));
+    return viewed(ref, readGot(ref, session, fields));
   };
-  const readGot = (ref: Obj, session: Session) =>
+  const readGot = (ref: Obj, session: Session, fields?: ReadonlyArray<string>) =>
     Effect.gen(function* () {
       const tag = ref["_tag"];
       if (tag === "task" || tag === "add") {
@@ -2768,6 +2948,7 @@ export const makeFront = (deps: {
         );
       if (tag === "own_folder")
         return (yield* folderRecord(String(ref["id"]))) ?? absent(ref, "own_folder");
+      if (isOwned(tag)) return (yield* theirRecord(ref, true, session)) ?? absent(ref, tag);
       if (tag === "gate") return (yield* gateRecord(String(ref["site"]))) ?? absent(ref, "gate");
       if (tag === "entry") {
         const add = ref["add"] as string | undefined;
@@ -2786,8 +2967,17 @@ export const makeFront = (deps: {
       if (tag === "item")
         return (
           (yield* Effect.flatMap(
-            tasks.entries.itemRecord({ site: String(ref["site"]), id: String(ref["id"]) }),
-            withNewest,
+            itemRecord({ site: String(ref["site"]), id: String(ref["id"]) }, fields, true),
+            (r) =>
+              Effect.flatMap(withNewest(r), (rec) =>
+                rec === undefined ||
+                theirs === undefined ||
+                // An agent may send what it reads elsewhere, so it gets what the
+                // person wrote for themselves only where it asks for that.
+                !(fields?.includes("notes") ?? !isAgents(session))
+                  ? Effect.succeed(rec)
+                  : theirs.withNotes(rec),
+              ),
           )) ?? absent(ref, "item")
         );
       if (tag === "listed")
@@ -3222,6 +3412,7 @@ export const makeFront = (deps: {
         readonly id: string; // empty for a new one
         readonly act:
           | { readonly _tag: "add"; readonly path: string }
+          | { readonly _tag: "course"; readonly path: string; readonly is: boolean }
           | { readonly _tag: FolderAct };
         readonly item: Item;
       }
@@ -3232,6 +3423,8 @@ export const makeFront = (deps: {
         readonly item: Item;
       }
     | { readonly _tag: "settings"; readonly item: Item; readonly n: number }
+    // What the modules of texts and answers do.
+    | { readonly _tag: "theirs"; readonly item: Item }
     | { readonly _tag: "tool"; readonly tool: string; readonly item: Item }
     // The queue's Sleep when done, and what only the app sends about it.
     | { readonly _tag: "whenDone"; readonly on: boolean; readonly item: Item }
@@ -3258,14 +3451,14 @@ export const makeFront = (deps: {
         readonly item: Item;
       }
     | { readonly _tag: "add"; readonly key: string; readonly patch: AddPatch; readonly item: Item }
-    // A done task's or a result's main file, or one in a folder of the
-    // person's own, opened in its app (`open`).
+    // A done task's or a result's main file, or a file or a document in a
+    // folder of the person's own, opened in its app (`open`).
     | {
         readonly _tag: "open";
         readonly ref:
           | TaskRef
           | { readonly _tag: "result"; readonly id: string }
-          | { readonly _tag: "found_file"; readonly id: string };
+          | { readonly _tag: "found_file" | "beside_file"; readonly id: string };
         readonly how: "usual" | "ask";
         readonly item: Item;
       }
@@ -3356,8 +3549,12 @@ export const makeFront = (deps: {
         if (main.state === "offline") return not("offline");
         if (main.state !== "present") return not("no_file");
         file = main.path;
-      } else if (x.ref._tag === "found_file") {
-        const at = yield* deps.folders?.fileAt(x.ref.id) ?? Effect.succeed(undefined);
+      } else if (x.ref._tag === "found_file" || x.ref._tag === "beside_file") {
+        const at =
+          x.ref._tag === "beside_file"
+            ? yield* deps.folders?.besideAt(x.ref.id) ?? Effect.succeed(undefined)
+            : ((yield* deps.folders?.fileAt(x.ref.id) ?? Effect.succeed(undefined)) ??
+              (yield* theirs?.fileAt(x.ref.id) ?? Effect.succeed(undefined)));
         if (at === undefined) return notFound;
         if (at.driveAway) return not("offline");
         file = at.path;
@@ -3429,11 +3626,11 @@ export const makeFront = (deps: {
           report: report("refused", [skipEntry("not_found", {}, undefined, 1, x.item.ref)]),
         };
       if (typeof x.act === "object" && "save" in x.act) {
-        const { save, which } = x.act;
+        const { save, which, under } = x.act;
         // A dry run writes nothing, so it can't say where.
         if (dryRun) return { report: report("changed") };
         const saving = Effect.gen(function* () {
-          const s = yield* deps.results.saveTranscript(x.id, save, which);
+          const s = yield* deps.results.saveTranscript(x.id, save, which, under);
           if (s._tag === "not")
             return report("refused", [
               skipEntry("not_saved", { why: s.why }, ["patch", "transcript"], 1, x.item.ref),
@@ -3998,15 +4195,50 @@ export const makeFront = (deps: {
       return { report: r.report as Obj, send };
     });
 
+  // What only a person picks: which AI answers, and so who is sent a video's
+  // words, the folder of their own that Arroxy writes notes in, what a button
+  // over a chat asks that AI, and the languages they read.
+  const personsOwn = [
+    "translator",
+    "answers_model",
+    "notes_folder",
+    "ready_questions",
+    "your_languages",
+  ];
   const planItem = (
     item: Item,
     n: number,
     removing: boolean,
+    agent: boolean,
   ): Effect.Effect<Planned, { readonly [k: string]: unknown }> =>
     Effect.gen(function* () {
       const at: Path = ["batch", n];
       const tag = item.ref["_tag"];
       const skip = (path: Path) => skipEntry("not_built", {}, path, 1, item.ref);
+      if (isTheirs(item, removing)) {
+        // A filter this core doesn't act on would make it every download.
+        if (tag === "task") yield* taskRef(item.ref, [...at, "ref"]);
+        return { _tag: "theirs", item, skips: [] } as Planned;
+      }
+      if (agent && tag === "setting" && personsOwn.includes(String(item.ref["key"])))
+        return {
+          _tag: "skip",
+          item,
+          skips: [skipEntry("person_only", {}, undefined, 1, item.ref)],
+        } as Planned;
+      // Refused as it is picked, never at the first note.
+      if (!removing && tag === "setting" && item.ref["key"] === "notes_folder") {
+        const to = item.patch?.["value"];
+        if (
+          typeof to === "string" &&
+          (yield* deps.parts?.notes.folderThere(to) ?? Effect.succeed(true)) === false
+        )
+          return {
+            _tag: "skip",
+            item,
+            skips: [skipEntry("folder_absent", { path: to }, ["patch", "value"], 1, item.ref)],
+          } as Planned;
+      }
       if (removing) {
         if (tag === "profile" || tag === "profile_group")
           return { _tag: "settings", item, n, skips: [] } as Planned;
@@ -4131,10 +4363,10 @@ export const makeFront = (deps: {
         Object.keys(patch)
           .filter((k) => !allowed.includes(k))
           .map((k) => skip(["patch", k]));
-      if (tag === "found_file")
+      if (tag === "found_file" || tag === "beside_file")
         return {
           _tag: "open",
-          ref: { _tag: "found_file", id: String(item.ref["id"]) },
+          ref: { _tag: tag, id: String(item.ref["id"]) },
           how: openHow(patch["open"]),
           item,
           skips: [],
@@ -4153,14 +4385,23 @@ export const makeFront = (deps: {
         const act = (["sync", "stopSync", "forgetNotFound", "readAgain"] as const).find(
           (k) => patch[k] !== undefined,
         );
-        if (item.ref["id"] !== undefined && act === undefined)
+        const course =
+          act === undefined
+            ? (patch["course"] as { readonly path: string; readonly is: boolean } | undefined)
+            : undefined;
+        if (item.ref["id"] !== undefined && act === undefined && course === undefined)
           return { _tag: "skip", item, skips: beside([]) } as Planned;
         return {
           _tag: "own_folder",
           id: String(item.ref["id"] ?? ""),
-          act: act === undefined ? { _tag: "add", path: String(patch["path"]) } : { _tag: act },
+          act:
+            course !== undefined
+              ? { _tag: "course", ...course }
+              : act === undefined
+                ? { _tag: "add", path: String(patch["path"]) }
+                : { _tag: act },
           item,
-          skips: beside(act === undefined ? ["path"] : [act]),
+          skips: beside(course !== undefined ? ["course"] : act === undefined ? ["path"] : [act]),
         } as Planned;
       }
       // What a person writes of an item: one of these at a time.
@@ -4731,10 +4972,13 @@ export const makeFront = (deps: {
           const skipped: Array<Obj> = [];
           const passed: Array<{ id: string; revision: string }> = [];
           const forGoodToo: Array<Obj> = [];
+          let forgets = nothingForgotten;
+          let forGoodForgets = nothingForgotten;
           let revision: string | undefined;
           for (const { id, revision: seen } of each) {
             // A client that goes, as on Ctrl-C, stops `trash` between two
             // results, never within one, and one not reached stays.
+            const its = yield* deps.results.forgets([id]);
             const removal = deps.results.removeResult(id, seen, how, at, {
               agreed: x.item.forGood ?? [],
               goesToo: (r) => Effect.sync(() => removing.together.has(r)),
@@ -4748,6 +4992,7 @@ export const makeFront = (deps: {
             else revision = r.revision;
             if (r._tag === "removed") {
               passed.push({ id, revision: r.revision });
+              forgets = bothForget(forgets, its);
               if (how === "remove") {
                 removing.gone.push(id);
                 yield* tasks.transcript.stop(id, session);
@@ -4762,21 +5007,25 @@ export const makeFront = (deps: {
               removing.together.delete(id);
               skipped.push(...leftSkips({ of: id, files: r.files }));
               const asks = r.files.filter(goesForGood);
-              if (asks.length > 0)
+              if (asks.length > 0) {
+                forGoodForgets = bothForget(forGoodForgets, its);
                 forGoodToo.push({
                   ref: { _tag: "result", id },
                   revision: r.revision,
                   forGood: asks.map((f) => f.path),
                 });
+              }
             }
           }
-          return { skipped, passed, forGoodToo, revision };
+          return { skipped, passed, forGoodToo, forgets, forGoodForgets, revision };
         });
       const removalReport = (
         removed: number,
         skipped: ReadonlyArray<Obj>,
+        forgets: Forgets,
         revision?: string,
         forGoodToo: ReadonlyArray<Obj> = [],
+        forGood = nothingForgotten,
       ): Obj => ({
         ref: x.item.ref,
         ...(one && revision !== undefined ? { revision } : {}),
@@ -4785,6 +5034,7 @@ export const makeFront = (deps: {
         skipped,
         reach: noReach,
         notices: [],
+        ...forgetsOf(forgets, { forGood }),
         ...(forGoodToo.length === 0 ? {} : { actions: [deleteForGood(forGoodToo)] }),
       });
       const seen = one ? x.item.revision : undefined;
@@ -4793,7 +5043,12 @@ export const makeFront = (deps: {
         "judge",
       );
       for (const { id } of checked.passed) removing.together.add(id);
-      const report = removalReport(checked.passed.length, checked.skipped, checked.revision);
+      const report = removalReport(
+        checked.passed.length,
+        checked.skipped,
+        checked.forgets,
+        checked.revision,
+      );
       if (checked.passed.length === 0) return { report };
       let looked: Effect.Success<ReturnType<typeof removeEach>>;
       const look = Effect.map(removeEach(checked.passed, "look"), (r) => void (looked = r));
@@ -4802,8 +5057,10 @@ export const makeFront = (deps: {
         return removalReport(
           (done ?? looked).passed.length,
           [...checked.skipped, ...looked.skipped, ...(done?.skipped ?? [])],
+          (done ?? looked).forgets,
           done?.revision ?? looked.revision ?? checked.revision,
           [...looked.forGoodToo, ...(done?.forGoodToo ?? [])],
+          bothForget(looked.forGoodForgets, done?.forGoodForgets ?? nothingForgotten),
         );
       });
       return { report, trash: { look, run: trash } };
@@ -4860,9 +5117,10 @@ export const makeFront = (deps: {
       };
       // It looks at each file that would go, which may take a while.
       const question = Effect.gen(function* () {
+        if (x.key.site === OWN_SITE) return refused("persons_files").report;
         const asked = yield* deps.results.trashes.ask(x.key, at, tasks, together);
         if (asked === undefined) return refused("not_found").report;
-        const { held, ...q } = asked;
+        const { held, forgets, forgetsToo, ...q } = asked;
         const yes = (code: "trash_listed" | "trash_unknown_too", more: Obj) => {
           const call = {
             _tag: "remove",
@@ -4882,6 +5140,7 @@ export const makeFront = (deps: {
             ...(q.unknown === undefined ? [] : [yes("trash_unknown_too", { unknownToo: true })]),
             ...forGoodOffer(revision, q.listed, held),
           ],
+          ...forgetsOf(forgets, forgetsToo),
         });
       });
       if (dryRun) return { report: reportWith("removed", [], { revision }), trash: question };
@@ -4921,6 +5180,7 @@ export const makeFront = (deps: {
           skipped,
           {
             revision: now,
+            ...forgetsOf(done.forgets, done.forgetsToo),
             ...(done.listed === undefined
               ? {}
               : { actions: forGoodOffer(now, done.listed, left, more) }),
@@ -4952,7 +5212,8 @@ export const makeFront = (deps: {
   // must hear of, a report or a vote being sent, Find it.  A removal left
   // only its results' trashing, which a client that goes stops before the
   // next one (`resultRemoval`).  A dry run ends with its client.
-  const write = (p: Obj, session: Session, removing: boolean) =>
+  // `agreed`: a reset's, whose question the person answered, whoever sent their yes.
+  const write = (p: Obj, session: Session, removing: boolean, agreed = false) =>
     Effect.uninterruptibleMask((restore) =>
       Effect.gen(function* () {
         const goesOn = p["dryRun"] === true ? restore : whole;
@@ -4968,7 +5229,7 @@ export const makeFront = (deps: {
               );
         const locked = (
           part: Obj,
-          run = writeLocked(part, session, removing, after, proved),
+          run = writeLocked(part, session, removing, after, proved, agreed),
           begun = false,
         ) => {
           const turn = writes.takeScoped(1);
@@ -4985,7 +5246,7 @@ export const makeFront = (deps: {
             const r = yield* locked(
               part,
               tasks.entries.marking(
-                writeLocked(part, session, removing, after, proved),
+                writeLocked(part, session, removing, after, proved, agreed),
               ) as ReturnType<typeof writeLocked>,
               i > 0,
             );
@@ -5044,6 +5305,7 @@ export const makeFront = (deps: {
     removing: boolean,
     after: Array<After>,
     proved: ReadonlyMap<string, string>,
+    agreed: boolean,
   ) =>
     Effect.gen(function* () {
       const batch = p["batch"] as ReadonlyArray<Item>;
@@ -5229,6 +5491,16 @@ export const makeFront = (deps: {
             message: "An atomic call holds no site's limits",
             problems: limits,
           });
+        // Nor what the modules of texts and answers do, beside the call.
+        const others = batch.flatMap((item, n) =>
+          isTheirs(item, removing) ? [{ path: ["batch", n], ...said("texts_never_atomic") }] : [],
+        );
+        if (others.length > 0)
+          return yield* refuse({
+            _tag: "invalid",
+            message: "An atomic call makes no text and asks no AI",
+            problems: others,
+          });
         // Nor a folder of the person's own, whose sync no rollback stops.
         const folders = batch.flatMap((item, n) =>
           (item.ref as Obj | undefined)?.["_tag"] === "own_folder"
@@ -5275,7 +5547,8 @@ export const makeFront = (deps: {
           problems: both,
         });
       const planned: Array<Planned> = [];
-      for (const [n, item] of batch.entries()) planned.push(yield* planItem(item, n, removing));
+      for (const [n, item] of batch.entries())
+        planned.push(yield* planItem(item, n, removing, session.client === "mcp" && !agreed));
 
       for (const [n, x] of planned.entries())
         if (x._tag === "task" && tasks.misfits(x.ref, x.patch)) return yield* refuse(misfit(n));
@@ -5630,6 +5903,15 @@ export const makeFront = (deps: {
             results.push(yield* writeLimits(x, dryRun, session));
             continue;
           }
+          if (x._tag === "theirs") {
+            // Once `writes` is let go: a file is looked at, a note is written.
+            after.push({
+              n: results.length,
+              run: writeTheirs(x.item, removing, dryRun, own, session),
+            });
+            results.push({});
+            continue;
+          }
           if (x._tag === "own_folder") {
             // Once `writes` is let go: an add waits for the person's yes to
             // macOS, and forgetting thousands of files takes seconds.
@@ -5735,7 +6017,7 @@ export const makeFront = (deps: {
           }
           if (x._tag === "reset") {
             const { ref, patch } = x.item;
-            const told = (r: Obj): Obj => ({ ref, ...r, reach: noReach, notices: [] });
+            const told = (r: Obj): Obj => ({ ref, ...r, reach: noReach });
             const r = yield* reset!.answer(patch as never, session, dryRun);
             if (r.run !== undefined)
               after.push({ n: results.length, run: Effect.map(r.run, told) });
@@ -6114,7 +6396,9 @@ export const makeFront = (deps: {
     });
 
   // A page is read in one snapshot, as `recordOf` reads one record; a task
-  // set's first page carries its total and actions, read in the same one.
+  // set's first page carries its total and actions, read in the same one, and
+  // an item set's those for the texts of its things, a list's with how the
+  // making of its own goes.
   // A site page's rows and a video's comments are read from the site, which
   // holds no reader for the seconds a request takes and writes what it
   // learns (thumbnails, the followed channels' rows), so they are read
@@ -6123,6 +6407,11 @@ export const makeFront = (deps: {
     ["site_page_row", "site_comment"].includes(String((p["of"] as Obj)["_tag"]))
       ? findIn(p, session)
       : findInSnapshot(p, session);
+  const thingsIn = (where: Obj) =>
+    Effect.map(
+      tasks.entries.items.page(where as ItemWhere, { by: "recorded" }, undefined, 1),
+      (got) => (got === "not_a_page" ? 0 : (got.total ?? 0)),
+    );
   const findInSnapshot = (p: Obj, session: Session) =>
     viewed(
       p["of"] as Obj,
@@ -6130,13 +6419,15 @@ export const makeFront = (deps: {
         const got = yield* findIn(p, session);
         const of = p["of"] as Obj;
         const after = (p["page"] as Obj | undefined)?.["after"];
-        if (
-          of["_tag"] !== "task" ||
-          of["where"] === undefined ||
-          after !== undefined ||
-          got._tag === "groups"
-        )
-          return got;
+        if (of["where"] === undefined || after !== undefined || got._tag === "groups") return got;
+        if (of["_tag"] === "item" && theirs !== undefined && deps.off?.includes("speech") !== true)
+          return {
+            ...got,
+            ...(yield* theirs.onItems(of["where"] as Obj, thingsIn, (where) =>
+              tasks.entries.items.transcribed(where as ItemWhere),
+            )),
+          };
+        if (of["_tag"] !== "task") return got;
         return {
           ...got,
           ...(yield* tasks.setActions(yield* taskWhere(of["where"] as Obj, ["of"]))),
@@ -6417,10 +6708,41 @@ export const makeFront = (deps: {
           text === undefined || beyond.length === 0
             ? undefined
             : yield* deps.results.itemsSaid(got.keys, text, beyond);
+        const reads =
+          (where as ItemWhere).read === true ? yield* deps.results.itemsRead(got.keys) : undefined;
+        const begins =
+          text === undefined &&
+          (reads !== undefined || (where as ItemWhere).transcript?.includes("kept") === true)
+            ? yield* deps.results.itemsBegin(
+                got.keys,
+                reads && new Map([...reads].map(([k, r]) => [k, r.of.id])),
+              )
+            : undefined;
         const { records, held } = yield* filled(got.keys, (k) =>
-          Effect.map(Effect.flatMap(tasks.entries.itemRecord(k, fields), withNewest), (r) => {
+          Effect.map(Effect.flatMap(itemRecord(k, fields), withNewest), (r) => {
+            const readLast = reads?.get(itemKeyOf(k));
             const its = said?.get(itemKeyOf(k));
-            return r && its !== undefined ? { ...r, said: its } : r;
+            const begin = begins?.get(itemKeyOf(k));
+            const goes = got.goesOn?.get(itemKeyOf(k));
+            const number = goes === undefined ? got.numbers?.get(itemKeyOf(k)) : goes.number;
+            return (
+              r && {
+                ...r,
+                ...(its === undefined ? {} : { said: its }),
+                ...(begin === undefined ? {} : { begins: begin }),
+                ...(number === undefined ? {} : { number }),
+                ...(goes === undefined
+                  ? {}
+                  : {
+                      goOn: {
+                        ...(goes.list === undefined ? {} : { list: goes.list }),
+                        ...(goes.whole === undefined ? {} : { whole: goes.whole }),
+                        ...(goes.first === undefined ? {} : { first: true }),
+                      },
+                    }),
+                ...(readLast === undefined ? {} : { read: readLast }),
+              }
+            );
           }),
         );
         const next = got.after(held);
@@ -6483,6 +6805,8 @@ export const makeFront = (deps: {
               to: where["to"] as number | undefined,
               words,
               transcript: where["transcript"] as Which | undefined,
+              lines: where["lines"] as boolean | undefined,
+              under: where["under"] as string | undefined,
             }),
             (ps) => ps.map((p) => ({ key: p, at: [n, p.at] as const })),
           ),
@@ -6503,6 +6827,7 @@ export const makeFront = (deps: {
           of["_tag"] === "setting" ||
           of["_tag"] === "device" ||
           of["_tag"] === "own_folder" ||
+          isOwned(of["_tag"]) ||
           of["_tag"] === "gate")
       ) {
         const r = yield* get(of, session);
@@ -6568,6 +6893,14 @@ export const makeFront = (deps: {
           (yield* gatesIn(where ?? {})).map((site) => ({ key: site, at: [site] as const })),
           gateRecord,
         );
+      if (isOwned(of["_tag"])) {
+        const type = of["_tag"];
+        const keys = yield* theirs?.keys(type, where ?? {}) ?? Effect.succeed([]);
+        return yield* pageOf(
+          keys.map((key, n) => ({ key, at: [n] as const })),
+          (key) => theirs?.record(type, key, false, isAgents(session)) ?? Effect.succeed(undefined),
+        );
+      }
       if (of["_tag"] === "site_answer") {
         const site = settings.siteKeyOf(String(where?.["site"]));
         const before = after === undefined ? undefined : Number(after);
@@ -6674,17 +7007,35 @@ export const makeFront = (deps: {
       const ref = p["ref"] as Obj;
       const limit = typeof p["limit"] === "number" ? p["limit"] : 20;
       const timeout = typeof p["timeout"] === "number" ? p["timeout"] : undefined;
-      if (ref["_tag"] === "result") {
+      if (ref["_tag"] === "result" || ref["_tag"] === "found_file") {
         const id = String(ref["id"]);
-        const rec = yield* deps.results.resultRecord(id);
-        if (rec === undefined || rec["state"] === "deleted")
+        const of = { _tag: ref["_tag"], id } as const;
+        const there =
+          of._tag === "found_file"
+            ? (yield* theirs?.fileAt(id) ?? Effect.succeed(undefined)) !== undefined
+            : yield* Effect.map(
+                deps.results.resultRecord(id),
+                (rec) => rec !== undefined && rec["state"] !== "deleted",
+              );
+        if (!there)
           return yield* refuse({
             _tag: "invalid",
             message: refusals.invalid.message,
             problems: [{ path: ["ref"], ...said("not_found") }],
           });
-        const { settled, held } = yield* tasks.transcript.settled(id, timeout);
-        return { settled, groups: [], onPerson: { count: held ? 1 : 0, of: ref, tasks: [] } };
+        // What its site is asked for, and what Arroxy makes of it.
+        const both = yield* Effect.all(
+          [
+            ...(of._tag === "result" ? [tasks.transcript.settled(id, timeout)] : []),
+            ...(theirs === undefined ? [] : [theirs.settled(of, timeout)]),
+          ],
+          { concurrency: "unbounded" },
+        );
+        return {
+          settled: both.every((x) => x.settled),
+          groups: [],
+          onPerson: { count: both.some((x) => x.held) ? 1 : 0, of: ref, tasks: [] },
+        };
       }
       const set = ref["where"] !== undefined;
       // A set of adds waits on the tasks of the adds its `where` names when
@@ -6888,7 +7239,8 @@ export const makeFront = (deps: {
         // A watch of records the core works out when asked, as a result's:
         // what it last told lives here alone, a stamp per record, so it
         // starts over rather than resuming a cursor.  A batch of changes
-        // reads once the records any of them that isn't progress alone may
+        // reads once the records any of them that isn't progress alone, or is of
+        // a record that shows it (`progress`), may
         // have changed (`touched`), those of them still in the set, sending
         // each whose stamp moved and `left` for one told before that left
         // the set.  A drive coming or going is a `result` change per result
@@ -6912,6 +7264,8 @@ export const makeFront = (deps: {
           // Once a batch's read succeeded: what `touched` found moved is
           // what the next batch compares with.
           readonly settle?: Effect.Effect<void>;
+          // Whose own progress its records show, such as how far a text is.
+          readonly progress?: "result" | "item";
           // A start sends none of the set, which its client pages: one it
           // pages may be any, so each that is no longer in the set is told.
           readonly paged?: true;
@@ -6956,7 +7310,8 @@ export const makeFront = (deps: {
                 yield* o.start ?? Effect.void;
                 const distinct = new Map<string, Change>();
                 for (const c of changes)
-                  if (c.progress !== true) distinct.set(`${c.type}\u0000${c.key}`, c);
+                  if (c.progress !== true || c.type === o.progress)
+                    distinct.set(`${c.type}\u0000${c.key}`, c);
                 const keys = new Set<string>();
                 for (const c of distinct.values())
                   for (const k of (yield* o.touched(c)) ?? []) keys.add(k);
@@ -7144,6 +7499,17 @@ export const makeFront = (deps: {
             select,
             refOf,
           ));
+        } else if (theirs !== undefined && isOwned(of["_tag"])) {
+          const type = of["_tag"];
+          const select: Effect.Effect<ReadonlyArray<string>, unknown> = of["where"] === undefined
+            ? Effect.succeed([theirs.keyOf(type, of)])
+            : theirs.keys(type, of["where"] as Obj);
+          ({ matches, members, snapshot } = setWatch(
+            type,
+            (key) => Effect.map(select, (keys) => keys.includes(key)),
+            select,
+            (key) => theirs.refOf(type, key) as Watched,
+          ));
         } else if (of["_tag"] === "result") {
           // A result changes as Library tells (its record, its files, its
           // item, a drive coming or going, a check that found a file gone or
@@ -7158,6 +7524,7 @@ export const makeFront = (deps: {
             record: resultRecord,
             refOf: (id) => ({ _tag: "result", id }),
             touched: deps.results.resultsTouchedBy,
+            progress: "result",
           }));
         } else if (of["_tag"] === "entry" || of["_tag"] === "item") {
           // Entries and items change as Library and the lists tell, and
@@ -7168,7 +7535,11 @@ export const makeFront = (deps: {
           ({ snapshot, readBatch } = derived({
             ...watcher,
             ...(of["_tag"] === "item"
-              ? { record: (key: string) => Effect.flatMap(watcher.record(key), withNewest) }
+              ? {
+                  progress: "item" as const,
+                  record: (key: string) =>
+                    Effect.flatMap(Effect.map(watcher.record(key), withTexts), withNewest),
+                }
               : {}),
           }));
         } else if (of["_tag"] === "listed") {
@@ -7593,7 +7964,7 @@ export const makeFront = (deps: {
               if (readBatch !== undefined) {
                 const ms = yield* readBatch(es.map((e) => e.change));
                 put(ms, at);
-                if (ms.length > 0) {
+                if (ms.length > 0 && es.some((e) => e.change.progress !== true)) {
                   inside = true;
                   moved = at;
                 }
@@ -7731,15 +8102,42 @@ export const makeFront = (deps: {
       } satisfies Refusal;
     });
 
-  // One contract call: decoded strictly, answered in the method's strict
-  // encoding, or refused.
+  // A call's payload, decoded strictly, or why it is refused before anything
+  // runs: a wrong shape, or a name of what this core turns off.  One that names
+  // what a later release brings is told that whatever its shape is, since the
+  // contract this core serves doesn't show the right one.
+  const asked = (method: string, json: unknown): Result.Result<Obj, Refusal> => {
+    const decoded = Result.map(
+      decodeRequest(method, json),
+      (payload) => askedOn(payload, offParts) as Obj,
+    );
+    const off = Result.isSuccess(decoded) ? offIn(decoded.success, offParts) : undefined;
+    if (Result.isSuccess(decoded) && off === undefined) return decoded;
+    const p = Result.isSuccess(decoded) ? decoded.success : json;
+    const later = method in methods ? offIn(p, laterParts) : undefined;
+    if (later !== undefined)
+      return Result.fail(notBuilt(later, problemCodes.comes_later.message, "comes_later"));
+    if (off === undefined)
+      // A wrong value's refusal names only what this core has.
+      return Result.mapError(decoded, (r) =>
+        !("problems" in r)
+          ? r
+          : {
+              ...r,
+              problems: r.problems.map((x) =>
+                x.allowed === undefined ? x : { ...x, allowed: allowedOn(x.allowed, offParts) },
+              ),
+            },
+      ) as Result.Result<Obj, Refusal>;
+    return Result.fail(notBuilt(off, "an area this core turns off"));
+  };
+
+  // One contract call, answered in the method's strict encoding, or refused.
   const answer = (method: string, json: unknown, session: Session) =>
     Effect.gen(function* () {
-      const decoded = decodeRequest(method, json);
-      if (decoded._tag === "Failure") return yield* refuse(decoded.failure as Refusal);
-      const { serverOk, ...p } = askedOn(decoded.success, offParts) as Obj;
-      const off = offIn(p, offParts);
-      if (off !== undefined) return yield* refuse(notBuilt(off, "an area this core turns off"));
+      const read = asked(method, json);
+      if (Result.isFailure(read)) return yield* refuse(read.failure);
+      const { serverOk, ...p } = read.success;
       const servers = yield* serversAsked(method, p, session, serverOk as Servers);
       if (servers !== undefined) return yield* refuse(servers);
       switch (method) {
@@ -7826,20 +8224,13 @@ export const makeFront = (deps: {
         ),
       ),
     watch: (json: unknown, session: Session) => {
-      const decoded = decodeRequest("watch", json);
-      if (decoded._tag === "Failure")
-        return Stream.fail(decoded.failure as unknown as { readonly [k: string]: unknown });
-      const off = offIn(decoded.success, offParts);
-      if (off !== undefined)
-        return Stream.fail(
-          notBuilt(off, "an area this core turns off") as unknown as {
-            readonly [k: string]: unknown;
-          },
-        );
+      const read = asked("watch", json);
+      if (Result.isFailure(read))
+        return Stream.fail(read.failure as unknown as { readonly [k: string]: unknown });
       return Stream.unwrap(
         Effect.as(
           called("watch", json, session),
-          Stream.mapEffect(watch(askedOn(decoded.success, offParts) as Obj, session), (e) =>
+          Stream.mapEffect(watch(read.success, session), (e) =>
             toSession(withoutOff(e, offParts), session),
           ),
         ),

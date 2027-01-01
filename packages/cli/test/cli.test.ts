@@ -18,7 +18,7 @@ import { readSchema } from "@arroxy/client/schema";
 import { CONTRACT_VERSION } from "@arroxy/contract/calls";
 import { HANDSHAKE_SECONDS } from "@arroxy/contract/handshake";
 import { served } from "@arroxy/contract/served";
-import { nothingOff } from "@arroxy/contract/areas";
+import { areasOff, nothingOff } from "@arroxy/contract/areas";
 import { resolve } from "@arroxy/core/planner";
 import { commandLine, jsonWord, shellWord } from "@arroxy/os/commandLine";
 import { hostPrompt } from "@arroxy/os/hostCommand";
@@ -917,7 +917,7 @@ it("prints a notice's reason under it: the reading tool's own words, or a coded 
 // command line, where shell history and process lists keep it; `setting set`
 // reads it piped with --stdin or typed at a prompt that shows nothing, sends
 // it to the core and prints none of it.
-it("sets a site's own key from stdin, never from the command line, and prints none of it", async () => {
+it("sets a site's own key or an AI's from stdin, never from the command line, and prints none of it", async () => {
   const key = "S3CRET-KEY";
   const piped = new PassThrough();
   piped.end(`${key}\n`);
@@ -944,6 +944,14 @@ it("sets a site's own key from stdin, never from the command line, and prints no
   expect(JSON.stringify(sent)).toContain(key);
   expect(set.printed).not.toContain(key);
   expect(JSON.stringify(set.calls.filter((c) => c.method !== "edit"))).not.toContain(key);
+  const again = new PassThrough();
+  again.end(`${key}\n`);
+  vi.spyOn(process, "stdin", "get").mockReturnValue(again as never);
+  const ais = await run(["ai", "key", "openai", "--stdin"], reply);
+  expect(ais.calls.find((c) => c.method === "edit")?.payload).toEqual({
+    batch: [{ ref: { _tag: "ai_service", id: "openai" }, patch: { key } }],
+  });
+  expect(ais.printed).not.toContain(key);
   // No flag takes it, nor --set, nor a raw call's JSON on the command line:
   // each sends nothing, says to pipe it, and prints none of it.
   expect((await run(["setting", "set", "site_key.tumblr", "--value", key], reply)).code).not.toBe(
@@ -951,6 +959,15 @@ it("sets a site's own key from stdin, never from the command line, and prints no
   );
   for (const [args, piped] of [
     [["setting", "set", "site_key.tumblr", key], "arroxy setting set site_key.tumblr --stdin"],
+    [["ai", "key", "openai", key], "arroxy ai key openai --stdin"],
+    [
+      [
+        "call",
+        "edit",
+        JSON.stringify({ batch: [{ ref: { _tag: "ai_service", id: "openai" }, patch: { key } }] }),
+      ],
+      "arroxy call edit -",
+    ],
     [["setting", "set", "site_key.tumblr", "--stdin", "--set", `value="${key}"`], "--stdin"],
     [["setting", "set", "site_key.tumblr", "--stdin", "--set", `value=${key}`], "--stdin"],
     [
@@ -2152,6 +2169,72 @@ it("sends nothing for a set's action the core lists with nothing to reach, and s
   );
 });
 
+it("taking a folder out or forgetting its files that weren't found says first which transcripts and chats go for good, and does it only on a yes", async () => {
+  // Hand-written, modeled on the folder's record and a dry run's report (records.ts, calls.ts).
+  const ref = { _tag: "own_folder", id: "d_1" };
+  const calls = {
+    forget_not_found: { _tag: "edit", batch: [{ ref, patch: { forgetNotFound: true } }] },
+    remove_folder: { _tag: "remove", batch: [{ ref }] },
+  };
+  const folder = {
+    _tag: "own_folder",
+    ref,
+    revision: "1",
+    message: "Movies",
+    notices: [],
+    actions: Object.entries(calls).map(([code, call]) => ({ code, message: code, call })),
+    path: "/Users/me/Movies",
+    driveAway: false,
+    state: "idle",
+    lastSync: { seen: 2, new: 0, changed: 0, gone: 1 },
+    files: 3,
+    toRead: 0,
+    subtitlesToRead: 0,
+    notFound: 1,
+    unreadable: 0,
+  };
+  for (const [verb, call] of [
+    ["forget", calls.forget_not_found],
+    ["take-out", calls.remove_folder],
+  ] as const) {
+    const sent = async (args: ReadonlyArray<string>, forgets?: Obj) => {
+      const r = await run(["folder", verb, "Movies", ...args], (m, p) =>
+        m === "find"
+          ? { _tag: "records", records: [folder] }
+          : m === "get"
+            ? folder
+            : {
+                dryRun: p["dryRun"] === true,
+                results: [
+                  {
+                    ref,
+                    outcome: "changed",
+                    changed: [],
+                    skipped: [],
+                    notices: [],
+                    ...(forgets === undefined ? {} : { forgets }),
+                  },
+                ],
+                notices: [],
+              },
+      );
+      const writes = r.calls.filter((c) => c.method === call._tag && c.payload["dryRun"] !== true);
+      return { ...r, writes: writes.map((c) => c.payload) };
+    };
+    const some = { texts: 2, chats: 1 };
+    const line = "Deleted for good: 2 transcripts Arroxy made and 1 chat.";
+    const no = await sent(["--no-input"], some);
+    expect(no.printed).toContain(line);
+    expect(no.writes).toEqual([]);
+    expect(no.code).toBe(2);
+    const yes = await sent(["--yes"], some);
+    expect(yes.printed).toContain(line);
+    expect(yes.writes).toEqual([{ batch: call.batch }]);
+    // With nothing to lose it asks nothing, as before.
+    expect((await sent(["--no-input"])).writes).toEqual([{ batch: call.batch }]);
+  }
+});
+
 it("a folder of the person's own is added, synced and taken out by the path its shell reads, and what lies in it listed", async () => {
   const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-own-")));
   onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -2222,7 +2305,23 @@ it("a folder of the person's own is added, synced and taken out by the path its 
   );
 });
 
-it("library remove moves nothing before a yes: it says how many files would go and what stays and why, then sends back what it listed; what its drive has no trash for goes only on a yes to that", async () => {
+// Bug: `--folder "D:\\My films\\"` kept the quote Windows hands on, and named no folder.
+it("a folder typed on Windows with a \\ before its closing quote is sent without that quote", async () => {
+  vi.spyOn(process, "platform", "get").mockReturnValue("win32");
+  const added = await run(
+    ["add", "https://example.com/a", "--folder", 'D:\\My films"', "--no-wait"],
+    () => new Refused({ refusal: { _tag: "invalid", message: "No", problems: [] } }),
+  );
+  expect(added.calls.find((c) => c.method === "add")?.payload).toMatchObject({
+    choices: { folder: "D:\\My films\\" },
+  });
+  const set = await run(["setting", "set", "notes_folder", 'D:\\My notes"'], () => changed);
+  expect(set.calls.find((c) => c.method === "edit")?.payload).toMatchObject({
+    batch: [{ patch: { value: "D:\\My notes\\" } }],
+  });
+});
+
+it("library remove moves nothing before a yes: it says how many files would go, which transcripts and chats go for good, and what stays and why, then sends back what it listed; what its drive has no trash for goes only on a yes to that", async () => {
   // Hand-written, modeled on the dry run and the removal of a playlist one of
   // whose videos the person got by itself too (calls.ts, `TrashQuestion`).
   const ref = { _tag: "item", site: "youtube", id: "PL1" };
@@ -2262,6 +2361,7 @@ it("library remove moves nothing before a yes: it says how many files would go a
     stays: [{ item: { ...ref, id: "v2" }, title: "Rolls", why: "direct" }],
     staying: 1,
   };
+  const goes = { texts: 1, chats: 2 };
   const yes = {
     code: "trash_listed",
     message: "Move to trash",
@@ -2277,7 +2377,12 @@ it("library remove moves nothing before a yes: it says how many files would go a
             ? {
                 dryRun: true,
                 results: [
-                  report({ actions: [yes], ...q, trash: { ...trash, ...(q["trash"] as Obj) } }),
+                  report({
+                    actions: [yes],
+                    forgets: goes,
+                    ...q,
+                    trash: { ...trash, ...(q["trash"] as Obj) },
+                  }),
                 ],
                 notices: [],
               }
@@ -2295,6 +2400,7 @@ it("library remove moves nothing before a yes: it says how many files would go a
     expect(r.printed).toContain("3 files would go to the trash");
     expect(r.printed).toContain("1 file is no longer there");
     expect(r.printed).toContain(stays);
+    expect(r.printed).toContain("Deleted for good: 1 transcript Arroxy made and 2 chats.");
   }
   for (const r of [await remove(["--yes"]), await remove([], ["these 3 files", "y"])]) {
     expect(sent(r).map((c) => c.payload)).toEqual([listed]);
@@ -2307,6 +2413,7 @@ it("library remove moves nothing before a yes: it says how many files would go a
   const noTrash = {
     // As a dry run's is, though no file would go.
     outcome: "removed",
+    forgets: { texts: 0, chats: 0, forGood: { texts: 2, chats: 0 } },
     trash: { files: 0, notFound: 0, stays: [{ item: ref, title: "Bread", why: "no_trash" }] },
     skipped: [
       {
@@ -2335,8 +2442,10 @@ it("library remove moves nothing before a yes: it says how many files would go a
   for (const r of [
     await remove(["--for-good"], undefined, noTrash),
     await remove([], ["for good?", "y"], noTrash),
-  ])
+  ]) {
     expect(sent(r).map((c) => c.payload)).toEqual([forGood]);
+    expect(r.printed).toContain("Deleted for good: 2 transcripts Arroxy made.");
+  }
 });
 
 it("deletes files their drive's trash won't take only on a typed yes or --for-good, never --yes, and reports the whole removal", async () => {
@@ -2414,7 +2523,8 @@ it("deletes files their drive's trash won't take only on a typed yes or --for-go
       [],
       typed === undefined ? undefined : [["for good?", typed]],
     );
-    return { ...r, removes: r.calls.filter((c) => c.method === "remove").map((c) => c.payload) };
+    const removes = r.calls.filter((c) => c.method === "remove" && c.payload["dryRun"] !== true);
+    return { ...r, removes: removes.map((c) => c.payload) };
   };
   const first = { batch: [{ ref: set }] };
   const scripted = await removal(["--yes"]);
@@ -4194,7 +4304,7 @@ describe("vote", () => {
   });
 });
 
-it("reset says what goes and how many before it asks, resets only with a yes, to what it showed, and says a part it refused as a failure", async () => {
+it("reset says what goes and how many before it asks, resets only with a yes, to what it showed, and says a part it refused as a failure, and an account that stays signed in", async () => {
   // Hand-written, modeled on the core's reset (reset.ts).
   const ref = { _tag: "reset_arroxy" };
   const record = {
@@ -4206,7 +4316,7 @@ it("reset says what goes and how many before it asks, resets only with a yes, to
     actions: [],
     parts: [
       { part: "downloads", count: 12, running: 1, unfinished: 2 },
-      { part: "sign_ins", count: 3 },
+      { part: "sign_ins", count: 4, settings: 1, services: 1 },
       { part: "profiles", count: 0 },
       { part: "settings", count: 5 },
     ],
@@ -4221,7 +4331,17 @@ it("reset says what goes and how many before it asks, resets only with a yes, to
         changed: [],
         skipped,
         reach: { tasks: none, adds: { count: 0, of: { _tag: "add", where: {} } } },
-        notices: [],
+        notices: [
+          {
+            id: "n1",
+            code: "sign_in_stays",
+            params: { name: "Work" },
+            message: "Work couldn't be signed out",
+            cause: "sign_in",
+            at: "2026-01-01T00:00:00Z",
+            actions: [],
+          },
+        ],
       },
     ],
     notices: [],
@@ -4232,10 +4352,14 @@ it("reset says what goes and how many before it asks, resets only with a yes, to
   expect(asked.code).toBe(2);
   expect(asked.calls.map((c) => c.method)).not.toContain("edit");
   const shown = await reset([]);
+  expect(shown.printed).toMatch(
+    /Sign-ins \(2 sites and 1 AI service\)\n.*The AI service you set up goes, its key with it\./,
+  );
   expect(shown.printed).toMatch(/Downloads list \(12\)\n.*1 running download stops/);
   expect(shown.calls.map((c) => c.method)).not.toContain("edit");
   const yes = await reset(["--downloads", "--sign-ins", "--yes"]);
   expect(yes.code).toBe(0);
+  expect(yes.printed).toContain("Work couldn't be signed out");
   expect(yes.calls.find((c) => c.method === "edit")?.payload).toMatchObject({
     batch: [
       {
@@ -9044,7 +9168,10 @@ it.each([["add"], ["plan"]])(
 it.each([
   [
     ["tsak", "list"],
-    ['arroxy has no command "tsak". Did you mean task?', "Everything it takes: arroxy --help"],
+    [
+      'arroxy has no command "tsak". Did you mean ask or task?',
+      "Everything it takes: arroxy --help",
+    ],
   ],
   [
     ["task", "pauze", "1"],
@@ -9088,6 +9215,54 @@ it.each([
     expect(r.printed.startsWith("\n")).toBe(false);
   },
 );
+
+it("what comes in a later release says so, typed as a command, its help, a flag or a raw call, and no help offers it, while a typo and what nobody was told of stay mistyped", async () => {
+  // A core of its own choice, so the release that turns one of these on changes nothing here.
+  const off = areasOff(["opened_files", "speech", "translate", "ask", "search"]);
+  const record = { ...served(off), off };
+  const core = await fakeCore({
+    answer: (method, payload) =>
+      method === "get" && ((payload as Obj)["ref"] as Obj)["_tag"] === "schema" ? record : {},
+  });
+  const typed = (...args: ReadonlyArray<string>) => runMain(args, core.dir);
+  for (const [args, name] of [
+    [["ask", "r_1", "what is it about"], "arroxy ask"],
+    [["ai", "--help"], "arroxy ai"],
+    [["task", "make-text", "--under", "t_1"], "arroxy task make-text"],
+    [["transcript", "r_1", "--translate", "ru"], "arroxy transcript --translate"],
+    [["setting", "set", "translator", "--value", "x"], "arroxy setting set translator"],
+  ] as const) {
+    const message = `${name} comes in a later release of Arroxy`;
+    expect(await typed(...args)).toMatchObject({ code: 1, printed: `${message}\n` });
+    const json = await typed(...args, "--json");
+    expect(json.code).toBe(1);
+    expect(JSON.parse(json.standard)).toEqual({
+      type: "error",
+      value: { code: "comes_later", message },
+    });
+  }
+  const help = (await typed("transcript", "--help")).printed;
+  expect(help).not.toMatch(/--from-sound|--translate|arroxy open/);
+  // Saving to notes is no part of making a text.
+  expect(help).toContain("--note ");
+  expect((await typed("--help")).printed).not.toMatch(/^ {2}(?:ask|ai|models|open) /m);
+  expect((await typed("transcript", "r_1", "--tranlate", "ru")).printed).toContain("has no flag");
+  expect((await typed("add", "--search", "lofi")).printed).toContain("has no flag");
+
+  const message = "Comes in a later release of Arroxy";
+  const raw = await run(
+    ["call", "get", '{"ref":{"_tag":"ai_service","id":"openai"}}'],
+    () =>
+      new Refused({
+        refusal: {
+          _tag: "not_built",
+          message: "This core doesn't serve this yet",
+          problems: [{ path: ["ref"], code: "comes_later", message }],
+        },
+      }),
+  );
+  expect(raw).toMatchObject({ code: 1, printed: `${message}\n` });
+});
 
 it("with --json, a mistyped command's error is in English whatever language the terminal asks for", async () => {
   const core = await fakeCore({ answer: () => servedOnce() });
@@ -9255,6 +9430,161 @@ it("transcript reads a download by its id: gets the text from the site when aske
   });
   const other = await run(["transcript", "r_1", "--language", "fr"], core);
   expect(other.printed).toContain("en, de");
+});
+
+it("transcript made from many hours of sound is made only on a yes, in the terminal or as --yes, and says before it how many hours that is", async () => {
+  // Hand-written, modeled on the skip of a write past ten hours (codes.ts, `texts_unconfirmed`).
+  const ref = { _tag: "result", id: "r_1" };
+  const size = { videos: 1, length: 12 * 3_600_000 };
+  const params = { size };
+  const skip = {
+    code: "texts_unconfirmed",
+    message: "Confirm it first",
+    params,
+    count: 1,
+    of: ref,
+  };
+  const making = async (args: ReadonlyArray<string>, typed?: readonly [string, string]) => {
+    const r = await run(
+      ["transcript", "r_1", "--from-sound", ...args],
+      (method, p) => {
+        if (method === "edit") {
+          const asked = (p["batch"] as ReadonlyArray<Obj>)[0]!["patch"] as { makeText: Obj };
+          const yes = asked.makeText["textsOk"] !== undefined;
+          const report = refReport(ref, yes ? "changed" : "refused");
+          return {
+            dryRun: false,
+            results: [yes ? report : { ...report, skipped: [skip] }],
+            notices: [],
+          };
+        }
+        return method === "get"
+          ? resultWith({})
+          : { settled: true, groups: [], onPerson: { count: 0, of: ref, tasks: [] } };
+      },
+      [],
+      typed === undefined ? undefined : [typed],
+    );
+    const yeses = r.calls
+      .filter((c) => c.method === "edit")
+      .map((c) => (c.payload["batch"] as ReadonlyArray<any>)[0].patch.makeText.textsOk);
+    return { ...r, yeses };
+  };
+  const refused = await making([]);
+  expect(refused.yeses).toEqual([undefined]);
+  expect(refused.printed).toContain("12 hours");
+  expect(refused.printed).toContain("--yes");
+  expect((await making([], ["12 hours", "n"])).yeses).toEqual([undefined]);
+  expect((await making([], ["12 hours", "y"])).yeses).toEqual([undefined, size]);
+  expect((await making(["--yes"])).yeses).toEqual([true]);
+});
+
+/** What a core says of the AI `by`, the main model, which translates too, or `translator` does; hand-written after the contract's records, as far as a command reads them. */
+const aiRecord = (of: Obj, by: Obj | undefined, translator: unknown = "main") =>
+  of["_tag"] === "setting"
+    ? { _tag: "setting", ref: of, spec: { value: of["key"] === "translator" ? translator : by } }
+    : of["_tag"] === "ai_service" && of["id"] === "gone"
+      ? { _tag: "absent", ref: of, message: "No such AI", nearest: [] }
+      : of["_tag"] === "ai_service"
+        ? {
+            _tag: "ai_service",
+            ref: of,
+            message: "Mine",
+            costs: true,
+            models: [{ id: "m-1", name: "Model" }],
+          }
+        : undefined;
+
+it("a translation by an AI the person picked says which before the words go, and that it can cost money, and names it, so that they go to no other", async () => {
+  const ref = { _tag: "result", id: "r_1" };
+  const by = { service: "ai_1", model: "m-1" };
+  const translating = async (main: Obj | undefined, translator: unknown) => {
+    const r = await run(["transcript", "r_1", "--translate", "fr"], (method, p) => {
+      if (method === "edit")
+        return {
+          dryRun: p["dryRun"] === true,
+          results: [refReport(ref, "changed", { changed: [["translate"]] })],
+          notices: [],
+        };
+      if (method === "wait")
+        return { settled: true, groups: [], onPerson: { count: 0, of: ref, tasks: [] } };
+      return aiRecord(p["ref"] as Obj, main, translator) ?? resultWith({});
+    });
+    const sent = r.calls.filter((c) => c.method === "edit" && c.payload["dryRun"] !== true);
+    expect(sent).toHaveLength(1);
+    return [(sent[0]!.payload["batch"] as ReadonlyArray<any>)[0].patch.translate, r.printed];
+  };
+  const [asked, printed] = await translating(by, "main");
+  expect(printed).toContain("asking Model, Mine to translate, which can cost money");
+  expect(asked).toEqual({ to: "fr", by, told: { pick: by, costs: true } });
+  // Where no AI would get them, one picked by then is none the person was told of.
+  const nobody = { pick: "computer" };
+  expect((await translating(by, "computer"))[0]).toEqual({
+    to: "fr",
+    by: "computer",
+    told: nobody,
+  });
+  expect((await translating(undefined, "main"))[0]).toEqual({ to: "fr", by: "main", told: nobody });
+  // One that was removed has no name but its model's.
+  const removed = await translating({ service: "gone", model: "m-1" }, "main");
+  expect(removed[1]).toContain("asking m-1 to translate…");
+});
+
+it("arroxy ask says who answers, and that it can cost money, before the words go, has another that would answer by then asked only on a yes, and sends nothing while no AI is picked", async () => {
+  const of = { _tag: "result", id: "r_1" };
+  const by = { service: "ai_1", model: "m-1" };
+  let picked: Obj | undefined = by;
+  const other = { pick: { ...by, model: "m-2" }, name: "Other, Mine" };
+  const answer = { _tag: "ai_answer", id: "a_1" };
+  const asking = async (...typed: ReadonlyArray<readonly [string, string]>) => {
+    const r = await run(
+      ["ask", "r_1", "Which tools?"],
+      (method, p) => {
+        if (method !== "edit") return aiRecord(p["ref"] as Obj, picked) ?? resultWith({});
+        const { told } = (p["batch"] as ReadonlyArray<any>)[0].patch.ask;
+        const ref = { _tag: "ai_chat", of };
+        // Hand-written, modeled on the skip of an ask (codes.ts, `ask_unconfirmed`).
+        const skip = {
+          code: "ask_unconfirmed",
+          message: "Ask again",
+          params: { ai: other },
+          count: 1,
+          of: ref,
+        };
+        const report =
+          p["dryRun"] === true || told?.pick.model === "m-2"
+            ? refReport(ref, "changed", { changed: [["ask"]], created: answer })
+            : refReport(ref, "refused", { skipped: [skip] });
+        return { dryRun: p["dryRun"] === true, results: [report], notices: [] };
+      },
+      [
+        {
+          _tag: "record",
+          record: { _tag: "ai_answer", ref: answer, state: "done", text: "A saw.", madeWith: "M" },
+        },
+      ],
+      typed.length === 0 ? undefined : [...typed],
+    );
+    const sent = r.calls.filter((c) => c.method === "edit" && c.payload["dryRun"] !== true);
+    return {
+      ...r,
+      told: sent.map((c) => (c.payload["batch"] as ReadonlyArray<any>)[0].patch.ask.told),
+    };
+  };
+  const first = { pick: by, costs: true };
+  const refused = await asking();
+  expect(refused.printed).toContain("asking Model, Mine, which can cost money");
+  expect(refused.told).toEqual([first]);
+  expect(refused.code).toBe(1);
+  const yes = await asking(["Other, Mine would answer now", "y"]);
+  expect(yes.told).toEqual([first, { pick: other.pick }]);
+  expect(yes.printed).toContain("A saw.");
+  picked = undefined;
+  const none = await asking();
+  expect(none.told).toEqual([]);
+  expect(none.printed).toMatch(/^No AI is picked/);
+  expect(none.printed).toContain("arroxy ai use");
+  expect(none.code).toBe(1);
 });
 
 it("subtitles gets them for a finished video in the languages typed, waits, and says which files came and which languages the site has none in, ending as failed for those", async () => {

@@ -8,6 +8,7 @@ import {
   NotTaken,
   type Opener,
   openFile,
+  openNote,
   runLaunch,
 } from "../src/opening.ts";
 
@@ -172,4 +173,23 @@ it("says no app took a file when the opener's own exit says so, its folder shown
   };
   expect(await openFile(f, headless)).toBe("no_display");
   expect(await openFile(f, headless, words)).toBe("no_display");
+});
+
+it("a note in an Obsidian vault opens in Obsidian by its path alone, and one in any other folder, or with no Obsidian here, is shown in its folder", async () => {
+  fs.mkdirSync(path.join(folder, "Studies"));
+  const note = file(path.join("Studies", "Skies & clouds.md"));
+  const plain = opener();
+  expect(await openNote(note, plain.to)).toBe("shown");
+  expect(plain).toMatchObject({ started: [], revealed: [note] });
+
+  fs.mkdirSync(path.join(folder, ".obsidian"));
+  const vault = opener();
+  expect(await openNote(note, vault.to)).toBe("opened");
+  expect(vault).toMatchObject({
+    started: [`obsidian://open?path=${encodeURIComponent(note)}`],
+    revealed: [],
+  });
+  const none = opener(true);
+  expect(await openNote(note, none.to)).toBe("no_app");
+  expect(none.revealed).toEqual([note]);
 });

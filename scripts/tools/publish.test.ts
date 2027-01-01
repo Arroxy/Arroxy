@@ -8,6 +8,7 @@ import {
   encodeList,
   forCore,
   type Manifest,
+  modelFileName,
 } from "../../packages/manifest/src/manifest.ts";
 import { generateKeys, sign } from "../../packages/manifest/src/sign.ts";
 import { type Held, type Host, LIST, PROBE, SIG } from "./hosts.ts";
@@ -240,6 +241,41 @@ it("publishes main's settings with every tool as it was, and refuses a tool's ch
   const l = { ...listed(2, { "yt-dlp": ["2026.11.23"], ffmpeg: ["9"] }), orders: { "a.test": 1 } };
   await put(hosts, l, [], { change });
   for (const h of hosts) expect([on(h).orders, versionsOn(h)]).toEqual([l.orders, ["2026.11.23"]]);
+});
+
+it("publishes models with their files, refuses another change beside them, and refuses a tool's update that drops them", async () => {
+  const hosts = await served();
+  const bytes = Buffer.from("a language");
+  const file = { sha256: hex("sha256", bytes), size: bytes.length };
+  const pack = modelFileName("en.gz", file.sha256);
+  const tools = { "yt-dlp": ["2026.11.23"], ffmpeg: ["9"] };
+  const models = {
+    tinyasr: {
+      does: "speech",
+      name: "tinyasr",
+      by: "Someone",
+      licence: "Apache-2.0",
+      marks: { en: { mark: "good" } },
+      needs: { hear: { en: { pack } } },
+      files: { [pack]: file },
+    },
+  } as const;
+  const change = { _tag: "models" } as const;
+  const built = (l: Manifest) => {
+    const made = folderOf(l, []);
+    fs.writeFileSync(path.join(made.folder, pack), bytes);
+    return { ...made, change };
+  };
+  const beside = { ...next(), models };
+  await expect(put(hosts, beside, [], built(beside))).rejects.toThrow("more than its models");
+  const l = { ...listed(2, tools), models };
+  await put(hosts, l, [], built(l));
+  for (const h of hosts) {
+    expect(on(h).models).toEqual(models);
+    expect(h.files.get(pack)).toEqual(new Uint8Array(bytes));
+  }
+  const without = listed(3, { ...tools, "yt-dlp": [NEXT, "2026.11.23"] });
+  await expect(put(hosts, without, [`yt-dlp@${NEXT}`])).rejects.toThrow("more than yt-dlp");
 });
 
 it("takes a version back with no build, for every core, keeps it out of the lists after, and lets it in again once restored", async () => {

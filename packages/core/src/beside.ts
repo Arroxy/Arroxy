@@ -26,6 +26,23 @@ export interface Beside {
 const stemOf = (file: string) => path.basename(file, path.extname(file));
 // Names come composed from one drive and decomposed from another, in any case.
 const folded = (name: string) => name.normalize("NFC").toLowerCase();
+/** A file's name without its ending, as names are compared here. */
+export const foldedStem = (file: string) => folded(stemOf(file));
+/**
+ * The longest of `names` that `stem` is, or starts with up to a dot, a space, a
+ * dash, an underscore or a bracket; "" for none.  All are as `foldedStem` gives them.
+ */
+export const longestStart = (
+  stem: string,
+  names: { readonly has: (name: string) => boolean },
+): string => {
+  let own = stem;
+  while (own !== "" && !names.has(own)) {
+    const cut = own.replace(/[.\s_\-[(][^.\s_\-[(]*$/, "");
+    own = cut === own ? "" : cut;
+  }
+  return own;
+};
 
 // A tag this runtime knows a language's name for, so `.part1` or `.web` is
 // never taken for one: `en`, `pt-BR`, `zh-Hans`, `eng`.
@@ -54,15 +71,11 @@ export const pairSubtitles = (
   subtitles: ReadonlyArray<string>,
 ): ReadonlyMap<string, ReadonlyArray<Beside>> => {
   const byStem = new Map<string, string>();
-  for (const v of videos) if (!byStem.has(folded(stemOf(v)))) byStem.set(folded(stemOf(v)), v);
+  for (const v of videos) if (!byStem.has(foldedStem(v))) byStem.set(foldedStem(v), v);
   const out = new Map<string, Array<Beside>>();
   for (const file of subtitles) {
-    const stem = folded(stemOf(file));
-    let own = stem;
-    while (own !== "" && !byStem.has(own)) {
-      const cut = own.replace(/[.\s_\-[(][^.\s_\-[(]*$/, "");
-      own = cut === own ? "" : cut;
-    }
+    const stem = foldedStem(file);
+    const own = longestStart(stem, byStem);
     const rest = own === "" ? stem : stem.slice(own.length);
     // `pt_BR` is one word, and `2_English` two.
     const words = rest

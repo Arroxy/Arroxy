@@ -9,6 +9,7 @@ import { Reason } from "./choices.ts";
 import { WalkReason } from "./codes.ts";
 import { ChoiceKey, EntryWord, Kind, ListKind, ListTab } from "./values.ts";
 import {
+  annotate,
   arr,
   enumOf,
   OwnJsonObject,
@@ -163,44 +164,47 @@ export const Prompt = oneOf([
 // yet: `opened`, which a client keys a person's picks on, changes only then.
 // And one the add's Download has answered already stays pending until that
 // answer is written or refused, so no client asks it.
-export const Question = struct({
-  step: StepId, // the one step that waits for the answer (the earliest of its readers)
-  opened: Instant, // kept across a restart of the daemon; stable once the question is not pending
-  pending: opt(Yes),
-  offer: opt(Offer), // absent while pending, or while only item or list is asked
-  prompts: arr(Prompt),
-  // Each choice the prompts leave out that acts under only some answers to
-  // them, or under none, with its terms as a prompt's `actsWhile` has them;
-  // no term means under no answer. No answer to the prompts changes whether
-  // a choice not named acts. A client reads them as it reads a prompt's, so
-  // what it shows of a choice it doesn't ask, such as a formats picker's
-  // sections, follows the picks without waiting for a plan of the answer.
-  unasked: opt(arr(struct({ choice: ChoiceKey, actsWhile: ActsWhile }))),
-  // What the add's own choices give with the preselection, as `plan` answers.
-  plan: PlanAnswer,
-  // The answer, composed by the core: an edit of this task whose `slots`
-  // name, per prompt, where its value goes (a choice in the layer, a pick
-  // of entries), each already holding the preselection.  The client puts
-  // the user's picks there with `forward(call, fills)`, sends it unread,
-  // and builds no patch, so a choice a newer core asks about is answered
-  // too.  The call names the task and carries the task's revision, which
-  // covers the layer its answers land in: for an add's only task, the
-  // add's, so another client's answer or an edit to the add's choices makes
-  // it stale.  Each slot holds, as composed, what leaving the prompt
-  // writes: `accepted`, what the layers below the ask give, or the
-  // preselection itself when the answer's own layer gives it.  Absent
-  // while pending.
-  answer: opt(Action),
-  // The answer saved without answering (the `save_answer` action), on a
-  // quiet look-up's task, until its round closes: what its choices and
-  // pick set, which `answer`'s slots and the Accept already hold, so the
-  // add's Download sends it.  A client reopening the question starts from
-  // it.  Absent when none was saved in this round.
-  savedAnswer: opt(struct({ choices: opt(SiteJsonObject), pick: opt(Pick) })),
-  // `discard`, the question's Discard (ARCHITECTURE.md, Questions, "A
-  // question's Discard"), and `accept`, which is `answer` as it stands,
-  // once not pending; on a quiet look-up's task, `save_answer` too, the
-  // answer's `choices` and `pick` sent as `savedAnswer`, with the same
-  // slots under it.
-  actions: arr(Action),
-});
+export const Question = annotate(
+  struct({
+    step: StepId, // the one step that waits for the answer (the earliest of its readers)
+    opened: Instant, // kept across a restart of the daemon; stable once the question is not pending
+    pending: opt(Yes),
+    offer: opt(Offer), // absent while pending, or while only item or list is asked
+    prompts: arr(Prompt),
+    // Each choice the prompts leave out that acts under only some answers to
+    // them, or under none, with its terms as a prompt's `actsWhile` has them;
+    // no term means under no answer. No answer to the prompts changes whether
+    // a choice not named acts. A client reads them as it reads a prompt's, so
+    // what it shows of a choice it doesn't ask, such as a formats picker's
+    // sections, follows the picks without waiting for a plan of the answer.
+    unasked: opt(arr(struct({ choice: ChoiceKey, actsWhile: ActsWhile }))),
+    // What the add's own choices give with the preselection, as `plan` answers.
+    plan: PlanAnswer,
+    // The answer, composed by the core: an edit of this task whose `slots`
+    // name, per prompt, where its value goes (a choice in the layer, a pick
+    // of entries), each already holding the preselection.  The client puts
+    // the user's picks there with `forward(call, fills)`, sends it unread,
+    // and builds no patch, so a choice a newer core asks about is answered
+    // too.  The call names the task and carries the task's revision, which
+    // covers the layer its answers land in: for an add's only task, the
+    // add's, so another client's answer or an edit to the add's choices makes
+    // it stale.  Each slot holds, as composed, what leaving the prompt
+    // writes: `accepted`, what the layers below the ask give, or the
+    // preselection itself when the answer's own layer gives it.  Absent
+    // while pending.
+    answer: opt(Action),
+    // The answer saved without answering (the `save_answer` action), on a
+    // quiet look-up's task, until its round closes: what its choices and
+    // pick set, which `answer`'s slots and the Accept already hold, so the
+    // add's Download sends it.  A client reopening the question starts from
+    // it.  Absent when none was saved in this round.
+    savedAnswer: opt(struct({ choices: opt(SiteJsonObject), pick: opt(Pick) })),
+    // `discard`, the question's Discard (ARCHITECTURE.md, Questions, "A
+    // question's Discard"), and `accept`, which is `answer` as it stands,
+    // once not pending; on a quiet look-up's task, `save_answer` too, the
+    // answer's `choices` and `pick` sent as `savedAnswer`, with the same
+    // slots under it.
+    actions: arr(Action),
+  }),
+  { identifier: "Question" },
+);

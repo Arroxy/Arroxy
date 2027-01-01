@@ -89,6 +89,25 @@ export interface ShownView {
   readonly takenOutSince?: Micros;
 }
 
+/**
+ * What `lists` hold, nested lists included, as rows of a `site` and an `id`.
+ * What a person took out of a list is no more of it: a thing taken out is left
+ * out, with what only that holds.  Whether `lists` themselves were taken out
+ * says nothing of what they hold.  `all`: with what was taken out.
+ */
+export const heldBy = (sql: SqlClient.SqlClient, lists: ReadonlyArray<ItemKey>, all = false) => {
+  const still = all
+    ? sql``
+    : sql`CROSS JOIN library_items i ON i.site = h.site AND i.id = h.id AND i.taken_out IS NULL`;
+  return sql`WITH RECURSIVE held (site, id) AS (
+      SELECT h.site, h.id FROM json_each(${JSON.stringify(lists)}) k
+        CROSS JOIN library_holds h ON h.list_site = k.value ->> 'site'
+          AND h.list_id = k.value ->> 'id' ${still}
+      UNION SELECT h.site, h.id FROM held u
+        CROSS JOIN library_holds h ON h.list_site = u.site AND h.list_id = u.id ${still})
+    SELECT site, id FROM held`;
+};
+
 const inLibrary = (s: Shown | null | undefined) => s === "entry" || s === "inside";
 
 export const makeShown = (
@@ -215,7 +234,11 @@ export const makeShown = (
             FROM has GROUP BY top_site, top_id, chip)
         UPDATE library_items
         SET shown = n.shown, newest = n.newest, things = n.things, chip = n.chip, due = 0
-        FROM (SELECT now.site, now.id, now.shown, c.newest, coalesce(c.things, 0) AS things, h.chip
+        FROM (SELECT now.site, now.id, now.shown, c.newest, coalesce(c.things, 0) AS things,
+            -- A list made of the person's own folder is a course, whatever its files are.
+            CASE WHEN h.chip IS NOT NULL AND EXISTS (SELECT 1 FROM library_lists l
+              WHERE l.site = now.site AND l.id = now.id AND l.site = 'folder')
+              THEN 'courses' ELSE h.chip END AS chip
           FROM now LEFT JOIN counted c ON c.site = now.site AND c.id = now.id
           LEFT JOIN chips h ON h.site = now.site AND h.id = now.id AND h.nth = 1) AS n
         WHERE library_items.site = n.site AND library_items.id = n.id
@@ -415,6 +438,10 @@ export const makeShown = (
             JOIN library_lists l ON l.site = h.site AND l.id = h.id
             JOIN library_items i ON i.site = l.site AND i.id = l.id AND i.taken_out IS NULL)
         SELECT site, id FROM under`,
+    /** What a person took out of these lists, with what only that holds (`heldBy`). */
+    takenOutOf: (lists: ReadonlyArray<ItemKey>): Effect.Effect<ReadonlyArray<ItemKey>, unknown> =>
+      sql<ItemKey>`SELECT * FROM (${heldBy(sql, lists, true)})
+        EXCEPT SELECT * FROM (${heldBy(sql, lists)})`,
     /** `item` and each list above it, at any depth, whether it holds or only names what is under it. */
     listsAbove: (item: ItemKey): Effect.Effect<ReadonlyArray<ItemKey>, unknown> =>
       sql<ItemKey>`
@@ -453,6 +480,27 @@ export const makeShown = (
      * the person's, as `own` records it.
      */
     hold,
+    /** `list`, made of a folder of the person's own, holds these things and no other. */
+    holdsOnly: (
+      list: ItemKey,
+      things: ReadonlyArray<ItemKey>,
+      at: Micros,
+    ): Effect.Effect<void, unknown> =>
+      Effect.gen(function* () {
+        const these = among(things.map(itemKeyOf));
+        const gone = yield* sql<ItemKey>`DELETE FROM library_holds
+          WHERE list_site = ${list.site} AND list_id = ${list.id} AND (site, id) NOT IN ${these}
+          RETURNING site, id`;
+        const came = yield* sql<ItemKey>`
+          INSERT OR IGNORE INTO library_holds (list_site, list_id, site, id, since)
+          SELECT ${list.site}, ${list.id}, k.value ->> 'site', k.value ->> 'id', ${at}
+          FROM json_each(${JSON.stringify(things.map(({ site, id }) => ({ site, id })))}) k
+          WHERE true RETURNING site, id`;
+        if (gone.length + came.length === 0) return;
+        yield* factsChanged;
+        yield* itemChanged(list);
+        yield* settle([list, ...gone, ...came]);
+      }),
     /** `entry` turned out to be `list`, which its own list holds too. */
     became: (entry: string, list: ItemKey, at: Micros): Effect.Effect<void, unknown> =>
       Effect.andThen(

@@ -108,6 +108,10 @@ export const Slot = annotate(
         // A speed, such as Limit speed's limit: the call as composed
         // holds none there, and the core refuses it unfilled.
         byteRate: "A speed in bytes per second, or null for none",
+        // A language, as a BCP 47 tag; as written, the one Arroxy would take.
+        language: "A language, as a BCP 47 tag",
+        // Once the person said yes, the size a `texts_unconfirmed` skip gave.
+        textsOk: "A yes to how many texts it makes, and to what it may cost",
         // What a transcript is saved as (refs.ts, `TranscriptFormat`).
         format: "The file's format; as written, text with times",
         // An add's Download and its change_start_time.
@@ -186,8 +190,9 @@ const ActionCall = pair(
 // download kept, or takes a result's files to the trash (`remove`, which asks
 // nothing once none of them is left) or deletes
 // them for good (`delete_for_good`); or since it makes a person's own file run in place of
-// Arroxy's tool, or asks a site again as the account it turns away.  Those
-// aren't marked `deletes`, and what to ask is the notices their dry run
+// Arroxy's tool, asks a site again as the account it turns away, or signs an agent
+// program out of, or into another than, the account the person uses outside Arroxy
+// too.  Those aren't marked `deletes`, and what to ask is the notices their dry run
 // reports.  `deletes`: the call deletes
 // something that can't come back, such as a download's unfinished files,
 // its record or a sign-in's cookies, so a client sets it apart from the

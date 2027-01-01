@@ -116,6 +116,15 @@ export const jsonTyped = (text: string): string =>
   text.includes('"') ? text : text.replaceAll("'", '"');
 
 /**
+ * A path as a person typed it in quotes on `platform`.  Windows reads the last
+ * `\"` of `"C:\films\"` as a quote in the word, and hands the program
+ * `C:\films"`: no path there holds a `"`, so one at the end is the separator it
+ * was typed as.
+ */
+export const pathTyped = (typed: string, platform: NodeJS.Platform = process.platform): string =>
+  platform === "win32" ? typed.replace(/"$/, "\\") : typed;
+
+/**
  * The words the CLI was started with, less the first `--%` on Windows: in a
  * line `commandLine` wrote it is PowerShell's, and Command Prompt hands it on.
  */

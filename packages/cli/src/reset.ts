@@ -19,9 +19,10 @@ import {
 } from "@arroxy/client/reset";
 import { Core, refused } from "./fixed.ts";
 import { confirmed, emit } from "./out.ts";
-import { reportWrite } from "./report.ts";
+import { noticesText, reportWrite } from "./report.ts";
 import { language, say, wordsFor } from "./say.ts";
 import { usageSay } from "./values.ts";
+import { Wording } from "./words.ts";
 
 const REF = { _tag: "reset_arroxy" };
 
@@ -46,8 +47,11 @@ export const resetCommand = Command.make(
   ({ yes, ...picked }) =>
     Effect.gen(function* () {
       const core = yield* Core;
+      const w = yield* Wording;
       const t = wordsFor();
       const went = new Set<string>();
+      // What the last answer told beside the parts, such as an account still signed in.
+      let told: ReadonlyArray<string> = [];
       const did = () =>
         went.size === 0
           ? resetText(t, "hint.none")
@@ -62,6 +66,7 @@ export const resetCommand = Command.make(
             [resetText(t, "about"), ...lines(parts), say("reset.commands")].join("\n"),
           );
         const question = [
+          ...told,
           ...(grown ? [resetText(t, "grown")] : []),
           resetText(t, "title"),
           ...lines(asked),
@@ -78,12 +83,17 @@ export const resetCommand = Command.make(
         const answer = yield* core.call("edit", { batch: [{ ref: REF, patch }] });
         const { results } = read(WriteReport, answer);
         for (const c of results.flatMap((r) => r.changed)) went.add(String(c[1]));
+        told = noticesText(
+          w,
+          results.flatMap((r) => r.notices),
+          "",
+        );
         const skipped = results.flatMap((r) => r.skipped);
         // More came since what it said: said and asked again, but for
         // `--yes`, which can't see them and may run again.
         if (!yes && skipped.some((k) => k.code === "reset_unconfirmed")) continue;
         if (skipped.length > 0) return yield* reportWrite(answer);
-        return yield* emit("write", answer, () => did());
+        return yield* emit("write", answer, () => [did(), ...told].join("\n"));
       }
     }).pipe(Effect.catchTag("Refused", refused)),
 ).pipe(

@@ -676,7 +676,6 @@
     "cleared_here": "Arroxy'de {site} oturumu kapatıldı: Keşfet, sitenin çerezlerini temizler",
     "token_sign_in_not_supported_yet": "{site} için oturum açma bu sürümde desteklenmiyor: Arroxy'nin oturum açtığı çerezleri kabul etmiyor",
     "not_located": "{path} bulunamadı: {why, select, not_found {Arroxy'nin baktığı klasörlerin hiçbirinde yok} folder_gone {klasörü yerinde yok. Klasörü sildiyseniz bunun yerine indirmeyi listeden kaldırın} offline {sürücüsü bağlı değil} folder_offline {Arroxy'nin baktığı bir klasör yanıt vermedi} unreadable {{file} okunamadı} missing {{file} konumunda dosya yok} taken {{file} başka bir indirmeye veya bu indirmenin başka bir parçasına ait} other {{why}}}",
-    "not_opened": "Açılmadı: {why, select, not_here {bir dosyayı yalnızca Arroxy'nin çalıştığı bilgisayardaki bir istemci açabilir} not_done {indirme tamamlanmadı} no_file {dosyası yerinde değil} offline {sürücüsü bağlı değil} refused {bu bilgisayar o yolu açmıyor} shown {onun yerine klasörü gösterildi} no_app {bu bilgisayardaki hiçbir uygulama bu tür dosyaları açmıyor, bu yüzden klasörü gösterildi} no_display {Arroxy'nin çalıştığı bilgisayarda dosyanın açılabileceği bir ekran yok} no_chooser {bu bilgisayar uygulama seçme penceresini gösteremedi} failed {bilgisayarın dosya açma aracı başlatılamadı} other {{why}}}",
     "not_saved": "Kaydedilmedi: {why, select, no_transcript {bu indirmenin böyle bir transkripti yok} offline {sürücüsü bağlı değil} path_too_long {dosya adı o klasör için çok uzun olurdu} failed {klasörüne yazılamadı} other {{why}}}",
     "sleep_unavailable": "{why, select, server {Bitince uyku moduna geçilemiyor: Arroxy bir sunucuda çalışıyor ve sunucuyu asla uyku moduna geçirmez} no_app {İndirmeleri yapan bilgisayarda Arroxy uygulamasını açın; böylece indirmeler bitince bilgisayar uyku moduna geçebilir} other {Bitince uyku moduna geçilemiyor: {why}}}",
     "not_sleeping": "Bilgisayar uyku moduna geçirilmedi: {why, select, off {“Bitince uyku moduna geç” kapalı} not_done {indirmeler tamamlanmadı} too_soon {geri sayım bitmedi} too_late {geri sayım biteli çok oldu} other {{why}}}",
@@ -754,13 +753,11 @@
     "part": {
       "settings": "Ayarlar ve varsayılanlar",
       "profiles": "Kendi profillerim ({count, number})",
-      "sign_ins": "Oturumlar ({count, plural, one {# site} other {# site}})",
       "downloads": "İndirme listesi ({count, number})"
     },
     "hint": {
       "settings": "Ayarlar ve yerleşik profiller Arroxy'deki ilk hâllerine döner. Klasörleriniz, proxy, “Her zaman tek profil” ayarı, kullanım raporları tercihiniz ve “Oturum açtığınızda Arroxy'yi aç” ayarı kalır. Geri alınamaz.",
       "profiles": "Sizin oluşturduğunuz profiller. Her birini daha sonra geri yükleyebilirsiniz.",
-      "sign_ins": "{sites, plural, =0 {Oturum ayarlarınız ve site anahtarlarınız gider.} one {Arroxy bu sitedeki oturumu kapatır ve oturum bilgilerini siler.{settings, plural, =0 {} one { Oturum ayarlarınız ve site anahtarlarınız da gider.} other { Oturum ayarlarınız ve site anahtarlarınız da gider.}}} other {Arroxy her sitedeki oturumu kapatır ve oturum bilgilerini siler.{settings, plural, =0 {} one { Oturum ayarlarınız ve site anahtarlarınız da gider.} other { Oturum ayarlarınız ve site anahtarlarınız da gider.}}}} Geri alınamaz.",
       "downloads": "Listenin tamamı boşaltılır.{running, plural, =0 {} one { Devam eden # indirme durur.} other { Devam eden # indirme durur.}}{unfinished, plural, =0 {} one { Tamamlanmamış # dosya silinir.} other { Tamamlanmamış # dosya silinir.}} Geri alınamaz.",
       "none": "Burada sıfırlanacak bir şey yok."
     },

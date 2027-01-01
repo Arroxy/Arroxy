@@ -101,6 +101,8 @@ import {
   isExpired,
   isNewer,
   listSources,
+  modelSources,
+  type ModelFile,
   refuses,
   type Platform,
   readVersion,
@@ -118,6 +120,13 @@ import type { Failed, Hold, Progress } from "./model.ts";
 import { type CurrentRoute, lookAgainAt } from "./routes.ts";
 import { now, type Micros } from "./time.ts";
 import { dataFolderFiles as files, type FileStat, type Files } from "./files.ts";
+import {
+  diskFailure as disk,
+  fetchChecked,
+  type FileFailure,
+  isNoRoom,
+  sizeOf,
+} from "./checked-file.ts";
 import { makeAgents, readBody } from "./http.ts";
 import { askedGap, untilHourlyLook } from "./looks.ts";
 
@@ -283,6 +292,8 @@ const ownOnly: {
   bgutils: "site_proofs",
   "js-runtime": undefined,
   "aria2-next": undefined,
+  tinyasr: undefined,
+  tinytranslate: undefined,
   "vibe-server": undefined,
 };
 
@@ -310,6 +321,8 @@ export const toolWords: {
     name: "JavaScript runtime",
     about: "Runs the scripts YouTube's player and site proofs need",
   },
+  tinyasr: { name: "tinyasr", about: "Makes transcripts from the sound, on this computer" },
+  tinytranslate: { name: "tinytranslate", about: "Translates transcripts, on this computer" },
   "vibe-server": { name: "vibe-server", about: "Makes transcripts from speech" },
 };
 const isToolName = (key: string): key is ToolName => Object.hasOwn(toolWords, key);
@@ -396,14 +409,7 @@ export const jsRuntime = (): ToolRef => ({
 });
 
 type FailureKind = "network" | "disk" | "check" | "blocked";
-// `answered`: whether any server answered at all; a download no server
-// answered is what being offline looks like, one a server refused isn't.
-type Failure =
-  | { readonly _tag: "network"; readonly reason: string; readonly answered: boolean }
-  | { readonly _tag: "disk"; readonly reason: string } // full, or a scanner holding a file
-  | { readonly _tag: "check"; readonly reason: string }
-  | { readonly _tag: "unwanted" }
-  | { readonly _tag: "blocked" };
+type Failure = FileFailure | { readonly _tag: "unwanted" } | { readonly _tag: "blocked" };
 
 type SetupFailed = {
   readonly _tag: "failed";
@@ -526,12 +532,6 @@ const readStored = (folder: string): Effect.Effect<SignedList | undefined> =>
 // A file's bytes; none when it can't be read.
 const read = (file: string) => Effect.orElseSucceed(files.read(file), () => undefined);
 
-const sizeOf = (file: string) =>
-  Effect.map(
-    Effect.orElseSucceed(files.stat(file), () => undefined),
-    (st) => st?.size ?? 0,
-  );
-
 // Every delete Host's tools make, of a file or a folder with all it holds,
 // every unpack and every look at the room there is.  Exported for tests that
 // play a disk refusing one, as Windows does a delete while a file is open or
@@ -548,11 +548,8 @@ export const toolOps = {
 };
 
 // A file call's error, as a failure the setup backs off from.
-const io = <A>(call: Effect.Effect<A, unknown>): Effect.Effect<A, Failure> =>
+const io = <A>(call: Effect.Effect<A, unknown>): Effect.Effect<A, FileFailure> =>
   Effect.mapError(call, disk);
-const disk = (e: unknown): Failure => ({ _tag: "disk", reason: String(e) });
-// Whether a disk failure is a full disk's.
-const noRoom = (f: Failure) => f._tag === "disk" && /ENOSPC|EDQUOT/.test(f.reason);
 const remove = (p: string) => io(Effect.suspend(() => toolOps.remove(p)));
 // The room a build takes at least: its archive, and what it holds, never less.
 const leastRoom = (build: Build) => 2 * build.size;
@@ -642,6 +639,7 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
   let source: SetupReport["manifest"] = "built_in";
   let refusing = refuses(list.refused);
   let rejected: ToolsNotice | undefined;
+  let onModels: Effect.Effect<void> = Effect.void; // `onModels`' own
   const states = new Map<string, Setup>();
   const changed = deps.onChange ?? Effect.void;
   // Whether Host may download what no step waits for; until told, it may not.
@@ -712,136 +710,57 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
 
   // ---- Setting a version up: download, check, unpack, rename.
 
-  const sha256 = (file: string) => Effect.mapError(files.hash(file), disk);
-
-  // One source's download of `build` into `partial`, resumed where it
-  // stands, and its check.
-  const downloadFrom = (url: string, s: Setup, tool: ToolName, build: Build, partial: string) =>
-    Effect.gen(function* () {
-      let have = yield* sizeOf(partial);
-      if (s.phase._tag === "running") s.phase.done = Math.min(have, build.size);
-      if (have > build.size) {
-        yield* remove(partial);
-        have = 0;
-      }
-      if (have < build.size)
-        yield* Effect.scoped(
-          Effect.gen(function* () {
-            // Opened before the request, so no byte that arrives before a cut
-            // waits on it.
-            const open = (append: boolean) =>
-              Effect.acquireRelease(io(files.writer(partial, append)), (w) => w.close);
-            let out = yield* open(have > 0);
-            const res = yield* get(url, have > 0 ? { range: `bytes=${have}-` } : {});
-            const range = /^bytes (\d+)-/.exec(res.header("content-range") ?? "");
-            if (res.status === 200 && have > 0) {
-              have = 0;
-              out = yield* open(false);
-            } else if (
-              res.status !== 200 &&
-              (res.status !== 206 || range === null || Number(range[1]) !== have)
-            ) {
-              yield* res.drop;
-              if (res.status === 416) yield* remove(partial);
-              return yield* Effect.fail<Failure>({
-                _tag: "network",
-                reason: `HTTP ${res.status}`,
-                answered: true,
-              });
-            }
-            const from = { at: yield* now, have };
-            const measured = Effect.map(now, (at) => {
-              const bytes = have - from.have;
-              if (s.report !== undefined && bytes > (s.report.transfer?.bytes ?? 0))
-                s.report.transfer = { bytes, micros: at - from.at };
-            });
-            let shown = -1;
-            yield* res
-              .each((chunk) =>
-                Effect.gen(function* () {
-                  // A tool the downloads may run is set up ahead, whoever
-                  // started its setup, while Host may download unasked.
-                  if (
-                    !s.asked &&
-                    s.kept !== true &&
-                    !(ahead.has(tool) && unaskedAllowed) &&
-                    !(yield* deps.wanted(tool))
-                  )
-                    return yield* Effect.fail<Failure>({ _tag: "unwanted" });
-                  s.asked = false;
-                  if (have + chunk.length > build.size)
-                    return yield* Effect.fail<Failure>({ _tag: "check", reason: "too long" });
-                  // A write can't be called back: one under way ends before
-                  // the file is closed.
-                  yield* Effect.uninterruptible(io(out.write(chunk)));
-                  have += chunk.length;
-                  if (s.phase._tag === "running") s.phase.done = have;
-                  const pct = Math.floor((have * 100) / build.size);
-                  if (pct !== shown) {
-                    shown = pct;
-                    yield* changed;
-                    if (deps.onProgress !== undefined) yield* deps.onProgress(tool);
-                  }
-                }),
-              )
-              .pipe(
-                Effect.mapError((f): Failure => ("_tag" in f ? f : { _tag: "network", ...f })),
-                Effect.ensuring(measured),
-              );
-          }),
-        );
-      if (have !== build.size)
-        return yield* Effect.fail<Failure>({
-          _tag: "network",
-          reason: "cut short",
-          answered: true,
-        });
-      if ((yield* sha256(partial)) !== build.sha256) {
-        yield* remove(partial);
-        return yield* Effect.fail<Failure>({ _tag: "check", reason: "sha256" });
-      }
-    });
-
-  // `build` from each of its sources in turn: hosts serve the same
-  // checked bytes, so each resumes what the last one left.  A source that
-  // fails or serves other bytes passes it on; one whose resume doesn't
-  // check fetches it whole once more, since the bytes it resumed may be
-  // another's.  The attempt fails as the sources did, on a check if any
-  // served other bytes, else on the network, answered if any source was.
-  // One the network cut short past every try before it is the first failure
+  // `build` into `partial` from its sources (checked-file.ts).  An attempt the
+  // network cut short past every try before it is the first failure
   // of a new row, for the waits between tries and for `unserved`, so a poor
   // line that brings some of it each time never waits for long.  Bytes thrown
   // away within an attempt don't lower that mark: a host that serves wrong ones
   // and cuts the whole fetch after them would be asked for it all every 5 s.
-  const download = (s: Setup, tool: ToolName, build: Build, partial: string) =>
-    Effect.gen(function* () {
-      let failed: Failure | undefined;
-      for (const url of buildSources(list, build)) {
-        const resumed = (yield* sizeOf(partial)) > 0;
-        let r = yield* Effect.result(downloadFrom(url, s, tool, build, partial));
-        if (r._tag === "Failure" && r.failure._tag === "check") {
-          yield* remove(partial).pipe(Effect.ignore);
-          if (resumed) r = yield* Effect.result(downloadFrom(url, s, tool, build, partial));
-        }
-        if (r._tag === "Success") return;
-        const f = r.failure;
-        if (f._tag !== "network" && f._tag !== "check") return yield* Effect.fail(f);
-        if (failed?._tag !== "check")
-          failed =
-            f._tag === "network" && failed?._tag === "network"
-              ? { ...f, answered: f.answered || failed.answered }
-              : f;
-      }
-      if (failed?._tag === "network") {
-        const held = yield* sizeOf(partial);
-        if (held > s.most) {
-          s.most = held;
-          s.tries = 0;
-          s.unserved = undefined;
-        }
-      }
-      if (failed !== undefined) return yield* Effect.fail(failed);
-    });
+  const download = (s: Setup, tool: ToolName, build: Build, partial: string) => {
+    let shown = -1;
+    return fetchChecked<Extract<Failure, { _tag: "unwanted" }>>({
+      agents,
+      urls: buildSources(list, build),
+      file: build,
+      partial,
+      remove,
+      // A tool the downloads may run is set up ahead, whoever
+      // started its setup, while Host may download unasked.
+      wanted: Effect.gen(function* () {
+        if (
+          !s.asked &&
+          s.kept !== true &&
+          !(ahead.has(tool) && unaskedAllowed) &&
+          !(yield* deps.wanted(tool))
+        )
+          return yield* Effect.fail({ _tag: "unwanted" } as const);
+        s.asked = false;
+      }),
+      onBytes: (have) =>
+        Effect.suspend(() => {
+          if (s.phase._tag === "running") s.phase.done = have;
+          const pct = Math.floor((have * 100) / build.size);
+          if (pct === shown) return Effect.void;
+          shown = pct;
+          return Effect.andThen(changed, deps.onProgress?.(tool) ?? Effect.void);
+        }),
+      onTransfer: (sent) => {
+        if (s.report !== undefined && sent.bytes > (s.report.transfer?.bytes ?? 0))
+          s.report.transfer = sent;
+      },
+    }).pipe(
+      Effect.tapError((f) =>
+        f._tag !== "network"
+          ? Effect.void
+          : Effect.map(sizeOf(partial), (held) => {
+              if (held <= s.most) return;
+              s.most = held;
+              s.tries = 0;
+              s.unserved = undefined;
+            }),
+      ),
+    );
+  };
 
   // Fails as a full disk does while `build` has no room, before a byte of it
   // is fetched.
@@ -881,7 +800,7 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
   // other does.
   const unpackError = (e: unknown): Failure => {
     const f = disk(e);
-    return noRoom(f) ? f : { _tag: "check", reason: `unpack: ${String(e)}` };
+    return isNoRoom(f) ? f : { _tag: "check", reason: `unpack: ${String(e)}` };
   };
   const install = (tool: ToolName, version: string, build: Build, partial: string) =>
     Effect.gen(function* () {
@@ -1000,7 +919,7 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
           f._tag === "network"
             ? { since: s.unserved?.since ?? at, tries: (s.unserved?.tries ?? 0) + 1 }
             : undefined;
-        if (!noRoom(f)) s.full = undefined;
+        if (!isNoRoom(f)) s.full = undefined;
         if (unreachable(s)) yield* deps.onUnreachable ?? Effect.void;
         if (f._tag === "blocked") {
           s.phase = {
@@ -1046,7 +965,7 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
       yield* roomFor(s, build, partial).pipe(
         Effect.andThen(download(s, tool, build, partial)),
         Effect.andThen(install(tool, s.version, build, partial)),
-        Effect.tapError((f) => (noRoom(f) ? ranOut(s, build, partial) : Effect.void)),
+        Effect.tapError((f) => (isNoRoom(f) ? ranOut(s, build, partial) : Effect.void)),
       );
     }).pipe(
       Effect.matchEffect({
@@ -1160,6 +1079,7 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
       const consentChanged =
         droppedPlaces(next.consentRegions, list.consentRegions).length > 0 ||
         droppedPlaces(list.consentRegions, next.consentRegions).length > 0;
+      const modelsChanged = JSON.stringify(next.models) !== JSON.stringify(list.models);
       list = next;
       source = "fetched";
       if (refusedSites) refusing = refuses(next.refused);
@@ -1175,6 +1095,7 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
       yield* setUpUnasked;
       // A list may go back to a version already there, with no setup to end.
       for (const tool of Object.keys(next.tools)) yield* tidyLater(tool as ToolName);
+      if (modelsChanged) yield* onModels;
       if (refusedChanged && deps.onRefused !== undefined) yield* deps.onRefused;
       // A place added where reports asked no question puts the question to
       // the user, which every client reads off the core's record.
@@ -1826,6 +1747,33 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
     // The places the list in force adds where usage reports ask first
     // (consent.ts), none for the build's own, which the core knows itself.
     consentRegions: (): ReadonlyArray<string> => list.consentRegions,
+
+    // The models the list in force names (models.ts).
+    models: (): NonNullable<Manifest["models"]> => list.models ?? {},
+    /** Runs `run` each time a newer list names other models, one caller's. */
+    onModels: (run: Effect.Effect<void>) => Effect.sync(() => void (onModels = run)),
+    // Fetches a model's file into `partial`, as a tool's archive is
+    // (checked-file.ts); a route found down fails it with its own hold, before
+    // anything is asked.
+    fetchModelFile: (
+      name: string,
+      file: ModelFile,
+      partial: string,
+      onBytes: (have: number) => Effect.Effect<void>,
+    ): Effect.Effect<void, FileFailure | { readonly _tag: "route"; readonly hold: Hold }> =>
+      Effect.gen(function* () {
+        const urls = modelSources(list, name);
+        const held = (h: Hold | undefined) =>
+          h === undefined ? Effect.void : Effect.fail({ _tag: "route", hold: h } as const);
+        yield* held(yield* deps.route.gate(urls, yield* now));
+        yield* fetchChecked({ agents, urls, file, partial, remove, onBytes }).pipe(
+          Effect.tapError((f) =>
+            f._tag === "network"
+              ? Effect.flatMap(now, (at) => Effect.flatMap(deps.route.downAfter(urls, at), held))
+              : Effect.void,
+          ),
+        );
+      }),
 
     // Whether a tool can't be downloaded, as `tool_unreachable` tells it.
     unreachable: () =>

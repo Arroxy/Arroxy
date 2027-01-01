@@ -31,8 +31,10 @@ export const EntryId = OwnText.pipe(Schema.brand("EntryId"));
 export const DeviceId = OwnText.pipe(Schema.brand("DeviceId"));
 // A folder of the person's own in the Library.
 export const OwnFolderId = OwnText.pipe(Schema.brand("OwnFolderId"));
-// A file found in one.
+// A file of the person's own: found in one, or opened by itself.
 export const FoundFileId = OwnText.pipe(Schema.brand("FoundFileId"));
+// A document that lies beside them, such as a lesson's PDF.
+export const BesideFileId = OwnText.pipe(Schema.brand("BesideFileId"));
 export const NoticeId = OwnText.pipe(Schema.brand("NoticeId"));
 export const StepId = OwnText.pipe(Schema.brand("StepId"));
 // Named from the site's own names for its tracks and formats, so a site's
@@ -451,6 +453,7 @@ export const SleepWaitsFor = enumOf("SleepWaitsFor", {
   playing: "A video plays in Arroxy",
   setup: "Arroxy sets up a tool or downloads its update",
   files: "Arroxy moves or deletes files",
+  texts: "Arroxy writes the texts of videos",
 });
 // Why the app's `sleep` wasn't taken: Sleep when done is off, the queue
 // isn't done for now, its countdown hasn't ended, or it ended a while ago,

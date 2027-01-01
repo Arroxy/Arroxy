@@ -209,7 +209,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   The own path is where the folder was when it was picked, never proof that Arroxy can write there: typed, it leads only into the innermost picked folder the portal names at that path, and is offline while that one doesn't open, whatever stands at the path by then or lies around it (`ownFolders`, `at`).
   Why: the portal's path names a folder nobody knows, and opens nothing outside the Flatpak; a file written at any other place would land in another folder, or in the sandbox's memory.
 - **Reset Arroxy puts back what a person ticks of four parts, and touches nothing its question doesn't name** (`reset.ts`):
-  the settings and defaults, with the built-in profiles and the asking device's look; the user's own profiles; the sign-ins, with where they come from and when they are used; and the downloads list.
+  the settings and defaults, with the built-in profiles and the asking device's look; the user's own profiles; the sign-ins, with where they come from and when they are used, and the AI services the person set up, with their keys; and the downloads list.
   Kept, whatever is ticked: downloaded files and the library, every folder choice, the proxy, Start at login, the usage reports choice, that what Arroxy is for was read, links still being looked up to choose from, the queue's pause, other devices' looks and followed channels; a device or site that used a profile of the user's own moves off it, as with any profile removed.
   Settings says for each of its settings which part it belongs to, or that it is kept (`settings.ts`, `resetWith`), so a new one must choose.
   The `reset_arroxy` record counts what each part would take, and the one edit of it carries the person's yes: the parts, and the `revision` of the record they were shown, whose contents the core remembers.
@@ -574,6 +574,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: Resume all and Resume downloads lift pauses, so a start time held as one would start a planned night's downloads at the first resume.
 - **Sleep when done is the core's rule and the app's act: the core says when the queue is done for now and counts down a minute, and only the app on the core's own computer, sent `sleep` and seeing it taken, puts that computer to sleep** (`whenDone.ts`).
   Done for now means no step runs and nothing Arroxy starts by itself is due within the hour, whatever a task's record says: a file still being moved for a paused download, a tool or an update being fetched, files being deleted, old Arroxy's downloads being brought over and a video playing in the app count as going on, and so does a hold Arroxy lifts at no known time, as it is still trying.
+  A text being made or in line for it counts as well; one that waits for its site's captions counts as a download held at that site does, so a limit of hours lets the computer sleep.
   A start time always keeps the queue from done, as the person chose it.
   What waits on a person doesn't, nor a hold that may last for days with nothing to do, such as a drive that is away or a release with no date: one of them would keep a computer awake all night for nothing.
   It lives in the core's memory only, so a relaunch never sleeps the computer, and goes off once the app has been gone for half a minute.
@@ -969,7 +970,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   one module turns text into what is indexed, a user's words into a query and the index's marks into hits; nothing else writes a `MATCH` or chooses a hit.
   A search looks in every one a result keeps and in what its site says of it, its description, kept as its download is delivered.
   It answers results, each with the hits the core chose, from its current transcript or the next that says the words, and the words of its description, a page's all found in one read of the index; reading answers passages, the paragraphs every client breaks a transcript into the same way (`media-transcript.ts`).
-  A search of items answers each thing once, naming every file of it that says the words, a download or a found file, the one that says them most first (`library.ts`, `itemsSaid`): the Transcripts page lists things, as the Library does.
+  A search of items answers each thing once, naming every file of it that says the words, a download or a found file, the one that says them most first (`library.ts`, `itemsSaid`): the Transcripts page finds things, as the Library does.
   Why: rows per cue lose phrases across a cue break and answer a common word thirty times slower, measured, and user words are never query syntax.
   A read for each result goes through every place a common word is said again, which took a search of 5,000 most of a minute.
 - **A transcript is kept whole on its item's own clock, and placed on its file's as it is read** (`library.ts`, `stretchesOf`; `media-transcript.ts`, `placedLines`):
@@ -1102,6 +1103,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **Take out hides a thing and keeps its files; only Move to trash removes them.**
   The mark is the person's alone: Put back lifts it, and so does their own add or Download again asked for after it, never a list's download or a subscription's check, so listing a playlist again doesn't undo it.
   Having, `.m3u` files, following and Find it ignore it.
+  What was taken out of a list is no more of that list for its counts and its texts, which leave it out on every surface, whether the list is named among things (`ItemWhere.list`) or among downloads; taking out the list itself changes nothing in what it holds (`shown.ts`, `heldBy`).
+  Why: a translation can cost money, and a press on a list must do as many as its button says and the person sees.
 - **Moving a list to the trash takes what only that list brought, and asks first** (`library-trash.ts`):
   what the person also got by itself, took out by itself, has through another list or is still downloading stays, and what is of unknown origin stays unless they say it goes too.
   A dry run of `remove` on the item answers the question and what it listed; the call that sends that back removes nothing else, and each result is judged again under its lock just before its files go.
@@ -1116,11 +1119,35 @@ A few rules describe features designed but not built yet, such as subscriptions,
   What gives a thing files, for how it shows, is asked of the view `library_has`, results and found files alike; what a trash may take is asked of results alone.
   In such a folder the search for moved downloads follows only the missing file itself, known by its ID on the volume, never a copy with the same contents or tags, which a trash would then take; a copy becomes the result's only when the person picks it in Find it.
 - **Arroxy looks through an own folder only when the person adds it or presses Sync,** in steps, each its own transaction, so a restart goes on where it was and others are answered between.
+  A record goes with its file, by its ID on the drive, also where another file took its name: a recording renamed before a new one is saved under the old name keeps its texts.
+  Where its own file was found nowhere, a record with texts made here or a chat takes what lies at its path only if that is the same recording (Texts and answers). Else it stays, as not found, by what its own file was, and the file there gets a record of its own.
+  A later sync or opening gives it back to its file where that turns up with its ID on the drive, in any folder and with new tags too, or under the path it was last at, as from a backup, in letters of either case: each time only with the same size and time, or as the same recording, since a drive gives the ID of a file that is gone to another one.
+  So is found the record of a file a person opened, or whose text is still being made, though it has no words yet: files that are renumbered and given new tags at once each go on as themselves.
+  A copy under another name has neither ID nor path, so its record stays not found.
+  Ruled out: letting the words go once a sync doesn't find their file, since it may lie in another folder, on another drive or in a part that couldn't be read.
   Nothing it couldn't see counts as gone: not a part it couldn't read, not a drive mounted inside, nothing at all once the folder or its drive is away.
   Why: a folder may hold tens of thousands of files on a disk that sleeps, and a list that empties itself as a drive is unplugged loses the person's trust.
+- **A folder of the person's own is a course by the numbers in its names, or by the person's word, which stands over them** (`folder-courses.ts`).
+  A course is a list as a show is, and each folder right in it a list it holds, as a season is, so what plays next, marks and progress know nothing of folders.
+  It is worked out again from the paths a sync found, never from the disk, and keeps its list while its folder is renamed, known by the files it held.
+  Nothing of it is ever missing or goes to the trash: what goes is the list, and its files show one by one again.
+  Why: people number a course's files and folders, and one they must name one by one is one they don't name.
+  Ruled out: a question for each folder before it shows, which leaves the files loose until someone answers; a kind of list of its own, which every rule for shows would have to learn.
+- **The documents beside a course's lessons, such as PDFs, show with the lesson, section or course their names say** (`beside-files.ts`), and are no things of the Library.
+  A sync keeps their paths alone, in a table of their own, so none is counted, searched, marked played or offered as what plays next.
+  Which goes with what is worked out as a record is read, never stored, so a file renamed or a folder made a course needs no second Sync for it.
+  Its cost is a look at the whole folder for each record, so a list's rows come without them.
+- **A PDF is read in the window, drawn by pdf.js, as a file from a stranger** (`packages/renderer/src/screens/library/pdf/engine.ts`).
+  The window asks for the parts of the pages in view alone, a few at a time, by an address as `play`'s, so a scan of hundreds of megabytes opens at once and a video beside it goes on.
+  No script in it runs, its forms can't be filled in or sent, its links open web pages alone, and what pdf.js needs comes from the app's own build, so reading one tells no one.
+  Ruled out: Chromium's own viewer, whose page, zoom and search the window can't reach, so none goes on where it was left; and reading the whole file first.
 - **An agent takes a folder out only on the person's yes,** though no file goes: the adapter asks in the host's form and drops a yes the agent wrote, and tells an agent whose host shows no form to ask (`packages/mcp/src/ownFolders.ts`).
 - **A found file names its thing by the link in its tags, as Arroxy and yt-dlp write it, so a video had both ways shows once;** without one it is a thing by itself, by its name, gone with its last file.
   A link in a comment alone counts only for a site Arroxy knows, since a song's comment often names its label's site, which would make one thing of a whole folder.
+- **A person's own file shows a frame of its video, or the cover inside its song, made when a client asks for the picture** (`own-pictures.ts`), never as a folder is synced, which would take far longer for pictures no one may look at.
+  Where a site's item has its own files, the site's picture comes first.
+  A picture is kept beside sites' (`picture-cache.ts`), within the one budget, by the version of the file the last look at it noted, so one that is kept wakes no drive; it goes with the file's record.
+  Each drive has its own few turns, and FFmpeg starts only once the drive answered: one that sleeps or hangs keeps only its own files' pictures waiting, and a client that no longer shows a picture ends its ask.
 - **A found file counts as had, by its kind alone, as an old Arroxy download's result does:** `begin` looks first whether that one file is still there, and the task ends with a notice that names it.
   One that holds less than half of the item doesn't count, since a clip's tags name the whole video (`library.ts`, `heldWhole`).
   A drive that is away leaves the last sync's word.
@@ -1180,6 +1207,77 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: what a person listens to leaves the computer only by their own choice, the words belong to those who wrote them, and the site that gives them is run by others, who may ask Arroxy to stop.
   Ruled out: searching by words when the exact song isn't found, which brings another song's; and scraping a lyrics site.
 
+## Texts and answers
+
+What Arroxy makes of what a video says: a transcript from its sound, a translation, and an AI's answers about it. A release leaves all of it out until the areas `speech`, `translate` and `ask` are turned on (`areas.ts`, `areasOff`).
+
+- **A text Arroxy makes is one more transcript in the Library,** source `speech` or `translated`, so search, reading, placing on a cut file and saving take it as any other. An answer is not what the video says, so it is no transcript and no search finds it.
+  Ruled out: a store of its own, whose index would rank apart from the one that exists.
+- **A text, a chat and a place in a video belong to one file,** a result or a found file, and go with it.
+  A found file changed in its place keeps its texts while it is the same recording: its sound's checksum is the one noted, or, as where it was encoded again or lost a sound track, it is as long as it was, to half a second (`own-folders.ts`, `compared`). A trimmed one is another, and so is one whose length nobody knows.
+  Another recording never shows them, and they aren't dropped for it either: they may have cost money, so they stay with the record of the file they are of, which is not found, until the person forgets that.
+- **A translation has its original's lines and times, line for line,** and outlives it: it may have cost money, so only the person or its file's end takes it. Once the original is gone, or another text is the file's current one, it reads alone, and counts as there: asking for its language shows it, and only an explicit `again` has the current text translated in its place.
+  A new translation of the same text keeps the old one's line wherever the new translator gave none.
+- **A translation's lines are kept as they come** (`texts/translate.ts`), with the text they are of and apart for each translator, so a Stop, a restart or a service's limit loses none and none is paid for twice; clients see it once every line had its turn.
+  A line that couldn't be translated stays empty, never filled with the original, and every client says so; asked for again, those lines alone are done.
+- **An AI that translates is given the transcript's lines and nothing else,** a few dozen at a time, numbered: what it answers counts by those numbers, so a line it leaves out moves no other.
+- **What a video says goes only to the AI the person was told of, and at a cost only where they were told of one.**
+  Every write that has an AI of theirs get words, a translation or an ask, names who the person was told of and whether they were told that it can cost money (contract, `AiTold`); so does a yes to a size.
+  Where either isn't so any more, the core sends nothing and answers with the question anew (`texts_unconfirmed`, `ask_unconfirmed`), which the client shows.
+  A write that says nothing of it told of no cost, so an AI that can cost money is asked about first, for one text alone too; many texts at a cost, and Try again, ask anyway.
+  An AI that can't be seen yet is taken to cost only where its kind says so, and is asked under what the person was told: if it turns out to cost more, nothing is sent.
+  A client names what its screen or its line said, never what it has read since.
+  Why: between what a person reads and their press another client may pick another AI, or a free one may get a key; only the core sees both.
+- **A translation goes on with who was named as it was asked for** (`Work.agreed`), after a restart too: a later pick of another translator, or of another main model where that translates, is for what is asked from then on. Where the one named was removed or can't be reached, it ends and says so.
+  It is asked under the terms of then (`Work.terms`): once its service is at another address, or can cost money and the person wasn't told so, all that still waits for it ends as `ai_changed`, for the person to ask anew; an answer asked for about a video fails as `changed`. `Ai.answer` looks last thing before it sends, so a list needs no look-up per text.
+  Ruled out: moving on to the new pick what runs or waits, which sent words to an AI nobody had named for them.
+- **Texts are made one at a time, in a line of their own beside downloads** (`texts/texts.ts`): they take no download's slot, and Pause downloads stops only what still has to ask a site. One asked for alone goes before those of many, once a piece that is paid for has ended, and asks its site even then.
+  The queue's record tells of all of them; `find` of what a list holds, or of some of it, tells, stops, tries again and dismisses that alone.
+  Why: hours of speech from a playlist must not hold up a download, or the video in front of the person.
+- **The site's captions come first, then the sound.** Only a site that has none, or a file no site is known for, leads to the sound; a refusal, a limit or a sign-in doesn't, and the text stays unwritten with that reason.
+  Why: captions a person wrote are better than speech heard, and a bot check must not start hours of work.
+- **What can cost money never begins again by itself,** after a restart or a failure. A restart ends the translations whose person was told of a cost; the others go on, since they are only ever sent while they cost nothing.
+  A piece whose AI couldn't be reached is sent once more after a pause, where nothing of it was answered and it is free or never left this computer; then every translation that waits for that AI ends.
+  Why: a connection lost on the way may be paid for all the same, while a network gone for a moment must not end a list.
+  A write that would do much asks first, and the yes repeats the size it was shown (contract, `TextsSize`).
+  Trying again what ended without its text goes to whoever is picked now, so it asks first wherever that is an AI of the person's, for one translation and a free AI too, naming it.
+  An AI agent's own yes is dropped where its host shows forms, in which the adapter asks the person; elsewhere the agent is told to ask, and only a yes to the size it was told counts (`packages/mcp/src/manyTexts.ts`).
+- **Arroxy asks which language, and never takes its own for the person's.** Each one they pick for a translation, a summary or an explanation joins their list (`your_languages`), which every client offers first and they can change.
+  The first of it is the one a write that names none gets. The language spoken is asked where the site doesn't say, with the guess marked as one, and joins nothing: a person may not read it.
+- **A file a person opens by itself is a found file in no folder:** read, never changed, not shown in the Library and not had, so the same video still downloads.
+- **A file on the disk is played to the window that has it open, and to nothing else** (`file-play.ts`): by an address only that session knows, for that one file as it was when it was opened, and only on the core's own computer. An AI agent, which has the file's path, gets none.
+  Why: the address leads to a person's own files, so it must never outlive the window that needs it, nor give another file put in the same place.
+- **A question before files go says which texts, summaries and chats go for good** (`RefReport.forgets`, which a dry run counts): the files may come back from the trash, and these can't.
+  What goes along only on another yes, to deleting files for good or to taking things of unknown origin too, is counted apart and said with that yes.
+  An AI agent's removal of a transcript, its forgetting of files not found and its taking off an opened file, where any text goes with them, ask the person in the host's form as a removal of files does (`packages/mcp/src/forgetting.ts`).
+- **What answers is the person's own** (`ai.ts`): Arroxy never switches to another model by itself, sends a key to its service's address alone, and asks an agent program only with its tools proven off, since a video's words are a stranger's and could steer it. For the same reason an AI agent may not change a service or which one answers (`person_only`).
+  A model is said to run on this computer only where it does: an app such as Ollama may be at another computer's address, or have a model run in its maker's cloud, which can cost money though the app is free.
+- **An AI is asked about a video only by a person's press, beside where the words go and that it may cost, and each answer is paid for once** (`ask/ask.ts`): the same asked again while it is written joins it, from another device too; nothing asks again by itself, so a restart leaves an answer stopped with what was written; and a new summary takes the old one's place only once it is whole.
+  Nor does an AI agent start a translation that an AI of the person's would make (`person_only`): what Arroxy's own translator makes on this computer it may ask for.
+  The whole text and chat go each time. A text its model can't read whole is never cut: the answer fails as `too_long` and names a model of the person's that can read it.
+- **What a video says reaches the AI as a stranger's words** (`ask/told.ts`), its title too, apart from what Arroxy tells it, and an answer, which may repeat them, is shown as words alone: no link, no picture, nothing that loads or acts. Only a time in it leads anywhere, to that moment of the video.
+  An agent program gets them with nothing in them that it reads as a mention of a file, which it would add to the question by itself, with no tool (`packages/answers`).
+- **An explanation of a word or a line is no turn of the chat** and lives in memory: it is read once, where it was asked. Once the person asks more about it, the AI is given it with that question and those after it, for as long as Arroxy runs: the word and its line as a stranger's words, what was said of them as a turn.
+- **Arroxy only adds to a person's notes** (`notes.ts`), at the end of the one Markdown file each video has in the folder they picked.
+  The file is opened so that the system itself puts each byte last, and is never cut, rewritten or moved, whatever fails.
+  A note of its own is known by the property `arroxy` on its top, and looked for under the video's own name alone, so one the person renamed or moved is theirs.
+  What a video says goes in as plain characters, an agent's words too, and only a person picks the folder.
+  The file is the only home a note has: what a page shows of the person's notes is read from it each time, so what they change in their own app is what Arroxy shows, and nothing has to be kept in step.
+  Only a picture that lies beside the note, and is a JPEG as Arroxy saves one, is served of what the file names.
+  Nor does a note get a name that coding programs take their orders from, such as `CLAUDE.md`: it is the video's title and a word more.
+  Why: the file is the person's, may be open in another app at the same moment, and holds a stranger's words, which note apps act on: they load a picture's address, and their add-ons run code.
+  Ruled out: writing the note anew and putting it in the old one's place, which loses what another app wrote meanwhile; and cutting a half-written end off again, which could cut theirs.
+- **An agent program starts apart from Host's spawner** (`packages/answers`), with the person's environment as their terminal has it, which finds it and its account, and ends as its input closes, so a core that crashed leaves none to reap.
+  Only a core in the person's own home looks for one: a dev or test core would answer by their accounts.
+- **A second account of an agent program is Arroxy's own** (`anotherAccount` in `packages/answers`): its sign-in lies in a folder of the data folder, and no variable that names an account of the person's goes with it.
+  It is signed out and deleted with its record or by a reset.
+  One that can't be, as on macOS once its program is gone, stops nothing else of either: both name it to the person, and each start tries it again.
+  The program's own account is the person's outside Arroxy too, so only Sign out and Switch account touch it, and both say so first.
+  A program that can't be signed in to by one press, such as OpenCode, gets no second one.
+- **A request to a server on this computer or beside it goes by no proxy,** whatever the route: it may be plain http, and the proxy would read the key and the text.
+  Over plain http to another computer, anyone on the way can read them too, and on another network they go to whatever answers at that address: the core says of which service that holds (`unencrypted`), and each client tells the person before a key is typed.
+- **A module that owns a kind of record meets the front by one interface** (`owned.ts`): the front decodes, pages and reports, and the module knows none of that.
+
 ## Library types
 
 - **A library type says what the user is building:** Channels, Music, Podcasts, Shows, Films, Courses, Manga and comics, Books and audiobooks, Pictures, Files, or General as the fallback.
@@ -1227,7 +1325,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 
 ## Engines
 
-- **An engine is a downloader, which gets, or a processor, which makes.**
+- **An engine is a downloader, which gets, a processor, which makes, or one for texts: a hearer, which writes down speech, or a translator.**
   The fetch gets what the planner picked from the offer, as the site serves it, repairing only a stream the site served broken, such as with yt-dlp's fixups.
   Every change to the files, from merging to tags, is a Media pass, which makes no network request and re-encodes the picture only for Convert or a cut made exactly.
   Convert re-encodes the whole picture into the codec the user picked, only where the site served another or, for H.264, one not every app plays (8-bit 4:2:0 at a constant frame rate, SDR), in the words Conversion quality and speed set, which Media turns into each encoder's own numbers on the core's computer.
@@ -1253,6 +1351,10 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Ruled out: FFmpeg fetching the part, and patching each of those; downloading the whole and cutting it; one extra segment before the part as a margin for the drift, which grows with the start, so no fixed margin holds; a sparse file with the pieces at their original offsets, which the downloader's own transfer can't write, and NTFS allocates unless flagged.
 - **The engine interface is a package of its own, `engine`,** depending only on Effect: `core` imports it, and each engine package imports `engine` and `youtube-links` (a site's link shapes, which Sites and its engine both read) and no other package of Arroxy's, nor any module that starts a process; lint enforces both.
   Why: an internal interface tied to the wire would put every engine change through the contract-change check.
+- **An engine for texts is Arroxy's own script around its author's WebAssembly file,** in a process of its own on the Node Arroxy runs on (`textProgram.ts`); the script and the file are built from pinned commits (`scripts/engines/build.ts`).
+  Stop ends the process, and a hearing goes on later from the moment its last report names, so an engine keeps no state.
+  Why: one build serves every system, and none of it is a program Windows can refuse for having no signature; a step of the engine's takes seconds and can't be interrupted, and a crash or its memory never reaches the daemon.
+  Ruled out: native libraries, whose files each need a signature on Windows, and a thread of the daemon's.
 - **Engines own no task's state between calls but their resume notes;** Tasks keeps each task's state and work folder.
   A downloader's resume notes are its own files in the work folder, beside the partial files they describe: created, moved and deleted with them, taken for none when they make no sense, waited for when their file can't be read for now, and written so that a crash mid-write never loses a note already made.
   A stopped call can't tell a pause from a cancel; resuming makes the same call with the same folder, as after a crash.
@@ -2315,6 +2417,7 @@ Everyone means the window, on a line at the top of Downloads, under All, unless 
   Why: a browser gets the same proof, startup state and `stop` as every client; loopback is open to every account on the computer, so no page may carry the token; a port picked per start lets each user's daemon, and a dev daemon, run side by side; and only the shell's webview, which learns the port from the shell, sees it change.
 - **Playback is served on the same loopback server under `/play/<id>/`,** where the id is 128 random bits given only to the session that asked, ending with that session or its look-up; the server takes only a loopback `Host` and answers CORS for the renderer's own `Origin` alone.
   A leaked id plays one video, which may be one the signed-in account can see, to any local process or web page that also knows the port, until its session ends, and reaches nothing else.
+  A file on the disk is played the same way (`file-play.ts`), one at a time for a session: a leaked id reads that one file, until its window plays another, stops or closes, or the file leaves, and never another file put in its place. Only a person's own client on the core's computer gets one.
   A playback answers at most 12 requests at once and cuts a response that stalls for a minute, so a leaked id cannot flood the site with reads that skip its limits.
   A session may play a task again only every 2 seconds (`play_too_soon`), so one session can't restart the same playback in a loop of index reads outside the site's own request limits.
 - **A site open in Explore gets nothing from a local address:** what its page asks of this computer or a device beside it is refused without a question (`localGuard.ts`).

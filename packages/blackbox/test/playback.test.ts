@@ -4,6 +4,7 @@
 // serve the manifest and the file with ranges, refuse a stranger's host,
 // and end with the session.
 
+import * as fs from "node:fs";
 import * as http from "node:http";
 import { afterAll, beforeAll, expect, it } from "@effect/vitest";
 import { Deferred, Effect, Exit, Fiber, Scope, Stream } from "effect";
@@ -25,6 +26,7 @@ beforeAll(async () => {
       fixture.subtitled("w1"),
       { ...fixture.subtitled("w2"), expiresPlay: true },
       fixture.subtitled("w3"),
+      fixture.item("w4"),
     ],
     { lists: [] },
   );
@@ -97,7 +99,7 @@ const watching = (id: string) =>
   });
 
 it.live(
-  "plays a watch look-up to the session that holds it, with ranges, under an id no record shows, until the session ends",
+  "plays a watch look-up, and a finished download's file, to the session that asked, with ranges, under an id no record shows, until the session ends",
   () =>
     Effect.gen(function* () {
       const { a, ref, window, paths, id, own } = yield* watching("w1");
@@ -150,6 +152,24 @@ it.live(
       expect(texts.some((t) => t.includes("welcome to the workshop"))).toBe(true);
       expect(JSON.stringify(yield* a.call("get", { ref }))).not.toContain(id);
 
+      const got = (yield* a.call("add", {
+        inputs: [{ _tag: "link", url: fixture.link("w4") }],
+        choices: { itemOrList: "item", folder: tempFolder("out") },
+      })) as Obj;
+      const done = got["tasks"][0].ref as Obj;
+      yield* a.call("wait", { ref: done });
+      const result = ((yield* a.call("get", { ref: done })) as Obj)["result"].ref as Obj;
+      const { files } = (yield* a.call("get", { ref: result })) as Obj;
+      const file = (files as ReadonlyArray<Obj>).find((f) => f["output"] === "media")!;
+      const play = (yield* a.call("edit", {
+        batch: [{ ref: result, patch: { play: true } }],
+      })) as Obj;
+      const fromDisk = play["results"][0].playback.media as string;
+      const whole = yield* Effect.promise(() => fetch(own(fromDisk)));
+      expect(Buffer.from(yield* Effect.promise(() => whole.arrayBuffer()))).toEqual(
+        fs.readFileSync(file["path"] as string),
+      );
+
       const b = yield* connect(data, "cli").pipe(Scope.provide(watcher));
       const seen = yield* Deferred.make<void>();
       const left = yield* Deferred.make<void>();
@@ -168,7 +188,8 @@ it.live(
       yield* Deferred.await(seen);
       yield* Scope.close(window, Exit.void);
       yield* Deferred.await(left);
-      expect((yield* Effect.promise(() => fetch(own(media)))).status).toBe(404);
+      for (const ended of [media, fromDisk])
+        expect((yield* Effect.promise(() => fetch(own(ended)))).status).toBe(404);
       yield* Fiber.interrupt(reading);
       yield* Scope.close(watcher, Exit.void);
     }),

@@ -16,7 +16,14 @@
 
 import { readRegistry } from "@arroxy/os/registry";
 import { type FolderShare, folderShare, thisFlatpak, writableXdgPlaces } from "@arroxy/os/flatpak";
-import { inertOpener, type Opened, type Opener, openFile, systemOpener } from "@arroxy/os/opening";
+import {
+  inertOpener,
+  type Opened,
+  type Opener,
+  openFile,
+  openNote,
+  systemOpener,
+} from "@arroxy/os/opening";
 import { spawn } from "@arroxy/os/spawn";
 import { type Place, placeNames } from "@arroxy/contract/base";
 import { type ChildProcessWithoutNullStreams, execFile } from "node:child_process";
@@ -91,6 +98,7 @@ import {
   nothingChanged,
   broughtBy,
   type FirstStartMark,
+  type Thing,
   together,
   wordsOf,
   usesOf,
@@ -127,6 +135,7 @@ import {
   type ToolsConfig,
   type ToolsNotice,
   toolKey,
+  toolOps,
 } from "./tools.ts";
 import {
   languageOf,
@@ -2530,6 +2539,14 @@ export const makeHost = (
         if (leadsTo(to, yield* pathsOf(at), alone === true)) return "arroxys_own";
       return undefined;
     });
+  // Arroxy's own folders, by every path each goes by: no file in one is a person's.
+  const ownPaths = Effect.map(
+    Effect.forEach(
+      (options.own ?? []).filter((o) => o.alone !== true),
+      ({ at }) => pathsOf(at),
+    ),
+    (paths) => paths.flat(),
+  );
   // `look` for a folder downloads go to, which a barred one isn't.  One picked in
   // the Flatpak waits while the portal may still tell its own path.
   const downloadLook = (folder: string, at: Micros, need: number, largest: number) =>
@@ -3302,6 +3319,9 @@ export const makeHost = (
     runFolderState: (folder: string, at: Micros, need: number): Effect.Effect<FolderState> =>
       look(folder, at, need, 0),
     barred,
+    ownPaths,
+    // Reads the mount table anew, for a caller that asks where a path leads now.
+    freshMounts: freshTable,
     holdsTools,
 
     // The folders picked in the Flatpak, with their own paths on the computer
@@ -3534,6 +3554,10 @@ export const makeHost = (
           ask && askWords(ask.language),
         ),
       ),
+
+    // Opens a note of Arroxy's in Obsidian, or shows it in its folder (`openNote`).
+    openNote: (file: string, dryRun: boolean): Effect.Effect<Opened> =>
+      Effect.promise(() => openNote(file, dryRun ? inertOpener : (options.opener ?? systemOpener))),
 
     // Moves a file to the OS's trash (`trashFile`, or in the Flatpak
     // `trashFromSandbox`); fails when it refuses.  The desktop's trash takes
@@ -3803,6 +3827,8 @@ export const makeHost = (
       ),
     itemFailed: (code: Failed["code"]): Effect.Effect<void> =>
       uses?.note(usesOfFailure(code)) ?? Effect.void,
+    /** A module finished work a person or their agent asked for, which usage reports count by its name alone (uses.ts). */
+    used: (thing: Thing): Effect.Effect<void> => uses?.noteBeside([thing]) ?? Effect.void,
     // A client's call was answered, which the tips and usage reports count as use where it is (uses.ts).
     // An ask up while the person did something in the window was asked then;
     // what answered it Asks notes itself.
@@ -4280,6 +4306,17 @@ export const makeHost = (
     // step asks, while it may download unasked.
     setUpAhead: (names: ReadonlyArray<ToolName>): Effect.Effect<void> =>
       tools?.setUpAhead(names) ?? Effect.void,
+    // The signed list's models and what fetches their files, for Models
+    // (models.ts); none where Host sets up no tools.
+    listedModels:
+      tools === undefined
+        ? undefined
+        : {
+            listed: tools.models,
+            fetch: tools.fetchModelFile,
+            onChange: tools.onModels,
+            room: toolOps.room,
+          },
     // How far one of Host's holds has come, where it shows any: a tool
     // being set up.
     holdProgress: (hold: Hold): Progress | undefined =>

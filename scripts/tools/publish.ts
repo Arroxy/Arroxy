@@ -50,17 +50,20 @@ interface Listed {
   readonly size: number;
   readonly tool: string;
 }
-/** Each file a list names, its builds and source files, by its file name on a host. */
+/** Each file a list names, its builds, source files and models, by its file name on a host. */
 export const filesOf = (list: Manifest): ReadonlyMap<string, Listed> =>
-  new Map(
-    Object.entries(list.tools).flatMap(([tool, t]) =>
+  new Map([
+    ...Object.entries(list.models ?? {}).flatMap(([id, m]) =>
+      Object.entries(m.files).map(([name, f]) => [name, { ...f, tool: `model ${id}` }] as const),
+    ),
+    ...Object.entries(list.tools).flatMap(([tool, t]) =>
       everyVersion(t).flatMap((v) =>
         [...Object.values(v.platforms), ...(v.source === undefined ? [] : [v.source])].map(
           (f) => [fileOf(f.url), { sha256: f.sha256, size: f.size, tool }] as const,
         ),
       ),
     ),
-  );
+  ]);
 
 interface Signing {
   readonly hosts: ReadonlyArray<Host>; // in the order a list names them
@@ -193,6 +196,7 @@ export type Change =
       readonly again: boolean;
     }
   | { readonly _tag: "settings" }
+  | { readonly _tag: "models" }
   | { readonly _tag: "move" };
 
 /**
@@ -211,6 +215,12 @@ export const changesOnly = (before: Manifest, after: Manifest, change: Change) =
     const rest = (l: Manifest) => ({ ...plain(l), refused: 0, orders: 0, consentRegions: 0 });
     if (!isDeepStrictEqual(rest(before), rest(after)))
       throw new Error("the new list changes more than the settings that are no tool's");
+    return;
+  }
+  if (change._tag === "models") {
+    const rest = (l: Manifest) => ({ ...plain(l), models: 0 });
+    if (!isDeepStrictEqual(rest(before), rest(after)))
+      throw new Error("the new list changes more than its models");
     return;
   }
   if (change._tag === "move") {

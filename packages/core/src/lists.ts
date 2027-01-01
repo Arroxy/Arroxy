@@ -5568,6 +5568,12 @@ export const makeLists = (deps: ListsDeps) => {
       (rows) => rows.map((r) => r.id),
     );
 
+  // The list each of these tasks lists itself, none nested in it; none for a
+  // task that listed nothing.
+  const listedBy = (tasks: ReadonlyArray<string>) =>
+    sql<ItemKey>`SELECT DISTINCT list_site AS site, list_id AS id FROM tasks_decisions
+      WHERE walk_task IN (SELECT value FROM json_each(${JSON.stringify(tasks)})) AND via = ''`;
+
   // The tasks whose origin leads to a list, at any depth, the list tasks
   // walking it left out; removed tasks' ids included, as for `under`.
   const fromList = (list: ItemKey) =>
@@ -6164,6 +6170,7 @@ export const makeLists = (deps: ListsDeps) => {
       }),
     originOf,
     under,
+    listedBy,
     fromList,
 
     // The add's decision about one entry.

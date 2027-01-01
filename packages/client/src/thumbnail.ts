@@ -18,27 +18,40 @@ export type Thumbnails = {
   /**
    * The item's picture, or undefined while the core has none to give.  Asked for by the
    * site and the id alone, so a record's ref, which has a tag of its own, does too.
+   * `stop`, aborted, says that this ask no longer waits, as where a list
+   * scrolled on: once none does, the core's work on the picture ends.
    */
-  readonly url: (item: ItemKey) => Promise<string | undefined>;
+  readonly url: (
+    /** `note`: the picture saved with the person's note at that moment of it instead. */
+    item: ItemKey & { readonly note?: number },
+    stop?: AbortSignal,
+  ) => Promise<string | undefined>;
 };
 
 /**
  * Thumbnails read through `get`, a contract `get` that answers the record as
- * served (`thumbnail` or `absent`) and rejects when it can't.
+ * served (`thumbnail` or `absent`) and rejects when it can't, or once `stop`
+ * is aborted.
  */
-export const thumbnails = (get: (ref: object) => Promise<unknown>, keep = 500): Thumbnails => {
+export const thumbnails = (
+  get: (ref: object, stop: AbortSignal) => Promise<unknown>,
+  keep = 500,
+): Thumbnails => {
   const kept = new Map<string, string>();
-  const asking = new Map<string, Promise<string | undefined>>();
+  const asking = new Map<
+    string,
+    { readonly url: Promise<string | undefined>; readonly stop: AbortController; waiting: number }
+  >();
   const letGo = (k: string) => {
     const was = kept.get(k);
     if (was) URL.revokeObjectURL(was);
     kept.delete(k);
   };
-  const read = async (k: string, item: ItemKey): Promise<string | undefined> => {
-    const r = (await get({ _tag: "thumbnail", item }).catch(() => undefined)) as
+  const read = async (k: string, of: object, stop: AbortSignal): Promise<string | undefined> => {
+    const r = (await get({ _tag: "thumbnail", ...of }, stop).catch(() => undefined)) as
       | { _tag?: string; type?: string; bytes?: string }
       | undefined;
-    if (r?._tag !== "thumbnail" || r.bytes === undefined) return undefined;
+    if (r?._tag !== "thumbnail" || r.bytes === undefined || stop.aborted) return undefined;
     const bytes = Uint8Array.from(atob(r.bytes), (ch) => ch.charCodeAt(0));
     const url = URL.createObjectURL(new Blob([bytes], { type: r.type ?? "" }));
     kept.set(k, url);
@@ -46,16 +59,33 @@ export const thumbnails = (get: (ref: object) => Promise<unknown>, keep = 500): 
     return url;
   };
   return {
-    url: ({ site, id }) => {
-      const item = { site, id };
-      const k = refKey(item);
+    url: ({ site, id, note }, stop) => {
+      const of = { item: { site, id }, ...(note === undefined ? {} : { note }) };
+      const k = refKey(of);
       const has = kept.get(k);
       if (has) return Promise.resolve(has);
-      const was = asking.get(k);
-      if (was) return was;
-      const p = read(k, item).finally(() => asking.delete(k));
-      asking.set(k, p);
-      return p;
+      if (stop?.aborted) return Promise.resolve(undefined);
+      let ask = asking.get(k);
+      if (ask === undefined) {
+        const ends = new AbortController();
+        const over = () => {
+          if (asking.get(k)?.stop === ends) asking.delete(k);
+        };
+        ask = { url: read(k, of, ends.signal).finally(over), stop: ends, waiting: 0 };
+        asking.set(k, ask);
+      }
+      const mine = ask;
+      mine.waiting++;
+      stop?.addEventListener(
+        "abort",
+        () => {
+          if (--mine.waiting > 0 || asking.get(k) !== mine) return;
+          asking.delete(k);
+          mine.stop.abort();
+        },
+        { once: true },
+      );
+      return mine.url;
     },
   };
 };

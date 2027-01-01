@@ -29,6 +29,11 @@ const said = offInRelease.includes("transcripts")
       offInRelease.includes("transcript_search") ? "" : " Search all: find results by text."
     }`;
 
+// What a removal takes beside the files, once Arroxy makes texts of them.
+const forgets = offInRelease.includes("speech")
+  ? ""
+  : " Before removing results or files of theirs, send the remove with dryRun: its forgets counts the transcripts Arroxy made and, in apart, the summaries and chats that go for good, its forGood those that go with a delete_for_good, its unknownToo those of a trash_unknown_too; tell the person before each yes.";
+
 // Whether a release searches sites for words.
 const searches = !offInRelease.includes("search");
 
@@ -59,7 +64,7 @@ A record too big for one result, or a link's plan among several, comes without i
 
 describe explains the rest: the record types, their filters, fields and actions, a download's choices, and what a code means.
 
-Only delete destroys anything: write never does, and refuses what would. Removing a result moves its files to the trash: ask the person first; where an answer has askPerson.forGood, that many can't, each a goes_for_good skip: name them to the person, and only on their yes send the report's delete_for_good action through delete.
+Only delete destroys anything: write never does, and refuses what would. Removing a result moves its files to the trash: ask the person first; where an answer has askPerson.forGood, that many can't, each a goes_for_good skip: name them to the person, and only on their yes send the report's delete_for_good action through delete.${forgets}
 
 A write whose answer has askPerson.sizeOk starts many downloads, or an unknown number, or adds them paused where that size's paused is true: ask the person, and only on their yes send it again with that size in the action's sizeOk slot.
 

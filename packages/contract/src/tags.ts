@@ -33,7 +33,13 @@ export const tagMessages: { readonly [tag: string]: string } = {
   gate: "Whether a site lets Arroxy in now, how much of its limits is used, and what waits there, the next to go first",
   own_folder:
     "A folder of the person's own in the Library; an edit of one with no id, its patch a path, adds it",
-  found_file: "A file in a folder of the person's own",
+  found_file: "A video or sound file of the person's own",
+  beside_file: "A document beside the person's own videos, such as a PDF that goes with a lesson",
+  text_model: "A model that makes or translates transcripts on this computer",
+  ai_service:
+    "Where an AI's answers come from: a program, an app or a company's service the person has",
+  ai_chat: "What was asked of an AI about one video, and its answers",
+  ai_answer: "One answer of an AI about a video",
   schema: "The contract this core serves",
   thumbnail: "An item's thumbnail",
   lyrics: "A song's lyrics, from its file",

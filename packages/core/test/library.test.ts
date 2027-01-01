@@ -5329,6 +5329,37 @@ const viewOf = (library: H["library"], id: string) =>
 const shows = (h: H, id: string) => Effect.map(viewOf(h.library, id), (v) => v?.shown);
 
 it.effect(
+  "a thing's record names the download of each kind that is there, a removed one only where none is left or being made, and never says one is there for the person's own file or another kind's",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const kept = Effect.map(h.library.item(keyOf("v")), (i) => i?.results);
+      const first = yield* gotFor(h, "v", { own: true });
+      expect(yield* says(h, "v", (yield* asks(h, "v")).listed)).toMatchObject({ removed: 1 });
+      yield* h.db.sql`INSERT INTO library_folders (id, volume, path, added, state)
+        VALUES ('d1', 'v', 'Movies', 1, 'idle')`;
+      yield* h.db
+        .sql`INSERT INTO library_found (id, folder, path, size, mtime, kind, since, seen_in,
+          item_site, item_id)
+        VALUES ('f1', 'd1', 'v.mp4', 1, 1, 'video', 9, 1, ${keyOf("v").site}, 'v')`;
+      expect(yield* kept).toEqual([{ kind: "video", state: "deleted", ids: [first.result] }]);
+
+      const item = { ...keyOf("v"), link: "https://fixture.test/v" };
+      yield* h.library.begin(h.making("again", { item, duplicates: "again" }), 1);
+      expect(yield* kept).toEqual([{ kind: "video", state: "being_made", ids: [] }]);
+      const second = yield* h.deliver("again", "v again", "file again");
+      expect(yield* kept).toEqual([{ kind: "video", state: "present", ids: [second.result] }]);
+
+      // A zip a list brought is a document, and one its own link brought a file.
+      yield* h.db.sql`UPDATE library_results
+        SET kind = CASE id WHEN ${first.result} THEN 'documents' ELSE 'files' END`;
+      expect(yield* kept).toEqual([
+        { kind: "documents", state: "deleted", ids: [first.result] },
+        { kind: "files", state: "present", ids: [second.result] },
+      ]);
+    }),
+);
+it.effect(
   "a video only a clip of which was downloaded has that clip to open, and still isn't had",
   () =>
     Effect.gen(function* () {
@@ -5851,6 +5882,8 @@ it.effect(
         Effect.map(h.library.items.keys(w as never), (ks) => ks.map((k) => k.id).toSorted());
       expect(yield* named({ inFolder: ["d1"] })).toEqual(["f1", "one"]);
       expect(yield* named({ inFolder: ["d2"] })).toEqual([]);
+      expect(yield* named({ fileFrom: ["own"] })).toEqual(["f1", "one"]);
+      expect(yield* named({ fileFrom: ["downloads"] })).toEqual(["one", "two"]);
       expect(yield* named({ text: "file's name" })).toEqual(["f1"]);
       expect(yield* named({ kind: ["video"], inFolder: ["d1"] })).toEqual(["f1", "one"]);
       // Only a clip of it lies there, as who knows how long it lasts can tell.

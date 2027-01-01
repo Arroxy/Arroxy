@@ -154,6 +154,7 @@ import {
 } from "./host.ts";
 import { barOf } from "./start-places.ts";
 import { type Change, type Hub, isBehind, itemKeyOf, itemOfKey } from "./hub.ts";
+import { textGoing } from "./owned.ts";
 import { meant, randomId } from "./ids.ts";
 import {
   type Added,
@@ -2333,6 +2334,7 @@ const ownEditability = (state: TaskState, key: string, ctx: Ctx): Editable | und
 const madeResultView = (made: NonNullable<Effect.Success<ReturnType<Library["newestOf"]>>>) => ({
   ref: { _tag: "result", id: made.id },
   state: made.state,
+  ...(made.hasTranscript ? { hasTranscript: true } : {}),
   ...(made.size === undefined ? {} : { size: made.size }),
   ...(made.images === undefined ? {} : { images: made.images }),
   ...(made.imagesSize === undefined ? {} : { imagesSize: made.imagesSize }),
@@ -2376,6 +2378,14 @@ const askingLane: Lane = "question";
 const batchOf = (a: Pick<AddRow, "facts">): Obj | undefined => {
   try {
     return (JSON.parse(a.facts) as { readonly batch?: Obj }).batch;
+  } catch {
+    return undefined;
+  }
+};
+// Whether Texts asked for it, for a result alone or as one of many.
+const textsOf = (a: Pick<AddRow, "facts">): "alone" | "of_many" | undefined => {
+  try {
+    return (JSON.parse(a.facts) as { readonly texts?: "alone" | "of_many" }).texts;
   } catch {
     return undefined;
   }
@@ -16290,6 +16300,7 @@ export const makeTasks = (
     Effect.gen(function* () {
       const { total, rows, removed } = yield* rowsReached(w);
       const toRemake = (yield* remakesIn(rows)).length;
+      const texts = yield* textsIn(w, rows);
       const read = outsideCounts(w);
       const outside = read === undefined ? undefined : yield* read;
       return {
@@ -16301,6 +16312,8 @@ export const makeTasks = (
             `rework:${toRemake}`,
             // Those Get subtitles may reach.
             `done:${rows.filter((r) => r.t.end_state === "done").length}`,
+            `textless:${texts.textless.length}`,
+            `making:${texts.going.length}`,
             ...verbs.map((v) => {
               const of = v.code === "remove" ? removed : rows;
               const left = leftOutBy(of, v).length;
@@ -16490,6 +16503,69 @@ export const makeTasks = (
   // Of these tasks, the finished videos Get subtitles reaches.
   const videosMadeIn = (rows: ReadonlyArray<{ readonly t: LightFacts }>) =>
     Effect.suspend(() => videosOf(rows.flatMap(({ t }) => (t.end_state === "done" ? [t.id] : []))));
+  // Of a set's tasks, those its texts are of: all, but what a person took out
+  // of a list the set names, which is no more of that list (shown.ts, `heldBy`).
+  const textsOfSet = (w: TaskWhere, tasks: ReadonlyArray<string>) =>
+    Effect.gen(function* () {
+      const origin = w.origin ?? [];
+      const named = [...(w.ids ?? []), ...(w.under ?? []), ...origin].filter(
+        (o) => typeof o === "string",
+      );
+      const of = [
+        ...origin.filter((o) => typeof o !== "string"),
+        ...(named.length === 0 ? [] : yield* lists.listedBy(named)),
+      ];
+      const out = of.length === 0 ? [] : yield* library.takenOutOf(of);
+      if (out.length === 0) return tasks;
+      const left = yield* sql<{ task: string }>`
+        SELECT DISTINCT o.task FROM json_each(${JSON.stringify(tasks)}) j
+        CROSS JOIN tasks_outputs o ON o.task = j.value
+        CROSS JOIN library_results r ON r.id = o.result
+        WHERE (r.item_site, r.item_id) IN (SELECT k.value ->> 'site', k.value ->> 'id'
+          FROM json_each(${JSON.stringify(out)}) k)`;
+      const gone = new Set(left.map((r) => r.task));
+      return tasks.filter((id) => !gone.has(id));
+    });
+  // Of a set's tasks, the finished ones whose video or sound has no text but a
+  // translation, nor one being made, of whichever file of it: those Make a
+  // transcript reaches; and `going`, those with a text being made of their own
+  // files, which its Stop ends.  None where this release makes none.
+  const textsIn = (w: TaskWhere, rows: ReadonlyArray<{ readonly t: LightFacts }>) =>
+    Effect.gen(function* () {
+      const none = { textless: [], going: [] };
+      if (offParts.actions.has("make_text")) return none;
+      const done = yield* textsOfSet(
+        w,
+        rows.flatMap(({ t }) => (t.end_state === "done" ? [t.id] : [])),
+      );
+      if (done.length === 0) return none;
+      const of = [...(yield* resultsMade(done))].flatMap(([task, results]) =>
+        results.map((result) => ({ task, result })),
+      );
+      const found = yield* sql<{ task: string; site: string; id: string; said: 0 | 1 }>`
+        SELECT j.value ->> 'task' AS task, r.item_site AS site, r.item_id AS id, max(EXISTS (SELECT 1 FROM library_transcripts t
+          WHERE t.result = r.id AND t.source <> 'translated')) AS said
+        FROM json_each(${JSON.stringify(of)}) j
+        CROSS JOIN library_results r ON r.id = j.value ->> 'result'
+        WHERE r.kind IN ('video', 'audio') AND r.deleted IS NULL
+        GROUP BY 1`;
+      const standing = new Set(library.textsStanding(textGoing).map(itemKeyOf));
+      // As a write reaches their files (text-files.ts, `all`).
+      const files =
+        standing.size === 0
+          ? []
+          : yield* library.filesForText(
+              { results: of.map((x) => x.result) },
+              { every: true, words: true },
+            );
+      const going = new Set(files.filter(library.textGoing).map((f) => f.id));
+      return {
+        textless: found
+          .filter((x) => x.said === 0 && !standing.has(itemKeyOf(x)))
+          .map((x) => x.task),
+        going: [...new Set(of.flatMap((x) => (going.has(x.result) ? [x.task] : [])))],
+      };
+    });
   // As a write reaches them; why it can't, where the download is gone or the
   // set's read is no longer kept.
   const videosReached = (ref: TaskRef) =>
@@ -16610,18 +16686,19 @@ export const makeTasks = (
         });
       }
       const made = yield* videosMadeIn(rows);
+      const revisions = new Map(rows.map((r) => [r.t.id, r.t.revision]));
+      const refTo = (ids: ReadonlyArray<string>) => ({
+        _tag: "task",
+        where: {
+          reach: keep({
+            verb: "fix",
+            keys: new Map(ids.map((id) => [id, revisions.get(id) ?? 0])),
+          }),
+        },
+      });
       const subtitles: Array<Obj> = [];
       if (made.length > 0) {
-        const revisions = new Map(rows.map((r) => [r.t.id, r.t.revision]));
-        const ref = {
-          _tag: "task",
-          where: {
-            reach: keep({
-              verb: "fix",
-              keys: new Map(made.map((v) => [v.of, revisions.get(v.of) ?? 0])),
-            }),
-          },
-        };
+        const ref = refTo(made.map((v) => v.of));
         subtitles.push({
           code: "get_subtitles",
           message: actionMessage("get_subtitles"),
@@ -16636,9 +16713,33 @@ export const makeTasks = (
           ],
         });
       }
+      const { textless, going } = yield* textsIn(w, rows);
+      const texts: Array<Obj> = [];
+      if (textless.length > 0) {
+        const ref = refTo(textless);
+        texts.push({
+          code: "make_text",
+          message: actionMessage("make_text"),
+          reach: { count: textless.length, of: ref },
+          call: { _tag: "edit", batch: [{ ref, patch: { makeText: {} } }] },
+          slots: (["language", "textsOk"] as const).map((need) => ({
+            at: ["batch", 0, "patch", "makeText", need],
+            need,
+          })),
+        });
+      }
+      if (going.length > 0) {
+        const ref = refTo(going);
+        texts.push({
+          code: "stop_making_text",
+          message: actionMessage("stop_making_text"),
+          reach: { count: going.length, of: ref },
+          call: { _tag: "edit", batch: [{ ref, patch: { makeText: "stop" } }] },
+        });
+      }
       return {
         total,
-        actions: [...(yield* setFixes(w, rows, keep)), ...remake, ...out, ...subtitles],
+        actions: [...(yield* setFixes(w, rows, keep)), ...remake, ...out, ...subtitles, ...texts],
       };
     });
   // The list's own speed limit, which a download under it without a nearer
@@ -18141,21 +18242,30 @@ export const makeTasks = (
   // paste or a few, so what is added after it needn't wait for it all, and the
   // queue's pause holds it, as it does a paste.  The queue tells how many
   // ended, and at the end how many lack some (`tasks_text_batch`).
+  // Texts (texts/texts.ts) asks for captions so too, a result at a time
+  // (`forTexts`): one of those it has of many waits as a batch's does, and none
+  // of them is in the queue's figure or its Stop, since Texts tells of them.
   // Why a task: it has the site's limits, the waits, the stop and the going on
   // after a restart that any request to a site needs.
   const workingFor = new Map<string, string>(); // each going on, to its result
   const workOn = new Map<string, string>(); // the other way
   const batched = new Map<string, string>(); // those of a batch, by the choices given, as JSON
+  const textsAsks = new Map<string, "alone" | "of_many">(); // Texts' own
   const goingFor = (result: string) => workOn.get(result);
-  const begins = (task: string, result: string, given?: Obj) => {
+  const begins = (task: string, result: string, given?: Obj, texts?: "alone" | "of_many") => {
     workingFor.set(task, result);
     workOn.set(result, task);
-    if (given !== undefined) batched.set(task, JSON.stringify(given));
+    if (texts !== undefined) textsAsks.set(task, texts);
+    else if (given !== undefined) batched.set(task, JSON.stringify(given));
   };
+  // One of many, which the queue's pause holds and which waits out a site's limits.
+  const ofMany = (task: string) => batched.has(task) || textsAsks.get(task) === "of_many";
+  const shownWork = () => [...workingFor].filter(([task]) => !textsAsks.has(task));
   const goesNoMore = (task: string) => {
     const result = workingFor.get(task);
     workingFor.delete(task);
     batched.delete(task);
+    textsAsks.delete(task);
     if (result !== undefined && workOn.get(result) === task) workOn.delete(result);
   };
   const oneAtATime = Semaphore.makeUnsafe(1);
@@ -18219,8 +18329,8 @@ export const makeTasks = (
       ...(plays === undefined ? {} : { "embed.showSubtitles": plays }),
     };
   };
-  // `choices`: about subtitles alone, all that is asked for.
-  const getText = (result: string, choices: Obj, session: Session) =>
+  // `choices`: about subtitles alone, all that is asked for.  `texts`: for Texts.
+  const getText = (result: string, choices: Obj, session: Session, texts?: "alone" | "of_many") =>
     oneAtATime.withPermits(1)(
       Effect.gen(function* () {
         if (goingFor(result) !== undefined) return "going" as const;
@@ -18241,7 +18351,12 @@ export const makeTasks = (
                 device, client, added)
               VALUES (${key}, ${JSON.stringify([{ _tag: "result", id: result }])}, ${profile},
                 ${language}, ${JSON.stringify({ ...choices, kind: src.kind, libraryType: "general" })}, ${at},
-                ${JSON.stringify({ ofResult: 1 })}, ${session.device}, ${session.client}, ${at})`;
+                ${JSON.stringify({
+                  ofResult: 1,
+                  ...(texts === undefined ? {} : { texts }),
+                  // What the queue's pause holds (`pausedOf`).
+                  ...(texts === "of_many" ? { batch: choices } : {}),
+                })}, ${session.device}, ${session.client}, ${at})`;
             yield* sql`
               INSERT INTO tasks_tasks (id, add_key, input, input_index, added, pin, library_type,
                 turn_order, item_site, item_id, of_result)
@@ -18250,7 +18365,7 @@ export const makeTasks = (
                 ${result})`;
           }),
         );
-        begins(id, result);
+        begins(id, result, undefined, texts);
         yield* hub.publish({ type: "task", key: id });
         yield* advance(id);
         return "started" as const;
@@ -18536,10 +18651,10 @@ export const makeTasks = (
         const r = result === undefined ? undefined : yield* env.snapshot(taskRecord(id, false));
         if (result === undefined || r === undefined || "ended" in r.state) return;
         // The queue's pause waits on the person too, who sees it there.
-        if (batched.has(id) && (yield* queueRow).want === "paused") return;
+        if (ofMany(id) && (yield* queueRow).want === "paused") return;
         const wait = "wait" in r.state ? r.state.wait : undefined;
         if (wait === undefined) return;
-        const lasts = batched.has(id) ? settles(id) : wouldEnd(id);
+        const lasts = ofMany(id) ? settles(id) : wouldEnd(id);
         if (!(waitsOnPerson(r) || (yield* lasts))) return;
         const hold = "hold" in wait ? wait.hold : undefined;
         const site = (hold?.params as { readonly site?: string } | undefined)?.site;
@@ -18585,6 +18700,25 @@ export const makeTasks = (
       yield* locked(task)(setWant(task, "cancelled", stampedBy(yield* stamp, session)));
       return true;
     });
+  // One Texts asked for among many goes on as one it asked for alone: no pause
+  // holds it, and a limit of hours ends it.
+  const textAlone = (result: string) =>
+    Effect.gen(function* () {
+      const task = goingFor(result);
+      if (task === undefined) return;
+      yield* locked(task)(
+        Effect.gen(function* () {
+          if (textsAsks.get(task) !== "of_many") return;
+          yield* sql`UPDATE tasks_adds
+            SET facts = json_remove(json_set(facts, '$.texts', 'alone'), '$.batch')
+            WHERE key = (SELECT add_key FROM tasks_tasks WHERE id = ${task})`;
+          textsAsks.set(task, "alone");
+          yield* advanceU(task);
+          yield* hub.publish({ type: "task", key: task });
+        }),
+      );
+      yield* endsIfHeld(task);
+    });
   // Since when a result's transcript is being got, and what it waits for.
   const transcriptGoing = (result: string) =>
     Effect.gen(function* () {
@@ -18618,7 +18752,7 @@ export const makeTasks = (
       const settled = Effect.gen(function* () {
         const task = goingFor(result);
         if (task === undefined) return { settled: true, held: false };
-        return batched.has(task) && (yield* queueRow).want === "paused"
+        return ofMany(task) && (yield* queueRow).want === "paused"
           ? { settled: true, held: true }
           : { settled: false, held: false };
       });
@@ -18654,19 +18788,20 @@ export const makeTasks = (
   // stops frees its slot for the next in line, which asks its site for nothing.
   const allGoing = Effect.gen(function* () {
     // In the order they began.
-    const [first] = workingFor;
+    const shown = shownWork();
+    const [first] = shown;
     if (first === undefined) return undefined;
     const going = yield* transcriptGoing(first[1]);
     if (going === undefined) return undefined;
     const busy = [...sites().runningTasks(), ...media().runningTasks()];
-    const wait = busy.some((id) => workingFor.has(id)) ? undefined : going.wait;
+    const wait = busy.some((id) => shown.some(([task]) => task === id)) ? undefined : going.wait;
     const asked =
       batched.size === 0
         ? undefined
         : (yield* sql<{ asked: number }>`SELECT asked FROM tasks_text_batch`)[0]?.asked;
-    const paused = workingFor.size === batched.size && (yield* queueRow).want === "paused";
+    const paused = shown.length === batched.size && (yield* queueRow).want === "paused";
     return {
-      count: workingFor.size,
+      count: shown.length,
       ...(asked === undefined ? {} : { together: { asked, done: asked - batched.size } }),
       since: going.since,
       ...(paused ? { paused: true as const } : wait === undefined ? {} : { wait }),
@@ -18680,7 +18815,7 @@ export const makeTasks = (
         Effect.gen(function* () {
           // Nobody waits to hear what a stopped batch left.
           if (batched.size > 0) yield* dropBatch;
-          return yield* Effect.forEach([...workingFor.keys()], (id) =>
+          return yield* Effect.forEach(shownWork(), ([id]) =>
             Effect.map(storeWant(id, "cancelled", by), (was) => ({ id, was })),
           );
         }),
@@ -18689,6 +18824,8 @@ export const makeTasks = (
       for (const x of there) yield* locked(x.id)(wantStored(x.id, "cancelled", x.was));
       return there.length > 0;
     });
+  // Open once `resumeResultWork` has said what a stop or a crash left going on.
+  const resultWorkKnown = Latch.makeUnsafe(false);
   // At a start: those a stop or a crash left go on, but one that had ended,
   // or whose result was removed.
   const resumeResultWork = Effect.gen(function* () {
@@ -18699,10 +18836,10 @@ export const makeTasks = (
         SELECT 1 FROM library_results WHERE id = ${t.of_result} AND deleted IS NULL`;
       if (t.ended === null && there.length > 0) {
         const a = yield* addRow(t.add_key);
-        begins(t.id, t.of_result!, a && batchOf(a));
+        begins(t.id, t.of_result!, a && batchOf(a), a && textsOf(a));
       } else yield* locked(t.id)(resultWorkGone(t));
     }
-  });
+  }).pipe(Effect.ensuring(resultWorkKnown.open));
   const removeById = (id: string, session: Session) =>
     Effect.flatMap(taskRow(id), (t) => (t === undefined ? Effect.void : removeTask(t, session)));
   // A task its cancel leaves unended, its move to finish, goes once it ends.
@@ -24665,6 +24802,16 @@ export const makeTasks = (
         return out;
       },
     );
+  // Which of these tasks there are, a list's own aside once it has downloads.
+  const downloadsAmong = (tasks: ReadonlyArray<string>) =>
+    Effect.map(
+      sql<{ id: string }>`
+        SELECT t.id FROM tasks_tasks t
+        WHERE t.id IN (SELECT value FROM json_each(${JSON.stringify(tasks)}))
+          AND NOT EXISTS (SELECT 1 FROM tasks_decisions d
+            WHERE d.walk_task = t.id AND d.task IS NOT NULL)`,
+      (rows) => rows.map((r) => r.id),
+    );
   // The result each of these tasks' records shows, the newest it made, and its
   // size; a task that made none is absent.
   const newestMade = (tasks: ReadonlyArray<string>) =>
@@ -29690,6 +29837,8 @@ export const makeTasks = (
     advance,
     givenTo,
     taskRecord,
+    // The results each of these downloads made (`resultsMade`), a Change file's too.
+    resultsMade,
     // The tasks whose record each of these changes of results may have
     // changed, by result: the task that made it, whose record names it
     // (records.ts, TaskRecord's `result`), and each remake of it, whose
@@ -30066,6 +30215,12 @@ export const makeTasks = (
         };
       }),
     taskIdsOf: waitIds,
+    /** The same, but for those whose texts aren't the set's (`textsOfSet`). */
+    textTasksOf: (ref: WaitRef) =>
+      Effect.flatMap(waitIds(ref), (tasks) =>
+        textsOfSet("where" in ref ? ref.where : "id" in ref ? { ids: [ref.id] } : {}, tasks),
+      ),
+    downloadsAmong,
     exists: (
       ref:
         | { readonly _tag: "task"; readonly id: string }
@@ -30693,9 +30848,47 @@ export const makeTasks = (
       stop: stopTranscript,
       going: transcriptGoing,
       settled: transcriptSettled,
-      results: () => [...workingFor.values()],
+      results: () => shownWork().map(([, result]) => result),
       all: allGoing,
       stopAll: stopAllText,
+      /**
+       * What Texts asks sites for: the captions of results, their text alone in
+       * the language spoken.  How one ended is told on its result
+       * (`library.transcriptTold`); told nothing, a person stopped it.
+       */
+      forTexts: {
+        /** Waits, after a start, until what the last one left going on is known. */
+        known: resultWorkKnown.await,
+        /**
+         * Asks for one: `started`, `going` where something else gets its text or
+         * subtitles already, or `none` where no link of it is known.  `ofMany`:
+         * the queue's pause holds it, and it waits out a site's limits, where one
+         * asked for alone ends at a long one.
+         */
+        ask: (result: string, ofMany: boolean) =>
+          Effect.flatMap(settings.thisDevice, (device) =>
+            getText(result, textOnly, { device, client: "core" }, ofMany ? "of_many" : "alone"),
+          ),
+        /** Goes on with Texts' own asking of many for these as for ones asked for alone. */
+        alone: (results: ReadonlyArray<string>) =>
+          Effect.forEach(results, textAlone, { discard: true }),
+        /** Whether Texts' own asking goes on for it. */
+        asking: (result: string) => textsAsks.has(goingFor(result) ?? ""),
+        /** Whether anything gets its text or subtitles. */
+        going: (result: string) => goingFor(result) !== undefined,
+        /** Whether the queue is paused, so nothing of many asks a site. */
+        paused: Effect.map(queueRow, (q) => q.want === "paused"),
+        /** Ends Texts' own asking for these. */
+        stop: (results: ReadonlyArray<string>) =>
+          Effect.forEach(
+            results,
+            (r) =>
+              textsAsks.has(goingFor(r) ?? "")
+                ? stopTranscript(r, { device: "", client: "core" })
+                : Effect.void,
+            { discard: true },
+          ),
+      },
     },
 
     // The writes that put downloads of an earlier Arroxy here, for the

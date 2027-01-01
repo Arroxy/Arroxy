@@ -92,10 +92,13 @@ import { tips } from "./migrations/tips.ts";
 import { folders } from "./migrations/folders.ts";
 import { gates } from "./migrations/gates.ts";
 import { listFiles } from "./migrations/list-files.ts";
+import { reading } from "./migrations/reading.ts";
+import { texts } from "./migrations/texts.ts";
 import { transcriptWork } from "./migrations/transcript-work.ts";
 import { unkeyed } from "./migrations/unkeyed.ts";
 import { waitingLinks } from "./migrations/waiting-links.ts";
 import { words } from "./migrations/words.ts";
+import { offInRelease } from "@arroxy/contract/areas";
 import { replaceDamagedTexts } from "./damaged-texts.ts";
 import { randomId } from "./ids.ts";
 import { STARTING_PROFILE } from "./shipped.ts";
@@ -110,7 +113,7 @@ import { dataFolderFiles as files, isFull as isDriveFull } from "./files.ts";
 // test/captured/databases holds each release's database and the hash of
 // each migration it ran, which fail an edit; a release saves its own before
 // its tag, or its build is refused (scripts/saved-databases.ts).
-export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
+const shipped: ReadonlyArray<ReadonlyArray<string>> = [
   first,
   second,
   appearance,
@@ -162,7 +165,12 @@ export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   terms,
   paces,
   postTurns,
+  reading,
 ];
+/** What a core with every area on runs: a release's, then what no release keeps yet. */
+export const allMigrations: ReadonlyArray<ReadonlyArray<string>> = [...shipped, texts];
+/** What a release runs: what makes texts waits until one turns that on (contract, areas.ts). */
+export const migrations = offInRelease.includes("speech") ? shipped : allMigrations;
 export const SCHEMA = migrations.length;
 // The last schema of a version that only freed what it deleted
 // (`secure_delete`), 1.2.0's to 1.2.2's.
@@ -502,17 +510,21 @@ const openWhenFree = (file: string) =>
 // one transaction, so a failure leaves it as it was.  The version is read
 // inside it, never taken from an earlier look.  `last` runs in it too, before
 // it commits.
-const migrate = (sql: SqlClient.SqlClient, last: Effect.Effect<void, unknown> = Effect.void) =>
+const migrate = (
+  sql: SqlClient.SqlClient,
+  run: typeof migrations,
+  last: Effect.Effect<void, unknown> = Effect.void,
+) =>
   sql.withTransaction(
     Effect.gen(function* () {
       const rows = yield* sql.unsafe<{ user_version: number }>("PRAGMA user_version");
-      for (const statements of migrations.slice(rows[0]?.user_version ?? 0))
+      for (const statements of run.slice(rows[0]?.user_version ?? 0))
         for (const s of statements) {
           yield* sql.unsafe(s);
           // Whoever asks meanwhile hears that the database is being updated.
           yield* Effect.promise(() => new Promise<void>((next) => setImmediate(next)));
         }
-      yield* sql.unsafe(`PRAGMA user_version = ${SCHEMA}`);
+      yield* sql.unsafe(`PRAGMA user_version = ${run.length}`);
       yield* last;
     }),
   );
@@ -525,8 +537,12 @@ const SQLITE_ERROR = 1;
 // in the log.  The replacing is part of the second try's transaction, so where
 // that fails too the database stays as it was; the copy made before keeps the
 // text.
-const migrateDamaged = (sql: SqlClient.SqlClient, last: Effect.Effect<void, unknown>) =>
-  migrate(sql, last).pipe(
+const migrateDamaged = (
+  sql: SqlClient.SqlClient,
+  run: typeof migrations,
+  last: Effect.Effect<void, unknown>,
+) =>
+  migrate(sql, run, last).pipe(
     Effect.catchCause((cause) => {
       if (sqliteCode(Cause.squash(cause)) !== SQLITE_ERROR) return Effect.failCause(cause);
       return sql
@@ -534,7 +550,7 @@ const migrateDamaged = (sql: SqlClient.SqlClient, last: Effect.Effect<void, unkn
           Effect.gen(function* () {
             const at = (yield* sql.unsafe<{ user_version: number }>("PRAGMA user_version"))[0]!;
             // Where the upgrade makes them anew, they would refuse the mend.
-            if (at.user_version <= migrations.indexOf(damagedWords))
+            if (at.user_version <= run.indexOf(damagedWords))
               for (const s of dropUnguarded) yield* sql.unsafe(s);
             const replaced = yield* replaceDamagedTexts(sql);
             if (replaced.length === 0) return yield* Effect.failCause(cause);
@@ -542,7 +558,7 @@ const migrateDamaged = (sql: SqlClient.SqlClient, last: Effect.Effect<void, unkn
             // damaged one stay in the indexes over its words.
             yield* sql.unsafe("REINDEX tasks_adds");
             yield* sql.unsafe("REINDEX tasks_tasks");
-            yield* migrate(sql, last);
+            yield* migrate(sql, run, last);
             return replaced;
           }),
         )
@@ -671,6 +687,9 @@ export const openDatabase = (
   onMigrating: (from: number, to: number) => Effect.Effect<void>,
   options: {
     readonly onCreate?: OnCreate;
+    // A release's tables alone (`migrations`), else every area's.  A database
+    // of the second is newer than a release's core takes.
+    readonly asRelease?: boolean;
     // Called when another program starts or stops holding the database past
     // `HELD_AFTER`; it must not touch the database.
     readonly heldChanged?: Effect.Effect<void>;
@@ -684,6 +703,8 @@ export const openDatabase = (
 ): Effect.Effect<Opened, unknown, Scope.Scope> =>
   Effect.gen(function* (): Effect.fn.Return<Opened, unknown, Scope.Scope> {
     const file = path.join(dataFolder, "arroxy.db");
+    const run = options.asRelease === true ? migrations : allMigrations;
+    const newest = run.length;
     if (!(yield* files.exists(file))) {
       const building = `${file}.building`;
       for (const f of [building, `${building}-wal`, `${building}-shm`]) yield* files.remove(f);
@@ -692,7 +713,7 @@ export const openDatabase = (
           const sql = yield* open(building);
           yield* sql.withTransaction(
             Effect.gen(function* () {
-              yield* migrate(sql);
+              yield* migrate(sql, run);
               yield* seed(sql, at);
               if (options.onCreate !== undefined)
                 yield* sql.withTransaction(Effect.suspend(() => options.onCreate!(sql))).pipe(
@@ -706,12 +727,12 @@ export const openDatabase = (
       yield* files.rename(building, file);
     }
     const schema = yield* schemaWhenFree(file);
-    if (schema > SCHEMA)
+    if (schema > newest)
       return { _tag: "failed", failure: { code: "database_newer", params: { schema } } };
     const inner = yield* openWhenFree(file);
     const wait = makeWait(options.heldChanged ?? Effect.void);
     const sql = yield* waiting(inner, wait, options.refusedFull ?? Effect.void);
-    if (schema < SCHEMA) {
+    if (schema < newest) {
       const backups = path.join(dataFolder, "backups");
       yield* files.mkdir(backups, 0o700);
       const name = `arroxy-schema-${schema}.db`;
@@ -720,7 +741,7 @@ export const openDatabase = (
       const copying = `${backup}.part`;
       for (const f of [copying, `${copying}-journal`]) yield* files.remove(f);
       // Said before the copy, which can take as long as the rest.
-      yield* onMigrating(schema, SCHEMA);
+      yield* onMigrating(schema, newest);
       const copied = yield* Effect.exit(
         Effect.gen(function* () {
           yield* sql.backup(copying);
@@ -745,7 +766,7 @@ export const openDatabase = (
       // update and why: the boot failure carries only the version and the copy.
       const failure = yield* Effect.andThen(
         oweWhole(dataFolder, schema <= FREED_ONLY),
-        migrateDamaged(sql, roomToWriteBack(sql, file)),
+        migrateDamaged(sql, run, roomToWriteBack(sql, file)),
       ).pipe(
         Effect.as(undefined),
         Effect.catchCause((cause) =>
@@ -767,7 +788,7 @@ export const openDatabase = (
       );
     }
     // As part of the update, or of the start after one that was cut short.
-    yield* writeWhole(dataFolder, onMigrating(schema, SCHEMA));
+    yield* writeWhole(dataFolder, onMigrating(schema, newest));
     const reading = SqliteClient.make({ filename: file, readonly: true, busyTimeout: 0 }).pipe(
       Effect.provide(Reactivity.layer),
     );

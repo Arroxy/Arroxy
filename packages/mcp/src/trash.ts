@@ -6,6 +6,7 @@
 // them, and removes just those.  Elsewhere the agent is told to ask, and its
 // word has to be taken.
 
+import { forgetsIn, forgetsText, forgetsWhat } from "@arroxy/client/forgets";
 import { codeKey } from "@arroxy/client/text";
 import { english } from "./core.ts";
 import { pageWords } from "./pageWords.ts";
@@ -133,13 +134,21 @@ const listed = ({ titles, count }: Named): ReadonlyArray<string> => [
   ...(titles.length > 0 && count > titles.length ? [`and ${count - titles.length} more`] : []),
 ];
 
-/** The form that asks whether the files of `named`, the results `payload` removes, go to the trash. */
+/** The line that says what goes for good, as `report`, a removal's dry run, counts it; none for nothing. */
+export const goesForGood = (report: Obj): ReadonlyArray<string> => {
+  const line = forgetsText(english, "en", forgetsIn(report));
+  return line === undefined ? [] : [line];
+};
+
+/** The form that asks whether the files of `named`, the results `payload` removes, go to the trash; `report` is its dry run's, where the core makes texts. */
 export const resultsForm = ({
   named: of,
   payload,
+  report,
 }: {
   readonly named: Named;
   readonly payload: Obj;
+  readonly report: Obj;
 }): readonly [form: Ask["form"], state: State & Obj] => [
   {
     message: [
@@ -147,6 +156,7 @@ export const resultsForm = ({
         ? "Move this download's files to the trash?"
         : `Move the files of these ${of.count} downloads to the trash?`,
       ...listed(of),
+      ...goesForGood(report),
     ].join("\n"),
     requestedSchema: choice([{ const: "move", title: "Move to the trash" }]),
   },
@@ -210,6 +220,7 @@ export const trashForm = (
   const hasOlder = asked.some((q) => q.unknown !== undefined);
   if (go + gone === 0 && !hasOlder) return undefined;
   const stays = asked.flatMap((q) => q.stays);
+  const olderTake = forgetsWhat(english, "en", forgetsIn(report, "unknownToo"));
   const left = sum((q) => q.staying) - Math.min(SHOWN, stays.length);
   const batch = (code: string) =>
     results.flatMap((r) => {
@@ -229,6 +240,7 @@ export const trashForm = (
           ? [`${refused.length} of what was asked for changed meanwhile or isn't there, and stays.`]
           : []),
         ...(gone > 0 ? [`${files(gone)} can't be found any more.`] : []),
+        ...goesForGood(report),
         ...stays
           .slice(0, SHOWN)
           .map((s) => `Stays: ${pageWords(s.title, "one without a title")} (${whyOf(s.why)})`),
@@ -240,6 +252,9 @@ export const trashForm = (
                 : `${unknown === 1 ? "1 older thing was" : `${unknown} older things were`} here before Arroxy kept track of what you added yourself, with ${files(older)}. They stay unless you say so.`,
             ]
           : []),
+        ...(olderTake === undefined
+          ? []
+          : [`Also deleted for good if the older ones go: ${olderTake}.`]),
       ].join("\n"),
       requestedSchema: choice([
         ...(go + gone > 0 ? [{ const: "move", title: "Move to the trash" }] : []),

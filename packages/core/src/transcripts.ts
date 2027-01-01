@@ -25,17 +25,19 @@
 //   * the marks `highlight()` puts in the stored text, read into hits:
 //     a hit's line is the count of line breaks before its mark.
 //
-// A result may have several transcripts, one per source and language, one of
-// them its current one: one in the spoken language
-// before one that isn't, the uploader's captions before the site's
-// automatic ones, then the newest.  A search reads them all, and answers the
-// current one where that says the words; passages are read of it, unless told
-// which.
+// An owner may have several transcripts, one per source and language, and one
+// alone heard in its sound, one of them its current one (`choose`).  A search
+// reads them all, and answers the current one where that says the words;
+// passages are read of it, unless told which.  The same text kept again keeps
+// its row, so no translation is parted from it; another text in its place
+// leaves its translations, which then read alone.
 //
 // The lines are kept on the item's own clock.  A result's file may hold less
 // of the item, and a found file's subtitles are on its own clock (`Held` as
 // if it held the whole), so `hits` and `passages` are told what it holds (`Held`),
-// leave out what was said in the rest, and give the file's times.
+// leave out what was said in the rest, and give the file's times.  Text heard in
+// a file nobody can say the stretches of stays on that file's clock, as its
+// `timed_to` says.
 //
 // A rowid is always bound as an integer (`CAST(? AS INTEGER)`): a
 // JavaScript number binds as REAL, and FTS5 then drops the rowid
@@ -44,11 +46,25 @@
 import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
 import type { Kept } from "@arroxy/engine/processor";
+import { mapSpan } from "./media-cuts.ts";
 import { clock, type Line, passagesOf, placedLines } from "./media-transcript.ts";
 import { type Micros, rfc3339 } from "./time.ts";
 
-/** `file`: subtitles beside or inside a file the person had already. */
-export type TranscriptSource = "uploaded" | "automatic" | "file";
+/**
+ * `file`: subtitles beside or inside a file the person had already.  `speech`
+ * and `translated` are made here, by a model or a service.
+ */
+export type TranscriptSource = "uploaded" | "automatic" | "file" | "speech" | "translated";
+/** A word of a line: when it is said, and where it stands in the line's text, `to` excluded. */
+export interface Word {
+  readonly at: number;
+  readonly end: number;
+  readonly from: number;
+  readonly to: number;
+}
+export interface HeardLine extends Line {
+  readonly words?: ReadonlyArray<Word> | undefined;
+}
 export type TranscriptMissing =
   | "no_captions"
   | "no_spoken_captions"
@@ -61,7 +77,8 @@ export type TranscriptMissing =
 
 // What making a transcript came to: one, made from its source's lines, or
 // why there is none.  `madeBy` says what made it (for captions: the site,
-// the track's tag and its format).
+// the track's tag and its format; for one made here: its `name` as people know
+// it, and `byYou` where the person asked for the sound's own words).
 export type Outcome =
   | {
       readonly _tag: "made";
@@ -69,7 +86,7 @@ export type Outcome =
       readonly language?: string | undefined;
       readonly inSpokenLanguage: boolean;
       readonly madeBy: { readonly [k: string]: unknown };
-      readonly lines: ReadonlyArray<Line>;
+      readonly lines: ReadonlyArray<HeardLine>;
     }
   | {
       readonly _tag: "missing";
@@ -88,7 +105,7 @@ export interface Held {
   readonly kept?: ReadonlyArray<Kept> | undefined;
   readonly chapters?: ReadonlyArray<number> | undefined;
 }
-/** Whose a transcript is: a result's, or a file's in a folder of the person's own; read by either's id. */
+/** Whose a transcript is: a result's, or a file's of the person's own; read by either's id. */
 export type Owner = { readonly result: string } | { readonly found: string };
 
 // Which of an owner's transcripts: absent, its current one.
@@ -125,6 +142,7 @@ interface SearchedTranscript {
   readonly language: string | null;
   readonly current: number;
   readonly times: Uint8Array;
+  readonly timed_to: string | null;
 }
 
 // Hits that start this close to a moment's first are part of it, and a
@@ -132,6 +150,8 @@ interface SearchedTranscript {
 export const MERGE_MS = 8000;
 // The hits a result's record shows.
 export const TOP_HITS = 3;
+// How many characters tell a video by how it begins: three lines of a card.
+const BEGINS = 240;
 // About how many characters a hit shows around its match.
 export const AROUND = 100;
 // How many words apart the words of a search may be said.
@@ -211,6 +231,60 @@ const linesOf = (text: string, times: Uint8Array): ReadonlyArray<Line> => {
     }));
 };
 
+// The words of `lines` as kept: five numbers each, its line, when it is said,
+// and where it stands in that line as shown, which `stored` may have shortened.
+const wordsOf = (lines: ReadonlyArray<HeardLine>) => {
+  const all: Array<number> = [];
+  lines.forEach((l, i) => {
+    const place = (n: number) => shown(stored(l.text.slice(0, n))).length;
+    for (const w of l.words ?? []) all.push(i, w.at, w.end, place(w.from), place(w.to));
+  });
+  return all.length === 0 ? null : new Uint8Array(new Int32Array(all).buffer);
+};
+const wordsByLine = (words: Uint8Array | null) => {
+  const out = new Map<number, Array<Word>>();
+  if (words === null) return out;
+  const t = new DataView(words.buffer, words.byteOffset, words.byteLength);
+  for (let i = 0; i + 20 <= t.byteLength; i += 20) {
+    const [line, at, end, from, to] = [0, 4, 8, 12, 16].map((n) => t.getInt32(i + n, true));
+    const its = out.get(line!) ?? [];
+    its.push({ at: at!, end: end!, from: from!, to: to! });
+    out.set(line!, its);
+  }
+  return out;
+};
+
+/**
+ * Lines told by the clock of a file that holds only `kept` of its item, put on
+ * the item's: what `placedLines` gives back for that file.
+ */
+export const onItemsClock = (
+  lines: ReadonlyArray<HeardLine>,
+  kept: ReadonlyArray<Kept> | undefined,
+): ReadonlyArray<HeardLine> => {
+  if (kept === undefined || kept.length === 0) return lines;
+  // `last`: the moment one ends, which is still in the stretch it ends with.
+  const there = (t: number, last: boolean) => {
+    let offset = 0;
+    for (const [i, k] of kept.entries()) {
+      const lasts = (k.to ?? Number.POSITIVE_INFINITY) - k.from;
+      if (i === kept.length - 1 || t < offset + lasts || (last && t === offset + lasts))
+        return k.from + t - offset;
+      offset += lasts;
+    }
+    return t;
+  };
+  const moved = <A extends { readonly at: number; readonly end: number }>(x: A): A => ({
+    ...x,
+    at: there(x.at, false),
+    end: there(x.end, x.end > x.at),
+  });
+  return lines.map((l) => ({
+    ...moved(l),
+    ...(l.words === undefined ? {} : { words: l.words.map(moved) }),
+  }));
+};
+
 // Each line of `highlight()`'s output as shown, with where it is marked;
 // a match that runs on past a line break is marked to the line's end,
 // and on the next line from its start.
@@ -273,44 +347,94 @@ const around = (
   };
 };
 
+// A translation alone doesn't count: what the video says is still missing.
+const ofResults =
+  "SELECT result FROM library_transcripts WHERE result IS NOT NULL AND source <> 'translated'";
 /** The rows `r` of `library_results` with a transcript kept, or, `false`, the videos and sounds with none. */
 export const transcribed = (kept: boolean) =>
   kept
-    ? "r.id IN (SELECT result FROM library_transcripts WHERE result IS NOT NULL)"
-    : `r.kind IN ('video', 'audio') AND r.deleted IS NULL
-       AND r.id NOT IN (SELECT result FROM library_transcripts WHERE result IS NOT NULL)`;
+    ? `r.id IN (${ofResults})`
+    : `r.kind IN ('video', 'audio') AND r.deleted IS NULL AND r.id NOT IN (${ofResults})`;
 
 /**
- * The rows `i` of `library_items` a file of which, downloaded or in a folder
- * of the person's own, has a transcript kept; `false`, those a video or sound
- * of which was downloaded and no file of which has one.
+ * The rows `i` of `library_items` a file of which, downloaded or the person's
+ * own, has a transcript kept; `false`, those with a video or sound that can be
+ * read and no file of which has one.
  */
-export const itemTranscribed = (kept: boolean) => {
-  // The text itself is never read: both indexes hold all this asks for.
-  const has = `SELECT r.item_site, r.item_id FROM library_transcripts t
-      JOIN library_results r ON r.id = t.result
-    WHERE t.result IS NOT NULL AND r.deleted IS NULL
-    UNION ALL SELECT f.item_site, f.item_id FROM library_transcripts t
-      JOIN library_found f ON f.id = t.found
-    WHERE t.found IS NOT NULL AND f.item_site IS NOT NULL`;
-  // Taken away as one set: a NOT IN of thousands took ten times as long.
+export const itemTranscribed = (kept: boolean) => `(i.site, i.id) IN (${thingsSaying(kept)})`;
+
+/**
+ * As `itemTranscribed`, a list judged by what it holds, nested lists
+ * included, but for what was taken out of it: with one where anything in it has one.
+ */
+export const itemTranscribedWithin = (kept: boolean) => {
+  // Up from the things to the lists that hold them, so each hold is read once.
+  const up = (of: string) => `WITH RECURSIVE up (site, id) AS (
+      SELECT * FROM (${of})
+      UNION SELECT h.list_site, h.list_id FROM up u
+        CROSS JOIN library_items t ON t.site = u.site AND t.id = u.id AND t.taken_out IS NULL
+        CROSS JOIN library_holds h ON h.site = u.site AND h.id = u.id)
+    SELECT site, id FROM up`;
+  const has = up(thingsSaying(true));
   return `(i.site, i.id) IN (${
-    kept
-      ? has
-      : `SELECT r.item_site, r.item_id FROM library_results r
-           WHERE r.kind IN ('video', 'audio') AND r.deleted IS NULL
-         EXCEPT SELECT * FROM (${has})`
+    kept ? has : `SELECT * FROM (${up(thingsSaying(false))}) EXCEPT SELECT * FROM (${has})`
   })`;
 };
 
-export const makeTranscripts = (sql: SqlClient.SqlClient) => {
-  // Marks the result's current transcript, as the comment at the top says.
+/**
+ * Which of `itemTranscribed`'s two sets the row `i` of `library_items` is in: 1 for `true`, 0 for
+ * `false`, -1 for neither.  For counting both at once: it looks up each item's own files, so it
+ * costs what the items asked about are, not what the library holds.
+ */
+export const itemTranscript = (() => {
+  const said = (owner: string) => `EXISTS (SELECT 1 FROM library_transcripts t
+    WHERE t.${owner} IS NOT NULL AND t.source <> 'translated' AND t.${owner} = `;
+  return `max(
+    ifnull((SELECT max(CASE WHEN ${said("result")} r.id) THEN 1
+        WHEN r.kind IN ('video', 'audio') THEN 0 END)
+      FROM library_results r
+      WHERE r.item_site = i.site AND r.item_id = i.id AND r.deleted IS NULL), -1),
+    ifnull((SELECT max(CASE WHEN ${said("found")} f.id) THEN 1
+        WHEN f.inspect <> 'failed' THEN 0 END)
+      FROM library_found f WHERE f.item_site = i.site AND f.item_id = i.id), -1))`;
+})();
+
+// The things, as rows of a site and an id.
+const thingsSaying = (kept: boolean) => {
+  // The text itself is never read: both indexes hold all this asks for.
+  const has = `SELECT r.item_site, r.item_id FROM library_transcripts t
+      JOIN library_results r ON r.id = t.result
+    WHERE t.result IS NOT NULL AND t.source <> 'translated' AND r.deleted IS NULL
+    UNION ALL SELECT f.item_site, f.item_id FROM library_transcripts t
+      JOIN library_found f ON f.id = t.found
+    WHERE t.found IS NOT NULL AND t.source <> 'translated' AND f.item_site IS NOT NULL`;
+  // Taken away as one set: a NOT IN of thousands took ten times as long.
+  return kept
+    ? has
+    : `SELECT r.item_site, r.item_id FROM library_results r
+         WHERE r.kind IN ('video', 'audio') AND r.deleted IS NULL
+       UNION ALL SELECT f.item_site, f.item_id FROM library_found f
+         WHERE f.item_site IS NOT NULL AND f.inspect <> 'failed'
+       EXCEPT SELECT * FROM (${has})`;
+};
+
+/** `kept`: whether the database keeps translations that aren't whole yet (db.ts, `migrations`). */
+export const makeTranscripts = (sql: SqlClient.SqlClient, kept = true) => {
+  // Marks the one of an owner's that is read when none is named.  First, words
+  // from the sound the person asked for.  Then those in the language spoken,
+  // subtitles beside a file that name no language among them, a person's own
+  // captions before what Arroxy heard, and that before the site's automatic
+  // ones; then those in another language, and the newest.  A translation is
+  // read only where nothing else is left.
   const choose = (owner: string) =>
     Effect.gen(function* () {
       yield* sql`UPDATE library_transcripts SET current = 0 WHERE owner = ${owner} AND current = 1`;
       yield* sql`UPDATE library_transcripts SET current = 1 WHERE id = (
         SELECT id FROM library_transcripts WHERE owner = ${owner}
-        ORDER BY in_spoken_language DESC, source = 'uploaded' DESC, made DESC, id DESC
+        ORDER BY source = 'translated', (made_by ->> '$.byYou') IS 1 DESC,
+          (in_spoken_language = 1 OR (source = 'file' AND language IS NULL)) DESC,
+          source IN ('uploaded', 'file') DESC, source = 'speech' DESC,
+          in_spoken_language DESC, made DESC, id DESC
         LIMIT 1)`;
     });
   const textOf = (owner: string, which?: Which) =>
@@ -320,17 +444,34 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
         found: string | null;
         text: string;
         times: Uint8Array;
+        words: Uint8Array | null;
+        timed_to: string | null;
         source: string;
         language: string | null;
         in_spoken_language: number;
+        of: number | null;
+        name: string | null;
       }>`
-        SELECT id, found, text, times, source, language, in_spoken_language FROM library_transcripts WHERE owner = ${owner} AND ${
-          which === undefined
-            ? sql`current = 1`
-            : sql`source = ${which.source} AND language IS ${which.language ?? null}`
-        }`,
+        SELECT id, found, text, times, words, timed_to, source, language, in_spoken_language, of,
+          made_by ->> '$.name' AS name FROM library_transcripts WHERE owner = ${owner} AND ${
+            which === undefined
+              ? sql`current = 1`
+              : sql`source = ${which.source} AND language IS ${which.language ?? null}`
+          }`,
       (rows) => rows[0],
     );
+  // The translation into `language` of the transcript in row `id`, line for line.
+  const translationOf = (id: number, language: string) =>
+    Effect.map(
+      sql<{ id: number; text: string }>`SELECT id, text FROM library_transcripts
+        WHERE of = CAST(${id} AS INTEGER) AND language = ${language}`,
+      ([row]) => row && { id: row.id, lines: row.text.split("\n").map(shown) },
+    );
+  // A line with its translation; one the translator gave nothing for has none.
+  const withUnder = <L extends object>(l: L, under: string | undefined) => ({
+    ...l,
+    ...(under === undefined || under.trim() === "" ? {} : { under }),
+  });
   // `highlight()` of each of these transcripts that says `query`, by id.
   // One read finds the words once for all of them: each read of its own would
   // go through every transcript that says a common word again.  `+`: SQLite
@@ -344,16 +485,55 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
       (rows) => new Map(rows.map((r) => [r.id, r.marked])),
     );
 
-  // Keeps one an owner has, not yet its current one (`choose`).
-  const insert = (o: Owner, made: Extract<Outcome, { _tag: "made" }>, at: Micros) => {
-    const [result, found] = "result" in o ? [o.result, null] : [null, o.found];
-    return sql`INSERT INTO library_transcripts
-      (result, found, source, language, in_spoken_language, made_by, timed_to, made, current, text, times)
-      VALUES (${result}, ${found}, ${made.source}, ${made.language ?? null},
-        ${made.inSpokenLanguage ? 1 : 0}, ${JSON.stringify(made.madeBy)}, ${found}, ${at}, 0,
-        ${made.lines.map((l) => stored(l.text)).join("\n")}, ${timesOf(made.lines)})`;
+  // Keeps one of an owner's, not yet its current one (`choose`), in place of
+  // the one from its source in its language; of speech, of any.  One that says
+  // the same at the same times stays the row it is.
+  // `of`: of a translation, the row it was made from.  `timedTo`: the file
+  // whose clock its lines are on, where not the item's.
+  const keepOne = (
+    o: Owner,
+    made: Extract<Outcome, { _tag: "made" }>,
+    at: Micros,
+    { of = null, timedTo = null }: { of?: number | null; timedTo?: string | null } = {},
+  ) =>
+    Effect.gen(function* () {
+      const [result, found] = "result" in o ? [o.result, null] : [null, o.found];
+      const language = made.language ?? null;
+      const spoken = made.inSpokenLanguage ? 1 : 0;
+      const madeBy = JSON.stringify(made.madeBy);
+      const text = made.lines.map((l) => stored(l.text)).join("\n");
+      const times = timesOf(made.lines);
+      const words = wordsOf(made.lines);
+      const to = found ?? timedTo;
+      const its = sql`owner = ${result ?? found} AND source = ${made.source}`;
+      const same = yield* sql<{ id: number }>`
+        UPDATE library_transcripts SET in_spoken_language = ${spoken}, made_by = ${madeBy},
+          timed_to = ${to}, made = ${at}, words = ${words}, of = ${of}
+        WHERE id = (SELECT id FROM library_transcripts WHERE ${its} AND language IS ${language}
+          AND text = ${text} AND times = ${times} LIMIT 1) RETURNING id`;
+      yield* sql`DELETE FROM library_transcripts WHERE ${its}
+        AND (source = 'speech' OR language IS ${language})
+        AND id IS NOT CAST(${same[0]?.id ?? null} AS INTEGER)`;
+      if (same.length > 0) return;
+      yield* sql`INSERT INTO library_transcripts
+        (result, found, source, language, in_spoken_language, made_by, timed_to, made, current,
+          text, times, words, of)
+        VALUES (${result}, ${found}, ${made.source}, ${language}, ${spoken}, ${madeBy}, ${to},
+          ${at}, 0, ${text}, ${times}, ${words}, ${of})`;
+    });
+  // The texts of these owners that were made here, a translation that isn't whole yet
+  // among them, since its lines may be paid for.
+  const madeHere = (owners: ReadonlyArray<string>) => {
+    const theirs = sql`t.owner IN (SELECT value FROM json_each(${JSON.stringify(owners)}))`;
+    const whole = sql`SELECT t.owner, t.source, t.language FROM library_transcripts t
+        WHERE ${theirs} AND t.source IN ('speech', 'translated')`;
+    if (!kept) return whole;
+    return sql`${whole}
+      UNION SELECT t.owner, 'translated', l.language FROM library_transcripts t
+        CROSS JOIN translated_lines l ON l.of = t.id WHERE ${theirs}`;
   };
-  // The transcripts an owner has, its current one first.
+  // The transcripts an owner has, its current one first.  `earlier`: a
+  // translation of a text that is gone, or that another is read in place of.
   const listOf = (owner: string) =>
     Effect.map(
       sql<{
@@ -363,14 +543,38 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
         made: number;
         current: number;
         times: Uint8Array;
-      }>`SELECT source, language, in_spoken_language, made, current, times
-        FROM library_transcripts WHERE owner = ${owner} ORDER BY current DESC, made DESC, id DESC`,
+        name: string | null;
+        by_you: number | null;
+        without: number | null;
+        of_source: string | null;
+        of_language: string | null;
+        of_current: number | null;
+      }>`SELECT t.source, t.language, t.in_spoken_language, t.made, t.current, t.times,
+          t.made_by ->> '$.name' AS name, t.made_by ->> '$.byYou' AS by_you,
+          t.made_by ->> '$.without' AS without, o.source AS of_source, o.language AS of_language,
+          o.current AS of_current
+        FROM library_transcripts t LEFT JOIN library_transcripts o ON o.id = t.of
+        WHERE t.owner = ${owner} ORDER BY t.current DESC, t.made DESC, t.id DESC`,
       (rows) =>
         rows.map((r) => {
           const t = new DataView(r.times.buffer, r.times.byteOffset, r.times.byteLength);
           return {
             source: r.source as TranscriptSource,
             ...(r.language === null ? {} : { language: r.language }),
+            ...(r.of_source === null
+              ? {}
+              : {
+                  of: {
+                    source: r.of_source as TranscriptSource,
+                    ...(r.of_language === null ? {} : { language: r.of_language }),
+                  },
+                }),
+            ...(r.by_you === 1 ? { byYou: true as const } : {}),
+            ...(r.name === null ? {} : { madeWith: r.name }),
+            ...(r.without === null ? {} : { untranslated: r.without }),
+            ...(r.source === "translated" && r.of_current !== 1 && rows[0]!.source !== "translated"
+              ? { earlier: true as const }
+              : {}),
             inSpokenLanguage: r.in_spoken_language === 1,
             made: rfc3339(r.made as Micros),
             current: r.current === 1,
@@ -378,6 +582,10 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
           };
         }),
     );
+
+  // What a transcript is placed by: one on its own file's clock, by nothing.
+  const heldFor = (t: { readonly timed_to: string | null }, held: Held): Held =>
+    t.timed_to === null ? held : { chapters: held.chapters };
 
   // For each result, what `of` makes of the first of its transcripts that
   // says `words`, its current one first, for which it makes anything.
@@ -392,7 +600,7 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
       if (query === undefined || results.length === 0) return out;
       const held = new Map(results.map((r) => [r.id, r.held]));
       const kept = yield* sql<SearchedTranscript>`
-        SELECT id, owner, source, language, current, times FROM library_transcripts
+        SELECT id, owner, source, language, current, times, timed_to FROM library_transcripts
         WHERE owner IN (SELECT value FROM json_each(${JSON.stringify([...held.keys()])}))
         ORDER BY current DESC, made DESC, id DESC`;
       for (let i = 0; i < kept.length; i += AT_ONCE) {
@@ -404,7 +612,7 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
         for (const t of some) {
           const said = marked.get(t.id);
           if (said === undefined || out.has(t.owner)) continue;
-          const made = of(t, said, held.get(t.owner)!);
+          const made = of(t, said, heldFor(t, held.get(t.owner)!));
           if (made !== undefined) out.set(t.owner, made);
         }
       }
@@ -492,22 +700,144 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
                 ${batch ?? null})`;
             return;
           }
-          yield* sql`DELETE FROM library_transcripts WHERE result = ${result}
-            AND source = ${outcome.source} AND language IS ${outcome.language ?? null}`;
           yield* sql`DELETE FROM library_transcript_checks WHERE result = ${result}`;
-          yield* insert({ result }, outcome, at);
+          yield* keepOne({ result }, outcome, at);
           yield* choose(result);
         }),
       ),
 
-    // Keeps these as all a found file says, in place of what it said before.
+    // Keeps these as all a found file's own subtitles say, the last the best,
+    // in place of what they said before; what was made of its sound, and every
+    // translation, stays.
     keep: (found: string, texts: ReadonlyArray<Extract<Outcome, { _tag: "made" }>>, at: Micros) =>
       sql.withTransaction(
         Effect.gen(function* () {
-          yield* sql`DELETE FROM library_transcripts WHERE found = ${found}`;
-          for (const t of texts) yield* insert({ found }, t, at);
+          const best = new Map(texts.map((t) => [t.language ?? null, t]));
+          yield* sql`DELETE FROM library_transcripts WHERE found = ${found} AND source = 'file'
+            AND NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify([...best.keys()])}) k
+              WHERE k.value IS language)`;
+          // Each later than the one before, since one that stays has its old id.
+          let n = 0;
+          for (const t of texts)
+            if (best.get(t.language ?? null) === t)
+              yield* keepOne({ found }, t, (at + n++) as Micros);
           yield* choose(found);
         }),
+      ),
+
+    // Keeps what was heard in an owner's sound, on the item's clock, else on
+    // that of the file `timedTo`.
+    heard: (
+      o: Owner,
+      made: Extract<Outcome, { _tag: "made" }>,
+      at: Micros,
+      timedTo: string | undefined,
+    ) =>
+      sql.withTransaction(
+        Effect.andThen(
+          keepOne(o, made, at, { timedTo: timedTo ?? null }),
+          choose("result" in o ? o.result : o.found),
+        ),
+      ),
+    // One of an owner's whole, on the clock it is kept by, with the `id` that
+    // `translated` takes: another text in its place has another.
+    whole: (owner: string, which?: Which) =>
+      Effect.map(textOf(owner, which), (row) =>
+        row === undefined
+          ? undefined
+          : {
+              id: row.id,
+              source: row.source as TranscriptSource,
+              ...(row.language === null ? {} : { language: row.language }),
+              inSpokenLanguage: row.in_spoken_language === 1,
+              ...(row.name === null ? {} : { madeWith: row.name }),
+              // A translation's: the `id` of what it was made from.
+              ...(row.of === null ? {} : { of: row.of }),
+              lines: linesOf(row.text, row.times),
+            },
+      ),
+    // Keeps a translation of the transcript `of`, `texts` one for each of its
+    // lines, "" for one that has none, with its times, and how many lines that
+    // say something have none.  False, and nothing kept, where that transcript
+    // is gone or was replaced meanwhile.
+    translated: (
+      o: Owner,
+      of: number,
+      language: string,
+      texts: ReadonlyArray<string>,
+      madeBy: { readonly name: string },
+      at: Micros,
+    ) =>
+      sql.withTransaction(
+        Effect.gen(function* () {
+          const owner = "result" in o ? o.result : o.found;
+          const [from] = yield* sql<{ text: string; times: Uint8Array; timed_to: string | null }>`
+            SELECT text, times, timed_to FROM library_transcripts
+            WHERE id = CAST(${of} AS INTEGER) AND owner = ${owner}`;
+          if (from === undefined) return false;
+          if (from.times.byteLength !== texts.length * 8)
+            return yield* Effect.die("a translation has a line for each of its original's");
+          const without = from.text
+            .split("\n")
+            .filter((l, n) => l.trim() !== "" && texts[n]!.trim() === "").length;
+          yield* keepOne(
+            o,
+            {
+              _tag: "made",
+              source: "translated",
+              language,
+              inSpokenLanguage: false,
+              madeBy: { ...madeBy, ...(without === 0 ? {} : { without }) },
+              lines: texts.map((text, n) => ({ ...timeAt(from.times, n), text })),
+            },
+            at,
+            { of, timedTo: from.timed_to },
+          );
+          yield* choose(owner);
+          return true;
+        }),
+      ),
+    // Forgets one made here; `not_made_here` for any other, `none` for one an
+    // owner hasn't.
+    remove: (owner: string, which: Which, dryRun: boolean) =>
+      sql.withTransaction(
+        Effect.gen(function* () {
+          const has = yield* sql`SELECT 1 FROM library_transcripts WHERE owner = ${owner}
+            AND source = ${which.source} AND language IS ${which.language ?? null}`;
+          if (has.length === 0) return "none" as const;
+          if (which.source !== "speech" && which.source !== "translated")
+            return "not_made_here" as const;
+          if (dryRun) return "removed" as const;
+          yield* sql`DELETE FROM library_transcripts WHERE owner = ${owner}
+            AND source = ${which.source} AND language IS ${which.language ?? null}`;
+          yield* choose(owner);
+          return "removed" as const;
+        }),
+      ),
+    // How many texts of these owners were made here (`madeHere`), and whose they are.
+    madeOf: (owners: ReadonlyArray<string>) =>
+      Effect.map(
+        sql<{ n: number }>`SELECT count(*) AS n FROM (${madeHere(owners)})`,
+        (rows) => rows[0]!.n,
+      ),
+    withMade: (owners: ReadonlyArray<string>) =>
+      Effect.map(sql<{ owner: string }>`SELECT DISTINCT owner FROM (${madeHere(owners)})`, (rows) =>
+        rows.map((r) => r.owner),
+      ),
+
+    // The first words of what each of these owners says, by its current transcript, in one line.
+    begins: (owners: ReadonlyArray<string>) =>
+      Effect.map(
+        sql<{ owner: string; text: string }>`SELECT owner, substr(text, 1, ${BEGINS}) AS text
+          FROM library_transcripts WHERE current = 1
+            AND owner IN (SELECT value FROM json_each(${JSON.stringify(owners)}))`,
+        (rows) =>
+          new Map(
+            rows.flatMap((r) => {
+              const line = shown(r.text).replaceAll(/\s+/g, " ").trim();
+              return line === "" ? [] : [[r.owner, line] as const];
+            }),
+          ),
       ),
 
     // Whether a result keeps a transcript of each of `tracks`.
@@ -658,18 +988,23 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
       Effect.map(eachSaying(results, words, saidIn), (said) => new Set(said.keys())),
 
     // A result's transcript whole, line by line as its file holds it, with
-    // where it came from; undefined for one it hasn't.
-    text: (result: string, which: Which | undefined, held: Held = {}) =>
-      Effect.map(textOf(result, which), (row) =>
-        row === undefined
-          ? undefined
-          : {
-              source: row.source as TranscriptSource,
-              ...(row.language === null ? {} : { language: row.language }),
-              inSpokenLanguage: row.in_spoken_language === 1,
-              lines: placedLines(linesOf(row.text, row.times), held.kept),
-            },
-      ),
+    // where it came from; undefined for one it hasn't.  `under`: each line with
+    // its translation into this language, undefined where there is none of it.
+    text: (result: string, which: Which | undefined, held: Held = {}, under?: string) =>
+      Effect.gen(function* () {
+        const row = yield* textOf(result, which);
+        if (row === undefined) return undefined;
+        const its = under === undefined ? undefined : yield* translationOf(row.id, under);
+        if (under !== undefined && its === undefined) return undefined;
+        return {
+          source: row.source as TranscriptSource,
+          ...(row.language === null ? {} : { language: row.language }),
+          inSpokenLanguage: row.in_spoken_language === 1,
+          lines: placedLines(linesOf(row.text, row.times), heldFor(row, held).kept).map(
+            ({ line, ...l }) => withUnder(l, its?.lines[line]),
+          ),
+        };
+      }),
 
     // A result's transcript as passages (media-transcript.ts) in time order,
     // as its file holds it: those that end after `from` and start before
@@ -684,13 +1019,40 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
         readonly to?: number | undefined;
         readonly words?: string | undefined;
         readonly transcript?: Which | undefined;
+        /** Each with its lines, and `under` each its translation into this language. */
+        readonly lines?: boolean | undefined;
+        readonly under?: string | undefined;
       },
-      held: Held = {},
+      ownerHolds: Held = {},
     ) =>
       Effect.gen(function* () {
         const row = yield* textOf(owner, where.transcript);
         if (row === undefined) return [];
+        const held = heldFor(row, ownerHolds);
         const lines = placedLines(linesOf(row.text, row.times), held.kept);
+        const translation =
+          where.lines !== true || where.under === undefined
+            ? undefined
+            : yield* translationOf(row.id, where.under);
+        const words = where.lines === true ? wordsByLine(row.words) : undefined;
+        const lineOf = (l: (typeof lines)[number]) => {
+          const its = (words?.get(l.line) ?? []).flatMap((w) => {
+            const span =
+              held.kept === undefined
+                ? { start: w.at, end: w.end }
+                : mapSpan(held.kept, w.at, Math.max(w.end, w.at + 1));
+            return span === undefined ? [] : [{ ...w, at: span.start, end: span.end }];
+          });
+          return withUnder(
+            {
+              at: l.at,
+              end: l.end,
+              text: l.text,
+              ...(its.length === 0 ? {} : { words: its }),
+            },
+            translation?.lines[l.line],
+          );
+        };
         let marks: ReadonlyArray<ReadonlyArray<Marked>> | undefined;
         if (where.words !== undefined) {
           const query = queryOf(where.words);
@@ -701,7 +1063,9 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
           marks = lines.map((l) => every[l.line]!.matches);
         }
         // Another text, or the same one timed anew, once its file is cut.
-        const revision = `${row.id}.${(held.kept ?? []).reduce((n, k) => n + k.from * 2 + (k.to ?? 0), 0)}`;
+        const revision = `${row.id}.${(held.kept ?? []).reduce((n, k) => n + k.from * 2 + (k.to ?? 0), 0)}${
+          where.lines === true ? `.${translation?.id ?? 0}` : ""
+        }`;
         return passagesOf(lines, held.chapters)
           .filter(
             (p) =>
@@ -739,6 +1103,9 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
                 at: p.at,
                 end: p.end,
                 text,
+                ...(where.lines === true
+                  ? { lines: lines.slice(p.first, p.last + 1).map(lineOf) }
+                  : {}),
                 ...(marks === undefined ? {} : { matches }),
               };
             },

@@ -38,6 +38,7 @@ import {
   openSession,
   type StartsOnCommand,
 } from "./core.ts";
+import { laterView } from "@arroxy/client/later";
 import { readSchema, type SchemaView, SchemaUnreadable } from "@arroxy/client/schema";
 import { APP_VERSION } from "@arroxy/contract/handshake";
 import { Core, daemon, raw, refused } from "./fixed.ts";
@@ -45,6 +46,8 @@ import { addCommand, planCommand, searchesFor } from "./follow.ts";
 import { linksCommand } from "./links.ts";
 import { termsCommand } from "./terms.ts";
 import { subtitlesCommand } from "./subtitles.ts";
+import { askCommand } from "./ask.ts";
+import { openCommand } from "./open.ts";
 import { transcriptCommand } from "./transcript.ts";
 import { answerCommand } from "./questions.ts";
 import { changedLines, fromSchema, headline, offeredCommand } from "./tree.ts";
@@ -291,6 +294,50 @@ const cliConfig = CliConfig.layer({
   builtIns: [GlobalFlag.Help, GlobalFlag.Version, GlobalFlag.Completions],
 });
 
+// The command or flag `argv` names that only `later`'s commands have, as typed
+// from `arroxy` on: one an error says there is none of, or the word after the
+// command whose help was shown in its place.  A command's own help tells what
+// it has, so nothing here knows how a view makes commands.
+const comesLater = (
+  shown: ReadonlyArray<CliOutput.Presenter.Event>,
+  argv: ReadonlyArray<string>,
+  later: () => SchemaView | undefined,
+) =>
+  Effect.gen(function* () {
+    const named = shown.flatMap((event) => {
+      if (event._tag === "Version") return [];
+      if (event._tag === "InvalidInvocation")
+        return event.errors.flatMap((e) =>
+          e._tag === "UnknownSubcommand"
+            ? [{ at: e.parent ?? ["arroxy"], name: e.subcommand }]
+            : e._tag === "UnrecognizedOption"
+              ? [{ at: e.command ?? ["arroxy"], name: e.option.split("=")[0]! }]
+              : [],
+        );
+      const name = words(argv)[event.commandPath.length - 1];
+      return name === undefined ? [] : [{ at: event.commandPath, name }];
+    });
+    const view = named.length === 0 ? undefined : later();
+    if (view === undefined) return undefined;
+    const root = commandsOf(view);
+    for (const { at, name } of named) {
+      let doc: HelpDoc.HelpDoc | undefined;
+      yield* Command.runWith(root, { version: APP_VERSION })([...at.slice(1), "--help"]).pipe(
+        Effect.provide(
+          CliOutput.layerPresenter({
+            present: (e) => Effect.sync(() => void (doc = e._tag === "Help" ? e.helpDoc : doc)),
+          }),
+        ),
+        Effect.ignore,
+      );
+      const has =
+        doc?.flags.some((f) => `--${f.name}` === name) === true ||
+        doc?.subcommands?.some((g) => g.commands.some((c) => c.name === name)) === true;
+      if (has) return [...at, name].join(" ");
+    }
+    return undefined;
+  });
+
 // The words that name a command: neither a flag nor the value of a global
 // flag that takes one, effect/cli's `--completions`; this CLI's own global
 // flags take none.
@@ -335,8 +382,10 @@ export const commandsOf = (view: SchemaView) =>
       linksCommand,
       termsCommand,
       ...(view.types.some((t) => t.type === "passage")
-        ? [transcriptCommand, subtitlesCommand]
+        ? [transcriptCommand(view), subtitlesCommand]
         : []),
+      ...(view.types.some((t) => t.type === "text_model") ? [openCommand] : []),
+      ...(view.types.some((t) => t.type === "ai_chat") ? [askCommand(view)] : []),
       daemon,
       agents(),
       mcpListed(),
@@ -350,8 +399,35 @@ export const commandsOf = (view: SchemaView) =>
 // Runs `argv` against one core's commands, worded as that core names its
 // sites and tools, reading the core's text as printable unless the run
 // prints JSON.  `root`: those commands, where the caller has built them.
-export const online = (view: SchemaView, argv: ReadonlyArray<string>, root = commandsOf(view)) => {
+// `later`: the view with what comes in a later release (`laterView`), which a
+// command or flag this core lacks is looked for in before it is said to be
+// mistyped.
+export const online = (
+  view: SchemaView,
+  argv: ReadonlyArray<string>,
+  root = commandsOf(view),
+  later: () => SchemaView | undefined = () => undefined,
+) => {
+  const shown: Array<CliOutput.Presenter.Event> = [];
   return Command.runWith(root, { version: APP_VERSION })(argv).pipe(
+    Effect.provide(
+      CliOutput.layerPresenter({ present: (event) => Effect.sync(() => void shown.push(event)) }),
+    ),
+    Effect.exit,
+    Effect.flatMap((ended) =>
+      Effect.gen(function* () {
+        const name = yield* comesLater(shown, argv, later);
+        if (name !== undefined) {
+          const told = () => say("main.comesLater", { name });
+          yield* emit("error", { code: "comes_later", message: inEnglish(told) }, told).pipe(
+            Effect.provideService(Json, yield* asksJson(argv)),
+          );
+          return yield* new Exit({ code: exitCodes.failed });
+        }
+        for (const event of shown) yield* presenterFor(argv).present(event);
+        return yield* ended;
+      }),
+    ),
     // A command that refused what it was given ends with the command that
     // shows everything it takes, as a mistyped one does (`presenterFor`).
     Effect.tapError((e) =>
@@ -376,7 +452,6 @@ export const online = (view: SchemaView, argv: ReadonlyArray<string>, root = com
       ...c,
       call: (method, payload) => c.call(method, view.typedBytes(method, payload)),
     })),
-    Effect.provide(CliOutput.layerPresenter(presenterFor(argv))),
     Effect.provide(cliConfig),
   );
 };
@@ -576,7 +651,9 @@ export const program = (
       );
       // A core that went away mid-command is no core, whichever command ran.
       const named = { ...view.names, profiles, ...(picked === undefined ? {} : { picked }) };
-      return yield* online({ ...view, names: named }, argv).pipe(
+      return yield* online({ ...view, names: named }, argv, undefined, () =>
+        laterView(record as never),
+      ).pipe(
         Effect.catchTag("ConnectError", (e) =>
           noCore(e, folder).pipe(Effect.provideService(Json, json)),
         ),

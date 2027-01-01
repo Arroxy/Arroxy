@@ -586,6 +586,47 @@ const viewOnly = new Set(
     .split(" "),
 );
 
+/** Whether `openFile` opens a file of this name's kind; any other it only shows in its folder. */
+export const opensInApp = (file: string) => viewOnly.has(path.extname(file).slice(1).toLowerCase());
+
+/** How many folders above a note are looked through for its vault. */
+const VAULT_UP = 12;
+/**
+ * Opens a note Arroxy keeps, a Markdown file, in Obsidian where it lies in a vault
+ * of its, and else shows it in its folder: the kind is none `openFile` opens, since
+ * any app may have it.  The link names the file alone, so nothing in it acts.
+ */
+export const openNote = async (file: string, to: Opener): Promise<Opened> => {
+  const real = localPath(file);
+  if (real === undefined) return "refused";
+  const isThere = (p: string, dir: boolean) =>
+    fs.promises.stat(p).then(
+      (s) => s.isDirectory() === dir,
+      () => false,
+    );
+  if (!(await isThere(real, false))) return "missing";
+  let taken = true;
+  for (let at = path.dirname(real), n = 0; n < VAULT_UP; at = path.dirname(at), n++) {
+    if (await isThere(path.join(at, ".obsidian"), true)) {
+      try {
+        await to.start(`obsidian://open?path=${encodeURIComponent(real)}`);
+        return "opened";
+      } catch (e) {
+        if (e instanceof NoDisplay) return "no_display";
+        taken = false;
+      }
+      break;
+    }
+    if (path.dirname(at) === at) break;
+  }
+  try {
+    await to.reveal(real);
+    return taken ? "shown" : "no_app";
+  } catch (e) {
+    return e instanceof NoDisplay ? "no_display" : "failed";
+  }
+};
+
 // The types a file may have where the opener types by content
 // (`Opener.typeOf`), and its app is picked by that type: video and sound, but
 // not a playlist, whose links a player follows; a picture's, a document's own;
@@ -679,7 +720,7 @@ export const openFile = async (given: unknown, to: Opener, ask?: AskWords): Prom
   }
   if (localPath(real) === undefined) return "refused";
   let notTaken = false;
-  if (isFile && viewOnly.has(path.extname(real).slice(1).toLowerCase())) {
+  if (isFile && opensInApp(real)) {
     try {
       if (ask !== undefined) {
         await to.ask(real, ask);

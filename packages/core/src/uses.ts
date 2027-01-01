@@ -23,7 +23,8 @@
 // - Say what makes it true in one place: `usesOf`, a call that did
 //   something; `usesOfDownload`, a finished download; `usesOfFailure`, one
 //   that failed; `usesOfChanged`, what stands changed; asks.ts, an ask that
-//   came up or got a yes; Host, the first start's end and the import's answer.  Where only
+//   came up or got a yes; Host, the first start's end and the import's answer,
+//   and `used`, which a module that finishes work of its own tells of it.  Where only
 //   the client knows, it states the fact in its call, as `AddFacts.from`
 //   does, and the core makes the mark.
 // - Put it on the stats server's list, live before the release that sends
@@ -114,6 +115,20 @@ const things = [
   "found_proxy",
   // Windows' portable version was told to switch to the installed one.
   "switch_to_installed",
+  // Of texts and AI, each its name alone: never which video, which language,
+  // which AI or a word of it.  A transcript made from the sound, and a
+  // translation, came to their end; an AI gave a whole summary, answer or
+  // explanation; something was saved to a note; and a person's own file was
+  // opened by itself.
+  "text_from_sound",
+  "translation",
+  "ai_answer",
+  "note",
+  "own_file",
+  // A document beside a lesson of a person's own course was opened or shown.
+  "lesson_file",
+  // The person went on with something from the Library: never with what.
+  "go_on",
 ] as const;
 export type Thing = (typeof things)[number];
 
@@ -313,6 +328,12 @@ const froms: ReadonlyMap<string, ReadonlyArray<Thing>> = new Map([
   ["explore_downloads", ["explore", "explore_downloads"]],
 ]);
 
+/** What a person opened in their window, as it says (the contract's `DeviceOpened`), and the mark it is. */
+const openedMarks: ReadonlyMap<string, Thing> = new Map([
+  ["explore", "explore_open"],
+  ["go_on", "go_on"],
+]);
+
 // Choose first: a pick saved on a link of a paste (`savedAnswer`, which only
 // its question takes), or an answer given on the download itself, which
 // carries a `pick`, where it changes what was offered.  A plain Download
@@ -420,7 +441,19 @@ export const usesOf = (c: Call): ReadonlyArray<string> => {
   )
     ? ["switch_to_installed"]
     : [];
+  const noted = did.some((i) => objOf(i["patch"])["saveNote"] !== undefined) ? ["note"] : [];
+  // One that is a download's opens as that download, and is no file of their own.
+  const opensOwn = listOf(p["batch"]).some(
+    (i, n) =>
+      objOf(i["ref"])["_tag"] === "found_file" &&
+      objOf(i["ref"])["id"] === undefined &&
+      objOf(results[n]?.["created"])["_tag"] === "found_file",
+  )
+    ? ["own_file"]
+    : [];
+  const besides = did.some((i) => objOf(i["ref"])["_tag"] === "beside_file") ? ["lesson_file"] : [];
   const features = [
+    ...besides,
     ...chose,
     ...searched,
     ...lined,
@@ -430,6 +463,8 @@ export const usesOf = (c: Call): ReadonlyArray<string> => {
     ...limited,
     ...found,
     ...switched,
+    ...noted,
+    ...opensOwn,
   ];
   if (c.client === "cli") return ["used", "cli", ...features];
   if (c.client === "mcp") return ["used", "mcp", `agent.${agentOf(c.agent)}`, ...features];
@@ -439,12 +474,13 @@ export const usesOf = (c: Call): ReadonlyArray<string> => {
     const via = froms.get(from) ?? [];
     return [...window, ...via].length === 0 ? [] : ["used", ...window, ...via, ...features];
   }
-  // Looking is no use of a way in, so it comes alone.
+  // Looking is no use of a way in, so it comes alone; what plays then marks the
+  // window by itself.
   const opened =
-    window.length > 0 &&
-    c.method === "edit" &&
-    listOf(p["batch"]).some((i) => objOf(i["patch"])["opened"] === "explore")
-      ? ["explore_open"]
+    window.length > 0 && c.method === "edit"
+      ? listOf(p["batch"]).flatMap(
+          (i) => openedMarks.get(String(objOf(i["patch"])["opened"])) ?? [],
+        )
       : [];
   if (did.length === 0) return opened;
   if (window.length > 0) return ["used", ...window, ...features, ...opened];

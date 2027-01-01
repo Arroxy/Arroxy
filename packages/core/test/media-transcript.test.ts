@@ -115,10 +115,12 @@ describe("captured caption tracks as lines", () => {
 });
 
 describe("the transcript file", () => {
-  it("heads its passages with the title, link and source, each passage led by its time", () => {
+  it("heads its passages with the title, link and source, each passage led by its time, and leaves out lines with no words, as a translation has", () => {
     const lines: ReadonlyArray<Line> = [
       { at: 0, end: 1000, text: "Hello" },
+      { at: 400, end: 900, text: "" },
       { at: 1000, end: 2000, text: "there." },
+      { at: 60_000, end: 61_000, text: "" },
       { at: 3_725_000, end: 3_726_000, text: "Later on." },
     ];
     expect(

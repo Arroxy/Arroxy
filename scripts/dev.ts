@@ -5,8 +5,8 @@
 // and stops it (packages/dev/src/daemon.ts) and builds its scenarios
 // (scenarios.ts).
 //
-//   pnpm dev start [--data <folder>] [--seed <folder>] [-- <daemon flags>]
-//   pnpm dev start --scenario <name>
+//   pnpm dev start [--data <folder>] [--seed <folder>] [--as-release] [-- <daemon flags>]
+//   pnpm dev start --scenario <name> [--as-release]
 //   pnpm dev stop [--data <folder> | --scenario <name>]
 //   pnpm dev site [--scenario <name> | --data <folder>] <lever> [<arguments>]
 //   pnpm dev app --scenario <name> [--reset]
@@ -26,6 +26,10 @@
 // `.dev/scenarios/<name>/`, made anew at each start: one running there is
 // stopped first.  It takes no seed, data folder or daemon flags: a scenario
 // builds its whole state itself, offline.
+//
+// `--as-release` turns off what a release turns off (packages/contract/src/areas.ts,
+// `offInRelease`), to see a screen as its users will.  A data folder is one or the
+// other's: a core with every area on leaves a database newer than a release's.
 //
 // `stop` sends `stop`, so the daemon drains as on Quit, and returns once it
 // and a scenario's fixture site have exited.
@@ -75,8 +79,8 @@ const root = path.join(import.meta.dirname, "..");
 const dataFolder = () => process.env["ARROXY_DATA"] ?? devDataFolder(root);
 const scenarioFolder = (name: string) => path.join(root, ".dev", "scenarios", name);
 const names = Object.keys(scenarios).join(", ");
-const usage = `usage: pnpm dev start [--data <folder>] [--seed <folder>] [-- <daemon flags>]
-       pnpm dev start --scenario <name>
+const usage = `usage: pnpm dev start [--data <folder>] [--seed <folder>] [--as-release] [-- <daemon flags>]
+       pnpm dev start --scenario <name> [--as-release]
        pnpm dev stop [--data <folder> | --scenario <name>]
        pnpm dev site [--scenario <name> | --data <folder>] <lever> [<arguments>]
        pnpm dev app --scenario <name> [--reset]
@@ -198,6 +202,7 @@ const start = async (
   data: string,
   seed: string | undefined,
   flags: ReadonlyArray<string>,
+  asRelease: boolean,
 ): Promise<number> => {
   if (seed !== undefined) {
     const held = lockHeldSettled(data);
@@ -219,17 +224,20 @@ const start = async (
       return 1;
     }
   }
-  // A dev core has every area on (areas.ts), as only the `released` scenario's hasn't.
+  // A dev core has every area on (areas.ts) but for the `released` scenario's and `--as-release`.
   return told(
     data,
-    await startDaemon(data, withDevTools(["--all-areas", ...flags], process.env, fromCaller("."))),
+    await startDaemon(
+      data,
+      withDevTools(asRelease ? flags : ["--all-areas", ...flags], process.env, fromCaller(".")),
+    ),
   );
 };
 
-const startScenario = async (name: string): Promise<number> => {
+const startScenario = async (name: string, asRelease = false): Promise<number> => {
   const folder = scenarioFolder(name);
   const stopIt = `Stop it: pnpm dev stop --scenario ${name}`;
-  const ran = await runScenario(name, folder);
+  const ran = await runScenario(name, folder, undefined, asRelease);
   const logs = `Its logs: ${path.join(folder, "daemon.log")}, ${path.join(folder, "site.log")}`;
   switch (ran._tag) {
     case "last_not_stopped":
@@ -503,6 +511,7 @@ const main = async (): Promise<number> => {
         data: { type: "string" },
         seed: { type: "string" },
         scenario: { type: "string" },
+        "as-release": { type: "boolean" },
         help: { type: "boolean", short: "h" },
       },
     });
@@ -531,6 +540,7 @@ const main = async (): Promise<number> => {
       ? ["--seed"]
       : []),
     ...(scenario !== undefined && values.data !== undefined ? ["--data"] : []),
+    ...(command === "stop" && values["as-release"] !== undefined ? ["--as-release"] : []),
     ...((command === "stop" || scenario !== undefined) && daemonFlags !== undefined
       ? ["--", ...daemonFlags]
       : []),
@@ -546,11 +556,12 @@ const main = async (): Promise<number> => {
         ? dataFolder()
         : fromCaller(values.data);
   if (command === "stop") return stop(data, scenario);
-  if (scenario !== undefined) return startScenario(scenario);
+  if (scenario !== undefined) return startScenario(scenario, values["as-release"]);
   return start(
     data,
     values.seed === undefined ? undefined : fromCaller(values.seed),
     daemonFlags ?? [],
+    values["as-release"] === true,
   );
 };
 

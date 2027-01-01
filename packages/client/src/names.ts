@@ -336,17 +336,44 @@ export type Namer = {
   readonly track: (track: { readonly language?: string; readonly automatic?: boolean }) => string;
 };
 
+// The languages Arroxy's own models know that a browser's trimmed ICU can't
+// name, in each language Arroxy speaks and in their own: CLDR's names, as a
+// whole ICU, such as Node's, holds them.  A model that brings such a language
+// brings its line here.
+const unnamedByBrowsers: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  ba: {
+    ar: "الباشكيرية",
+    ba: "башҡорт",
+    de: "Baschkirisch",
+    en: "Bashkir",
+    es: "baskir",
+    fr: "bachkir",
+    it: "baschiro",
+    ja: "バシキール語",
+    ko: "바슈키르어",
+    nl: "Basjkiers",
+    pl: "baszkirski",
+    "pt-BR": "bashkir",
+    ru: "башкирский",
+    tr: "Başkırtça",
+    uk: "башкирська",
+    "zh-Hans": "巴什基尔语",
+    "zh-Hant": "巴什喀爾文",
+  },
+};
+
 /**
  * A language's name in `lang`'s words, by its BCP 47 tag, as the runtime's
- * `Intl` holds it; undefined for a tag it has no name for, as the desktop
- * app's trimmed ICU has none for `aa` or `mfe`, and for one that isn't
- * well-formed.
+ * `Intl` holds it, or, of those Arroxy's models know, as Arroxy does;
+ * undefined for a tag neither has a name for, as the desktop app's trimmed
+ * ICU has none for `aa` or `mfe`, and for one that isn't well-formed.
  */
 export const knownLanguage = (lang: string): ((tag: string) => string | undefined) => {
   const names = new Intl.DisplayNames([lang], { type: "language", fallback: "none" });
   return (tag) => {
     try {
-      return names.of(tag);
+      const own = unnamedByBrowsers[tag.toLowerCase()];
+      return names.of(tag) ?? own?.[lang] ?? own?.["en"];
     } catch {
       return undefined;
     }

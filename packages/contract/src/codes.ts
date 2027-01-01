@@ -6,6 +6,7 @@
 // "Everything the core names is a code with parameters").  Each table is
 // what release 1 knows: closed on input, open on read.
 
+import { AiAsked, AiTrouble, TextsSize } from "./texts.ts";
 import { Schema } from "effect";
 import {
   Bytes,
@@ -1258,6 +1259,7 @@ export const FirstStartAsk = enumOf("FirstStartAsk", {
 // changes account half way.
 export const resetParts = {
   downloads: "The downloads list, unfinished files with it",
+  // The AI services a person set and their keys among them.
   sign_ins: "Sign-ins, with where they come from and when they are used",
   profiles: "The person's own profiles",
   settings: "Settings and defaults, with the built-in profiles",
@@ -1643,6 +1645,8 @@ export const notices = {
   // A result's transcript saved as a file beside its own (writes.ts,
   // `ResultW`), new or there already with the same text.
   file_saved: c("library", "Saved as {path}", { path: SitePathText }),
+  // Something saved to the person's notes: the video's note it was added to.
+  note_saved: c("library", "Saved in your notes: {path}", { path: SitePathText }),
   // Open with…'s report: what the person picks there is never told, so nothing
   // says the file was opened.
   asked_on_screen: c(
@@ -1980,6 +1984,25 @@ export const notices = {
     ownTool,
   ), // action reset_tool
   own_tool_missing: c("tool", ownToolMissing.message, ownToolMissing.params), // action reset_tool
+  // Told by the dry run of Sign out and of Switch account on an agent program's
+  // own account, which the person uses outside Arroxy too.
+  signs_out_everywhere: c(
+    "sign_in",
+    "{name} will be signed out everywhere on this computer, in your terminal too",
+    { name: OwnText },
+  ),
+  // Of the removal of a second account that couldn't be signed out: on macOS its
+  // sign-in lies in the Keychain, where only the program itself finds it.
+  sign_in_stays: c(
+    "sign_in",
+    "{name} couldn't be signed out, so its sign-in is still on this computer. Once the program works again, start Arroxy anew, and it signs it out",
+    { name: OwnText },
+  ),
+  switches_everywhere: c(
+    "sign_in",
+    "{name} will use the new account everywhere on this computer, in your terminal too",
+    { name: OwnText },
+  ),
   manifest_rejected: c("tool", "Arroxy refused an update of its tools: {why}", {
     why: phrasesOf("ManifestRejection", {
       signature: "its signature didn't check",
@@ -2453,6 +2476,42 @@ export const actions = {
   forget_not_found: a("Forget files not found"),
   read_again: a("Try again"), // to read the files it couldn't
   remove_folder: a("Take out of the Library; its files stay"),
+  make_course: a("Make its folder a course"),
+  not_a_course: a("Not a course: show its files one by one"),
+  // Texts and answers (writes.ts, "Texts").  Slots: the language, and a yes
+  // to the size (`textsOk`).
+  make_text: a("Make a transcript", {}, "input"),
+  text_from_sound: a("Make it from the sound", {}, "input"),
+  say_language: a("Say which language is spoken", {}, "input"),
+  translate_text: a("Translate", {}, "input"),
+  stop_making_text: a("Stop making the transcript"),
+  make_texts_again: a("Try again to make the transcripts that failed"),
+  dismiss_unwritten: a("Leave those that failed as they are"),
+  // `language`: absent for one whose language isn't known.
+  remove_text: a("Remove this transcript: {made}", {
+    made: phrasesOf("MadeText", {
+      speech: "made from the sound",
+      translated: "a translation",
+    }).strict,
+    language: Schema.optionalKey(OwnText),
+  }),
+  save_note: a("Save to your notes"),
+  open_note: a("Open your notes"),
+  play_file: a("Play in Arroxy"),
+  take_out_file: a("Take off your files; the file stays"),
+  get_model: a("Get this language now", {}, "input"),
+  stop_model: a("Stop getting the model"),
+  remove_model: a("Remove the model from this computer"),
+  check_service: a("Check this AI again"),
+  sign_in_service: a("Sign in"),
+  stop_signing_in: a("Stop signing in"),
+  switch_account: a("Switch account"),
+  sign_out_service: a("Sign out"),
+  add_account: a("Add another account"),
+  remove_service: a("Remove this AI, with its key or sign-in"),
+  stop_answer: a("Stop the answer"),
+  ask_again: a("Ask again"),
+  new_chat: a("New chat"),
   // An item's: asks first, its call being a dry run, whose report offers the
   // yes: what it listed goes, with or without what is unknown.
   move_to_trash: a("Move to trash"),
@@ -3060,6 +3119,10 @@ type OnType =
   | "site"
   | "device"
   | "own_folder"
+  | "text_model"
+  | "ai_service"
+  | "ai_chat"
+  | "ai_answer"
   | "import"
   | "rollback"
   | "reset_arroxy"
@@ -3096,6 +3159,33 @@ export const actionOn = {
   forget_not_found: ["own_folder"],
   read_again: ["own_folder"],
   remove_folder: ["own_folder"],
+  make_course: ["item"],
+  not_a_course: ["item"],
+  make_text: ["task", "result", "item"], // of a set of downloads or things too
+  text_from_sound: ["result", "item"],
+  say_language: ["result", "item"], // of a set of things too
+  translate_text: ["task", "result", "item"],
+  stop_making_text: ["queue", "task", "result", "item"], // of a set of downloads, or what a list holds, too
+  make_texts_again: ["queue", "item"], // of what a list holds
+  dismiss_unwritten: ["queue", "item"], // the same
+  remove_text: ["result", "item"],
+  save_note: ["result", "item"],
+  open_note: ["item"],
+  play_file: ["result", "item"],
+  take_out_file: ["item"],
+  get_model: ["text_model"],
+  stop_model: ["text_model"],
+  remove_model: ["text_model"],
+  check_service: ["ai_service"],
+  sign_in_service: ["ai_service"],
+  stop_signing_in: ["ai_service"],
+  switch_account: ["ai_service"],
+  sign_out_service: ["ai_service"],
+  add_account: ["ai_service"],
+  remove_service: ["ai_service"],
+  stop_answer: ["ai_answer"],
+  ask_again: ["ai_answer"],
+  new_chat: ["ai_chat"],
   trash_listed: [], // a dry run's report's alone, as `undo` is a write's
   trash_unknown_too: [],
   pause_downloads: ["queue", "task"],
@@ -3346,6 +3436,8 @@ export const skips = {
       why: ImportFailed.strict,
     },
   ),
+  // A trash of a thing from a folder of the person's own, or of a course made of one.
+  persons_files: e("Files in your own folder, which Arroxy never moves to the trash"),
   owned: e("Owned by {owner}", { owner: OwnText }), // `adopt` takes it
   user_made: e("Made by the user"), // `adopt` takes it
   generated_key: e("A managedBy batch creates only under a key it names"),
@@ -3523,6 +3615,8 @@ export const skips = {
     path: SitePathText,
   }),
   folder_unreadable: e("Arroxy can't read the folder {path}", { path: SitePathText }),
+  folder_absent: e("There is no folder {path}", { path: SitePathText }),
+  folder_of_arroxys: e("{path} is one of Arroxy's own folders", { path: SitePathText }),
   // An item's removal without what its question listed, or after that
   // question went, as when Arroxy started again: a dry run asks it again.
   asks_first: e("Moving this to the trash asks first: send a dry run, then what it listed"),
@@ -3650,7 +3744,8 @@ export const skips = {
   // `no_app` no app on the computer takes its kind, so it was revealed instead,
   // `no_display` the computer has no display to open it on, as a server hasn't,
   // `no_chooser` no window came that asks which app opens it, as on a small
-  // Linux desktop, `failed` the computer's opener couldn't be started.
+  // Linux desktop, `not_shown` a kind of document Arroxy can't show itself, `failed`
+  // the computer's opener couldn't be started.
   not_opened: e("Not opened: {why}", {
     why: phrasesOf("NotOpened", {
       not_here: "only a client on the computer Arroxy runs on can open a file",
@@ -3662,6 +3757,7 @@ export const skips = {
       no_app: "no app on this computer opens this kind of file, so its folder was shown",
       no_display: "the computer Arroxy runs on has no screen to open it on",
       no_chooser: "this computer couldn't show a window to choose an app in",
+      not_shown: "Arroxy can't show this kind of file",
       failed: "the computer's opener couldn't be started",
     }).strict,
   }),
@@ -3674,6 +3770,53 @@ export const skips = {
       failed: "its folder couldn't be written to",
     }).strict,
   }),
+  // Texts and answers (writes.ts, "Texts").  `size`: what the write would do,
+  // which the person's yes repeats in its `textsOk` slot.
+  texts_unconfirmed: e("It makes many texts, or may cost money: confirm it first", {
+    size: TextsSize.strict,
+  }),
+  language_unset: e("Say into which language: you haven't picked one yet"),
+  not_a_language: e("{given} isn't a language's code: give one such as de, pt-BR or uk", {
+    given: OwnText,
+  }),
+  no_text_from: e("No transcript: {why}", {
+    why: phrasesOf("NoTextFrom", {
+      no_media: "it has no video or sound here",
+      no_text: "it has no transcript yet",
+      same_language: "it is in that language already",
+      under_way: "it is being made already",
+      no_model: "no model on this computer knows that language well enough",
+      in_parts: "it is kept only as its chapters, so there is no one file to listen to",
+    }).strict,
+  }),
+  not_made_here: e("Only a transcript Arroxy made can be removed"),
+  not_playable_file: e("Arroxy can't open {path}: {why}", {
+    path: PathText,
+    why: phrasesOf("NotPlayableFile", {
+      missing: "nothing is there",
+      other_kind: "it isn't a video or a sound",
+      unreadable: "it couldn't be read",
+    }).strict,
+  }),
+  note_not_saved: e("Not saved to your notes: {why}", {
+    why: phrasesOf("NoteNotSaved", {
+      no_folder: "pick the folder they go to first",
+      folder_gone: "their folder isn't there",
+      nothing: "what was to be saved isn't there any more",
+      failed: "their folder couldn't be written to",
+    }).strict,
+  }),
+  // `trouble`: absent while the person has picked none.
+  no_ai: e("No AI can answer now: pick one in Settings, or put right the one picked", {
+    trouble: Schema.optionalKey(AiTrouble.strict),
+  }),
+  // `ai`: who would answer now, which the person's yes names in the ask's `told`.
+  ask_unconfirmed: e("Another AI would answer now, or it can cost money since: ask again", {
+    ai: AiAsked.strict,
+  }),
+  // An AI agent's write of what only a person picks (writes.ts, `AiServicePatch`).
+  person_only: e("Only a person can change this, in Arroxy itself"),
+  answer_underway: e("The answer before it is still being written"),
   not_a_tool_file: e("{path} isn't a file Arroxy can run: {why}", {
     path: PathText,
     why: phrasesOf("NotAToolFile", {
@@ -3720,6 +3863,8 @@ export const problems = {
   conflict: e("Can't be given together"),
   // Known to this core, never turned into the update offer as `unsupported` is.
   not_built: e("Known to this core but not built yet"),
+  // What an area adds that a later release turns on (areas.ts, `comesLater`).
+  comes_later: e("Comes in a later release of Arroxy"),
   // An add's or a plan's input that is a file on disk, which no release builds yet.
   file_not_built: e("Arroxy can't take a file from your computer yet; give it a link"),
   // What a refusal says beyond `invalid` and `conflict`: why, so a person
@@ -3746,6 +3891,9 @@ export const problems = {
   ),
   transcript_never_atomic: e(
     "A transcript can't be part of an all-or-nothing (atomic) change: getting it from its site or saving it as a file can't be undone",
+  ),
+  texts_never_atomic: e(
+    "Making a text, asking an AI and playing a file can't be part of an all-or-nothing (atomic) change",
   ),
   get_missing_never_atomic: e(
     "Get all that is missing can't be part of an all-or-nothing (atomic) change",

@@ -178,7 +178,8 @@ type Obj = { readonly [k: string]: unknown };
 
 // A refusal for a person: its message, then each problem by the field it
 // names, spelled as that field's flag, with what the field takes; the
-// problems alone where all are files on disk the core can't take.
+// problems alone where all are files on disk the core can't take, and one
+// sentence where all it names comes in a later release.
 const refusalWords = (refusal: Obj) =>
   typeof refusal["_tag"] === "string"
     ? plainWording.code("refusal", {
@@ -223,6 +224,9 @@ const foldTags = (problems: ReadonlyArray<Obj>): Array<Obj> => {
 };
 const refusalText = (refusal: Obj, renames: Renames, typed: ReadonlyArray<string>) => {
   const problems = Array.isArray(refusal["problems"]) ? (refusal["problems"] as Array<Obj>) : [];
+  const later = problems.find((p) => p["code"] === "comes_later");
+  if (later !== undefined && problems.every((p) => p["code"] === "comes_later"))
+    return plainWording.code("problem", later as Coded);
   const lines = foldTags(problems).map((p) => problemText(p, renames, typed));
   // A file on disk the core can't take says it all by itself: the refusal's own
   // sentence, about the core, would only add jargon ahead of it.
@@ -285,21 +289,22 @@ export const refused = (r: Refused, renames: Renames = {}, typed: ReadonlyArray<
     ),
   );
 
-// Whether a call's payload gives a site's own key (`site_key.<site>`) a value.
+// Whether a call's payload gives a site's own key (`site_key.<site>`) a value, or an AI its key.
 type KeyItem = {
-  readonly ref?: { readonly key?: unknown };
-  readonly patch?: { readonly value?: unknown };
+  readonly ref?: { readonly _tag?: unknown; readonly key?: unknown };
+  readonly patch?: { readonly value?: unknown; readonly key?: unknown };
 };
-const setsSiteKey = (method: string, payload: unknown): boolean => {
+const setsKey = (method: string, payload: unknown): boolean => {
   const batch = (payload as { readonly batch?: unknown } | null)?.batch;
   return (
     method === "edit" &&
     Array.isArray(batch) &&
     batch.some(
       (i: KeyItem | null) =>
-        typeof i?.ref?.key === "string" &&
-        i.ref.key.startsWith("site_key.") &&
-        i.patch?.value != null,
+        (typeof i?.ref?.key === "string" &&
+          i.ref.key.startsWith("site_key.") &&
+          i.patch?.value != null) ||
+        (i?.ref?._tag === "ai_service" && i.patch?.key != null),
     )
   );
 };
@@ -317,9 +322,9 @@ const call = Command.make(
     Effect.gen(function* () {
       const core = yield* Core;
       const sent = yield* jsonArg(payload);
-      // A site's own key is a secret: never on the command line, where shell
+      // A site's own key and an AI's are secrets: never on the command line, where shell
       // history and process lists keep it.
-      if (payload !== "-" && setsSiteKey(method, sent))
+      if (payload !== "-" && setsKey(method, sent))
         return yield* usageSay("fixed.keyOnCommandLine", { command: `arroxy call ${method} -` });
       const answer = yield* core.call(method, sent);
       yield* emit(answerType[method] ?? "record", answer, () =>

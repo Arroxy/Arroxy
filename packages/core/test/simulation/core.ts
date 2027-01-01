@@ -15,6 +15,7 @@ import { makeFiles } from "../../src/files.ts";
 import { homesOf, makeHost } from "../../src/host.ts";
 import { makeHub } from "../../src/hub.ts";
 import { makeLibrary } from "../../src/library.ts";
+import { makePictureCache } from "../../src/picture-cache.ts";
 import type { Made as MediaMade, Media, PassEnded, PassInput } from "../../src/media.ts";
 import type { OutputInput } from "../../src/media-outputs.ts";
 import type { Ended, StepRef } from "../../src/model.ts";
@@ -285,6 +286,7 @@ export const makeCore = Effect.fn(function* (
       dataFolder: dir,
       sql,
       stamp,
+      pictures: yield* makePictureCache({ sql, files: host.files, dataFolder: dir, stamp }),
       signIns,
       rules,
       engines: "engines" in model ? model.engines : [model.downloader],

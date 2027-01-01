@@ -39,6 +39,7 @@ import {
   TaskWant,
   TrashId,
   WhenDone,
+  Offset,
 } from "./base.ts";
 import {
   DefaultsLayer,
@@ -73,11 +74,13 @@ import {
   tagged,
   vstruct,
   vtagged,
+  No,
   Yes,
   OwnText,
   SiteText,
 } from "./codec.ts";
 import { TipId } from "./features.ts";
+import { AiAnswerId, AiColour, AiTold, TextsOk, Translator } from "./texts.ts";
 import {
   AddMany,
   AddOne,
@@ -85,6 +88,12 @@ import {
   DeviceOne,
   OwnFolderOne,
   FoundFileOne,
+  BesideFileOne,
+  TextModelOne,
+  AiServiceOne,
+  AiChatOne,
+  AiAnswerOne,
+  ItemMany,
   ItemOne,
   DiagnosticsOne,
   FeedbackOne,
@@ -373,6 +382,131 @@ const AddAccept = struct({
 // write, the choices of the action's change list, less those in `omit`.
 const Back = struct({ omit: opt(arr(ChoiceKey)) });
 
+// ---- Texts (core, texts/): what a download and a file of the person's own
+// take alike.  Each names one file, or as a set's edit every video and sound in
+// it, once each: a task names its result.
+//
+// `makeText` starts a transcript, or joins the work under way: from the site's
+// captions first, then from the sound.  One that has a text is `unchanged`,
+// unless `fromSound` asks for the sound's own, which then is the one shown
+// first.  `language`: what is spoken, as the person says.  Beside `fromSound`
+// it stands above the site's word, and has a text that was heard in another
+// language made again, the earlier one staying until the new one is there;
+// else it holds only for those whose site doesn't say, and answers those that
+// wait as `language_needed`.  `stop` ends all work on its texts, translations
+// too.
+//
+// `translate` makes its shown transcript's translation into `to`, absent the
+// first language, by the translator `by` or else the setting names.  One that has it whole
+// is `unchanged`, so asking for many again pays for none twice; `again` makes
+// it anew.  One said in that language already is `unchanged` too, its skip
+// (`no_text_from`, `same_language`) saying so, and so is a text of either kind that
+// is being made already (`under_way`); one of those that goes before others from
+// now on is `changed` with no field named, as nothing was begun.  Where a service of the person's translates, an AI agent's is skipped
+// `person_only`.
+//
+// Either, where it would do much (texts.ts, `TextsSize`), does nothing and is
+// skipped `texts_unconfirmed` with that size, until `textsOk` covers it.  A
+// size counts one item of a call, so a client sends one press as one item: a
+// selection of things, or a list's, is an `item` set.  The core picks which
+// file of a thing it is: the newest that has a text, else the newest.
+const TextAct = enumOf("TextAct", { stop: "Stop making its text" });
+const making = {
+  makeText: anyOf([
+    TextAct,
+    vstruct({
+      fromSound: optDescribed(Yes, "From the sound, whatever captions its site has"),
+      language: optDescribed(OwnText, "The language spoken in it, as a BCP 47 tag"),
+      textsOk: opt(TextsOk),
+    }),
+  ]),
+  translate: vstruct({
+    to: optDescribed(OwnText, "Into this language, a BCP 47 tag; absent: your first language"),
+    again: optDescribed(
+      Yes,
+      "Anew, in place of the translation it has, one of an earlier text too",
+    ),
+    by: optDescribed(Translator, "By this one, whoever the `translator` setting names"),
+    told: optDescribed(AiTold, "Who the person was told translates it"),
+    textsOk: opt(TextsOk),
+  }),
+};
+// Lines of a transcript, by when the first starts and the last ends, on the
+// clock its passages are read on.  `to` the same as `from` is a moment: the line
+// that begins in that second, else the one said last before it.
+// What is said between two times: every line that reaches into them, or, where
+// a line begins at `from` and one ends at `to`, those from the one to the other.
+const LinesOf = struct({
+  transcript: optDescribed(WhichTranscript, "Of this transcript; absent: its current one"),
+  from: Offset,
+  to: Offset,
+});
+const FilePlay = enumOf("FilePlay", { stop: "Stop playing it, which ends its paths" });
+// Of the texts Arroxy makes and translates, all of the queue's (the record's
+// `makingText`) or those of a set of things, such as what a list holds: `stop`
+// ends them.  `again` begins anew those `unwritten` counts, no others, with a
+// yes where an AI of the person's would translate (`texts_unconfirmed`);
+// `dismiss` leaves them be, and the count goes.
+const MakingTexts = anyOf([
+  enumOf("MakingTextAct", {
+    stop: "Stop making all texts",
+    dismiss: "Leave those that ended without their text",
+  }),
+  vstruct({ again: Yes, textsOk: opt(TextsOk) }),
+]);
+/** How long a note of the person's own may be, in characters. */
+const NOTE_MOST = 10_000;
+const fileText = {
+  ...making,
+  // Forgets one transcript Arroxy made, from the sound or as a translation;
+  // any other is skipped `not_made_here`.  It can't come back, so `noDelete`
+  // refuses it.
+  removeText: WhichTranscript,
+  // Adds to the video's note in the folder the `notes_folder` setting names:
+  // lines with their time, an answer, or a whole transcript, a translation
+  // alone among them, or one with its translation; or the person's own words at a
+  // moment, with the picture shown there.  Only ever adds.
+  // The report's `note_saved` says where.
+  saveNote: anyOf([
+    struct({
+      at: Offset,
+      text: OwnText.check(
+        Schema.isMaxCodePoints(NOTE_MOST, takesNote("note_at_most_characters", { max: NOTE_MOST })),
+      ),
+      picture: optDescribed(Yes, "With the video's picture at that moment, saved beside the note"),
+    }),
+    struct({ lines: LinesOf }),
+    struct({ answer: AiAnswerId }),
+    struct({
+      whole: WhichTranscript,
+      under: optDescribed(
+        OwnText,
+        "With its translation into this language, such as de, under each paragraph",
+      ),
+    }),
+  ]),
+  // Plays the file from this computer's disk for the session that asks: the
+  // report gives that session alone its paths, and where it was left
+  // (`RefReport`, `playback` and `leftAt`).  A file that is gone, or whose drive
+  // isn't connected, is skipped `not_opened`, as is any for a client on another
+  // computer; an AI agent, which has the file's path, is told `person_only`.
+  // A session plays one file at a time, so another's `play` ends the one
+  // before.  `stop`, as the player goes, ends it, and its paths with it.
+  play: anyOf([FilePlay, Yes]),
+  // Where it is left, as its player says now and then and as it stops, its
+  // length once it played to the end.  Close to its end it counts as played to
+  // it, and at its start as never played.  It moves no record, so nothing on a
+  // list moves with it.
+  leftAt: Offset,
+  // false: it, or the list it is played in, is no more among what to go on with
+  // (refs.ts, `ItemWhere.goOn`), until it is played again.
+  goOn: No,
+  // The person opened its text, which then leads what they read last
+  // (refs.ts, `ItemWhere.read`); false: its thing is no more among what they read.
+  // An AI agent's is skipped `person_only`.
+  read: Schema.Boolean,
+};
+
 // ---- The writable records.
 
 const taskProfile = "The profile it reads in place of its list's, else its add's";
@@ -491,6 +625,8 @@ export const TaskW = writable(
     // `subtitles_incomplete` tells; what isn't a finished video is
     // left alone.  Beside another intent, or in an atomic call, it is refused.
     subtitles: struct({ get: PlainLayer }),
+    // Of the results the tasks brought (`making`).
+    ...making,
     // Stop seeding, End recording: stamped on the task's current epoch, so a
     // Retry (Seed again) seeds afresh; the limit and end stay as set.
     stop: enumOf("Stop", {
@@ -586,6 +722,10 @@ export const ResultW = writable(
       struct({
         save: TranscriptFormat,
         which: optDescribed(WhichTranscript, "Of this transcript; absent: its current one"),
+        under: optDescribed(
+          OwnText,
+          "With its translation into this language, such as de, under each line or paragraph; in lrc, which holds one line at a time, after it",
+        ),
       }),
     ]),
     // Get subtitles: asks the item's site for subtitles alone, as Get the
@@ -607,8 +747,16 @@ export const ResultW = writable(
     // core's own computer only, with `not_opened` and its reason otherwise.
     // Beside another intent, or in an atomic call, it is refused.
     open: OpenHow,
+    ...fileText,
   },
 );
+// Of a set of things, whichever of them have a file Arroxy can read.
+// The person's word that they played a thing to its end, or, false, that they
+// never did; on a list, of all it holds.  It says how far they are, not what
+// they played last, so what to go on with passes it over (refs.ts,
+// `ItemWhere.goOn`).  It moves no record.
+const played = { played: Schema.Boolean };
+export const ItemsW = writable({}, { ...making, makingText: MakingTexts, ...played });
 
 export const AddW = writable(
   {
@@ -706,6 +854,7 @@ export const QueueW = writable(
     // the videos the last Get subtitles for several left without some
     // (notice `subtitles_incomplete`); `unchanged` where it left none.
     gettingText: GettingTextAct,
+    makingText: MakingTexts,
     retryTool: OwnText,
     // Tests a graphics card's encoder again (action `test_encoder`).
     testEncoder: EncoderId,
@@ -1021,7 +1170,10 @@ export const DeviceW = writable(
     // What the core can't see and usage reports name, as `AddFacts.from` is
     // for an add: it changes nothing, so its report says `unchanged`.
     opened: optDescribed(
-      enumOf("DeviceOpened", { explore: "Explore, the desktop app's browser" }),
+      enumOf("DeviceOpened", {
+        explore: "Explore, the desktop app's browser",
+        go_on: "Something the Library says to go on with",
+      }),
       "What its person just opened, for usage reports, if they are on; nothing keeps it",
     ),
   },
@@ -1334,6 +1486,14 @@ export const ComingFeature = enumOf("ComingFeature", {
   textSearch: "Search",
   scheduler: "Scheduled downloads",
   aiSummary: "Summaries",
+  openFiles: "Open your own files",
+  makeTranscripts: "Transcripts from the sound",
+  translateTexts: "Translating transcripts",
+  askVideo: "Ask about a video",
+  artists: "Artists",
+  favourites: "Favourites",
+  fromOtherApps: "Libraries of other apps",
+  everyFormat: "Play every format",
   musicServices: "Music services",
   themes: "Your own themes",
   torrents: "Torrents",
@@ -1344,6 +1504,17 @@ export const ComingFeature = enumOf("ComingFeature", {
   subtitleEditor: "Subtitle editor",
   videoDetails: "Video details",
   editByAsking: "Edit by asking",
+  listen: "Listen",
+  speechModels: "Bigger speech models",
+  severalVideos: "Several videos on one page",
+  speakers: "Who is speaking",
+  noteApps: "Anki and SiYuan",
+  documents: "Word and PDF",
+  playlistSummary: "Summary of a whole playlist",
+  dubbing: "A video in another language",
+  recordCalls: "Record a call",
+  typeByVoice: "Type by voice",
+  findMistakes: "Finding mistakes",
 });
 
 // A vote to Arroxy's maintainers: for a coming feature, by its id, or for a
@@ -1410,6 +1581,13 @@ export const ItemW = writable(
     takeOut: Yes,
     putBack: Yes,
     getMissing: struct({ sizeOk: opt(SizeOk) }),
+    // Of the file `making` says.
+    ...making,
+    ...played,
+    // Opens the note Arroxy keeps of it (records.ts, `notes`): in Obsidian where it
+    // lies in a vault of its, and else shown in its folder; on the core's own
+    // computer only.
+    openNote: Yes,
   },
 );
 
@@ -1462,10 +1640,20 @@ export const OwnFolderAdd = vstruct({ path: OwnText });
 // `forgetNotFound` drops the files its last whole sync missed.  Neither
 // touches a file.  `readAgain` tries again to read those it couldn't, and
 // `stopSync` ends a sync, or the reading of subtitles behind it.  One of
-// these at a time.
+// these at a time.  What `forgetNotFound` takes along of the texts Arroxy made,
+// of summaries and of chats, a dry run counts (`RefReport.forgets`), and `noDelete` refuses.
+// `course`: the folder at `path`, from this one, is a course or isn't, whatever its
+// names say: its files then show as one list, its folders as the sections, or one
+// by one again.
 export const OwnFolderW = writable(
   {},
-  { sync: Yes, stopSync: Yes, forgetNotFound: Yes, readAgain: Yes },
+  {
+    sync: Yes,
+    stopSync: Yes,
+    forgetNotFound: Yes,
+    readAgain: Yes,
+    course: struct({ path: OwnText, is: Schema.Boolean }),
+  },
 );
 // A person's own limits of a site, or with `account`, by the id its `gate`
 // record names, of that account there: only the numbers named change, and null,
@@ -1485,8 +1673,98 @@ export const GatePatch = vstruct({
   ),
   limitsOk: opt(Yes),
 });
-// Opens a file found in one, as a result's `open` does.
-export const FoundFileW = writable({}, { open: OpenHow });
+// `open` as a result's.
+export const FoundFileW = writable({}, { open: OpenHow, ...fileText });
+// A document beside the person's videos.  `open` as a result's.  `show` is for a
+// client that shows it itself: the report gives the session that asks, alone, an
+// address it reads the file from by byte ranges (`RefReport.document`).  Only one
+// its record says Arroxy `shows` has one; any other, one that is gone or whose drive
+// isn't connected, and any for a client on another computer, is skipped
+// `not_opened`, and an AI agent, which has the file's path, is told `person_only`.
+// A session shows one document at a time, beside what it plays, so another's
+// `show` ends the one before.  `stop` ends it, and its address with it.
+const ShowFile = enumOf("ShowFile", { stop: "Stop showing it, which ends its address" });
+export const BesideFileW = writable({}, { open: OpenHow, show: anyOf([ShowFile, Yes]) });
+// Opens a video or sound of the person's own by its path on the core's
+// computer, from there only (`this_device_only`): Arroxy reads it and never
+// changes it.  The report's `created` is what it opened as: a `found_file`, the
+// same one each time, or the `result` where Arroxy downloaded that file.  Any
+// other kind of file is skipped `not_playable_file`.
+export const FoundFileNew = tagged("found_file", {});
+export const FoundFileAdd = vstruct({ path: Path });
+// Gets a model's files for a language ahead of need, a translator's both ways,
+// into it and from it; `stop` ends that, and `remove` takes them off the disk,
+// where the next need gets them again.  Languages that share their files
+// (texts.ts, `ModelLanguage.with`) come and go together.  Without a language:
+// all that are being got for `stop`, all that are here for `remove`.
+const ModelFiles = struct({ language: opt(OwnText) });
+const ModelNeeded = struct({ language: OwnText });
+export const TextModelW = writable({}, { get: ModelNeeded, stop: ModelFiles, remove: ModelFiles });
+// A service that answers.  `key` is a secret: kept in a file only the person
+// can read, never served back (`hasKey`), and in no log, report or
+// diagnostics; null forgets it.  The core sends it to the service's own address
+// alone, so another `address` forgets it too.  An address with a sign-in or a
+// query in it is skipped `not_settable`, since every client is told a service's.  An AI agent, a session over MCP,
+// changes no service, setting that picks one, or chat: `person_only`.
+// `check` looks at the service again.  `signIn` has an agent program begin its own
+// sign-in, which opens in the browser of the core's computer, so only from
+// there (`this_device_only`); `stop` ends that.  Begun by one who is signed in
+// it switches the account, and `signOut` ends the sign-in, from there too.
+// `addAccount` makes a second account of an agent program, with a name and a
+// colour of its own, which the report's `created` names; its sign-in lies apart
+// from the person's own.  `name` and `colour` are how a service shows, null its
+// own again.
+const serviceRows = {
+  on: opt(Schema.Boolean),
+  address: opt(nullOr(OwnText)),
+  key: opt(nullOr(OwnText)),
+  name: opt(nullOr(OwnText)),
+  colour: opt(nullOr(AiColour)),
+};
+export const AiServicePatch = vstruct({
+  ...serviceRows,
+  check: opt(Yes),
+  addAccount: opt(Yes),
+  signOut: opt(Yes),
+  signIn: opt(anyOf([Yes, enumOf("SignInAct", { stop: "Stop signing in" })])),
+});
+// One at an address the person gives, that speaks as OpenAI's does.
+export const AiServiceNew = tagged("ai_service", {});
+export const AiServiceAdd = vstruct({
+  address: OwnText,
+  name: opt(OwnText),
+  key: opt(OwnText),
+});
+// Asks the AI the `answers_model` setting names about one file's text.  The
+// report's `created` is the answer, which a client watches as it is written:
+// the one under way, where the same is asked again, on another device too, and
+// then nothing of the chat is `changed`.  One question's answer is written at a
+// time, and one summary (`answer_underway`); either may go beside the other, and
+// beside explanations.  The chat's last question asked again, where its answer
+// isn't whole, takes its place.  A summary and an explanation come in
+// `language`, absent the first language; a question's answer in its own.  An
+// explanation is no turn of the chat, and is kept only while Arroxy runs: until
+// then the same one asked again of the same model is given as it is, and a
+// question `about` it goes with what was explained and what was said of it.
+const told = optDescribed(AiTold, "Who the person was told answers");
+export const Ask = anyOf([
+  vstruct({ summary: Yes, language: opt(OwnText), told }),
+  vstruct({
+    question: OwnText,
+    about: optDescribed(AiAnswerOne, "The explanation it asks more about"),
+    told,
+  }),
+  vstruct({
+    explain: struct({
+      line: LinesOf,
+      word: optDescribed(SiteText, "The word in it; absent: the whole line"),
+    }),
+    language: opt(OwnText),
+    told,
+  }),
+]);
+export const AiChatW = writable({}, { ask: Ask });
+export const AiAnswerW = writable({}, { stop: Yes });
 // The defaults' two ref forms, each taking its own layer.
 export const DefaultsGlobal = tagged("defaults", {});
 export const DefaultsTyped = tagged("defaults", { libraryType: LibraryType });
@@ -1527,13 +1805,21 @@ export const EditItem = annotate(
     item(DeviceNew, DeviceW.patch),
     item(OwnFolderOne, OwnFolderW.patch),
     item(FoundFileOne, FoundFileW.patch),
+    item(BesideFileOne, BesideFileW.patch),
     item(OwnFolderNew, OwnFolderAdd),
+    item(FoundFileNew, FoundFileAdd),
+    item(TextModelOne, TextModelW.patch),
+    item(AiServiceOne, AiServicePatch),
+    item(AiServiceNew, AiServiceAdd),
+    item(AiChatOne, AiChatW.patch),
+    item(AiAnswerOne, AiAnswerW.patch),
     item(ItemOne, ItemW.patch),
     item(DiagnosticsOne, DiagnosticsW.patch),
     item(FeedbackOne, FeedbackSend),
     item(VoteOne, VoteSend),
     item(ImportOne, ImportAnswer),
     item(ResetOne, ResetAnswer),
+    item(ItemMany, ItemsW.patch),
   ]),
   { identifier: "EditItem" },
 );

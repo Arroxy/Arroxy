@@ -202,13 +202,14 @@ const isOff = (m: unknown, off: OffParts): boolean => {
   );
 };
 // The fields `off` owns of a record's schema, which its tag names, of a
-// removal's item, which its ref does, of a write's report on one, or of a
-// plan's word on an input.
+// removal's item, which its ref does, of a set's page, of a write's report on
+// one, or of a plan's word on an input.
 const ownedFields = (node: Node, off: OffParts): ReadonlyArray<string> => {
   const p = node["properties"];
   if (!isNode(p)) return [];
   const own = off.fields.get(onlyTag(node) ?? "");
   if (own !== undefined) return own;
+  if (p["next"] !== undefined && p["actions"] !== undefined) return off.page;
   if (isNode(p["ref"]) && p["ref"]["$ref"] === "#/$defs/RemovableRef") return off.removal;
   if (p["taken"] !== undefined && p["repeatOf"] !== undefined) return [...off.planned];
   return p["outcome"] !== undefined && p["reach"] !== undefined ? off.report : [];
@@ -222,10 +223,29 @@ const needsOff = (v: unknown, off: OffParts): boolean => {
     ((v["required"] ?? []) as ReadonlyArray<string>).some((k) => needsOff(p[k], off))
   );
 };
+// What an edit's intent takes, `node`, without the forms of it `own` names: a
+// union's member that needs one goes, and any other loses the field.
+const withoutForms = (node: unknown, own: ReadonlyArray<string> | undefined): unknown => {
+  if (own === undefined || !isNode(node)) return node;
+  const needs = (m: unknown) =>
+    isNode(m) && ((m["required"] ?? []) as ReadonlyArray<string>).some((f) => own.includes(f));
+  if (Array.isArray(node["anyOf"]))
+    return {
+      ...node,
+      anyOf: node["anyOf"].filter((m) => !needs(m)).map((m) => withoutForms(m, own)),
+    };
+  const props = node["properties"];
+  return !isNode(props)
+    ? node
+    : {
+        ...node,
+        properties: Object.fromEntries(Object.entries(props).filter(([f]) => !own.includes(f))),
+      };
+};
 // `node` without what `off` owns, within the definition named `name`: each
 // union member of an off ref, each property that needs one (`needsOff`), each property of an off choice, setting or preference, an off input of an add, an
-// off field of a ref's `where`, of its record, of its edit's patch, of a
-// removal or of a report, and an off value of the enums `offValues` names.
+// off field of a ref's `where`, of its record, of a set's page, of its edit's
+// patch, of a removal or of a report, and an off value of the enums `offValues` names.
 const strip = (node: unknown, off: OffParts, name: string): unknown => {
   if (Array.isArray(node)) return node.map((x) => strip(x, off, name));
   if (!isNode(node)) return node;
@@ -255,7 +275,7 @@ const strip = (node: unknown, off: OffParts, name: string): unknown => {
       out[k] = Object.fromEntries(
         Object.entries(v)
           .filter(([p]) => !off.choices.has(p) && !fields.has(p))
-          .map(([p, x]) => [p, strip(x, off, name)]),
+          .map(([p, x]) => [p, strip(withoutForms(x, off.forms.get(p)), off, name)]),
       );
     } else if (k === "required" && Array.isArray(v)) {
       out[k] = v.filter((p) => !off.choices.has(p) && !fields.has(p));

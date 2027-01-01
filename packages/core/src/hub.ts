@@ -35,6 +35,12 @@ export interface Change {
     | "entry"
     // Own folders': a person's folder, by its id.
     | "own_folder"
+    // A model's, a service's, a chat's and an answer's, by its module's key
+    // (owned.ts, `OwnedRecords`).
+    | "text_model"
+    | "ai_service"
+    | "ai_chat"
+    | "ai_answer"
     // Sites': whether a site lets Arroxy in, and who waits there, by its key.
     | "gate";
   readonly key: string;

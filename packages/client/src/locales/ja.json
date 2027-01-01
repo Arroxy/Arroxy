@@ -676,7 +676,6 @@
     "cleared_here": "「探索」が {site} の Cookie を消去したため、Arroxy 内で {site} からログアウトしました",
     "token_sign_in_not_supported_yet": "このリリースでは {site} のログインに対応していません：Arroxy がログインに使う Cookie を {site} が受け付けません",
     "not_located": "{path} が見つかりませんでした：{why, select, not_found {Arroxy が探すフォルダーのどこにもありません} folder_gone {フォルダーがありません。フォルダーを削除した場合は、代わりにこのダウンロードをリストから削除してください} offline {ドライブが接続されていません} folder_offline {Arroxy が探すフォルダーの 1 つが応答しませんでした} unreadable {{file} を読み取れませんでした} missing {{file} にファイルがありません} taken {{file} は別のダウンロード、またはこのダウンロードの別のパートのファイルです} other {{why}}}",
-    "not_opened": "開けませんでした：{why, select, not_here {ファイルを開けるのは、Arroxy が動作しているコンピューター上のクライアントだけです} not_done {ダウンロードが完了していません} no_file {ファイルがありません} offline {ドライブが接続されていません} refused {このコンピューターではそのパスを開けません} shown {代わりにフォルダーを表示しました} no_app {この種類のファイルを開けるアプリがこのコンピューターにないため、フォルダーを表示しました} no_display {Arroxy が動作しているコンピューターには、ファイルを表示する画面がありません} no_chooser {このコンピューターでは、アプリを選ぶウィンドウを表示できませんでした} failed {ファイルを開くためのコンピューターの機能を起動できませんでした} other {{why}}}",
     "not_saved": "保存されませんでした：{why, select, no_transcript {このダウンロードに該当する文字起こしはありません} offline {ドライブが接続されていません} path_too_long {このフォルダーに保存するには名前が長すぎます} failed {フォルダーに書き込めませんでした} other {{why}}}",
     "sleep_unavailable": "{why, select, server {完了後にスリープできません：Arroxy はサーバーで動作しており、サーバーをスリープさせることはありません} no_app {ダウンロードを行うコンピューターで Arroxy アプリを開くと、完了後にスリープできます} other {完了後にスリープできません：{why}}}",
     "not_sleeping": "スリープしませんでした：{why, select, off {「完了後にスリープ」がオフです} not_done {ダウンロードが完了していません} too_soon {カウントダウンが終わっていません} too_late {カウントダウンが終わってから時間が経ちすぎています} other {{why}}}",
@@ -754,13 +753,11 @@
     "part": {
       "settings": "設定と既定値",
       "profiles": "自分で作成したプロファイル（{count, number}）",
-      "sign_ins": "ログイン情報（{count, plural, other {# サイト}}）",
       "downloads": "ダウンロードリスト（{count, number}）"
     },
     "hint": {
       "settings": "設定と組み込みプロファイルが Arroxy の初期状態になります。フォルダー、プロキシ、「常に 1 つのプロファイル」、使用状況レポートの選択、「ログイン時に Arroxy を開く」は残ります。この操作は元に戻せません。",
       "profiles": "自分で作成したプロファイルです。後で 1 つずつ復元できます。",
-      "sign_ins": "{sites, plural, =0 {ログインに関する設定とサイトのキーは失われます。} other {Arroxy は各サイトからログアウトし、そのログイン情報を破棄します。{settings, plural, =0 {} other {ログインに関する設定とサイトのキーも失われます。}}}}この操作は元に戻せません。",
       "downloads": "リストは空になります。{running, plural, =0 {} other {実行中のダウンロード # 件が停止します。}}{unfinished, plural, =0 {} other {未完了のファイル # 件が削除されます。}}この操作は元に戻せません。",
       "none": "リセットする内容はありません。"
     },

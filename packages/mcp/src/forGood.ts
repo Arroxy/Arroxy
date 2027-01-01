@@ -6,6 +6,7 @@
 // file, and its word has to be taken.
 
 import { afterForGood, type ForGood } from "@arroxy/client/forGood";
+import { forgetsText } from "@arroxy/client/forgets";
 import { namer, type Names } from "@arroxy/client/names";
 import { skipText } from "@arroxy/client/text";
 import { CallFailed, english } from "./core.ts";
@@ -39,6 +40,7 @@ export const forGoodForm = (
   names: Names,
 ): readonly [form: Ask["form"], state: State & Obj] => {
   const n = asked.files.length;
+  const goes = forgetsText(english, "en", asked.forgets);
   const own = namer(english, names);
   const name = { ...own, homeShort: (path: string) => inQuotes(own.homeShort(path)) };
   return [
@@ -51,6 +53,7 @@ export const forGoodForm = (
           .slice(0, SHOWN)
           .map((params) => skipText(english, { code: "goes_for_good", params }, name)),
         ...(n > SHOWN ? [`and ${n - SHOWN} more`] : []),
+        ...(goes === undefined ? [] : [goes]),
       ].join("\n"),
       requestedSchema: {
         type: "object",

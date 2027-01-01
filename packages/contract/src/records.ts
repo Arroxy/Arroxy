@@ -85,6 +85,23 @@ import {
 } from "./codec.ts";
 import { Feature } from "./features.ts";
 import {
+  AiColour,
+  AiKind,
+  AiModel,
+  AiModelPick,
+  AiState,
+  AiServiceId,
+  AiTrouble,
+  AnswerState,
+  AskKind,
+  ModelMark,
+  ModelState,
+  TextDoes,
+  TextState,
+  TextUnwritten,
+  Translator,
+} from "./texts.ts";
+import {
   CatalogKind,
   coded,
   ifStopped,
@@ -120,6 +137,7 @@ import {
   GateOne,
   OwnFolderOne,
   FoundFileOne,
+  BesideFileOne,
   EntryOne,
   Group,
   ItemOne,
@@ -154,6 +172,11 @@ import {
   TranscriptSource,
   Trouble,
   WalkKey,
+  TextOwner,
+  TextModelOne,
+  AiServiceOne,
+  AiChatOne,
+  AiAnswerOne,
 } from "./refs.ts";
 import {
   BuiltInCode,
@@ -169,6 +192,7 @@ import {
   Shown,
   EntryWord,
   FileSort,
+  ListGroup,
   ListKind,
   OutputCode,
   SettingKey,
@@ -649,10 +673,12 @@ export const Handed = struct({ choice: ChoiceKey, to: SavedLayer, waits: opt(Yes
 // or removed.  `images`: how many of its main output's files are each one
 // image, as a post's are, its attached files and videos aside, which a client
 // says with `imagesSize`, their bytes, not `size`'s; absent below two, where
-// the size alone says it.
+// the size alone says it.  `hasTranscript`: one is kept of it, a translation
+// aside, so a client can lead from the download to its text.
 export const MadeResult = struct({
   ref: ResultOne,
   state: RecordedState,
+  hasTranscript: opt(Yes),
   size: opt(Bytes),
   images: opt(Count),
   imagesSize: opt(Bytes),
@@ -1034,6 +1060,43 @@ const ToolRow = struct({
 // or that the core can write to that path.
 export const PickedFolder = struct({ at: Path, own: Path });
 
+// Work on one text of a file (core, texts/): a file has one for its
+// transcript and one for each language it is translated into.
+export const TextWork = struct({
+  does: TextDoes,
+  to: opt(OwnText), // a translation's language
+  // Whom a translation was asked of, never `main`, and for an AI its name then; absent where that is nobody.
+  by: opt(Translator),
+  byName: opt(SiteText),
+  byCosts: opt(Yes), // whether the person was told that it can cost money
+  state: TextState,
+  since: Instant,
+  done: opt(Schema.Finite), // while `writing`, the share done, 0 to 1
+  // `asking_site`: what the asking waits for, if anything, as `transcriptGetting`'s.
+  wait: opt(Wait),
+  // `language_needed`: Arroxy's guess from the sound, always shown as one.
+  guess: opt(OwnText),
+  why: opt(TextUnwritten), // `unwritten`
+  failure: opt(TextReason),
+  ai: opt(AiTrouble),
+  // The language spoken, once it is known or a person said it; of `no_model`, the one none knows.
+  language: opt(OwnText),
+});
+
+const TextsDone = { asked: Schema.Int, done: Schema.Int };
+/** How the making of texts goes, all of it on the queue or that of a set of things alone (below, `makingText`). */
+export const MakingTexts = annotate(
+  struct({
+    together: struct({ ...TextsDone, translations: opt(struct(TextsDone)) }),
+    now: opt(struct({ of: TextOwner, title: SiteText, work: TextWork })),
+    held: opt(Yes),
+    paused: opt(Tally), // those that wait for Resume
+    languageNeeded: opt(Tally),
+    unwritten: opt(Tally),
+  }),
+  { identifier: "MakingTexts" },
+);
+
 // The queue and the core's own state.  Its `revision` is the queue's: it
 // moves with the queue's want and what its tasks' writes change, never
 // with the core's own notices, which stand and lift as a hold does; a
@@ -1159,7 +1222,8 @@ export const QueueRecord = record("queue", OwnText, QueueOne, {
   // take slots and sites' limits as downloads do, so a client shows this beside
   // the downloads: else nothing says where a slot went.  `stop_text` ends them
   // all.  Named for the text, not for transcripts, as other text got for
-  // finished downloads counts here too.  Absent while none goes on.
+  // finished downloads counts here too, but none that `makingText` asked for,
+  // which counts them itself.  Absent while none goes on.
   // `together`: of those asked for at once, how many there were and how many
   // have ended.  `paused`: the queue's pause holds all that is left of them,
   // and nothing else goes on.
@@ -1173,6 +1237,22 @@ export const QueueRecord = record("queue", OwnText, QueueOne, {
       of: ResultMany,
     }),
   ),
+  // The texts Arroxy makes and translates, in a line of their own beside
+  // downloads: they take no download's slot, and Pause downloads stops none but
+  // those that still have to ask a site.  It tells of one round, which begins
+  // as a text is asked for while none was left but what waits for a language,
+  // and ends as none is.
+  // `together`: how many it has and how many have ended, those a person stopped
+  // in neither; one left from an older round counts once its language is said.
+  // `translations`: how many of those are translations, absent for none.
+  // `now`: the one being made.
+  // `held`: something is left, and all of it waits for a person, to say a
+  // language or to resume downloads.  `unwritten`: those that ended without
+  // their text, any a person stopped aside, which stay counted after the round
+  // until the next begins or a person dismisses them.  Each count is of things,
+  // with the ref that lists them.  Absent when there is nothing of this to tell.
+  // `find`'s first page of what lists hold tells the same of that alone.
+  makingText: opt(MakingTexts),
   // The features used on the core's computer, which the page that lists what
   // Arroxy can do ticks: told to a person's own client alone, and sent nowhere.
   usedFeatures: opt(arr(Feature)),
@@ -1276,16 +1356,33 @@ export const Arrived = struct({
   duration: opt(Schema.Finite),
 });
 
-// One transcript a result or a found file has.  `current` is the one search and passages
-// read: one in the language spoken before one that isn't, then the
-// uploader's captions before the site's automatic ones.
+// One transcript a result or a found file has.  `current` is the one search
+// and passages read.  First comes speech the person asked for (`byYou`), then
+// one in the language spoken before one that isn't; within that, the uploader's
+// captions or a file's own subtitles, then other speech, then the site's
+// automatic captions.  A translation is current only where nothing else is left.
 // `inSpokenLanguage`: its downloader said its track is in the language the
 // item is spoken in; false when it was the item's one track and no one
 // said.  `duration`, in milliseconds, runs to its last line's end, on the
 // item's own clock, which its file's is not once it is cut.
+// `of`: of a translation, the transcript it was made from, whose lines and
+// times it has; absent once that one is gone or replaced.  `byYou`: heard in
+// the sound because the person asked for that, so it is shown before any
+// other.  `untranslated`: of a translation, how many lines that say something
+// have none, each marked where it stands; asked for again, those alone are done.
+// `earlier`: a translation of a text that is gone or no longer the current
+// one, whose lines stand under no text now, so it reads alone: asking for its
+// language leaves it, and only `again` puts one of the current text in its place.
+// `madeWith`: the model, or the service and its model, that made it, by
+// the name it had then.
 export const Transcript = struct({
   source: TranscriptSource,
   language: opt(SiteText),
+  of: opt(WhichTranscript),
+  byYou: opt(Yes),
+  madeWith: opt(SiteText),
+  untranslated: opt(Schema.Int),
+  earlier: opt(Yes),
   inSpokenLanguage: Schema.Boolean,
   made: Instant,
   current: Schema.Boolean,
@@ -1333,7 +1430,10 @@ export const ItemRecord = record("item", SiteText, ItemOne, {
     arr(
       struct({
         ref: FoundFileOne,
-        folder: OwnFolderId,
+        // One at least: the folder of theirs it is in, and when the person
+        // opened it by itself.
+        folder: opt(OwnFolderId),
+        opened: opt(Instant),
         path: SitePath,
         kind: Kind,
         size: Bytes,
@@ -1348,6 +1448,53 @@ export const ItemRecord = record("item", SiteText, ItemOne, {
       }),
     ),
   ),
+  // The documents that lie beside it in a course made of a folder of the person's
+  // own, such as PDFs, by their names as its folder's last sync saw them: a
+  // lesson's own; of a section and of the course, those that are no lesson's.  A
+  // `get` and a watch of the item alone have it, and any other read only where its
+  // `fields` name it, since it takes a look at the whole folder for each.
+  beside: opt(
+    struct({
+      count: Schema.Int, // how many there are, of which `files` names the first
+      files: arr(
+        struct({
+          ref: BesideFileOne,
+          name: SiteText,
+          path: SitePath,
+          size: Bytes,
+          shows: opt(Yes), // Arroxy can show it itself (writes.ts, `BesideFileW.show`)
+          // Show in folder, and before it Open and Open with… for a kind this computer's
+          // opener takes; none while its drive is away.
+          actions: arr(Action),
+        }),
+      ),
+    }),
+  ),
+  // The person's notes on it, read from the one note Arroxy keeps for it in their
+  // folder (writes.ts, `saveNote`), with what they changed there themselves; absent
+  // while there is no such note.  Only a `get` has it, and only where its `fields`
+  // leave it in, since it reads their folder; an AI agent's only where they name it,
+  // as they are the person's own words.  Nothing tells of a change of it.
+  notes: opt(
+    struct({
+      path: SitePath,
+      // By their moment, the first 500: each what the person wrote at it, or, `said`,
+      // a line of its transcript they saved.
+      all: arr(
+        struct({
+          at: Offset,
+          text: SiteText,
+          said: opt(Yes),
+          // A picture was saved with it, which a `get` of the thumbnail with this `at` reads.
+          picture: opt(Yes),
+        }),
+      ),
+      actions: arr(Action), // opens it
+    }),
+  ),
+  // The work on the texts of its files, a result's own (`ResultRecord`,
+  // `makingText`) and that of a file of the person's own: each with whose it is.
+  makingText: opt(arr(struct({ of: TextOwner, work: TextWork }))),
   // On a `find` whose `where.text` is looked for beyond names (`textIn`): which
   // of its files say it, each a result or one in the person's own folders, the
   // one that says it most often first, a clip after a whole that says it as
@@ -1363,6 +1510,36 @@ export const ItemRecord = record("item", SiteText, ItemOne, {
       }),
     ),
   ),
+  // On a `find` of things with a transcript (`where.transcript`), or whose text
+  // the person opened (`where.read`), that looks for
+  // no text: the first words of what it says, enough to know it by.
+  begins: opt(SiteText),
+  // On a `find` of things whose text the person opened (`where.read`): the file
+  // whose text that was last, and when; where its player was left, absent once it
+  // was played to its end; and how long it plays.
+  read: opt(struct({ of: TextOwner, at: Instant, leftAt: opt(Offset), length: opt(Offset) })),
+  // Of a single thing the person played: when they last did, and where its
+  // player was left, absent once it was played to its end.  `done`: it was played
+  // to its end, or said to be, which playing it again changes nothing of.
+  played: opt(struct({ at: Instant, leftAt: opt(Offset), done: opt(Yes) })),
+  // Of a list: how many of the videos and songs it holds, those of the lists in
+  // it included and taken out ones aside, were played to their end, of how many
+  // it has a file of, and how long those not played to their end still go on, one
+  // left midway by what is left of it.  Absent for a list with none, and while
+  // nothing of it was played.  A place moves no record, as with `played`.
+  progress: opt(struct({ played: Schema.Int, of: Schema.Int, left: Offset })),
+  // On a `find` of what to go on with (`where.goOn`): the list it goes on in,
+  // which its `number` is of; absent for a thing played by itself.  `whole`: the
+  // show or course that list is a season or section of, where it is one.
+  // `first`, of a list asked for alone: nothing of it was left to go on with, as
+  // none of it was played, or all was, so this is its first part that plays.
+  goOn: opt(struct({ list: opt(ItemKey), whole: opt(ItemKey), first: opt(Yes) })),
+  // Of one the Library shows: one of its files, or of those of all it holds,
+  // taken out things aside, has a transcript, a translation aside.
+  hasTranscript: opt(Yes),
+  // On a `find` of what one list holds (`where.list`): its number in that list
+  // itself, which one of a nested list's has none in.
+  number: opt(Schema.Int),
   // How the Library shows it; absent while it has no files, its own or, for
   // a list, of what it holds.
   library: opt(
@@ -1403,6 +1580,7 @@ export const ItemRecord = record("item", SiteText, ItemOne, {
       entries: Tally,
       nested: arr(ItemKey),
       newestFirst: Schema.Boolean,
+      group: opt(ListGroup), // absent from a core older than it
       libraryType: opt(LibraryType), // first delivered under
       // Per kind its adds kept; one without a kind for a list that has
       // undecided entries, more to list or a nested list not walked and has kept none yet.
@@ -1522,6 +1700,10 @@ export const ResultRecord = record("result", SiteText, ResultOne, {
   // They are being got (`get_transcript`, `get_subtitles`), since when, and
   // what that waits for, if anything; `stop_text` ends it.
   transcriptGetting: opt(struct({ since: Instant, wait: opt(Wait) })),
+  // What Arroxy makes of its text now, and what ended without one until it is
+  // asked for again or got another way; absent for neither.  While it asks the
+  // site, `transcriptGetting` stands too: a client shows this one of the two.
+  makingText: opt(arr(TextWork)),
   // On a `find` whose `where.text` a transcript of it says.
   hits: opt(Hits),
   // On a `find` whose `where.text` its site's description of it says: the
@@ -1545,6 +1727,21 @@ export const PassageRecord = record("passage", SiteText, PassageOne, {
   end: Offset,
   text: SiteText,
   matches: opt(arr(Marked)),
+  // On a `find` whose `where.lines` asks: its lines in order, by their times
+  // on the file's clock.  `words`: when each is said, where that is known, by
+  // where it stands in `text`.  `under`: its translation; absent for a line
+  // that has none, which a client marks and never fills with the original.
+  lines: opt(
+    arr(
+      struct({
+        at: Offset,
+        end: Offset,
+        text: SiteText,
+        words: opt(arr(struct({ at: Offset, end: Offset, from: Tallied, to: Tallied }))),
+        under: opt(SiteText),
+      }),
+    ),
+  ),
 });
 
 // ---- What the user keeps between tasks.
@@ -1630,6 +1827,7 @@ const UnsetMeaning = enumOf("UnsetMeaning", {
   shared: "Shared key",
   arroxys_language: "The language Arroxy is shown in",
   none: "None",
+  until_picked: "The first one you pick",
   unanswered: "Not answered yet",
 });
 
@@ -1874,9 +2072,102 @@ export const OwnFolderRecord = record("own_folder", SiteText, OwnFolderOne, {
       drives: opt(arr(SiteText)),
     }),
   ),
+  // The folders in it that are courses, each with its list, and those the person
+  // said are none, without one; `path` from this folder, "" itself.  A folder whose
+  // videos, or whose folders of videos, are numbered is one by itself, a season's
+  // aside, until the person says otherwise (writes.ts, `OwnFolderW.course`).
+  courses: opt(arr(struct({ path: SiteText, item: opt(ItemKey) }))),
 });
 
 // One code of the catalog (codes.ts) as served.
+// ---- Texts and answers (ARCHITECTURE.md, Texts and answers).
+
+// A language of a model; of a translator, how well it translates into it, and
+// its files for both ways.  `with`: its other languages whose files are the
+// same ones, so they come and go together.
+export const ModelLanguage = struct({
+  language: OwnText,
+  with: opt(arr(OwnText)),
+  mark: ModelMark,
+  wrong: opt(Schema.Finite), // words in 100, where that was measured
+  state: ModelState,
+  failure: opt(TextReason), // why it is `failed`
+  size: Bytes, // what getting it takes, or takes on the disk
+});
+// A model Arroxy gets by its signed list and runs on this computer.  `message`
+// is its name.
+export const TextModelRecord = record("text_model", OwnText, TextModelOne, {
+  does: TextDoes,
+  by: OwnText, // who made it
+  licence: OwnText,
+  measured: opt(OwnText), // whose measurement `languages` go by, and when
+  // Every language it was measured in, one it doesn't know among them, so a
+  // client can say so before anything is got.
+  languages: arr(ModelLanguage),
+  size: Bytes, // what it takes on the disk now
+  progress: opt(Progress), // while files of it are being got
+});
+
+// A service that can answer.  `message` is its name.  Never with its key.
+export const AiServiceRecord = record("ai_service", OwnText, AiServiceOne, {
+  kind: AiKind,
+  state: AiState,
+  trouble: opt(AiTrouble),
+  until: opt(Instant), // `limit`: when it answers again, where it says
+  checked: opt(Instant), // when it was last looked at
+  account: opt(OwnText), // who is signed in, and the plan, as the program says; never told an AI agent
+  // An agent program's: which one, by the id of the person's own account of it.
+  // One with another id is an account only Arroxy uses; the program's own is the
+  // person's everywhere, so signing that one out does so outside Arroxy too.
+  program: opt(AiServiceId),
+  colour: opt(AiColour),
+  version: opt(OwnText),
+  address: opt(OwnText),
+  elsewhere: opt(Yes), // a `computer` one's address isn't this computer's own
+  // What goes to `address` is readable on the way, and on another network goes to
+  // whatever answers there: another computer's, over plain http.  A client says
+  // so wherever a key for it is typed.
+  unencrypted: opt(Yes),
+  hasKey: Schema.Boolean,
+  costs: opt(Yes), // an answer can cost money, by any of its models (`AiModel`, `elsewhere`)
+  // How many models it offers.  They come whole on a `get` alone, as a service
+  // may have hundreds.
+  offers: Schema.Int,
+  models: opt(arr(AiModel)),
+});
+
+// What was asked about one file.  Its answers are read by `find` on
+// `ai_answer`, a page at a time, and the one being written is watched by its
+// own ref, so this record never grows.
+export const AiChatRecord = record("ai_chat", SiteText, AiChatOne, {
+  summary: opt(AiAnswerOne), // the newest that is whole
+  // A summary asked for since then: being written, or ended without being whole.
+  summaryNow: opt(AiAnswerOne),
+  answers: Tally, // its questions' answers, oldest first
+  answering: opt(AiAnswerOne), // of those, the one being written
+});
+
+// One answer.  `text` is an AI's words about a site's, so a stranger may have
+// had a hand in them: a client shows it as words, never as links or pictures to
+// load.  It is plain text with a little Markdown: paragraphs, `## ` headings,
+// `- ` lists and **bold**.  A moment of the video stands in it as [1:23], on the
+// clock the file's passages are read on, and is where a line begins.  Its
+// revision moves as it is written.
+export const AiAnswerRecord = record("ai_answer", SiteText, AiAnswerOne, {
+  of: TextOwner,
+  kind: AskKind,
+  question: opt(SiteText), // the person's words; an explanation's word or line
+  language: opt(OwnText),
+  text: SiteText,
+  state: AnswerState,
+  trouble: opt(AiTrouble),
+  until: opt(Instant),
+  // `too_long`: a model the person has that can read it, where there is one.
+  instead: opt(struct({ model: AiModelPick, name: SiteText })),
+  madeWith: SiteText, // the service and its model, by the names they had then
+  at: Instant,
+});
+
 export const CodeInfo = struct({
   code: OwnText,
   kind: CatalogKind,
@@ -2454,7 +2745,8 @@ export const NotesRecord = record("notes", OwnText, NotesOne, {
 // Of the downloads, `running`, those that would stop, and `unfinished`, those
 // whose files so far would go with them.  Of the sign-ins, `settings`, the
 // settings of theirs that go too, such as where they come from or a site's
-// key; the rest of the count is sites.  Its `revision` stands for exactly what
+// key, and `services`, the AI services set up, with their keys; the rest of the
+// count is sites.  Its `revision` stands for exactly what
 // it counts, which a yes names (writes.ts, `ResetAnswer`).
 export const ResetRecord = record("reset_arroxy", OwnText, ResetOne, {
   parts: arr(
@@ -2464,6 +2756,7 @@ export const ResetRecord = record("reset_arroxy", OwnText, ResetOne, {
       running: opt(Tallied),
       unfinished: opt(Tallied),
       settings: opt(Tallied),
+      services: opt(Tallied),
     }),
   ),
 });
@@ -2495,6 +2788,10 @@ const known = [
   SiteRecord,
   DeviceRecord,
   OwnFolderRecord,
+  TextModelRecord,
+  AiServiceRecord,
+  AiChatRecord,
+  AiAnswerRecord,
   GateRecord,
   SchemaRecord,
   ThumbnailRecord,
@@ -2543,6 +2840,10 @@ export const SiteField = fieldsOf("SiteField", SiteRecord);
 export const DeviceField = fieldsOf("DeviceField", DeviceRecord);
 export const GateField = fieldsOf("GateField", GateRecord);
 export const OwnFolderField = fieldsOf("OwnFolderField", OwnFolderRecord);
+export const TextModelField = fieldsOf("TextModelField", TextModelRecord);
+export const AiServiceField = fieldsOf("AiServiceField", AiServiceRecord);
+export const AiChatField = fieldsOf("AiChatField", AiChatRecord);
+export const AiAnswerField = fieldsOf("AiAnswerField", AiAnswerRecord);
 export const SchemaField = fieldsOf("SchemaField", SchemaRecord);
 // The fields `get` alone may name, of the records `find` doesn't list.
 export const ListedField = fieldsOf("ListedField", ListedRecord);
@@ -2576,6 +2877,10 @@ export const recordTypes = {
   site: [SiteRecord],
   device: [DeviceRecord],
   own_folder: [OwnFolderRecord],
+  text_model: [TextModelRecord],
+  ai_service: [AiServiceRecord],
+  ai_chat: [AiChatRecord],
+  ai_answer: [AiAnswerRecord],
   gate: [GateRecord],
   schema: [SchemaRecord],
   site_page: [SitePageRecord],
@@ -2610,6 +2915,10 @@ export const RecordType = enumOf("RecordType", {
   site: "A site's own settings",
   device: "A device",
   own_folder: "A folder of the person's own",
+  text_model: "A model that makes or translates transcripts",
+  ai_service: "Where an AI's answers come from",
+  ai_chat: "What was asked of an AI about one video",
+  ai_answer: "One answer of an AI",
   gate: "Whether a site lets Arroxy in now",
   schema: "The served contract",
   site_page: "A page a site shows at an address",

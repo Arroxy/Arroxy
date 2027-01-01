@@ -49,7 +49,7 @@ it("a folder of the person's own is added and listed as a watch tells, waits ove
   const missing = { batch: [{ ref: { _tag: "own_folder" }, patch: { path: none } }] };
   expect((await call("edit", missing))["results"][0]).toMatchObject({
     outcome: "refused",
-    skipped: [{ code: "folder_unreadable", params: { path: none } }],
+    skipped: [{ code: "folder_absent", params: { path: none } }],
   });
   await Effect.runPromise(stop(data, "cli") as Effect.Effect<unknown>);
   expect(await first.exited).toBe(0);
@@ -67,4 +67,40 @@ it("a folder of the person's own is added and listed as a watch tells, waits ove
   expect(fs.readdirSync(folder).toSorted()).toEqual(["One.en.srt", "One.mp4", "Two.mkv"]);
   await Effect.runPromise(stop(data, "cli") as Effect.Effect<unknown>);
   expect(await second.exited).toBe(0);
+});
+
+it("a video opened by its path is found as the person's own, plays to the window that asks, and is taken off with the file left as it was", async () => {
+  const data = tempFolder("data");
+  const file = path.join(fs.realpathSync(tempFolder("movies")), "One.mp4");
+  fs.writeFileSync(file, "One");
+  const daemon = startDaemon(data);
+  await daemon.next("ready");
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const s = yield* connect(data, "renderer");
+        const write = (method: "edit" | "remove", item: object) =>
+          Effect.map(
+            s.call(method, { batch: [item] } as never) as Effect.Effect<Rec, unknown>,
+            (r) => r["results"][0] as Rec,
+          );
+        const mine = Effect.map(
+          s.call("find", { of: { _tag: "item", where: { fileFrom: ["own"] } } }),
+          (r) => (r as Rec)["records"] as ReadonlyArray<Rec>,
+        );
+        const { created } = yield* write("edit", {
+          ref: { _tag: "found_file" },
+          patch: { path: file },
+        });
+        expect(yield* mine).toMatchObject([{ found: [{ ref: created, path: file }] }]);
+        const played = yield* write("edit", { ref: created, patch: { play: true } });
+        expect(played["playback"].media).toMatch(/^\/play\//);
+        expect(yield* write("remove", { ref: created })).toMatchObject({ outcome: "removed" });
+        expect(yield* mine).toEqual([]);
+      }),
+    ) as Effect.Effect<void>,
+  );
+  expect(fs.readFileSync(file, "utf8")).toBe("One");
+  await Effect.runPromise(stop(data, "cli") as Effect.Effect<unknown>);
+  expect(await daemon.exited).toBe(0);
 });

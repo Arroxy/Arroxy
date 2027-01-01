@@ -6,6 +6,7 @@
 
 import { Schema, SchemaIssue } from "effect";
 import { takesNote, type Why, why as whyOf } from "./takes.ts";
+import { textSettingMessages, textSettings } from "./texts.ts";
 import {
   ByteRate,
   Bytes,
@@ -779,6 +780,17 @@ export const ListKind = annotate(
   ),
   { identifier: "ListKind" },
 );
+/** The kinds of list as a person tells them apart in the Library: each `ListKind` is in one. */
+export const ListGroup = annotate(
+  enumOf("ListGroup", {
+    playlist:
+      "Playlists, and every other list put together of things, such as a Mix, Liked videos, Watch later or search results",
+    album: "Albums",
+    channel: "Channels, their uploads and their tabs",
+  }),
+  { identifier: "ListGroup" },
+);
+export type ListGroup = typeof ListGroup.strict.Type;
 // What a list's entries are in the site's own word, which the site's rules
 // set and clients only label: `items` when Arroxy can't tell.
 export const EntryWord = annotate(
@@ -1204,6 +1216,11 @@ export const GiveUpAfter = enumOf("GiveUpAfter", {
   week: "Stop after a week of trying",
   never: "Keep trying until it works",
 });
+// Where a file of the Library's plays.
+export const PlayIn = enumOf("PlayIn", {
+  arroxy: "In Arroxy, from where you left it",
+  player: "In your own player, the app this computer opens such files with",
+});
 // The one answer the setting `terms` takes.
 export const Terms = enumOf("Terms", {
   understood: "You have read what Arroxy is for and what is up to you",
@@ -1389,6 +1406,9 @@ export const settingFields = {
   // A watch page in the Arroxy view of a site (ARCHITECTURE.md, Site pages)
   // lists the videos the site relates to it.
   related_videos: Schema.Boolean,
+  // What a double-click on a video or sound in the Library does, in a client
+  // that can play it itself; its other ways to open a file stay as they are.
+  play_in: PlayIn,
   incoming_port: Port,
   // The core's daily anonymous heartbeat, its reports of tool setups, its
   // daily counts of each downloader's answers per site and its marks of what
@@ -1445,6 +1465,7 @@ export const settingFields = {
   podcasts_profile: LinkProfile,
   pictures_profile: LinkProfile,
   sound_profile: LinkProfile,
+  ...textSettings,
 } as const;
 // The tools a user may run their own file of, each the `tools.<tool>`
 // setting's, by their name for people: the core's tools table names them
@@ -1499,6 +1520,7 @@ export const settingKeyMessages = {
   title_language:
     "The language of the titles in a YouTube list, such as a playlist, a channel or a search, where the uploader wrote them in it, else the original; title filters use these titles too, and files keep the original title",
   related_videos: "List the videos a site relates to a video on its page: a watch page's rows",
+  play_in: "Where a double-click on a film or song in the Library plays it",
   incoming_port: "The port torrents listen on",
   usage_reports: `Send anonymous usage reports. ${usageReportsSend}`,
   terms:
@@ -1519,6 +1541,7 @@ export const settingKeyMessages = {
     "The profile a link with only pictures gets, where its own takes none; off, Arroxy asks",
   sound_profile:
     "The profile a link with only sound gets, where its own takes none; off, Arroxy asks",
+  ...textSettingMessages,
 } as const satisfies { readonly [K in keyof typeof settingFields]: string };
 export const SettingKey = enumOf("SettingKey", settingKeyMessages);
 
