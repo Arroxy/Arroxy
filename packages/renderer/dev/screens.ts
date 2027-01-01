@@ -45,7 +45,8 @@ export const pasteInList = async (p: Page) => {
 
 /** Pastes a link to one video, looked up: its Download, and in a window wide enough its choices beside it. */
 export const pasteOne = async (p: Page) => {
-  const box = p.getByLabel("Links to download, or words to search for", { exact: true });
+  // Its name goes on where words are searched for, which a release may have off.
+  const box = p.getByRole("textbox", { name: /^Links to download/ });
   await box.fill(`https://${readme.host}/item/${readmeAsked.quality.id}`);
   await box.press("Enter");
   // The choices are in once Download says what it gets.
