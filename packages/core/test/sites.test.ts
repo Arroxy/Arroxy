@@ -11316,6 +11316,33 @@ it.effect(
     }),
 );
 
+// Bug: one came back for each pause of the site, so a long paste asked as the
+// account three at a time, at three times the account's pace.
+it.effect(
+  "as an account, a person's look-ups that skip the pause come back one for each pause of the account's own",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setupWith({ slots: { probe: 20 } });
+      h.signInSettings.use = "always";
+      yield* h.push("example.org", [
+        { name: "sid", value: "v", domain: ".example.org", path: "/" },
+      ]);
+      const add = (task: string) => h.probe(task, `https://example.org/${task}`, { lookUp: true });
+      const goes = (task: string) =>
+        Effect.gen(function* () {
+          expect(yield* add(task)).toEqual({ _tag: "started" });
+          expect((yield* h.call).run.cookies).toBeDefined();
+        });
+      for (const task of ["a", "b", "c"]) yield* goes(task);
+      yield* TestClock.adjust("10 seconds");
+      yield* goes("d");
+      expect(yield* add("e")).toMatchObject({ _tag: "hold", hold: { code: "pacing" } });
+      yield* TestClock.adjust("20 seconds");
+      yield* goes("e");
+      expect(yield* add("f")).toMatchObject({ _tag: "hold", hold: { code: "pacing" } });
+    }),
+);
+
 it.effect(
   "a site whose files come from other servers has its downloads wait only for a place, never for the pause or the hour that hold its look-ups",
   () =>

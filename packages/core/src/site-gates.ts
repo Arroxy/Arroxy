@@ -820,15 +820,18 @@ export const makeSiteGates = Effect.fn(function* (deps: {
   // Whether one more of Start now's goes past what may run at once.
   const goesPast = (p: Paced, may: boolean) =>
     may && [...p.places].filter((x) => x.past).length < STARTED_PAST;
-  // How many more may skip the pause, but for those not sent yet.
-  const skipsAt = (site: string, p: Paced, at: Micros) => {
+  // How many more may skip the pause, but for those not sent yet.  As an
+  // account they come back at its pause, where that is the longer: at the
+  // site's, a long paste would ask as the account several times too fast.
+  const skipsAt = (site: string, as: Account, p: Paced, at: Micros) => {
     if (p.last === undefined) return SKIPS;
-    const pause = Math.max(1, middle(limitsAt(site).pause) * 1000);
+    const own = as === signedOut ? 0 : middle(limitsAt(site, nowOf(as)).pause);
+    const pause = Math.max(1, Math.max(middle(limitsAt(site).pause), own) * 1000);
     const passed = Math.floor((at - Math.min(p.last.at, at)) / pause);
     return Math.min(SKIPS, p.skips + Math.max(0, passed - 1));
   };
-  const skipsNow = (l: Pick<Line, "site" | "click">, p: Paced, at: Micros) =>
-    l.click && skipsAt(l.site, p, at) > [...p.unsent].filter((x) => x.skips).length;
+  const skipsNow = (l: Pick<Line, "site" | "as" | "click">, p: Paced, at: Micros) =>
+    l.click && skipsAt(l.site, l.as, p, at) > [...p.unsent].filter((x) => x.skips).length;
   // The pause an extra keeps to.
   const extraPause = (site: string): readonly [number, number] => {
     const [min, max] = limitsAt(site).pause;
@@ -1431,7 +1434,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
           p.unsent.delete(place);
           if (ask.kind === "extra") p.lastExtra = start;
           if (paces(site, ask.kind)) {
-            p.skips = Math.max(0, skipsAt(site, p, startedAt) - (place.skips ? 1 : 0));
+            p.skips = Math.max(0, skipsAt(site, as, p, startedAt) - (place.skips ? 1 : 0));
             p.last = start;
           }
           if (signedIn && asksSite(site, ask.kind)) lastAs.set(as, start);

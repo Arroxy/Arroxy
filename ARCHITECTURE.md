@@ -698,7 +698,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   As an account, subtitles and pictures keep its pause too where the site itself serves the files.
   An account keeps to numbers of its own within the site's, so a second account adds no speed.
   Why: a site counts what it is asked, not how many files come of it, and one number for all let long downloads hold back look-ups and an hour of 100 mean 50 videos.
-  The first 3 look-ups a person waits on, one after another, skip the pause, and each pause that passes with none sent gives one back; they count in the hour all the same.
+  The first 3 look-ups a person waits on, one after another, skip the pause, and each pause that passes with none sent gives one back, as an account the longer of its pause and the site's; they count in the hour all the same.
   Why: a pasted link starts at once, and a long paste still goes at the site's pace.
   A person's own numbers go before Arroxy's, for one site, one account there, or, as the setting `other_sites`, every site Arroxy has no rule for; an AI agent makes a change that asks for more than now, taking back a person's stricter number included, only with the person's yes (`limitsOk`).
   An account's numbers go with its sign-in when that is reset, never on to the next account; a sign-in that ends otherwise leaves them to the next one there (see An account's limits and refusals).
