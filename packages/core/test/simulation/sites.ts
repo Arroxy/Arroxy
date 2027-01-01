@@ -31,6 +31,8 @@ export type Mood =
   | { readonly _tag: "refusing"; readonly why: "slow_down" | "blocked"; readonly named?: number }
   /** It asks whoever isn't signed in whether they are a bot. */
   | { readonly _tag: "bot" }
+  /** It refuses everyone, and never says why. */
+  | { readonly _tag: "unsaid" }
   /** It gives no answer. */
   | { readonly _tag: "away" };
 /** What comes of one video, whatever its site's mood. */
@@ -51,7 +53,7 @@ export interface Request {
     readonly at: number;
     readonly how: "served" | "refused" | "failed" | "cut";
     /** What it was refused for, and for how long, in microseconds, where the site said. */
-    readonly why?: "slow_down" | "blocked" | "bot" | "silent";
+    readonly why?: "slow_down" | "blocked" | "bot" | "unsaid" | "silent";
     readonly after?: number;
   };
 }
@@ -118,6 +120,7 @@ export const makeSitesModel = (now: () => number) => {
       if (mood._tag === "away") return failed("no_answer", { _tag: "backoff", noAnswer: true });
       if (mood._tag === "bot" && r.as === "signed_out")
         return failed("bot", { _tag: "downloader", why: "turned_away", bot: true });
+      if (mood._tag === "unsaid") return failed("no", { _tag: "downloader", why: "turned_away" });
     }
     switch (fates.get(videoOf(r.link)) ?? "fine") {
       case "fine":
@@ -162,7 +165,7 @@ export const makeSitesModel = (now: () => number) => {
                 ...(said.after === undefined ? {} : { after: said.after * 1000 }),
               });
             else if (said?._tag === "downloader" && said.why === "turned_away")
-              over("refused", { why: "bot" });
+              over("refused", { why: said.bot === true ? "bot" : "unsaid" });
             else if (said?._tag === "backoff" && said.noAnswer === true)
               over("failed", { why: "silent" });
             else over("failed");

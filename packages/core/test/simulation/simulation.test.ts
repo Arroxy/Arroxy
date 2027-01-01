@@ -11,6 +11,7 @@
 import { expect, it, vi } from "vitest";
 import { idBytes } from "./still.ts";
 import * as fs from "node:fs";
+import { changesIn, isStop, wholes } from "./crashes.ts";
 import { seedsIn } from "./seeds.ts";
 import { play, type Step, storyOf, tell } from "./story.ts";
 
@@ -47,7 +48,10 @@ const look = async (seed: number): Promise<undefined> => {
     if (how === "trace") say(`${at} ${JSON.stringify(s)}`);
   });
   if (how === "trace") for (const q of r.requests) say(JSON.stringify(q));
-  say(`SEED ${seed}: ${r.broken?.message ?? "kept"}`);
+  const isMissed = isStop(seed) && !r.hasStruck;
+  say(`SEED ${seed}: ${r.broken?.message ?? (isMissed ? "It ended before its crash" : "kept")}`);
+  // How many changes a crash can come after, for whoever plays them all.
+  if (wholes.includes(seed)) say(`CHANGES ${seed}: ${changesIn(r.spent)}`);
   if (how === "trace") say(`WORK ${seed}: ${r.work}`);
 };
 

@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       seeds:
-        description: "The stories' seeds, e.g. 1-4000 or 1-15,17-200; empty takes as many as it can of some no run had before"
+        description: "The stories' seeds, e.g. 1-4000 or 1-15,17-200, or crashes; empty takes as many as it can of some no run had before"
         required: false
         default: ""
       minutes:

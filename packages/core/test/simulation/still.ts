@@ -60,7 +60,8 @@ interface Alarm {
 
 // Each file call the core makes, done at once: its promise is kept by the time
 // it is asked for, so two calls end in the order they began.
-const atOnce = () => {
+// Calls `changed` after each that changes what the drive holds.
+const atOnce = (changed: () => void) => {
   const p = fs.promises as unknown as Record<string, unknown>;
   const was = new Map<string, unknown>();
   const put = (name: string, f: (...a: ReadonlyArray<any>) => unknown) => {
@@ -72,7 +73,11 @@ const atOnce = () => {
     ..."access chmod link lstat mkdir mkdtemp readdir readlink realpath rename rm rmdir".split(" "),
     ..."stat statfs truncate writeFile readFile unlink utimes copyFile".split(" "),
   ])
-    put(name, (...a) => sync[`${name}Sync`]!(...a));
+    put(name, (...a) => {
+      const answer = sync[`${name}Sync`]!(...a);
+      if (/^(?:link|rename|rm|rmdir|truncate|writeFile|unlink|copyFile)$/.test(name)) changed();
+      return answer;
+    });
   put("open", (file: string, flags?: string, mode?: number) => {
     const fd = fs.openSync(file, flags ?? "r", mode);
     return {
@@ -102,7 +107,10 @@ const atOnce = () => {
     createHash(digest)
       .update(fs.readFileSync(file))
       .digest(digest === "sha512" ? "base64" : "hex");
-  fileOps.copy = async (from: string, dest: string) => fs.copyFileSync(from, dest);
+  fileOps.copy = async (from: string, dest: string) => {
+    fs.copyFileSync(from, dest);
+    changed();
+  };
   return () => {
     for (const [name, f] of was) p[name] = f;
     syncBuiltinESMExports();
@@ -176,16 +184,21 @@ export const makeStill = (seed: number, startAt: number) => {
   Math.random = chance(seed ^ 0xa11);
   const timer = pathOps.timer;
   pathOps.timer = alarm;
-  const files = atOnce();
   let kept = 0;
-  let strike: { readonly at: number; readonly f: () => void } | undefined;
-  const writes = onKept(() => {
-    if (++kept !== strike?.at) return;
+  let changed = 0;
+  let strike: { readonly at: number; readonly f: () => void; readonly files: boolean } | undefined;
+  const strikes = (isFile: boolean) => {
+    if (isFile) changed++;
+    else kept++;
+    if (strike === undefined || (isFile && !strike.files)) return;
+    if (kept + (strike.files ? changed : 0) !== strike.at) return;
     const { f } = strike;
     strike = undefined;
     halted = true;
     f();
-  });
+  };
+  const files = atOnce(() => strikes(true));
+  const writes = onKept(() => strikes(false));
   // Set once struck: time stands still from then on.
   let halted = false;
   fileOps.pause = (ms) => new Promise((done) => void alarm(ms, done));
@@ -223,10 +236,12 @@ export const makeStill = (seed: number, startAt: number) => {
     settled,
     awaited,
     turns,
-    /** Calls `f` as the `n`th write from now is kept, before anything else runs, and stops the clock. */
-    strikeAt: (n: number, f: () => void) => {
-      strike = { at: kept + n, f };
+    /** Calls `f` as the `n`th write from now is kept, or, with `files`, a file changed, before anything else runs, and stops the clock. */
+    strikeAt: (n: number, f: () => void, files = false) => {
+      strike = { at: kept + (files ? changed : 0) + n, f, files };
     },
+    /** How many writes the database kept and files were changed so far. */
+    changes: () => kept + changed,
     /** Whether it struck since last asked, which lets the clock go on. */
     struck: () => {
       const was = halted;

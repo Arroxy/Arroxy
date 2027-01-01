@@ -8,6 +8,7 @@ import * as path from "node:path";
 import { Cause, Clock, Effect, Exit, Fiber, Scheduler } from "effect";
 import { unsetSlots } from "../../src/settings.ts";
 import { makeCore } from "./core.ts";
+import { crashOf, drawnFrom, isCrash } from "./crashes.ts";
 import { Broken, clockOf, isOver, type Limits, makeRules, type Rec, said } from "./rules.ts";
 import {
   deadProxies,
@@ -84,8 +85,11 @@ export type Step =
   | { readonly _tag: "proxy"; readonly proxy: number; readonly up: boolean }
   | { readonly _tag: "restart"; readonly how: "quit" | "crash" }
   | { readonly _tag: "wait"; readonly seconds: number }
-  /** The computer stops dead at the `writes`th write its database keeps from now, whatever is going on. */
-  | { readonly _tag: "crash"; readonly writes: number }
+  /**
+   * The computer stops dead at the `writes`th write its database keeps from
+   * now, whatever is going on; `files`: each change of a file counts as one too.
+   */
+  | { readonly _tag: "crash"; readonly writes: number; readonly files?: true }
   /**
    * The next step comes in the middle of what the last one set off, or, with
    * `due`, of what comes due next: after `turns` turns of the core's work.
@@ -108,7 +112,11 @@ const ACCOUNT: Readonly<Record<Site, Limits>> = {
 
 /** The story of `seed`, of `length` steps. */
 export const storyOf = (seed: number, length = 30): ReadonlyArray<Step> => {
+  if (isCrash(seed)) return crashOf(seed);
   const next = chance(seed);
+  // What came to the stories later is in none of the first ones, as a landing
+  // plays seeds of those picked for what they catch (simulation.test.ts).
+  const later = seed >= 1000;
   const upTo = (n: number) => Math.floor(next() * n);
   const one = <A>(of: ReadonlyArray<A>): A => of[upTo(of.length)]!;
   const links: Array<string> = [];
@@ -337,6 +345,7 @@ export const storyOf = (seed: number, length = 30): ReadonlyArray<Step> => {
           () => ({ _tag: "refusing", why: "slow_down", named: 60 + upTo(1200) }),
           () => ({ _tag: "refusing", why: "blocked" }),
           () => ({ _tag: "bot" }),
+          ...(later ? [(): Mood => ({ _tag: "unsaid" })] : []),
           () => ({ _tag: "away" }),
         ])(),
       }),
@@ -393,13 +402,20 @@ export const play = async (
   cutShort = false,
 ) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-simulation-"));
-  const still = makeStill(seed, START);
+  const drawn = drawnFrom(seed);
+  const still = makeStill(drawn, START);
   const model = makeSitesModel(still.now);
   const at = { step: 0 };
-  // How many offers and requests were made by the start of each step.
-  const spent: Array<{ readonly offers: number; readonly requests: number }> = [];
+  let hasStruck = false;
+  // How many offers and requests were made, and writes kept and files changed,
+  // by the start of each step.
+  const spent: Array<{
+    readonly offers: number;
+    readonly requests: number;
+    readonly changes: number;
+  }> = [];
   // Some have more run at once than Arroxy would by itself.
-  const more = chance(seed ^ 0x5107)() < 0.4;
+  const more = chance(drawn ^ 0x5107)() < 0.4;
   const slots = {
     probe: more ? 6 : unsetSlots("probe"),
     network: more ? 6 : unsetSlots("network"),
@@ -432,8 +448,13 @@ export const play = async (
     proxy: 0,
     routes: [{ at: 0, route: "direct" }],
     pausing: new Set<string>(),
+    presses: 0,
+    /** Each link's newest press that lets it go on, by its number. */
+    letGo: new Map<string, number>(),
     removed: new Set<string>(),
     adds: [] as Array<ReadonlyArray<string>>,
+    /** The add each link was given in, by a number of its own. */
+    addedBy: new Map<string, number>(),
     pressed: new Set<string>(),
     pictured: new Set<string>(),
     queuePaused: undefined as number | undefined,
@@ -465,6 +486,8 @@ export const play = async (
     pausing: did.pausing,
     removed: did.removed,
     adds: did.adds,
+    addOf: (link) =>
+      [link, ...listsOf(link)].map((l) => did.addedBy.get(l)).find((n) => n !== undefined),
     pressed: did.pressed,
     pictured: did.pictured,
     queuePaused: () => did.queuePaused,
@@ -548,6 +571,7 @@ export const play = async (
       sure = false;
       seen = undefined;
       did.restarts.push({ at: still.now(), how: "crash" });
+      trace(clockOf(still.now()), "the computer stops, and starts again");
       yield* core.restart("crash", Effect.forEach(cut, Fiber.interrupt, { discard: true }), undo);
       yield* still.settled;
       const again = lately;
@@ -556,11 +580,17 @@ export const play = async (
     });
     const check: Effect.Effect<void, unknown> = Effect.gen(function* () {
       yield* still.settled;
-      while (still.struck()) yield* crashed;
-      for (const f of under) yield* Fiber.join(f);
-      under = [];
-      yield* still.settled;
-      const all = yield* records;
+      // It may stop again in what is left to do, or as the records are read.
+      let all: ReadonlyMap<string, Rec>;
+      let struck = still.struck();
+      do {
+        for (; struck; struck = still.struck()) yield* crashed;
+        for (const f of under) yield* Fiber.join(f);
+        under = [];
+        yield* still.settled;
+        all = yield* records;
+        struck = still.struck();
+      } while (struck);
       if (!sure)
         for (const [link, r] of all) {
           // What a press of before the crash made so, where the later one that
@@ -601,6 +631,13 @@ export const play = async (
       after.push((all, sure) => {
         for (const l of links) if (sure || all.has(l)) did.wanted.add(l);
       });
+    const given = (links: ReadonlyArray<string>) => {
+      const add = did.addedBy.size;
+      for (const l of links) {
+        did.given.add(l);
+        did.addedBy.set(l, add);
+      }
+    };
     // The paste that waits for its Download, with each of its links' tasks.
     const pasteNow = Effect.gen(function* () {
       const rows = yield* core.now.sql<{
@@ -630,7 +667,7 @@ export const play = async (
           case "add":
             if (s.same === undefined) model.fates.set(s.link, s.fate);
             else model.same.set(s.link, model.videoOf(s.same));
-            did.given.add(s.link);
+            given([s.link]);
             asked([s.link]);
             yield* core.add([s.link], s.picture ? { choices: { "extras.thumbnail": true } } : {});
             if (s.picture) did.pictured.add(s.link);
@@ -638,7 +675,7 @@ export const play = async (
           case "paste": {
             const all = [...s.links, ...s.twins];
             s.twins.forEach((l, i) => model.same.set(l, s.links[i % s.links.length]!));
-            for (const l of all) did.given.add(l);
+            given(all);
             did.adds.push(all);
             asked(all);
             yield* core.add(all, s.picture ? { choices: { "extras.thumbnail": true } } : {});
@@ -656,10 +693,8 @@ export const play = async (
               ...had.map(([l]) => l),
               ...(s.list === undefined ? [] : [s.list[0]]),
             ];
-            for (const l of all) {
-              did.given.add(l);
-              did.looked.set(l, {});
-            }
+            given(all);
+            for (const l of all) did.looked.set(l, {});
             if (s.picture) for (const l of all) did.pictured.add(l);
             yield* core.look(all, s.picture ? { choices: { "extras.thumbnail": true } } : {});
             return;
@@ -673,7 +708,11 @@ export const play = async (
               if (r?.["quietLookUp"] === true && r["unticked"] !== true) before.set(link, r);
             }
             if (s.waits) did.waiting.add(paste.key);
-            after.push((all) => {
+            let refused = false;
+            after.push((all, sure) => {
+              // The person was told that nothing was taken, as where a new
+              // paste came first.
+              if (sure && refused) return;
               for (const link of before.keys()) {
                 const r = all.get(link);
                 // It was left as it was, as one another download makes.
@@ -684,10 +723,12 @@ export const play = async (
                   did.stopped.set(link, { from: still.now(), as: "not_started" });
               }
             });
-            yield* core.onAdd(paste.key, {
+            const said = yield* core.onAdd(paste.key, {
               accept: {},
               ...(s.waits ? { want: "paused" as const } : {}),
             });
+            refused = said.outcome === "refused";
+            trace(clockOf(still.now()), `Download was answered ${JSON.stringify(said)}`);
             return;
           }
           case "tick": {
@@ -719,7 +760,7 @@ export const play = async (
           case "list":
             model.lists.set(s.link, [...s.videos, ...(s.inner === undefined ? [] : [s.inner[0]])]);
             if (s.inner !== undefined) model.lists.set(...s.inner);
-            did.given.add(s.link);
+            given([s.link]);
             asked([s.link]);
             yield* core.add([s.link]);
             return;
@@ -730,9 +771,54 @@ export const play = async (
             if (s.what !== "remove" && (yield* core.record(id))?.["quietLookUp"] === true) return;
             for (const l of [s.on, ...(model.lists.get(s.on) ?? [])]) did.pressed.add(l);
             did.once.add(`${s.what} ${s.on}`);
+            const n = ++did.presses;
+            // A list whose look-up is over stands for its downloads.
+            const isList = model.lists.has(s.on);
+            // Its record goes on with them, so that says nothing.
+            const [own] = isList
+              ? yield* core.now.sql<{ readonly ended: string | null }>`
+                  SELECT ended FROM tasks_tasks WHERE id = ${id}`
+              : [];
+            const past = own !== undefined && own.ended !== null;
+            const reached = isList
+              ? [...(yield* tasks).keys()].filter((l) => listsOf(l).includes(s.on))
+              : [];
+            let outcome: string | undefined;
+            const write = (patch: { readonly want: "paused" | "cancelled" | "go" | "now" }) =>
+              Effect.map(
+                past ? core.writeUnder(id, patch) : core.write(id, patch),
+                (answer) => void (outcome = answer.outcomes.get(id)?._tag),
+              );
+            const letGo = () => {
+              did.letGo.set(s.on, n);
+              for (const l of reached)
+                if (did.stopped.get(l)?.as === "paused" && (past || !did.pausing.has(l)))
+                  did.stopped.delete(l);
+            };
             const stop = (as: "paused" | "cancelled") =>
               after.push((all, sure) => {
                 const r = all.get(s.on);
+                // Pressed just as the list's look-up ended, it came too late, as its answer says.
+                const isLate =
+                  isList &&
+                  !past &&
+                  outcome !== "changed" &&
+                  r !== undefined &&
+                  isOver(r) &&
+                  r["state"]["_tag"] !== as;
+                if (isLate) return;
+                // What it reached is stopped too, but for what was let go since.
+                for (const l of reached) {
+                  const its = all.get(l);
+                  const since = [l, ...listsOf(l)].some((x) => (did.letGo.get(x) ?? -1) > n);
+                  if (its === undefined || since) continue;
+                  // Cancelled by it, a download is over at once.
+                  const isIts = as === "cancelled" && its["state"]["_tag"] === as;
+                  if (isOver(its) && !isIts) continue;
+                  if (as === "paused" && did.stopped.has(l)) continue;
+                  if (sure || isIts || its["want"] === as)
+                    did.stopped.set(l, { from: still.now(), as });
+                }
                 if (r === undefined || (as === "paused" && isOver(r))) return;
                 if (!sure && (as === "paused" ? r["want"] !== "paused" : !isOver(r))) return;
                 did.stopped.set(s.on, { from: still.now(), as });
@@ -741,28 +827,40 @@ export const play = async (
               case "pause":
                 did.pausing.add(s.on);
                 stop("paused");
-                yield* core.write(id, { want: "paused" });
+                yield* write({ want: "paused" });
                 return;
               case "cancel":
                 stop("cancelled");
-                yield* core.write(id, { want: "cancelled" });
+                yield* write({ want: "cancelled" });
                 return;
               case "resume":
                 did.pausing.delete(s.on);
+                letGo();
                 if (did.stopped.get(s.on)?.as !== "cancelled") did.stopped.delete(s.on);
-                yield* core.write(id, { want: "go" });
+                yield* write({ want: "go" });
                 return;
               case "start_now":
                 did.pausing.delete(s.on);
+                letGo();
                 // On a list it reaches each of its downloads.
                 for (const l of [s.on, ...(model.lists.get(s.on) ?? [])])
                   for (const x of [l, ...(model.lists.get(l) ?? [])]) did.startedNow.add(x);
                 if (did.stopped.get(s.on)?.as !== "cancelled") did.stopped.delete(s.on);
-                yield* core.write(id, { want: "now" });
+                yield* write({ want: "now" });
                 return;
               case "retry":
                 did.again.add(s.on);
-                did.pausing.delete(s.on);
+                {
+                  // One that goes on, or is paused, has nothing to retry.
+                  const now = yield* core.record(id);
+                  if (now !== undefined && !isOver(now))
+                    return yield* Effect.asVoid(core.write(id, { retry: true }));
+                }
+                // A list's own looks it up again, and leaves its downloads as they are.
+                if (!past) {
+                  letGo();
+                  did.pausing.delete(s.on);
+                }
                 did.stopped.delete(s.on);
                 yield* core.write(id, { retry: true });
                 return;
@@ -846,11 +944,17 @@ export const play = async (
         if (before !== undefined) rules.kept(before, yield* records);
       });
 
+    const spend = () =>
+      spent.push({
+        offers: core.offers.made,
+        requests: model.requests.length,
+        changes: still.changes(),
+      });
     for (const site of siteNames) yield* act({ _tag: "limits", site, to: FIRST });
     let amid = false;
     for (const [i, s] of steps.entries()) {
       at.step++;
-      spent.push({ offers: core.offers.made, requests: model.requests.length });
+      spend();
       trace(clockOf(still.now()), s);
       if (s._tag === "amid") {
         if (s.due) {
@@ -867,10 +971,15 @@ export const play = async (
       touched.add(on);
       if (s._tag === "restart") yield* restart(s.how, amid);
       else if (s._tag === "crash")
-        still.strikeAt(s.writes, () => {
-          core.takeImage();
-          undo = model.stopped();
-        });
+        still.strikeAt(
+          s.writes,
+          () => {
+            hasStruck = true;
+            core.takeImage();
+            undo = model.stopped();
+          },
+          s.files,
+        );
       else if (s._tag === "wait") yield* act(s);
       else under.push(yield* Effect.forkChild(act(s)));
       const then = steps[i + 1];
@@ -883,7 +992,7 @@ export const play = async (
     yield* check;
 
     at.step++;
-    spent.push({ offers: core.offers.made, requests: model.requests.length });
+    spend();
     if (cutShort) return;
     trace(clockOf(still.now()), "the end");
     still.strikeAt(Infinity, () => {});
@@ -911,7 +1020,9 @@ export const play = async (
     for (const [link, r] of yield* records) {
       const hold = r["state"]["wait"]?.["hold"] as Rec | undefined;
       const tried = (hold?.["params"]["tried"] ?? []) as ReadonlyArray<Rec>;
-      if (hold?.["code"] === "sign_in" && tried.some((x) => x["identity"] === "signed_in"))
+      const refused =
+        hold?.["params"]["why"] === "refused" || tried.some((x) => x["identity"] === "signed_in");
+      if (hold?.["code"] === "sign_in" && refused)
         yield* act({ _tag: "press", on: link, what: "try_now" });
     }
     yield* pass(3600);
@@ -949,7 +1060,14 @@ export const play = async (
               "0. Nothing in the core breaks",
               e instanceof Error ? (e.stack ?? e.message) : JSON.stringify(e),
             );
-    return { broken, step: at.step, requests: model.requests, work: still.work(), spent };
+    return {
+      broken,
+      step: at.step,
+      requests: model.requests,
+      work: still.work(),
+      spent,
+      hasStruck,
+    };
   } finally {
     still.restore();
     fs.rmSync(dir, { recursive: true, force: true });

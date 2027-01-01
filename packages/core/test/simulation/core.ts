@@ -385,6 +385,17 @@ export const makeCore = Effect.fn(function* (
       }),
     write: (id: string, patch: TaskPatch) =>
       Effect.suspend(() => core.tasks.writeItem(ofTask(id), patch, undefined, core.session, false)),
+    /** All that a list made, as Pause, Resume and Cancel on it once its look-up is over. */
+    writeUnder: (list: string, patch: TaskPatch) =>
+      Effect.suspend(() =>
+        core.tasks.writeItem(
+          { _tag: "task", where: { origin: [list] } },
+          patch,
+          undefined,
+          core.session,
+          false,
+        ),
+      ),
     record: (id: string) =>
       Effect.suspend(() => core.db.snapshot(core.tasks.taskRecord(id, false))) as Effect.Effect<
         Rec | undefined,
