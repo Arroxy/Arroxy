@@ -42,6 +42,7 @@ interface Served {
   looks?: boolean; // only the adapter's own look is served
   // Each of its servers has its own tag, and all one date.
   servers?: boolean;
+  begun?: number; // the version first asked for
 }
 let site: http.Server;
 let tool: ToolRef;
@@ -78,9 +79,21 @@ beforeAll(async () => {
     const to = m?.[2] ? Number(m[2]) : SIZE - 1;
     link.open++;
     link.peak = Math.max(link.peak, link.open);
-    res.once("close", () => link.open--);
+    let counted = true;
+    const leaves = () => {
+      if (counted) link.open--;
+      counted = false;
+    };
+    res.once("close", leaves);
     const piece = 64 * 1024;
     let at = from;
+    // Going on, aria2-next asks for the whole file first, for its version, and
+    // drops that once its notes are on the drive.  How much would come until then
+    // is the machine's speed, so all but a first piece waits longer than that
+    // takes: `sent` then tells what it fetched again.  Nor does it count as open
+    // meanwhile, since the next request may be here before word that it is dropped.
+    let hold = from === 0 && to > 0 && link.begun === version;
+    if (to > 0) link.begun ??= version;
     const next = () => {
       if (res.destroyed) return;
       if (!res.headersSent)
@@ -103,7 +116,9 @@ beforeAll(async () => {
       link.sent += end - at;
       at = end;
       if (at > to) return void res.end();
-      setTimeout(next, (piece / (link.rate ?? 8 << 20)) * 1000);
+      setTimeout(next, hold ? 5000 : (piece / (link.rate ?? 8 << 20)) * 1000);
+      if (hold) leaves();
+      hold = false;
     };
     setTimeout(next, link.most === undefined ? 0 : 200);
   });
