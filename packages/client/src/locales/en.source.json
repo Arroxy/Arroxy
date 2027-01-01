@@ -7468,6 +7468,10 @@
         "text": "the new speed limit holds when this download next starts: what downloads it can't change its speed while it runs",
         "note": "Line of a running download's details on the command line, when its speed limit was changed or cleared but the change doesn't hold yet. Most downloads follow a new limit within seconds; this one's program, such as FFmpeg, can't. Its next start is after a pause or a lost connection."
       },
+      "speedLimitLift": {
+        "text": "to take it off for all of them: {command}",
+        "note": "Line under \"speed limit: …, set for everything added with it\" in a download's details on the command line. {command} is a command to copy, left in English, which removes that speed limit from all the links added together."
+      },
       "speedLimitOfAdd": {
         "text": "speed limit: {limit}, set for everything added with it",
         "note": "Line of a download's details on the command line, when it follows the speed limit set for all the links added together with it. {limit} is a speed with its bytes a second, such as 2 MB/s (2000000)."
@@ -8941,6 +8945,14 @@
       "answeringStarts": {
         "text": "Answering as it stands starts {size}{ask, select, true {: add --yes} other {}}",
         "note": "Line after a question saying how many downloads the answer as it stands would start. {size} is a phrase such as \"12 downloads\"; {ask} is true when the answer needs the user's yes, which adds a hint. Keep the flag name --yes unchanged."
+      },
+      "answerIt": {
+        "text": "see the choices and answer: {command}",
+        "note": "Line under a download that waits for the user's answer, in a download's details and in the list of downloads printed by the command line. {command} is a command to copy, left in English, such as arroxy answer 7: it prints the question with its choices, and answers it."
+      },
+      "asksFor": {
+        "text": "asks: {what}",
+        "note": "Line under a download that waits for the user's answer, in its details printed by the command line: what it asks. {what} is a sentence or the name of a choice, already in the user's language, such as \"This link has no video\" or \"Quality\"."
       },
       "asks": {
         "text": "task {id} asks:",

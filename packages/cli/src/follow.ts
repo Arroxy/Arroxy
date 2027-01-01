@@ -615,6 +615,57 @@ const promptName = (p: Obj, w: Wording) =>
           })
       : String(p["message"]);
 
+// What a prompt asks, in a sentence or its name; of one about a kind the link
+// lacks, what it lacks, then what it has.
+const promptAsks = (p: Obj, w: Wording): ReadonlyArray<string> => {
+  if (p["_tag"] !== "missing") return [promptName(p, w)];
+  const count = p["entries"];
+  const why = p["why"] as Obj | undefined;
+  const kindText = (kind: unknown) => say("follow.missingKind", { kind: String(kind) });
+  const has = new Intl.ListFormat(language()).format(
+    ((p["has"] as ReadonlyArray<string>) ?? []).map(kindText),
+  );
+  return typeof count === "number"
+    ? [
+        // What they lack, as the core's reason names it.
+        say("follow.missingEntriesTitle", {
+          count,
+          kind: kindText((why?.["params"] as Obj | undefined)?.["kind"] ?? p["kind"]),
+        }),
+        say("follow.missingEntriesHas", { count, has }),
+      ]
+    : [w.code("reason", why as unknown as Coded), say("follow.missingHas", { has })];
+};
+
+// The question a task waits on a person for; none while it is still being looked up.
+const askedOf = (task: Obj) => {
+  const { question, wait } = stateOf(task).fields as {
+    readonly question?: Obj;
+    readonly wait?: TaskWait;
+  };
+  return wait?._tag === "question" && question?.["pending"] !== true ? question : undefined;
+};
+/** The command that shows what a task asks with its options, and answers it; none for a task that waits for no answer. */
+export const answerLine = (task: Obj): string | undefined =>
+  askedOf(task) === undefined
+    ? undefined
+    : say("follow.answerIt", {
+        command: commandLine(["arroxy", "answer", String((task["ref"] as Obj)["id"])]),
+      });
+/** What a task that waits for an answer asks, a line for each thing, then `answerLine`; none for any other. */
+export const asksLines = (task: Obj, w: Wording): ReadonlyArray<string> => {
+  const answer = answerLine(task);
+  if (answer === undefined) return [];
+  const prompts = (askedOf(task)?.["prompts"] as ReadonlyArray<Obj> | undefined) ?? [];
+  return [
+    ...prompts.flatMap((p) => {
+      const [what, ...more] = promptAsks(p, w);
+      return [say("follow.asksFor", { what }), ...more.map((l) => `  ${l}`)];
+    }),
+    answer,
+  ];
+};
+
 // When a choice prompt acts, from its `actsWhile`, in the names its
 // question shows: "only while Download is Video or Picture".
 const actsWhileText = (p: Obj, prompts: ReadonlyArray<Obj>, w: Wording) => {
@@ -754,33 +805,8 @@ export const questionText = (
       if (acts !== undefined) lines.push(`    (${acts})`);
       if (p["choice"] === "section.range") lines.push(...partLines(q["offer"] as Obj | undefined));
     } else if (p["_tag"] === "missing") {
-      lines.push(
-        `  ${
-          typeof p["entries"] === "number"
-            ? say("follow.missingEntriesTitle", {
-                count: p["entries"],
-                // What they lack, as the core's reason names it.
-                kind: say("follow.missingKind", {
-                  kind: String(
-                    ((p["why"] as Obj | undefined)?.["params"] as Obj | undefined)?.["kind"] ??
-                      p["kind"],
-                  ),
-                }),
-              })
-            : w.code("reason", p["why"] as Coded)
-        }  (--instead <value>)`,
-      );
-      const has = ((p["has"] as ReadonlyArray<string>) ?? []).map((k) =>
-        say("follow.missingKind", { kind: k }),
-      );
-      const hasList = new Intl.ListFormat(language()).format(has);
-      lines.push(
-        `    ${
-          typeof p["entries"] === "number"
-            ? say("follow.missingEntriesHas", { count: p["entries"], has: hasList })
-            : say("follow.missingHas", { has: hasList })
-        }`,
-      );
+      const [lacks, has] = promptAsks(p, w);
+      lines.push(`  ${lacks}  (--instead <value>)`, `    ${has}`);
       if (typeof p["entries"] === "number") lines.push(`    ${say("follow.missingEntriesSkip")}`);
       const suggested = p["preselected"];
       const options = (p["options"] as ReadonlyArray<Obj> | undefined) ?? [];

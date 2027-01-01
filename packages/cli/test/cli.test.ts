@@ -5117,7 +5117,7 @@ it("answers a question by putting each pick in its prompt's slot, an option by i
   );
 });
 
-it("a link with no video under a video profile prints what it has and the numbered options that fit, and the command that answers with the suggested one; --instead, or a line typed in a terminal, answers with one by its number, key or name, refusing a value the question doesn't offer, there, or typed, where it asks again, naming its options as the question numbers them, an empty line taking the suggestion where it has one and asked again where it has none; --yes, which would pick for the person, is refused and sends nothing", async () => {
+it("a link with no video under a video profile prints what it has and the numbered options that fit, and the command that answers with the suggested one, which its details and its row in the list lead to; --instead, or a line typed in a terminal, answers with one by its number, key or name, refusing a value the question doesn't offer, there, or typed, where it asks again, naming its options as the question numbers them, an empty line taking the suggestion where it has one and asked again where it has none; --yes, which would pick for the person, is refused and sends nothing", async () => {
   const slots = [{ at: ["batch", 0, "patch", "profile"], need: "answer", prompt: 0 }];
   const noVideo = asks(task7, {
     prompts: [
@@ -5151,6 +5151,26 @@ it("a link with no video under a video profile prints what it has and the number
   expect(shown.printed).toContain("It has sound.");
   expect(shown.printed).toMatch(/2\. Audio only {2}"builtin\.audio" {2}\(suggested\)/);
   expect(shown.printed).toContain("Choose: arroxy answer 7 --instead builtin.audio\n");
+  // Its details and its row among the downloads lead there.
+  const waits = {
+    ...noVideo,
+    state: {
+      ...noVideo.state,
+      wait: { _tag: "question", message: "Waiting for an answer", movedBy: "person" },
+    },
+  };
+  expect((await run(["task", "show", "7"], () => waits)).printed).toContain(
+    "  wait: Waiting for an answer\n  asks: This link has no video\n    It has sound.\n  see the choices and answer: arroxy answer 7\n",
+  );
+  const listed = {
+    _tag: "records",
+    records: [waits, { ...task7, ref: { _tag: "task", id: "8" } }],
+  };
+  expect(
+    (await run(["task", "list", "--needs-person", "true"], () => listed)).printed.match(
+      /arroxy answer \d+/g,
+    ),
+  ).toEqual(["arroxy answer 7"]);
   const asPrinted = await run([...printedAnswer(shown.printed), "--no-wait"], (m) =>
     m === "get" ? noVideo : changed,
   );
@@ -6992,7 +7012,7 @@ it("plan of a link you have, where the plan offers Download again, gives the com
   );
 });
 
-it("task limit-speed sends --speed-limit at its slot, 2M as bytes per second and none as no limit, and names the flag when it is missing or not a speed", async () => {
+it("task limit-speed sends --speed-limit at its slot, 2M as bytes per second and none as no limit, saying whose limit then holds and how to take it off, and names the flag when it is missing or not a speed", async () => {
   // Hand-written, modeled on the core's Limit speed… action on one task.
   const limit = {
     code: "limit_speed",
@@ -7010,6 +7030,21 @@ it("task limit-speed sends --speed-limit at its slot, 2M as bytes per second and
   expect(patchOf(limited)).toEqual({ speedLimit: 2_000_000 });
   const cleared = await run(["task", "limit-speed", "7", "--speed-limit", "none"], answer);
   expect(patchOf(cleared)).toEqual({ speedLimit: null });
+  // One that then goes at the limit of what it was added with says so, and how to take that off.
+  const follows = { add: "k", followsSpeedLimit: { limit: 400_000, from: "add" } };
+  const still = await run(["task", "limit-speed", "7", "--speed-limit", "none"], (m) =>
+    m === "get"
+      ? { ...task7, ...follows, actions: [limit] }
+      : { ...changed, results: [{ ...changed.results[0], outcome: "unchanged", changed: [] }] },
+  );
+  expect(still.printed).toContain(
+    "speed limit: 0.4 MB/s (400000), set for everything added with it",
+  );
+  const lift = /take it off for all of them: arroxy (.+)/.exec(still.printed)![1]!.split(" ");
+  const lifted = await run(lift, () => changed);
+  expect(lifted.calls.find((c) => c.method === "edit")?.payload).toMatchObject({
+    batch: [{ ref: { _tag: "add", key: "k" }, patch: { speedLimit: null } }],
+  });
   const missing = await run(["task", "limit-speed", "7"], answer);
   expect([missing.code, missing.calls.length]).toEqual([2, 1]);
   expect(missing.printed).toContain("needs --speed-limit");

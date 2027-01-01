@@ -55,6 +55,8 @@ import { importBring, importedParts, importText, noQuestion } from "./import.ts"
 import { goBackText, noWayBack } from "./go-back.ts";
 import { notesText } from "./notes.ts";
 import {
+  answerLine,
+  asksLines,
   continuesText,
   refusedText,
   startOverTells,
@@ -73,6 +75,7 @@ import {
   appOnly,
   callCommand,
   entryFlagTable,
+  recordAt,
   reportCommand,
   shownInTerminal,
   named,
@@ -1279,6 +1282,12 @@ const run = (
         : reportWrite(answer);
     // Try now on a set says what it let go: the one trial and those that follow.
     if (code === "try_now" && "where" in ref && !(yield* Json)) yield* triedNow(answer as Obj, w);
+    // With no limit of its own, a download may still follow another's.
+    if (code === "limit_speed" && o.byteRate === null && !(yield* Json)) {
+      const now = yield* recordAt(ref);
+      const followed = now === undefined ? [] : followedLimit(now);
+      if (followed.length > 0) yield* stdout(followed.map((l) => `  ${l}`).join("\n"));
+    }
   });
 
 // What a look for a newer Arroxy found, once it ended: the update offered, or
@@ -3234,6 +3243,31 @@ const siteAnswerLine = (r: Obj, w: Wording): string => {
   });
 };
 
+// The speed limit a task follows that isn't its own, whose it is, and the
+// command that shows that or takes it off.
+const followedLimit = (r: Obj): ReadonlyArray<string> => {
+  const follows = r["followsSpeedLimit"] as Obj | undefined;
+  if (typeof follows?.["limit"] !== "number" || follows["from"] === "own") return [];
+  const limit = measureText("rate", follows["limit"]);
+  if (typeof follows["task"] === "string")
+    return [
+      say("tree.speedLimitOfList", {
+        limit,
+        command: commandLine(["arroxy", "task", "show", follows["task"]]),
+      }),
+    ];
+  return [
+    say("tree.speedLimitOfAdd", { limit }),
+    ...(typeof r["add"] === "string"
+      ? [
+          `  ${say("tree.speedLimitLift", {
+            command: commandLine(["arroxy", "request", "set", r["add"], "--speed-limit", "null"]),
+          })}`,
+        ]
+      : []),
+  ];
+};
+
 const recordText = (
   noun: string,
   n: NounCommands,
@@ -3369,6 +3403,7 @@ const recordText = (
     lines.push(
       `  wait: ${w.wait(wait)}${percentOf((wait["hold"] as Obj | undefined)?.["progress"])}`,
     );
+    lines.push(...asksLines(r, w).map((l) => `  ${l}`));
     const hold = wait["hold"] as Coded | undefined;
     const refused = hold && refusedText(hold);
     if (refused !== undefined) lines.push(`  why: ${refused}`);
@@ -3567,16 +3602,7 @@ const recordText = (
     // A task's profile has its line below, with why it has that one.
     else if (k !== "profile" || typeof r["readsProfile"] !== "string")
       lines.push(`  ${flagName(k)}: ${valueText(v)}`);
-  // The speed limit a task follows that isn't its own, and whose it is.
-  const follows = r["followsSpeedLimit"] as Obj | undefined;
-  if (typeof follows?.["limit"] === "number" && follows["from"] !== "own") {
-    const limit = measureText("rate", follows["limit"]);
-    lines.push(
-      typeof follows["task"] === "string"
-        ? `  ${say("tree.speedLimitOfList", { limit, command: commandLine(["arroxy", "task", "show", follows["task"]]) })}`
-        : `  ${say("tree.speedLimitOfAdd", { limit })}`,
-    );
-  }
+  lines.push(...followedLimit(r).map((l) => `  ${l}`));
   if (typeof r["speedLimitLater"] === "string") lines.push(`  ${say("tree.speedLimitLater")}`);
   // A setting with no value in its spec, and each preference a device's
   // leaves unset, by what `unsetValue` says of it.
@@ -4116,9 +4142,11 @@ const pageText = (
         : undefined;
     const hint =
       r["_tag"] === "setting" ? w.settingHint(r) : told && w.code("notice", told as Coded);
+    const answer = r["_tag"] === "task" ? answerLine(r) : undefined;
     return [
       row,
       ...(hint === undefined ? [] : [`  ${hint}`]),
+      ...(answer === undefined ? [] : [`  ${answer}`]),
       ...(lines?.hits === undefined
         ? []
         : // A thing's files each say where they do.

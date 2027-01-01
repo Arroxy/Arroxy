@@ -2194,6 +2194,7 @@
         "list_image": "Make the list's image"
       },
       "speedLimitLater": "the new speed limit holds when this download next starts: what downloads it can't change its speed while it runs",
+      "speedLimitLift": "to take it off for all of them: {command}",
       "speedLimitOfAdd": "speed limit: {limit}, set for everything added with it",
       "speedLimitOfList": "speed limit: {limit}, set on its list, which {command} shows",
       "othersSet": "({count, plural, one {profile {profiles} sets its own} other {# profiles set their own: {profiles}}})",
@@ -2594,6 +2595,8 @@
       "restPreselected": "{how, select, upTo {{known, select, true {Up to {kept, number} of {count, plural, one {the other {entryWord, select, videos {video} tracks {track} posts {post} other {item}}} other {the other # {entryWord, select, videos {videos} tracks {tracks} posts {posts} other {items}}}}, not listed yet, are preselected} other {Up to {kept, number} of the rest of the list, not listed yet, are preselected}}} all {{known, select, true {{count, plural, one {The other {entryWord, select, videos {video} tracks {track} posts {post} other {item}}} other {The other # {entryWord, select, videos {videos} tracks {tracks} posts {posts} other {items}}}}, not listed yet, are preselected} other {The rest of the list, not listed yet, is preselected}}} other {{known, select, true {{count, plural, one {The other {entryWord, select, videos {video} tracks {track} posts {post} other {item}}} other {The other # {entryWord, select, videos {videos} tracks {tracks} posts {posts} other {items}}}}, not listed yet, are not preselected} other {The rest of the list, not listed yet, is not preselected}}}}",
       "answeringAdds": "Answering as it stands adds {size} paused{ask, select, true {: add --yes} other {}}",
       "answeringStarts": "Answering as it stands starts {size}{ask, select, true {: add --yes} other {}}",
+      "answerIt": "see the choices and answer: {command}",
+      "asksFor": "asks: {what}",
       "asks": "task {id} asks:",
       "asksNothing": "task {id} asks nothing",
       "waitsToAsk": "task {id} can't ask yet: {why}",
