@@ -189,10 +189,8 @@
       "site-limits_lead": "Stel in hoe snel Arroxy bij elke site te werk gaat.",
       "site-limits": "Op “Sitelimieten”, een nieuwe pagina in Instellingen, stel je in hoeveel downloads tegelijk lopen, hoelang de pauze tussen links duurt en hoeveel links er per uur worden opgezocht. De pagina vervangt “Sites ontzien”, dus als je die instelling had gewijzigd, stel je limieten dan daar in.",
       "transcripts-page_lead": "Zoek in wat er in je video's wordt gezegd.",
-      "transcripts-page": "De nieuwe pagina Transcripten vindt een woord of een zin in elke gedownloade video met een transcript, en toont elke plek met de tijd erbij: met een klik open je de tekst op die plek. Onder “Zonder transcript” haalt een knop ondertiteling op voor al zulke video's die nog in Downloads staan.",
       "get-subtitles_lead": "Ondertiteling voor video's die je al hebt.",
       "get-subtitles": "Een voltooide video heeft nu “Ondertiteling ophalen” in het menu: kies de talen, en Arroxy zet de bestanden naast de video, zet ze in de video zelf of bewaart de tekst om te lezen, zonder de video opnieuw te downloaden. Selecteer er meerdere om de ondertiteling voor allemaal tegelijk op te halen.",
-      "what-arroxy-can-do_lead": "Bekijk wat Arroxy kan.",
       "what-arroxy-can-do": "“Wat Arroxy kan”, in de zijbalk boven Instellingen, toont de belangrijkste functies in korte animaties: bijna elk bestand, een deel van een video, 's nachts starten en meer. Met een knop ga je er meteen naartoe.",
       "whole-streams": "Een videostream die onderweg een stukje kwijtraakt, of die je pauzeert en hervat, wordt niet meer als voltooid getoond terwijl er een stuk ontbreekt of dubbel in zit: Arroxy haalt het stukje opnieuw op of probeert de download nog een keer. Bij een paar zeldzame streams kan er nog steeds een stukje verloren gaan.",
       "links-that-failed": "Links naar TikTok-profielen, opgenomen X Spaces en X-uitzendingen kun je nu downloaden. Dat geldt ook voor sommige streams op gewone http://-adressen die eerder mislukten.",
@@ -211,7 +209,6 @@
       "av1-stays": "Een AV1-video die alleen een lagere framerate nodig heeft, blijft nu op elke computer AV1, zodat het bestand zelden groter is dan de download. Op computers waarvan de videokaart geen AV1 kan maken, duurt het maken langer.",
       "surround-dolby": "Als een video surroundaudio heeft in zowel Dolby als AAC, kiest “Surround indien aangeboden” nu Dolby als het bestandstype dat kan bevatten, omdat tv's, soundbars en receivers AAC vaak in stereo afspelen.",
       "song-page-link": "Een nummer in FLAC, Ogg, Opus of MP3 heeft de link waar het vandaan komt nu ook in het eigen URL-veld van het bestand, waar spelers en tageditors die tonen.",
-      "commands-and-agents": "De opdrachtregel en AI-agents kunnen de nieuwe dingen ook: zie arroxy limits en arroxy subtitles. Op de opdrachtregel toont een download die op je antwoord wacht nu de vraag en de opdracht waarmee je die beantwoordt.",
       "usage-youtube-codes": "Gebruiksrapporten kunnen nu ook vermelden of YouTube om een antibotcode vroeg en die ook kreeg. Je kunt ze uitzetten in Instellingen.",
       "left-out-says-why": "Een afspeellijst vermeldt nu hoeveel video's door de filters zijn overgeslagen, en waarom. Klik op die regel om ze te bekijken en er eventueel een toch te downloaden.",
       "mac-reopened-hidden": "Als macOS Arroxy na een herstart weer opende, kon het venster vanzelf opengaan. Arroxy blijft nu in de menubalk."

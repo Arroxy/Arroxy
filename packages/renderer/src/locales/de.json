@@ -32,7 +32,6 @@
     "searchThese": "Diese {word, select, lessons {Lektionen} tracks {Titel} episodes {Folgen} videos {Videos} other {Elemente}} durchsuchen",
     "unit": "{count, plural, one {Element} other {Elemente}}",
     "chip": {
-      "media": "Medien",
       "videos": "Videos",
       "music": "Musik",
       "podcasts": "Podcasts",
@@ -182,7 +181,6 @@
       "readAgain": "{count, plural, one {Erneut versuchen, # Datei zu lesen} other {Erneut versuchen, # Dateien zu lesen}}",
       "takeOut": "Aus der Bibliothek herausnehmen…",
       "takeOutAsk": "„{name}“ aus der Bibliothek herausnehmen?",
-      "takeOutSays": "Ihre Dateien bleiben unverändert dort, wo sie sind.",
       "takeOutYes": "Herausnehmen",
       "empty": "Wählen Sie einen Ordner mit Videos oder Musik aus, die Sie bereits haben, und sie erscheinen hier neben Ihren Downloads.",
       "in": "In Ihrem Ordner",
@@ -3007,7 +3005,6 @@
     "plugins": {
       "name": "Plugins",
       "heading": "Arroxy um neue Fähigkeiten erweitern",
-      "body": "Plugins bringen neue Websites, neue Verarbeitungsschritte, Aktionen nach einem Download und eigene Ansichten. Sie genehmigen vor der Installation, was jedes Plugin nutzen darf.",
       "point1": "Die Optionen eines Plugins erscheinen in der App, in der CLI und bei Ihrem KI-Agenten",
       "point2": "Wird nur von diesem Computer aus installiert"
     },

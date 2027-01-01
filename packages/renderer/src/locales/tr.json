@@ -32,7 +32,6 @@
     "searchThese": "Bu {word, select, lessons {derslerde} tracks {şarkılarda} episodes {bölümlerde} videos {videolarda} other {öğelerde}} ara",
     "unit": "{count, plural, one {öğe} other {öğe}}",
     "chip": {
-      "media": "Medya",
       "videos": "Videolar",
       "music": "Müzik",
       "podcasts": "Podcastler",
@@ -182,7 +181,6 @@
       "readAgain": "{count, plural, one {# dosyayı okumayı yeniden dene} other {# dosyayı okumayı yeniden dene}}",
       "takeOut": "Kitaplıktan çıkar…",
       "takeOutAsk": "“{name}” Kitaplıktan çıkarılsın mı?",
-      "takeOutSays": "Dosyalarınız olduğu yerde kalır, onlara dokunulmaz.",
       "takeOutYes": "Çıkar",
       "empty": "Elinizdeki videoların veya müziklerin bulunduğu bir klasör seçin; burada indirmelerinizin yanında görünsünler.",
       "in": "Klasörünüzde",
@@ -3007,7 +3005,6 @@
     "plugins": {
       "name": "Eklentiler",
       "heading": "Arroxy'nin yapabileceklerini genişletin",
-      "body": "Eklentiler yeni siteler, yeni işlemler, indirme sonrası eylemler ve kendi ekranlarını getirir. Her birinin neleri kullanabileceğini yüklenmeden önce siz onaylarsınız.",
       "point1": "Seçenekleri uygulamada, CLI'da ve yapay zekâ ajanınızda görünür",
       "point2": "Yalnızca bu bilgisayardan yüklenir"
     },

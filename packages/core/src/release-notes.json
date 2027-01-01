@@ -7,6 +7,18 @@
         "kind": "intro"
       },
       {
+        "slug": "library",
+        "kind": "highlight"
+      },
+      {
+        "slug": "own-folders",
+        "kind": "highlight"
+      },
+      {
+        "slug": "watch-and-note",
+        "kind": "highlight"
+      },
+      {
         "slug": "new-queue",
         "kind": "highlight"
       },
@@ -24,10 +36,6 @@
       },
       {
         "slug": "get-subtitles",
-        "kind": "highlight"
-      },
-      {
-        "slug": "what-arroxy-can-do",
         "kind": "highlight"
       },
       {
@@ -76,6 +84,10 @@
       },
       {
         "slug": "languages-for-lists",
+        "kind": "note"
+      },
+      {
+        "slug": "what-arroxy-can-do",
         "kind": "note"
       },
       {

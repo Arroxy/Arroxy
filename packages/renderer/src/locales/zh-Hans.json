@@ -32,7 +32,6 @@
     "searchThese": "搜索这些{word, select, lessons {课} tracks {曲目} episodes {单集} videos {视频} other {项目}}",
     "unit": "{count, plural, other {项}}",
     "chip": {
-      "media": "媒体",
       "videos": "视频",
       "music": "音乐",
       "podcasts": "播客",
@@ -182,7 +181,6 @@
       "readAgain": "{count, plural, other {再次尝试读取 # 个文件}}",
       "takeOut": "移出媒体库…",
       "takeOutAsk": "将“{name}”移出媒体库？",
-      "takeOutSays": "你的文件仍在原处，不会有任何改动。",
       "takeOutYes": "移出",
       "empty": "选择一个你已有的视频或音乐文件夹，其中的内容就会和你的下载一起显示在这里。",
       "in": "位于你的文件夹",
@@ -3007,7 +3005,6 @@
     "plugins": {
       "name": "插件",
       "heading": "扩展 Arroxy 的能力",
-      "body": "插件可以带来新的网站、新的处理方式、下载后的操作，以及插件各自的界面。每个插件安装前，你都要先批准它可以使用哪些内容。",
       "point1": "它的选项会显示在应用、CLI 和你的 AI 智能体中",
       "point2": "只能从这台电脑安装"
     },

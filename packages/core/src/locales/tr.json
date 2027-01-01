@@ -189,10 +189,8 @@
       "site-limits_lead": "Arroxy'nin her sitede ne kadar hızlı gideceğini ayarlayın.",
       "site-limits": "Ayarlar'daki yeni “Site sınırları” sayfasında aynı anda kaç indirme yapılacağını, bağlantılar arasındaki beklemeyi ve saatte kaç bağlantı sorgulanacağını ayarlarsınız. Bu sayfa “Siteleri yormadan indir” ayarının yerini alıyor; o ayarı değiştirdiyseniz sınırlarınızı burada belirleyin.",
       "transcripts-page_lead": "Videolarınızda söylenenleri arayın.",
-      "transcripts-page": "Yeni Transkriptler sayfası, indirdiğiniz ve transkripti olan her videoda bir sözcüğü veya cümleyi buluyor ve geçtiği her yeri zamanıyla gösteriyor: tıkladığınızda metin o noktada açılıyor. “Olmayanlar” altındaki bir düğme, hâlâ İndirmeler ekranında olan bu tür videoların tümü için altyazıları alıyor.",
       "get-subtitles_lead": "Zaten sizde olan videolar için altyazılar.",
       "get-subtitles": "Tamamlanan bir videonun menüsünde artık “Altyazıları al” var: dilleri seçin; Arroxy videoyu yeniden indirmeden dosyaları videonun yanına koysun, videonun içine eklesin veya okumanız için metinlerini saklasın. Hepsinin altyazılarını birden almak için birkaç video seçin.",
-      "what-arroxy-can-do_lead": "Arroxy'nin neler yapabildiğini görün.",
       "what-arroxy-can-do": "Kenar çubuğunda Ayarlar'ın üstündeki “Arroxy neler yapabilir”, başlıca özellikleri kısa animasyonlarla gösteriyor: neredeyse her dosya, bir videonun bir parçası, gece başlatma ve daha fazlası. Bir düğme sizi her birine götürüyor.",
       "whole-streams": "Yolda bir parçasını kaybeden ya da duraklatıp devam ettirdiğiniz bir video akışı, bir bölümü eksik veya çift olduğu hâlde artık tamamlanmış olarak gösterilmiyor: Arroxy parçayı yeniden alıyor veya indirmeyi yeniden deniyor. Nadir görülen birkaç akış yine de bir parçasını kaybedebilir.",
       "links-that-failed": "TikTok profillerinin, kaydedilmiş X Spaces oturumlarının ve X yayınlarının bağlantıları artık indirilebiliyor. Daha önce başarısız olan, düz http:// adreslerindeki bazı akışlar da indirilebiliyor.",
@@ -211,7 +209,6 @@
       "av1-stays": "Yalnızca kare hızının düşürülmesi gereken bir AV1 videosu artık her bilgisayarda AV1 olarak kalıyor, böylece dosyası nadiren indirilenden büyük oluyor. Ekran kartı AV1 oluşturamayan bilgisayarlarda bu işlem daha uzun sürüyor.",
       "surround-dolby": "Bir videoda surround ses hem Dolby hem AAC olarak bulunuyorsa “Sunulduğunda surround”, dosya türü destekliyorsa artık Dolby'yi alıyor; çünkü TV'ler, soundbar'lar ve alıcılar AAC'yi çoğu zaman stereo çalıyor.",
       "song-page-link": "FLAC, Ogg, Opus veya MP3 biçimindeki bir şarkının geldiği bağlantı artık dosyanın kendi URL alanında da yer alıyor; oynatıcılar ve etiket düzenleyiciler onu burada gösterir.",
-      "commands-and-agents": "Komut satırı ve yapay zekâ ajanları da yenilikleri kullanabiliyor: arroxy limits ve arroxy subtitles komutlarına bakın. Komut satırında, yanıtınızı bekleyen bir indirme artık sorusunu ve onu yanıtlayan komutu gösteriyor.",
       "usage-youtube-codes": "Kullanım raporları artık YouTube'un anti-bot kodu isteyip istemediğini ve bu kodu alıp almadığını da bildirebilir. Raporları Ayarlar'dan kapatabilirsiniz.",
       "left-out-says-why": "Bir oynatma listesi artık filtrelerinin kaç videoyu dışarıda bıraktığını ve nedenini söylüyor. Bu videoları görmek ve istediğinizi yine de indirmek için o satıra basın.",
       "mac-reopened-hidden": "macOS, yeniden başlatmanın ardından Arroxy'yi tekrar açtığında penceresi kendiliğinden açılabiliyordu. Arroxy artık menü çubuğunda kalıyor."

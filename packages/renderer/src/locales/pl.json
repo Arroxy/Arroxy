@@ -32,7 +32,6 @@
     "searchThese": "Szukaj w tych {word, select, lessons {lekcjach} tracks {utworach} episodes {odcinkach} videos {filmach} other {elementach}}",
     "unit": "{count, plural, one {element} few {elementy} many {elementów} other {elementu}}",
     "chip": {
-      "media": "Multimedia",
       "videos": "Wideo",
       "music": "Muzyka",
       "podcasts": "Podcasty",
@@ -182,7 +181,6 @@
       "readAgain": "{count, plural, one {Spróbuj ponownie odczytać # plik} few {Spróbuj ponownie odczytać # pliki} many {Spróbuj ponownie odczytać # plików} other {Spróbuj ponownie odczytać # pliku}}",
       "takeOut": "Wyjmij z Biblioteki…",
       "takeOutAsk": "Wyjąć „{name}” z Biblioteki?",
-      "takeOutSays": "Twoje pliki pozostaną nietknięte na swoim miejscu.",
       "takeOutYes": "Wyjmij",
       "empty": "Wybierz folder z filmami lub muzyką, które już masz, a pojawią się tutaj obok pobranych plików.",
       "in": "W Twoim folderze",
@@ -3007,7 +3005,6 @@
     "plugins": {
       "name": "Wtyczki",
       "heading": "Rozszerz możliwości Arroxy",
-      "body": "Wtyczki dodają nowe witryny, nowe sposoby przetwarzania, działania po pobieraniu i własne ekrany. Przed instalacją zatwierdzasz, z czego każda z nich może korzystać.",
       "point1": "Opcje wtyczki są widoczne w aplikacji, w CLI i w Twoim agencie AI",
       "point2": "Instalowane tylko z tego komputera"
     },

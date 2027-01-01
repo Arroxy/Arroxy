@@ -13286,15 +13286,15 @@
         "note": "Heading of the preview page for a feature Arroxy does not have yet: plugins: programs that add sites, processing, actions and screens to Arroxy. Says what it will do for the person; never the feature's own name."
       },
       "body": {
-        "text": "Plugins bring new sites, new processing, actions after a download, and screens of their own. You approve what each one may use before it installs.",
-        "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: plugins: programs that add sites, processing, actions and screens to Arroxy. Written to the person, saying what it will do."
+        "text": "Plugins bring new sites, new processing, actions after a download, and screens of their own. Arroxy's makers check each one on Arroxy's list. Others install only after you turn that on, and any plugin can do whatever a program on your computer can.",
+        "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: plugins: programs that add sites, processing, actions and screens to Arroxy. Written to the person, saying what it will do. Arroxy's list: the plugins Arroxy itself offers, each checked by its makers."
       },
       "point1": {
         "text": "Its options show in the app, the CLI and your AI agent",
         "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: plugins: programs that add sites, processing, actions and screens to Arroxy. A fact the person can rely on, not a sentence of promotion."
       },
       "point2": {
-        "text": "Installed only from this computer",
+        "text": "You install them on this computer, never from another device",
         "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: plugins: programs that add sites, processing, actions and screens to Arroxy. A fact the person can rely on, not a sentence of promotion."
       }
     },

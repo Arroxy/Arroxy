@@ -189,10 +189,8 @@
       "site-limits_lead": "Ustaw, jak szybko Arroxy działa w każdej witrynie.",
       "site-limits": "Na nowej stronie „Limity dla witryn” w sekcji „Ustawienia” ustawisz, ile pobierań trwa jednocześnie, przerwę między linkami i liczbę linków na godzinę. Zastępuje ona ustawienie „Nie obciążaj witryn”, więc jeśli było u Ciebie zmienione, ustaw tam swoje limity.",
       "transcripts-page_lead": "Szukaj wypowiedzi w swoich filmach.",
-      "transcripts-page": "Nowa strona „Transkrypcje” znajduje słowo lub zdanie we wszystkich pobranych przez Ciebie filmach, które mają transkrypcję, i pokazuje każde miejsce wraz z czasem: kliknięcie otwiera tekst w tym miejscu. W części „Bez transkrypcji” jest przycisk, który pobiera napisy do wszystkich takich filmów, które są jeszcze na ekranie „Pobieranie”.",
       "get-subtitles_lead": "Napisy do filmów, które już masz.",
       "get-subtitles": "W menu ukończonego filmu jest teraz „Pobierz napisy”: wybierz języki, a Arroxy umieści pliki obok filmu, wstawi je do jego środka albo zachowa ich tekst do czytania, bez ponownego pobierania filmu. Zaznacz kilka filmów, aby pobrać napisy do wszystkich naraz.",
-      "what-arroxy-can-do_lead": "Zobacz, co potrafi Arroxy.",
       "what-arroxy-can-do": "„Co potrafi Arroxy” na pasku bocznym, nad pozycją „Ustawienia”, pokazuje główne funkcje w krótkich animacjach: niemal każdy plik, część filmu, rozpoczynanie pobierania w nocy i inne. Do każdej z nich prowadzi przycisk.",
       "whole-streams": "Strumień wideo, który gubi kawałek po drodze albo który wstrzymujesz i wznawiasz, nie jest już pokazywany jako ukończony z brakującym lub powtórzonym fragmentem: Arroxy pobiera ten kawałek jeszcze raz albo ponawia pobieranie. W kilku rzadkich strumieniach nadal może zabraknąć kawałka.",
       "links-that-failed": "Linki do profili na TikToku, nagranych X Spaces i transmisji na X teraz się pobierają. To samo dotyczy niektórych strumieni pod zwykłymi adresami http://, których wcześniej nie udawało się pobrać.",
@@ -211,7 +209,6 @@
       "av1-stays": "Film w AV1, któremu trzeba tylko zmniejszyć liczbę klatek na sekundę, pozostaje teraz w AV1 na każdym komputerze, więc jego plik rzadko jest większy niż pobrany. Na komputerach, których karta graficzna nie potrafi tworzyć AV1, trwa to dłużej.",
       "surround-dolby": "Gdy film ma dźwięk surround zarówno w Dolby, jak i w AAC, opcja „Dźwięk surround, gdy jest dostępny” wybiera teraz Dolby, jeśli pozwala na to typ pliku, bo telewizory, soundbary i amplitunery często odtwarzają AAC w stereo.",
       "song-page-link": "Piosenka w formacie FLAC, Ogg, Opus lub MP3 ma teraz link, z którego pochodzi, także we własnym polu URL pliku, gdzie pokazują go odtwarzacze i edytory tagów.",
-      "commands-and-agents": "Wiersz polecenia i agenci AI też potrafią te nowe rzeczy: zobacz arroxy limits i arroxy subtitles. W wierszu polecenia pobieranie, które czeka na Twoją odpowiedź, pokazuje teraz swoje pytanie i polecenie, które na nie odpowiada.",
       "usage-youtube-codes": "Statystyki użytkowania mogą teraz także informować, czy YouTube zażądał kodu chroniącego przed botami i czy go otrzymał. Możesz je wyłączyć w sekcji „Ustawienia”.",
       "left-out-says-why": "Playlista podaje teraz, ile filmów pominęły jej filtry i dlaczego. Naciśnij tę informację, aby je zobaczyć i mimo to pobrać wybrany.",
       "mac-reopened-hidden": "Gdy macOS ponownie otwierał Arroxy po restarcie komputera, jego okno mogło otworzyć się samo. Teraz Arroxy pozostaje na pasku menu."

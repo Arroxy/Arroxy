@@ -3718,9 +3718,9 @@
     "plugins": {
       "name": "Plugins",
       "heading": "Add what Arroxy can do",
-      "body": "Plugins bring new sites, new processing, actions after a download, and screens of their own. You approve what each one may use before it installs.",
+      "body": "Plugins bring new sites, new processing, actions after a download, and screens of their own. Arroxy's makers check each one on Arroxy's list. Others install only after you turn that on, and any plugin can do whatever a program on your computer can.",
       "point1": "Its options show in the app, the CLI and your AI agent",
-      "point2": "Installed only from this computer"
+      "point2": "You install them on this computer, never from another device"
     },
     "vocalSeparation": {
       "name": "Vocal separation",

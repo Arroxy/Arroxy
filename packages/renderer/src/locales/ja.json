@@ -32,7 +32,6 @@
     "searchThese": "この中の{word, select, lessons {レッスン} tracks {トラック} episodes {エピソード} videos {動画} other {アイテム}}を検索",
     "unit": "{count, plural, other {件}}",
     "chip": {
-      "media": "メディア",
       "videos": "動画",
       "music": "音楽",
       "podcasts": "ポッドキャスト",
@@ -182,7 +181,6 @@
       "readAgain": "{count, plural, other {# 個のファイルの読み込みを再試行}}",
       "takeOut": "ライブラリから外す…",
       "takeOutAsk": "「{name}」をライブラリから外しますか？",
-      "takeOutSays": "ファイルは変更されず、元の場所に残ります。",
       "takeOutYes": "外す",
       "empty": "手持ちの動画や音楽のフォルダーを選ぶと、ダウンロードしたものと一緒にここに表示されます。",
       "in": "自分のフォルダー",
@@ -3007,7 +3005,6 @@
     "plugins": {
       "name": "プラグイン",
       "heading": "Arroxyにできることを増やす",
-      "body": "プラグインは、新しいサイト、新しい処理、ダウンロード後のアクション、独自の画面を追加します。インストール前に、それぞれが使用できるものを承認します。",
       "point1": "プラグインのオプションは、アプリ、CLI、AIエージェントに表示されます",
       "point2": "インストールはこのコンピューターからのみ"
     },

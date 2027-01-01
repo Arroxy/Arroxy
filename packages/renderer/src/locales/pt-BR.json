@@ -32,7 +32,6 @@
     "searchThese": "Pesquisar {word, select, lessons {nestas aulas} tracks {nestas faixas} episodes {nestes episódios} videos {nestes vídeos} other {nestes itens}}",
     "unit": "{count, plural, =1 {item} one {itens} many {de itens} other {itens}}",
     "chip": {
-      "media": "Mídia",
       "videos": "Vídeos",
       "music": "Música",
       "podcasts": "Podcasts",
@@ -182,7 +181,6 @@
       "readAgain": "{count, plural, one {Tentar ler # arquivo novamente} many {Tentar ler # de arquivos novamente} other {Tentar ler # arquivos novamente}}",
       "takeOut": "Tirar da Biblioteca…",
       "takeOutAsk": "Tirar “{name}” da Biblioteca?",
-      "takeOutSays": "Seus arquivos continuam onde estão, intactos.",
       "takeOutYes": "Tirar",
       "empty": "Escolha uma pasta de vídeos ou músicas que você já tem, e eles aparecem aqui junto com seus downloads.",
       "in": "Na sua pasta",
@@ -3007,7 +3005,6 @@
     "plugins": {
       "name": "Plugins",
       "heading": "Amplie o que o Arroxy pode fazer",
-      "body": "Os plugins trazem novos sites, novas formas de processamento, ações após um download e telas próprias. Você aprova o que cada um pode usar antes da instalação.",
       "point1": "Suas opções aparecem no aplicativo, na CLI e no seu agente de IA",
       "point2": "Instalados apenas a partir deste computador"
     },

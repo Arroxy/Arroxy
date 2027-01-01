@@ -32,7 +32,6 @@
     "searchThese": "Deze {word, select, lessons {lessen} tracks {nummers} episodes {afleveringen} videos {video's} other {items}} doorzoeken",
     "unit": "{count, plural, one {item} other {items}}",
     "chip": {
-      "media": "Media",
       "videos": "Video's",
       "music": "Muziek",
       "podcasts": "Podcasts",
@@ -182,7 +181,6 @@
       "readAgain": "{count, plural, one {# bestand opnieuw proberen te lezen} other {# bestanden opnieuw proberen te lezen}}",
       "takeOut": "Uit de bibliotheek halen…",
       "takeOutAsk": "“{name}” uit de bibliotheek halen?",
-      "takeOutSays": "Je bestanden blijven ongewijzigd waar ze zijn.",
       "takeOutYes": "Eruithalen",
       "empty": "Kies een map met video's of muziek die je al hebt, dan verschijnen ze hier naast je downloads.",
       "in": "In je map",
@@ -3007,7 +3005,6 @@
     "plugins": {
       "name": "Plug-ins",
       "heading": "Geef Arroxy meer mogelijkheden",
-      "body": "Plug-ins voegen nieuwe sites toe, nieuwe manieren om downloads te verwerken, acties na een download en eigen schermen. Je keurt goed wat elke plug-in mag gebruiken voordat die wordt geïnstalleerd.",
       "point1": "De opties ervan verschijnen in de app, de CLI en je AI-agent",
       "point2": "Alleen te installeren vanaf deze computer"
     },

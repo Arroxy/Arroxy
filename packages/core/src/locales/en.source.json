@@ -667,6 +667,30 @@
         "text": "On a server or in scripts, Arroxy starts no new download after this update until someone has said once that they understand what Arroxy is for: run arroxy terms, or in a script arroxy terms --yes, or set ARROXY_TERMS=understood where Arroxy runs, which you can do before you update. In the window a page asks once, and downloads you already added keep running.",
         "note": "News about the whole of Arroxy 1.4.0, a paragraph above its changes in What's new."
       },
+      "library_lead": {
+        "text": "A Library.",
+        "note": "The lead-in of a highlight in Arroxy 1.4.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "library": {
+        "text": "Library, a new page in the sidebar, shows what you downloaded, also what you have since removed from the Downloads list: each video, song or document, and each playlist, album or course as one. Apps, archives and other files stand under Files, in the filters at its side. Open a video or song to play it, and to get to its channel, its list and its transcript. Downloads stays where it was.",
+        "note": "A highlight in Arroxy 1.4.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. 'Library' is the page's name (nav.library), 'Downloads' too (nav.queue); 'Files' is a filter (library.chip.files)."
+      },
+      "own-folders_lead": {
+        "text": "Your own folders, and courses in them.",
+        "note": "The lead-in of a highlight in Arroxy 1.4.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "own-folders": {
+        "text": "In the Library's filters, under Your folders, add a folder of videos or music you already have, and it shows there too. Arroxy only reads your files; press Sync after you add new ones. A folder of numbered videos, or of numbered sections of them, becomes a course, with what you have watched, what comes next, and the PDFs and other files that go with each lesson. If Arroxy guessed wrong, the menu of the course, or of a video in the folder, changes that.",
+        "note": "A highlight in Arroxy 1.4.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. 'Your folders' is a heading in the Library's filters (library.folders.yours), 'Sync' a button (library.folders.sync). The course's menu has 'Not a course', a video's 'Make its folder a course'."
+      },
+      "watch-and-note_lead": {
+        "text": "Watch it here, and take notes.",
+        "note": "The lead-in of a highlight in Arroxy 1.4.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "watch-and-note": {
+        "text": "One player, in the Library and on Transcripts, goes on from where you left it, plays at up to 4 times the speed and can skip silence. Some formats, such as AVI and WMV, don't play in it yet; a button opens them in your own player. Press N to write a note at that moment, with the picture if you like. Each video's notes go into a Markdown file in a folder you pick, such as an Obsidian vault.",
+        "note": "A highlight in Arroxy 1.4.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. N is the key on the keyboard. 'Skip silence' is the player's option (playing.skipSilence)."
+      },
       "new-queue_lead": {
         "text": "A new queue.",
         "note": "The lead-in of a highlight in Arroxy 1.4.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
@@ -696,7 +720,7 @@
         "note": "The lead-in of a highlight in Arroxy 1.4.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
       },
       "transcripts-page": {
-        "text": "The new Transcripts page finds a word or a sentence in every video you have downloaded that has a transcript, and shows each place with its time: a click opens the text there. Under Without one, a button gets subtitles for all such videos still in Downloads.",
+        "text": "The new Transcripts page finds a word or a sentence in everything you have that has a transcript, and shows each place with its time: a click opens the text there, beside the video. A button there gets subtitles for all videos in Downloads that have none.",
         "note": "A highlight in Arroxy 1.4.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
       },
       "get-subtitles_lead": {
@@ -707,13 +731,9 @@
         "text": "A finished video now has Get subtitles in its menu: pick the languages, and Arroxy puts the files beside it, puts them inside the video, or keeps their text to read, without downloading the video again. Select several to get them all at once.",
         "note": "A highlight in Arroxy 1.4.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
       },
-      "what-arroxy-can-do_lead": {
-        "text": "See what Arroxy can do.",
-        "note": "The lead-in of a highlight in Arroxy 1.4.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
-      },
       "what-arroxy-can-do": {
         "text": "What Arroxy can do, in the sidebar above Settings, shows the main features in short animations: nearly any file, a part of a video, starting at night and more. A button takes you to each.",
-        "note": "A highlight in Arroxy 1.4.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+        "note": "A thing worth knowing in Arroxy 1.4.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. 'What Arroxy can do' is the page's name (nav.canDo)."
       },
       "whole-streams": {
         "text": "A video stream that loses a piece on the way, or that you pause and resume, is no longer shown as finished with a stretch missing or doubled: Arroxy gets the piece again, or tries the download again. A few rare streams still can lose one.",
@@ -784,11 +804,11 @@
         "note": "A thing worth knowing in Arroxy 1.4.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
       },
       "commands-and-agents": {
-        "text": "The command line and AI agents can do the new things too: see arroxy limits and arroxy subtitles. On the command line, a download that waits for your answer now shows its question and the command that answers it.",
+        "text": "The command line and AI agents can do the new things too: see arroxy library, arroxy folder, arroxy limits and arroxy subtitles. On the command line, a download that waits for your answer now shows its question and the command that answers it.",
         "note": "A thing worth knowing in Arroxy 1.4.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
       },
       "usage-youtube-codes": {
-        "text": "Usage reports can now also say whether YouTube asked for an anti-bot code and got one. You can turn them off in Settings.",
+        "text": "Usage reports can now also say whether YouTube asked for an anti-bot code and got one, and whether you used the new features, such as notes, but never what you wrote. You can turn them off in Settings.",
         "note": "A thing worth knowing in Arroxy 1.4.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
       },
       "left-out-says-why": {

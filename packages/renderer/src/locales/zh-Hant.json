@@ -32,7 +32,6 @@
     "searchThese": "搜尋這些{word, select, lessons {單元} tracks {曲目} episodes {單集} videos {影片} other {項目}}",
     "unit": "{count, plural, other {項}}",
     "chip": {
-      "media": "媒體",
       "videos": "影片",
       "music": "音樂",
       "podcasts": "Podcast 節目",
@@ -182,7 +181,6 @@
       "readAgain": "{count, plural, other {再次嘗試讀取 # 個檔案}}",
       "takeOut": "移出媒體櫃…",
       "takeOutAsk": "要將「{name}」移出媒體櫃嗎？",
-      "takeOutSays": "您的檔案仍在原處，不會有任何變動。",
       "takeOutYes": "移出",
       "empty": "選擇一個您原有的影片或音樂資料夾，其中的內容就會和您的下載一起顯示在這裡。",
       "in": "位於您的資料夾",
@@ -3007,7 +3005,6 @@
     "plugins": {
       "name": "外掛程式",
       "heading": "擴充 Arroxy 的功能",
-      "body": "外掛程式可帶來新的網站、新的處理方式、下載後的動作，以及專屬的介面。每個外掛程式可使用哪些項目，都須經您核准才會安裝。",
       "point1": "其選項會顯示在應用程式、CLI 和您的 AI 代理程式中",
       "point2": "只能從這台電腦安裝"
     },

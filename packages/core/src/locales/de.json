@@ -189,10 +189,8 @@
       "site-limits_lead": "Legen Sie fest, wie schnell Arroxy bei jeder Website vorgeht.",
       "site-limits": "Auf der neuen Seite „Website-Limits“ in den Einstellungen legen Sie fest, wie viele Downloads gleichzeitig laufen, wie lang die Pause zwischen Links ist und wie viele Links pro Stunde abgefragt werden. Sie ersetzt „Websites schonen“: Wenn Sie diese Einstellung geändert hatten, legen Sie Ihre Limits dort fest.",
       "transcripts-page_lead": "Durchsuchen Sie, was in Ihren Videos gesagt wird.",
-      "transcripts-page": "Die neue Seite „Transkripte“ findet ein Wort oder einen Satz in jedem heruntergeladenen Video, das ein Transkript hat, und zeigt jede Stelle mit ihrer Zeit: Ein Klick öffnet dort den Text. Unter „Ohne Transkript“ ruft eine Schaltfläche Untertitel für alle solchen Videos ab, die noch unter Downloads stehen.",
       "get-subtitles_lead": "Untertitel für Videos, die Sie schon haben.",
       "get-subtitles": "Ein fertiges Video hat jetzt „Untertitel abrufen“ im Menü: Wählen Sie die Sprachen, und Arroxy legt die Dateien neben das Video, fügt sie in das Video ein oder behält ihren Text zum Lesen, ohne das Video erneut herunterzuladen. Wählen Sie mehrere Videos aus, um die Untertitel für alle auf einmal abzurufen.",
-      "what-arroxy-can-do_lead": "Sehen Sie, was Arroxy kann.",
       "what-arroxy-can-do": "„Was Arroxy kann“, in der Seitenleiste über „Einstellungen“, zeigt die wichtigsten Funktionen in kurzen Animationen: fast jede Datei, ein Teil eines Videos, der Start in der Nacht und mehr. Eine Schaltfläche führt Sie jeweils direkt dorthin.",
       "whole-streams": "Ein Videostream, dem unterwegs ein Stück verloren geht oder den Sie pausieren und fortsetzen, gilt nicht mehr als fertig, wenn ein Abschnitt fehlt oder doppelt vorkommt: Arroxy holt das Stück erneut oder versucht den Download noch einmal. Bei einigen seltenen Streams kann weiterhin ein Stück verloren gehen.",
       "links-that-failed": "Links zu TikTok-Profilen, aufgezeichneten X Spaces und X-Übertragungen lassen sich jetzt herunterladen, ebenso einige Streams unter einfachen http://-Adressen, die vorher fehlgeschlagen sind.",
@@ -211,7 +209,6 @@
       "av1-stays": "Ein AV1-Video, das nur eine niedrigere Bildrate braucht, bleibt jetzt auf jedem Computer AV1, sodass seine Datei selten größer als der Download ist. Auf Computern, deren Grafikkarte kein AV1 erstellen kann, dauert das länger.",
       "surround-dolby": "Bietet ein Video Surround-Audio sowohl in Dolby als auch in AAC an, nimmt „Surround, wenn angeboten“ jetzt Dolby, sofern der Dateityp es aufnehmen kann, da Fernseher, Soundbars und Receiver AAC oft nur in Stereo wiedergeben.",
       "song-page-link": "Bei einem Song in FLAC, Ogg, Opus oder MP3 steht der Link, von dem er stammt, jetzt auch im eigenen URL-Feld der Datei, wo Player und Tag-Editoren ihn anzeigen.",
-      "commands-and-agents": "Auch die Befehlszeile und KI-Agenten beherrschen die Neuerungen: siehe arroxy limits und arroxy subtitles. In der Befehlszeile zeigt ein Download, der auf Ihre Antwort wartet, jetzt seine Frage und den Befehl, mit dem Sie sie beantworten.",
       "usage-youtube-codes": "Nutzungsberichte können jetzt auch angeben, ob YouTube einen Anti-Bot-Code verlangt und auch bekommen hat. Sie können die Berichte in den Einstellungen deaktivieren.",
       "left-out-says-why": "Eine Playlist zeigt jetzt, wie viele Videos ihre Filter ausgelassen haben und warum. Klicken Sie auf diese Angabe, um die Videos zu sehen und einzelne trotzdem herunterzuladen.",
       "mac-reopened-hidden": "Wenn macOS Arroxy nach einem Neustart wieder öffnete, konnte sich das Fenster von selbst öffnen. Jetzt bleibt Arroxy in der Menüleiste."
