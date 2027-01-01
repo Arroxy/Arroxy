@@ -977,6 +977,9 @@ const letGoUnasked = (kept: Record<string, unknown>) =>
 // How many waiting downloads a press on Pause or Resume, or a paste's edit,
 // brings in line before it tells of them.
 const TOLD_TOGETHER = 64;
+// How many it tells of ahead of the rest (`firstLooked`): a screenful of each
+// of a dozen lists, read in a fraction of a second.
+const TOLD_AHEAD = 256;
 // `LightRow`'s columns, by name, so a set's read names each.
 const lightColumns = Object.keys({
   id: 0,
@@ -3025,7 +3028,8 @@ export const makeTasks = (
   // New tasks being readied (`readiedTogether`): a change of one waits
   // for their batch, which logs it.
   const readying = new Set<string>();
-  // Tasks a Pause takes out of line before it tells of them (`outOfLine`).
+  // Tasks a write changes the steps of before it tells of them: a Pause's
+  // going out of line (`outOfLine`), those a new start time holds (`startMoved`).
   const leaving = new Set<string>();
   const tell = (k: string, told: ReadonlySet<string>): Effect.Effect<void> =>
     Effect.gen(function* () {
@@ -3207,12 +3211,22 @@ export const makeTasks = (
   // what other records show of it, which may read its whole record.
   // `kept`: what is remembered of a task that the change leaves as it was.
   const tellOthers = (id: string) => Effect.andThen(tell(id, new Set()), listsTold(id));
+  type Stands = { readonly place: boolean; readonly size: boolean };
+  // `changedNow`, but what is remembered of the task and `keep` names stands.
+  const changedKeeping = (id: string, keep: Stands) =>
+    // First, since the fiber may give way before it: a change published
+    // meanwhile must be the one `was` names.
+    Effect.map(mark, (at) => {
+      const was = changes.get(id) ?? 0;
+      changes.set(id, at);
+      const place = keep.place ? places.get(id) : undefined;
+      if (place?.at === was) places.set(id, { ...place, at });
+      const size = keep.size ? sizes.get(id) : undefined;
+      if (size?.at === was) sizes.set(id, { ...size, at });
+    });
   const changesOf = (
     cs: Iterable<Change>,
-    kept: (id: string) => { readonly place: boolean; readonly size: boolean } = () => ({
-      place: false,
-      size: false,
-    }),
+    kept: (id: string) => Stands = () => ({ place: false, size: false }),
   ) =>
     Effect.gen(function* () {
       const all: Array<Change> = [];
@@ -3252,23 +3266,22 @@ export const makeTasks = (
       for (const k of counted) lookedUp.delete(k);
       for (const key of lookedUp) all.push({ type: "task", key });
       const log = Effect.gen(function* () {
-        for (const k of [...counted, ...lookedUp]) {
-          // First, since the fiber may give way before it: a change published
-          // meanwhile must be the one `was` names.
-          const at = yield* mark;
-          const was = changes.get(k) ?? 0;
-          changes.set(k, at);
-          const keep = kept(k);
-          const place = keep.place ? places.get(k) : undefined;
-          if (place?.at === was) places.set(k, { ...place, at });
-          const size = keep.size ? sizes.get(k) : undefined;
-          if (size?.at === was) sizes.set(k, { ...size, at });
-        }
+        for (const k of [...counted, ...lookedUp]) yield* changedKeeping(k, kept(k));
         yield* events.publishAll(all);
       });
       return { log, counted };
     });
   const hub: Hub = { ...events, publish: (c) => publishAll([c]), publishAll };
+  // Tells of tasks `ids` outside any transaction, `kept` as in `changesOf`.
+  const tellKeeping = (ids: ReadonlyArray<string>, kept: (id: string) => Stands) =>
+    Effect.flatMap(
+      changesOf(
+        ids.map((key) => ({ type: "task" as const, key })),
+        kept,
+      ),
+      ({ log, counted }) =>
+        Effect.andThen(log, Effect.forEach(counted, tellOthers, { discard: true })),
+    );
 
   // An item's own offer, not its list's, nor one damaged on its drive, which
   // is as none: SQLite refuses to read it, and to change any column of its row
@@ -3509,6 +3522,23 @@ export const makeTasks = (
     ts.toSorted(
       (x, y) => x.added - y.added || x.turn_order - y.turn_order || (x.id < y.id ? -1 : 1),
     );
+  // The few of `ts` a write of thousands tells of first: the lists they came
+  // from, then of every list, and of those no list added, the newest added and
+  // the first, and so on inwards.  Why: a watch takes many seconds to read
+  // thousands, and what a person looks at is an open list's first downloads and
+  // a closed one's row, which speaks for its newest; told in the order added,
+  // those came last.  Only these few, since records of one list after another's
+  // take longer to read than one list's in a row.
+  const firstLooked = (ts: ReadonlyArray<LightFacts>) =>
+    Effect.gen(function* () {
+      const parents = yield* lists.parentsOf(ts.map((t) => t.id));
+      const place = new Map<string, number>();
+      for (const [, of] of Map.groupBy(asAdded(ts).toReversed(), (t) => parents.get(t.id)))
+        for (const [i, t] of of.entries())
+          place.set(t.id, Math.min(2 * i, 2 * (of.length - 1 - i) + 1));
+      const ids = ts.map((t) => t.id).toSorted((x, y) => place.get(x)! - place.get(y)!);
+      return new Set([...new Set(parents.values()), ...ids].slice(0, TOLD_AHEAD));
+    });
   // The light facts of `ids`, from every task where those are read already.
   const lightOf = (ids: ReadonlyArray<string>) =>
     Effect.gen(function* () {
@@ -12802,17 +12832,18 @@ export const makeTasks = (
       if (a.start_at === null || lane === "now") return undefined;
       if (stateOf(t) !== "queued" && !isListTask(t)) return undefined;
       const at = yield* now;
-      if (a.start_at <= at) return undefined;
-      return {
-        code: "starts_at",
-        params: { at: rfc3339(a.start_at) },
-        since: at,
-        until: a.start_at,
-        keys: [],
-        startNow: true,
-        tryNow: false,
-      } satisfies Hold;
+      return a.start_at <= at ? undefined : startHold(a.start_at, at);
     });
+  const startHold = (start: Micros, since: Micros) =>
+    ({
+      code: "starts_at",
+      params: { at: rfc3339(start) },
+      since,
+      until: start,
+      keys: [],
+      startNow: true,
+      tryNow: false,
+    }) satisfies Hold;
   // Until a person has read what Arroxy is for, each such step of a new
   // download waits too, and nothing but that answer passes it: neither Start
   // now nor its start time coming.  Tasks answers it, so the step never reaches
@@ -16969,7 +17000,8 @@ export const makeTasks = (
             if (!over.keeps) write(t, over.by);
             for (const u of below) if (over.reaches(u)) write(u, over.by);
           }
-          // Told in this order: those that run first, then as they were added.
+          // Told in this order, but for the few ahead (`firstLooked`): those that
+          // run first, then as they were added.
           const written = asAdded(
             [...rows.values()].filter((t) => t.writes !== undefined),
           ).toSorted((x, y) => Number(y.state === "active") - Number(x.state === "active"));
@@ -16995,13 +17027,15 @@ export const makeTasks = (
           next = [...up].filter((id) => !above.has(id));
           for (const id of next) above.add(id);
         }
-        for (const t of rows) above.delete(t.id);
-        const changes = [...rows.map((t) => t.id), ...above];
+        const running = rows.filter((t) => t.state === "active").map((t) => t.id);
+        const first = new Set([...running, ...(yield* firstLooked(rows))]);
+        const others = [...rows.map((t) => t.id), ...above].filter((id) => !first.has(id));
         const kept = keptUnder(want, before.values());
-        yield* (yield* changesOf(
-          changes.map((key) => ({ type: "task" as const, key })),
-          kept,
-        )).log;
+        for (const ids of [[...first], others].filter((x) => x.length > 0))
+          yield* (yield* changesOf(
+            ids.map((key) => ({ type: "task" as const, key })),
+            kept,
+          )).log;
       });
       const align = (id: string) =>
         Effect.gen(function* () {
@@ -17054,11 +17088,19 @@ export const makeTasks = (
           takeBack,
           { discard: true },
         ).pipe(Effect.ensuring(Effect.sync(() => leaving.delete(t.id))));
+        // Out of line, nothing holds it, so a Resume finds its place known.
+        const place = places.get(t.id);
+        if (place?.held !== undefined && d.readyOf(t.id).length === 0)
+          places.set(t.id, { ...place, held: undefined });
       }
     });
   // By task, the newest `bringInLine` that has yet to come to it, or the start
-  // (`resumeAll`), and whether it lets it go on.
-  const inLineBy = new Map<string, { readonly goes: boolean }>();
+  // (`resumeAll`), whether it lets it go on, and whether it has more to do for
+  // one than tell of it (`owes`).
+  const inLineBy = new Map<
+    string,
+    { readonly goes: boolean; readonly owes: (id: string) => boolean }
+  >();
   // Who hears that a write's tasks are all in line and told of (`whenInLine`).
   let hearInLine = () => {};
   // Done once no edit is being stored (`whenInLine`).
@@ -17076,18 +17118,24 @@ export const makeTasks = (
   // several lists, the work the first left would hold up the writes of the
   // others, and so the answer, by seconds.
   // `each` tells of those just brought in line, the waiting ones a group at a
-  // time.  Why: every watch wakes at each telling, whatever it watches, so
-  // with a thousand waiting, told one by one, and an earlier press's still
-  // under way, the queue's own record took half a minute to say it was paused.
+  // time, but first of the few a person most likely looks at (`firstLooked`),
+  // whose records read what the write stored already.  Why a group at a time:
+  // every watch wakes at each telling, whatever it watches, so with a thousand
+  // waiting, told one by one, and an earlier press's still under way, the
+  // queue's own record took half a minute to say it was paused.
+  // `follows`, given by an edit that may change a record as it comes in line and
+  // tell no one: whether anything but telling follows for a task.  One of those
+  // few is told of again once that is done.
   const bringInLine = (
     want: "go" | "now" | "paused",
     tasks: ReadonlyArray<LightFacts>,
     align: (id: string) => Effect.Effect<void, unknown>,
     tell: Effect.Effect<void, unknown>,
     last: Effect.Effect<void, unknown>,
-    each: (ids: ReadonlyArray<string>) => Effect.Effect<void, unknown> = () => Effect.void,
+    each?: (ids: ReadonlyArray<string>) => Effect.Effect<void, unknown>,
+    follows?: (id: string) => boolean,
   ) => {
-    const mine = { goes: want !== "paused" };
+    const mine = { goes: want !== "paused", owes: follows ?? (() => true) };
     for (const t of tasks) inLineBy.set(t.id, mine);
     const newest = (t: LightFacts) => inLineBy.get(t.id) === mine;
     const cameTo = (t: LightFacts) => Effect.sync(() => newest(t) && inLineBy.delete(t.id));
@@ -17118,13 +17166,29 @@ export const makeTasks = (
           yield* marked.open;
           yield* Effect.forEach(
             running,
-            (t) => orLogged(one(t).pipe(Effect.andThen(cameTo(t)), Effect.andThen(each([t.id])))),
+            (t) =>
+              orLogged(
+                one(t).pipe(
+                  Effect.andThen(cameTo(t)),
+                  Effect.andThen(each?.([t.id]) ?? Effect.void),
+                ),
+              ),
             {
               concurrency: "unbounded",
               discard: true,
             },
           );
           yield* told.await;
+          yield* noneStoring;
+          const ahead = new Set<string>();
+          if (each !== undefined)
+            yield* orLogged(
+              Effect.gen(function* () {
+                const first = yield* firstLooked(rest);
+                yield* each([...first]);
+                for (const id of first) if (follows?.(id) !== true) ahead.add(id);
+              }),
+            );
           for (let i = 0; i < rest.length; i += TOLD_TOGETHER) {
             const group = rest.slice(i, i + TOLD_TOGETHER);
             const came: Array<string> = [];
@@ -17134,8 +17198,8 @@ export const makeTasks = (
               yield* one(t);
               if (yield* cameTo(t)) came.push(t.id);
             }
-            const ids = came.filter((id) => !inLineBy.has(id));
-            if (ids.length > 0) yield* orLogged(each(ids));
+            const ids = came.filter((id) => !inLineBy.has(id) && !ahead.has(id));
+            if (each !== undefined && ids.length > 0) yield* orLogged(each(ids));
           }
           yield* orLogged(last);
         }),
@@ -17171,19 +17235,61 @@ export const makeTasks = (
   // that goes on after it.  Not the held steps' offers, which a wait sent next
   // goes by, nor the mark of their change, without which a Pause that overtakes
   // the rest would keep the sizes known before it.
-  const offerAll = (tasks: ReadonlyArray<LightFacts>, told: Effect.Effect<void, unknown>) =>
+  // `moved`: those that only wait for another time now (`startMoved`), which
+  // nothing else of them follows, but for what an earlier edit has yet to do.
+  const offerAll = (
+    tasks: ReadonlyArray<LightFacts>,
+    told: Effect.Effect<void, unknown>,
+    moved: ReadonlySet<string> = new Set(),
+  ) =>
     Effect.gen(function* () {
+      const each = (ids: ReadonlyArray<string>) =>
+        tellKeeping(ids, (id) => ({ place: moved.has(id), size: moved.has(id) }));
       if (tasks.length <= TOLD_TOGETHER) {
-        for (const t of tasks) yield* reofferU(t.id);
+        for (const t of tasks)
+          yield* moved.has(t.id) ? hub.publish({ type: "task", key: t.id }) : reofferU(t.id);
         return yield* told;
       }
       for (const t of tasks) {
+        if (moved.has(t.id)) continue;
         yield* changedNow(t.id);
         yield* offeredAgain(t.id);
       }
-      yield* bringInLine("go", tasks, advanceU, told, told, (ids) =>
-        hub.publishAll(ids.map((id) => ({ type: "task", key: id }))),
-      );
+      const left = new Set(tasks.filter((t) => inLineBy.get(t.id)?.owes(t.id)).map((t) => t.id));
+      const follows = (id: string) => !moved.has(id) || left.has(id);
+      const align = (id: string) => (follows(id) ? advanceU(id) : Effect.void);
+      yield* bringInLine("go", tasks, align, told, told, each, follows);
+    });
+  // Has those of `tasks` that wait for their add's start time wait for `start`
+  // instead, and answers them, told of by the caller.  Why: offered again, each
+  // of thousands is planned anew to learn a time known already, so their rows
+  // showed the old one for most of a minute.
+  const startMoved = (tasks: ReadonlyArray<LightFacts>, start: Micros | null) =>
+    Effect.gen(function* () {
+      const moved = new Set<string>();
+      const at = yield* now;
+      if (start === null || start <= at) return moved;
+      const d = dispatcher();
+      const hold = startHold(start, at);
+      const troubled = troubleOf({
+        wait: { _tag: "held", hold: { ...hold, until: rfc3339(start) } },
+      });
+      for (const t of tasks) {
+        const steps = d.readyOf(t.id);
+        if (steps.length > 0 && steps.every((x) => d.lastHold(x)?.code === hold.code))
+          moved.add(t.id);
+      }
+      for (const id of moved) {
+        leaving.add(id);
+        yield* Effect.forEach(d.readyOf(id), (x) => d.holdOn(x, hold), { discard: true }).pipe(
+          Effect.ensuring(Effect.sync(() => leaving.delete(id))),
+        );
+        yield* changedKeeping(id, { place: true, size: true });
+        const place = places.get(id);
+        if (place?.held !== undefined)
+          places.set(id, { ...place, held: { ...place.held, troubled } });
+      }
+      return moved;
     });
 
   // Back in line (ARCHITECTURE.md, Waits, "Start now jumps the queue"):
@@ -21752,15 +21858,7 @@ export const makeTasks = (
             ref._tag === "add" ? { type: "add", key: ref.key } : { type: "queue", key: "" },
           );
           const kept = keptUnder(want, tasks);
-          const each = (ids: ReadonlyArray<string>) =>
-            Effect.flatMap(
-              changesOf(
-                ids.map((key) => ({ type: "task" as const, key })),
-                kept,
-              ),
-              ({ log, counted }) =>
-                Effect.andThen(log, Effect.forEach(counted, tellOthers, { discard: true })),
-            );
+          const each = (ids: ReadonlyArray<string>) => tellKeeping(ids, kept);
           // The want shows at once: aligning each unended task waits for
           // every running step it pauses to stop, a tool's grace each.
           if (align === undefined) yield* bringInLine(want, tasks, advanceU, told, told, each);
@@ -22253,12 +22351,17 @@ export const makeTasks = (
         paths.push(["speedLimit"]);
       }
       // Each task's steps are offered again, to wait for the time, or to go
-      // on at once where it was cleared or moved.
+      // on at once where it was cleared or has come, but for those that wait
+      // for one already (`startMoved`).
       if (starting && startAt !== undefined) {
         if (!dry) {
           yield* sql`UPDATE tasks_adds SET start_at = ${startAt}, revision = revision + 1
             WHERE key = ${key}`;
-          yield* offerAll(unended, hub.publish({ type: "add", key }));
+          yield* offerAll(
+            unended,
+            hub.publish({ type: "add", key }),
+            yield* startMoved(unended, startAt),
+          );
         }
         paths.push(["schedule"]);
       }
@@ -30758,7 +30861,7 @@ export const makeTasks = (
       // No client sees a cancelled download wait, nor resumes it.
       yield* resumeEach(rows.filter((r) => r.want === "cancelled" && !out.has(r.id)));
       const rest = rows.filter((r) => r.want !== "cancelled" && !out.has(r.id));
-      const mine = { goes: true };
+      const mine = { goes: true, owes: () => true };
       const toCome = (id: string) => inLineBy.get(id) === mine;
       for (const r of rest) inLineBy.set(r.id, mine);
       yield* dispatcher().arrive(rest.map((r) => r.add_key));

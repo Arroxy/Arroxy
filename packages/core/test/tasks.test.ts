@@ -4670,7 +4670,8 @@ it.effect(
       for (const id of ids)
         yield* h.until(id, (r) => r["state"]["wait"]?.["hold"]?.["code"] === "slot");
       yield* h.call("get", { ref: theQueue });
-      // Told once brought in line; a watch would read them, which places them.
+      // Once all are told of, the queue is told of again as the last is in line;
+      // a watch would read them, which places them.
       const left = new Set(ids);
       yield* Effect.scoped(
         Effect.gen(function* () {
@@ -4679,7 +4680,7 @@ it.effect(
           yield* changes.pipe(
             Stream.takeUntil((e) => {
               if ("change" in e && e.change.type === "task") left.delete(e.change.key);
-              return left.size === 0;
+              return left.size === 0 && "change" in e && e.change.type === "queue";
             }),
             Stream.runDrain,
           );
@@ -4754,6 +4755,111 @@ it.effect(
       yield* Fiber.join(edit);
       yield* Fiber.join(all);
       expect(early).toBe(0);
+    }),
+);
+// Bug: thousands were told of in the order they were added, so after a new start
+// time or a Resume the rows on screen showed it half a minute later, last of all.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  [
+    "a new start time of a paste",
+    { schedule: { _tag: "once", at: "1970-01-01T02:00:00.000000Z" } },
+  ],
+  ["a Pause of a paste", { want: "paused" }],
+  ["a Resume of a paste", { want: "go" }],
+  ["a Pause of a selection", { want: "paused" }],
+] as const)(
+  "%s of many waiting downloads tells of the first ten and of the last ten among the first told",
+  ([name, patch]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.probeHolds.each = noSlot;
+      const added = yield* h.call("add", {
+        inputs: Array.from({ length: 200 }, (_, i) => ({
+          _tag: "link",
+          url: `https://fake.test/n${i}`,
+        })),
+        ...(name === "a Resume of a paste" ? { want: "paused" } : {}),
+      });
+      const ids: ReadonlyArray<string> = added["tasks"].map((t: Rec) => t["ref"]["id"]);
+      const settled = name === "a Resume of a paste" ? "paused" : "held";
+      for (const id of ids) yield* h.until(id, (r) => r["state"]["wait"]?.["_tag"] === settled);
+      const changes = (yield* h.hub.since(h.hub.current()))!;
+      const told = new Set<string>();
+      const all = yield* Effect.forkChild(
+        changes.pipe(
+          Stream.takeUntil((e) => {
+            if ("change" in e && e.change.type === "task") told.add(e.change.key);
+            return told.size === ids.length;
+          }),
+          Stream.runDrain,
+        ),
+        { startImmediately: true },
+      );
+      const ref =
+        name === "a Pause of a selection"
+          ? { _tag: "task", where: { ids } }
+          : { _tag: "add", key: added["add"]["key"] };
+      yield* h.call("edit", { batch: [{ ref, patch }] });
+      yield* Fiber.join(all);
+      const first = [...told].slice(0, 64);
+      expect(first).toEqual(expect.arrayContaining([...ids.slice(0, 10), ...ids.slice(-10)]));
+    }),
+);
+// Bug: each of thousands that waited for a start time was planned and offered
+// again to learn the new one, so most rows showed the old time for half a minute.
+it.effect(
+  "a new start time of many downloads that wait for one tells of each once, its record and the queue's trouble then naming the new time",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const links = Array.from({ length: 100 }, (_, i) => `n${i}`);
+      const at = (hour: number) => `1970-01-01T0${hour}:00:00.000000Z`;
+      const added = yield* h.call("add", {
+        inputs: links.map((id) => ({ _tag: "link", url: `https://fake.test/${id}` })),
+        choices: { folder: path.join(h.dir, "out"), "embed.cover": false },
+        schedule: { _tag: "once", at: at(1) },
+      });
+      for (const _ of links) {
+        const probe = yield* Queue.take(h.probes);
+        yield* h.probed(probe, separate, "fake", probe.link.split("/").at(-1)!);
+      }
+      const ids: ReadonlyArray<string> = added["tasks"].map((t: Rec) => t["ref"]["id"]);
+      const startOf = (r: Rec) => r["state"]["wait"]?.["hold"]?.["params"]?.["at"];
+      for (const id of ids) yield* h.until(id, (r) => startOf(r) === at(1));
+      const troubles = Effect.map(h.call("get", { ref: theQueue }), (q) =>
+        (q["troubles"] as ReadonlyArray<Rec>).map((t) => [t["key"]["trouble"], t["count"]]),
+      );
+      const waitFor = (hour: number) => [
+        [{ of: "hold", code: "starts_at", about: at(hour) }, ids.length],
+      ];
+      expect(yield* troubles).toEqual(waitFor(1));
+      const changes = (yield* h.hub.since(h.hub.current()))!;
+      const told: Array<string> = [];
+      const all = yield* Effect.forkChild(
+        changes.pipe(
+          Stream.takeUntil((e) => {
+            if (!("change" in e)) return false;
+            if (e.change.type === "task") told.push(e.change.key);
+            // The add is told of again once the last of them is.
+            return new Set(told).size === ids.length && e.change.type === "add";
+          }),
+          Stream.runDrain,
+        ),
+        { startImmediately: true },
+      );
+      yield* h.call("edit", {
+        batch: [
+          {
+            ref: { _tag: "add", key: added["add"]["key"] },
+            patch: { schedule: { _tag: "once", at: at(2) } },
+          },
+        ],
+      });
+      expect(yield* troubles).toEqual(waitFor(2));
+      for (const id of ids) expect(startOf(yield* h.record(id))).toBe(at(2));
+      yield* Fiber.join(all);
+      expect(told.toSorted()).toEqual(ids.toSorted());
     }),
 );
 // A window that asked for the plan of a paste of thousands at each of its changes
@@ -6777,7 +6883,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      const links = Array.from({ length: 200 }, (_, n) => `https://fake.test/${n}`);
+      const links = Array.from({ length: 400 }, (_, n) => `https://fake.test/${n}`);
       const { key } = yield* h.add({
         want: "paused",
         inputs: links.map((url) => ({ _tag: "link", url })),
@@ -27411,7 +27517,7 @@ it.effect(
 );
 
 it.effect(
-  "a start time set on an add whose download already runs lets it go on, and one moved later holds the rest until the new time",
+  "a start time set on an add whose download already runs lets it go on, and one moved later, then earlier again, holds the rest until the new time",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -27435,6 +27541,7 @@ it.effect(
       });
       yield* h.probe(rich({ link: "https://fake.test/two" }), "fake", "two");
       yield* h.until(later.id, (x) => x["state"]["wait"]?.["hold"]?.["code"] === "starts_at");
+      yield* edit(later.key, "1970-01-01T09:00:00.000000Z");
       yield* edit(later.key, "1970-01-01T02:00:00.000000Z");
       yield* TestClock.adjust("1 hour");
       expect(((yield* h.record(later.id)) as Rec)["state"]["wait"]["hold"]["params"]["at"]).toBe(

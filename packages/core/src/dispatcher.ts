@@ -1173,6 +1173,19 @@ export const makeDispatcher = Effect.fn(function* (
         running?.place(e);
         yield* Queue.offer(wakes, undefined);
       }),
+    // A held step held on `h` instead, with no offer: for an owner that knows
+    // what one would answer now.  One due another offer still gets it.
+    holdOn: (step: StepRef, h: Hold) =>
+      Effect.gen(function* () {
+        const e = entries.get(stepId(step));
+        if (e?.held === undefined || e.waiting !== undefined) return;
+        const due = e.again === true;
+        yield* hold(e, h, wakeCount);
+        if (!due || entries.get(stepId(step)) !== e) return;
+        e.again = true;
+        running?.place(e);
+        yield* Queue.offer(wakes, undefined);
+      }),
     withdraw: (step: StepRef) => withdraw(step),
     // Every ready step of one task, whatever its kind or entry, as a pause
     // or a cancel of a list's task withdraws its walk's steps.
