@@ -209,7 +209,7 @@
       },
       "broken": "Couldn't be read",
       "dated": "File from",
-      "manage": "About your folders"
+      "manage": "Manage your folders"
     },
     "column": {
       "what": "What",
@@ -512,7 +512,7 @@
       "sound": "Only sound",
       "soundHint": "A bar at the bottom",
       "show": "Show the video",
-      "size": "Drag to change the size, or use the arrow keys to move it and Shift with them to size it"
+      "size": "Drag to change the size. An arrow key moves the video, Shift with one resizes it."
     },
     "sides": {
       "summary": "Summary",
@@ -539,7 +539,7 @@
       "original": "Original",
       "both": "Both",
       "save": "Save",
-      "copyOnly": "Arroxy never writes into your own folders. Copy the text instead."
+      "copyOnly": "Arroxy can't save beside this file: it's in a folder of your own, or can't be found now. Copy the text instead."
     },
     "translate": {
       "button": "Translate",
@@ -569,7 +569,7 @@
       "folder": "Folder for notes",
       "pick": "Choose a folder…",
       "change": "Change the folder…",
-      "how": "Arroxy adds to the end of a Markdown file for each video. It can be your vault, or a folder in it. Obsidian doesn't have to be open.",
+      "how": "Each video gets one Markdown note in this folder, and Arroxy adds to its end. The folder can be your Obsidian vault, or one in it. Obsidian doesn't have to be open.",
       "whole": "The whole text, each part with its time.",
       "both": "The whole text and its translation, each part with its time.",
       "ok": "Save",
@@ -3927,10 +3927,10 @@
     },
     "fromOtherApps": {
       "name": "From another app",
-      "heading": "Bring over from another app",
+      "heading": "Bring over what another app saved",
       "body": "Arroxy finds what other downloaders on this computer have saved, and shows it in the Library.",
       "point1": "Nothing is moved or copied",
-      "point2": "It won't download the same things again"
+      "point2": "Arroxy won't download the same things again"
     },
     "everyFormat": {
       "name": "Play every format",

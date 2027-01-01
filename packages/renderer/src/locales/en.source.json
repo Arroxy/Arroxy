@@ -777,8 +777,8 @@
         "note": "Label in the details of a thing in the Library that lies only in the person's own folder, before the day its file was last changed. It was never downloaded by Arroxy."
       },
       "manage": {
-        "text": "About your folders",
-        "note": "Name and tooltip of an icon button beside the heading Your folders in the Library's column of filters; it opens a pane that says how each folder stands, where one can be taken out."
+        "text": "Manage your folders",
+        "note": "Name and tooltip of an icon button beside the heading Your folders in the Library's column of filters; it opens a pane that says how each folder stands, where one can be read again or taken out of the Library."
       }
     },
     "column": {
@@ -1186,7 +1186,7 @@
         },
         "none": {
           "text": "Nothing has a transcript yet",
-          "note": "Under 'Choose from the Library' on its tile, while nothing there has a transcript. Pressed, the Library shows all there is, to make one of."
+          "note": "Under 'Choose from the Library' on its tile, while nothing there has a transcript. Pressed, the Library shows all there is."
         }
       },
       "openFiles": {
@@ -1858,8 +1858,8 @@
         "note": "Accessible name and hint of the small picture in the bar of 'Only sound': brings the video back beside the text. On the page of an open transcript, which shows a video's words beside the video."
       },
       "size": {
-        "text": "Drag to change the size, or use the arrow keys to move it and Shift with them to size it",
-        "note": "Hint of the corner handle of the floating video. On the page of an open transcript, which shows a video's words beside the video."
+        "text": "Drag to change the size. An arrow key moves the video, Shift with one resizes it.",
+        "note": "Hint of the corner handle of the floating video, a small window over the page: dragged with the mouse, it makes the video larger or smaller; with the focus on it, an arrow key moves the video, and an arrow key held with Shift resizes it."
       }
     },
     "sides": {
@@ -1956,8 +1956,8 @@
         "note": "The main button: saves the file beside the video. In the window that saves a transcript as a file."
       },
       "copyOnly": {
-        "text": "Arroxy never writes into your own folders. Copy the text instead.",
-        "note": "Under a disabled Save button, for a video in a folder of the person's own, where Arroxy only reads. In the window that saves a transcript as a file."
+        "text": "Arroxy can't save beside this file: it's in a folder of your own, or can't be found now. Copy the text instead.",
+        "note": "Under a disabled Save button, which would put the transcript beside the video: for a video in a folder of the person's own, where Arroxy only reads, or one that was moved or is on a drive that isn't connected. In the window that saves a transcript as a file."
       }
     },
     "translate": {
@@ -2064,8 +2064,8 @@
         "note": "Button that opens the window where another folder for notes is picked. About saving to the person's own notes, such as an Obsidian vault."
       },
       "how": {
-        "text": "Arroxy adds to the end of a Markdown file for each video. It can be your vault, or a folder in it. Obsidian doesn't have to be open.",
-        "note": "Explains, in the window that asks for the folder the first time, what saving does. About saving to the person's own notes, such as an Obsidian vault."
+        "text": "Each video gets one Markdown note in this folder, and Arroxy adds to its end. The folder can be your Obsidian vault, or one in it. Obsidian doesn't have to be open.",
+        "note": "Explains, in the window that asks which folder the person's notes go to, what saving does. “Its end” is the note's: what is in it already stays. A vault is what Obsidian, a note app, calls a folder of notes."
       },
       "whole": {
         "text": "The whole text, each part with its time.",
@@ -9756,7 +9756,7 @@
       },
       "play_in": {
         "text": "player open vlc double click watch listen",
-        "note": "Never shown: words people type in Settings' search to find the choice of where a film or song in the Library plays when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        "note": "Never shown: words people type in Settings' search to find the choice of where a video or song in the Library plays when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
       }
     },
     "pinnedHint": {
@@ -13972,7 +13972,7 @@
         "limit": 20
       },
       "heading": {
-        "text": "Bring over from another app",
+        "text": "Bring over what another app saved",
         "note": "Heading of the preview page for a feature Arroxy does not have yet: showing in the Library what other downloader apps on this computer have saved. Says what it will do for the person; never the feature's own name. The README's list of what's coming shows it after the name."
       },
       "body": {
@@ -13984,7 +13984,7 @@
         "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: showing in the Library what other downloader apps on this computer have saved. A fact the person can rely on, not a sentence of promotion."
       },
       "point2": {
-        "text": "It won't download the same things again",
+        "text": "Arroxy won't download the same things again",
         "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: showing in the Library what other downloader apps on this computer have saved. A fact the person can rely on, not a sentence of promotion."
       }
     },
@@ -15136,7 +15136,7 @@
     },
     "heading": {
       "text": "Playing",
-      "note": "Heading of a group on Settings' Library page, over the choice of where a double-click on a film or song plays it."
+      "note": "Heading of a group on Settings' Library page, over the choice of where a double-click on a video or song plays it."
     },
     "mark": {
       "text": "Mark as played",
