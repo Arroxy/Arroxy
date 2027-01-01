@@ -3034,7 +3034,9 @@ const unsetValue = (r: Obj, w: Wording) => {
   const key = (r["ref"] as Obj | undefined)?.["key"];
   const words = typeof key === "string" ? settingWords(key, r["shipped"], w) : undefined;
   const why = means ?? say("tree.shipped");
-  return words === undefined ? `${valueText(r["shipped"])} (${why})` : `${words}, ${why}`;
+  if (words !== undefined) return `${words}, ${why}`;
+  const measured = typeof key === "string" ? w.measures(key, r["shipped"]) : undefined;
+  return `${measured ?? valueText(r["shipped"])} (${why})`;
 };
 // A setting's value in the words Settings shows it in, with the value
 // `setting set` takes beside it; undefined where Settings shows no words.
@@ -3047,7 +3049,8 @@ const settingWords = (key: string, value: unknown, w: Wording) => {
 const settingValueOf = (r: Obj, w: Wording) => {
   const value = (r["spec"] as Obj | undefined)?.["value"];
   if (value === undefined) return unsetValue(r, w);
-  return settingWords(String((r["ref"] as Obj)["key"]), value, w) ?? valueText(value);
+  const key = String((r["ref"] as Obj)["key"]);
+  return settingWords(key, value, w) ?? w.measures(key, value) ?? valueText(value);
 };
 
 // A recorded result's or file's state in the contract's words.
@@ -3137,6 +3140,15 @@ const gateLimits = (r: Obj): ReadonlyArray<string> => {
     ]),
   ];
 };
+// A download in a site's line without the time its site's spacing ends: only the
+// first goes then, and what holds the line, with its time, is said above it.
+const inTurn = (t: Obj): Obj => {
+  const state = t["state"] as Obj | undefined;
+  const wait = state?.["wait"] as TaskWait | undefined;
+  if (wait?.hold?.code !== "pacing") return t;
+  const { until: _, ...hold } = wait.hold as Coded & Obj;
+  return { ...t, state: { ...state, wait: { ...wait, hold } } };
+};
 // The downloads whose turn at a site comes next, by name, the first to go on top:
 // a few, as a site may hold thousands.
 const NEXT_SHOWN = 5;
@@ -3165,7 +3177,8 @@ const nextInLine = (gate: Obj, w: Wording) =>
       : [
           `  ${say("tree.gateNext")}`,
           ...shown.map(
-            (t, i) => `    ${i + 1}. ${recordName(t, w)}  (${refWords(t["ref"] as Obj).join(" ")})`,
+            (t, i) =>
+              `    ${i + 1}. ${recordName(inTurn(t), w)}  (${refWords(t["ref"] as Obj).join(" ")})`,
           ),
           ...(count > shown.length
             ? [`    ${say("tree.gateNextMore", { count: count - shown.length })}`]

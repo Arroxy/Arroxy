@@ -384,6 +384,19 @@ describe("the reads", () => {
     }
   });
 
+  it("describe a site's limits an edit sets, as write takes them, though its record has no spec and no actions, and no crash report to send", async () => {
+    const ask = async (path?: ReadonlyArray<string>) =>
+      (await run("describe", { type: "gate", ...(path ? { path } : {}) }, recording().core)).result
+        .structuredContent;
+    const { variants } = await ask();
+    expect(variants[0].fields.map((f: { key: string }) => f.key)).toEqual(["account", "limits"]);
+    const { parts } = await ask(["fields", "limits"]);
+    const limits = Object.fromEntries(parts.map((p: { key: string }) => [p.key, 1]));
+    expect(limits).toEqual({ atOnce: 1, pause: 1, hour: 1 });
+    const diagnostics = await run("describe", { type: "diagnostics" }, recording().core);
+    expect(JSON.stringify(diagnostics.result.structuredContent)).not.toContain("crash");
+  });
+
   it("find takes a sign-in list's every, which describe names among its filters, and sends it to the core as given", async () => {
     const got = await run("describe", { type: "signin", path: ["filters"] }, recording().core);
     const filters = got.result.structuredContent.filters as ReadonlyArray<{ key: string }>;

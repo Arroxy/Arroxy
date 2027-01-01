@@ -5,7 +5,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { Effect, Exit as EffectExit, Fiber, Option, Stream } from "effect";
+import { Effect, Exit as EffectExit, Fiber, Option, Queue, Semaphore, Stream } from "effect";
 import { ConnectError, type Refused } from "@arroxy/client/session";
 import { Argument, Command, Flag } from "effect/cli";
 import { bytesOf, formatBytes } from "@arroxy/client/bytes";
@@ -17,7 +17,7 @@ import { songsIn } from "@arroxy/client/song-list";
 import { textOf } from "@arroxy/client/text-file";
 import { actsUnder, wholeOver } from "@arroxy/client/question";
 import type { SchemaView } from "@arroxy/client/schema";
-import { checksLink, keptOf } from "@arroxy/client/status";
+import { checksLink, keptOf, soonOver } from "@arroxy/client/status";
 import { dayAhead, startTimeAhead } from "@arroxy/client/startTime";
 import { answerSlot, type Fill, listedEntries, slotNeeding } from "@arroxy/client/slots";
 import { type Coded, codeKey, profileFromText } from "@arroxy/client/text";
@@ -183,9 +183,9 @@ export const continuesText = (task: Obj) => {
   });
 };
 // Says each unfinished file's download that goes on with a link of the add
-// `ref`, in place of a task of its own (`AddRecord.repeats`), as it does; never
-// ends by itself.  The wait on the add covers it.
-const sayingWentOn = (ref: Obj) =>
+// `ref`, in place of a task of its own (`AddRecord.repeats`), as it does, and
+// notes it in `held`; never ends by itself.  The wait on the add covers it.
+const sayingWentOn = (ref: Obj, held: Held) =>
   Effect.gen(function* () {
     const core = yield* Core;
     const said = new Set<string>();
@@ -199,6 +199,8 @@ const sayingWentOn = (ref: Obj) =>
             const id = String(r["task"]);
             if (r["of"] !== undefined || said.has(id)) continue;
             said.add(id);
+            held.wentOn.add(id);
+            yield* Queue.offer(held.look, undefined);
             const t = (yield* core
               .call("get", { ref: { _tag: "task", id } })
               .pipe(Effect.orElseSucceed(() => undefined))) as Obj | undefined;
@@ -209,6 +211,129 @@ const sayingWentOn = (ref: Obj) =>
           }
         }),
       ),
+    );
+    return yield* Effect.never;
+  });
+
+// What a follow's parts tell `sayingHeld`.
+interface Held {
+  /** Holds one permit, taken while a question is asked. */
+  readonly asking: Semaphore.Semaphore;
+  /** Other adds' downloads that go on with a link of this one. */
+  readonly wentOn: Set<string>;
+  /** That there may be something to say: many at once are one. */
+  readonly look: Queue.Queue<void>;
+}
+
+// A wait that ends within this is no news to who follows a download.
+const SHORT_WAIT = 60_000;
+// The holds that close a site, again for longer where one try didn't get through.
+const closes = new Set(["cooldown", "blocked"]);
+
+// Says what downloads of `ref` wait for that lifts at a known time, as a site
+// that lets nobody in for some minutes: once for each thing waited for, by one
+// of the downloads it holds, however many wait for it, and again where a site
+// closes for longer.  The queue's troubles say when to look, as the core
+// watches no set of tasks by trouble; they are every add's, so it looks at its
+// own at most once a second, at the latest of them.  Never in the middle of a
+// question.  Never ends by itself, nor ends the wait, which it only tells of.
+const sayingHeld = (ref: Obj, { asking, wentOn, look }: Held) =>
+  Effect.gen(function* () {
+    const core = yield* Core;
+    const w = yield* Wording;
+    const own =
+      ref["_tag"] === "add"
+        ? { add: [ref["key"]] }
+        : isSet(ref)
+          ? (ref["where"] as Obj)
+          : { under: [ref["id"]] };
+    // Until when each trouble was last said to last.
+    const said = new Map<string, number>();
+    // When each trouble worth a look lifts for the soonest of all it holds.
+    let soonest: ReadonlyMap<string, string> = new Map();
+    const tell = (where: Obj) =>
+      Effect.gen(function* () {
+        const counted = (yield* core.call("find", {
+          of: { _tag: "task", where },
+          groupBy: ["trouble"],
+        })) as Obj;
+        for (const g of counted["groups"] as ReadonlyArray<Obj>) {
+          const key = JSON.stringify((g["key"] as Obj)["trouble"]);
+          const first = soonest.get(key);
+          if (first === undefined) continue;
+          const page = (yield* core.call("find", { of: g["of"], page: { limit: 1 } })) as Obj;
+          const t = (page["records"] as ReadonlyArray<Obj> | undefined)?.[0];
+          const wait = stateOf(t ?? {}).fields["wait"] as TaskWait | undefined;
+          const its = wait?.hold as (Coded & { readonly until?: string }) | undefined;
+          if (t === undefined || its === undefined) continue;
+          // One whose time has passed waits behind another, whose time the queue has.
+          const until = Date.parse(its.until ?? "") > Date.now() ? its.until! : first;
+          const hold = { ...its, until };
+          const at = Date.parse(until);
+          const last = said.get(key);
+          if (
+            at - Date.now() < SHORT_WAIT ||
+            soonOver(hold, Date.now()) ||
+            (last !== undefined && at - last < SHORT_WAIT)
+          )
+            continue;
+          // A wait on what lasts long settles by itself, and then says so.
+          if ((yield* waitOn(ref, 1)).wait.settled) return;
+          said.set(key, at);
+          const id = String((t["ref"] as Obj)["id"]);
+          const title = String(t["name"] ?? "");
+          yield* emit(
+            "status",
+            { code: "waits", params: { task: id, hold: hold.code, until } },
+            () =>
+              say("follow.taskWaits", {
+                id,
+                titled: title !== "",
+                title,
+                why:
+                  w.status({ ...t, state: { ...(t["state"] as Obj), wait: { ...wait, hold } } }) ??
+                  w.code("hold", hold),
+              }),
+          );
+        }
+      });
+    let seen = "";
+    const watching = core.watch({ of: { _tag: "queue" }, fields: ["troubles"] }).pipe(
+      Stream.runForEach((e) => {
+        // The queue comes in `projected` events, cut to the field asked for; the
+        // others, such as `live`, say nothing of it.
+        const queue = ((e as Obj)["record"] as Obj | undefined)?.["fields"] as Obj | undefined;
+        if (queue === undefined) return Effect.void;
+        const troubles = (queue["troubles"] as ReadonlyArray<Obj>).flatMap((g) => {
+          const trouble = (g["key"] as Obj)["trouble"] as Obj;
+          const key = JSON.stringify(trouble);
+          return trouble["of"] === "hold" &&
+            typeof g["until"] === "string" &&
+            (!said.has(key) || closes.has(String(trouble["code"])))
+            ? [{ key, until: g["until"], ...(said.has(key) ? {} : { count: g["count"] }) }]
+            : [];
+        });
+        soonest = new Map(troubles.map((x) => [x.key, x.until]));
+        // The count too until it is said: one of these downloads may have joined others.
+        const now = JSON.stringify(troubles);
+        if (now === seen) return Effect.void;
+        seen = now;
+        return Queue.offer(look, undefined);
+      }),
+    );
+    const looking = Effect.gen(function* () {
+      yield* Queue.take(look);
+      if (soonest.size > 0)
+        yield* asking.withPermits(1)(
+          Effect.andThen(
+            tell(own),
+            Effect.suspend(() => (wentOn.size === 0 ? Effect.void : tell({ under: [...wentOn] }))),
+          ),
+        );
+      yield* Effect.sleep("1 second");
+    }).pipe(Effect.forever);
+    yield* Effect.raceFirst(Effect.andThen(watching, Effect.never), looking).pipe(
+      Effect.ignoreCause,
     );
     return yield* Effect.never;
   });
@@ -1415,11 +1540,12 @@ const askInTerminal = (task: Obj) =>
 
 // Whether the core said it was stopping, by ending a watch of its queue,
 // as it does only then: read once the session closed, after the
-// watch ended, so its end counts if the core sent it before it hung up.
+// watch ended, so its end counts if the core sent it before it hung up.  It asks
+// for a field that takes no count of the downloads, which each change would redo.
 const toldStopping = Effect.gen(function* () {
   const core = yield* Core;
   const watching = yield* core
-    .watch({ of: { _tag: "queue" } })
+    .watch({ of: { _tag: "queue" }, fields: ["daemon"] })
     .pipe(Stream.runDrain, Effect.exit, Effect.forkScoped);
   return Effect.map(Fiber.join(watching), EffectExit.isSuccess);
 });
@@ -1446,11 +1572,17 @@ const sayingStopped = <A, E, R>(waiting: Effect.Effect<A, E | ConnectError, R>) 
 // and there when the CLI may ask, and the wait goes on; otherwise it is
 // printed with its options, so a script or an agent can answer it.
 export const settle = (ref: Obj, timeout: number | undefined) =>
-  sayingStopped(
-    ref["_tag"] === "add"
-      ? Effect.raceFirst(following(ref, timeout), sayingWentOn(ref))
-      : following(ref, timeout),
-  );
+  Effect.gen(function* () {
+    const asking = Semaphore.makeUnsafe(1);
+    const held: Held = { asking, wentOn: new Set(), look: yield* Queue.sliding<void>(1) };
+    return yield* sayingStopped(
+      Effect.raceAllFirst([
+        following(ref, timeout, asking),
+        sayingHeld(ref, held),
+        ...(ref["_tag"] === "add" ? [sayingWentOn(ref, held)] : []),
+      ]),
+    );
+  });
 
 /** Whether a task's question is still being looked up, so it asks nothing yet. */
 export const lookingUp = (task: Obj) =>
@@ -1478,7 +1610,8 @@ export const untilLookedUp = (ref: Obj, timeout: number | undefined) =>
     return yield* Effect.raceFirst(known, waitOn(ref, timeout));
   }).pipe(sayingStopped);
 
-const following = (ref: Obj, timeout: number | undefined) =>
+// `asking` is held while a question is asked.
+const following = (ref: Obj, timeout: number | undefined, asking: Semaphore.Semaphore) =>
   Effect.gen(function* () {
     const w = yield* Wording;
     const core = yield* Core;
@@ -1511,7 +1644,7 @@ const following = (ref: Obj, timeout: number | undefined) =>
         for (const task of asked) yield* emitQuestion(task);
         return wait;
       }
-      for (const task of asked) yield* askInTerminal(task);
+      yield* asking.withPermits(1)(Effect.forEach(asked, askInTerminal, { discard: true }));
     }
   });
 

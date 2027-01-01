@@ -59,7 +59,7 @@ import {
   troubleStatus,
 } from "@arroxy/client/status";
 import { codecWords, fileTypeWords, leadOf, leadWords } from "@arroxy/client/formats";
-import { answerTyped, flagHint } from "./flags.ts";
+import { answerTyped, flagHint, flagName } from "./flags.ts";
 import { language, say, wordsFor } from "./say.ts";
 import { lengthText } from "@arroxy/client/length";
 
@@ -127,12 +127,13 @@ export type Wording = {
    */
   readonly format: (detail: Obj, message: string) => string;
   /**
-   * A choice's value whose numbers are places in the media (the contract's
-   * `Offset`) or sizes (its `Bytes`), its parts by name: a time as its flag
-   * takes it (`from 1:30; to 2:00`), a size with its bytes beside it
-   * (`min 1.5 GB (1500000000)`); undefined for any other.
+   * The value of a choice, or of a setting by its key, that holds a time (the
+   * contract's `Offset` or `Pause`) or a size (its `Bytes`), its parts by
+   * their flags' names: a time as its flag takes it (`from 1:30; to 2:00`), a
+   * size with its bytes beside it (`min 1.5 GB (1500000000)`), and any other
+   * number as it is (`at-once 2; pause 0:05`); undefined for any other value.
    */
-  readonly measures: (choice: string, value: unknown) => string | undefined;
+  readonly measures: (key: string, value: unknown) => string | undefined;
   /** What the file a task's link leads straight to is (`fileFacts`), in one line; none for any other download. */
   readonly file: (task: Obj) => string | undefined;
   /** How a folder of the person's own stands (`folderStanding`), a few words each. */
@@ -170,6 +171,13 @@ export const setTakesOf =
         .filter((t) => t.type === type)
         .flatMap((t) => t.variants.flatMap((v) => v.spec.map((f) => f.key))),
     );
+
+// The field the setting `key` holds its value in, which `setting set` has the flags of.
+const settingField = (types: ReadonlyArray<TypeInfo>, key: string): Field | undefined =>
+  types
+    .find((t) => t.type === "setting")
+    ?.variants.find((v) => v.ref.some((f) => f.words.includes(key)))
+    ?.spec.find((f) => f.key === "value");
 
 /** A task state's `wait`, as the CLI reads it off the wire. */
 export type TaskWait = Obj & {
@@ -310,8 +318,8 @@ export const wordingOf = (
         .filter((x) => x !== undefined)
         .join(" ");
     },
-    measures: (choice, value) => {
-      const f = choices.find((c) => c.key === choice);
+    measures: (key, value) => {
+      const f = choices.find((c) => c.key === key) ?? settingField(types, key);
       if (f === undefined) return undefined;
       const measured = (of: Field | undefined, v: unknown) =>
         typeof v !== "number"
@@ -327,15 +335,17 @@ export const wordingOf = (
       const said = Object.entries(value as Obj).map(
         ([k, v]) =>
           [
-            k,
+            flagName(k),
             measured(
               f.parts?.find((p) => p.key === k),
               v,
             ),
+            v,
           ] as const,
       );
-      return said.length > 0 && said.every(([, v]) => v !== undefined)
-        ? said.map(([k, v]) => `${k} ${v}`).join("; ")
+      return said.some(([, m]) => m !== undefined) &&
+        said.every(([, m, v]) => m !== undefined || typeof v === "number")
+        ? said.map(([k, m, v]) => `${k} ${m ?? String(v)}`).join("; ")
         : undefined;
     },
     get name() {

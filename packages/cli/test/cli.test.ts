@@ -135,10 +135,10 @@ const commandsFor = (view: ReturnType<typeof readSchema>) => {
 };
 
 // Runs `arroxy <args>` against a core answering `answer(method, payload)`,
-// which refuses the call where the answer is a `Refused`, and fails it
-// where it is a `ConnectError`.  Each watch sends `events`, or those
+// which refuses the call where the answer is a `Refused`, fails it
+// where it is a `ConnectError`, and answers later where it is an effect.  Each watch sends `events`, or those
 // `events(payload)` gives, each one a function makes when the CLI reads that
-// far, failing at a `ConnectError` among them, as a session that closed;
+// far, or an effect that function gives once it is done, failing at a `ConnectError` among them, as a session that closed;
 // one that sends them all ends, as a stopping core's does, unless it
 // reaches `staysOpen`, where it sends nothing more, as a live core's does.
 // `typed`: a terminal on both ends, where a person types each line once
@@ -185,18 +185,33 @@ const run = async (
           calls.push({ method, payload: payload as Obj });
           const a = answer(method, payload as Obj);
           if (a === staysOpen) return Effect.never;
+          if (Effect.isEffect(a)) return a as Effect.Effect<unknown>;
           return a instanceof Refused || a instanceof ConnectError
             ? Effect.fail(a)
             : Effect.succeed(a);
         },
         watch: (payload) => {
           calls.push({ method: "watch", payload: payload as Obj });
+          // As the core does (front.ts, `watch`).
+          const { of, groupBy } = payload as Obj;
+          const tag = (of as Obj)["_tag"];
+          if (groupBy !== undefined && tag !== "item" && tag !== "result")
+            return Stream.fail(
+              new Refused({
+                refusal: {
+                  _tag: "not_built",
+                  message: "This core doesn't serve this yet",
+                  problems: [{ path: ["groupBy"], code: "not_built", message: "grouped watches" }],
+                },
+              }),
+            );
           return Stream.fromIterable(
             typeof events === "function" ? events(payload as Obj) : events,
           ).pipe(
             Stream.mapEffect((e) => {
               if (e === staysOpen) return Effect.never;
               const made = typeof e === "function" ? (e as () => unknown)() : e;
+              if (Effect.isEffect(made)) return made as Effect.Effect<unknown>;
               return made instanceof ConnectError ? Effect.fail(made) : Effect.succeed(made);
             }),
           );
@@ -1274,6 +1289,143 @@ it("a wait that settles while a download still waits for a newer downloader says
   expect(r.code).toBe(6);
   expect(r.printed).toContain("still waits: Can't read xhamster yet");
   expect(r.printed).toContain("Waiting for a yt-dlp update.");
+});
+
+it("an add followed while its site is closed says what its downloads, and another add's its link went on with, wait for and until when: once however often their number changes, again when it closes for longer, and nothing of a wait of seconds", async () => {
+  // Hand-written, modeled on a held task (outcomes.ts, `Hold`) and, for the
+  // queue's troubles, on what a dev core sent a watch of that field alone.
+  const now = Date.now();
+  const after = (seconds: number) => new Date(now + seconds * 1000).toISOString();
+  const heldOn = (id: string, code: string, site: string, until: string) => {
+    const hold = {
+      code,
+      message: "m",
+      params: { site },
+      cause: "site",
+      movedBy: "arroxy",
+      since: after(0),
+      until,
+      passes: { startNow: false, tryNow: true },
+      actions: [],
+    };
+    const wait = { _tag: "held", message: "m", step: `${id}.1.probe`, output: "main", hold };
+    const ref = { _tag: "task", id };
+    return { ...task7, ref, steps: [], state: { _tag: "queued", wait } };
+  };
+  const group = (code: string, about: string, more: Obj) => ({
+    key: { trouble: { of: "hold", code, about } },
+    count: 1,
+    of: { _tag: "task", where: { trouble: [{ of: "hold", code, about }] } },
+    ...more,
+  });
+  let closedUntil = after(330);
+  // What the queue says now, and a promise of the look at it.
+  let looked = Promise.withResolvers<void>();
+  const queue = (until: string, count: number, soonest: string) => () => {
+    const last = count === 1 ? Promise.resolve() : looked.promise;
+    return Effect.promise(async () => {
+      await last;
+      looked = Promise.withResolvers<void>();
+      closedUntil = until;
+      return {
+        _tag: "projected",
+        record: {
+          type: "queue",
+          ref: { _tag: "queue" },
+          revision: "1",
+          fields: {
+            troubles: [
+              group("cooldown", "youtube", { count, until: soonest }),
+              group("backoff", "vimeo", { until: after(20) }),
+              group("no_answer", "vimeo", { until: after(630) }),
+            ],
+          },
+        },
+      };
+    });
+  };
+  const ended = Promise.withResolvers<void>();
+  const answer = (settled: boolean) => ({
+    settled,
+    groups: [],
+    onPerson: { count: 0, of: { _tag: "task", where: {} }, tasks: [] },
+  });
+  const find = (p: Obj) => {
+    const where = (p["of"] as Obj)["where"] as Obj;
+    if (p["groupBy"] !== undefined)
+      return {
+        _tag: "groups",
+        groups:
+          where["add"] === undefined
+            ? [group("no_answer", "vimeo", {})]
+            : [group("backoff", "vimeo", {}), group("cooldown", "youtube", {})],
+      };
+    const { code } = (where["trouble"] as ReadonlyArray<Obj>)[0]!;
+    if (code === "cooldown") looked.resolve();
+    return {
+      _tag: "records",
+      records: [
+        code === "cooldown"
+          ? heldOn("7", code, "youtube", closedUntil)
+          : code === "backoff"
+            ? heldOn("8", code, "vimeo", after(20))
+            : heldOn("9", String(code), "vimeo", after(630)),
+      ],
+    };
+  };
+  const r = await run(
+    ["add", "https://x.test/a"],
+    (m, p) =>
+      m === "add"
+        ? {
+            outcome: "created",
+            add: { _tag: "add", key: "k" },
+            tasks: [{ ref: task7.ref, input: 0, state: { _tag: "queued" } }],
+            skipped: [],
+            notices: [],
+          }
+        : m === "wait"
+          ? p["timeout"] === undefined
+            ? Effect.as(
+                Effect.promise(() => ended.promise),
+                answer(true),
+              )
+            : answer(false)
+          : m === "find"
+            ? find(p)
+            : task7,
+    (p) => {
+      const of = p["of"] as Obj;
+      if (of["_tag"] === "add")
+        return [
+          { _tag: "record", record: { _tag: "add", repeats: [{ input: 0, task: "9" }] } },
+          staysOpen,
+        ];
+      return of["_tag"] !== "queue" || !(p["fields"] as ReadonlyArray<string>).includes("troubles")
+        ? [staysOpen]
+        : [
+            // Another add's wait of seconds on the same trouble hides none of a longer one.
+            { _tag: "reset" },
+            queue(after(330), 1, after(20)),
+            { _tag: "live" },
+            queue(after(335), 2, after(335)),
+            queue(after(1230), 3, after(1230)),
+            () =>
+              Effect.promise(async () => {
+                await looked.promise;
+                // Once the look's line is out, which waits for nothing more.
+                setImmediate(ended.resolve);
+                return { _tag: "live" };
+              }),
+            staysOpen,
+          ];
+    },
+  );
+  expect(r.printed.match(/task \d .*still waits: .*/g)?.toSorted()).toEqual([
+    "task 7 still waits: youtube asked Arroxy to slow down (tries again in 20 minutes)",
+    "task 7 still waits: youtube asked Arroxy to slow down (tries again in 5 minutes)",
+    "task 9 still waits: No answer from vimeo (tries again in 10 minutes)",
+  ]);
 });
 
 it("a wait on a download that is cancelled ends as failed, not as done, so a script that goes on to use its file stops; while others go on, as still going", async () => {
@@ -9864,6 +10016,10 @@ it("setting show and setting list say a value in Settings' words, beside what --
   );
   expect(await show(own("route", { _tag: "proxy", url: "http://proxy.test:8080" }))).toContain(
     "\n  value: Through the proxy http://proxy.test:8080 (proxy; url http://proxy.test:8080)\n",
+  );
+  // A pause as its flag takes it, where a bare number is seconds, beside plain numbers.
+  expect(await show(own("other_sites", { atOnce: 2, pause: 5000 }))).toContain(
+    "\n  value: at-once 2; pause 0:05\n",
   );
   // A value Settings shows as it is stays as --value takes it.
   expect(await show(own("connections", 4))).toContain("\n  value: 4\n");

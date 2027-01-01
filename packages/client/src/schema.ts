@@ -91,6 +91,12 @@ export interface TypeInfo {
   readonly reads: ReadonlyArray<string>;
   readonly actions: ReadonlyArray<ActionInfo>;
   readonly creates: boolean; // an edit can create one from scratch
+  /**
+   * The fields an edit of one takes where its records show none of them: no
+   * spec holds them and no action carries the edit, as with a site's limits.
+   * A yes, which only a person gives, is left out.
+   */
+  readonly writes: ReadonlyArray<Field>;
 }
 
 // A served schema without what clients read it by: the core's bug.
@@ -264,7 +270,9 @@ export const readSchema = (record: Node): SchemaView => {
     const description = describe(n) ?? (typed ? undefined : describe(r));
     // The object it takes, beside a choice's markers.
     const values = Array.isArray(r["anyOf"])
-      ? (r["anyOf"] as ReadonlyArray<Node>).filter((a) => !markers.has(refName(a) ?? ""))
+      ? (r["anyOf"] as ReadonlyArray<Node>).filter(
+          (a) => !markers.has(refName(a) ?? "") && resolve(a)["type"] !== "null",
+        )
       : [r];
     const object = values.length === 1 ? resolve(values[0]!) : undefined;
     const parts =
@@ -425,10 +433,19 @@ export const readSchema = (record: Node): SchemaView => {
         params: fieldsOf(c.params),
         ...((c.onNotice ?? []).includes(type) ? { onNotice: true as const } : {}),
       }));
+  const edits = ((defs["EditItem"]?.["anyOf"] as ReadonlyArray<Node> | undefined) ?? []).map(
+    (m) => m["properties"] as Node | undefined,
+  );
+  const writesOf = (type: string) =>
+    variants.get(type)!.some((v) => v.spec.length > 0) || actionsOn(type).length > 0
+      ? []
+      : edits
+          .filter((p) => tagOf(resolve((p?.["ref"] as Node) ?? {})) === type)
+          .flatMap((p) => fieldsOf(p?.["patch"] as Node | undefined))
+          .filter((f) => f.words.join() !== "true");
   // The types whose edit takes the `new` intent, which creates a record.
   const creating = new Set(
-    ((defs["EditItem"]?.["anyOf"] as ReadonlyArray<Node> | undefined) ?? [])
-      .map((m) => m["properties"] as Node | undefined)
+    edits
       .filter((p) => "new" in ((resolve((p?.["patch"] as Node) ?? {})["properties"] as Node) ?? {}))
       .map((p) => tagOf(resolve((p?.["ref"] as Node) ?? {})))
       .filter((t) => t !== undefined),
@@ -462,6 +479,7 @@ export const readSchema = (record: Node): SchemaView => {
       reads: readsOf(type),
       actions: actionsOn(type),
       creates: creating.has(type),
+      writes: writesOf(type),
     })),
     // What this core knows but doesn't act on isn't offered: no client lists it.
     choices: fieldsOf(((doc["properties"] as Node | undefined)?.["choices"] as Node) ?? {}).filter(

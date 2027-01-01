@@ -72,6 +72,11 @@ const partOf = (f: Field, key: string): Field | undefined =>
 const typeOf = (view: SchemaView, type: string): TypeInfo | undefined =>
   view.types.find((t) => t.type === type);
 
+// What an edit of a type writes that no record of it shows (`TypeInfo.writes`),
+// less the one thing only a program reports of itself: its own crash, which an
+// agent would be making up.
+const writesOf = (t: TypeInfo): ReadonlyArray<Field> => (t.type === "diagnostics" ? [] : t.writes);
+
 /** The sections of a type's view a path starts with. */
 export const SECTIONS = ["filters", "fields", "actions"] as const;
 
@@ -107,7 +112,7 @@ const typeView = (t: TypeInfo): Obj => ({
   creates: t.creates,
   variants: t.variants.map((v) => ({
     ref: v.ref.map(brief),
-    fields: v.spec.map(brief),
+    fields: [...v.spec, ...writesOf(t)].map(brief),
   })),
   // An action only a notice of the record offers says so: get the record
   // to find the notice that has it.
@@ -186,7 +191,10 @@ export const describeType = (
       );
     return narrowed(p, rest.slice(1), `${a.code} ${p.key}`);
   }
-  const fields = section === "filters" ? (t.filters ?? []) : t.variants.flatMap((v) => v.spec);
+  const fields =
+    section === "filters"
+      ? (t.filters ?? [])
+      : [...t.variants.flatMap((v) => v.spec), ...writesOf(t)];
   const f = fields.find((x) => x.key === key);
   // A name a find reads is listed as its `fields` too, and is no field an
   // edit writes, which is all this path narrows.

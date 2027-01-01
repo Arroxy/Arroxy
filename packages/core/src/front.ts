@@ -1051,7 +1051,7 @@ export const makeFront = (deps: {
           (all?.tries !== undefined
             ? "closed; one download tries it"
             : all !== undefined
-              ? `closed until ${all.until}`
+              ? "closed"
               : part
                 ? "closed to some"
                 : "open") + waits,
