@@ -489,6 +489,9 @@ importers:
       '@arroxy/engine':
         specifier: workspace:*
         version: link:../engine
+      '@arroxy/engine-aria2':
+        specifier: workspace:*
+        version: link:../engine-aria2
       '@arroxy/engine-ffmpeg':
         specifier: workspace:*
         version: link:../engine-ffmpeg
@@ -584,6 +587,15 @@ importers:
 
   packages/engine:
     dependencies:
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.0
+
+  packages/engine-aria2:
+    dependencies:
+      '@arroxy/engine':
+        specifier: workspace:*
+        version: link:../engine
       effect:
         specifier: 'catalog:'
         version: 4.1.0

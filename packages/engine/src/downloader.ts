@@ -5,6 +5,8 @@
 // "Engines own no task's state").
 
 import { Effect, type FileSystem, type Scope, type Stream } from "effect";
+import type { Holds } from "./hold.ts";
+import type { Asked } from "./sameFile.ts";
 import type { Used } from "./share.ts";
 import { languageNow, languageTag, partId } from "./media.ts";
 import type {
@@ -165,6 +167,9 @@ export interface Instance {
     // since each such fetch deletes what the one before it got; asked only of a
     // downloader that has `continues`.
     readonly fresh?: true;
+    // Keeps, in `folder`, a file whose length says nothing of what is there.
+    // Absent where nothing may be held, as for an extra.
+    readonly holds?: Holds;
     readonly run: Run;
     // A live recording ends when this completes (End recording, or its end
     // passing) and the fetch returns what it recorded.  A fetch called
@@ -185,6 +190,7 @@ export interface Instance {
     // Not the link the files came from, so it may lead to another: `yes` only
     // where the site let the two be compared.
     readonly newLink: boolean;
+    readonly holds?: Holds; // as `fetch`'s
     readonly run: Run;
   }) => Effect.Effect<Continues, DownloaderError, Scope.Scope>;
   // Only for a downloader that can show an item as it plays: what a player
@@ -396,3 +402,23 @@ export const subtitleOfPartId = (
     translated: own.includes("mt"),
   };
 };
+
+/** A file a link leads straight to, as a fetch of its one format would get it. */
+export interface StraightFile {
+  readonly format: string;
+  readonly from: Asked;
+  readonly as: string; // the name its downloader gives it, fetched
+  readonly own: boolean; // one a person's link named: begun again only on their word
+}
+/** What a downloader knows of such files, for another to fetch them in its place. */
+export interface StraightFiles {
+  // The file `picks` ask for, where that is one and its site is told nothing of
+  // a person; undefined for anything else.
+  readonly of: (
+    data: Json,
+    picks: ReadonlyArray<Pick | ThumbnailPick>,
+    run: Run,
+  ) => StraightFile | undefined;
+  // What its site's refusal with this status is, as a fetch ends with it.
+  readonly refusedWith: (status: number) => DownloaderError;
+}

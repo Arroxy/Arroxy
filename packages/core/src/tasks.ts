@@ -433,6 +433,7 @@ import {
   siteKeyOfWord,
 } from "./sites.ts";
 import type { PlayRefusal, PlayTask, PlaybackPaths, Playing } from "./playing.ts";
+import { heldBytes } from "./holds.ts";
 import { isDownloaded, isNote } from "./partials.ts";
 import { type Due, sooner } from "./whenDone.ts";
 import { makeBatch, unsizedOf, type Waits, waitingOf, type Weighed } from "./progress.ts";
@@ -4564,7 +4565,11 @@ export const makeTasks = (
       const at = yield* workAt(wf);
       if (at._tag === "offline") return true;
       const names = yield* Effect.orElseSucceed(files.readdir(at.path), () => undefined);
-      return names === undefined || names.some((n) => !isNote(n));
+      return (
+        names === undefined ||
+        names.some((n) => !isNote(n)) ||
+        (yield* heldBytes(files, at.path, names)) > 0
+      );
     });
   // Whether a work folder holds a file a downloader left with bytes in it.
   // One that can't be looked at, for whatever reason, may hold any.
@@ -4582,7 +4587,7 @@ export const makeTasks = (
         );
         if (size > 0) return true;
       }
-      return false;
+      return (yield* heldBytes(files, at.path, names)) > 0;
     });
   // Whether the task keeps some of its download: a file a step recorded, or
   // one left in its work folder.
@@ -10220,7 +10225,7 @@ export const makeTasks = (
       if (at?._tag !== "mounted") return undefined;
       const names = yield* Effect.orElseSucceed(files.readdir(at.path), () => undefined);
       if (names === undefined) return undefined;
-      let sum = 0;
+      let sum = yield* heldBytes(files, at.path, names);
       for (const n of of(names))
         if (isDownloaded(n))
           sum +=

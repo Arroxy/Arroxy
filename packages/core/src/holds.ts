@@ -32,7 +32,14 @@
 import { randomBytes } from "node:crypto";
 import * as path from "node:path";
 import { Effect, Exit, Option, Scope } from "effect";
-import { type Finished, type Has, type Held, type Hold, HoldFailed } from "@arroxy/engine/hold";
+import {
+  type Finished,
+  type Has,
+  type Held,
+  type Hold,
+  HoldFailed,
+  type Holds,
+} from "@arroxy/engine/hold";
 import { type Files, isOffline, type Opened } from "./files.ts";
 import { isHeld as heldByAnother, KEPT, REFUSED } from "./partials.ts";
 
@@ -119,8 +126,34 @@ const readKept = (files: Files, folder: string, name: string) =>
     }),
   );
 
-/** The hold on the files of one work folder. */
-export const holdsIn = (files: Files, folder: string): Hold => {
+/** The bytes safely kept of all held files among `names`, a work folder's. */
+export const heldBytes = (
+  files: Files,
+  folder: string,
+  names: ReadonlyArray<string>,
+): Effect.Effect<number> =>
+  Effect.gen(function* () {
+    let sum = 0;
+    for (const n of names) {
+      const name = NOTE.exec(n)?.[1];
+      if (name === undefined) continue;
+      const held = yield* Effect.orElseSucceed(heldIn(files, folder, name), () => undefined);
+      for (const [from, to] of held?.has.stretches ?? []) sum += to - from;
+    }
+    return sum;
+  });
+const NOTE = /^\.kept\.hold\.(.+)\.json$/;
+
+const OWN = /^(json(\.(start|running|last))?|[0-9a-f]{16})$/;
+const drop = (files: Files, folder: string, name: string) =>
+  Effect.gen(function* () {
+    const { file } = namesOf(folder, name);
+    for (const n of yield* files.readdir(folder))
+      if (n.startsWith(file) && OWN.test(n.slice(file.length)))
+        yield* files.remove(path.join(folder, n));
+  });
+
+const holdIn = (files: Files, folder: string): Hold => {
   const at = (name: string) => path.join(folder, name);
   return (o, run) => {
     const names = namesOf(folder, o.name);
@@ -136,12 +169,7 @@ export const holdsIn = (files: Files, folder: string): Hold => {
         if (flushed === "refused") return yield* Effect.fail({ code: "EBUSY" });
         yield* files.rename(made, names.note);
       });
-    const dropAll = Effect.gen(function* () {
-      const own = /^(json(\.(start|running|last))?|[0-9a-f]{16})$/;
-      for (const name of yield* files.readdir(folder))
-        if (name.startsWith(names.file) && own.test(name.slice(names.file.length)))
-          yield* files.remove(at(name));
-    });
+    const dropAll = drop(files, folder, o.name);
 
     // Leaves in the folder only what the run may go on from.
     const begin = Effect.gen(function* () {
@@ -256,3 +284,10 @@ export const holdsIn = (files: Files, folder: string): Hold => {
     );
   };
 };
+
+/** The files held in one work folder. */
+export const holdsIn = (files: Files, folder: string): Holds => ({
+  hold: holdIn(files, folder),
+  kept: (name) => Effect.mapError(heldIn(files, folder, name), asFailed),
+  drop: (name) => Effect.mapError(drop(files, folder, name), asFailed),
+});

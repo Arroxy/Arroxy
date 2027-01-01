@@ -289,6 +289,10 @@ export interface Run {
   // Pieces of one file fetched at once, read once per attempt; absent, the
   // tool's own default.
   readonly connections?: number;
+  // The most connections one file may come over, by the setting, the site's
+  // rule and the sign-in: for a tool whose own default isn't to be trusted.
+  // Absent, one.
+  readonly mostConnections?: number;
   // The language the user wants titles in, by YouTube's code, for a list's
   // rows on a site that keeps a title in several; absent, as the site gives
   // them.  A download's own probe is never given it: a file keeps the title
@@ -727,6 +731,9 @@ export interface Declared {
   readonly tools: {
     readonly probe: ReadonlyArray<ToolName>;
     readonly fetch: ReadonlyArray<ToolName>;
+    // Those a fetch is the better for: no step waits for one, and a call goes
+    // without one that isn't ready.
+    readonly fetchBetter?: ReadonlyArray<ToolName>;
   };
   readonly live: { readonly spacing: boolean };
   readonly seeds: boolean;

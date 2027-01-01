@@ -99,11 +99,13 @@ import type {
 } from "@arroxy/engine/values";
 import { type Claim, Spawner } from "@arroxy/engine/values";
 import { fixture, fixtureSites } from "@arroxy/engine-fixture/fixture";
+import { overSeveral } from "@arroxy/engine-aria2/aria2";
 import { gallerydl } from "@arroxy/engine-gallerydl/gallerydl";
 import {
   browserProfiles,
   linuxBrowserNeeds,
   readBrowserCookies,
+  straightFiles,
   ytdlp,
 } from "@arroxy/engine-ytdlp/ytdlp";
 import { type Flatpak, missingShare } from "@arroxy/os/flatpak";
@@ -194,6 +196,7 @@ import {
   type SignInState,
 } from "./signins.ts";
 import { codeOf, dataFolderFiles as files, refusedByOs } from "./files.ts";
+import { holdsIn } from "./holds.ts";
 import { fetchInto, isSettling, settlesIn, settleAll } from "./partials.ts";
 import {
   dispatcherFor,
@@ -2317,8 +2320,8 @@ const readerOf = (o: { readonly fixture: boolean }) => {
   // embedded video still download, and a known site never loses its link
   // to a catch-all.
   const downloaders: ReadonlyArray<Downloader> = o.fixture
-    ? [fixture, gallerydl, ytdlp]
-    : [gallerydl, ytdlp];
+    ? [fixture, gallerydl, overSeveral(ytdlp, straightFiles)]
+    : [gallerydl, overSeveral(ytdlp, straightFiles)];
   // The site a host belongs to, as for a link on it.
   const siteOfHost = (host: string) => {
     const h = host.replace(/^www\./, "");
@@ -3145,6 +3148,7 @@ interface Attempt {
 interface Runner<A> {
   readonly engine: string;
   readonly tools: ReadonlyArray<ToolName>;
+  readonly better?: ReadonlyArray<ToolName>; // `Declared.tools.fetchBetter`
   readonly siteProofs: boolean; // its attempts may ask for one (`Run.siteProof`)
   readonly routes: ReadonlyArray<RouteKind>;
   readonly attempt: (
@@ -3247,6 +3251,7 @@ const runnerOf = <A>(
 ): Runner<A> => ({
   engine: d.id,
   tools: d.tools[call],
+  better: call === "fetch" ? (d.tools.fetchBetter ?? []) : [],
   siteProofs: d.siteProofs === true,
   routes: d.routes,
   attempt: (run, r, route, identity, _browser, credential, offSite) =>
@@ -8888,6 +8893,10 @@ export const makeSites = Effect.fn(function* (deps: {
           yield* ended(tools);
           return { _tag: "ended" } as const;
         }
+        for (const tool of runner.better ?? []) {
+          const ref = yield* host.readyTool(tool, at);
+          if (ref !== undefined) tools.tools[tool] = ref;
+        }
         const main = toolOf(runner.engine);
         const version = main === undefined ? undefined : tools.tools[main]?.version;
         // The site proof's minter: a step whose identity it serves holds
@@ -9162,6 +9171,11 @@ export const makeSites = Effect.fn(function* (deps: {
             ...(connections === undefined
               ? {}
               : { connections: connectionsOf(connections, pass.connections, identity) }),
+            mostConnections: connectionsOf(
+              connections ?? pass.connections,
+              pass.connections,
+              identity,
+            ),
           };
           const { share } = lease;
           const own = opts.speedLimit;
@@ -11157,7 +11171,11 @@ export const makeSites = Effect.fn(function* (deps: {
     // is added, so Host sets them all up ahead.
     tools: [
       ...new Set<ToolName>([
-        ...engines.flatMap((d) => [...d.tools.probe, ...d.tools.fetch]),
+        ...engines.flatMap((d) => [
+          ...d.tools.probe,
+          ...d.tools.fetch,
+          ...(d.tools.fetchBetter ?? []),
+        ]),
         ...(engines.some((d) => d.siteProofs === true) ? MINTER_TOOLS : []),
       ]),
     ] as ReadonlyArray<ToolName>,
@@ -12019,6 +12037,7 @@ export const makeSites = Effect.fn(function* (deps: {
                       picks: what.picks,
                       folder: what.folder,
                       newLink: what.newLink,
+                      holds: holdsIn(host.files, what.folder),
                       run,
                     });
               return {
@@ -12185,6 +12204,7 @@ export const makeSites = Effect.fn(function* (deps: {
                     ),
             };
       // Asks the link of a file about to begin again, whose kept bytes go then.
+      const holds = holdsIn(host.files, folder);
       const askedFirst = (inst: Instance, run: Run, report: ProbeReport) =>
         Effect.gen(function* () {
           const p = yield* inst.probe({ link: fetchData.asked ?? fetchData.link, run, report });
@@ -12198,7 +12218,7 @@ export const makeSites = Effect.fn(function* (deps: {
               : // Never unchecked, though it may be the download's own link: it
                 // begins again since what is here is known, or was said, not to
                 // be this file's.
-                yield* inst.continues({ data, picks: kept, folder, newLink: true, run });
+                yield* inst.continues({ data, picks: kept, folder, newLink: true, holds, run });
           // With nothing kept, whatever comes is begun again.
           return { data, fresh: is !== "yes" || (own !== undefined && !(yield* own.kept)) };
         }).pipe(
@@ -12314,6 +12334,7 @@ export const makeSites = Effect.fn(function* (deps: {
                                     folder,
                                     ...(more.range === undefined ? {} : { range: more.range }),
                                     ...(now_.fresh ? { fresh: true as const } : {}),
+                                    ...(more.role === "extra" ? {} : { holds }),
                                     run,
                                     ending: Effect.never,
                                     report: first(r),

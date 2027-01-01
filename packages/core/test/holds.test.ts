@@ -65,7 +65,7 @@ const setup = () => {
     files: Files = dataFolderFiles,
     look: Effect.Effect<Has | undefined> = Effect.sync(() => has),
   ) =>
-    holdsIn(telling(files), folder)(
+    holdsIn(telling(files), folder).hold(
       { name: "137", look, keeps: (e: "refused" | "disk") => e === "refused" },
       (held) => {
         at = held.path;
@@ -76,7 +76,7 @@ const setup = () => {
   // What the next run is given, and whether all of that is in the file.
   const next = Effect.gen(function* () {
     let given: Held | undefined;
-    const holds = holdsIn(dataFolderFiles, folder);
+    const holds = holdsIn(dataFolderFiles, folder).hold;
     yield* Effect.exit(
       holds({ name: "137", look: Effect.succeed(undefined), keeps: () => false }, (held) => {
         given = held;

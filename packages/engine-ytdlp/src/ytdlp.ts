@@ -108,6 +108,7 @@ import {
   type ProbeReport,
   type RequestCount,
   requestCount,
+  type StraightFiles,
   subtitlePartId,
 } from "@arroxy/engine/downloader";
 import { instantOf, staleAtOfUrls } from "@arroxy/engine/expiry";
@@ -3329,9 +3330,7 @@ const goesOn = (
     return is;
   }).pipe(
     Effect.catchTag("NotServed", ({ status, page, agreed }) => {
-      const refused = classify([
-        `ERROR: unable to download video data: HTTP Error ${status}: refused`,
-      ]);
+      const refused = refusedWith(status);
       // Given the page too, yt-dlp would write it over what is there.
       if (page === true && straight(c.data)) return Effect.fail(refused);
       if (agreed !== true) return passing(refused);
@@ -3388,6 +3387,30 @@ const conditionOf = (
   const looked = dates[id]?.at === at ? dates[id] : undefined;
   return (said?.tag?.startsWith('"') === true ? said.tag : said?.date) ?? looked?.date;
 };
+const straightFileOf: StraightFiles["of"] = (data, picks, run) => {
+  const [pick, ...others] = picks;
+  if (pick === undefined || others.length > 0 || !("format" in pick)) return undefined;
+  if (!isObj(data) || !straight(data) || run.cookies !== undefined) return undefined;
+  if (objs(data, "formats").length !== 1) return undefined;
+  const format = formatIn(data, pick.format);
+  const from = askedOf(run, format);
+  const ending = str(format, "ext");
+  if (from === undefined || ending === undefined || cookiesOf(format) !== undefined)
+    return undefined;
+  if (!/^https?$/.test(protocolOf(format) ?? "")) return undefined;
+  return {
+    format: pick.format,
+    from,
+    as: named(`${pick.format}.${ending}`),
+    own: directFileOf(data, "") !== undefined,
+  };
+};
+// What a site's refusal of a file with this status is.
+const refusedWith = (status: number): DownloaderError =>
+  classify([`ERROR: unable to download video data: HTTP Error ${status}: refused`]);
+/** The links yt-dlp finds lead straight to a file. */
+export const straightFiles: StraightFiles = { of: straightFileOf, refusedWith };
+
 // A format's address as `Seen` has it, without its query.
 const addressOf = (format: Obj) => str(format, "url")?.replace(/[?#].*$/s, "");
 // The info with those conditions in the requests of its formats, by their ids.

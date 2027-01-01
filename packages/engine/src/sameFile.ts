@@ -438,6 +438,54 @@ export const continues = <E>(
     ),
   );
 
+/** Some of a file, in stretches with gaps between them. */
+export interface KeptIn<E> {
+  readonly stretches: ReadonlyArray<readonly [from: number, to: number]>;
+  readonly read: Kept<E>["read"];
+}
+/**
+ * As `continues`, for a file kept in stretches: compared only inside them, its
+ * last one first, since what lies between holds nothing of the file.  More than
+ * 0 bytes are kept.
+ */
+export const continuesIn = <E>(
+  a: Asked,
+  kept: KeptIn<E>,
+  then: Seen,
+): Effect.Effect<Compared, E | NotServed | NoAnswer> =>
+  Effect.gen(function* () {
+    const all = kept.stretches.reduce((n, [from, to]) => n + to - from, 0);
+    const n = Math.min(MOST, Math.max(FEWEST, Math.ceil(all / APART)));
+    // Evenly over what is kept, from its end.
+    const at = (counted: number): readonly [number, number] => {
+      let before = 0;
+      for (const [from, to] of kept.stretches) {
+        if (counted < before + to - from) {
+          const start = from + counted - before;
+          return [start, Math.min(to, start + STRETCH)];
+        }
+        before += to - from;
+      }
+      const [from, to] = kept.stretches.at(-1)!;
+      return [Math.max(from, to - STRETCH), to];
+    };
+    let seen: Seen | undefined;
+    for (let i = n - 1; i >= 0; i--) {
+      const [from, to] = at(Math.floor((Math.max(0, all - STRETCH) * i) / (n - 1)));
+      const answer = yield* ask(a, from, to - 1);
+      if (answer.packed === true)
+        return yield* new NoAnswer({ reason: "packed", reached: true, packed: true });
+      if (answer.seen.page === true && then.page !== true)
+        return yield* new NotServed({ status: 403, page: true });
+      seen ??= answer.seen;
+      if (differ(then.size, answer.seen.size)) return { is: "another", seen };
+      if (answer.bytes === undefined) return { is: "cannot", seen };
+      if (!equal(yield* kept.read(from, to - from), answer.bytes)) return { is: "another", seen };
+      if (i === n - 1 && said(then, seen) === "yes") return { is: "yes", seen };
+    }
+    return { is: "yes", ...(seen === undefined ? {} : { seen }) };
+  });
+
 /**
  * Whether `file`, just fetched whole, came from `one` version of it, by what
  * the site said as it was begun: a tool goes on by itself after a dropped

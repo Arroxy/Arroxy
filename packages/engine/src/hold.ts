@@ -79,3 +79,12 @@ export type Hold = <E, R>(
   },
   run: (held: Held) => Effect.Effect<Finished, E, R>,
 ) => Effect.Effect<string, E | HoldFailed, R>;
+
+/** The held files of one work folder, each by the name `Hold` takes. */
+export interface Holds {
+  readonly hold: Hold;
+  /** What the next run would be given of it; undefined where that is nothing. */
+  readonly kept: (name: string) => Effect.Effect<Required<Held> | undefined, HoldFailed>;
+  /** Forgets it, as where another tool is to fetch it. */
+  readonly drop: (name: string) => Effect.Effect<void, HoldFailed>;
+}
