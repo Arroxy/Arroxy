@@ -232,7 +232,9 @@
     "started_over_drive": "Started over: the drive lost part of the file while it was being saved",
     "signs_out_everywhere": "{name} will be signed out everywhere on this computer, in your terminal too",
     "switches_everywhere": "{name} will use the new account everywhere on this computer, in your terminal too",
-    "sign_in_stays": "{name} couldn't be signed out, so its sign-in is still on this computer. Once the program works again, start Arroxy anew, and it signs it out"
+    "sign_in_stays": "{name} couldn't be signed out, so its sign-in is still on this computer. Once the program works again, start Arroxy anew, and it signs it out",
+    "in_own_folder": "Already in your folder as {file}: not downloaded",
+    "note_saved": "Saved in your notes: {path}"
   },
   "hold": {
     "slot": "Waiting for a free {resource, select, network {download} probe {lookup} cpu {CPU} gpu {GPU} upload {upload} other {{resource}}} slot",
@@ -591,7 +593,15 @@
     "switch_account": "Switch account",
     "sign_out_service": "Sign out",
     "add_account": "Add another account",
-    "remove_service": "Remove this AI, with its key or sign-in"
+    "remove_service": "Remove this AI, with its key or sign-in",
+    "sync_folder": "Sync",
+    "stop_sync": "Stop",
+    "forget_not_found": "Forget files not found",
+    "read_again": "Try again",
+    "remove_folder": "Take out of the Library; its files stay",
+    "save_note": "Save to your notes",
+    "open_note": "Open your notes",
+    "play_file": "Play in Arroxy"
   },
   "action_on": {
     "add": {
@@ -701,7 +711,16 @@
     "not_a_tool_file": "{path} isn't a file Arroxy can run: {why, select, missing {nothing is there} not_a_file {it isn't a file} not_executable {it can't be run} relative {it isn't a full path} no_ffprobe {no ffprobe is beside it} other {{why}}}",
     "part_past_end": "The part runs past the end",
     "no_part_format": "Nothing here can be fetched in part: {reason, select, no_index {the file has no index to find the bytes of a time in} unsupported {its protocol or downloader doesn't fetch a part} other {{reason}}}",
-    "no_sound_track": "A download with sound needs at least one sound language"
+    "no_sound_track": "A download with sound needs at least one sound language",
+    "persons_files": "Files in your own folder, which Arroxy never moves to the trash",
+    "folder_listed": "{path} is in the Library already",
+    "folder_inside": "It is in {path}, which is in the Library already",
+    "folder_holds": "It holds {path}, which is in the Library already: take that out first",
+    "folder_unreadable": "Arroxy can't read the folder {path}",
+    "folder_absent": "There is no folder {path}",
+    "folder_of_arroxys": "{path} is one of Arroxy's own folders",
+    "note_not_saved": "Not saved to your notes: {why, select, no_folder {pick the folder they go to first} folder_gone {their folder isn't there} nothing {what was to be saved isn't there any more} failed {their folder couldn't be written to} other {{why}}}",
+    "person_only": "Only a person can do this, in Arroxy itself"
   },
   "problem": {
     "unsupported": "Not a name this core knows",
@@ -746,7 +765,9 @@
     "template_no_field": "{part}: no field {field}",
     "template_empty_folder": "An empty folder, or one of dots alone",
     "template_no_title_or_id": "The file name names neither '{title}' nor '{id}'",
-    "trash_the_list": "Move the list itself to the trash: that keeps what you also got by itself"
+    "trash_the_list": "Move the list itself to the trash: that keeps what you also got by itself",
+    "texts_never_atomic": "Playing a file, marking a thing as played, saving to your notes, opening them, making a transcript and asking an AI can't be part of an all-or-nothing (atomic) change",
+    "folder_never_atomic": "A folder of your own can't be part of an all-or-nothing (atomic) change"
   },
   "ignored": {
     "not_media": "Not a page Arroxy downloads from",
@@ -2974,7 +2995,8 @@
     "at_most_screenshots": "at most {max} screenshots",
     "at_most_one_of": "at most one of {names}",
     "field_or_part": "one of {fields}, or a part of one by a dotted path, such as {example}",
-    "exactly_one_of": "exactly one of {names}"
+    "exactly_one_of": "exactly one of {names}",
+    "note_at_most_characters": "a note of at most {max} characters"
   },
   "profileFrom": {
     "download": "{profile}, picked for this download",

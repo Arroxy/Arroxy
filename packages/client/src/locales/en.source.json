@@ -865,6 +865,14 @@
     "sign_in_stays": {
       "text": "{name} couldn't be signed out, so its sign-in is still on this computer. Once the program works again, start Arroxy anew, and it signs it out",
       "note": "Said after the person removed a second account of an AI program, such as Claude Code, that couldn't be signed out because the program is gone or failed. {name} is what they called the account."
+    },
+    "in_own_folder": {
+      "text": "Already in your folder as {file}: not downloaded",
+      "note": "Notice on a download that fetched nothing, since the same video is already in one of the folders the person added to the Library. {file} is its file name there."
+    },
+    "note_saved": {
+      "text": "Saved in your notes: {path}",
+      "note": "Notice after words, a picture or a part of a video were saved to the person's notes. {path} is the note's file."
     }
   },
   "hold": {
@@ -2248,6 +2256,38 @@
     "remove_service": {
       "text": "Remove this AI, with its key or sign-in",
       "note": "Action on an AI the person can connect to Arroxy, such as Claude Code or OpenAI. Its key, or a second account's sign-in, is deleted."
+    },
+    "sync_folder": {
+      "text": "Sync",
+      "note": "Button or menu line on one of the person's own folders in the Library: Arroxy reads the folder again for new and changed files. A verb."
+    },
+    "stop_sync": {
+      "text": "Stop",
+      "note": "Button or menu line on one of the person's own folders in the Library while Arroxy reads it; stops the reading."
+    },
+    "forget_not_found": {
+      "text": "Forget files not found",
+      "note": "Button or menu line on one of the person's own folders in the Library: takes out of the Library the files that are no longer in the folder. No file is deleted."
+    },
+    "read_again": {
+      "text": "Try again",
+      "note": "Button or menu line on one of the person's own folders in the Library that couldn't be read; reads it again."
+    },
+    "remove_folder": {
+      "text": "Take out of the Library; its files stay",
+      "note": "Button or menu line on one of the person's own folders in the Library: the Library no longer shows the folder, and the files on the disk stay as they are."
+    },
+    "save_note": {
+      "text": "Save to your notes",
+      "note": "Button or menu line on a video or a sound that is being played or read; saves the chosen words, picture or part to the person's notes."
+    },
+    "open_note": {
+      "text": "Open your notes",
+      "note": "Button or menu line on a video or a sound the person took notes on; opens the file with those notes."
+    },
+    "play_file": {
+      "text": "Play in Arroxy",
+      "note": "Button or menu line on a video or a sound file; plays it in Arroxy's own window, not in another app."
     }
   },
   "action_on": {
@@ -2628,6 +2668,42 @@
     "no_sound_track": {
       "text": "A download with sound needs at least one sound language",
       "note": "Reason a choice was refused: a download that should include sound needs at least one audio language selected."
+    },
+    "persons_files": {
+      "text": "Files in your own folder, which Arroxy never moves to the trash",
+      "note": "Reason a change was refused, shown in a message. The person asked to delete files that are in a folder of their own, which they added to the Library."
+    },
+    "folder_listed": {
+      "text": "{path} is in the Library already",
+      "note": "Reason a change was refused, shown in a message. The person added a folder that is there already. {path} is a folder on the person's computer."
+    },
+    "folder_inside": {
+      "text": "It is in {path}, which is in the Library already",
+      "note": "Reason a change was refused, shown in a message. The folder the person added is inside another one that is there already. {path} is a folder on the person's computer."
+    },
+    "folder_holds": {
+      "text": "It holds {path}, which is in the Library already: take that out first",
+      "note": "Reason a change was refused, shown in a message. Inside the folder the person added is another one that is there already, which they have to take out of the Library first. {path} is a folder on the person's computer."
+    },
+    "folder_unreadable": {
+      "text": "Arroxy can't read the folder {path}",
+      "note": "Reason a change was refused, shown in a message. The system doesn't let Arroxy read the folder the person added. {path} is a folder on the person's computer."
+    },
+    "folder_absent": {
+      "text": "There is no folder {path}",
+      "note": "Reason a change was refused, shown in a message. The folder the person named doesn't exist. {path} is a folder on the person's computer."
+    },
+    "folder_of_arroxys": {
+      "text": "{path} is one of Arroxy's own folders",
+      "note": "Reason a change was refused, shown in a message. The person added a folder where Arroxy keeps its own things. {path} is a folder on the person's computer."
+    },
+    "note_not_saved": {
+      "text": "Not saved to your notes: {why, select, no_folder {pick the folder they go to first} folder_gone {their folder isn't there} nothing {what was to be saved isn't there any more} failed {their folder couldn't be written to} other {{why}}}",
+      "note": "Error after saving to the person's notes failed. {why} says: no folder for notes is picked yet, that folder isn't there, the words or the picture to save are gone, or the folder couldn't be written to."
+    },
+    "person_only": {
+      "text": "Only a person can do this, in Arroxy itself",
+      "note": "Reason a change was refused, shown in a message. An AI agent asked for something that only the person may do, in Arroxy's own window."
     }
   },
   "problem": {
@@ -2802,6 +2878,14 @@
     "trash_the_list": {
       "text": "Move the list itself to the trash: that keeps what you also got by itself",
       "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. Short, without a final period. The call would remove every file of a playlist; \"got by itself\": downloaded on its own, not only through the playlist."
+    },
+    "texts_never_atomic": {
+      "text": "Playing a file, marking a thing as played, saving to your notes, opening them, making a transcript and asking an AI can't be part of an all-or-nothing (atomic) change",
+      "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. An all-or-nothing (atomic) change is one whose parts all happen or none do. Short, without a final period."
+    },
+    "folder_never_atomic": {
+      "text": "A folder of your own can't be part of an all-or-nothing (atomic) change",
+      "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. An all-or-nothing (atomic) change is one whose parts all happen or none do. Short, without a final period. The folder is one the person added to the Library."
     }
   },
   "ignored": {
@@ -10324,6 +10408,10 @@
     "exactly_one_of": {
       "text": "exactly one of {names}",
       "note": "What a field takes, said after the word takes in a refusal that lists the field (for example a value sent to Arroxy that left out a part it needs). A phrase, no capital, no final period; several can be joined as alternatives. {names} is the names, which stay as they are, of which one must be given: the value gave none of them."
+    },
+    "note_at_most_characters": {
+      "text": "a note of at most {max} characters",
+      "note": "What a field takes, said after the word takes in a refusal that lists the field (for example a flag that got a wrong value). A phrase, no capital, no final period. The note is one a person writes on a video; {max} is a count."
     }
   },
   "profileFrom": {
