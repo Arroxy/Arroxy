@@ -36,6 +36,26 @@ it("never lets a name turn its text around, which would show another ending, nor
   expect(fit(name, { folder: "/d", platform: "linux" })).toMatchObject({ stem: "my holidaygpj" });
 });
 
+it("fits a video whose title and id are both its long file name, apart from another whose name ends otherwise, and cuts an id only where the title can't give enough", () => {
+  // As Wikimedia Commons names a video: the title is the file's name, and
+  // the id is that name again.
+  const stemFor = (file: string, id = `${file}.webm`) => {
+    const name = renderName("{title} [{id}]", { title: file, id });
+    const f = fit(name, { folder: "/home/me/Videos", platform: "linux" });
+    if (f._tag !== "fits") throw new Error(f._tag);
+    return f.stem;
+  };
+  const talk = "Відкрита лекція про історію українського кіно та його відновлення у Києві ";
+  const [first, second] = [stemFor(`${talk}частина 1`), stemFor(`${talk}частина 2`)];
+  for (const stem of [first, second]) {
+    expect(bytes(stem)).toBeLessThanOrEqual(255 - SUFFIX_ROOM);
+    expect(stem).toMatch(/^Відкрита лекція про історію українського.* \[Відкрита лек.*\]$/);
+  }
+  expect(first).not.toBe(second);
+  const id = "Відкрита_лекція_про_історію_українського_кіно";
+  expect(stemFor(talk.repeat(2), id)).toContain(` [${id}]`);
+});
+
 describe("a typed name", () => {
   it.each([
     ["Grandma's birthday", { text: "Grandma's birthday", cleaned: false }],
@@ -179,11 +199,11 @@ describe("fitting, by property", () => {
       const limit = limitOf(to);
       const comps = [...f.dirs, f.stem];
       // The graphemes a name may hold: the fields', the template's, the
-      // fallbacks', and the device mark.
+      // fallbacks', the device mark, and a cut id's tail's.
       const allowed = new Set([
         ...Object.values(fields).flatMap((v) => graphemes(cleaned(String(v)))),
         ...graphemes(template),
-        ..."0123456789untitled_",
+        ..."0123456789untitled_~abcdef",
       ]);
       for (const c of comps) {
         if (c === "") why("an empty component");

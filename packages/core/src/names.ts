@@ -19,13 +19,18 @@
 // the work folder keeps 40 for engines' temporary names.  When it doesn't
 // fit, fields shorten in the order `fit` gives, longest first within each
 // step; the cut comes before trimming, and a Windows device name is checked
-// on the part before the first dot.
+// on the part before the first dot.  An id is cut last, only for a name that
+// fits no other way, such as a video's whose id is its long file name again:
+// it keeps its start and ends in `~` and a hash of the whole id, so two ids
+// that start alike stay two names.  Nothing reads such an id back: Library
+// knows its files by their records.
 //
 // A new result whose name an earlier result of the same item already takes
 // gets the label the planner renders for what sets it apart (` - H.264`),
 // and the numbered name only when nothing does, so media servers group it
 // as a version of the same item.
 
+import { createHash } from "node:crypto";
 import * as path from "node:path";
 import { isDeviceName, isIllegalNameChar } from "@arroxy/contract/base";
 import type { NameFieldName } from "@arroxy/contract/values";
@@ -132,9 +137,19 @@ interface Tok {
   readonly literal: boolean;
   readonly field?: NameFieldName;
   readonly typed?: true;
+  // What follows an id once it is cut (`idTail`).
+  readonly tail?: string;
   graphemes: ReadonlyArray<string>;
   keep: number; // how many of its graphemes the rendering takes
 }
+
+// The ids, which are cut last, with a tail.
+const ids: ReadonlySet<NameFieldName> = new Set(["id", "list_id"]);
+// Of the id as the site gives it, as two may differ only in what `clean`
+// replaces.  Hex, since names clash whatever their case; 48 bits.
+const ID_TAIL = 1 + 12;
+const idTail = (id: string) =>
+  `~${createHash("sha256").update(id).digest("hex")}`.slice(0, ID_TAIL);
 
 // The marks `clean` takes out may stand between two spaces, so they go first.
 const oneSpaced = (text: string) =>
@@ -158,6 +173,7 @@ const levelsOf = (segments: ReadonlyArray<Segment>): Array<Array<Tok>> => {
       literal: false,
       field: s.field,
       ...(s.typed === undefined ? {} : { typed: s.typed }),
+      ...(ids.has(s.field) ? { tail: idTail(s.text) } : {}),
       graphemes: g,
       keep: g.length,
     });
@@ -169,7 +185,7 @@ const levelsOf = (segments: ReadonlyArray<Segment>): Array<Array<Tok>> => {
 const textOf = (t: Tok) =>
   t.keep === t.graphemes.length
     ? t.graphemes.join("")
-    : t.graphemes.slice(0, t.keep).join("").trimEnd();
+    : t.graphemes.slice(0, t.keep).join("").trimEnd() + (t.tail ?? "");
 
 // One level's text, or undefined when every field in it is missing.
 const renderLevel = (toks: ReadonlyArray<Tok>): string | undefined => {
@@ -207,11 +223,8 @@ const renderLevel = (toks: ReadonlyArray<Tok>): string | undefined => {
   return trimSeps(out);
 };
 
-// Fields a name never shortens: the ids, and the numbers and dates that
-// order a library.
+// Fields a name never shortens: the numbers and dates that order a library.
 const uncut: ReadonlySet<NameFieldName> = new Set([
-  "id",
-  "list_id",
   "place",
   "track",
   "season",
@@ -229,9 +242,9 @@ type Measure = (s: string) => number;
 const units: Measure = (s) => s.length;
 
 // How many of a field's graphemes fit in `n` of `measure`: whole
-// graphemes only.
+// graphemes only, and beside its tail where it has one and is cut.
 const keepWithin = (t: Tok, n: number, measure: Measure) => {
-  let used = 0;
+  let used = t.tail === undefined || measure(t.graphemes.join("")) <= n ? 0 : measure(t.tail);
   let k = 0;
   for (; k < t.graphemes.length; k++) {
     used += measure(t.graphemes[k]!);
@@ -274,11 +287,12 @@ const shrink = (
 
 // Fits a rendered name under `to.folder`.  When it doesn't fit, the file
 // level shortens first, its optional fields each down to 12 characters,
-// then its title down to 40; then the folders' optional fields down to 12;
-// last, the folders' titles down to 40.  A name a person typed shortens as
-// far as it must.  Those minimums count bytes on a
-// volume with a learned limit.  The id, numbers and dates never shorten,
-// and no field shortens to nothing: what can't fit that way is too long.
+// then its title down to 40; then the folders' optional fields down to 12,
+// and the folders' titles down to 40; last, the ids, the file's first, each
+// down to 12 and its tail.  A name a person typed shortens as far as it
+// must.  Those minimums count bytes on a volume with a learned limit.
+// Numbers and dates never shorten, and no field shortens to nothing: what
+// can't fit that way is too long.
 export const fit = (segments: ReadonlyArray<Segment>, to: FitTo): Fitted => {
   if (to.work !== undefined && !pathFits(to.work + path.sep, to.platform, WORK_ROOM))
     return { _tag: "too_long" };
@@ -310,7 +324,7 @@ export const fit = (segments: ReadonlyArray<Segment>, to: FitTo): Fitted => {
 
   const fieldsOf = (i: number, pick: (f: NameFieldName) => boolean) =>
     levels[i]!.filter((t) => t.field !== undefined && pick(t.field) && t.keep > 0);
-  const optional = (f: NameFieldName) => f !== "title" && !uncut.has(f);
+  const optional = (f: NameFieldName) => f !== "title" && !ids.has(f) && !uncut.has(f);
   const folders = [...levels.keys()].filter((i) => i !== last);
   // Each phase: the fields it shortens, at one level, and their floor.
   const phases = [
@@ -325,6 +339,11 @@ export const fit = (segments: ReadonlyArray<Segment>, to: FitTo): Fitted => {
       level: i,
       toks: fieldsOf(i, (f) => f === "title"),
       floor: TITLE_FLOOR,
+    })),
+    ...[last, ...folders].map((i) => ({
+      level: i,
+      toks: fieldsOf(i, (f) => ids.has(f)),
+      floor: FIELD_FLOOR + ID_TAIL,
     })),
   ];
   const lengths = levels.flat().map((t) => t.keep);
