@@ -1,0 +1,640 @@
+{
+  "provenance": "captured: Arroxy 1.4.0's core at commit 430afebfb1ca4defb495a55e33523955fb03fb22, 2027-01-01, by `node scripts/save-in-flight.ts 1.4.0 --core <a checkout of that commit> --pack <folder>, run on Windows`, every download made through its contract against the fixture site; the core stopped as Quit stops it, its database written out by VACUUM",
+  "saved": 1798789685915,
+  "migrations": [
+    "c03eeb8f72751fe1aa04a83ccb0ccb05bd25e0f1b53b9f927a737605e94ce3dc",
+    "b8162dff6d0ea58898027f8582ca3cf45c9d5673993b05b18dc5c2a7874d41d6",
+    "f6819b5dbc862e10128d0d0594ece9992bca771a9214e5a1cb5b7308b4ef00c6",
+    "787e5ae15654a97ae9ca2719e1ba2b68fb1845eb0f28353d0161c31843161487",
+    "619f222dc23f1fc3386aca9b247a7095c7b7908f35135469bc49e318d4d71726",
+    "0efeaa486e226c284e68e8528818838166bed9c305c87c18ac47fdadf24c67c1",
+    "be8e26169a9fae3ca2c2458dd0a3b61c8d3d936bf171e24d461349e6aee5528b",
+    "4281bbc27b6ee35e0e6994594206463ce3a7041a8c17f3da4d34eff0998eac07",
+    "273df35367ef2e68a3d5c5a3e469470376c3e69c37698dd899a5f189ac5fe1cb",
+    "0d3d5ea61c36f07aafc06f0467ce1617f14e3782f84b2fcfd7a69c01e6a0ffc6",
+    "5b2cd65d68b08ae0f34ff38a6f1d562f709ca43f7a8004f42a9c73c40b9dfe13",
+    "52582a17dc8d43fe40162509b4d8f79e21ec45a86d9f62e3dba2836249838c39",
+    "4e40416a52d3b061242d99e9768b6342b3e49e370abadc58427e55b9ce874758",
+    "d45f85def9db18925c4a19bd4051af24e76f67049008a5dc29ea5fb97540fab5",
+    "4866e7f28e02c4d878823d68397fa57681776134490a70464076c9e6a59680f0",
+    "6e49682083968f295f59c8fa8d09f1680d981d0881c0d871fc843f3c6c2fc978",
+    "12d46ec74072c9c3d4354a725467c56fb0d706aca4db67e47bbd446b72488be7",
+    "3381df9d5235bd0924bdcc15c2d81965e162ffe37fabaec3e49ace4d2ec9167c",
+    "517ac03f2f31a221c8d0512b8a12a18e3c4409f1f1c1c92d2f0416e8f0edbb02",
+    "6c5c4db8c6bb39c4f1cc630abf37524ca60e6fd2f5764ad1d113ee1541082571",
+    "e70c45a009969bb617a310ba622221b06f537b3c1d0c4448e612d03fa0f077c2",
+    "083b6734e804eb688ee1af0117e56bb60d878f98c9b70d08e53370c4028814c2",
+    "c17c1dc68e43b4fabf0c07875af174a6948b97a0b9a8bd2cf75346d8092332c5",
+    "c3b97b68390e3372ed879e9baa48ef3f975efe5f8c32c982d06297b2da4061bf",
+    "e3b51f508f3f1423a957664aac669f4af53af5902fd68f8e2eb7041e9ec65251",
+    "0750a893caa70e6de58ad6152138b46ed7bb9523c28ebcccbde0b95c712973a1",
+    "925d794ada42dbde8c73e48cf4721085cae9dcd6b537d45d298c38b643c147a4",
+    "51481ed249d634c1893a0dd32f1e113cdcdaa3a72055b1d7196603497457753b",
+    "180b43fb2d364bd9fec809d7c794a1a2c2e97696410f5df31aa992013bf6bf4d",
+    "cd5aa8f504d53975a2cac3f9cbb7597d6b1fab453041768a4e21dcf6357cede1",
+    "12cc2e01a184b11dca8a60fe6b15d01d82d26597b639cb0b504848d81f0ca8da",
+    "e2ef097caececcb88d4a29929546db8d5c7cac6dbe9261217841cd37dd0521f4",
+    "5baca971182dc8b489b0ca9682ceebb0f408941324c44ebcb5cd4f995bb549b9",
+    "c1d9af91de81739de58c8d653995157398bf2cc3e7b6058644dedcc95703a9ab",
+    "e72b0b502d949b9127a75199be72f4513994918dc174d7921d19c5b6eeb5405d",
+    "966e0daa75d951373258a22fdd1f9ae8d5e60b0f635f584238bebacc277bf08e",
+    "93cda27d620ae333f065b9c62548559d189677838995606db0913759feeb23dc",
+    "e767b044e629c7311635106d2b7f69937249d171ba85cc5a2eb2c97b4302fe42",
+    "4bb18b2da654114d0bf4d27713704621b337cc9dc291da47f3a0d4447adc2c9b",
+    "3d5ac94d9f2790f94223a94be1a31be575725332a9d54e8afe3979f89bbf364f",
+    "005e87abd885e81ad8884bf1af60b964a277800cc23028f6edfcdaddc595c419",
+    "fca1e9154499c271e319def19002865ceaefccaf1d4f74e3262abd22ac8bd177",
+    "4d371a40899374e827fd77ee73eb99835b6a3bd720f0ad2e03beb37472757946",
+    "23c0cd1e702ab7b079a99a8e3ad7d9c4f6d8e79b2a2d39127aba52846e442b79",
+    "3e4f899e0a773182c716d967b3409dca6f0dd9b1e1602ae497f9d9470505b7ba",
+    "445dbbf87af8a519497c5eb0aaa316041dea041b7de38c257eb12f85da6a3072",
+    "26c4946e3ce121b0ff8132850fdf2ea76844fcfbd7eed759b9d518c959f4fd01",
+    "b02834270cd92ae2fcea7e4ab612ccb9e1047ae74d76f055a5c69bc4148ea7bf",
+    "fa260bd15dec78613f6b2e0a096dc61289cd4f6e33b001a2f3b62200f1c8b821",
+    "d98c85736b9a11152107313c063635faf76b2d9bbd77aebcb09326e9ea91063e",
+    "62eb77bd1fa0387844c132f5e85539be4479be3efbbf8e25b20d4980d570c3d6"
+  ],
+  "proxy": "http://127.0.0.1:63035",
+  "folder": "C:\\arroxy-in-flight-quit-5W7QCE",
+  "cookie": "alice-1",
+  "tasks": [
+    {
+      "id": "t_6ffbkmk5r9jv3bhv",
+      "link": "http://fixture.test/item/had",
+      "state": "done",
+      "wait": null,
+      "hold": null,
+      "until": null,
+      "section": "done",
+      "speedLimit": null
+    },
+    {
+      "id": "t_q4x4777r9kjf5r41",
+      "link": "http://b.fixture.test/item/b1",
+      "state": "done",
+      "wait": null,
+      "hold": null,
+      "until": null,
+      "section": "done",
+      "speedLimit": null
+    },
+    {
+      "id": "t_17z5wt3n3kcvs1km",
+      "link": "http://b.fixture.test/item/b4",
+      "state": "queued",
+      "wait": "paused",
+      "hold": null,
+      "until": null,
+      "section": "paused",
+      "speedLimit": null
+    },
+    {
+      "id": "t_km40etw4fqz3x11d",
+      "link": "http://fixture.test/item/cut",
+      "state": "active",
+      "wait": "paused",
+      "hold": null,
+      "until": null,
+      "section": "paused",
+      "speedLimit": null
+    },
+    {
+      "id": "t_dvy9nwkjgfrrhrz8",
+      "link": "http://fixture.test/item/cancelled",
+      "state": "cancelled",
+      "wait": null,
+      "hold": null,
+      "until": null,
+      "section": "done",
+      "speedLimit": null
+    },
+    {
+      "id": "t_wdr6qa8by3qeb3km",
+      "link": "http://fixture.test/item/over",
+      "state": "queued",
+      "wait": "paused",
+      "hold": null,
+      "until": null,
+      "section": "paused",
+      "speedLimit": null
+    },
+    {
+      "id": "t_2vb5hxzssrq8yskc",
+      "link": "http://fixture.test/list/mixed",
+      "state": "done",
+      "wait": null,
+      "hold": null,
+      "until": null,
+      "section": null,
+      "speedLimit": null
+    },
+    {
+      "id": "t_482pzx272nb0hsfp",
+      "link": "http://fixture.test/item/mixed1",
+      "state": "done",
+      "wait": null,
+      "hold": null,
+      "until": null,
+      "section": "done",
+      "speedLimit": null
+    },
+    {
+      "id": "t_9xz6pm0g890rcmr5",
+      "link": "http://fixture.test/item/mixed2",
+      "state": "done",
+      "wait": null,
+      "hold": null,
+      "until": null,
+      "section": "done",
+      "speedLimit": null
+    },
+    {
+      "id": "t_ks88e55hr80d804n",
+      "link": "http://fixture.test/item/mixed3",
+      "state": "active",
+      "wait": "paused",
+      "hold": null,
+      "until": null,
+      "section": "paused",
+      "speedLimit": null
+    },
+    {
+      "id": "t_srn34stmnk7je42f",
+      "link": "http://fixture.test/item/mixed4",
+      "state": "queued",
+      "wait": "paused",
+      "hold": null,
+      "until": null,
+      "section": "paused",
+      "speedLimit": null
+    },
+    {
+      "id": "t_2jkvmdvp18gbndwa",
+      "link": "http://fixture.test/item/mixed5",
+      "state": "queued",
+      "wait": "paused",
+      "hold": null,
+      "until": null,
+      "section": "paused",
+      "speedLimit": null
+    },
+    {
+      "id": "t_1wn2vkzq64nv0q6m",
+      "link": "http://fixture.test/item/paused",
+      "state": "queued",
+      "wait": "paused",
+      "hold": null,
+      "until": null,
+      "section": "paused",
+      "speedLimit": null
+    },
+    {
+      "id": "t_6x4xxqp9gyzmmjgz",
+      "link": "http://fixture.test/item/limited",
+      "state": "queued",
+      "wait": "paused",
+      "hold": null,
+      "until": null,
+      "section": "paused",
+      "speedLimit": 1000000
+    },
+    {
+      "id": "t_0w0b0vf9kekq5zrx",
+      "link": "http://fixture.test/item/later",
+      "state": "queued",
+      "wait": "held",
+      "hold": "starts_at",
+      "until": "2027-01-01T13:48:04.060000Z",
+      "section": "inLine",
+      "speedLimit": null
+    },
+    {
+      "id": "t_h0tmkrby0y7ywz25",
+      "link": "http://fixture.test/item/gone",
+      "state": "failed",
+      "wait": null,
+      "hold": null,
+      "until": null,
+      "section": "needsYou",
+      "speedLimit": null
+    },
+    {
+      "id": "t_kwwc0fmw3hvzv2ty",
+      "link": "http://f.fixture.test/item/f1",
+      "state": "queued",
+      "wait": "held",
+      "hold": "sign_in",
+      "until": null,
+      "section": "needsYou",
+      "speedLimit": null
+    },
+    {
+      "id": "t_hbepycna2zt0gwz5",
+      "link": "http://e.fixture.test/item/e1",
+      "state": "queued",
+      "wait": "held",
+      "hold": "sign_in",
+      "until": null,
+      "section": "needsYou",
+      "speedLimit": null
+    },
+    {
+      "id": "t_8y8yje5ja9amvq8w",
+      "link": "http://d.fixture.test/item/d1",
+      "state": "queued",
+      "wait": "held",
+      "hold": "turned_away",
+      "until": "2027-01-01T08:18:04.333000Z",
+      "section": "inLine",
+      "speedLimit": null
+    },
+    {
+      "id": "t_ejep5ykksar8p576",
+      "link": "http://d.fixture.test/item/d2",
+      "state": "queued",
+      "wait": "held",
+      "hold": "turned_away",
+      "until": "2027-01-01T08:18:04.333000Z",
+      "section": "inLine",
+      "speedLimit": null
+    },
+    {
+      "id": "t_3h0ektc8gydfg232",
+      "link": "http://c.fixture.test/item/c1",
+      "state": "queued",
+      "wait": "held",
+      "hold": "cooldown",
+      "until": "2027-01-01T08:48:04.414392Z",
+      "section": "inLine",
+      "speedLimit": null
+    },
+    {
+      "id": "t_8adetcgkyf0nfvwq",
+      "link": "http://c.fixture.test/item/c2",
+      "state": "queued",
+      "wait": "held",
+      "hold": "cooldown",
+      "until": "2027-01-01T08:48:04.414392Z",
+      "section": "inLine",
+      "speedLimit": null
+    },
+    {
+      "id": "t_rd20gkangrk13vqg",
+      "link": "http://c.fixture.test/item/c3",
+      "state": "queued",
+      "wait": "held",
+      "hold": "cooldown",
+      "until": "2027-01-01T08:48:04.414392Z",
+      "section": "inLine",
+      "speedLimit": null
+    },
+    {
+      "id": "t_zn05jeq183tg8x7n",
+      "link": "http://b.fixture.test/item/b2",
+      "state": "queued",
+      "wait": "held",
+      "hold": "cooldown",
+      "until": "2027-01-01T08:48:04.497657Z",
+      "section": "inLine",
+      "speedLimit": null
+    },
+    {
+      "id": "t_31e7a0rw02cd0m96",
+      "link": "http://b.fixture.test/item/b3",
+      "state": "queued",
+      "wait": "held",
+      "hold": "cooldown",
+      "until": "2027-01-01T08:48:04.497657Z",
+      "section": "inLine",
+      "speedLimit": null
+    },
+    {
+      "id": "t_561wp6k7g07g49s8",
+      "link": "http://g.fixture.test/item/g1",
+      "state": "queued",
+      "wait": "held",
+      "hold": "allowance",
+      "until": "2027-01-01T09:48:04.395000Z",
+      "section": "inLine",
+      "speedLimit": null
+    },
+    {
+      "id": "t_3t1asjbjb4cnszpr",
+      "link": "http://h.fixture.test/item/h1",
+      "state": "queued",
+      "wait": "held",
+      "hold": "live_processing",
+      "until": "2027-01-01T08:03:04.635511Z",
+      "section": "inLine",
+      "speedLimit": null
+    },
+    {
+      "id": "t_7zfg3h2jb0sqnvmn",
+      "link": "http://fixture.test/item/choose",
+      "state": "queued",
+      "wait": "question",
+      "hold": null,
+      "until": null,
+      "section": "needsYou",
+      "speedLimit": null
+    },
+    {
+      "id": "t_gargb2kv8qct85w2",
+      "link": "http://fixture.test/list/asks",
+      "state": "active",
+      "wait": "question",
+      "hold": null,
+      "until": null,
+      "section": "needsYou",
+      "speedLimit": null
+    },
+    {
+      "id": "t_1dy31z9x03ry4pbw",
+      "link": "http://fixture.test/list/held",
+      "state": "queued",
+      "wait": "paused",
+      "hold": null,
+      "until": null,
+      "section": "paused",
+      "speedLimit": null
+    },
+    {
+      "id": "t_1vac1gf8fdceb3fb",
+      "link": "http://fixture.test/list/half",
+      "state": "done",
+      "wait": null,
+      "hold": null,
+      "until": null,
+      "section": null,
+      "speedLimit": null
+    },
+    {
+      "id": "t_5qxpwdkdz6p2tatg",
+      "link": "http://fixture.test/item/half1",
+      "state": "done",
+      "wait": null,
+      "hold": null,
+      "until": null,
+      "section": "done",
+      "speedLimit": null
+    },
+    {
+      "id": "t_7xgstwsndfw7az3c",
+      "link": "http://fixture.test/item/half2",
+      "state": "done",
+      "wait": null,
+      "hold": null,
+      "until": null,
+      "section": "done",
+      "speedLimit": null
+    },
+    {
+      "id": "t_mmb3nmm0ze4gjtg0",
+      "link": "http://fixture.test/item/half3",
+      "state": "active",
+      "wait": null,
+      "hold": null,
+      "until": null,
+      "section": "downloading",
+      "speedLimit": null
+    },
+    {
+      "id": "t_5yabvcqr6kaek35p",
+      "link": "http://fixture.test/item/half4",
+      "state": "queued",
+      "wait": "held",
+      "hold": "slot",
+      "until": null,
+      "section": "inLine",
+      "speedLimit": null
+    },
+    {
+      "id": "t_8yt9vqsv5azzbj09",
+      "link": "http://fixture.test/item/half5",
+      "state": "queued",
+      "wait": "held",
+      "hold": "slot",
+      "until": null,
+      "section": "inLine",
+      "speedLimit": null
+    },
+    {
+      "id": "t_zh85b300f25k0kb2",
+      "link": "http://fixture.test/item/half6",
+      "state": "queued",
+      "wait": "held",
+      "hold": "slot",
+      "until": null,
+      "section": "inLine",
+      "speedLimit": null
+    },
+    {
+      "id": "t_7c8nk2g0rh0na7fc",
+      "link": "http://fixture.test/item/turn1",
+      "state": "queued",
+      "wait": "held",
+      "hold": "slot",
+      "until": null,
+      "section": "inLine",
+      "speedLimit": null
+    },
+    {
+      "id": "t_7zn7brha5j0dnty5",
+      "link": "http://fixture.test/item/turn2",
+      "state": "queued",
+      "wait": "held",
+      "hold": "slot",
+      "until": null,
+      "section": "inLine",
+      "speedLimit": null
+    },
+    {
+      "id": "t_etm47b13qjxmhy6m",
+      "link": "http://fixture.test/list/pages",
+      "state": "active",
+      "wait": null,
+      "hold": null,
+      "until": null,
+      "section": "downloading",
+      "speedLimit": null
+    },
+    {
+      "id": "t_r9sz8mmbbtew5cdg",
+      "link": "http://fixture.test/item/pages1",
+      "state": "queued",
+      "wait": "held",
+      "hold": "slot",
+      "until": null,
+      "section": "inLine",
+      "speedLimit": null
+    },
+    {
+      "id": "t_grfh6e6hdwhbwe1a",
+      "link": "http://fixture.test/item/pages2",
+      "state": "queued",
+      "wait": "turn",
+      "hold": null,
+      "until": null,
+      "section": "inLine",
+      "speedLimit": null
+    },
+    {
+      "id": "t_n4fwjfbnxyqg5neg",
+      "link": "http://fixture.test/list/judge",
+      "state": "active",
+      "wait": null,
+      "hold": null,
+      "until": null,
+      "section": "downloading",
+      "speedLimit": null
+    },
+    {
+      "id": "t_bjrv94xb8fvkmg16",
+      "link": "http://fixture.test/item/judge1",
+      "state": "queued",
+      "wait": null,
+      "hold": null,
+      "until": null,
+      "section": "inLine",
+      "speedLimit": null
+    },
+    {
+      "id": "t_9qnjwqb7bdeeppxn",
+      "link": "http://fixture.test/item/judge2",
+      "state": "queued",
+      "wait": null,
+      "hold": null,
+      "until": null,
+      "section": "inLine",
+      "speedLimit": null
+    },
+    {
+      "id": "t_3mmpvfbqw489k0cq",
+      "link": "http://fixture.test/item/judge3",
+      "state": "queued",
+      "wait": null,
+      "hold": null,
+      "until": null,
+      "section": "inLine",
+      "speedLimit": null
+    },
+    {
+      "id": "t_szrs826mqkhxv03d",
+      "link": "http://fixture.test/item/judge4",
+      "state": "queued",
+      "wait": null,
+      "hold": null,
+      "until": null,
+      "section": "inLine",
+      "speedLimit": null
+    },
+    {
+      "id": "t_d9z8x72bs6kr25gn",
+      "link": "http://fixture.test/item/judge5",
+      "state": "queued",
+      "wait": null,
+      "hold": null,
+      "until": null,
+      "section": "inLine",
+      "speedLimit": null
+    },
+    {
+      "id": "t_ggg2rws77c2hk6me",
+      "link": "http://fixture.test/item/judge6",
+      "state": "queued",
+      "wait": null,
+      "hold": null,
+      "until": null,
+      "section": "inLine",
+      "speedLimit": null
+    }
+  ],
+  "settings": {
+    "route": {
+      "_tag": "proxy",
+      "url": "http://127.0.0.1:63035"
+    },
+    "slots.network": 1,
+    "slots.probe": 8,
+    "terms": "understood"
+  },
+  "files": [
+    {
+      "path": ".arroxy-t_km40etw4fqz3x11d\\.kept.fetch.json",
+      "text": "{\"original.mp4.part\":{\"size\":20000},\"original.mp4.part.etag\":{\"text\":\"\\\"94e3fc5542812eb0dacc5cb6ac5788c0\\\"\"}}"
+    },
+    {
+      "path": ".arroxy-t_km40etw4fqz3x11d\\original.mp4.part",
+      "item": "cut",
+      "bytes": 20000
+    },
+    {
+      "path": ".arroxy-t_km40etw4fqz3x11d\\original.mp4.part.etag",
+      "text": "\"94e3fc5542812eb0dacc5cb6ac5788c0\""
+    },
+    {
+      "path": ".arroxy-t_ks88e55hr80d804n\\.kept.fetch.json",
+      "text": "{\"original.mp4.part\":{\"size\":20000},\"original.mp4.part.etag\":{\"text\":\"\\\"351af28e30f764660fe52bf299accad5\\\"\"}}"
+    },
+    {
+      "path": ".arroxy-t_ks88e55hr80d804n\\original.mp4.part",
+      "item": "mixed3",
+      "bytes": 20000
+    },
+    {
+      "path": ".arroxy-t_ks88e55hr80d804n\\original.mp4.part.etag",
+      "text": "\"351af28e30f764660fe52bf299accad5\""
+    },
+    {
+      "path": ".arroxy-t_mmb3nmm0ze4gjtg0\\.kept.fetch.json",
+      "text": "{\"original.mp4.part\":{\"size\":20000},\"original.mp4.part.etag\":{\"text\":\"\\\"27a0109254e550a083e1b6f6738c6ada\\\"\"}}"
+    },
+    {
+      "path": ".arroxy-t_mmb3nmm0ze4gjtg0\\original.mp4.part",
+      "item": "half3",
+      "bytes": 20000
+    },
+    {
+      "path": ".arroxy-t_mmb3nmm0ze4gjtg0\\original.mp4.part.etag",
+      "text": "\"27a0109254e550a083e1b6f6738c6ada\""
+    },
+    {
+      "path": "Fixture b1 [b1].mp4",
+      "item": "b1",
+      "bytes": 49152
+    },
+    {
+      "path": "Fixture had [had].mp4",
+      "item": "had",
+      "bytes": 49152
+    },
+    {
+      "path": "List half\\Fixture half1 [half1].mp4",
+      "item": "half1",
+      "bytes": 49152
+    },
+    {
+      "path": "List half\\Fixture half2 [half2].mp4",
+      "item": "half2",
+      "bytes": 49152
+    },
+    {
+      "path": "List half\\List half.m3u",
+      "text": "#EXTM3U\n#EXTINF:-1,Fixture half1\nFixture half1 [half1].mp4\n#EXTINF:-1,Fixture half2\nFixture half2 [half2].mp4\n"
+    },
+    {
+      "path": "List mixed\\Fixture mixed1 [mixed1].mp4",
+      "item": "mixed1",
+      "bytes": 49152
+    },
+    {
+      "path": "List mixed\\Fixture mixed2 [mixed2].mp4",
+      "item": "mixed2",
+      "bytes": 49152
+    },
+    {
+      "path": "List mixed\\List mixed.m3u",
+      "text": "#EXTM3U\n#EXTINF:-1,Fixture mixed1\nFixture mixed1 [mixed1].mp4\n#EXTINF:-1,Fixture mixed2\nFixture mixed2 [mixed2].mp4\n"
+    }
+  ]
+}
