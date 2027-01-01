@@ -128,13 +128,23 @@ const clock = (t: string): number | undefined => {
 // ends at an empty line or at the next timing line.  A line of spaces
 // doesn't end it: YouTube's automatic captions put one above a run's first
 // line (and below a repeat), so it is read as part of the text, then dropped.
-const readCueBlocks = (text: string): ReadonlyArray<Cue> => {
+// In SRT an empty line before any words doesn't end it either: FFmpeg before 9
+// makes an empty one of that line of spaces.  The number a cue with no words
+// then runs into is the next cue's.
+const readCueBlocks = (text: string, format: "vtt" | "srt"): ReadonlyArray<Cue> => {
   const cues: Array<Cue> = [];
   let open:
-    | { readonly start?: number; readonly end?: number; readonly body: Array<string> }
+    | {
+        readonly start?: number;
+        readonly end?: number;
+        readonly body: Array<string>;
+        words: boolean;
+        ranOn: boolean;
+      }
     | undefined;
-  const close = () => {
+  const close = (atTiming = false) => {
     if (open === undefined) return;
+    if (atTiming && open.ranOn && /^\d+$/.test(open.body.at(-1)?.trim() ?? "")) open.body.pop();
     const body = open.body
       .filter((l) => l.trim() !== "")
       .map((l) => decode(keepBasic(l)).trimEnd())
@@ -148,7 +158,7 @@ const readCueBlocks = (text: string): ReadonlyArray<Cue> => {
     .replace(/^\uFEFF/, "")
     .split("\n")) {
     if (line.includes("-->")) {
-      close();
+      close(true);
       const [from = "", rest = ""] = line.split("-->");
       const start = clock(from);
       const end = clock(rest.trim().split(/\s+/)[0] ?? "");
@@ -156,9 +166,16 @@ const readCueBlocks = (text: string): ReadonlyArray<Cue> => {
         ...(start === undefined ? {} : { start }),
         ...(end === undefined ? {} : { end }),
         body: [],
+        words: false,
+        ranOn: false,
       };
-    } else if (line === "") close();
-    else open?.body.push(line);
+    } else if (line === "") {
+      if (format === "srt" && open?.words === false) open.ranOn = true;
+      else close();
+    } else if (open !== undefined) {
+      open.body.push(line);
+      open.words ||= line.trim() !== "";
+    }
   }
   close();
   return cues;
@@ -354,7 +371,7 @@ export const readSubtitles = (served: Served, text: string): Parsed | undefined 
       return { cues: readTtml(text) };
     case "vtt":
     case "srt":
-      return { cues: readCueBlocks(text) };
+      return { cues: readCueBlocks(text, served) };
   }
 };
 

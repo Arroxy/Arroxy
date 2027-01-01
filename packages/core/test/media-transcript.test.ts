@@ -60,6 +60,46 @@ describe("caption tracks as lines", () => {
       ]);
   });
 
+  // Hand-written, modeled on what FFmpeg 8.1.3 makes of YouTube's automatic
+  // captions in SRT: the line of a space above a run's first words comes empty.
+  // Bug: it ended the cue, so those words were lost and the next came doubled.
+  it("read an SRT cue whose words come after an empty line, and take no cue's number for words where one has none", () => {
+    const run = `1
+00:00:00,000 --> 00:00:02,000
+
+hello there
+
+2
+00:00:02,000 --> 00:00:02,010
+hello there
+ 
+
+3
+00:00:02,010 --> 00:00:04,000
+hello there
+how are you
+
+4
+00:00:05,000 --> 00:00:06,000
+
+
+5
+00:00:07,000 --> 00:00:08,000
+
+5
+
+6
+00:00:08,000 --> 00:00:09,000
+fine thanks
+`;
+    expect(linesOf("srt", run, { automatic: true })).toEqual([
+      { at: 0, end: 2010, text: "hello there" },
+      { at: 2010, end: 4000, text: "how are you" },
+      { at: 7000, end: 8000, text: "5" },
+      { at: 8000, end: 9000, text: "fine thanks" },
+    ]);
+  });
+
   // Each note more doubled the ways this line was read in, so these took minutes, 40 an hour.
   it("read a line of many notes and one word at once", () => {
     const said = `${"♪".repeat(38)}la`;
