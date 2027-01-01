@@ -174,6 +174,7 @@ import {
   capped,
   sizeCovered,
   sumSizes,
+  type TurnPlace,
   type WalkContext,
   type WalkStep,
   waitedOut,
@@ -906,22 +907,25 @@ interface TaskRow extends LightRow {
 // Where a task takes its turn among its add's (the dispatcher's `order`):
 // an input's task by the input's place in the add, so a paste's downloads
 // start in the order its links were pasted; a list's entry at its list's
-// link, after it, by its place in the listing (`entry`, negated under
-// `order: reversed`), each `ENTRY` apart; an entry of a list an entry
-// turned out to be, after that entry and, one level down, before the next,
-// by its own place, of which the first `ENTRY / 2` stay in order.  Why: a
+// link, after it, by its place in the listing (`TurnPlace`), each `ENTRY`
+// apart; a file of a post that holds several, and an entry of a list an entry
+// turned out to be, after that post or entry and, one level down, before the
+// next, by its own place, of which the first `ENTRY / 2` stay in order: a list
+// such a file or entry turns out to hold may reach past the next one.  Why: a
 // later link of one paste never starts before an earlier one because its
 // look-up ended first, a list's entries start where its link was pasted,
 // and all of it stays an exact integer for up to a million inputs and a
 // million entries each.
 const LINK = 2 ** 32;
 const ENTRY = 2 ** 11;
-const turnOrderOf = (input: number | null, listOrder = 0, entry?: number): number =>
-  entry === undefined
-    ? (input ?? 0) * LINK
-    : input === null
-      ? listOrder + ENTRY / 2 + Math.max(-(ENTRY / 2 - 1), Math.min(ENTRY / 2 - 1, entry))
-      : input * LINK + LINK / 2 + entry * ENTRY;
+const turnOrderOf = (input: number | null, listOrder = 0, place?: TurnPlace): number => {
+  if (place === undefined) return (input ?? 0) * LINK;
+  const after = (at: number, own: number) =>
+    at + ENTRY / 2 + Math.max(-(ENTRY / 2 - 1), Math.min(ENTRY / 2 - 1, own));
+  if (input === null) return after(listOrder, place.entry);
+  const entry = input * LINK + LINK / 2 + place.entry * ENTRY;
+  return place.inPost === undefined ? entry : after(entry, place.inPost);
+};
 
 // A task with what its state is worked out from, and the folder and the
 // library type its work folder fixed.
@@ -8954,6 +8958,7 @@ export const makeTasks = (
         loadLimit: yield* loadLimit,
         lookUp: markedLookUp(a),
         ...(asked.own === undefined ? {} : { askedAt: asked.at }),
+        ...(t.input_index === null ? { ofEntry: true as const } : {}),
         ...(typedSearch(t, a) ? { typed: true as const } : {}),
         ...(named === undefined ? {} : { match: { ...named.match, words: named.words } }),
         howManyAnswered: howManyAnswered(a, t.id, choices["howMany"]?.value),

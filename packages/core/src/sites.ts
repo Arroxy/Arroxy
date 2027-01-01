@@ -9819,16 +9819,16 @@ export const makeSites = Effect.fn(function* (deps: {
       }
       return false;
     });
-  // The listing kept under a key for its own walk in `scope`, taken once,
-  // if its data is still fresh.
+  // The listing kept under a key for its own walk in `scope`, if its data is
+  // still fresh.  The walk that lists by it takes it, so none does twice.
   const listingOf = (key: FreshKey, scope: string) =>
     Effect.gen(function* () {
       const had = fresh.get(key);
       if (had?.listing === undefined || had.listing.scope !== scope) return undefined;
+      if (!expired(had, yield* now) && (yield* freshFor(had.probed.fetchData)) !== undefined)
+        return { probed: had.probed, ...had.listing };
       drop(key);
-      if (expired(had, yield* now) || (yield* freshFor(had.probed.fetchData)) === undefined)
-        return undefined;
-      return { probed: had.probed, ...had.listing };
+      return undefined;
     });
   // Ends a step's lead, waking the probes held on it; nothing if it no
   // longer leads.
@@ -11725,6 +11725,7 @@ export const makeSites = Effect.fn(function* (deps: {
                 ? yield* listingOf(listingKey(key), scopeOf(step))
                 : undefined;
             if (walk !== undefined && listing !== undefined) {
+              drop(listingKey(key!));
               const listed = yield* Effect.exit(
                 Effect.andThen(
                   walk.list(listing.probed.item, listing.header),

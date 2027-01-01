@@ -360,6 +360,8 @@ export interface WalkContext {
   // that fits the name (match.ts), whatever how many its choices say, until
   // Download the rest lifts that budget.
   readonly match?: Named;
+  // Its task is another list's entry, which turned out to be a list.
+  readonly ofEntry?: true;
   // Its task was made of words typed to search for (`Input.search`), not of a
   // pasted link (shipped.ts, `landingKind`).
   readonly typed?: true;
@@ -570,9 +572,25 @@ export type EntryOutcome =
 const listedEnough = (state: ListState, left: number): boolean => state !== "open" || left <= 0;
 
 // Where an entry's look-up and its task take their turn among their add's
-// steps (tasks.ts, `turnOrderOf`).
-const turnOrderIn = (c: WalkContext, r: { readonly position: number }): number =>
-  reversed(c.plan.choices) ? -r.position : r.position;
+// steps (tasks.ts, `turnOrderOf`): by its place in its list, negated under
+// `order: reversed`; one of the files a post of that list holds, at the
+// post's place there and `inPost`, its place in the post, which no order
+// reverses.  Every other list a walk found in its own gives its entries their
+// places in itself, so such lists take turns: what lies between two places
+// holds a post's files, not a playlist's thousands.
+export interface TurnPlace {
+  readonly entry: number;
+  readonly inPost?: number;
+}
+// `list`: the walk's row for the list that holds the entries asked about.
+const turnOrderIn = (c: WalkContext, list: WalkedDb | undefined) => {
+  const placed = (position: number) => (reversed(c.plan.choices) ? -position : position);
+  const isPost = list !== undefined && listDataOf(list).header?.kind === "post";
+  return (r: { readonly position: number }): TurnPlace => {
+    if (isPost && list.entry !== "") return { entry: placed(list.position), inPost: r.position };
+    return { entry: isPost && c.ofEntry === true ? r.position : placed(r.position) };
+  };
+};
 
 // A task the walk adds, in the walk's transaction: it reads its list
 // task's layers, pin, library type pick and a copy of its want record.
@@ -584,7 +602,7 @@ export interface NewEntryTask {
   // What its entry leads to, by which the task knows its item (a feed
   // episode by its GUID), whatever link its offer names.
   readonly item: ItemKey;
-  readonly turnOrder: number;
+  readonly turnOrder: TurnPlace;
   // The outermost list it came through whose entries don't land alone, none
   // when every one does: the list whose library type it takes where the list
   // task has no pick.
@@ -615,7 +633,7 @@ export interface WalkStep {
   // An entry probe's place among its add's steps, its entry's own
   // (`NewEntryTask.turnOrder`); none for a list's own listing, or for one
   // that fills in a question, whose entry has no download yet.
-  readonly turnOrder?: number;
+  readonly turnOrder?: TurnPlace;
 }
 
 // A task the walk added, with the hold its probe is readied with when its
@@ -1065,6 +1083,7 @@ interface WalkedDb {
   readonly state: string;
   readonly data: string;
 }
+const listDataOf = (r: WalkedDb) => JSON.parse(r.data) as ListData;
 // Where a shown row is: its walk, list and entry.
 type ShownAt = Pick<WalkedDb, "task" | "epoch" | "list_site" | "list_id" | "entry">;
 interface DecisionDb {
@@ -1711,7 +1730,6 @@ export const makeLists = (deps: ListsDeps) => {
         WHERE task = ${task} AND epoch = ${epoch}`,
       (r) => r[0]!.n,
     );
-  const listDataOf = (r: WalkedDb) => JSON.parse(r.data) as ListData;
   // The Download the rest stamps of a walk (`ListData.restAt`), from its
   // list rows `lists`: what a step reads, for the list it lists or whose
   // row it probes (`site`, `id`), the newest of that list's own, an older
@@ -2556,7 +2574,7 @@ export const makeLists = (deps: ListsDeps) => {
         list: c.task,
         link: d.link,
         item: d.row.leadsTo,
-        turnOrder: turnOrderIn(c, r),
+        turnOrder: turnOrderIn(c, yield* listByKey(c, keyOf(r.list_site, r.list_id)))(r),
         landsIn: landsIn(c, keyOf(r.list_site, r.list_id)),
         ...(probe === undefined ? {} : { probe }),
         ...(d.profile === undefined ? {} : { profile: d.profile }),
@@ -2591,9 +2609,9 @@ export const makeLists = (deps: ListsDeps) => {
     });
   // Makes the tasks of entries kept before, then of those to look up
   // (`checking`), but one whose entry probe runs, which that decides; each in
-  // the order their list takes them, up to `MADE_AT_ONCE` with those `added`
-  // holds; and answers whether more are left.  Under a pause too: each copies it, as those the answer
-  // made did.
+  // listing order, the last first under `order: reversed`, up to
+  // `MADE_AT_ONCE` with those `added` holds; and answers whether more are left.
+  // Under a pause too: each copies it, as those the answer made did.
   const makeKept = (c: WalkContext, added: Array<Added>) =>
     Effect.gen(function* () {
       const room = Math.max(0, MADE_AT_ONCE - added.length);
@@ -3979,10 +3997,11 @@ export const makeLists = (deps: ListsDeps) => {
 
   // The walk's probe steps that may run now: each list's listing that lists
   // on, then each entry probe that fills in a question, in listing order,
-  // then each other one in the order the entries download, since Tasks
-  // readies only the first few; and whether the walk is complete.  `question`: a step that opens the list's question (its
-  // page's listing) or fills one in (a shown entry's probe), which runs in
-  // the question lane.
+  // then each other one in listing order, the last first under `order:
+  // reversed`, since Tasks readies only the first few; and whether the walk is
+  // complete.  `question`: a step that opens the list's question (its page's
+  // listing) or fills one in (a shown entry's probe), which runs in the question
+  // lane.
   const listSteps = (c: WalkContext) =>
     Effect.gen(function* () {
       const steps: Array<WalkStep> = [];
@@ -4017,6 +4036,14 @@ export const makeLists = (deps: ListsDeps) => {
       // A row that leads to a list of the walk probes as that list, as
       // `stepOf` reads it: its own list's Download the rest, not its parent's.
       const listed = new Map(lists.map((l) => [l.entry, l]));
+      const byKey = new Map(lists.map((l) => [nearKey(keyOf(l.list_site, l.list_id)), l]));
+      const placeIn = new Map<string, ReturnType<typeof turnOrderIn>>();
+      const placeOf = (r: { list_site: string; list_id: string; position: number }) => {
+        const k = nearKey(keyOf(r.list_site, r.list_id));
+        const of = placeIn.get(k) ?? turnOrderIn(c, byKey.get(k));
+        placeIn.set(k, of);
+        return of(r);
+      };
       const rows = yield* probedRows(c.task, c.epoch);
       const shown = rows.filter((r) => r.state === "shown");
       // The others wait for their tasks (`makeKept`).
@@ -4034,9 +4061,7 @@ export const makeLists = (deps: ListsDeps) => {
         const own = listed.get(r.entry) ?? r;
         steps.push({
           step: ref(r.entry),
-          ...(r.state === "shown"
-            ? { question: "fills" as const }
-            : { turnOrder: turnOrderIn(c, r) }),
+          ...(r.state === "shown" ? { question: "fills" as const } : { turnOrder: placeOf(r) }),
           ...(r.answered === 1 ? { answered: true as const } : {}),
           ...restAt(own.list_site, own.list_id),
         });

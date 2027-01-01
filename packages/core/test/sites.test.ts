@@ -10255,13 +10255,29 @@ it.effect(
 // that listing to the walk of the post in the same task, which lists it
 // once with no request; its videos' offers answer their entry probes as any
 // listed row's do; another task lists the post afresh.
-it.effect(
-  "a walk takes a nested list its listing gave whole once with no request, in its own task and epoch only, whatever another probe kept, counting rows it left out, and its videos' entry probes too",
-  () =>
+// Bug: where a post has a second downloader in line, as on Instagram and Tumblr,
+// it was asked for again.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  {
+    name: "a site with one downloader for a post",
+    site: "reddit",
+    sub: "https://www.reddit.com/r/pics/",
+    postLink: "https://www.reddit.com/r/pics/comments/1cd/two/",
+    id: "1cd",
+  },
+  {
+    name: "a site with two",
+    site: "tumblr",
+    sub: "https://someblog.tumblr.com/",
+    postLink: "https://someblog.tumblr.com/post/7123456789/a-slug",
+    id: "7123456789",
+  },
+])(
+  "a walk takes a nested list its listing gave whole once with no request, in its own task and epoch only, whatever another probe kept, counting rows it left out, and its videos' entry probes too: $name",
+  ({ site, sub, postLink, id }) =>
     Effect.gen(function* () {
       const h = yield* handOffSetup;
-      const sub = "https://www.reddit.com/r/pics/";
-      const postLink = "https://www.reddit.com/r/pics/comments/1cd/two/";
       const postHeader: ListHeader = { link: postLink, kind: "post", newestFirst: false };
       const video: Entry = {
         link: postLink,
@@ -10273,7 +10289,7 @@ it.effect(
       const w = walkOf([]);
       expect(yield* h.probe("a", sub, { walk: w.walk })).toEqual({ _tag: "started" });
       const c = yield* h.gdl;
-      // A subreddit is no account's page.
+      // Neither is an account's page.
       expect(c.walk).not.toHaveProperty("account");
       const report = c.report as ProbeReport;
       const subHeader: ListHeader = { link: sub, kind: "gallery", newestFirst: true };
@@ -10340,21 +10356,21 @@ it.effect(
       const post = walkOf([]);
       expect(yield* h.probe("a", postLink, { walk: post.walk })).toEqual({ _tag: "ended" });
       expect(yield* h.gdlAsked).toBe(0);
-      expect(post.lists).toEqual([{ list: { site: "reddit", id: "1cd" }, header: postHeader }]);
+      expect(post.lists).toEqual([{ list: { site, id }, header: postHeader }]);
       expect(post.batches.map((b) => b.rows.map((r) => r.leadsTo))).toEqual([
-        [{ site: "reddit", id: "1cd#m2vid" }],
+        [{ site, id: `${id}#m2vid` }],
       ]);
       expect(post.batches.map((b) => b.unrecognized)).toEqual([1]);
       expect(yield* h.end).toMatchObject({
         task: "a",
-        e: { _tag: "done", value: { item: { site: "reddit", id: "1cd" } } },
+        e: { _tag: "done", value: { item: { site, id } } },
       });
       // Its video's entry probe is answered from the listing too.
-      expect(yield* h.probe("a", postLink, { item: { site: "reddit", id: "1cd#m2vid" } })).toEqual({
+      expect(yield* h.probe("a", postLink, { item: { site, id: `${id}#m2vid` } })).toEqual({
         _tag: "ended",
       });
       expect(yield* h.end).toMatchObject({
-        e: { _tag: "done", value: { item: { site: "reddit", id: "1cd#m2vid" } } },
+        e: { _tag: "done", value: { item: { site, id: `${id}#m2vid` } } },
       });
       // Once: walked again, the post isn't answered from the listing.
       expect(yield* h.probe("a", postLink, { walk: walkOf([]).walk })).not.toEqual({

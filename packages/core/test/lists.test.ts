@@ -9796,6 +9796,45 @@ it.effect(
     }),
 );
 
+// Bug: a post's files took their places by where they are in the post alone, so
+// those of an Instagram profile's fortieth post went with its first three.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  [{}, 3, ["v1", "v2", "p1", "p2", "p3", "v4"]],
+  [{ order: "reversed" }, -3, ["v4", "p1", "p2", "p3", "v2", "v1"]],
+] as const)(
+  "the files of a post that holds several go at their post's place in the list, in the post's own order (%o)",
+  ([choices, at, goes]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const gallery = header("G", { kind: "gallery" });
+      const { id, key } = yield* h.add(linkOf("G"), { choices });
+      const c = yield* h.probeOf(id);
+      const rows = [...items(1, 2), listRow("po", 3, { listKind: "post" }), ...items(4, 4)];
+      yield* walk(c, "G", gallery, [rows], true);
+      yield* c.end(listed("G", gallery));
+      const entries = yield* h.library.entriesOf({ site: SITE, id: "G" });
+      const po = entries.find((e) => e.leadsTo.id === "po")!.id;
+      const post = header("po", { kind: "post" });
+      const inPost = yield* h.probeOf(id, po);
+      yield* walk(inPost, "po", post, [items(1, 3, (n) => `p${n}`)], true);
+      yield* inPost.end(listed("po", post));
+      yield* h.until(id, () => Effect.map(h.entryTasks(key, id), (all) => all.length === 6));
+      const page = yield* h.tasks().select({ under: [id] });
+      const turns = page.rows.filter((r) => r.t.id !== id).map((r) => r.t);
+      expect(
+        linksOf(
+          turns
+            .toSorted((x, y) => x.turn_order - y.turn_order)
+            .map((t) => ({ link: (JSON.parse(t.input) as { url: string }).url })),
+        ),
+      ).toEqual(goes);
+      // As the upgrade of a saved list places it (migrations/post-turns.ts).
+      const p2 = turns.find((t) => t.input.includes("/p2"))!;
+      expect(p2.turn_order - 2 ** 31).toBe(at * 2048 + 1024 + 2);
+    }),
+);
+
 it.effect(
   "a Reversed list's files are in line, its last first, once it is listed to its how many, and one that doesn't fit leaves the line, the next entry joining it in its place",
   () =>

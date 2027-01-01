@@ -16,6 +16,7 @@ import { fileOps } from "../src/files.ts";
 import { linkProfiles } from "../src/migrations/link-profiles.ts";
 import { offersWords, wordsOfOffers } from "../src/migrations/offers-words.ts";
 import { pickedFolders } from "../src/migrations/picked-folders.ts";
+import { postTurns } from "../src/migrations/post-turns.ts";
 import { damage } from "./damage.ts";
 
 const folder = Effect.acquireRelease(
@@ -757,4 +758,80 @@ describe.each(["1.0.0", "1.3.1"])("the database saved from %s", (version) => {
         ]);
       }),
   );
+});
+
+// Bug: up to 1.3.3 the files of a list's post took their places by where they are
+// in the post alone.  Hand-written, as no saved database holds a list.
+it("an upgrade gives the files of a list's posts that hold several the places a new list gives them, after their post's, a Reversed list's too, and moves nothing else", () => {
+  const db = new DatabaseSync(":memory:", { enableForeignKeyConstraints: false });
+  const run = (statements: ReadonlyArray<string>) => statements.forEach((s) => db.exec(s));
+  run(migrations.slice(0, migrations.indexOf(postTurns)).flat());
+  const middle = (link: number) => link * 2 ** 32 + 2 ** 31;
+  for (const [id, kind] of [
+    ["profile", "gallery"],
+    ["post", "post"],
+    ["playlist", "playlist"],
+  ])
+    db.exec(`INSERT INTO library_lists (site, id, kind, changes, newest_first, first_listed)
+      VALUES ('s', '${id}', '${kind}', 0, 0, 1)`);
+  // `via`: the entry that led to its list, '' for the add's own.
+  const decided = (
+    add: string,
+    e: string,
+    list: string,
+    via: string,
+    at: number,
+    turn?: number,
+  ) => {
+    db.exec(`INSERT INTO tasks_decisions (add_key, entry, list_site, list_id, leads_site, leads_id,
+        is_list, link, walk_task, via, walk_epoch, at, decision, task, position, kind)
+      VALUES ('${add}', '${e}', 's', '${list}', 's', '${e}', ${turn === undefined ? 1 : 0}, 'l', 'w',
+        '${via}', 1, 1, 'kept', ${turn === undefined ? "NULL" : `'${add} ${e}'`}, ${at}, 'video')`);
+    if (turn !== undefined)
+      db.exec(`INSERT INTO tasks_tasks (id, add_key, input, pin, added, turn_order)
+        VALUES ('${add} ${e}', '${add}', '{}', 1, 1, ${turn})`);
+  };
+  for (const [add, link, way] of [
+    ["first", 0, 1],
+    ["reversed", 7, -1],
+  ] as const) {
+    decided(add, "v1", "profile", "", 1, middle(link) + way * 2048);
+    decided(add, "post", "profile", "", 40);
+    decided(add, "a", "post", "post", 1, middle(link) + way * 2048);
+    decided(add, "b", "post", "post", 2, middle(link) + way * 2 * 2048);
+    decided(add, "v41", "profile", "", 41, middle(link) + way * 41 * 2048);
+    decided(add, "playlist", "profile", "", 42);
+    decided(add, "c", "playlist", "playlist", 1, middle(link) + way * 2048);
+  }
+  // A post pasted by itself is its add's own list.
+  decided("alone", "a", "post", "", 1, middle(0) + 2048);
+  // One of a file its add decided before, whose place was made another way.
+  decided("older", "post", "profile", "", 40);
+  decided("older", "a", "post", "post", 1, 1);
+  run(postTurns);
+  const places = (add: string, link: number) =>
+    Object.fromEntries(
+      (
+        db
+          .prepare("SELECT id, turn_order AS at FROM tasks_tasks WHERE add_key = ?")
+          .all(add) as Array<{ id: string; at: number }>
+      ).map((t) => [t.id.slice(add.length + 1), t.at - middle(link)]),
+    );
+  const after = (at: number, file: number) => at * 2048 + 1024 + file;
+  expect(places("first", 0)).toEqual({
+    v1: 2048,
+    a: after(40, 1),
+    b: after(40, 2),
+    v41: 41 * 2048,
+    c: 2048,
+  });
+  expect(places("reversed", 7)).toEqual({
+    v1: -2048,
+    a: after(-40, 1),
+    b: after(-40, 2),
+    v41: -41 * 2048,
+    c: -2048,
+  });
+  expect(places("alone", 0)).toEqual({ a: 2048 });
+  expect(places("older", 0)).toEqual({ a: 1 - middle(0) });
 });
