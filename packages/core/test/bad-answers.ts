@@ -280,6 +280,24 @@ export const badAnswers: ReadonlyArray<BadAnswer> = [
     follows: { sees: "cooldown", again: 15, others: "wait" },
   },
   {
+    name: "Flickr asks to slow down with a web page, at which gallery-dl breaks",
+    source:
+      "hand-written from gallery-dl 1.32.23's flickr.py and urllib3's log line, after what both downloaders said of Flickr on 2027-01-01",
+    link: "https://www.flickr.com/photos/arroxy-example/10000000001/",
+    other: "https://www.flickr.com/photos/arroxy-example/10000000002/",
+    said: [
+      galleryDl(
+        "TypeError",
+        'can only concatenate str (not "bytes") to str',
+        '[urllib3.connectionpool][debug] https://api.flickr.com:443 "GET /services/rest/?photo_id=10000000001&method=flickr.photos.getSizes&format=json&nojsoncallback=1 HTTP/1.1" 429 None',
+      ),
+      ytdlp(
+        "ERROR: [Flickr] 10000000001: Unable to download webpage: HTTP Error 502: Bad Gateway (caused by <HTTPError 502: Bad Gateway>)",
+      ),
+    ],
+    follows: { sees: "cooldown", again: 15, others: "wait" },
+  },
+  {
     name: "Pinterest cuts every connection",
     source: "gallery-dl issue 6273",
     link: "https://www.pinterest.com/pin/100000000000000001/",

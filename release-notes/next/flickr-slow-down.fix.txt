@@ -1,0 +1,1 @@
+When Flickr or SmugMug asks Arroxy to slow down, its downloads say so and wait, where they failed again and again or were called removed.

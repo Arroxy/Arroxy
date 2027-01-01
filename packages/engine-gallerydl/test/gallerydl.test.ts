@@ -1114,7 +1114,7 @@ describe("a probe's requests", () => {
   );
 });
 
-// Hand-written from extractor/common.py's `request`, pinterest.py and tumblr.py
+// Hand-written from extractor/common.py's `request`, pinterest.py, smugmug.py and tumblr.py
 // at the pinned commit; Pinterest's answers as gallery-dl's issues 6513 and 9920
 // quote them.
 describe("a refusal or a silence gallery-dl leaves out of its last words", () => {
@@ -1167,6 +1167,15 @@ describe("a refusal or a silence gallery-dl leaves out of its last words", () =>
       { class: { _tag: "downloader", why: "unreadable" } },
     ],
     [
+      "SmugMug asking to slow down with a page, which its reader takes for a missing photo, is its limit",
+      "https://jo.smugmug.com/a-walk/i-aBcDeFg",
+      ["NotFoundError", "Requested image could not be found"],
+      [
+        '[urllib3.connectionpool][debug] https://api.smugmug.com:443 "GET /api/v2/image/aBcDeFg?APIKey=secret HTTP/1.1" 429 None',
+      ],
+      { class: { _tag: "cooldown", on: "site" } },
+    ],
+    [
       "Pinterest not reached is no answer",
       pin,
       failed,
@@ -1204,6 +1213,54 @@ describe("a refusal or a silence gallery-dl leaves out of its last words", () =>
     }),
   );
 });
+
+// Hand-written from 1.32.23's flickr.py, job.py and urllib3's log line, after
+// what gallery-dl said of Flickr on 2027-01-01.  A download reads the post
+// again, so it can be refused where its look-up wasn't.
+it.effect(
+  "a download whose site asks to slow down as gallery-dl reads its post again says so",
+  () =>
+    Effect.gen(function* () {
+      const spawner = Layer.succeed(Spawner, {
+        spawn: () =>
+          Effect.succeed({
+            stdin: Sink.drain,
+            stdout: Stream.empty,
+            stderr: Stream.make(
+              STARTED,
+              '[urllib3.connectionpool][debug] https://api.flickr.com:443 "GET /services/rest/?photo_id=1&api_key=secret HTTP/1.1" 429 None',
+              '[flickr][error] An unexpected error occurred: TypeError - can only concatenate str (not "bytes") to str. Please run gallery-dl again with the --verbose flag, copy its output and report this issue on https://codeberg.org/mikf/gallery-dl/issues .',
+            ),
+            exit: Effect.succeed(1),
+          }),
+      });
+      const failed = yield* Effect.flatMap(
+        gallerydl.open({ identity: { _tag: "anonymous" }, route: { _tag: "direct" } }),
+        (inst) =>
+          inst.fetch({
+            data: {
+              link: "https://www.flickr.com/photos/jo/1/",
+              files: [{ index: 1, ext: "jpg", name: "1" }],
+            },
+            picks: [{ format: "1", parts: ["image:1"] }],
+            folder: path.join(scratch, "none"),
+            run: runOf(),
+            ending: Effect.never,
+            report: {
+              progress: () => Effect.void,
+              notice: () => Effect.void,
+              strategy: () => Effect.void,
+            },
+          }),
+      ).pipe(
+        Effect.scoped,
+        Effect.provide(Layer.merge(spawner, NodeFileSystem.layer)),
+        Effect.flip,
+      );
+      expect(failed).toMatchObject({ class: { _tag: "cooldown", on: "site" } });
+      expect(JSON.stringify(failed)).not.toContain("secret");
+    }),
+);
 
 // Hand-written from extractor/common.py's `wait` and `sleep` at the
 // pinned commit, as X's, Tumblr's and Bluesky's readers call them.

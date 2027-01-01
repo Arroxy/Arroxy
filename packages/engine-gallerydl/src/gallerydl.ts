@@ -920,6 +920,15 @@ const extractorError = /^\[(?!download\]|gallery-dl\])[^\]]+\]\[error\] /;
 // Whether `e` is the error gallery-dl's words gave Arroxy no reading of.
 const isGeneric = (e: DownloaderError) => e._tag === "engine_error" && e.code === "gallery_dl";
 
+// `e`, or what the run's last response says in its place (`runOnce`, `unsaid`):
+// where gallery-dl's words say nothing, and where a reader took a 429 for a
+// post that isn't there, as SmugMug's does any answer that isn't JSON.
+const orUnsaid = (e: DownloaderError, unsaid: DownloaderError | undefined) =>
+  isGeneric(e) ||
+  (e._tag === "gone" && unsaid?._tag === "engine_error" && unsaid.code === "rate_limited")
+    ? (unsaid ?? e)
+    : e;
+
 // What a system's error on a file of the run's own means, by its number: any
 // other may pass (`write`).  A name the drive can't hold comes from the site.
 const driveErrors: Readonly<Record<string, readonly [code: string, class_: DownloaderClass]>> = {
@@ -1201,9 +1210,10 @@ export const waitOf = (line: string): number | undefined => {
   const sleep = /^\[[^\]]+\]\[debug\] Sleeping (\d+(?:\.\d+)?) seconds \(/.exec(line)?.[1];
   return sleep === undefined ? undefined : Math.ceil(Number(sleep) * 1000);
 };
-// A response the requests library got, as `-v` logs it (the header's facts),
-// and its status.
-const RESPONSE = /^\[urllib3\.connectionpool\]\[debug\] \S+ "[A-Z]+ \S+ HTTP\/[\d.]+" (\d{3})\b/;
+// A response the requests library got, as `-v` logs it (the header's facts):
+// its site's address and its status.
+const RESPONSE =
+  /^\[urllib3\.connectionpool\]\[debug\] (\S+?)(?::\d+)? "[A-Z]+ \S+ HTTP\/[\d.]+" (\d{3})\b/;
 // A request that got no answer, as `-v` logs it: its error, then which try
 // it was of how many (extractor/common.py, `request`).
 const UNANSWERED = /^\[(?!urllib3\.)[^\]]+\]\[debug\] .+ \(\d+\/\d+\)$/;
@@ -1249,10 +1259,12 @@ const verboseOnly = () => {
 // challenge's, which it holds back, and answers whether anything else was
 // printed.  `whole`: stdout is one JSON array, whose messages go on as
 // lines once the process ends.  `requests`: a probe's, raised by each
-// response its verbose log shows, and told each wait it announces; with it,
-// `refused` says whether the last request of the run was refused or got no
-// answer, and `byApi`, set only where that was a 403 of Pinterest's or Tumblr's
-// API, what it means (`refusedByApi`).
+// response its verbose log shows, and told each wait it announces.  `refused`
+// says whether the last request of the run was refused or got no answer.
+// `unsaid` is what its last response means where the run's own error may not
+// say: any site's 429, which a reader that takes every answer for its API's
+// loses (oauth.py's `request`, at whose 429 with a page Flickr's reader breaks),
+// and a 403 of Pinterest's or Tumblr's API (`refusedByApi`).
 const runOnce = <E>(
   spawner: Spawner["Service"],
   command: Command,
@@ -1269,7 +1281,7 @@ const runOnce = <E>(
     let printed = false;
     let refused = false;
     let apiHost: string | undefined;
-    let byApi: DownloaderError | undefined;
+    let unsaid: DownloaderError | undefined;
     let started = false;
     const take = (l: string) =>
       Effect.suspend(() => {
@@ -1281,15 +1293,21 @@ const runOnce = <E>(
       [
         Stream.runForEach(p.stdout, (l) => (whole ? Effect.sync(() => void out.push(l)) : take(l))),
         Stream.runForEach(p.stderr, (l) => {
-          const response = requests === undefined ? null : RESPONSE.exec(l);
+          const response = RESPONSE.exec(l);
           if (response !== null) {
-            refused = refuses(Number(response[1])) || AT_A_WALL.test(l);
+            const status = Number(response[2]);
+            refused = refuses(status) || AT_A_WALL.test(l);
             apiHost = REFUSED_BY_API.exec(l)?.[1];
-            byApi = apiHost === undefined ? undefined : refusedByApi(apiHost);
-            return requests!.one;
+            unsaid =
+              status === 429
+                ? byStatus(status, `'429 Too Many Requests' for '${response[1]}/'`)
+                : apiHost === undefined
+                  ? undefined
+                  : refusedByApi(apiHost);
+            return requests === undefined ? Effect.void : requests.one;
           }
           const answer = /^\[pinterest\]\[debug\] Server response: (.*)$/.exec(l)?.[1];
-          if (apiHost !== undefined && answer !== undefined) byApi = refusedByApi(apiHost, answer);
+          if (apiHost !== undefined && answer !== undefined) unsaid = refusedByApi(apiHost, answer);
           if (UNANSWERED.test(l)) refused = true;
           started ||= STARTED.test(l);
           const wait = waitOf(l);
@@ -1310,7 +1328,7 @@ const runOnce = <E>(
       printed,
       refused,
       started,
-      ...(byApi === undefined ? {} : { byApi }),
+      ...(unsaid === undefined ? {} : { unsaid }),
     };
   });
 // What `-v` logs as gallery-dl starts on a link it read (`main`, at the pinned commit).
@@ -1324,7 +1342,7 @@ type Ran = {
   readonly held: ReadonlyArray<string>;
   readonly printed: boolean;
   readonly refused: boolean;
-  readonly byApi?: DownloaderError;
+  readonly unsaid?: DownloaderError;
   readonly started: boolean; // on a link, as a verbose run's log says
 };
 // The failure of a verbose run that found its link's file empty, which ends as
@@ -1362,7 +1380,7 @@ const withBrowserRetry = <E, R>(
   });
 
 // Runs gallery-dl to its exit, handing each stdout line to `onLine`, and
-// answers its exit code and stderr: the fetch's run.
+// answers how it ended: the fetch's run.
 const runGalleryDl = <E = never>(
   spawner: Spawner["Service"],
   command: (extra: ReadonlyArray<string>) => Command,
@@ -1373,7 +1391,7 @@ const runGalleryDl = <E = never>(
     const ran = yield* withBrowserRetry(run, (extra) => runOnce(spawner, command(extra), onLine));
     yield* unlinked(ran);
     for (const l of ran.held) yield* onLine(l);
-    return { exit: ran.exit, stderr: ran.stderr };
+    return ran;
   });
 
 // How much of a listing a run passes over, as `--post-range` and
@@ -1502,7 +1520,7 @@ const runJsonRaw = <E>(
     // reader's "could not extract rehydration data" after it logged the
     // site's status, is the logged error's, else the refusal's it left out.
     const told = (e: DownloaderError) =>
-      !isGeneric(e) ? e : !isGeneric(known) ? known : (ran.byApi ?? e);
+      orUnsaid(isGeneric(e) && !isGeneric(known) ? known : e, ran.unsaid);
     if (failed !== undefined) {
       const error = str(failed.kwdict, "error") ?? "";
       const message = str(failed.kwdict, "message") ?? "";
@@ -2974,7 +2992,8 @@ const instance = (
                     "-o",
                     `extractor.module-sources=${JSON.stringify([path.join(addOn, "gallerydl"), null])}`,
                   ]),
-              // Its log alone says that it read its link (`unlinked`).
+              // Its log alone says that it read its link (`unlinked`), and a
+              // refusal its error leaves out (`runOnce`).
               "-v",
               ...(rate === undefined
                 ? []
@@ -3018,10 +3037,13 @@ const instance = (
         run,
       );
       if (ran.exit !== 0) {
-        const error = classifyLog(ran.stderr, ran.exit);
+        const logged = classifyLog(ran.stderr, ran.exit);
+        const error = orUnsaid(logged, ran.unsaid);
+        // A file's address, never the site's API, which `unsaid` is of.
         const refused =
-          error._tag === "gone" ||
-          (error._tag === "engine_error" && ["sign_in", "http_status"].includes(error.code));
+          error === logged &&
+          (error._tag === "gone" ||
+            (error._tag === "engine_error" && ["sign_in", "http_status"].includes(error.code)));
         // An address of its own that is no longer good says nothing of the post.
         if (d.direct === true && refused)
           return yield* Effect.fail(engineError("files_changed", reprobe, String(error._tag)));
