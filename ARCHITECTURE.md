@@ -696,6 +696,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   The hour counts what goes out on one connection, and is kept over a restart, as is a pause, whatever began it, but one of seconds that only a download, subtitles or a picture did (`keepPace`).
   Each kind of request has its own: a look-up, and a search for a name, waits out the pause and counts in the hour, not among those at once; a download counts among those, and waits out the pause only where the site itself serves its files (`Rule.filesApart`); subtitles and pictures have light limits of their own, 3 at once; a video playing has none.
   As an account, subtitles and pictures keep its pause too where the site itself serves the files.
+  An account's pause counts from the latest start as it or later request of a look-up, and while a long list is read its entries' look-ups go between two of the list's requests, about one in three pauses (`Pass.asksAgain`).
+  Why: the site sees requests, not look-ups, and a list's first file was asked for together with the list's own last page; yet the files of a list of thousands shouldn't wait an hour for its end.
   An account keeps to numbers of its own within the site's, so a second account adds no speed.
   Why: a site counts what it is asked, not how many files come of it, and one number for all let long downloads hold back look-ups and an hour of 100 mean 50 videos.
   The first 3 look-ups a person waits on, one after another, skip the pause, and each pause that passes with none sent gives one back, as an account the longer of its pause and the site's; they count in the hour all the same.

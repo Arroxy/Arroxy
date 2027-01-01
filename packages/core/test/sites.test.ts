@@ -3995,6 +3995,42 @@ it.effect.each([
     }),
 );
 
+// Bug: the pause counted from a look-up's start alone, so a list's first file was
+// looked up in the same second as the list's own last request.
+it.effect(
+  "an account's pause counts from the latest request of a look-up, and while a long list is read the account's others go between two of its requests, never with one, and never wait for its end",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* signedInAt(h, "example.org");
+      const look = (task: string) => h.probe(task, `https://example.org/${task}`);
+      const asks = (c: Call, n: number) => (c.report as ProbeReport).requests(n);
+      expect(yield* look("list")).toEqual({ _tag: "started" });
+      const list = yield* h.call;
+      yield* asks(list, 1);
+      yield* TestClock.adjust("10 seconds");
+      yield* asks(list, 2);
+      expect(yield* look("first")).toMatchObject({ _tag: "hold", hold: { code: "pacing" } });
+      yield* h.finish(list, { ok: probed(list.link) });
+      expect(yield* look("first")).toMatchObject({ hold: { code: "pacing", until: 19 * S } });
+
+      yield* TestClock.adjust("1 minute");
+      expect(yield* look("long")).toEqual({ _tag: "started" });
+      const long = yield* h.call;
+      const went: Array<string> = [];
+      for (let n = 1; n <= 6; n++) {
+        if (n > 1 && (yield* look("first"))._tag === "started") went.push(`before request ${n}`);
+        yield* asks(long, n);
+        if ((yield* look("first"))._tag === "started") went.push(`with request ${n}`);
+        yield* TestClock.adjust("5 seconds");
+        if ((yield* look("first"))._tag === "started") went.push("between two");
+        if (went.length > 0) break;
+        yield* TestClock.adjust("4 seconds");
+      }
+      expect(went).toEqual(["between two"]);
+    }),
+);
+
 // Bug: the queue offers one of the steps a site's cap held once a request ends.
 // Where that one got the spacing's time, or its account's hour, and was then
 // paused, nothing woke the others.

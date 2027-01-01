@@ -6908,11 +6908,14 @@ export const makeSites = Effect.fn(function* (deps: {
   // after a restart another step's first progress answers.
   // `came`: this attempt's first progress past where it began, on whatever an
   // earlier one had.
+  // `asksAgain`: its tool sent another request after its first.
   const report = (
     step: StepRef,
     answered: Effect.Effect<void>,
+    asksAgain: Effect.Effect<void>,
     came?: Effect.Effect<void>,
   ): ProbeReport => {
+    let asked = 1;
     // The bytes, or what it counts, this attempt last had, and began with.
     let last: number | undefined;
     let began: number | undefined;
@@ -6965,8 +6968,13 @@ export const makeSites = Effect.fn(function* (deps: {
       // A probe given no walk lists nothing (see `probeAttempt`).
       list: () => Effect.void,
       entries: () => Effect.succeed("enough"),
+      requests: (n) =>
+        Effect.suspend(() => {
+          if (n <= asked) return Effect.void;
+          asked = n;
+          return asksAgain;
+        }),
       // Read only for a probe's ceilings (`ceilinged`).
-      requests: () => Effect.void,
       waiting: () => Effect.void,
     };
   };
@@ -9189,6 +9197,7 @@ export const makeSites = Effect.fn(function* (deps: {
               ...report(
                 step,
                 answered,
+                pass.asksAgain,
                 request === "probe" ? undefined : pass.answered({ _tag: "served" }),
               ),
               ...(share === undefined ? {} : { used: share.used }),
