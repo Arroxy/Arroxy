@@ -22,7 +22,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pnpmSync } from "./launch.ts";
-import { migrations } from "../packages/core/src/db.ts";
+import { migrations, SCHEMA } from "../packages/core/src/db.ts";
 import { DOWNLOAD_LINK } from "../packages/core/src/feeds.ts";
 import { migrationHash, savedFolder, savedReleases } from "./saved-databases.ts";
 import * as fixture from "../packages/fixture-site/src/site.ts";
@@ -64,7 +64,8 @@ const file = path.join(out, `${version}.db`);
 let inventory: Obj;
 let schema: number;
 try {
-  const ran = await runScenario(SCENARIO, folder);
+  // As a release runs it: with every area on, the database has tables no user's has.
+  const ran = await runScenario(SCENARIO, folder, undefined, true);
   if (ran._tag !== "reached") throw new Error(`the scenario did not run: ${ran._tag}`);
 
   // What a person finds after an upgrade, read through the contract.
@@ -126,6 +127,8 @@ try {
   db.exec("VACUUM");
   schema = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
   db.close();
+  if (schema !== SCHEMA)
+    throw new Error(`the core wrote schema ${schema}, where a release has ${SCHEMA}`);
   fs.rmSync(`${file}-wal`, { force: true });
   fs.rmSync(`${file}-shm`, { force: true });
 } finally {

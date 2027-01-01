@@ -1,6 +1,6 @@
 {
-  "provenance": "captured: Arroxy 1.4.0's core at commit f149965a541d4cb22eb5a644f85ec51958625516, 2027-01-01, by `node scripts/save-in-flight.ts 1.4.0 --core <a checkout of that commit>`, every download made through its contract against the fixture site; the core stopped as Quit stops it, its database written out by VACUUM",
-  "saved": 1798786974286,
+  "provenance": "captured: Arroxy 1.4.0's core at commit ac6f8bb2a94c616fed5094fd95b5942c43691eab, 2027-01-01, by `node scripts/save-in-flight.ts 1.4.0 --core <a checkout of that commit>`, every download made through its contract against the fixture site; the core stopped as Quit stops it, its database written out by VACUUM",
+  "saved": 1798828026379,
   "migrations": [
     "c03eeb8f72751fe1aa04a83ccb0ccb05bd25e0f1b53b9f927a737605e94ce3dc",
     "b8162dff6d0ea58898027f8582ca3cf45c9d5673993b05b18dc5c2a7874d41d6",
@@ -52,14 +52,15 @@
     "b02834270cd92ae2fcea7e4ab612ccb9e1047ae74d76f055a5c69bc4148ea7bf",
     "fa260bd15dec78613f6b2e0a096dc61289cd4f6e33b001a2f3b62200f1c8b821",
     "d98c85736b9a11152107313c063635faf76b2d9bbd77aebcb09326e9ea91063e",
-    "62eb77bd1fa0387844c132f5e85539be4479be3efbbf8e25b20d4980d570c3d6"
+    "62eb77bd1fa0387844c132f5e85539be4479be3efbbf8e25b20d4980d570c3d6",
+    "022070d998030e1ba63ba976182271383fa39911a67d2b653d689dba215b9f59"
   ],
-  "proxy": "http://127.0.0.1:59347",
-  "folder": "/tmp/arroxy-in-flight-quit-EWifR8",
+  "proxy": "http://127.0.0.1:63934",
+  "folder": "/tmp/arroxy-in-flight-quit-PxTJCk",
   "cookie": "alice-1",
   "tasks": [
     {
-      "id": "t_vxyywrqjcxwswd36",
+      "id": "t_91hmavng939q49c3",
       "link": "http://fixture.test/item/had",
       "state": "done",
       "wait": null,
@@ -69,7 +70,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_md7vj6g6kch8x4rt",
+      "id": "t_gswkx5asr7735bpm",
       "link": "http://b.fixture.test/item/b1",
       "state": "done",
       "wait": null,
@@ -79,7 +80,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_dd1zm7asey5pqjap",
+      "id": "t_f3k2t47324bcmf7f",
       "link": "http://b.fixture.test/item/b4",
       "state": "queued",
       "wait": "paused",
@@ -89,7 +90,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_ra5es8h3wh9r4qdd",
+      "id": "t_hnvj8k8cvt5c8se6",
       "link": "http://fixture.test/item/cut",
       "state": "active",
       "wait": "paused",
@@ -99,7 +100,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_n445qgwtw2pcze6x",
+      "id": "t_442vazzyqscazest",
       "link": "http://fixture.test/item/cancelled",
       "state": "cancelled",
       "wait": null,
@@ -109,7 +110,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_55hkq1rs4aytzwyk",
+      "id": "t_5teccf9zefavfemq",
       "link": "http://fixture.test/item/over",
       "state": "queued",
       "wait": "paused",
@@ -119,7 +120,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_r9aqwdtgwhxhepyv",
+      "id": "t_p6desmrsc5yb9rbq",
       "link": "http://fixture.test/list/mixed",
       "state": "done",
       "wait": null,
@@ -129,7 +130,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_5nvx17a5cs0v4rgq",
+      "id": "t_2t4m48jvkpa21vdg",
       "link": "http://fixture.test/item/mixed1",
       "state": "done",
       "wait": null,
@@ -139,7 +140,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_rz33y92evxdan6nr",
+      "id": "t_hvjzbjz33hac0js8",
       "link": "http://fixture.test/item/mixed2",
       "state": "queued",
       "wait": "paused",
@@ -149,7 +150,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_74a14bv03nxdtd9c",
+      "id": "t_qg0gy7end1axwc0d",
       "link": "http://fixture.test/item/mixed3",
       "state": "active",
       "wait": "paused",
@@ -159,7 +160,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_hewarmv8wa85exat",
+      "id": "t_x19qqp8w25my52pj",
       "link": "http://fixture.test/item/mixed4",
       "state": "queued",
       "wait": "paused",
@@ -169,7 +170,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_9h5pdxvkjn6vzh2r",
+      "id": "t_h6hczjtfk0ygsh4g",
       "link": "http://fixture.test/item/mixed5",
       "state": "queued",
       "wait": "paused",
@@ -179,7 +180,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_bewz41cxxnsaxx29",
+      "id": "t_fw4vjs8ehdsjfp4a",
       "link": "http://fixture.test/item/paused",
       "state": "queued",
       "wait": "paused",
@@ -189,7 +190,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_jn1xe01jt50cgsta",
+      "id": "t_z0q981n82kp49jgb",
       "link": "http://fixture.test/item/limited",
       "state": "queued",
       "wait": "paused",
@@ -199,17 +200,17 @@
       "speedLimit": 1000000
     },
     {
-      "id": "t_ksc3kzvkeqgz6de2",
+      "id": "t_3ry8rck1t1v5jksr",
       "link": "http://fixture.test/item/later",
       "state": "queued",
       "wait": "held",
       "hold": "starts_at",
-      "until": "2027-01-01T13:02:53.253000Z",
+      "until": "2027-01-02T00:27:05.255000Z",
       "section": "inLine",
       "speedLimit": null
     },
     {
-      "id": "t_kpt8nfy64v2wehey",
+      "id": "t_t901mxy7p4jddpg6",
       "link": "http://fixture.test/item/gone",
       "state": "failed",
       "wait": null,
@@ -219,7 +220,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_5jgp8xbt77rqtxvw",
+      "id": "t_chw5y4m1zy51av41",
       "link": "http://f.fixture.test/item/f1",
       "state": "queued",
       "wait": "held",
@@ -229,7 +230,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_tqzfpn3w90wkb5vc",
+      "id": "t_twxv1ddhyg3k08db",
       "link": "http://e.fixture.test/item/e1",
       "state": "queued",
       "wait": "held",
@@ -239,97 +240,97 @@
       "speedLimit": null
     },
     {
-      "id": "t_v6wvd6x1tb9b22dn",
+      "id": "t_sq53j5yjn3p4mqbb",
       "link": "http://d.fixture.test/item/d1",
       "state": "queued",
       "wait": "held",
       "hold": "turned_away",
-      "until": "2027-01-01T07:32:53.445136Z",
+      "until": "2027-01-01T18:57:05.437330Z",
       "section": "inLine",
       "speedLimit": null
     },
     {
-      "id": "t_vf9khsjcph58akdq",
+      "id": "t_aqjfcs0xndqtnawe",
       "link": "http://d.fixture.test/item/d2",
       "state": "queued",
       "wait": "held",
       "hold": "turned_away",
-      "until": "2027-01-01T07:32:53.445136Z",
+      "until": "2027-01-01T18:57:05.437330Z",
       "section": "inLine",
       "speedLimit": null
     },
     {
-      "id": "t_1w3mx9b6kbh6b805",
+      "id": "t_e6wrcdfxc9fhh3cp",
       "link": "http://c.fixture.test/item/c1",
       "state": "queued",
       "wait": "held",
       "hold": "cooldown",
-      "until": "2027-01-01T08:02:53.499869Z",
+      "until": "2027-01-01T19:27:05.487563Z",
       "section": "inLine",
       "speedLimit": null
     },
     {
-      "id": "t_05tqahvf2bq2d0cb",
+      "id": "t_0va4064y1dsdhkk3",
       "link": "http://c.fixture.test/item/c2",
       "state": "queued",
       "wait": "held",
       "hold": "cooldown",
-      "until": "2027-01-01T08:02:53.499869Z",
+      "until": "2027-01-01T19:27:05.487563Z",
       "section": "inLine",
       "speedLimit": null
     },
     {
-      "id": "t_566cx3yt3d5ht2cp",
+      "id": "t_k6tqv2yayc1k237c",
       "link": "http://c.fixture.test/item/c3",
       "state": "queued",
       "wait": "held",
       "hold": "cooldown",
-      "until": "2027-01-01T08:02:53.499869Z",
+      "until": "2027-01-01T19:27:05.487563Z",
       "section": "inLine",
       "speedLimit": null
     },
     {
-      "id": "t_wv6k0pbwjech89b9",
+      "id": "t_r9cm2tv5g3kdxm50",
       "link": "http://b.fixture.test/item/b2",
       "state": "queued",
       "wait": "held",
       "hold": "cooldown",
-      "until": "2027-01-01T08:02:53.560211Z",
+      "until": "2027-01-01T19:27:05.542086Z",
       "section": "inLine",
       "speedLimit": null
     },
     {
-      "id": "t_80ahqsbntf8sc1wk",
+      "id": "t_6x8178fmstccj6gj",
       "link": "http://b.fixture.test/item/b3",
       "state": "queued",
       "wait": "held",
       "hold": "cooldown",
-      "until": "2027-01-01T08:02:53.560211Z",
+      "until": "2027-01-01T19:27:05.542086Z",
       "section": "inLine",
       "speedLimit": null
     },
     {
-      "id": "t_01mp0j605hzh91hf",
+      "id": "t_brgk85ymhct5881p",
       "link": "http://g.fixture.test/item/g1",
       "state": "queued",
       "wait": "held",
       "hold": "allowance",
-      "until": "2027-01-01T09:02:53.490000Z",
+      "until": "2027-01-01T20:27:05.480000Z",
       "section": "inLine",
       "speedLimit": null
     },
     {
-      "id": "t_qe11wcn004h8gysv",
+      "id": "t_5be4rk35ev747e4g",
       "link": "http://h.fixture.test/item/h1",
       "state": "queued",
       "wait": "held",
       "hold": "live_processing",
-      "until": "2027-01-01T07:17:53.657191Z",
+      "until": "2027-01-01T18:42:05.633095Z",
       "section": "inLine",
       "speedLimit": null
     },
     {
-      "id": "t_vgecywcz4z1xndra",
+      "id": "t_n8dp36cdg8xjpks1",
       "link": "http://fixture.test/item/choose",
       "state": "queued",
       "wait": "question",
@@ -339,7 +340,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_tbvwse290vjds5j3",
+      "id": "t_dqs1r7w0wczy9x2n",
       "link": "http://fixture.test/list/asks",
       "state": "active",
       "wait": "question",
@@ -349,7 +350,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_nk7sg8a3v4mmrftm",
+      "id": "t_qkfehet90s5pf6k3",
       "link": "http://fixture.test/list/held",
       "state": "queued",
       "wait": "paused",
@@ -359,7 +360,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_9esxpy2nmvanfst1",
+      "id": "t_t3hzdq35y9tjhs9f",
       "link": "http://fixture.test/list/half",
       "state": "done",
       "wait": null,
@@ -369,7 +370,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_cq49jyz25n1mr52t",
+      "id": "t_3zngtc6dw77bpw89",
       "link": "http://fixture.test/item/half1",
       "state": "done",
       "wait": null,
@@ -379,17 +380,17 @@
       "speedLimit": null
     },
     {
-      "id": "t_dbpqmq4ada44wm1d",
+      "id": "t_k7kafgccwbanfrj7",
       "link": "http://fixture.test/item/half2",
-      "state": "queued",
-      "wait": "held",
-      "hold": "slot",
+      "state": "done",
+      "wait": null,
+      "hold": null,
       "until": null,
-      "section": "inLine",
+      "section": "done",
       "speedLimit": null
     },
     {
-      "id": "t_grtcxnk8t4qh16rp",
+      "id": "t_jy51r45bg91f0ysb",
       "link": "http://fixture.test/item/half3",
       "state": "active",
       "wait": null,
@@ -399,17 +400,17 @@
       "speedLimit": null
     },
     {
-      "id": "t_08pf9aj1dggtxhck",
+      "id": "t_f1hke01gxtjsxyzy",
       "link": "http://fixture.test/item/half4",
-      "state": "queued",
-      "wait": "held",
-      "hold": "slot",
+      "state": "done",
+      "wait": null,
+      "hold": null,
       "until": null,
-      "section": "inLine",
+      "section": "done",
       "speedLimit": null
     },
     {
-      "id": "t_ea13jzsvwn3mgwxy",
+      "id": "t_amxr2b4bwm94xde7",
       "link": "http://fixture.test/item/half5",
       "state": "queued",
       "wait": "held",
@@ -419,17 +420,17 @@
       "speedLimit": null
     },
     {
-      "id": "t_t5tfw8h6derqm655",
+      "id": "t_h4y1tjy15wjrps0e",
       "link": "http://fixture.test/item/half6",
-      "state": "queued",
-      "wait": "held",
-      "hold": "slot",
+      "state": "done",
+      "wait": null,
+      "hold": null,
       "until": null,
-      "section": "inLine",
+      "section": "done",
       "speedLimit": null
     },
     {
-      "id": "t_yfb34hnjb9r3att0",
+      "id": "t_xvskav73jxapaxzh",
       "link": "http://fixture.test/item/turn1",
       "state": "queued",
       "wait": "held",
@@ -439,7 +440,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_85ebqkmgnsdpf6yz",
+      "id": "t_smhjaawchz1tvhs4",
       "link": "http://fixture.test/item/turn2",
       "state": "queued",
       "wait": "held",
@@ -449,7 +450,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_h2xpv9fv5spfcg4e",
+      "id": "t_2aazvq4sw4t67q55",
       "link": "http://fixture.test/list/pages",
       "state": "active",
       "wait": null,
@@ -459,7 +460,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_shg8916fkstzn413",
+      "id": "t_3jche40t7y9dxzcr",
       "link": "http://fixture.test/item/pages1",
       "state": "queued",
       "wait": "turn",
@@ -469,7 +470,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_tcx6vb9dqdp7x3sm",
+      "id": "t_rmfm95ed3awww4fq",
       "link": "http://fixture.test/item/pages2",
       "state": "queued",
       "wait": "turn",
@@ -479,7 +480,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_gat1dhbafd7m6wtv",
+      "id": "t_bnv7pprdg2tccrw7",
       "link": "http://fixture.test/list/judge",
       "state": "active",
       "wait": null,
@@ -489,7 +490,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_hwzpmd4pf0m389at",
+      "id": "t_fge66kd7cnede4wk",
       "link": "http://fixture.test/item/judge1",
       "state": "queued",
       "wait": null,
@@ -499,7 +500,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_bfdr7p78n1dznfde",
+      "id": "t_tw5jkpzp48ha4deh",
       "link": "http://fixture.test/item/judge2",
       "state": "queued",
       "wait": null,
@@ -509,7 +510,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_5k9a2f3g5m0p2x8g",
+      "id": "t_pqt3pwhjdx1hm3ep",
       "link": "http://fixture.test/item/judge3",
       "state": "queued",
       "wait": null,
@@ -519,7 +520,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_r3nw1yansm4a9fcz",
+      "id": "t_km51pfmbbkxd9661",
       "link": "http://fixture.test/item/judge4",
       "state": "queued",
       "wait": null,
@@ -529,7 +530,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_mrmzks68wby3xqtv",
+      "id": "t_rp3c91dabzp7va2w",
       "link": "http://fixture.test/item/judge5",
       "state": "queued",
       "wait": null,
@@ -539,7 +540,7 @@
       "speedLimit": null
     },
     {
-      "id": "t_zsz2wwqxv2a4sh90",
+      "id": "t_5rgq4tr1yksftr2b",
       "link": "http://fixture.test/item/judge6",
       "state": "queued",
       "wait": null,
@@ -552,7 +553,7 @@
   "settings": {
     "route": {
       "_tag": "proxy",
-      "url": "http://127.0.0.1:59347"
+      "url": "http://127.0.0.1:63934"
     },
     "slots.network": 1,
     "slots.probe": 8,
@@ -560,43 +561,43 @@
   },
   "files": [
     {
-      "path": ".arroxy-t_74a14bv03nxdtd9c/.kept.fetch.json",
-      "text": "{\"original.mp4.part\":{\"size\":20000},\"original.mp4.part.etag\":{\"text\":\"\\\"351af28e30f764660fe52bf299accad5\\\"\"}}"
-    },
-    {
-      "path": ".arroxy-t_74a14bv03nxdtd9c/original.mp4.part",
-      "item": "mixed3",
-      "bytes": 20000
-    },
-    {
-      "path": ".arroxy-t_74a14bv03nxdtd9c/original.mp4.part.etag",
-      "text": "\"351af28e30f764660fe52bf299accad5\""
-    },
-    {
-      "path": ".arroxy-t_grtcxnk8t4qh16rp/.kept.fetch.json",
-      "text": "{\"original.mp4.part\":{\"size\":20000},\"original.mp4.part.etag\":{\"text\":\"\\\"27a0109254e550a083e1b6f6738c6ada\\\"\"}}"
-    },
-    {
-      "path": ".arroxy-t_grtcxnk8t4qh16rp/original.mp4.part",
-      "item": "half3",
-      "bytes": 20000
-    },
-    {
-      "path": ".arroxy-t_grtcxnk8t4qh16rp/original.mp4.part.etag",
-      "text": "\"27a0109254e550a083e1b6f6738c6ada\""
-    },
-    {
-      "path": ".arroxy-t_ra5es8h3wh9r4qdd/.kept.fetch.json",
+      "path": ".arroxy-t_hnvj8k8cvt5c8se6/.kept.fetch.json",
       "text": "{\"original.mp4.part\":{\"size\":20000},\"original.mp4.part.etag\":{\"text\":\"\\\"94e3fc5542812eb0dacc5cb6ac5788c0\\\"\"}}"
     },
     {
-      "path": ".arroxy-t_ra5es8h3wh9r4qdd/original.mp4.part",
+      "path": ".arroxy-t_hnvj8k8cvt5c8se6/original.mp4.part",
       "item": "cut",
       "bytes": 20000
     },
     {
-      "path": ".arroxy-t_ra5es8h3wh9r4qdd/original.mp4.part.etag",
+      "path": ".arroxy-t_hnvj8k8cvt5c8se6/original.mp4.part.etag",
       "text": "\"94e3fc5542812eb0dacc5cb6ac5788c0\""
+    },
+    {
+      "path": ".arroxy-t_jy51r45bg91f0ysb/.kept.fetch.json",
+      "text": "{\"original.mp4.part\":{\"size\":20000},\"original.mp4.part.etag\":{\"text\":\"\\\"27a0109254e550a083e1b6f6738c6ada\\\"\"}}"
+    },
+    {
+      "path": ".arroxy-t_jy51r45bg91f0ysb/original.mp4.part",
+      "item": "half3",
+      "bytes": 20000
+    },
+    {
+      "path": ".arroxy-t_jy51r45bg91f0ysb/original.mp4.part.etag",
+      "text": "\"27a0109254e550a083e1b6f6738c6ada\""
+    },
+    {
+      "path": ".arroxy-t_qg0gy7end1axwc0d/.kept.fetch.json",
+      "text": "{\"original.mp4.part\":{\"size\":20000},\"original.mp4.part.etag\":{\"text\":\"\\\"351af28e30f764660fe52bf299accad5\\\"\"}}"
+    },
+    {
+      "path": ".arroxy-t_qg0gy7end1axwc0d/original.mp4.part",
+      "item": "mixed3",
+      "bytes": 20000
+    },
+    {
+      "path": ".arroxy-t_qg0gy7end1axwc0d/original.mp4.part.etag",
+      "text": "\"351af28e30f764660fe52bf299accad5\""
     },
     {
       "path": "Fixture b1 [b1].mp4",
@@ -614,8 +615,23 @@
       "bytes": 49152
     },
     {
+      "path": "List half/Fixture half2 [half2].mp4",
+      "item": "half2",
+      "bytes": 49152
+    },
+    {
+      "path": "List half/Fixture half4 [half4].mp4",
+      "item": "half4",
+      "bytes": 49152
+    },
+    {
+      "path": "List half/Fixture half6 [half6].mp4",
+      "item": "half6",
+      "bytes": 49152
+    },
+    {
       "path": "List half/List half.m3u",
-      "text": "#EXTM3U\n#EXTINF:-1,Fixture half1\nFixture half1 [half1].mp4\n"
+      "text": "#EXTM3U\n#EXTINF:-1,Fixture half1\nFixture half1 [half1].mp4\n#EXTINF:-1,Fixture half2\nFixture half2 [half2].mp4\n#EXTINF:-1,Fixture half4\nFixture half4 [half4].mp4\n#EXTINF:-1,Fixture half6\nFixture half6 [half6].mp4\n"
     },
     {
       "path": "List mixed/Fixture mixed1 [mixed1].mp4",

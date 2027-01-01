@@ -1,6 +1,6 @@
 {
-  "provenance": "captured: Arroxy 1.4.0's core, 2027-01-01, at commit f149965a541d4cb22eb5a644f85ec51958625516, by `node scripts/save-database.ts 1.4.0`: the dev scenario ended-downloads, then a paused add, a new profile and the limits of all other sites, all through the contract; the daemon stopped, the file checkpointed and VACUUMed",
-  "schema": 51,
+  "provenance": "captured: Arroxy 1.4.0's core, 2027-01-01, at commit ac6f8bb2a94c616fed5094fd95b5942c43691eab, by `node scripts/save-database.ts 1.4.0`: the dev scenario ended-downloads, then a paused add, a new profile and the limits of all other sites, all through the contract; the daemon stopped, the file checkpointed and VACUUMed",
+  "schema": 52,
   "migrations": [
     "c03eeb8f72751fe1aa04a83ccb0ccb05bd25e0f1b53b9f927a737605e94ce3dc",
     "b8162dff6d0ea58898027f8582ca3cf45c9d5673993b05b18dc5c2a7874d41d6",
@@ -52,36 +52,37 @@
     "b02834270cd92ae2fcea7e4ab612ccb9e1047ae74d76f055a5c69bc4148ea7bf",
     "fa260bd15dec78613f6b2e0a096dc61289cd4f6e33b001a2f3b62200f1c8b821",
     "d98c85736b9a11152107313c063635faf76b2d9bbd77aebcb09326e9ea91063e",
-    "62eb77bd1fa0387844c132f5e85539be4479be3efbbf8e25b20d4980d570c3d6"
+    "62eb77bd1fa0387844c132f5e85539be4479be3efbbf8e25b20d4980d570c3d6",
+    "022070d998030e1ba63ba976182271383fa39911a67d2b653d689dba215b9f59"
   ],
   "inventory": {
     "tasks": [
       {
-        "id": "t_ffqqkwbwdnm2vp19",
+        "id": "t_tz3cz2wzav5cxksd",
         "state": "done",
         "wait": null,
         "link": "http://fixture.test/item/q001"
       },
       {
-        "id": "t_aynf3dc1kf2be39k",
+        "id": "t_n3s290tg11mccfq0",
         "state": "done",
         "wait": null,
         "link": "http://fixture.test/item/q002"
       },
       {
-        "id": "t_jswm3amtgx680bc3",
+        "id": "t_m4qkm6c3fywnjhqs",
         "state": "cancelled",
         "wait": null,
         "link": "http://fixture.test/item/q003"
       },
       {
-        "id": "t_am3zbx5evnj0we57",
+        "id": "t_nwv7z67jazc6zn6f",
         "state": "failed",
         "wait": null,
         "link": "http://fixture.test/item/q004"
       },
       {
-        "id": "t_7djazg27nzg4pkp8",
+        "id": "t_xgw9t046wwmkp3e0",
         "state": "queued",
         "wait": {
           "_tag": "paused",
@@ -93,7 +94,7 @@
     "results": ["Fixture q002", "Fixture q001"],
     "profiles": [
       {
-        "key": "p_t6f3n0c1btbnvq72",
+        "key": "p_8t0myn920wdrchhc",
         "name": "Saved profile",
         "layer": {
           "quality.height": {
