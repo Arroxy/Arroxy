@@ -459,7 +459,7 @@
     "allowed": "İzin verdim",
     "newLead": "Önceki Arroxy'nizde olmayan iki özellik:",
     "newLeadOne": "Önceki Arroxy'nizde olmayan bir özellik:",
-    "reportsWhat": "Arroxy; sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını ve kendi araçlarının kurulumunun nasıl gittiğini gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zekâ ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz (diğer dosyalar için ZIP veya PDF gibi dosya türleri de bildirilir, dosya adları ise hiçbir zaman bildirilmez), değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez. Raporlar hangi sitelerin bozulduğunu gösterir, böylece bu siteler daha çabuk düzeltilir. Siz yanıt verene kadar hiçbir şey gönderilmez; daha sonra İndirmeler ekranında da yanıt verebilirsiniz.",
+    "reportsWhat": "Arroxy; sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını, YouTube'un anti-bot kodu isteyip istemediğini ve bu kodu alıp almadığını ve kendi araçlarının kurulumunun nasıl gittiğini gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zekâ ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz (diğer dosyalar için ZIP veya PDF gibi dosya türleri de bildirilir, dosya adları ise hiçbir zaman bildirilmez), değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez. Raporlar hangi sitelerin bozulduğunu gösterir, böylece bu siteler daha çabuk düzeltilir. Siz yanıt verene kadar hiçbir şey gönderilmez; daha sonra İndirmeler ekranında da yanıt verebilirsiniz.",
     "fromEarlier": "Önceki Arroxy'nizden",
     "reportsWait": "Kullanım raporları sorusu “İndirmeler” ekranında bekliyor.",
     "inSettings": "Tüm seçimleriniz Ayarlar ekranında.",
@@ -644,6 +644,7 @@
     "hidden": "{count, plural, one {Bu filtre sizi bekleyen # öğeyi gizliyor} other {Bu filtre sizi bekleyen # öğeyi gizliyor}}",
     "view": "Görünüm",
     "viewAs": {
+      "line": "Sırada",
       "cards": "Kartlar",
       "table": "Tablo"
     },
@@ -688,6 +689,68 @@
         "name": "Belge",
         "how": "Bir web sayfasında PDF dosyasının bağlantısına sağ tıklayıp bağlantıyı kopyalayın."
       }
+    },
+    "line": {
+      "here": "Bu bilgisayar",
+      "allSites": "Tüm siteler",
+      "allLimits": "Tüm sınırlar",
+      "freeSlot": "Boş indirme yuvası",
+      "next": "Sıradaki",
+      "waiting": "Bekliyor",
+      "after": "Ondan sonra",
+      "others": "Diğer bekleyenler",
+      "more": "ve {count} tane daha",
+      "showMore": "Daha fazla göster",
+      "paused": "{count} duraklatıldı",
+      "noMatch": "Sırada “{text}” ile eşleşen bir şey yok",
+      "found": "{count, plural, one {# bulundu} other {# bulundu}}",
+      "place": "Sıradaki yeri: {place}",
+      "lookedUp": "Sorgulandı",
+      "lookingUp": "Sorgulanıyor",
+      "door": {
+        "open": "Açık",
+        "trying": "Bir indirme deniyor",
+        "slow_down": "Yavaşlamamızı istedi",
+        "blocked": "Bu ağı reddetti",
+        "bot_check": "Bot olup olmadığımızı sordu",
+        "unclear": "Neden belirtmeden reddetti",
+        "noAnswer": "Yanıt yok",
+        "of": "{who}: {says}",
+        "closed": "Arroxy'ye kapalı"
+      },
+      "holds": {
+        "closed": "Sonraki denemeyi bekliyor",
+        "trying": "Bir indirme siteyi denerken bekliyor",
+        "pause": "İstekler arasında bekleme",
+        "hour": "Saatlik istek sınırına ulaşıldı",
+        "full": "Başka bir indirmenin bitmesini bekliyor",
+        "slot": "Tüm indirme yuvaları dolu"
+      },
+      "limits": {
+        "site": "Site",
+        "signedOut": "Oturum kapalı",
+        "account": "Hesabınız",
+        "accountOf": "Hesabınız {n}",
+        "accountBefore": "Önceki hesap {n}",
+        "atOnce": "Aynı anda",
+        "pause": "Bekleme",
+        "hour": "Saatte",
+        "noLimit": "Sınır yok",
+        "noPause": "Yok",
+        "named": "Siteye göre",
+        "guess": "Tahminimiz",
+        "less": "{what}: azalt",
+        "more": "{what}: artır",
+        "own": "Arroxy'nin değerleri: {numbers}",
+        "reset": "Sıfırla",
+        "pushed": "Arroxy'nin bu siteden isteyeceğinden fazla: site daha erken reddedebilir.",
+        "pushedAccount": "Arroxy'nin hesabınızla isteyeceğinden fazla: site hesabınızı kilitleyebilir.",
+        "keep": "Böyle kalsın: {number}",
+        "change": "Değiştir: {number}",
+        "fromOthers": "“Diğer tüm siteler” ile aynı",
+        "inSettings": "Tüm sitelerin sınırları"
+      },
+      "needYou": "{count, plural, one {# sizi bekliyor} other {# sizi bekliyor}}"
     }
   },
   "table": {
@@ -977,7 +1040,9 @@
       "drop": "{count, plural, one {Kopyalanan bağlantıyı kaldır} other {Kopyalanan bağlantıları kaldır}}"
     },
     "links": {
-      "label": "İndirilecek bağlantılar"
+      "label": "İndirilecek bağlantılar",
+      "placeholder": "Neredeyse her dosyanın bağlantısını yapıştırın",
+      "placeholderNarrow": "Bağlantı yapıştırın"
     }
   },
   "pastePane": {
@@ -1207,7 +1272,8 @@
         "duration": "Sitesi bu bilgiyi vermeyen girdiler dışarıda bırakılmaz.",
         "date": "Sitesi bu bilgiyi vermeyen girdiler dışarıda bırakılmaz.",
         "views": "Sitesi bu bilgiyi vermeyen girdiler dışarıda bırakılmaz.",
-        "size": "Sitesi bu bilgiyi vermeyen girdiler dışarıda bırakılmaz."
+        "size": "Sitesi bu bilgiyi vermeyen girdiler dışarıda bırakılmaz.",
+        "language": "Bir oynatma listesindeki, kanaldaki veya birden çok video getiren bir arama sonuçları bağlantısındaki başka dillerdeki videoları dışarıda bırakır. Sitesi dilini belirtmeyen videolar dışarıda bırakılmaz. Tek başına eklenen bir bağlantı her zaman indirilir. Duymayı tercih ettiğiniz ses için “Ses parçaları” seçeneğini kullanın."
       },
       "convert": {
         "quality": "Arroxy bunu her kodlayıcının kendi ayarına çevirir; böylece ekran kartında da işlemcide de aynı anlama gelir.",
@@ -1385,6 +1451,7 @@
       "drive": "Kaydedilirken dosyanın bir kısmı sürücüde kayboldu. Bir şey yapmanız gerekmiyor."
     },
     "tab": {
+      "line": "Sırada",
       "files": "Dosyalar",
       "choices": "Seçenekler",
       "steps": "Adımlar",
@@ -1497,7 +1564,30 @@
     "triedHeading": "Arroxy'nin denedikleri",
     "tryWithoutSignIn": "Oturum açmadan dene",
     "trySameAccount": "Yeniden dene",
-    "remakeWaits": "Son seçtiğiniz seçenekler henüz dosyaya uygulanmadı."
+    "remakeWaits": "Son seçtiğiniz seçenekler henüz dosyaya uygulanmadı.",
+    "line": {
+      "path": "Kuyruktaki yolu",
+      "started": "Başlatıldı",
+      "paused": "Duraklatıldı",
+      "lookUp": "Sorgulama",
+      "slot": "İndirme yuvası",
+      "downloading": "İndiriliyor",
+      "downloaded": "İndirildi",
+      "converting": "Dönüştürülüyor",
+      "waitsToConvert": "Dönüştürülmeyi bekliyor",
+      "isNext": "Sıradaki",
+      "show": "“Sırada” görünümünde göster",
+      "answers": {
+        "heading": "Sitenin son yanıtları",
+        "served": "Bizi içeri aldı",
+        "file_refused": "Dosyanın kendi sunucusu reddetti",
+        "error": "Hata ya da yanıt yok",
+        "asked": "{kind, select, look_up {Sorgulama} name_search {Arama} download {İndirme} extra {Altyazı veya görsel} other {Video oynatıldı veya sayfa açıldı}}{account, select, in {, hesabınızla} other {, oturum açmadan}}{proxy, select, yes {, proxy üzerinden} other {}}",
+        "next": "{named, select, yes {Sonraki deneme: {time}, belirtilen zaman} other {Sonraki deneme: {time}, tahminimiz}}",
+        "none": "Henüz saklanan yanıt yok",
+        "unread": "Sitenin yanıtları okunamadı."
+      }
+    }
   },
   "source": {
     "set": "Sizin seçtiğiniz",
@@ -1682,6 +1772,7 @@
     "resume_add": "{count, plural, one {Devam ettir} other {Birlikte eklenen # indirmeyi devam ettir}}",
     "start_now": "{count, plural, one {# tanesini şimdi başlat} other {# tanesini şimdi başlat}}",
     "retry": "{count, plural, one {# tanesini yeniden dene} other {# tanesini yeniden dene}}",
+    "try_with_account": "{count, plural, one {# indirmeyi şimdi hesabınızla dene} other {# indirmeyi şimdi hesabınızla dene}}",
     "try_now": "{count, plural, one {# tanesini şimdi dene} other {# tanesini şimdi dene}}",
     "limit_speed": "{count, plural, one {# indirmenin hızını sınırla…} other {# indirmenin hızını sınırla…}}",
     "change_folder": "{count, plural, one {# indirmenin klasörünü değiştir…} other {# indirmenin klasörünü değiştir…}}",
@@ -1842,6 +1933,7 @@
       "explore": "Keşfet",
       "downloads": "İndirmeler",
       "speed": "Hız",
+      "limits": "Site sınırları",
       "converting": "Dönüştürme",
       "network": "Ağ",
       "pinned": "Sabitlenenler",
@@ -1951,6 +2043,7 @@
     "notificationsMacAsks": "macOS ilk seferde izin vermenizi ister; reddettiyseniz Sistem Ayarları'nda Arroxy'ye izin verin.",
     "clipboardWatchHint": "Başka bir uygulamada kopyaladığınız bağlantı yeni indirmeler kutusuna konur; hemen sorgulayabilirsiniz.",
     "privacy": "Gizlilik",
+    "terms": "Arroxy ne içindir?",
     "resetTitle": "Sıfırla",
     "cli": "Komut satırı",
     "closeQuits": "Pencere kapatılınca Arroxy kapanır",
@@ -1987,6 +2080,25 @@
     "fileFolder": "Dosyalar için klasör",
     "fileFolderHint": "Disk görüntüleri, uygulamalar, arşivler, belgeler ve diğer dosyalar buraya kaydedilir. Video veya müzik için hazırlanmış bir profil bu klasörü değiştirmez.",
     "defaultsHint": "Her profilin ayarlamadığı seçenekler için kullandığı değerler.",
+    "limits": {
+      "hint": "Arroxy'nin her sitede ne kadar hızlı gideceği; amaç, hiçbir sitenin onu geri çevirmemesi. Arroxy bu değerleri kendisi belirler; bir sitede daha yavaş veya daha hızlı gitmesi için o sitenin değerini değiştirin.",
+      "accounts": "Oturum açtığınız bir hesabın kendi sınırları vardır ve bunlar sitesinin altında gösterilir. Bazı sitelerde bu sınırlar ancak Arroxy hesabı kullandıktan sonra görünür.",
+      "atOnce": "Siteden aynı zamanda yapılan indirmeler.",
+      "pause": "Arroxy'nin orada sorguladığı iki bağlantı arasındaki süre.",
+      "hour": "Arroxy'nin orada bir saatte sorgulayacağı en fazla bağlantı sayısı.",
+      "sites": "Siteler",
+      "others": "Diğer tüm siteler",
+      "othersHint": "Kendi sınırları olmayan her site.",
+      "account": "{site}: hesabınız",
+      "accountOf": "{site}: hesabınız {n}",
+      "accountBefore": "{site}: önceki hesap {n}",
+      "accountHint": "Bu hesapla yapılan indirmeler, sitenin sınırları hesaplanırken de sayılır.",
+      "follow": "{count, plural, one {# site için geçerli} other {# site için geçerli}}",
+      "reset": "{name}: Arroxy'nin kendi değerlerine dön",
+      "resetShared": "{name}: “Diğer tüm siteler” sınırlarına dön",
+      "each": "Her sitenin sınırları",
+      "eachHint": "Aynı anda kaç indirme yapılacağı, bağlantılar arasındaki bekleme ve saatte kaç bağlantı sorgulanacağı."
+    },
     "profileFolder": "{profile} kendi klasörüne kaydeder: {folder}",
     "typeFolders": "Siz bir klasör seçene kadar “Müzik” ve “Diziler ve programlar” gibi kitaplık türlerindeki indirmeler kendi klasörlerine kaydedilir.",
     "speed": "Hız",
@@ -2033,7 +2145,12 @@
     "diagnosticsHint": "Sürümler, bu bilgisayar, araçlar ve son hataları, son indirmelerinizin nasıl sonuçlandığı ve Arroxy günlüğünün son satırları. Başlıklar, bağlantılar ve oturum açma bilgileri dahil değildir.",
     "logs": {
       "hint": "Günlükte sitelerin adları yer alır, başlıklar ve bağlantılar yer almaz. “Tanılama bilgilerini ekle” seçeneğini kapatmadığınız sürece geri bildirim raporları günlüğün son satırlarını içerir.",
-      "problems": "Yalnızca sorunlar"
+      "problems": "Yalnızca sorunlar",
+      "site": "{change, select, opened {{site}, Arroxy'yi yeniden içeri alıyor} still_closed {{site}, Arroxy'yi hâlâ geri çeviriyor. Sonraki deneme: {time}} other {{site}, Arroxy'yi geri çevirdi. Sonraki deneme: {time}}}",
+      "closedTo": "{who, select, signed_out {Oturum kapalı} account {Hesabınızla} other {Altyazılar ve görseller}}",
+      "lookedUpBy": "{by} indiricisinin sorguladığı bağlantılar",
+      "why": "{why, select, blocked {Site bu ağı reddetti} bot_check {Site, Arroxy'nin bot olup olmadığını sordu} unclear {Site art arda birkaç indirmeyi neden belirtmeden reddetti} other {Site, Arroxy'den yavaşlamasını istedi}}",
+      "guessed": "Bu zaman Arroxy'nin tahmini"
     },
     "other": "Diğer",
     "movedFiles": "Taşınmış dosyalar",
@@ -2051,6 +2168,7 @@
     "aboutLink": {
       "website": "Web sitesi",
       "discord": "Discord topluluğu",
+      "telegram": "Telegram kanalı",
       "donate": "Bağış yap"
     },
     "aboutOpen": "Aç",
@@ -2121,6 +2239,7 @@
     "elsewhere": "Kalite seçeneklerini mi arıyorsunuz? Şu sayfalara bakın:",
     "also": {
       "theme": "karanlık mod koyu açık gece gündüz dark mode",
+      "terms": "kullanım koşulları şartlar sorumluluk yasal hukuki haklar telif hakkı",
       "lightTheme": "tema stil görünüm arka plan",
       "accent": "renk vurgu rengi",
       "contrast": "erişilebilirlik okunabilir okunaklı soluk",
@@ -3113,19 +3232,23 @@
     },
     "sound": {
       "lead": "Yalnızca sesi mi istiyorsunuz?",
-      "text": "Profil olarak “Yalnızca ses” seçeneğini belirleyin; bir ses dosyası alırsınız."
+      "text": "Profil olarak “Yalnızca ses” seçeneğini belirleyin; bir ses dosyası alırsınız.",
+      "here": "Buradan “Yalnızca ses” seçeneğini belirleyin; bir ses dosyası alırsınız."
     },
     "several_links": {
       "lead": "Çok mu bağlantınız var?",
-      "text": "“Birden çok bağlantı” düğmesine basıp hepsini birden yapıştırın."
+      "text": "“Birden çok bağlantı” düğmesine basıp hepsini birden yapıştırın.",
+      "here": "Hepsini birden buraya yapıştırın."
     },
     "start_time": {
       "lead": "Büyük bir indirme mi? Gece başlasın.",
-      "text": "Bağlantısını yapıştırın, “İndir” düğmesinin yanındaki oka basıp “Başlangıç saati” alanını ayarlayın."
+      "text": "Bağlantısını yapıştırın, “İndir” düğmesinin yanındaki oka basıp “Başlangıç saati” alanını ayarlayın.",
+      "here": "Bağlantısını yapıştırın, bu oka basıp “Başlangıç saati” alanını ayarlayın."
     },
     "agent": {
       "lead": "Yapay zekâ ajanı mı kullanıyorsunuz?",
-      "text": "Ajanlar ekranında Claude veya Codex'i bağlayın ve sizin için indirmesini isteyin."
+      "text": "Ajanlar ekranında Claude veya Codex'i bağlayın ve sizin için indirmesini isteyin.",
+      "here": "Claude veya Codex'i buradan bağlayın ve sizin için indirmesini isteyin."
     },
     "change": {
       "lead": "Tamamlanan bir videoyu kırpabilir veya dönüştürebilirsiniz.",
@@ -3133,11 +3256,17 @@
     },
     "sleep": {
       "lead": "Yatmaya mı gidiyorsunuz?",
-      "text": "“Diğer” menüsünden “Bitince uyku moduna geç” seçeneğini açın: son indirmeden sonra bilgisayar uyku moduna geçer."
+      "text": "“Diğer” menüsünden “Bitince uyku moduna geç” seçeneğini açın: son indirmeden sonra bilgisayar uyku moduna geçer.",
+      "here": "Buradan “Bitince uyku moduna geç” seçeneğini açın: son indirmeden sonra bilgisayar uyku moduna geçer."
     },
     "playlist": {
       "lead": "Oynatma listesi veya kanal da olur.",
       "text": "Bağlantısını yapıştırın; tamamını ya da yalnızca istediğiniz videoları alın."
+    },
+    "line": {
+      "lead": "Bekleyen indirmeler var. Nedenini görmek ister misiniz?",
+      "text": "Siteye göre kuyruk, her sitede sırada hangi indirmenin olduğunu ve indirmelerin neyi beklediğini gösterir.",
+      "try": "Kuyruğu göster"
     },
     "table": {
       "lead": "Tablo için yeriniz var.",
@@ -3297,5 +3426,11 @@
     "failed": "Altyazılar alınamadı.",
     "notInside": "Altyazılar videonun içine eklenemedi.",
     "nothing": "Bu altyazılar zaten sizde var."
+  },
+  "leftOut": {
+    "count": "{count, number} öğe atlandı",
+    "anyway": "Yine de indir",
+    "added": "Eklendi",
+    "unread": "Arroxy atlanan öğelerin hangileri olduğunu okuyamadı."
   }
 }

@@ -181,6 +181,40 @@
     },
     "v1_3_3": {
       "music-albums": "Álbuns do YouTube Music que no seu país só tocam com uma conta agora são baixados por completo quando você permite que o Arroxy faça login para obter arquivos melhores. Antes, a maioria das faixas aparecia como removida."
+    },
+    "v1_4_0": {
+      "before-you-start": "Em um servidor ou em scripts, depois desta atualização o Arroxy não inicia nenhum download novo até que alguém diga uma vez que entende para que serve o Arroxy: execute arroxy terms, ou em um script arroxy terms --yes, ou defina ARROXY_TERMS=understood onde o Arroxy roda, o que pode ser feito antes de atualizar. Na janela, uma página pergunta uma única vez, e os downloads que você já tinha adicionado continuam.",
+      "new-queue_lead": "Uma nova fila.",
+      "new-queue": "Downloads que aguardam a mesma coisa em um site agora mostram o mesmo motivo. “Na fila”, uma nova visualização ao lado de “Cartões” e “Tabela” em Downloads, mostra quem é o próximo em cada site e por que ele aguarda. Quando um site barra o Arroxy, um só download tenta de novo por todos, e os outros não aumentam mais a espera.",
+      "site-limits_lead": "Defina a rapidez do Arroxy em cada site.",
+      "site-limits": "“Limites por site”, uma nova página em Configurações, define quantos downloads são feitos ao mesmo tempo, a pausa entre links e quantos links por hora. Ela substitui “Pegar leve com os sites”; se você tinha alterado essa opção, defina seus limites lá.",
+      "transcripts-page_lead": "Pesquise no que seus vídeos dizem.",
+      "transcripts-page": "A nova página Transcrições encontra uma palavra ou uma frase em todos os vídeos baixados que têm transcrição e mostra em que momento cada ocorrência aparece: um clique abre o texto ali. Em “Sem transcrição”, um botão obtém legendas para todos esses vídeos que ainda estão em Downloads.",
+      "get-subtitles_lead": "Legendas para vídeos que você já tem.",
+      "get-subtitles": "Um vídeo concluído agora tem “Obter legendas” no menu: escolha os idiomas, e o Arroxy coloca os arquivos ao lado do vídeo, coloca as legendas dentro dele ou guarda o texto para leitura, sem baixar o vídeo de novo. Selecione vários para obter todas de uma vez.",
+      "what-arroxy-can-do_lead": "Veja o que o Arroxy sabe fazer.",
+      "what-arroxy-can-do": "“O que o Arroxy sabe fazer”, na barra lateral, acima de Configurações, mostra os principais recursos em animações curtas: quase qualquer arquivo, uma parte de um vídeo, começar de madrugada e mais. Um botão leva você a cada um.",
+      "whole-streams": "Um stream de vídeo que perde um pedaço no caminho, ou que você pausa e retoma, não aparece mais como concluído com uma parte faltando ou repetida: o Arroxy obtém o pedaço de novo ou tenta o download novamente. Alguns poucos streams raros ainda podem perder um.",
+      "links-that-failed": "Links para perfis do TikTok, Spaces gravados do X e transmissões do X agora são baixados. O mesmo vale para alguns streams em endereços http:// simples que antes falhavam.",
+      "posts-in-list-order": "Um perfil ou uma galeria com vários vídeos por publicação agora é baixado na ordem das publicações, com os vídeos de cada publicação juntos, e no Instagram o primeiro chega bem mais cedo. As listas que já estão em Downloads também são colocadas em ordem.",
+      "lists-judge-language-and-size": "Os filtros de idioma e de tamanho agora funcionam em uma playlist inteira: o que não passa por eles fica de fora; se você pede dez, recebe dez que atendem aos filtros. Antes, vídeos em outros idiomas viravam downloads com falha, e “Tamanho” não fazia nada.",
+      "filters-say-unsaid": "O filtro “Visualizações” agora funciona em playlists que não informam as visualizações: o Arroxy consulta cada vídeo. Quando um site não informa o que um filtro precisa saber, o vídeo é baixado mesmo assim, e a playlist agora avisa você.",
+      "long-lists-answer": "Com milhares de links ou downloads, o Arroxy responde bem mais rápido quando você altera as opções, o horário de início ou a pasta deles, pausa ou retoma, clica em “Baixar” ou digita em “Buscar”.",
+      "silent-streams": "Quando o site para de enviar os dados de um stream de vídeo, o Arroxy tenta de novo depois de cerca de dez minutos. Antes, o stream podia ocupar o lugar para sempre e segurar os downloads que vinham atrás.",
+      "reddit-asks-sign-in": "Um link do Reddit pede que você faça login no Reddit quando isso é necessário. Antes, ele recomendava outra rede e continuava tentando sozinho, o que nunca resolvia.",
+      "second-run-quality": "Uma conversão que ficou maior que o download agora é reduzida com menos prejuízo às cenas movimentadas: em AV1 ou H.264 feitos pelo processador, em tudo o que a placa de vídeo de um Mac gera e em AV1 ou H.265 feitos por uma placa NVIDIA.",
+      "languages-for-lists": "O filtro “Idiomas” agora se chama “Só vídeos nestes idiomas”. Só playlists, canais e links para resultados da pesquisa que trazem vários vídeos seguem esse filtro: um link avulso que você adiciona é sempre baixado. Para escolher o idioma que você ouve, use “Faixas de áudio”. Seus perfis mantêm o que você definiu.",
+      "open-with": "Um download concluído agora tem “Abrir com…” ao lado de “Abrir”: o computador pergunta em qual dos aplicativos dele abrir o arquivo. Os detalhes do download agora também oferecem “Cortar”, “Extrair áudio” e “Converter”, como o menu ⋯.",
+      "trash-asks-first": "“Mover para a lixeira” agora pede confirmação também para um único download. Em um script, arroxy result remove precisa de --yes.",
+      "downloads-starts-at-the-top": "Em Downloads, o painel em que você cola links agora começa no topo da janela, e cabe mais um download na lista. Enquanto a barra lateral está aberta, o botão que a oculta fica na própria barra.",
+      "a-tip-a-day": "Em Downloads, pode aparecer uma dica curta sobre algo que o Arroxy sabe fazer e que você ainda não usou, no máximo uma por dia. Para não receber mais dicas, desative “Mostrar dicas” em Configurações › Este computador.",
+      "av1-stays": "Um vídeo AV1 que só precisa de uma taxa de quadros menor agora continua em AV1 em qualquer computador, por isso o arquivo raramente fica maior que o download. Gerá-lo demora mais em computadores cuja placa de vídeo não consegue gerar AV1.",
+      "surround-dolby": "Quando um vídeo tem som surround tanto em Dolby quanto em AAC, “Surround quando houver” agora escolhe Dolby se o tipo de arquivo comportar, já que TVs, soundbars e receivers costumam reproduzir AAC em estéreo.",
+      "song-page-link": "Uma música em FLAC, Ogg, Opus ou MP3 agora também leva o link de onde veio no campo de URL do próprio arquivo, onde players e editores de tags o mostram.",
+      "commands-and-agents": "A linha de comando e os agentes de IA também podem fazer as coisas novas: veja arroxy limits e arroxy subtitles. Na linha de comando, um download que aguarda sua resposta agora mostra a pergunta e o comando que a responde.",
+      "usage-youtube-codes": "Os relatórios de uso agora também podem informar se o YouTube pediu um código antirrobô e se recebeu um. Você pode desativá-los em Configurações.",
+      "left-out-says-why": "Uma playlist agora diz quantos vídeos os filtros dela deixaram de fora e por quê. Clique nessa linha para ver quais são e para baixar algum mesmo assim.",
+      "mac-reopened-hidden": "Quando o macOS reabria o Arroxy depois de uma reinicialização, a janela podia se abrir sozinha. Agora ele fica na barra de menus."
     }
   }
 }

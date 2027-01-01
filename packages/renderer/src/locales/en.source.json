@@ -11542,7 +11542,7 @@
         "note": "In the tip on the button that shows the queue by site, shown while downloads wait. Its first words, in bold."
       },
       "text": {
-        "text": "The queue by site shows who goes next, and what each site waits for.",
+        "text": "The queue by site shows who goes next at each site, and what they wait for.",
         "note": "The rest of the tip on the button that shows the queue by site, after its bold words."
       },
       "try": {

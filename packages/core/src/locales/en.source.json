@@ -780,7 +780,7 @@
         "note": "A thing worth knowing in Arroxy 1.4.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
       },
       "usage-youtube-codes": {
-        "text": "Usage reports can now also say whether YouTube asked for an anti-bot code and whether Arroxy got one. You can turn them off in Settings.",
+        "text": "Usage reports can now also say whether YouTube asked for an anti-bot code and got one. You can turn them off in Settings.",
         "note": "A thing worth knowing in Arroxy 1.4.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
       },
       "left-out-says-why": {

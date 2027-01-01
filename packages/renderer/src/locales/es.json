@@ -459,7 +459,7 @@
     "allowed": "Ya lo permití",
     "newLead": "Dos cosas que tu Arroxy anterior no tenía:",
     "newLeadOne": "Una cosa que tu Arroxy anterior no tenía:",
-    "reportsWhat": "Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio, por qué fallaron algunas y si habías iniciado sesión en el sitio, y cómo resultó la preparación de las herramientas de Arroxy. También envía cómo lo usas, pero solo los nombres: las funciones y los botones que usaste (también la línea de comandos y las aplicaciones de agentes de IA), si descargaste videos, audio, imágenes u otros archivos (y el tipo de esos otros archivos, como ZIP o PDF, nunca sus nombres), las configuraciones que cambiaste y si Arroxy te mostró solicitudes, como la de dar una estrella en GitHub o la de dejar comentarios, y si las aceptaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, datos de inicio de sesión ni el valor de una configuración. Los informes muestran en qué sitios dejaron de funcionar las descargas, para que se arreglen antes. No se envía nada hasta que respondas, y puedes responder más tarde en Descargas.",
+    "reportsWhat": "Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio, por qué fallaron algunas y si habías iniciado sesión en el sitio, si YouTube pidió un código antibot y si lo recibió, y cómo resultó la preparación de las herramientas de Arroxy. También envía cómo lo usas, pero solo los nombres: las funciones y los botones que usaste (también la línea de comandos y las aplicaciones de agentes de IA), si descargaste videos, audio, imágenes u otros archivos (y el tipo de esos otros archivos, como ZIP o PDF, nunca sus nombres), las configuraciones que cambiaste y si Arroxy te mostró solicitudes, como la de dar una estrella en GitHub o la de dejar comentarios, y si las aceptaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, datos de inicio de sesión ni el valor de una configuración. Los informes muestran en qué sitios dejaron de funcionar las descargas, para que se arreglen antes. No se envía nada hasta que respondas, y puedes responder más tarde en Descargas.",
     "fromEarlier": "De tu Arroxy anterior",
     "reportsWait": "La pregunta sobre los informes de uso espera en Descargas.",
     "inSettings": "Todo lo que elegiste está en Configuración.",
@@ -644,6 +644,7 @@
     "hidden": "{count, plural, one {Este filtro oculta # elemento que requiere tu atención} many {Este filtro oculta # de elementos que requieren tu atención} other {Este filtro oculta # elementos que requieren tu atención}}",
     "view": "Mostrar como",
     "viewAs": {
+      "line": "En cola",
       "cards": "Tarjetas",
       "table": "Tabla"
     },
@@ -688,6 +689,68 @@
         "name": "Documento",
         "how": "En una página web, haz clic derecho en el enlace al PDF y cópialo."
       }
+    },
+    "line": {
+      "here": "Este equipo",
+      "allSites": "Todos los sitios",
+      "allLimits": "Todos los límites",
+      "freeSlot": "Espacio para otra descarga",
+      "next": "Siguiente",
+      "waiting": "Esperando",
+      "after": "Después",
+      "others": "También esperan",
+      "more": "+{count} más",
+      "showMore": "Mostrar más",
+      "paused": "{count} en pausa",
+      "noMatch": "Nada en cola coincide con «{text}»",
+      "found": "{count, plural, one {# encontrada} many {# encontradas} other {# encontradas}}",
+      "place": "Número {place} en cola",
+      "lookedUp": "Consultada",
+      "lookingUp": "Consultando",
+      "door": {
+        "open": "Abierto",
+        "trying": "Una descarga lo está probando",
+        "slow_down": "Pidió ir más despacio",
+        "blocked": "Rechazó esta red",
+        "bot_check": "Preguntó si somos un bot",
+        "unclear": "Rechazó sin decir por qué",
+        "noAnswer": "Sin respuesta",
+        "of": "{who}: {says}",
+        "closed": "Cerrado por ahora"
+      },
+      "holds": {
+        "closed": "Espera el próximo intento",
+        "trying": "Espera mientras otra prueba el sitio",
+        "pause": "Pausa entre solicitudes",
+        "hour": "Se agotaron las solicitudes de esta hora",
+        "full": "Espera a que termine otra",
+        "slot": "Todos los espacios están ocupados"
+      },
+      "limits": {
+        "site": "Sitio",
+        "signedOut": "Sin iniciar sesión",
+        "account": "Tu cuenta",
+        "accountOf": "Tu cuenta {n}",
+        "accountBefore": "Cuenta anterior {n}",
+        "atOnce": "A la vez",
+        "pause": "Pausa",
+        "hour": "Por hora",
+        "noLimit": "Sin límite",
+        "noPause": "Ninguna",
+        "named": "Según el sitio",
+        "guess": "Nuestra estimación",
+        "less": "{what}: menos",
+        "more": "{what}: más",
+        "own": "Los de Arroxy: {numbers}",
+        "reset": "Restablecer",
+        "pushed": "Es más de lo que Arroxy le pediría a este sitio, que podría rechazar descargas antes.",
+        "pushedAccount": "Es más de lo que Arroxy pediría con tu cuenta: el sitio podría bloquearla.",
+        "keep": "Mantener {number}",
+        "change": "Cambiar a {number}",
+        "fromOthers": "Los mismos que todos los demás sitios",
+        "inSettings": "Límites de todos los sitios"
+      },
+      "needYou": "{count, plural, one {# te necesita} many {# te necesitan} other {# te necesitan}}"
     }
   },
   "table": {
@@ -977,7 +1040,9 @@
       "drop": "{count, plural, one {Descartar el enlace copiado} many {Descartar los enlaces copiados} other {Descartar los enlaces copiados}}"
     },
     "links": {
-      "label": "Enlaces para descargar"
+      "label": "Enlaces para descargar",
+      "placeholder": "Pega un enlace a casi cualquier archivo",
+      "placeholderNarrow": "Pega un enlace"
     }
   },
   "pastePane": {
@@ -1207,7 +1272,8 @@
         "duration": "Las entradas se conservan cuando su sitio no indica este dato.",
         "date": "Las entradas se conservan cuando su sitio no indica este dato.",
         "views": "Las entradas se conservan cuando su sitio no indica este dato.",
-        "size": "Las entradas se conservan cuando su sitio no indica este dato."
+        "size": "Las entradas se conservan cuando su sitio no indica este dato.",
+        "language": "Excluye los videos en otros idiomas de una lista de reproducción, de un canal o de un enlace a resultados de búsqueda que trae varios. Los videos cuyo sitio no indica el idioma se conservan. Un enlace por sí solo siempre se descarga. Para el audio que prefieres escuchar, usa «Pistas de audio»."
       },
       "convert": {
         "quality": "Arroxy lo convierte en el valor propio de cada codificador, para que signifique lo mismo en la tarjeta gráfica y en el procesador.",
@@ -1385,6 +1451,7 @@
       "drive": "La unidad perdió parte del archivo mientras se guardaba. No tienes que hacer nada."
     },
     "tab": {
+      "line": "En cola",
       "files": "Archivos",
       "choices": "Opciones",
       "steps": "Pasos",
@@ -1497,7 +1564,30 @@
     "triedHeading": "Lo que probó Arroxy",
     "tryWithoutSignIn": "Probar sin inicio de sesión",
     "trySameAccount": "Reintentar",
-    "remakeWaits": "El archivo todavía no refleja las últimas opciones que elegiste."
+    "remakeWaits": "El archivo todavía no refleja las últimas opciones que elegiste.",
+    "line": {
+      "path": "Su recorrido por la cola",
+      "started": "Iniciada",
+      "paused": "En pausa",
+      "lookUp": "Consulta",
+      "slot": "Espacio",
+      "downloading": "Descargando",
+      "downloaded": "Descargada",
+      "converting": "Convirtiendo",
+      "waitsToConvert": "Espera la conversión",
+      "isNext": "Siguiente",
+      "show": "Mostrar en cola",
+      "answers": {
+        "heading": "Sus últimas respuestas",
+        "served": "Nos dejó entrar",
+        "file_refused": "El propio servidor del archivo rechazó la solicitud",
+        "error": "Error o ninguna respuesta",
+        "asked": "{kind, select, look_up {Consulta} name_search {Búsqueda} download {Descarga} extra {Subtítulos o una imagen} other {Video reproducido o página abierta}}{account, select, in {, con tu cuenta} other {, sin iniciar sesión}}{proxy, select, yes {, a través del proxy} other {}}",
+        "next": "{named, select, yes {Próximo intento: {time}, según indicó} other {Próximo intento: {time}, según nuestra estimación}}",
+        "none": "Aún no hay respuestas guardadas",
+        "unread": "No se pudieron leer sus respuestas."
+      }
+    }
   },
   "source": {
     "set": "Tu opción",
@@ -1682,6 +1772,7 @@
     "resume_add": "{count, plural, one {Reanudar} many {Reanudar # de descargas agregadas a la vez} other {Reanudar las # agregadas a la vez}}",
     "start_now": "{count, plural, one {Iniciar # ahora} many {Iniciar # ahora} other {Iniciar # ahora}}",
     "retry": "{count, plural, one {Reintentar #} many {Reintentar #} other {Reintentar #}}",
+    "try_with_account": "{count, plural, one {Intentar # ahora con tu cuenta} many {Intentar # ahora con tu cuenta} other {Intentar # ahora con tu cuenta}}",
     "try_now": "{count, plural, one {Intentar # ahora} many {Intentar # ahora} other {Intentar # ahora}}",
     "limit_speed": "{count, plural, one {Limitar la velocidad de #…} many {Limitar la velocidad de #…} other {Limitar la velocidad de #…}}",
     "change_folder": "{count, plural, one {Cambiar la carpeta de #…} many {Cambiar la carpeta de #…} other {Cambiar la carpeta de #…}}",
@@ -1842,6 +1933,7 @@
       "explore": "Explorar",
       "downloads": "Descargas",
       "speed": "Velocidad",
+      "limits": "Límites por sitio",
       "converting": "Conversión",
       "network": "Red",
       "pinned": "Fijadas",
@@ -1951,6 +2043,7 @@
     "notificationsMacAsks": "macOS te pide permiso la primera vez; si dijiste que no, autoriza a Arroxy en Configuración del Sistema.",
     "clipboardWatchHint": "Un enlace que copies en otra aplicación se pone en el cuadro de nuevas descargas, listo para consultar.",
     "privacy": "Privacidad",
+    "terms": "Para qué sirve Arroxy",
     "resetTitle": "Restablecer",
     "cli": "Línea de comandos",
     "closeQuits": "Al cerrar la ventana se sale de Arroxy",
@@ -1987,6 +2080,25 @@
     "fileFolder": "Carpeta para archivos",
     "fileFolderHint": "Aquí se guardan las imágenes de disco, las aplicaciones, los archivos comprimidos, los documentos y otros archivos. Un perfil para video o música no cambia esta carpeta.",
     "defaultsHint": "Lo que usa cada perfil para las opciones que no define.",
+    "limits": {
+      "hint": "Qué tan rápido va Arroxy en cada sitio, para que ninguno lo rechace. Arroxy define estos límites por sí solo; cambia uno para ir más despacio o más rápido en ese sitio.",
+      "accounts": "Una cuenta con la que inicias sesión tiene sus propios límites, que aparecen debajo de su sitio. En algunos sitios solo aparecen después de que Arroxy usa la cuenta.",
+      "atOnce": "Descargas del sitio al mismo tiempo.",
+      "pause": "El tiempo entre dos enlaces que Arroxy consulta ahí.",
+      "hour": "El máximo de enlaces que consulta ahí en una hora.",
+      "sites": "Sitios",
+      "others": "Todos los demás sitios",
+      "othersHint": "Cada sitio que no tiene límites propios.",
+      "account": "{site}: tu cuenta",
+      "accountOf": "{site}: tu cuenta {n}",
+      "accountBefore": "{site}: cuenta anterior {n}",
+      "accountHint": "Sus descargas también cuentan para los límites del sitio.",
+      "follow": "{count, plural, one {# sitio usa estos límites} many {# de sitios usan estos límites} other {# sitios usan estos límites}}",
+      "reset": "{name}: volver a los límites de Arroxy",
+      "resetShared": "{name}: volver a los límites de todos los demás sitios",
+      "each": "Límites de cada sitio",
+      "eachHint": "Cuántas descargas a la vez, la pausa entre enlaces y cuántos enlaces por hora."
+    },
     "profileFolder": "{profile} guarda en su propia carpeta: {folder}",
     "typeFolders": "Hasta que elijas una carpeta, los tipos de biblioteca como «Música» y «Series y programas» se guardan en sus propias carpetas.",
     "speed": "Velocidad",
@@ -2033,7 +2145,12 @@
     "diagnosticsHint": "Versiones, este equipo, las herramientas, sus errores recientes, los resultados de tus últimas descargas y las últimas líneas del registro de Arroxy, sin títulos, enlaces ni inicios de sesión.",
     "logs": {
       "hint": "El registro menciona sitios, pero no títulos ni enlaces. Los comentarios que envías incluyen las últimas líneas del registro, salvo que desactives «Incluir datos de diagnóstico».",
-      "problems": "Solo problemas"
+      "problems": "Solo problemas",
+      "site": "{change, select, opened {{site} vuelve a dejar entrar a Arroxy} still_closed {{site} sigue rechazando a Arroxy. Próximo intento: {time}} other {{site} rechazó a Arroxy. Próximo intento: {time}}}",
+      "closedTo": "{who, select, signed_out {Sin iniciar sesión} account {Con tu cuenta} other {Subtítulos e imágenes}}",
+      "lookedUpBy": "Enlaces que consulta {by}",
+      "why": "{why, select, blocked {Rechazó esta red} bot_check {Preguntó si Arroxy es un bot} unclear {Rechazó varias descargas seguidas y no dijo por qué} other {Le pidió a Arroxy que fuera más despacio}}",
+      "guessed": "La hora es una estimación de Arroxy"
     },
     "other": "Otros",
     "movedFiles": "Archivos movidos",
@@ -2051,6 +2168,7 @@
     "aboutLink": {
       "website": "Sitio web",
       "discord": "Comunidad de Discord",
+      "telegram": "Canal de Telegram",
       "donate": "Donar"
     },
     "aboutOpen": "Abrir",
@@ -2121,6 +2239,7 @@
     "elsewhere": "¿Buscas la calidad? Consulta",
     "also": {
       "theme": "modo oscuro claro noche nocturno día dark",
+      "terms": "términos condiciones responsabilidad legal ley derechos de autor copyright",
       "lightTheme": "apariencia estilo aspecto fondo skin",
       "accent": "color colores resaltar destacar",
       "contrast": "accesibilidad legible lectura tenue",
@@ -3113,19 +3232,23 @@
     },
     "sound": {
       "lead": "¿Quieres solo el audio?",
-      "text": "Elige «Solo audio» como perfil y obtienes un archivo de audio."
+      "text": "Elige «Solo audio» como perfil y obtienes un archivo de audio.",
+      "here": "Elige «Solo audio» aquí y obtienes un archivo de audio."
     },
     "several_links": {
       "lead": "¿Muchos enlaces?",
-      "text": "Haz clic en «Varios enlaces» y pégalos todos a la vez."
+      "text": "Haz clic en «Varios enlaces» y pégalos todos a la vez.",
+      "here": "Pégalos todos aquí a la vez."
     },
     "start_time": {
       "lead": "¿Una descarga grande? Deja que empiece de noche.",
-      "text": "Pega su enlace, haz clic en la flecha junto a «Descargar» y completa «Hora de inicio»."
+      "text": "Pega su enlace, haz clic en la flecha junto a «Descargar» y completa «Hora de inicio».",
+      "here": "Pega su enlace, haz clic en esta flecha y completa «Hora de inicio»."
     },
     "agent": {
       "lead": "¿Usas un agente de IA?",
-      "text": "Conecta Claude o Codex en Agentes y pídele que descargue por ti."
+      "text": "Conecta Claude o Codex en Agentes y pídele que descargue por ti.",
+      "here": "Conecta Claude o Codex aquí y pídele que descargue por ti."
     },
     "change": {
       "lead": "Puedes recortar o convertir un video terminado.",
@@ -3133,11 +3256,17 @@
     },
     "sleep": {
       "lead": "¿Te vas a dormir?",
-      "text": "Abre «Más» y activa «Suspender el equipo al terminar»: el equipo se suspende después de la última descarga."
+      "text": "Abre «Más» y activa «Suspender el equipo al terminar»: el equipo se suspende después de la última descarga.",
+      "here": "Activa «Suspender el equipo al terminar» aquí: el equipo se suspende después de la última descarga."
     },
     "playlist": {
       "lead": "También puedes descargar una lista de reproducción o un canal.",
       "text": "Pega su enlace y descarga todo o solo los videos que quieras."
+    },
+    "line": {
+      "lead": "Hay descargas esperando. ¿Quieres ver por qué?",
+      "text": "La cola por sitio muestra qué descarga sigue en cada sitio y qué está esperando.",
+      "try": "Mostrar la cola"
     },
     "table": {
       "lead": "Tienes espacio para la tabla.",
@@ -3297,5 +3426,11 @@
     "failed": "No se pudieron obtener los subtítulos.",
     "notInside": "No se pudieron poner los subtítulos dentro del video.",
     "nothing": "Ya tienes estos subtítulos."
+  },
+  "leftOut": {
+    "count": "Omitidos: {count, number}",
+    "anyway": "Descargarlo de todos modos",
+    "added": "Agregado",
+    "unread": "Arroxy no pudo leer cuáles son."
   }
 }

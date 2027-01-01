@@ -459,7 +459,7 @@
     "allowed": "我已允許",
     "newLead": "以下兩項是舊版 Arroxy 沒有的：",
     "newLeadOne": "以下一項是舊版 Arroxy 沒有的：",
-    "reportsWhat": "Arroxy 會傳送其版本、安裝方式和時間、您的系統和語言、各網站上下載成功的頻率、部分下載失敗的原因類別和您當時是否已登入該網站，以及其工具的準備過程是否順利。它也會傳送使用情況，但只列出名稱：您使用過的功能和按鈕（包括命令列和 AI 代理應用程式），您是否下載過影片、音訊、圖片或其他檔案（以及這些其他檔案的類型，例如 ZIP 或 PDF，但絕不包含檔案名稱），您變更過的設定，以及 Arroxy 向您提出的請求（例如在 GitHub 上加星號或提供意見回饋）是否顯示過、您是否同意。我們的伺服器也會統計您所在的國家/地區。使用情況報告絕不包含您的連結、檔案、登入資料或設定的值。這些報告能顯示哪些網站原本可以下載、現在卻不行了，讓問題更快修好。在您回答前不會傳送任何內容，您也可以稍後在「下載」中回答。",
+    "reportsWhat": "Arroxy 會傳送其版本、安裝方式和時間、您的系統和語言、各網站上下載成功的頻率、部分下載失敗的原因類別和您當時是否已登入該網站、YouTube 是否要求提供反機器人代碼、是否收到該代碼，以及其工具的準備過程是否順利。它也會傳送使用情況，但只列出名稱：您使用過的功能和按鈕（包括命令列和 AI 代理應用程式），您是否下載過影片、音訊、圖片或其他檔案（以及這些其他檔案的類型，例如 ZIP 或 PDF，但絕不包含檔案名稱），您變更過的設定，以及 Arroxy 向您提出的請求（例如在 GitHub 上加星號或提供意見回饋）是否顯示過、您是否同意。我們的伺服器也會統計您所在的國家/地區。使用情況報告絕不包含您的連結、檔案、登入資料或設定的值。這些報告能顯示哪些網站原本可以下載、現在卻不行了，讓問題更快修好。在您回答前不會傳送任何內容，您也可以稍後在「下載」中回答。",
     "fromEarlier": "來自舊版 Arroxy",
     "reportsWait": "您可以在「下載」中回答使用情況報告的提問。",
     "inSettings": "您所做的選擇都在「設定」中。",
@@ -644,6 +644,7 @@
     "hidden": "{count, plural, other {目前的篩選條件隱藏了 # 個需要您處理的項目}}",
     "view": "顯示方式",
     "viewAs": {
+      "line": "排隊中",
       "cards": "卡片",
       "table": "表格"
     },
@@ -688,6 +689,68 @@
         "name": "文件",
         "how": "在網頁上，以滑鼠右鍵按一下 PDF 檔的連結，複製連結。"
       }
+    },
+    "line": {
+      "here": "這台電腦",
+      "allSites": "所有網站",
+      "allLimits": "所有限制",
+      "freeSlot": "空閒名額",
+      "next": "下一個",
+      "waiting": "等待中",
+      "after": "之後",
+      "others": "也在等待",
+      "more": "另有 {count} 項",
+      "showMore": "顯示更多",
+      "paused": "{count} 個已暫停",
+      "noMatch": "排隊中的下載沒有符合「{text}」的項目",
+      "found": "{count, plural, other {找到 # 個}}",
+      "place": "排隊中，第 {place} 位",
+      "lookedUp": "已查詢",
+      "lookingUp": "正在查詢",
+      "door": {
+        "open": "開放",
+        "trying": "一項下載正在嘗試存取",
+        "slow_down": "要求放慢速度",
+        "blocked": "拒絕了這個網路",
+        "bot_check": "詢問我們是不是機器人",
+        "unclear": "拒絕了，未說明原因",
+        "noAnswer": "沒有回應",
+        "of": "{who}：{says}",
+        "closed": "暫不開放"
+      },
+      "holds": {
+        "closed": "等待下次重試",
+        "trying": "等待中，另一項下載正在嘗試存取網站",
+        "pause": "請求間隔",
+        "hour": "這一小時的請求次數已用完",
+        "full": "等待另一項下載完成",
+        "slot": "名額已滿"
+      },
+      "limits": {
+        "site": "網站",
+        "signedOut": "未登入",
+        "account": "您的帳戶",
+        "accountOf": "您的帳戶 {n}",
+        "accountBefore": "先前的帳戶 {n}",
+        "atOnce": "同時下載",
+        "pause": "間隔",
+        "hour": "每小時",
+        "noLimit": "不限",
+        "noPause": "無",
+        "named": "網站告知",
+        "guess": "我們估計",
+        "less": "{what}：減少",
+        "more": "{what}：增加",
+        "own": "Arroxy 的預設值：{numbers}",
+        "reset": "重設",
+        "pushed": "這樣向該網站發出的請求會比 Arroxy 預設的更多：網站可能會更早拒絕。",
+        "pushedAccount": "這樣用您的帳戶發出的請求會比 Arroxy 預設的更多：網站可能會鎖定該帳戶。",
+        "keep": "維持 {number}",
+        "change": "改為 {number}",
+        "fromOthers": "與「所有其他網站」相同",
+        "inSettings": "所有網站的限制"
+      },
+      "needYou": "{count, plural, other {# 個需要您處理}}"
     }
   },
   "table": {
@@ -977,7 +1040,9 @@
       "drop": "{count, plural, other {忽略已複製的連結}}"
     },
     "links": {
-      "label": "要下載的連結"
+      "label": "要下載的連結",
+      "placeholder": "貼上連結，幾乎任何檔案都可以",
+      "placeholderNarrow": "貼上連結"
     }
   },
   "pastePane": {
@@ -1207,7 +1272,8 @@
         "duration": "如果網站未提供此資訊，條目仍會保留。",
         "date": "如果網站未提供此資訊，條目仍會保留。",
         "views": "如果網站未提供此資訊，條目仍會保留。",
-        "size": "如果網站未提供此資訊，條目仍會保留。"
+        "size": "如果網站未提供此資訊，條目仍會保留。",
+        "language": "對於播放清單、頻道，或會帶來多部影片的搜尋結果連結，略過其中其他語言的影片。如果網站未說明影片的語言，影片仍會保留。單獨加入的一個連結一律會下載。若要選擇更想聽的音訊，請使用「音軌」。"
       },
       "convert": {
         "quality": "Arroxy 會將此值轉換為各編碼器本身的設定，因此在顯示卡和處理器上代表相同的意義。",
@@ -1385,6 +1451,7 @@
       "drive": "儲存檔案時，磁碟機遺失了檔案的一部分。您不需要採取任何動作。"
     },
     "tab": {
+      "line": "排隊中",
       "files": "檔案",
       "choices": "選項",
       "steps": "步驟",
@@ -1497,7 +1564,30 @@
     "triedHeading": "Arroxy 嘗試過的方式",
     "tryWithoutSignIn": "不登入再試一次",
     "trySameAccount": "再試一次",
-    "remakeWaits": "您最新的選擇尚未套用到檔案。"
+    "remakeWaits": "您最新的選擇尚未套用到檔案。",
+    "line": {
+      "path": "它在佇列中的進度",
+      "started": "已開始",
+      "paused": "已暫停",
+      "lookUp": "查詢",
+      "slot": "名額",
+      "downloading": "正在下載",
+      "downloaded": "已下載",
+      "converting": "正在轉換",
+      "waitsToConvert": "等待轉換",
+      "isNext": "下一個",
+      "show": "在「排隊中」顯示",
+      "answers": {
+        "heading": "網站最近的回應",
+        "served": "允許我們存取",
+        "file_refused": "檔案所在的伺服器拒絕了",
+        "error": "發生錯誤或沒有回應",
+        "asked": "{kind, select, look_up {查詢} name_search {搜尋} download {下載} extra {字幕或圖片} other {播放影片或開啟頁面}}{account, select, in {，使用您的帳戶} other {，未登入}}{proxy, select, yes {，透過 Proxy} other {}}",
+        "next": "{named, select, yes {下次重試：{time}（對方告知）} other {下次重試：{time}（我們估計）}}",
+        "none": "尚未記錄任何回應",
+        "unread": "無法讀取網站的回應。"
+      }
+    }
   },
   "source": {
     "set": "您的選擇",
@@ -1682,6 +1772,7 @@
     "resume_add": "{count, plural, =1 {繼續} other {繼續一起新增的 # 個}}",
     "start_now": "{count, plural, other {立即開始 # 個}}",
     "retry": "{count, plural, other {重試 # 個}}",
+    "try_with_account": "{count, plural, other {立即用您的帳戶嘗試 # 項}}",
     "try_now": "{count, plural, other {立即嘗試 # 個}}",
     "limit_speed": "{count, plural, other {限制 # 個下載的速度…}}",
     "change_folder": "{count, plural, other {變更 # 個下載的資料夾…}}",
@@ -1842,6 +1933,7 @@
       "explore": "探索",
       "downloads": "下載",
       "speed": "速度",
+      "limits": "網站限制",
       "converting": "轉換",
       "network": "網路",
       "pinned": "已釘選",
@@ -1951,6 +2043,7 @@
     "notificationsMacAsks": "macOS 第一次會詢問您是否允許通知；若您拒絕了，請在「系統設定」中允許 Arroxy。",
     "clipboardWatchHint": "您在其他應用程式中複製的連結，會放入新下載的方塊中，準備查詢。",
     "privacy": "隱私權",
+    "terms": "Arroxy 的用途",
     "resetTitle": "重設",
     "cli": "命令列",
     "closeQuits": "關閉視窗會結束 Arroxy",
@@ -1987,6 +2080,25 @@
     "fileFolder": "存放檔案的資料夾",
     "fileFolderHint": "磁碟映像檔、應用程式、壓縮檔、文件和其他檔案會儲存到這裡。用於影片或音樂的預設集不會變更此資料夾。",
     "defaultsHint": "每個預設集未設定的選項所使用的值。",
+    "limits": {
+      "hint": "這裡決定 Arroxy 存取各個網站的速度，以免遭到網站拒絕。這些數值由 Arroxy 自行設定；您可以變更，讓它在某個網站上放慢或加快。",
+      "accounts": "您登入的帳戶有自己的限制，顯示在所屬網站下方。對於某些網站，要等 Arroxy 使用過該帳戶後才會顯示。",
+      "atOnce": "同一時間從該網站進行的下載數。",
+      "pause": "Arroxy 在該網站先後查詢兩個連結之間的時間。",
+      "hour": "Arroxy 一小時內在該網站最多查詢的連結數。",
+      "sites": "網站",
+      "others": "所有其他網站",
+      "othersHint": "適用於沒有個別限制的網站。",
+      "account": "{site}：您的帳戶",
+      "accountOf": "{site}：您的帳戶 {n}",
+      "accountBefore": "{site}：先前的帳戶 {n}",
+      "accountHint": "使用此帳戶的下載也計入該網站的限制。",
+      "follow": "{count, plural, other {# 個網站採用這些限制}}",
+      "reset": "{name}：恢復為 Arroxy 的預設值",
+      "resetShared": "{name}：恢復為「所有其他網站」的限制",
+      "each": "各網站的限制",
+      "eachHint": "同時下載多少項、連結之間的間隔，以及每小時多少個連結。"
+    },
     "profileFolder": "「{profile}」會儲存到自己的資料夾：{folder}",
     "typeFolders": "在您選擇資料夾之前，「音樂」和「節目」等媒體櫃類型會儲存到各自的資料夾。",
     "speed": "速度",
@@ -2033,7 +2145,12 @@
     "diagnosticsHint": "版本、這台電腦、各項工具及其最近的錯誤、您最近的下載結果，以及 Arroxy 記錄末尾的內容。以上皆不含標題、連結和登入資訊。",
     "logs": {
       "hint": "記錄會提到網站名稱，但不含標題或連結。意見回饋報告會附上記錄末尾的內容，除非您取消勾選「包含診斷資訊」。",
-      "problems": "只顯示問題"
+      "problems": "只顯示問題",
+      "site": "{change, select, opened {{site} 已重新允許 Arroxy 存取} still_closed {{site} 仍在拒絕 Arroxy 的請求。下次重試：{time}} other {{site} 拒絕了 Arroxy 的請求。下次重試：{time}}}",
+      "closedTo": "{who, select, signed_out {未登入時} account {使用您的帳戶時} other {字幕和圖片}}",
+      "lookedUpBy": "由 {by} 查詢的連結",
+      "why": "{why, select, blocked {它拒絕了這個網路} bot_check {它詢問 Arroxy 是不是機器人} unclear {它連續拒絕了多項下載，且未說明原因} other {它要求 Arroxy 放慢速度}}",
+      "guessed": "時間由 Arroxy 估計"
     },
     "other": "其他",
     "movedFiles": "已移動的檔案",
@@ -2051,6 +2168,7 @@
     "aboutLink": {
       "website": "網站",
       "discord": "Discord 社群",
+      "telegram": "Telegram 頻道",
       "donate": "贊助"
     },
     "aboutOpen": "開啟",
@@ -2121,6 +2239,7 @@
     "elsewhere": "在找品質設定嗎？請前往",
     "also": {
       "theme": "深色模式 淺色模式 暗黑模式 夜間模式 日間 亮色 黑色 dark",
+      "terms": "條款 使用條款 責任 免責 法律 合法 權利 著作權 版權",
       "lightTheme": "佈景主題 面板 風格 樣式 背景 顏色 配色 外觀",
       "accent": "顏色 主題色 重點色 醒目 按鈕顏色 配色",
       "contrast": "無障礙 輔助使用 看不清楚 太淡 清晰 易讀",
@@ -3113,19 +3232,23 @@
     },
     "sound": {
       "lead": "只想要聲音？",
-      "text": "將預設集選為「僅音訊」，就會得到音訊檔。"
+      "text": "將預設集選為「僅音訊」，就會得到音訊檔。",
+      "here": "在這裡選擇「僅音訊」，就會得到音訊檔。"
     },
     "several_links": {
       "lead": "連結很多？",
-      "text": "按下「多個連結」，一次全部貼上。"
+      "text": "按下「多個連結」，一次全部貼上。",
+      "here": "在這裡一次全部貼上。"
     },
     "start_time": {
       "lead": "要下載大型檔案？讓它在夜間開始。",
-      "text": "貼上連結，按下「下載」旁的箭頭，並設定「開始時間」。"
+      "text": "貼上連結，按下「下載」旁的箭頭，並設定「開始時間」。",
+      "here": "貼上連結，按下這個箭頭，並設定「開始時間」。"
     },
     "agent": {
       "lead": "有在用 AI 代理程式嗎？",
-      "text": "在「代理程式」中連接 Claude 或 Codex，請它幫您下載。"
+      "text": "在「代理程式」中連接 Claude 或 Codex，請它幫您下載。",
+      "here": "在這裡連接 Claude 或 Codex，請它幫您下載。"
     },
     "change": {
       "lead": "已完成的影片可以修剪或轉換。",
@@ -3133,11 +3256,17 @@
     },
     "sleep": {
       "lead": "要去睡了嗎？",
-      "text": "開啟「更多」，並開啟「完成後睡眠」：最後一項下載完成後，電腦就會進入睡眠。"
+      "text": "開啟「更多」，並開啟「完成後睡眠」：最後一項下載完成後，電腦就會進入睡眠。",
+      "here": "在這裡開啟「完成後睡眠」：最後一項下載完成後，電腦就會進入睡眠。"
     },
     "playlist": {
       "lead": "播放清單和頻道也能下載。",
       "text": "貼上連結，可以全部下載，也可以只挑您想要的影片。"
+    },
+    "line": {
+      "lead": "有下載正在等待。想知道原因嗎？",
+      "text": "依網站顯示的佇列會告訴您每個網站接下來輪到哪個下載，以及它在等什麼。",
+      "try": "顯示佇列"
     },
     "table": {
       "lead": "視窗夠寬，可以使用表格。",
@@ -3297,5 +3426,11 @@
     "failed": "無法取得字幕。",
     "notInside": "無法將字幕內嵌於影片。",
     "nothing": "您已經有這些字幕了。"
+  },
+  "leftOut": {
+    "count": "略過 {count, number} 個",
+    "anyway": "仍要下載",
+    "added": "已加入",
+    "unread": "Arroxy 無法讀取被略過的項目。"
   }
 }

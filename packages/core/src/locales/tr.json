@@ -181,6 +181,40 @@
     },
     "v1_3_3": {
       "music-albums": "Ülkenizde yalnızca bir hesapla çalınabilen YouTube Music albümleri, daha iyi dosyalar için Arroxy'nin oturum açmasına izin verdiğinizde artık eksiksiz indiriliyor. Önceden bu albümlerdeki şarkıların çoğu kaldırılmış olarak gösteriliyordu."
+    },
+    "v1_4_0": {
+      "before-you-start": "Bir sunucuda veya betiklerde Arroxy, bu güncellemeden sonra biri Arroxy'nin ne için olduğunu anladığını bir kez belirtene kadar yeni indirme başlatmaz: arroxy terms komutunu, betikte ise arroxy terms --yes komutunu çalıştırın ya da Arroxy'nin çalıştığı yerde ARROXY_TERMS=understood değerini ayarlayın. Bunu güncellemeden önce de yapabilirsiniz. Pencerede bir sayfa bunu bir kez sorar ve daha önce eklediğiniz indirmeler devam eder.",
+      "new-queue_lead": "Yeni bir kuyruk.",
+      "new-queue": "Bir sitede aynı şeyi bekleyen indirmeler artık aynı nedeni gösteriyor. İndirmeler ekranında “Kartlar” ve “Tablo”nun yanındaki yeni “Sırada” görünümü, her sitede sırada hangi indirmenin olduğunu ve neden beklediğini gösteriyor. Bir site Arroxy'yi geri çevirdiğinde tek bir indirme hepsi adına yeniden deniyor, böylece diğerleri artık beklemeyi uzatmıyor.",
+      "site-limits_lead": "Arroxy'nin her sitede ne kadar hızlı gideceğini ayarlayın.",
+      "site-limits": "Ayarlar'daki yeni “Site sınırları” sayfasında aynı anda kaç indirme yapılacağını, bağlantılar arasındaki beklemeyi ve saatte kaç bağlantı sorgulanacağını ayarlarsınız. Bu sayfa “Siteleri yormadan indir” ayarının yerini alıyor; o ayarı değiştirdiyseniz sınırlarınızı burada belirleyin.",
+      "transcripts-page_lead": "Videolarınızda söylenenleri arayın.",
+      "transcripts-page": "Yeni Transkriptler sayfası, indirdiğiniz ve transkripti olan her videoda bir sözcüğü veya cümleyi buluyor ve geçtiği her yeri zamanıyla gösteriyor: tıkladığınızda metin o noktada açılıyor. “Olmayanlar” altındaki bir düğme, hâlâ İndirmeler ekranında olan bu tür videoların tümü için altyazıları alıyor.",
+      "get-subtitles_lead": "Zaten sizde olan videolar için altyazılar.",
+      "get-subtitles": "Tamamlanan bir videonun menüsünde artık “Altyazıları al” var: dilleri seçin; Arroxy videoyu yeniden indirmeden dosyaları videonun yanına koysun, videonun içine eklesin veya okumanız için metinlerini saklasın. Hepsinin altyazılarını birden almak için birkaç video seçin.",
+      "what-arroxy-can-do_lead": "Arroxy'nin neler yapabildiğini görün.",
+      "what-arroxy-can-do": "Kenar çubuğunda Ayarlar'ın üstündeki “Arroxy neler yapabilir”, başlıca özellikleri kısa animasyonlarla gösteriyor: neredeyse her dosya, bir videonun bir parçası, gece başlatma ve daha fazlası. Bir düğme sizi her birine götürüyor.",
+      "whole-streams": "Yolda bir parçasını kaybeden ya da duraklatıp devam ettirdiğiniz bir video akışı, bir bölümü eksik veya çift olduğu hâlde artık tamamlanmış olarak gösterilmiyor: Arroxy parçayı yeniden alıyor veya indirmeyi yeniden deniyor. Nadir görülen birkaç akış yine de bir parçasını kaybedebilir.",
+      "links-that-failed": "TikTok profillerinin, kaydedilmiş X Spaces oturumlarının ve X yayınlarının bağlantıları artık indirilebiliyor. Daha önce başarısız olan, düz http:// adreslerindeki bazı akışlar da indirilebiliyor.",
+      "posts-in-list-order": "Gönderilerinde birden çok video olan bir profil veya galeri artık kendi sırasıyla, her gönderinin videoları bir arada olacak şekilde indiriliyor ve Instagram'da ilk video çok daha erken geliyor. Zaten İndirmeler ekranında olan listeler de sıraya konuyor.",
+      "lists-judge-language-and-size": "Dil ve boyut filtreleri artık oynatma listesinin tamamında çalışıyor: filtrelerin elediği videolar dışarıda bırakılıyor, böylece on video istediğinizde filtreye uyan on video geliyor. Önceden başka dillerdeki videolar başarısız indirmelere dönüşüyor, “Boyut” ise hiçbir işe yaramıyordu.",
+      "filters-say-unsaid": "“Görüntülenme” filtresi artık görüntülenme sayılarını göstermeyen oynatma listelerinde de çalışıyor: Arroxy her videoyu sorguluyor. Bir site, filtrenin gerektirdiği bilgiyi vermediğinde video yine indiriliyor ve oynatma listesi artık bunu size söylüyor.",
+      "long-lists-answer": "Binlerce bağlantı veya indirme varken Arroxy artık çok daha çabuk yanıt veriyor: seçeneklerini, başlangıç saatini veya klasörünü değiştirdiğinizde, onları duraklattığınızda veya devam ettirdiğinizde, “İndir” düğmesine bastığınızda ya da “Bul” alanına yazdığınızda.",
+      "silent-streams": "Sitesi veri göndermeyi kesen bir video akışı, yaklaşık on dakika sonra yeniden deneniyor. Önceden yerini süresiz tutabiliyor ve arkasındaki indirmeleri bekletebiliyordu.",
+      "reddit-asks-sign-in": "Bir Reddit bağlantısı, gerektiğinde artık Reddit'te oturum açmanızı istiyor. Önceden başka bir ağ öneriyor ve kendiliğinden yeniden deneyip duruyordu; bunun hiçbir faydası olmuyordu.",
+      "second-run-quality": "İndirilen dosyadan daha büyük çıkan bir dönüştürme, artık hareketli sahneler daha az bozulacak şekilde küçültülüyor: işlemcinin oluşturduğu AV1 veya H.264'te, bir Mac'in ekran kartının oluşturduğu her şeyde ve NVIDIA kartının oluşturduğu AV1 veya H.265'te.",
+      "languages-for-lists": "“Diller” filtresinin adı artık “Yalnızca bu dillerdeki videolar”. Bu filtre yalnızca oynatma listelerinde, kanallarda ve birden çok video getiren arama sonuçları bağlantılarında geçerli: eklediğiniz tek bir bağlantı her zaman indirilir. Duyacağınız dili seçmek için “Ses parçaları”nı kullanın. Profilleriniz ayarladıklarınızı korur.",
+      "open-with": "Tamamlanan bir indirmede artık “Aç”ın yanında “Birlikte aç…” da var: bilgisayarınız dosyanın hangi uygulamayla açılacağını sorar. Ayrıntılarında da artık ⋯ menüsündeki gibi “Kırp”, “Sesi ayıkla” ve “Dönüştür” bulunuyor.",
+      "trash-asks-first": "“Çöp kutusuna taşı” artık tek bir indirme için de önce soruyor. Bir betikte arroxy result remove için --yes gerekiyor.",
+      "downloads-starts-at-the-top": "İndirmeler ekranında bağlantıları yapıştırdığınız panel artık pencerenin en üstünden başlıyor, böylece listeye bir indirme daha sığıyor. Kenar çubuğu açıkken onu gizleyen düğme kenar çubuğunun içinde.",
+      "a-tip-a-day": "İndirmeler ekranı, Arroxy'nin yapabildiği ve henüz kullanmadığınız bir şey hakkında günde en fazla bir kez kısa bir ipucu gösterebilir. İpuçlarını durdurmak için Ayarlar › Bu bilgisayar bölümünde “İpuçlarını göster” seçeneğini kapatın.",
+      "av1-stays": "Yalnızca kare hızının düşürülmesi gereken bir AV1 videosu artık her bilgisayarda AV1 olarak kalıyor, böylece dosyası nadiren indirilenden büyük oluyor. Ekran kartı AV1 oluşturamayan bilgisayarlarda bu işlem daha uzun sürüyor.",
+      "surround-dolby": "Bir videoda surround ses hem Dolby hem AAC olarak bulunuyorsa “Sunulduğunda surround”, dosya türü destekliyorsa artık Dolby'yi alıyor; çünkü TV'ler, soundbar'lar ve alıcılar AAC'yi çoğu zaman stereo çalıyor.",
+      "song-page-link": "FLAC, Ogg, Opus veya MP3 biçimindeki bir şarkının geldiği bağlantı artık dosyanın kendi URL alanında da yer alıyor; oynatıcılar ve etiket düzenleyiciler onu burada gösterir.",
+      "commands-and-agents": "Komut satırı ve yapay zekâ ajanları da yenilikleri kullanabiliyor: arroxy limits ve arroxy subtitles komutlarına bakın. Komut satırında, yanıtınızı bekleyen bir indirme artık sorusunu ve onu yanıtlayan komutu gösteriyor.",
+      "usage-youtube-codes": "Kullanım raporları artık YouTube'un anti-bot kodu isteyip istemediğini ve bu kodu alıp almadığını da bildirebilir. Raporları Ayarlar'dan kapatabilirsiniz.",
+      "left-out-says-why": "Bir oynatma listesi artık filtrelerinin kaç videoyu dışarıda bıraktığını ve nedenini söylüyor. Bu videoları görmek ve istediğinizi yine de indirmek için o satıra basın.",
+      "mac-reopened-hidden": "macOS, yeniden başlatmanın ardından Arroxy'yi tekrar açtığında penceresi kendiliğinden açılabiliyordu. Arroxy artık menü çubuğunda kalıyor."
     }
   }
 }

@@ -113,6 +113,7 @@
     "site_proof_missing": "Doorgegaan zonder het sitebewijs van {site}; sommige formaten of ondertiteling ontbreken mogelijk",
     "formats_streamed_only": "{site} heeft sommige formaten aangeleverd in een vorm die de downloader nog niet kan lezen, dus ze kunnen ontbreken. Probeer het later opnieuw",
     "files_skipped": "{count, plural, one {# bestand van deze post is weggelaten, omdat Arroxy het niet kan downloaden: {names}} other {# bestanden van deze post zijn weggelaten, omdat Arroxy ze niet kan downloaden, zoals {names}}}",
+    "sound_left_out": "De audio van deze post is weggelaten, omdat Arroxy alleen de afbeeldingen downloadt",
     "files_uncounted": "Kon niet controleren of dit alle bestanden van deze post zijn",
     "took_item": "De link wijst ook naar een lijst; alleen het item is gedownload",
     "not_honored": "Geen downloader past “{choice}” toe voor dit item",
@@ -181,12 +182,13 @@
     "subscription_exists": "Je hebt al een abonnement op deze lijst voor dit soort inhoud",
     "start_at_login_on": "Arroxy start nu bij het inloggen, zodat Arroxy de controles kan uitvoeren",
     "start_at_login_left_on": "Er is geen abonnement meer; Arroxy start nog steeds bij het inloggen",
-    "usage_reports_unanswered": "Anonieme gebruiksrapporten toestaan? Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer de app is geïnstalleerd, hoe vaak downloads per site zijn gelukt, waarom sommige zijn mislukt, of je er was aangemeld en hoe het klaarzetten van zijn hulpprogramma's verliep. Arroxy geeft ook door hoe je de app gebruikt en vermeldt daarbij alleen namen: de functies en knoppen die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents), of je video's, audio, afbeeldingen of andere bestanden hebt gedownload (en het type van die andere bestanden, zoals ZIP of PDF, nooit hun namen), de instellingen die je hebt gewijzigd en of je een verzoek van Arroxy te zien kreeg, bijvoorbeeld om een ster op GitHub of om feedback, en of je daarop ja hebt gezegd. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldgegevens of de waarden van instellingen. Er wordt niets verstuurd totdat je antwoordt",
-    "usage_reports_uses_unanswered": "Gebruiksrapporten bevatten nu meer informatie. Wil je ze blijven toestaan? Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer de app is geïnstalleerd, hoe vaak downloads per site zijn gelukt, waarom sommige zijn mislukt, of je er was aangemeld en hoe het klaarzetten van zijn hulpprogramma's verliep. Arroxy geeft ook door hoe je de app gebruikt en vermeldt daarbij alleen namen: de functies en knoppen die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents), of je video's, audio, afbeeldingen of andere bestanden hebt gedownload (en het type van die andere bestanden, zoals ZIP of PDF, nooit hun namen), de instellingen die je hebt gewijzigd en of je een verzoek van Arroxy te zien kreeg, bijvoorbeeld om een ster op GitHub of om feedback, en of je daarop ja hebt gezegd. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldgegevens of de waarden van instellingen",
+    "usage_reports_unanswered": "Anonieme gebruiksrapporten toestaan? Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer de app is geïnstalleerd, hoe vaak downloads per site zijn gelukt, waarom sommige zijn mislukt, of je er was aangemeld, of YouTube om een antibotcode vroeg en die ook kreeg en hoe het klaarzetten van zijn hulpprogramma's verliep. Arroxy geeft ook door hoe je de app gebruikt en vermeldt daarbij alleen namen: de functies en knoppen die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents), of je video's, audio, afbeeldingen of andere bestanden hebt gedownload (en het type van die andere bestanden, zoals ZIP of PDF, nooit hun namen), de instellingen die je hebt gewijzigd en of je een verzoek van Arroxy te zien kreeg, bijvoorbeeld om een ster op GitHub of om feedback, en of je daarop ja hebt gezegd. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldgegevens of de waarden van instellingen. Er wordt niets verstuurd totdat je antwoordt",
+    "usage_reports_uses_unanswered": "Gebruiksrapporten bevatten nu meer informatie. Wil je ze blijven toestaan? Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer de app is geïnstalleerd, hoe vaak downloads per site zijn gelukt, waarom sommige zijn mislukt, of je er was aangemeld, of YouTube om een antibotcode vroeg en die ook kreeg en hoe het klaarzetten van zijn hulpprogramma's verliep. Arroxy geeft ook door hoe je de app gebruikt en vermeldt daarbij alleen namen: de functies en knoppen die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents), of je video's, audio, afbeeldingen of andere bestanden hebt gedownload (en het type van die andere bestanden, zoals ZIP of PDF, nooit hun namen), de instellingen die je hebt gewijzigd en of je een verzoek van Arroxy te zien kreeg, bijvoorbeeld om een ster op GitHub of om feedback, en of je daarop ja hebt gezegd. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldgegevens of de waarden van instellingen",
     "feedback_ask": "Bevalt Arroxy je? Je hebt {milestone} downloads voltooid. Laat ons weten wat werkt en wat niet.",
     "star_ask": "Bevalt Arroxy je? Een ster op GitHub helpt anderen het te vinden.",
     "tip": "Een tip over iets wat Arroxy kan",
-    "usage_reports_on": "Anonieme gebruiksrapporten staan aan. Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer de app is geïnstalleerd, hoe vaak downloads per site zijn gelukt, waarom sommige zijn mislukt, of je er was aangemeld en hoe het klaarzetten van zijn hulpprogramma's verliep. Arroxy geeft ook door hoe je de app gebruikt en vermeldt daarbij alleen namen: de functies en knoppen die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents), of je video's, audio, afbeeldingen of andere bestanden hebt gedownload (en het type van die andere bestanden, zoals ZIP of PDF, nooit hun namen), de instellingen die je hebt gewijzigd en of je een verzoek van Arroxy te zien kreeg, bijvoorbeeld om een ster op GitHub of om feedback, en of je daarop ja hebt gezegd. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldgegevens of de waarden van instellingen",
+    "usage_reports_on": "Anonieme gebruiksrapporten staan aan. Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer de app is geïnstalleerd, hoe vaak downloads per site zijn gelukt, waarom sommige zijn mislukt, of je er was aangemeld, of YouTube om een antibotcode vroeg en die ook kreeg en hoe het klaarzetten van zijn hulpprogramma's verliep. Arroxy geeft ook door hoe je de app gebruikt en vermeldt daarbij alleen namen: de functies en knoppen die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents), of je video's, audio, afbeeldingen of andere bestanden hebt gedownload (en het type van die andere bestanden, zoals ZIP of PDF, nooit hun namen), de instellingen die je hebt gewijzigd en of je een verzoek van Arroxy te zien kreeg, bijvoorbeeld om een ster op GitHub of om feedback, en of je daarop ja hebt gezegd. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldgegevens of de waarden van instellingen",
+    "terms_unanswered": "Nieuwe downloads wachten totdat je hebt gelezen waar Arroxy voor bedoeld is en waar je zelf verantwoordelijk voor bent{updated, select, true {. Downloads die je al had toegevoegd, lopen gewoon door} other {}}",
     "download_folder_unanswered": "Waar moeten downloads heen? Totdat je antwoordt, gaat elke download naar je gebruikelijke map voor dat soort bestand, zoals je map voor video's of muziek",
     "start_at_login_unanswered": "Arroxy openen wanneer je inlogt? Je downloads gaan dan verder zonder dat je Arroxy opent. Totdat je antwoordt, start het niet bij het inloggen",
     "profile_removed_active": "{count, plural, one {# apparaat gebruikte dit profiel en gebruikt nu {profile}} other {# apparaten gebruikten dit profiel en gebruiken nu {profile}}}",
@@ -196,6 +198,7 @@
     "earlier_entries": "De wijziging geldt vanaf vandaag; eerdere items kunnen eenmalig worden toegevoegd",
     "filter_edited": "Items die al zijn geaccepteerd of geweigerd, blijven dat; de lijst kan opnieuw worden toegevoegd",
     "list_removed_alone": "Alleen de lijst is verwijderd. {count, plural, one {# download uit de lijst staat} other {# downloads uit de lijst staan}} nog in Downloads",
+    "account_at_risk": "{site} weigert voorlopig downloads. Als je het eerder probeert met je account, kan de site het account blokkeren of kan het wachten langer duren",
     "choice_retired": "“{choice}” wordt niet meer toegepast",
     "entry_removed": "De taak is verwijderd zonder resultaat",
     "left_out_of_export": "Weggelaten uit een export voor een andere computer: het profiel heeft {path} nodig",
@@ -250,11 +253,13 @@
     "account_check": "{site} wil dat je bevestigt dat jij het bent",
     "not_yet": "Niet beschikbaar tot {at}",
     "starts_at": "Start: {at}",
+    "terms_unread": "Wacht totdat je hebt gelezen waar Arroxy voor bedoeld is",
     "not_yet_untimed": "Nog niet uitgebracht; {site} heeft niet gezegd wanneer",
     "live_processing": "{site} heeft de opname van deze livestream nog niet beschikbaar gemaakt",
     "cooldown": "{site} heeft Arroxy gevraagd minder verzoeken te sturen",
     "blocked": "{proof, select, true {{site} heeft de verzoeken van Arroxy geweigerd} other {{site} heeft dit netwerk geweigerd}}",
     "quota": "Het quotum van {site} hiervoor is op tot {at}",
+    "pacing": "{cap, select, true {Wachten tot een andere download van {site} klaar is} other {{hour, select, true {De verzoeken aan {site} voor dit uur zijn op} other {Verzoeken aan {site} worden gespreid}}}}",
     "after_trial": "Wachten terwijl één download {site} probeert; deze volgt als die erdoor komt",
     "looking_up": "Wachten tot een andere taak hetzelfde item op {site} heeft opgezocht",
     "failing": "{times, plural, one {# keer} other {# keer}} achter elkaar mislukt; nieuwe poging bij {site}",
@@ -360,6 +365,27 @@
     "preview_only": "Alleen een fragment",
     "pasted_as": "Een andere link in de geplakte tekst downloadt dit item"
   },
+  "left_out": {
+    "too_short": "{count, number} te kort",
+    "too_long": "{count, number} te lang",
+    "length": "{count, number} met een andere lengte",
+    "too_old": "{count, number} te oud",
+    "too_new": "{count, number} te nieuw",
+    "date": "{count, number} van andere dagen",
+    "few_views": "{count, number} met te weinig weergaven",
+    "many_views": "{count, number} met te veel weergaven",
+    "views": "{count, number} vanwege de weergaven",
+    "live": "{count, number} live",
+    "not_live": "{count, number} niet live",
+    "title": "{count, number} vanwege de titel",
+    "position": "{count, number} vanwege de plaats in de lijst",
+    "language": "{count, number} in andere talen",
+    "size": "{count, number} met een andere grootte",
+    "before_start": "{count, number} van vóór het abonnement",
+    "wrong_kind": "{count, number} zonder {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeeldingen} documents {documenten} files {bestanden} subtitles {ondertiteling} transcript {audio} other {{kind}}}",
+    "preview_only": "{count, number} met alleen een fragment",
+    "other": "{count, number} door andere filters"
+  },
   "wait": {
     "question": "Wacht op een antwoord",
     "looked_up": "Opgezocht, niet gestart",
@@ -374,6 +400,7 @@
     "resume_add": "Deze en de samen toegevoegde downloads hervatten",
     "start_now": "Nu starten",
     "back_in_line": "Terug in de rij zetten",
+    "try_with_account": "Nu proberen met je account",
     "try_now": "Nu proberen",
     "change_start_time": "Starttijd wijzigen…",
     "limit_speed": "Snelheid beperken…",
@@ -489,6 +516,7 @@
     "keep_usage_reports": "Aan laten",
     "decline_usage_reports": "Niet toestaan",
     "turn_off_usage_reports": "Gebruiksrapporten uitzetten",
+    "understand": "Ik begrijp het",
     "dismiss": "Sluiten",
     "ask_for_language": "{language} aanvragen",
     "send_report": "Rapport verzenden",
@@ -631,7 +659,11 @@
     "pick_both": "Het antwoord noemt hetzelfde item bij zowel de weg te laten als de extra te bewaren items: noem het één keer",
     "links_unconfirmed": "{count, plural, one {Hiermee zou de link van # download worden verzonden} other {Hiermee zouden de links van # downloads worden verzonden}}: vraag het eerst aan de persoon",
     "route_unconfirmed": "Hiermee zou veranderen hoe Arroxy met alle sites verbinding maakt, en dat mag alleen de persoon kiezen: die kan {command} uitvoeren",
+    "account_unconfirmed": "{site} weigert voorlopig downloads, en als je het eerder probeert met het account van de persoon, kan de site dat account blokkeren: alleen de persoon mag daarvoor kiezen, en die kan {command} uitvoeren",
+    "limits_unconfirmed": "Hiermee zou Arroxy meer van {site, select, none {andere sites} other {{site}}} vragen dan nu, {account, select, true {waardoor het account kan worden geblokkeerd} other {waardoor de site eerder kan weigeren}}: alleen de persoon mag daarvoor kiezen, en die kan {command} uitvoeren",
+    "gentle_gone": "De instelling “Sites ontzien” bestaat niet meer: elke site heeft nu eigen limieten. Bekijk de limieten van één site met een opdracht zoals arroxy limits show youtube, en stel de limieten van “Alle andere sites” in met arroxy setting set other_sites",
     "reports_unconfirmed": "Hiermee kunnen gebruiksrapporten worden verzonden, en dat mag alleen de persoon toestaan: die kan {command} uitvoeren",
+    "terms_unconfirmed": "Alleen de persoon zelf kan aangeven dat die heeft gelezen waar Arroxy voor bedoeld is: dat kan door Arroxy te openen of {command} uit te voeren",
     "reset_unconfirmed": "Hiermee zou meer worden gereset dan is afgesproken: vraag het eerst aan de persoon",
     "reset_part_failed": "Kon niet volledig worden gereset: {part}. Probeer het opnieuw",
     "reset_running": "Arroxy wordt al gereset",
@@ -677,6 +709,7 @@
     "would_delete": "Verwijdert iets wat niet terug kan komen: gebruik het hulpprogramma delete",
     "locate_never_atomic": "‘Terugvinden’ kan geen deel uitmaken van een alles-of-niets-wijziging (atomair): het vastleggen van de plek van een bestand kan niet ongedaan worden gemaakt",
     "get_missing_never_atomic": "“Alles wat ontbreekt downloaden” kan geen deel uitmaken van een alles-of-niets-wijziging (atomair)",
+    "limits_never_atomic": "De limieten van een site kunnen geen deel uitmaken van een alles-of-niets-wijziging (atomair)",
     "transcript_never_atomic": "Een transcript kan geen deel uitmaken van een alles-of-niets-wijziging (atomair): het ophalen van de site en het opslaan als bestand kunnen niet ongedaan worden gemaakt",
     "named_twice": "Twee keer genoemd",
     "not_with_own_profile": "Een taak gaat terug naar het profiel van de toevoeging of krijgt een eigen profiel, niet beide",
@@ -704,6 +737,7 @@
     "not_media": "Arroxy kan van deze pagina niets downloaden",
     "not_a_link": "Geen link",
     "not_searchable": "Arroxy kan niet zoeken op {search}",
+    "copy_protected": "Arroxy kan niet downloaden van {service}",
     "unsupported_scheme": "Arroxy opent geen {scheme}-links",
     "local_unreachable": "De kern kan dit bestand niet bereiken",
     "site_refused": "Arroxy downloadt niet van {site}",
@@ -744,6 +778,22 @@
     "done": "Gereset: {what}.",
     "stayed": "Niet gereset, omdat er intussen iets is gewijzigd: {what}.",
     "cut": "Arroxy is tijdens het resetten gestopt. Als het resetten al was begonnen, gaat het vanzelf verder zodra Arroxy weer draait. In een melding staat dan wat er is gereset."
+  },
+  "terms": {
+    "title": "Voordat je begint",
+    "title_updated": "Voordat je verdergaat",
+    "lead": "Waar Arroxy voor bedoeld is, en waar je zelf verantwoordelijk voor bent.",
+    "lead_updated": "Nieuw in deze versie: waar Arroxy voor bedoeld is, en waar je zelf verantwoordelijk voor bent. Downloads die je al had toegevoegd, lopen gewoon door; nieuwe wachten.",
+    "point": {
+      "for": "Voor materiaal dat je mag downloaden",
+      "for_text": "Je eigen materiaal, materiaal dat iedereen mag kopiëren, en materiaal dat je mag downloaden van de eigenaar, de site of de wet. Gebruik Arroxy alsjeblieft niet voor iets anders.",
+      "you": "Je bent verantwoordelijk voor wat je downloadt",
+      "you_text": "Houd je aan de wet die geldt waar je woont en aan de voorwaarden van elke site.",
+      "unchecked": "Arroxy kan dit niet voor je controleren",
+      "unchecked_text": "Arroxy kan niet zien waar je recht op hebt. Voor zover de wet dat toestaat, zijn de ontwikkelaars van Arroxy niet aansprakelijk voor hoe je het gebruikt."
+    },
+    "full": "Volledige voorwaarden",
+    "again": "Je kunt dit nog eens lezen via Instellingen › Info en privacy."
   },
   "rollback": {
     "kept": "De instellingen, profielen, wachtrij, geschiedenis en aanmeldingen van je eerdere versie van Arroxy in {folder} zijn nog zoals vóór de installatie van deze versie: die heeft ze alleen gelezen. Een site die je sindsdien hier hebt gebruikt, kan je vragen je daar opnieuw aan te melden",
@@ -845,7 +895,7 @@
     }
   },
   "need": {
-    "probe": "Controle van wat de link bevat",
+    "probe": "Het opzoeken van de link",
     "answer": "Een antwoord op “{choice}”",
     "sign_in": "Een aanmelding bij {site}",
     "folder": "Een map die deze computer kan gebruiken",
@@ -1069,7 +1119,7 @@
       "newer": "Wacht op een update van {tool}.",
       "own": "Werk je versie van {tool} bij of gebruik die van Arroxy."
     },
-    "turned_away": "Probeer een ander netwerk of een andere VPN-locatie.",
+    "turned_away": "Probeer een ander netwerk, of zet je VPN uit.",
     "allowance": {
       "shared": "{engine} leest {site} met een sleutel die alle gebruikers van {engine} delen. De download gaat vanzelf verder zodra het quotum wordt gereset. Met een eigen sleutel voor {site} gaat hij nu verder.",
       "unkeyed": "{engine} leest {site} met een sleutel die alle gebruikers van {engine} delen. De download gaat vanzelf verder zodra het quotum wordt gereset.",
@@ -1089,8 +1139,8 @@
       "other": "{by, select, computer {Deze computer gebruikt een proxy ({address}).} other {Op deze computer draait een proxy-app ({address}).}}"
     },
     "site_failing": "Arroxy probeert er af en toe vanzelf één.",
-    "blocked_signed_out": "Arroxy probeert het zelf opnieuw. Als je bij {site} bent aangemeld en de site dit alleen toont aan mensen die zijn aangemeld, kies dan “Altijd je aanmelding bij {site} gebruiken”: Arroxy gebruikt die dan bij de volgende poging. Als de site dit netwerk weigert, probeer dan een ander netwerk, of zet je VPN uit of wijzig de locatie ervan.",
-    "blocked": "{proof, select, true {{site} weigert mogelijk VPN’s, proxy’s, datacenters of bepaalde landen, en verzoeken waarvan de site niet kan verifiëren dat ze van een echte kijker komen. Arroxy probeert het zelf opnieuw; als de site blijft weigeren, probeer dan een ander netwerk, of zet je VPN uit of wijzig de locatie ervan.} other {{site} weigert mogelijk VPN’s, proxy’s, datacenters of bepaalde landen. Probeer een ander netwerk, of zet je VPN uit of wijzig de locatie ervan; Arroxy probeert het zelf opnieuw.}}",
+    "blocked_signed_out": "Arroxy probeert het zelf opnieuw. Als je bij {site} bent aangemeld en de site dit alleen toont aan mensen die zijn aangemeld, kies dan “Altijd je aanmelding bij {site} gebruiken”: Arroxy gebruikt die dan bij de volgende poging. Als de site dit netwerk weigert, probeer dan een ander netwerk, of zet je VPN uit.",
+    "blocked": "{proof, select, true {{site} weigert mogelijk VPN’s, proxy’s, datacenters of bepaalde landen, en verzoeken waarvan de site niet kan verifiëren dat ze van een echte kijker komen. Arroxy probeert het zelf opnieuw; als de site blijft weigeren, probeer dan een ander netwerk, of zet je VPN uit.} other {{site} weigert mogelijk VPN’s, proxy’s, datacenters of bepaalde landen. Probeer een ander netwerk, of zet je VPN uit; Arroxy probeert het zelf opnieuw.}}",
     "cooldown": "Arroxy wacht en gaat vanzelf verder. Een te vroege poging maakt de wachttijd langer.",
     "folder_starts_over": "In een andere map begint deze download weer van voren af aan.",
     "quota": "{site} beperkt hoeveel je in een bepaalde tijd kunt opzoeken of downloaden. Arroxy gaat vanzelf verder zodra er weer meer mag.",
@@ -1316,7 +1366,7 @@
         "views": "Weergaven",
         "media": "Te bewaren onderdelen",
         "size": "Grootte",
-        "language": "Talen",
+        "language": "Alleen video's in deze talen",
         "position": "Plaats in de lijst",
         "tab": "Kanaaltabbladen"
       },
@@ -1349,7 +1399,7 @@
         "sound": "geluid geluidskwaliteit kbps muziek",
         "channels": "surround stereo 5.1 mono geluid"
       },
-      "soundTracks": "taal gesproken nagesynchroniseerd nasynchronisatie dub geluid",
+      "soundTracks": "audio taal talen nasynchronisatie nagesynchroniseerd gesproken originele taal dub",
       "container": {
         "video": "formaat extensie mp4 mkv webm",
         "audio": "formaat extensie mp3 m4a aac flac wav opus ogg muziek geluid",
@@ -1584,7 +1634,8 @@
       "no_language": "de site heeft geen ondertiteling in een van de gevraagde talen",
       "too_large": "de ondertiteling van de site is te groot om te lezen",
       "failed": "de ondertiteling van de site kon niet worden opgehaald",
-      "had": "alles wat is gevraagd, is er al"
+      "had": "alles wat is gevraagd, is er al",
+      "not_inside": "ze konden niet in het videobestand worden gezet"
     },
     "RemakeNotBuilt": {
       "untag_loudness": "de luidheidstags eruit halen",
@@ -1851,6 +1902,7 @@
     "done": "Voltooid {ended}",
     "listDone": "{count, number} van {of, number} voltooid",
     "listGoing": "{count, plural, one {Nog # download} other {Nog # downloads}}",
+    "leftOut": "{count, number} overgeslagen: {reasons}",
     "conversionFailed": "Converteren van het beeld mislukt",
     "doneMade": "Voltooid {ended} · {height}p {to}, {size}",
     "doneMadeSdr": "Voltooid {ended} · {height}p {to} SDR, {size}",
@@ -1923,6 +1975,8 @@
     "load_limit": "Aantal lijstitems dat per keer wordt opgezocht",
     "load_limitHint": "Hoeveel video's van een afspeellijst Arroxy in één keer opzoekt, en in één keer toont als het vraagt welke je wilt downloaden.",
     "speed_limit": "Snelheidslimiet",
+    "other_sites": "Alle andere sites",
+    "other_sitesHint": "Elke site zonder eigen limieten.",
     "speed_limitHint": "Voor alle downloads samen: één download alleen kan de hele limiet gebruiken. Updates van Arroxy en de hulpprogramma's worden niet beperkt.",
     "route": "Verbinden",
     "give_up_after": "Als een download blijft mislukken",
@@ -1953,8 +2007,9 @@
     "title_language": "Taal van titels",
     "title_languageHint": "Toont YouTube-titels in deze taal als de uploader ze heeft vertaald. Titelfilters gebruiken deze titels ook. Bestanden houden de oorspronkelijke titel.",
     "usage_reports": "Anonieme gebruiksrapporten versturen",
-    "usage_reportsHint": "Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer de app is geïnstalleerd, hoe vaak downloads per site zijn gelukt, waarom sommige zijn mislukt, of je er was aangemeld en hoe het klaarzetten van zijn hulpprogramma's verliep. Arroxy geeft ook door hoe je de app gebruikt en vermeldt daarbij alleen namen: de functies en knoppen die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents), of je video's, audio, afbeeldingen of andere bestanden hebt gedownload (en het type van die andere bestanden, zoals ZIP of PDF, nooit hun namen), de instellingen die je hebt gewijzigd en of je een verzoek van Arroxy te zien kreeg, bijvoorbeeld om een ster op GitHub of om feedback, en of je daarop ja hebt gezegd. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldgegevens of de waarden van instellingen.",
-    "usage_reportsUnanswered": "Nog niet beantwoord, dus er wordt niets verstuurd. Als je ja zegt, verstuurt Arroxy zijn versie, je systeem en taal en meldt hoe en wanneer de app is geïnstalleerd, hoe vaak downloads per site zijn gelukt, waarom sommige zijn mislukt, of je er was aangemeld en hoe het klaarzetten van zijn hulpprogramma's verliep. Arroxy geeft ook door hoe je de app gebruikt en vermeldt daarbij alleen namen: de functies en knoppen die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents), of je video's, audio, afbeeldingen of andere bestanden hebt gedownload (en het type van die andere bestanden, zoals ZIP of PDF, nooit hun namen), de instellingen die je hebt gewijzigd en of je een verzoek van Arroxy te zien kreeg, bijvoorbeeld om een ster op GitHub of om feedback, en of je daarop ja hebt gezegd. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldgegevens of de waarden van instellingen.",
+    "usage_reportsHint": "Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer de app is geïnstalleerd, hoe vaak downloads per site zijn gelukt, waarom sommige zijn mislukt, of je er was aangemeld, of YouTube om een antibotcode vroeg en die ook kreeg en hoe het klaarzetten van zijn hulpprogramma's verliep. Arroxy geeft ook door hoe je de app gebruikt en vermeldt daarbij alleen namen: de functies en knoppen die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents), of je video's, audio, afbeeldingen of andere bestanden hebt gedownload (en het type van die andere bestanden, zoals ZIP of PDF, nooit hun namen), de instellingen die je hebt gewijzigd en of je een verzoek van Arroxy te zien kreeg, bijvoorbeeld om een ster op GitHub of om feedback, en of je daarop ja hebt gezegd. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldgegevens of de waarden van instellingen.",
+    "usage_reportsUnanswered": "Nog niet beantwoord, dus er wordt niets verstuurd. Als je ja zegt, verstuurt Arroxy zijn versie, je systeem en taal en meldt hoe en wanneer de app is geïnstalleerd, hoe vaak downloads per site zijn gelukt, waarom sommige zijn mislukt, of je er was aangemeld, of YouTube om een antibotcode vroeg en die ook kreeg en hoe het klaarzetten van zijn hulpprogramma's verliep. Arroxy geeft ook door hoe je de app gebruikt en vermeldt daarbij alleen namen: de functies en knoppen die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents), of je video's, audio, afbeeldingen of andere bestanden hebt gedownload (en het type van die andere bestanden, zoals ZIP of PDF, nooit hun namen), de instellingen die je hebt gewijzigd en of je een verzoek van Arroxy te zien kreeg, bijvoorbeeld om een ster op GitHub of om feedback, en of je daarop ja hebt gezegd. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldgegevens of de waarden van instellingen.",
+    "terms": "Je hebt gelezen waar Arroxy voor bedoeld is",
     "incoming_port": "Inkomende poort",
     "cookies_fileHint": "Geëxporteerd uit een browser. Arroxy gebruikt dit bestand voor sites waarvoor je het als bron voor je aanmelding hebt gekozen. Bij een site met “Wat werkt” gebruikt Arroxy het alleen als Verkennen geen werkende aanmelding voor die site heeft.",
     "browserHint": "Een ander browserprofiel dan het profiel dat je dagelijks gebruikt, voor de sites waarvoor je het instelt.",
@@ -2024,6 +2079,18 @@
       "foundFile": "{kind} in je map: {path}{state, select, not_found { (niet gevonden)} offline { (de schijf is niet aangesloten)} unreadable { (kon niet worden gelezen)} other {}}",
       "nothingToOpen": "Hiervan staat op deze computer geen bestand om te openen",
       "libraryEmpty": "Hier staat nog niets: wat je downloadt, verschijnt hier",
+      "gatesIdle": "Er is nu geen site in gebruik, en geen enkele site heeft Arroxy geweigerd. Bekijk de limieten van alle sites: {command}",
+      "gateOpen": "Open: de site laat Arroxy binnen",
+      "gateClosed": "{only, select, yes {Gesloten voor links die {by} {to, select, in {met je account} other {zonder aanmelding}} opzoekt} other {{to, select, all {Gesloten} in {Gesloten voor je account} out {Gesloten voor downloads zonder aanmelding} other {Gesloten voor ondertiteling en afbeeldingen}}}}{trying, select, yes {} other { tot {time}}}{proxy, select, proxy { via een proxy die je nu niet gebruikt} direct { zonder je proxy} other {}}: {why, select, blocked {de site heeft dit netwerk geweigerd} bot_check {de site vroeg of Arroxy een bot is} unclear {de site heeft meerdere downloads achter elkaar geweigerd zonder te zeggen waarom} other {de site heeft Arroxy gevraagd minder verzoeken te sturen}}{trying, select, yes {. Eén verzoek test de site nu voor alles wat wacht} other {{named, select, yes {. De site heeft die tijd zelf genoemd} other {. De tijd is een schatting van Arroxy}}}}",
+      "gateLimits": "{used} van {most} downloads tegelijk; {seconds, plural, =0 {geen pauze} one {ongeveer {seconds, number} s} other {ongeveer {seconds, number} s}} tussen links; {hour, plural, =0 {{asked, number} opgezocht dit uur} one {{asked, number} van {hour, number} opgezocht dit uur} other {{asked, number} van {hour, number} opgezocht dit uur}}",
+      "gateAccount": "Je account ({id}): {used} van {most} downloads tegelijk; {seconds, plural, =0 {geen pauze} one {ongeveer {seconds, number} s} other {ongeveer {seconds, number} s}} tussen links; {hour, plural, =0 {{asked, number} opgezocht dit uur} one {{asked, number} van {hour, number} opgezocht dit uur} other {{asked, number} van {hour, number} opgezocht dit uur}}",
+      "gateOwn": "{by, select, others {Je limieten voor “Alle andere sites”, die ook hier gelden.} other {Je eigen limieten.}} Die van Arroxy: {most} tegelijk, {seconds, plural, =0 {geen pauze} one {ongeveer {seconds, number} s} other {ongeveer {seconds, number} s}} tussen links, {hour, plural, =0 {een onbeperkt aantal links} one {{hour, number} link} other {{hour, number} links}} per uur{over, select, site {. Die van jou vragen meer: de site kan eerder weigeren} account {. Die van jou vragen meer: de site kan het account blokkeren} other {}}",
+      "gateLine": "{kind, select, look_up {{count, plural, one {# link om op te zoeken} other {# links om op te zoeken}}} name_search {{count, plural, one {# naam om naar te zoeken} other {# namen om naar te zoeken}}} download {{count, plural, one {# download} other {# downloads}}} other {{count, plural, one {# ondertitel of afbeelding} other {# ondertitels of afbeeldingen}}}} {account, select, in {in de rij, aangemeld} other {in de rij}}{by, select, closed {, tot {time}} trying {, terwijl één verzoek de site probeert} pause {, vanwege de pauze tussen verzoeken} hour {, tot {time}, omdat de verzoeken voor dit uur op zijn} full {, tot een andere download klaar is} other {}}",
+      "siteAnswer": "{time}  {kind, select, look_up {link opgezocht} name_search {op naam gezocht} download {download} extra {ondertiteling of een afbeelding} other {video afgespeeld of pagina geopend}}{account, select, in {, met je account} other {, niet aangemeld}}{proxy, select, yes {, via de proxy} other {}}{by, select, none {} other {, door {by}}}: {answer, select, served {liet Arroxy binnen} slow_down {vroeg om minder verzoeken} blocked {weigerde dit netwerk} bot_check {vroeg of Arroxy een bot is} unclear {weigerde zonder te zeggen waarom} file_refused {de server van het bestand weigerde} other {een fout, of geen antwoord}}{until, select, none {} other {, tot {until} {named, select, yes {zoals opgegeven} other {naar schatting van Arroxy}}}}{task, select, none {} other { (download {task})}}",
+      "siteAnswersNone": "Er zijn nog geen antwoorden van {site} bewaard",
+      "gateHistory": "Laatste antwoorden van de site: {command}",
+      "gateNext": "Volgende in de rij:",
+      "gateNextMore": "en {count, plural, one {nog #} other {nog #}}",
       "folderEmpty": "Nog geen eigen mappen. Voeg er een toe met video's of muziek die je al hebt: {command}",
       "folderFiles": "{count, plural, one {# bestand} other {# bestanden}}",
       "folderUnread": "{folder} kon niet worden gelezen",
@@ -2052,6 +2119,7 @@
         "long_path": "het pad van het bestand is te lang voor de prullenbak",
         "odd_name": "een naam in het pad van het bestand eindigt op een punt of een spatie, en daar kan de prullenbak niet mee overweg"
       },
+      "fileOnDrive": "op {drive}, niet aangesloten",
       "noTroubleMatch": "Om de huidige problemen van downloads te zien: {command}",
       "noSiteMatch": "Om de sites van downloads te zien: {command}",
       "fromNothing": "--from {from}: daar staat niets",
@@ -2075,6 +2143,7 @@
         "list_image": "Afbeelding van de lijst maken"
       },
       "speedLimitLater": "de nieuwe snelheidslimiet gaat in zodra deze download weer start: het downloadprogramma kan zijn snelheid niet wijzigen terwijl het draait",
+      "speedLimitLift": "om deze voor allemaal op te heffen: {command}",
       "speedLimitOfAdd": "snelheidslimiet: {limit}, ingesteld voor alle samen toegevoegde downloads",
       "speedLimitOfList": "snelheidslimiet: {limit}, ingesteld voor de bijbehorende lijst, die je ziet met {command}",
       "othersSet": "({count, plural, one {profiel {profiles} stelt een eigen waarde in} other {# profielen stellen een eigen waarde in: {profiles}}})",
@@ -2119,7 +2188,9 @@
       "unsetChoice": "{choice} is een keuze, niet een van je standaardinstellingen: voer {command} uit om die keuze te wissen",
       "notSet": "niet ingesteld",
       "newLinkNeeds": "Geef bij ‘{label}’ de nieuwe link op: {command}",
-      "severalFolders": "Meerdere van je mappen heten {name}. Geef het pad op van de map die je bedoelt:"
+      "severalFolders": "Meerdere van je mappen heten {name}. Geef het pad op van de map die je bedoelt:",
+      "pauseNotTime": "--pause verwacht een tijd zoals 10s of 1m30s, of 0 voor geen pauze, niet {value}",
+      "limitsNone": "Geef ten minste één limiet op om in te stellen: --at-once, --pause of --hour, bijvoorbeeld: {command}"
     },
     "core": {
       "startDevDaemon": "Start de dev-daemon van deze checkout: {command}",
@@ -2272,6 +2343,11 @@
       "commands": "Geef aan welk onderdeel je wilt resetten: --settings, --profiles, --sign-ins of --downloads.",
       "needsYes": "Er is niets gereset. Voeg --yes toe om zonder bevestigingsvraag te resetten"
     },
+    "terms": {
+      "started": "Bedankt. Nieuwe downloads starten nu.",
+      "standing": "Je hebt al aangegeven dat je het begrijpt, dus nieuwe downloads starten gewoon.",
+      "unread": "Nieuwe downloads wachten totdat je aangeeft dat je het begrijpt: voer {command} uit"
+    },
     "goBack": {
       "noWayBack": "Deze Arroxy is niet over een eerdere Arroxy heen geïnstalleerd, dus er is niets om naar terug te gaan.",
       "intro": "rollback: zo ga je terug naar je eerdere Arroxy. Arroxy doet hier niets van voor je.",
@@ -2408,6 +2484,7 @@
       "folderFilesStay": "De bibliotheek toont deze map niet meer; de bestanden blijven waar ze zijn"
     },
     "follow": {
+      "leftByList": "{titled, select, true {“{title}” is} other {Het item is}} weggelaten uit de lijst{known, select, true {: {why}} other {}}",
       "taskNeedsYou": "taak {id}{titled, select, true { \"{title}\"} other {}} heeft jou nodig{waiting, select, true {: {why}} other {}}",
       "linkStopped": "{known, select, yes {{why} ({kept} bewaard)} other {{why}}}",
       "getNewLink": "haal een nieuwe link op en voer daarna dit uit: {command}",
@@ -2466,6 +2543,8 @@
       "restPreselected": "{how, select, upTo {{known, select, true {Tot {kept, number} van {count, plural, one {{entryWord, select, videos {de overige video} tracks {het overige nummer} posts {de overige post} other {het overige item}}} other {de overige # {entryWord, select, videos {video's} tracks {nummers} posts {posts} other {items}}}}, nog niet gelezen, zijn vooraf geselecteerd} other {Tot {kept, number} van de rest van de lijst, nog niet gelezen, zijn vooraf geselecteerd}}} all {{known, select, true {{count, plural, one {{entryWord, select, videos {De overige video} tracks {Het overige nummer} posts {De overige post} other {Het overige item}}, nog niet gelezen, is vooraf geselecteerd} other {De overige # {entryWord, select, videos {video's} tracks {nummers} posts {posts} other {items}}, nog niet gelezen, zijn vooraf geselecteerd}}} other {De rest van de lijst, nog niet gelezen, is vooraf geselecteerd}}} other {{known, select, true {{count, plural, one {{entryWord, select, videos {De overige video} tracks {Het overige nummer} posts {De overige post} other {Het overige item}}, nog niet gelezen, is niet vooraf geselecteerd} other {De overige # {entryWord, select, videos {video's} tracks {nummers} posts {posts} other {items}}, nog niet gelezen, zijn niet vooraf geselecteerd}}} other {De rest van de lijst, nog niet gelezen, is niet vooraf geselecteerd}}}}",
       "answeringAdds": "Met dit antwoord voeg je {size} gepauzeerd toe{ask, select, true {: voeg --yes toe} other {}}",
       "answeringStarts": "Met dit antwoord start je {size}{ask, select, true {: voeg --yes toe} other {}}",
+      "answerIt": "bekijk de keuzes en antwoord: {command}",
+      "asksFor": "vraagt: {what}",
       "asks": "taak {id} vraagt:",
       "asksNothing": "taak {id} vraagt niets",
       "waitsToAsk": "taak {id} kan de vraag nog niet stellen: {why}",
@@ -2554,7 +2633,8 @@
       "inDownloads": "bekijk hem met {show}, of voeg hem opnieuw toe met --again",
       "remakeUnderway": "bekijk hem met {show}",
       "linkToAdd": "Geef een link op om toe te voegen, of --from een bestand met links",
-      "cantReadLinks": "Kan {from} niet lezen: geef een bestand met links op, of - voor links via een pipe"
+      "cantReadLinks": "Kan {from} niet lezen: geef een bestand met links op, of - voor links via een pipe",
+      "takeSuggested": "Het voorstel overnemen: {command}"
     },
     "values": {
       "setTakes": "--set verwacht {form}, niet {given}",
@@ -2607,6 +2687,7 @@
     "rfc3339_date": "een RFC 3339-datum",
     "positive_milliseconds": "een positief aantal milliseconden",
     "milliseconds": "milliseconden, niet negatief",
+    "pause_up_to_a_day": "milliseconden, van 0 tot een dag",
     "bytes": "bytes, niet negatief",
     "bytes_per_second": "bytes per seconde, boven 0",
     "count_one_or_more": "een aantal van één of meer",

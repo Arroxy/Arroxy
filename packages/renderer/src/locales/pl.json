@@ -459,7 +459,7 @@
     "allowed": "Zezwolono",
     "newLead": "Dwie rzeczy, których nie miała wcześniejsza wersja Arroxy:",
     "newLeadOne": "Jedna rzecz, której nie miała wcześniejsza wersja Arroxy:",
-    "reportsWhat": "Arroxy wysyła swoją wersję, Twój system i język, informacje o tym, jak i kiedy zainstalowano Arroxy, jak często pobieranie działało w poszczególnych witrynach, jakiego rodzaju były przyczyny niepowodzeń i czy pobierano po zalogowaniu oraz jak przebiegła konfiguracja narzędzi Arroxy. Wysyła też informacje o tym, jak korzystasz z Arroxy, tylko w postaci nazw: użyte funkcje i przyciski (w tym wiersz polecenia i aplikacje agentów AI), to, czy pobierano filmy, dźwięk, obrazy lub inne pliki (oraz typ tych innych plików, na przykład ZIP lub PDF, nigdy ich nazwy), zmienione ustawienia oraz to, czy prośby Arroxy, na przykład o gwiazdkę na GitHubie lub o opinię, pojawiły się i czy zostały zaakceptowane. Nasz serwer zlicza też kraje, w tym Twój. Statystyki użytkowania nigdy nie zawierają Twoich linków, plików, danych logowania ani wartości ustawień. Statystyki pokazują, które witryny przestały działać, więc szybciej zostaną naprawione. Nic nie jest wysyłane, dopóki nie odpowiesz, a odpowiedzieć możesz później na ekranie „Pobieranie”.",
+    "reportsWhat": "Arroxy wysyła swoją wersję, Twój system i język, informacje o tym, jak i kiedy zainstalowano Arroxy, jak często pobieranie działało w poszczególnych witrynach, dlaczego czasem się nie udawało i czy pobierano po zalogowaniu, czy YouTube zażądał kodu chroniącego przed botami i czy go otrzymał, oraz jak przebiegła konfiguracja narzędzi Arroxy. Wysyła też informacje o tym, jak korzystasz z Arroxy, tylko w postaci nazw: użyte funkcje i przyciski (w tym wiersz polecenia i aplikacje agentów AI), to, czy pobierano filmy, dźwięk, obrazy lub inne pliki (oraz typ tych innych plików, na przykład ZIP lub PDF, nigdy ich nazwy), zmienione ustawienia oraz to, czy prośby Arroxy, na przykład o gwiazdkę na GitHubie lub o opinię, pojawiły się i czy zostały zaakceptowane. Nasz serwer zlicza też kraje, w tym Twój. Statystyki użytkowania nigdy nie zawierają Twoich linków, plików, danych logowania ani wartości ustawień. Statystyki pokazują, które witryny przestały działać, więc szybciej zostaną naprawione. Nic nie jest wysyłane, dopóki nie odpowiesz, a odpowiedzieć możesz później na ekranie „Pobieranie”.",
     "fromEarlier": "Z wcześniejszej wersji Arroxy",
     "reportsWait": "Pytanie o statystyki użytkowania czeka na ekranie „Pobieranie”.",
     "inSettings": "Wszystkie Twoje wybory znajdziesz na ekranie „Ustawienia”.",
@@ -644,6 +644,7 @@
     "hidden": "{count, plural, one {Ten filtr ukrywa # element, który czeka na Ciebie} few {Ten filtr ukrywa # elementy, które czekają na Ciebie} many {Ten filtr ukrywa # elementów, które czekają na Ciebie} other {Ten filtr ukrywa # elementu czekającego na Ciebie}}",
     "view": "Widok",
     "viewAs": {
+      "line": "W kolejce",
       "cards": "Kafelki",
       "table": "Tabela"
     },
@@ -688,6 +689,68 @@
         "name": "Dokument",
         "how": "Na stronie internetowej kliknij prawym przyciskiem myszy link do pliku PDF i skopiuj go."
       }
+    },
+    "line": {
+      "here": "Ten komputer",
+      "allSites": "Wszystkie witryny",
+      "allLimits": "Wszystkie limity",
+      "freeSlot": "Wolny slot",
+      "next": "Następne",
+      "waiting": "Oczekuje",
+      "after": "Potem",
+      "others": "Czekają też",
+      "more": "i jeszcze {count}",
+      "showMore": "Pokaż więcej",
+      "paused": "Wstrzymane: {count}",
+      "noMatch": "W kolejce nic nie pasuje do „{text}”",
+      "found": "{count, plural, one {Znaleziono #} few {Znaleziono #} many {Znaleziono #} other {Znaleziono #}}",
+      "place": "Numer {place} w kolejce",
+      "lookedUp": "Sprawdzono",
+      "lookingUp": "Sprawdzanie",
+      "door": {
+        "open": "Dostęp otwarty",
+        "trying": "Jedno pobieranie sprawdza dostęp",
+        "slow_down": "Prośba o zwolnienie tempa",
+        "blocked": "Odmowa dostępu z tej sieci",
+        "bot_check": "Pytanie, czy to bot",
+        "unclear": "Odmowa bez podania przyczyny",
+        "noAnswer": "Brak odpowiedzi",
+        "of": "{who}: {says}",
+        "closed": "Dostęp na razie zamknięty"
+      },
+      "holds": {
+        "closed": "Czeka na kolejną próbę",
+        "trying": "Czeka na wynik próby innego pobierania",
+        "pause": "Przerwa między żądaniami",
+        "hour": "Wyczerpano godzinny limit żądań",
+        "full": "Czeka na zakończenie innego",
+        "slot": "Wszystkie sloty zajęte"
+      },
+      "limits": {
+        "site": "Witryna",
+        "signedOut": "Bez logowania",
+        "account": "Twoje konto",
+        "accountOf": "Twoje konto {n}",
+        "accountBefore": "Poprzednie konto {n}",
+        "atOnce": "Jednocześnie",
+        "pause": "Przerwa",
+        "hour": "Na godzinę",
+        "noLimit": "Bez limitu",
+        "noPause": "Brak",
+        "named": "Witryna każe czekać",
+        "guess": "Szacujemy",
+        "less": "{what}: mniej",
+        "more": "{what}: więcej",
+        "own": "Wartości Arroxy: {numbers}",
+        "reset": "Resetuj",
+        "pushed": "To więcej, niż Arroxy żądałoby od tej witryny: może ona zacząć odmawiać wcześniej.",
+        "pushedAccount": "To więcej, niż Arroxy żądałoby z Twoim kontem: witryna może je zablokować.",
+        "keep": "Zostaw: {number}",
+        "change": "Zmień na: {number}",
+        "fromOthers": "Jak wszystkie inne witryny",
+        "inSettings": "Limity wszystkich witryn"
+      },
+      "needYou": "{count, plural, one {# wymaga Twojej uwagi} few {# wymagają Twojej uwagi} many {# wymaga Twojej uwagi} other {# wymaga Twojej uwagi}}"
     }
   },
   "table": {
@@ -977,7 +1040,9 @@
       "drop": "{count, plural, one {Odrzuć skopiowany link} few {Odrzuć skopiowane linki} many {Odrzuć skopiowane linki} other {Odrzuć skopiowane linki}}"
     },
     "links": {
-      "label": "Linki do pobrania"
+      "label": "Linki do pobrania",
+      "placeholder": "Wklej link do niemal każdego pliku",
+      "placeholderNarrow": "Wklej link"
     }
   },
   "pastePane": {
@@ -1207,7 +1272,8 @@
         "duration": "Pozycje nie są pomijane, jeśli witryna nie podaje tych danych.",
         "date": "Pozycje nie są pomijane, jeśli witryna nie podaje tych danych.",
         "views": "Pozycje nie są pomijane, jeśli witryna nie podaje tych danych.",
-        "size": "Pozycje nie są pomijane, jeśli witryna nie podaje tych danych."
+        "size": "Pozycje nie są pomijane, jeśli witryna nie podaje tych danych.",
+        "language": "Pomija filmy w innych językach z playlisty, kanału lub linku do wyników wyszukiwania, który daje kilka filmów. Filmy, których języka witryna nie podaje, zostają. Pojedynczy link pobiera się zawsze. Aby wybrać dźwięk, który wolisz słyszeć, użyj opcji „Ścieżki dźwiękowe”."
       },
       "convert": {
         "quality": "Arroxy przekłada to na własne ustawienie każdego kodera, więc oznacza to samo na karcie graficznej i na procesorze.",
@@ -1385,6 +1451,7 @@
       "drive": "Dysk utracił część pliku podczas zapisywania. Nie musisz nic robić."
     },
     "tab": {
+      "line": "W kolejce",
       "files": "Pliki",
       "choices": "Opcje",
       "steps": "Etapy",
@@ -1497,7 +1564,30 @@
     "triedHeading": "Co wypróbowało Arroxy",
     "tryWithoutSignIn": "Spróbuj bez logowania",
     "trySameAccount": "Spróbuj ponownie",
-    "remakeWaits": "Plik nie uwzględnia jeszcze ostatnio wybranych opcji."
+    "remakeWaits": "Plik nie uwzględnia jeszcze ostatnio wybranych opcji.",
+    "line": {
+      "path": "Droga pobierania przez kolejkę",
+      "started": "Rozpoczęto",
+      "paused": "Wstrzymane",
+      "lookUp": "Sprawdzenie",
+      "slot": "Slot",
+      "downloading": "Pobieranie",
+      "downloaded": "Pobrano",
+      "converting": "Konwertowanie",
+      "waitsToConvert": "Czeka na konwersję",
+      "isNext": "Następne",
+      "show": "Pokaż w kolejce",
+      "answers": {
+        "heading": "Ostatnie odpowiedzi witryny",
+        "served": "Wpuszczono nas",
+        "file_refused": "Odmowa serwera, na którym jest plik",
+        "error": "Błąd lub brak odpowiedzi",
+        "asked": "{kind, select, look_up {Sprawdzenie linku} name_search {Wyszukiwanie} download {Pobieranie} extra {Napisy lub obraz} other {Odtworzenie filmu lub otwarcie strony}}{account, select, in {, z Twoim kontem} other {, bez logowania}}{proxy, select, yes {, przez serwer proxy} other {}}",
+        "next": "{named, select, yes {Następna próba: {time}, zgodnie z odpowiedzią} other {Następna próba: {time}, według naszego szacunku}}",
+        "none": "Nie ma jeszcze zapisanych odpowiedzi",
+        "unread": "Nie udało się odczytać odpowiedzi witryny."
+      }
+    }
   },
   "source": {
     "set": "Twój wybór",
@@ -1682,6 +1772,7 @@
     "resume_add": "{count, plural, one {Wznów} few {Wznów # pobierania dodane jednocześnie} many {Wznów # pobierań dodanych jednocześnie} other {Wznów # pobierania dodanego jednocześnie}}",
     "start_now": "{count, plural, one {Uruchom teraz #} few {Uruchom teraz #} many {Uruchom teraz #} other {Uruchom teraz #}}",
     "retry": "{count, plural, one {Ponów #} few {Ponów #} many {Ponów #} other {Ponów #}}",
+    "try_with_account": "{count, plural, one {Spróbuj teraz ze swoim kontem (#)} few {Spróbuj teraz ze swoim kontem (#)} many {Spróbuj teraz ze swoim kontem (#)} other {Spróbuj teraz ze swoim kontem (#)}}",
     "try_now": "{count, plural, one {Spróbuj teraz #} few {Spróbuj teraz #} many {Spróbuj teraz #} other {Spróbuj teraz #}}",
     "limit_speed": "{count, plural, one {Ogranicz prędkość dla #…} few {Ogranicz prędkość dla #…} many {Ogranicz prędkość dla #…} other {Ogranicz prędkość dla #…}}",
     "change_folder": "{count, plural, one {Zmień folder dla #…} few {Zmień folder dla #…} many {Zmień folder dla #…} other {Zmień folder dla #…}}",
@@ -1842,6 +1933,7 @@
       "explore": "Odkrywaj",
       "downloads": "Pobieranie",
       "speed": "Prędkość",
+      "limits": "Limity dla witryn",
       "converting": "Konwertowanie",
       "network": "Sieć",
       "pinned": "Przypięte",
@@ -1951,6 +2043,7 @@
     "notificationsMacAsks": "macOS za pierwszym razem prosi o zgodę na powiadomienia; po odmowie zezwól Arroxy w aplikacji Ustawienia systemowe.",
     "clipboardWatchHint": "Link skopiowany w innej aplikacji trafia do pola nowych pobierań, gotowy do sprawdzenia.",
     "privacy": "Prywatność",
+    "terms": "Do czego służy Arroxy",
     "resetTitle": "Resetowanie",
     "cli": "Wiersz polecenia",
     "closeQuits": "Zamknięcie okna zamyka Arroxy",
@@ -1987,6 +2080,25 @@
     "fileFolder": "Folder na pliki",
     "fileFolderHint": "Tu trafiają obrazy dysków, aplikacje, archiwa, dokumenty i inne pliki. Profil przeznaczony do filmów lub muzyki tego nie zmienia.",
     "defaultsHint": "Z nich korzysta każdy profil w opcjach, których nie ustawia.",
+    "limits": {
+      "hint": "Jak szybko Arroxy działa w każdej witrynie, aby żadna nie odrzucała jego zapytań. Arroxy samo ustala te wartości; zmień dowolną, aby działać tam wolniej lub szybciej.",
+      "accounts": "Konto, na które się logujesz, ma własne limity, widoczne pod jego witryną. W niektórych witrynach pojawiają się one dopiero wtedy, gdy Arroxy użyje konta.",
+      "atOnce": "Ile pobierań z witryny trwa w tym samym czasie.",
+      "pause": "Czas między sprawdzeniem dwóch linków w tej witrynie.",
+      "hour": "Ile najwyżej linków Arroxy sprawdza tam w ciągu godziny.",
+      "sites": "Witryny",
+      "others": "Wszystkie inne witryny",
+      "othersHint": "Każda witryna, która nie ma własnych limitów.",
+      "account": "{site}: Twoje konto",
+      "accountOf": "{site}: Twoje konto {n}",
+      "accountBefore": "{site}: poprzednie konto {n}",
+      "accountHint": "Jego pobierania wliczają się też do limitów witryny.",
+      "follow": "{count, plural, one {# witryna z tymi limitami} few {# witryny z tymi limitami} many {# witryn z tymi limitami} other {# witryny z tymi limitami}}",
+      "reset": "{name}: przywróć wartości Arroxy",
+      "resetShared": "{name}: przywróć limity wszystkich innych witryn",
+      "each": "Limity każdej witryny",
+      "eachHint": "Ile pobierań jednocześnie, przerwa między linkami i ile linków na godzinę."
+    },
     "profileFolder": "{profile} zapisuje do własnego folderu: {folder}",
     "typeFolders": "Dopóki nie wybierzesz folderu, pobierania z typami biblioteki, takimi jak „Muzyka” i „Programy i seriale”, są zapisywane w osobnych folderach.",
     "speed": "Prędkość",
@@ -2033,7 +2145,12 @@
     "diagnosticsHint": "Wersje, informacje o tym komputerze, narzędzia, ich ostatnie błędy, wyniki Twoich ostatnich pobierań i ostatnie wiersze dziennika Arroxy, bez tytułów, linków i danych logowania.",
     "logs": {
       "hint": "Dziennik zawiera nazwy witryn, ale nie tytuły ani linki. Jego ostatnie wiersze są dołączane do wysyłanej opinii, chyba że wyłączysz ustawienie „Dołącz diagnostykę”.",
-      "problems": "Tylko problemy"
+      "problems": "Tylko problemy",
+      "site": "{change, select, opened {Witryna {site} znów wpuszcza Arroxy} still_closed {Witryna {site} nadal odrzuca zapytania Arroxy. Następna próba: {time}} other {Witryna {site} odrzuciła zapytania Arroxy. Następna próba: {time}}}",
+      "closedTo": "{who, select, signed_out {Bez logowania} account {Z Twoim kontem} other {Napisy i obrazy}}",
+      "lookedUpBy": "Linki, które sprawdza {by}",
+      "why": "{why, select, blocked {Witryna odmówiła dostępu z tej sieci} bot_check {Witryna zapytała, czy Arroxy to bot} unclear {Witryna odrzuciła kilka pobierań z rzędu i nie podała przyczyny} other {Witryna poprosiła Arroxy o zwolnienie tempa}}",
+      "guessed": "Czas to szacunek Arroxy"
     },
     "other": "Inne",
     "movedFiles": "Przeniesione pliki",
@@ -2051,6 +2168,7 @@
     "aboutLink": {
       "website": "Strona internetowa",
       "discord": "Społeczność Discord",
+      "telegram": "Kanał na Telegramie",
       "donate": "Wesprzyj"
     },
     "aboutOpen": "Otwórz",
@@ -2121,6 +2239,7 @@
     "elsewhere": "Szukasz ustawień jakości? Zobacz",
     "also": {
       "theme": "tryb ciemny jasny nocny dzienny motyw dark mode",
+      "terms": "warunki regulamin odpowiedzialność prawo prawa autorskie licencja",
       "lightTheme": "skórka styl wygląd tło motyw",
       "accent": "kolor akcent wyróżnienie przyciski",
       "contrast": "dostępność czytelność czytelny blady wyraźny",
@@ -3113,19 +3232,23 @@
     },
     "sound": {
       "lead": "Chcesz tylko dźwięk?",
-      "text": "Wybierz profil „Tylko audio”, a dostaniesz plik dźwiękowy."
+      "text": "Wybierz profil „Tylko audio”, a dostaniesz plik dźwiękowy.",
+      "here": "Wybierz tu „Tylko audio”, a dostaniesz plik dźwiękowy."
     },
     "several_links": {
       "lead": "Dużo linków?",
-      "text": "Naciśnij „Kilka linków” i wklej wszystkie naraz."
+      "text": "Naciśnij „Kilka linków” i wklej wszystkie naraz.",
+      "here": "Wklej tu wszystkie naraz."
     },
     "start_time": {
       "lead": "Duże pobieranie? Niech zacznie się w nocy.",
-      "text": "Wklej link, naciśnij strzałkę obok przycisku „Pobierz” i ustaw „Godzina rozpoczęcia”."
+      "text": "Wklej link, naciśnij strzałkę obok przycisku „Pobierz” i ustaw „Godzina rozpoczęcia”.",
+      "here": "Wklej link, naciśnij tę strzałkę i ustaw „Godzina rozpoczęcia”."
     },
     "agent": {
       "lead": "Korzystasz z agenta AI?",
-      "text": "Połącz Claude lub Codex na ekranie „Agenci” i poproś, aby pobierał za Ciebie."
+      "text": "Połącz Claude lub Codex na ekranie „Agenci” i poproś, aby pobierał za Ciebie.",
+      "here": "Połącz tu Claude lub Codex i poproś, aby pobierał za Ciebie."
     },
     "change": {
       "lead": "Pobrany film możesz przyciąć lub przekonwertować.",
@@ -3133,11 +3256,17 @@
     },
     "sleep": {
       "lead": "Idziesz spać?",
-      "text": "Otwórz „Więcej” i włącz „Uśpij po zakończeniu”: po ostatnim pobieraniu komputer przejdzie w stan uśpienia."
+      "text": "Otwórz „Więcej” i włącz „Uśpij po zakończeniu”: po ostatnim pobieraniu komputer przejdzie w stan uśpienia.",
+      "here": "Włącz tu „Uśpij po zakończeniu”: po ostatnim pobieraniu komputer przejdzie w stan uśpienia."
     },
     "playlist": {
       "lead": "Możesz też pobrać playlistę lub kanał.",
       "text": "Wklej link i pobierz wszystko albo tylko te filmy, które chcesz."
+    },
+    "line": {
+      "lead": "Pobierania czekają. Chcesz wiedzieć dlaczego?",
+      "text": "Kolejka według witryn pokazuje, które pobieranie jest następne w każdej witrynie i na co czeka.",
+      "try": "Pokaż kolejkę"
     },
     "table": {
       "lead": "Masz miejsce na tabelę.",
@@ -3297,5 +3426,11 @@
     "failed": "Nie udało się pobrać napisów.",
     "notInside": "Nie udało się umieścić napisów w filmie.",
     "nothing": "Masz już te napisy."
+  },
+  "leftOut": {
+    "count": "Pominięto: {count, number}",
+    "anyway": "Pobierz mimo to",
+    "added": "Dodano",
+    "unread": "Nie udało się odczytać, które to filmy."
   }
 }

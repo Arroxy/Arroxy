@@ -459,7 +459,7 @@
     "allowed": "Ik heb het toegestaan",
     "newLead": "Twee dingen die je vorige versie van Arroxy niet had:",
     "newLeadOne": "Eén ding dat je vorige versie van Arroxy niet had:",
-    "reportsWhat": "Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer de app is geïnstalleerd, hoe vaak downloads per site zijn gelukt, waarom sommige zijn mislukt, of je er was aangemeld en hoe het klaarzetten van zijn hulpprogramma's verliep. Arroxy geeft ook door hoe je de app gebruikt en vermeldt daarbij alleen namen: de functies en knoppen die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents), of je video's, audio, afbeeldingen of andere bestanden hebt gedownload (en het type van die andere bestanden, zoals ZIP of PDF, nooit hun namen), de instellingen die je hebt gewijzigd en of je een verzoek van Arroxy te zien kreeg, bijvoorbeeld om een ster op GitHub of om feedback, en of je daarop ja hebt gezegd. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldgegevens of de waarden van instellingen. De rapporten laten zien welke sites niet meer werken, zodat ze sneller worden gerepareerd. Er wordt niets verstuurd totdat je antwoordt, en je kunt later antwoorden in Downloads.",
+    "reportsWhat": "Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer de app is geïnstalleerd, hoe vaak downloads per site zijn gelukt, waarom sommige zijn mislukt, of je er was aangemeld, of YouTube om een antibotcode vroeg en die ook kreeg en hoe het klaarzetten van zijn hulpprogramma's verliep. Arroxy geeft ook door hoe je de app gebruikt en vermeldt daarbij alleen namen: de functies en knoppen die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents), of je video's, audio, afbeeldingen of andere bestanden hebt gedownload (en het type van die andere bestanden, zoals ZIP of PDF, nooit hun namen), de instellingen die je hebt gewijzigd en of je een verzoek van Arroxy te zien kreeg, bijvoorbeeld om een ster op GitHub of om feedback, en of je daarop ja hebt gezegd. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldgegevens of de waarden van instellingen. De rapporten laten zien welke sites niet meer werken, zodat ze sneller worden gerepareerd. Er wordt niets verstuurd totdat je antwoordt, en je kunt later antwoorden in Downloads.",
     "fromEarlier": "Uit je vorige versie van Arroxy",
     "reportsWait": "De vraag over gebruiksrapporten wacht in Downloads.",
     "inSettings": "Alles wat je hebt gekozen, staat in Instellingen.",
@@ -644,6 +644,7 @@
     "hidden": "{count, plural, one {Dit filter verbergt # item dat op jou wacht} other {Dit filter verbergt # items die op jou wachten}}",
     "view": "Weergave",
     "viewAs": {
+      "line": "In de rij",
       "cards": "Kaarten",
       "table": "Tabel"
     },
@@ -688,6 +689,68 @@
         "name": "Document",
         "how": "Klik op een webpagina met rechts op de link naar de pdf en kopieer die."
       }
+    },
+    "line": {
+      "here": "Deze computer",
+      "allSites": "Alle sites",
+      "allLimits": "Alle limieten",
+      "freeSlot": "Vrije plek",
+      "next": "Volgende",
+      "waiting": "Wacht",
+      "after": "Daarna",
+      "others": "Ook in de rij",
+      "more": "en nog {count}",
+      "showMore": "Meer tonen",
+      "paused": "{count} gepauzeerd",
+      "noMatch": "Niets in de rij komt overeen met “{text}”",
+      "found": "{count, plural, one {# gevonden} other {# gevonden}}",
+      "place": "Nummer {place} in de rij",
+      "lookedUp": "Opgezocht",
+      "lookingUp": "Wordt opgezocht",
+      "door": {
+        "open": "Open",
+        "trying": "Eén download probeert het",
+        "slow_down": "Vroeg om minder verzoeken",
+        "blocked": "Weigerde dit netwerk",
+        "bot_check": "Vroeg of we een bot zijn",
+        "unclear": "Weigerde zonder reden te geven",
+        "noAnswer": "Geen antwoord",
+        "of": "{who}: {says}",
+        "closed": "Gesloten voor Arroxy"
+      },
+      "holds": {
+        "closed": "Wacht op de volgende poging",
+        "trying": "Wacht terwijl één download het probeert",
+        "pause": "Pauze tussen verzoeken",
+        "hour": "Verzoeken voor dit uur zijn op",
+        "full": "Wacht tot een andere download klaar is",
+        "slot": "Alle plekken zijn bezet"
+      },
+      "limits": {
+        "site": "Site",
+        "signedOut": "Niet aangemeld",
+        "account": "Je account",
+        "accountOf": "Je account {n}",
+        "accountBefore": "Eerder account {n}",
+        "atOnce": "Tegelijk",
+        "pause": "Pauze",
+        "hour": "Per uur",
+        "noLimit": "Geen limiet",
+        "noPause": "Geen",
+        "named": "Volgens de site",
+        "guess": "Onze schatting",
+        "less": "{what}: minder",
+        "more": "{what}: meer",
+        "own": "Van Arroxy zelf: {numbers}",
+        "reset": "Herstellen",
+        "pushed": "Meer dan Arroxy van deze site zou vragen: de site kan dan eerder weigeren.",
+        "pushedAccount": "Meer dan Arroxy met je account zou vragen: de site kan het account blokkeren.",
+        "keep": "Behouden: {number}",
+        "change": "Wijzigen in: {number}",
+        "fromOthers": "Zelfde als “Alle andere sites”",
+        "inSettings": "Limieten van alle sites"
+      },
+      "needYou": "{count, plural, one {# wacht op jou} other {# wachten op jou}}"
     }
   },
   "table": {
@@ -977,7 +1040,9 @@
       "drop": "{count, plural, one {Gekopieerde link negeren} other {Gekopieerde links negeren}}"
     },
     "links": {
-      "label": "Links om te downloaden"
+      "label": "Links om te downloaden",
+      "placeholder": "Plak een link naar bijna elk bestand",
+      "placeholderNarrow": "Een link plakken"
     }
   },
   "pastePane": {
@@ -1207,7 +1272,8 @@
         "duration": "Lijstitems blijven erin als hun site dit niet vermeldt.",
         "date": "Lijstitems blijven erin als hun site dit niet vermeldt.",
         "views": "Lijstitems blijven erin als hun site dit niet vermeldt.",
-        "size": "Lijstitems blijven erin als hun site dit niet vermeldt."
+        "size": "Lijstitems blijven erin als hun site dit niet vermeldt.",
+        "language": "Laat video's in andere talen weg uit een afspeellijst, een kanaal of een link naar zoekresultaten die meerdere video's oplevert. Video's waarvan de site de taal niet vermeldt, blijven erin. Eén losse link wordt altijd gedownload. Gebruik “Audiosporen” voor de audio die je het liefst hoort."
       },
       "convert": {
         "quality": "Arroxy zet dit om naar de eigen instelling van elke encoder, zodat het op de videokaart en op de processor hetzelfde betekent.",
@@ -1385,6 +1451,7 @@
       "drive": "Tijdens het opslaan is op de schijf een deel van het bestand verloren gegaan. Je hoeft niets te doen."
     },
     "tab": {
+      "line": "In de rij",
       "files": "Bestanden",
       "choices": "Keuzes",
       "steps": "Stappen",
@@ -1497,7 +1564,30 @@
     "triedHeading": "Wat Arroxy heeft geprobeerd",
     "tryWithoutSignIn": "Proberen zonder aanmelding",
     "trySameAccount": "Opnieuw proberen",
-    "remakeWaits": "Je laatste keuzes zijn nog niet in het bestand verwerkt."
+    "remakeWaits": "Je laatste keuzes zijn nog niet in het bestand verwerkt.",
+    "line": {
+      "path": "De weg door de wachtrij",
+      "started": "Gestart",
+      "paused": "Gepauzeerd",
+      "lookUp": "Opzoeken",
+      "slot": "Plek",
+      "downloading": "Downloaden",
+      "downloaded": "Gedownload",
+      "converting": "Converteren",
+      "waitsToConvert": "Wacht op conversie",
+      "isNext": "Volgende",
+      "show": "In de rij tonen",
+      "answers": {
+        "heading": "Laatste antwoorden van de site",
+        "served": "Liet ons binnen",
+        "file_refused": "De server van het bestand weigerde",
+        "error": "Fout, of geen antwoord",
+        "asked": "{kind, select, look_up {Opzoeken} name_search {Zoeken} download {Download} extra {Ondertiteling of een afbeelding} other {Video afgespeeld of pagina geopend}}{account, select, in {, met je account} other {, niet aangemeld}}{proxy, select, yes {, via de proxy} other {}}",
+        "next": "{named, select, yes {Volgende poging: {time}, zoals opgegeven} other {Volgende poging: {time}, onze schatting}}",
+        "none": "Nog geen antwoorden bewaard",
+        "unread": "Kon de antwoorden van de site niet lezen."
+      }
+    }
   },
   "source": {
     "set": "Jouw keuze",
@@ -1682,6 +1772,7 @@
     "resume_add": "{count, plural, one {Hervatten} other {De # samen toegevoegde downloads hervatten}}",
     "start_now": "{count, plural, one {# nu starten} other {# nu starten}}",
     "retry": "{count, plural, one {# opnieuw proberen} other {# opnieuw proberen}}",
+    "try_with_account": "{count, plural, one {# nu proberen met je account} other {# nu proberen met je account}}",
     "try_now": "{count, plural, one {# nu proberen} other {# nu proberen}}",
     "limit_speed": "{count, plural, one {Snelheid van # beperken…} other {Snelheid van # beperken…}}",
     "change_folder": "{count, plural, one {Map van # wijzigen…} other {Map van # wijzigen…}}",
@@ -1842,6 +1933,7 @@
       "explore": "Verkennen",
       "downloads": "Downloads",
       "speed": "Snelheid",
+      "limits": "Sitelimieten",
       "converting": "Converteren",
       "network": "Netwerk",
       "pinned": "Vastgezet",
@@ -1951,6 +2043,7 @@
     "notificationsMacAsks": "macOS vraagt de eerste keer om toestemming; heb je die geweigerd, sta Arroxy dan toe in Systeeminstellingen.",
     "clipboardWatchHint": "Een link die je in een andere app kopieert, wordt in het vak voor nieuwe downloads gezet, klaar om op te zoeken.",
     "privacy": "Privacy",
+    "terms": "Waar Arroxy voor bedoeld is",
     "resetTitle": "Resetten",
     "cli": "Opdrachtregel",
     "closeQuits": "Als je het venster sluit, wordt Arroxy afgesloten",
@@ -1987,6 +2080,25 @@
     "fileFolder": "Map voor bestanden",
     "fileFolderHint": "Hier komen schijfkopieën, apps, archieven, documenten en andere bestanden. Een profiel voor video of muziek verandert dat niet.",
     "defaultsHint": "Wat elk profiel gebruikt voor de keuzes die het niet instelt.",
+    "limits": {
+      "hint": "Hoe snel Arroxy bij elke site te werk gaat, zodat geen enkele site Arroxy weigert. Arroxy stelt deze waarden zelf in; wijzig er een om Arroxy daar langzamer of sneller te laten werken.",
+      "accounts": "Een account waarmee je je aanmeldt, heeft eigen limieten, die onder de site staan. Bij sommige sites verschijnen ze pas nadat Arroxy het account heeft gebruikt.",
+      "atOnce": "Downloads van de site op hetzelfde moment.",
+      "pause": "De tijd tussen twee links die Arroxy daar opzoekt.",
+      "hour": "Het hoogste aantal links dat Arroxy daar in een uur opzoekt.",
+      "sites": "Sites",
+      "others": "Alle andere sites",
+      "othersHint": "Elke site zonder eigen limieten.",
+      "account": "{site}: je account",
+      "accountOf": "{site}: je account {n}",
+      "accountBefore": "{site}: eerder account {n}",
+      "accountHint": "Downloads met dit account tellen ook mee voor de limieten van de site.",
+      "follow": "{count, plural, one {Geldt voor # site} other {Geldt voor # sites}}",
+      "reset": "{name}: terug naar de limieten van Arroxy zelf",
+      "resetShared": "{name}: terug naar de limieten van “Alle andere sites”",
+      "each": "Limieten per site",
+      "eachHint": "Hoeveel downloads tegelijk, de pauze tussen links en hoeveel links per uur."
+    },
     "profileFolder": "{profile} slaat op in een eigen map: {folder}",
     "typeFolders": "Zolang je geen map kiest, worden downloads met een soort bibliotheek zoals Muziek of Series in eigen mappen opgeslagen.",
     "speed": "Snelheid",
@@ -2033,7 +2145,12 @@
     "diagnosticsHint": "Versies, deze computer, de hulpprogramma's, hun recente fouten, hoe je laatste downloads zijn verlopen en de laatste regels van het logboek van Arroxy, zonder titels, links of aanmeldingen.",
     "logs": {
       "hint": "Het logboek noemt sites, maar geen titels of links. Een feedbackrapport bevat de laatste regels ervan, tenzij je “Diagnostische gegevens meesturen” uitzet.",
-      "problems": "Alleen problemen"
+      "problems": "Alleen problemen",
+      "site": "{change, select, opened {{site} laat Arroxy weer binnen} still_closed {{site} weigert Arroxy nog steeds. Volgende poging: {time}} other {{site} heeft Arroxy geweigerd. Volgende poging: {time}}}",
+      "closedTo": "{who, select, signed_out {Niet aangemeld} account {Met je account} other {Ondertiteling en afbeeldingen}}",
+      "lookedUpBy": "Links die {by} opzoekt",
+      "why": "{why, select, blocked {De site heeft dit netwerk geweigerd} bot_check {De site vroeg of Arroxy een bot is} unclear {De site heeft meerdere downloads achter elkaar geweigerd zonder te zeggen waarom} other {De site heeft Arroxy gevraagd minder verzoeken te sturen}}",
+      "guessed": "De tijd is een schatting van Arroxy"
     },
     "other": "Overig",
     "movedFiles": "Verplaatste bestanden",
@@ -2051,6 +2168,7 @@
     "aboutLink": {
       "website": "Website",
       "discord": "Discord-community",
+      "telegram": "Telegram-kanaal",
       "donate": "Doneren"
     },
     "aboutOpen": "Openen",
@@ -2121,6 +2239,7 @@
     "elsewhere": "Zoek je de kwaliteitsinstellingen? Kijk bij",
     "also": {
       "theme": "donkere modus donker licht dark mode nacht dag",
+      "terms": "voorwaarden gebruiksvoorwaarden verantwoordelijkheid aansprakelijkheid juridisch rechten auteursrecht copyright",
       "lightTheme": "thema skin stijl uiterlijk achtergrond",
       "accent": "kleur accentkleur markering",
       "contrast": "toegankelijkheid leesbaar leesbaarheid vaag",
@@ -3113,19 +3232,23 @@
     },
     "sound": {
       "lead": "Wil je alleen de audio?",
-      "text": "Kies “Alleen audio” als profiel, en je krijgt een audiobestand."
+      "text": "Kies “Alleen audio” als profiel, en je krijgt een audiobestand.",
+      "here": "Kies hier “Alleen audio”, en je krijgt een audiobestand."
     },
     "several_links": {
       "lead": "Veel links?",
-      "text": "Klik op “Meerdere links” en plak ze allemaal tegelijk."
+      "text": "Klik op “Meerdere links” en plak ze allemaal tegelijk.",
+      "here": "Plak ze hier allemaal tegelijk."
     },
     "start_time": {
       "lead": "Grote download? Laat hem 's nachts starten.",
-      "text": "Plak de link, klik op de pijl naast Downloaden en stel de starttijd in."
+      "text": "Plak de link, klik op de pijl naast Downloaden en stel de starttijd in.",
+      "here": "Plak de link, klik op deze pijl en stel de “Starttijd” in."
     },
     "agent": {
       "lead": "Gebruik je een AI-agent?",
-      "text": "Verbind Claude of Codex onder Agents en laat de agent voor je downloaden."
+      "text": "Verbind Claude of Codex onder Agents en laat de agent voor je downloaden.",
+      "here": "Verbind hier Claude of Codex en laat de agent voor je downloaden."
     },
     "change": {
       "lead": "Je kunt een voltooide video bijknippen of converteren.",
@@ -3133,11 +3256,17 @@
     },
     "sleep": {
       "lead": "Ga je naar bed?",
-      "text": "Open “Meer acties” en zet “Slaapstand als alles klaar is” aan: na de laatste download gaat de computer in de slaapstand."
+      "text": "Open “Meer acties” en zet “Slaapstand als alles klaar is” aan: na de laatste download gaat de computer in de slaapstand.",
+      "here": "Zet hier “Slaapstand als alles klaar is” aan: na de laatste download gaat de computer in de slaapstand."
     },
     "playlist": {
       "lead": "Een afspeellijst of een kanaal kan ook.",
       "text": "Plak de link en download alles, of alleen de video's die je wilt."
+    },
+    "line": {
+      "lead": "Er wachten downloads. Wil je zien waarom?",
+      "text": "De wachtrij per site laat zien wat er als volgende aan de beurt is, en waar bij elke site op wordt gewacht.",
+      "try": "De wachtrij tonen"
     },
     "table": {
       "lead": "Je hebt ruimte voor de tabel.",
@@ -3297,5 +3426,11 @@
     "failed": "Kon de ondertiteling niet ophalen.",
     "notInside": "Kon de ondertiteling niet in de video zetten.",
     "nothing": "Je hebt deze ondertiteling al."
+  },
+  "leftOut": {
+    "count": "{count, number} overgeslagen",
+    "anyway": "Toch downloaden",
+    "added": "Toegevoegd",
+    "unread": "Arroxy kon niet achterhalen welke het zijn."
   }
 }

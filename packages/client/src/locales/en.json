@@ -661,7 +661,7 @@
     "pick_both": "The answer names an item both to leave out and to also keep: name it once",
     "links_unconfirmed": "{count, plural, one {It would send the link of # download} other {It would send the links of # downloads}}: ask the person first",
     "route_unconfirmed": "It would change how Arroxy connects to every site, which only the person may choose: they can run {command}",
-    "account_unconfirmed": "{site} is turning downloads away for now, and trying sooner with your account may get the account locked: only the person may choose that, and they can run {command}",
+    "account_unconfirmed": "{site} is turning downloads away for now, and trying sooner with the person's account may get it locked: only they may choose that, and they can run {command}",
     "limits_unconfirmed": "This would ask {site, select, none {other sites} other {{site}}} for more than now, which {account, select, true {may get the account locked} other {may lead to refusals sooner}}: only the person may choose that, and they can run {command}",
     "gentle_gone": "The setting Go easy on sites is gone: each site has its own limits now. See one site's limits with a command such as arroxy limits show youtube, and set the limits of all other sites with arroxy setting set other_sites",
     "reports_unconfirmed": "It may let usage reports go out, which only the person may allow: they can run {command}",

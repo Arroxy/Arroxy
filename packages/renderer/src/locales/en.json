@@ -3290,7 +3290,7 @@
     },
     "line": {
       "lead": "Downloads are waiting. Want to see why?",
-      "text": "The queue by site shows who goes next, and what each site waits for.",
+      "text": "The queue by site shows who goes next at each site, and what they wait for.",
       "try": "Show the queue"
     },
     "table": {

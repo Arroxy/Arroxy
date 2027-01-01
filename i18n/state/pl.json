@@ -1114,8 +1114,8 @@
       "back": "No subscriptions remain, and Arroxy still starts at system login."
     },
     "notice.usage_reports_unanswered": {
-      "hash": "c367257bf76ca841",
-      "meaning": "16a637af6baaec5d",
+      "hash": "ddcf603cf9249af5",
+      "meaning": "0e27ebe98e736867",
       "terms": {
         "download": "pobieranie",
         "sign-in": "logowanie",
@@ -1131,7 +1131,7 @@
         "usage reports": "statystyki użytkowania"
       },
       "review": "ok",
-      "back": "Permit the sending of anonymous usage statistics? Arroxy transmits which version it is, your system and language, information on how and when Arroxy got installed, how often downloading worked at the individual sites, what kind of causes the failures had and whether downloading was done while logged"
+      "back": "Allow anonymous usage statistics to be sent? Arroxy sends its version, your system and language, how and when Arroxy was installed, how often downloading worked at individual sites, why it sometimes failed and whether downloads were signed in, whether YouTube requested and received a code protecting"
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -1149,8 +1149,8 @@
       "back": "Do you like Arroxy? A GitHub star helps others find Arroxy."
     },
     "notice.usage_reports_on": {
-      "hash": "0f3a0ddae8c9f0d8",
-      "meaning": "9576e1bf3a906ce5",
+      "hash": "9f58c305e529d3b8",
+      "meaning": "5cb7a93d3ddc7728",
       "terms": {
         "download": "pobieranie",
         "sign-in": "logowanie",
@@ -1165,7 +1165,7 @@
         "usage reports": "statystyki użytkowania"
       },
       "review": "ok",
-      "back": "Anonymous usage statistics are switched on. Arroxy transmits which version it is, your system and language, information on how and when Arroxy got installed, how often downloading worked at the individual sites, what kind of causes the failures had and whether downloading was done while logged in, a"
+      "back": "Anonymous usage statistics are enabled. Arroxy sends its version, your system and language, how and when it was installed, how often downloading worked at individual sites, why it sometimes failed and whether downloads were signed in, whether YouTube requested and received an anti-bot code, and how "
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -1470,14 +1470,13 @@
       "polished": true
     },
     "hold.pacing": {
-      "hash": "7dfc1c84f43c03ee",
-      "meaning": "c3ba7175ba4f198a",
+      "hash": "f5f72160e9727a36",
+      "meaning": "7e297d8e2f75849d",
       "terms": {
         "download": "pobieranie"
       },
       "review": "ok",
-      "back": "true: Waiting for another download from {site} to finish. other: Leaving a gap between requests to {site}.",
-      "polished": true
+      "back": "{cap, select, true {Waiting for another download from site {site} to finish} other {{hour, select, true {The hourly request limit for site {site} has been used up} other {Keeping gaps between requests to site {site}}}}}"
     },
     "hold.after_trial": {
       "hash": "a640a3f166bc50d6",
@@ -4492,13 +4491,13 @@
       "back": "What was said, written down as text on the basis of the site's subtitles"
     },
     "need.probe": {
-      "hash": "bb1fd61795da07a8",
-      "meaning": "9579970dcb24aedd",
+      "hash": "2132ad506dd8c951",
+      "meaning": "1ff238ac45bec0f8",
       "terms": {
         "link": "link"
       },
       "review": "ok",
-      "back": "Link lookup"
+      "back": "Checking the link."
     },
     "need.answer": {
       "hash": "3d39a28ed99077e3",
@@ -6584,13 +6583,14 @@
       "back": "Size"
     },
     "value.ChoiceKey.filter.language": {
-      "hash": "716cd8b6433bd3bb",
-      "meaning": "f6c59d16328ecc24",
+      "hash": "dda43f2e636dac5a",
+      "meaning": "8747e51977eb9242",
       "terms": {
+        "video": "film",
         "language": "język"
       },
       "review": "ok",
-      "back": "Languages"
+      "back": "Only films in these languages."
     },
     "value.ChoiceKey.filter.position": {
       "hash": "8608181e2b654f4b",
@@ -8159,24 +8159,6 @@
       "review": "ok",
       "back": "None"
     },
-    "choice.gentle.off": {
-      "hash": "1b68173b447c467c",
-      "meaning": "47b5cc9919b18a33",
-      "review": "ok",
-      "back": "Off"
-    },
-    "choice.gentle.balanced": {
-      "hash": "f01660bdf46b3927",
-      "meaning": "f1268131b47ed50f",
-      "review": "ok",
-      "back": "Gently"
-    },
-    "choice.gentle.careful": {
-      "hash": "389309af7f8aa4c1",
-      "meaning": "ee081352cf13b26e",
-      "review": "ok",
-      "back": "Very gently"
-    },
     "choice.inherit": {
       "hash": "ba4a3969022ea1f3",
       "meaning": "432311a70fa70412",
@@ -8724,18 +8706,6 @@
       "review": "ok",
       "back": "How to connect."
     },
-    "setting.gentle": {
-      "hash": "ea4d20ad27338834",
-      "meaning": "b13ee117d2e46fb6",
-      "review": "ok",
-      "back": "Don't overload sites."
-    },
-    "setting.gentleHint": {
-      "hash": "233e455783c9f027",
-      "meaning": "10085bac97357900",
-      "review": "ok",
-      "back": "Longer pauses between requests reduce the chance of a site blocking you."
-    },
     "setting.sign_in_mode": {
       "hash": "cb839334a88f39b0",
       "meaning": "d516dd0b1193e364",
@@ -8888,8 +8858,8 @@
       "back": "Send anonymous usage statistics."
     },
     "setting.usage_reportsHint": {
-      "hash": "a86b7a3476a3e65c",
-      "meaning": "18b8c81b9eb862f4",
+      "hash": "976d3c339928c95d",
+      "meaning": "307a8affe97ec379",
       "terms": {
         "download": "pobieranie",
         "sign-in": "logowanie",
@@ -8903,11 +8873,11 @@
         "command line": "wiersz polecenia"
       },
       "review": "ok",
-      "back": "Arroxy transmits which version it is, your system and language, information on how and when Arroxy got installed, how often downloading worked at the individual sites, what kind of causes the failures had and whether downloading was done while logged in, and how the configuration of Arroxy's tools w"
+      "back": "Arroxy sends its version, your system and language, when and how it was installed, success rates by site, why downloads failed and whether they ran signed in, whether YouTube demanded an anti-bot code and got it, and how tool setup went. Usage is sent by name only: features and buttons including CLI"
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "26803d55951c81e4",
-      "meaning": "854e5d14d8ac057e",
+      "hash": "7771b38384b2ca91",
+      "meaning": "0f976d31d94672b6",
       "terms": {
         "download": "pobieranie",
         "sign-in": "logowanie",
@@ -8921,7 +8891,7 @@
         "command line": "wiersz polecenia"
       },
       "review": "ok",
-      "back": "No reply has been given yet, so nothing is being transmitted. Should you agree, all of this will be transmitted: Arroxy transmits which version it is, your system and language, information on how and when Arroxy got installed, how often downloading worked at the individual sites, what kind of causes"
+      "back": "There has been no answer, so nothing is sent. If you agree, Arroxy will send its version, your system and language, when and how it was installed, success rates by site, why downloads failed and whether they ran signed in, whether YouTube demanded an anti-bot code and got it, and how tool setup went"
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -12831,15 +12801,13 @@
       "back": "true: {site} turned down Arroxy’s requests. other: {site} denied access from this network."
     },
     "hold_help.blocked": {
-      "hash": "48a0988721715098",
-      "meaning": "164b3221db1fd5d5",
+      "hash": "15965579381fce7a",
+      "meaning": "50540d3337dad353",
       "terms": {
         "proxy": "serwer proxy"
       },
       "review": "ok",
-      "back": "true: {site} may block access from VPNs, proxy servers, data centers or certain countries, and also reject requests it cannot verify came from a genuine viewer. Arroxy retries automatically; if refusals recur, try a different network or turn off the VPN or change its location. other: {site} may bloc",
-      "notes": "Shorten the verification clause to “gdy nie może potwierdzić, że wysłał je prawdziwy widz”.",
-      "polished": true
+      "back": "The site may block access from VPNs, proxies, data centers or some countries, and in the proof branch, requests it cannot verify as coming from a real viewer. Arroxy retries automatically. When refusals persist in the proof case, or right away in the other case, try another network or switch off the"
     },
     "hold_tried.blocked": {
       "hash": "cf416b98a7b51aa9",
@@ -12953,10 +12921,10 @@
       "back": "Update your version of {tool} or use the version that comes with Arroxy."
     },
     "hold_help.turned_away": {
-      "hash": "280947b088a76121",
-      "meaning": "37147a2489c84595",
+      "hash": "358a92ed7177dbb5",
+      "meaning": "66f21bafa9a96443",
       "review": "ok",
-      "back": "Try another network or VPN location."
+      "back": "Try another network or switch the VPN off."
     },
     "cli.follow.taskWaits": {
       "hash": "702ac9b45eaca4c7",
@@ -13421,8 +13389,8 @@
       "back": "(Profile {profiles} sets its own value / # profiles set their own values: {profiles})"
     },
     "notice.usage_reports_uses_unanswered": {
-      "hash": "acae07d2ab4a3262",
-      "meaning": "2b86501c0e8bef46",
+      "hash": "6bd5f143813436bb",
+      "meaning": "b66a220e3d359479",
       "terms": {
         "download": "pobieranie",
         "sign-in": "logowanie",
@@ -13437,7 +13405,7 @@
         "usage reports": "statystyki użytkowania"
       },
       "review": "ok",
-      "back": "The usage statistics now contain more information. Keep permitting them? Arroxy transmits which version it is, your system and language, information on how and when Arroxy got installed, how often downloading worked at the individual sites, what kind of causes the failures had and whether downloadin"
+      "back": "Usage statistics now contain more information. Keep allowing them? Arroxy sends its version, your system and language, how and when it was installed, how often downloading worked at individual sites, why it sometimes failed and whether downloads were signed in, whether YouTube requested and received"
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -13514,14 +13482,14 @@
       "back": "stereo, mono, surround, spatial, 5.1"
     },
     "value.ChoiceAlso.soundTracks": {
-      "hash": "c111ddfbc3bf75f6",
-      "meaning": "411db9408f327aa8",
+      "hash": "03ef2d286564887c",
+      "meaning": "1e45a71656595eb8",
       "terms": {
         "language": "język",
         "audio": "audio"
       },
       "review": "ok",
-      "back": "audio, language, dubbing, voice-over narrator"
+      "back": "Audio, language, languages, dubbing, voice-over."
     },
     "value.ChoiceAlso.container.video": {
       "hash": "415b610d630ec31d",
@@ -14211,14 +14179,13 @@
       "back": "Arroxy keeps making new attempts automatically."
     },
     "hold_help.blocked_signed_out": {
-      "hash": "a4a74c3b5376fd5c",
-      "meaning": "73f588302b9104b1",
+      "hash": "44553182524250c3",
+      "meaning": "a2ed30812be40270",
       "terms": {
         "sign-in": "logowanie"
       },
       "review": "ok",
-      "back": "Arroxy retries automatically. If you're using {site} while signed in and it only shows this to signed-in people, select “Always use the sign-in for {site}” and Arroxy will use that sign-in on the next attempt. If the site refuses access from this network, try a different one, turn off the VPN, or ch",
-      "polished": true
+      "back": "Arroxy retries automatically. If you use the site signed in and the site only shows this to signed-in users, choose Always use sign-in for this site; Arroxy will use that sign-in on its next try. If the site refuses access from this network, try another or switch the VPN off."
     },
     "cli.agents.about": {
       "hash": "b54bcf0ed428a616",
@@ -16487,15 +16454,6 @@
       "review": "ok",
       "back": "Fetch the transcript"
     },
-    "action.stop_transcript": {
-      "hash": "1684a5456976fae6",
-      "meaning": "131007cb9c544e6d",
-      "terms": {
-        "transcript": "transkrypcja"
-      },
-      "review": "ok",
-      "back": "Stop downloading the transcript"
-    },
     "action.stop_text": {
       "hash": "aee4d9f8124f092c",
       "meaning": "ae6147e7d7f13beb",
@@ -16587,7 +16545,7 @@
       "back": "Downloading this many transcripts stops and resumes at the next launch, in each count branch"
     },
     "value.SubtitlesWhere.transcripts": {
-      "hash": "a65604756e6078f7",
+      "hash": "2076de1553f01f53",
       "meaning": "fc4b313e6b953154",
       "terms": {
         "transcript": "transkrypcja"
@@ -16596,7 +16554,7 @@
       "back": "Only in the Transcripts section"
     },
     "value.ChoiceKey.extras.subtitleText": {
-      "hash": "faa8eaee22e3d184",
+      "hash": "919760b91da188b2",
       "meaning": "dd00c9eb2233f9b0",
       "terms": {
         "subtitles": "napisy",
@@ -17635,6 +17593,576 @@
       "meaning": "ed21f88a8c19c15b",
       "review": "ok",
       "back": "words counting up to {max} characters in total"
+    },
+    "notice.sound_left_out": {
+      "hash": "46c3220540b9f9fc",
+      "meaning": "0bf325096e103949",
+      "terms": {
+        "download": "pobieranie",
+        "sound": "dźwięk",
+        "picture": "obraz",
+        "post": "post"
+      },
+      "review": "ok",
+      "back": "This post's sound was omitted because Arroxy downloads only its pictures."
+    },
+    "notice.terms_unanswered": {
+      "hash": "97e1194fb6ef8ce1",
+      "meaning": "4ebee11b9b472ff3",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "New downloads wait until you read what Arroxy is for and what is up to you. If updated: previously added downloads keep going."
+    },
+    "notice.account_at_risk": {
+      "hash": "00f7172810571a45",
+      "meaning": "e45d6916154c3586",
+      "terms": {
+        "download": "pobieranie",
+        "account": "konto"
+      },
+      "review": "ok",
+      "back": "Site {site} is turning downloads down for now. An earlier attempt with your account could get the site to lock it or lead to a longer wait."
+    },
+    "hold.terms_unread": {
+      "hash": "740b02787d11cb88",
+      "meaning": "be954403b95012bc",
+      "review": "ok",
+      "back": "Waiting until you read what Arroxy is for."
+    },
+    "left_out.too_short": {
+      "hash": "b1099c2f2992f727",
+      "meaning": "b913a21bb89222b7",
+      "review": "ok",
+      "back": "{count, number} of insufficient length"
+    },
+    "left_out.too_long": {
+      "hash": "edd5e6ffe71d3051",
+      "meaning": "d016377b0fec7d94",
+      "review": "ok",
+      "back": "{count, number} of excessive length"
+    },
+    "left_out.length": {
+      "hash": "6471a231d754ad23",
+      "meaning": "5c8968ffe673ecab",
+      "review": "ok",
+      "back": "{count, number} of a different length"
+    },
+    "left_out.too_old": {
+      "hash": "61a4ed9a28fb2da5",
+      "meaning": "4b4a46dd11508af4",
+      "review": "ok",
+      "back": "{count, number} with too early a date"
+    },
+    "left_out.too_new": {
+      "hash": "acbd211a067e55a5",
+      "meaning": "a0bac70cf7797827",
+      "review": "ok",
+      "back": "{count, number} with too late a date"
+    },
+    "left_out.date": {
+      "hash": "2544fd95fe1c7272",
+      "meaning": "c0bdcb87a72fa575",
+      "review": "ok",
+      "back": "{count, number} from other days"
+    },
+    "left_out.few_views": {
+      "hash": "d7ef0f47f3abb772",
+      "meaning": "832ee9652aa674b3",
+      "review": "ok",
+      "back": "{count, number} with too low a view count"
+    },
+    "left_out.many_views": {
+      "hash": "e8b0a62b27755f5f",
+      "meaning": "50622b95ebcf8949",
+      "review": "ok",
+      "back": "{count, number} with too high a view count"
+    },
+    "left_out.views": {
+      "hash": "4eca47e912bf3cfb",
+      "meaning": "5e728f403ff03cb4",
+      "review": "ok",
+      "back": "{count, number} by views"
+    },
+    "left_out.live": {
+      "hash": "3e6fd88ee6ff4bc3",
+      "meaning": "c4172eb42c338399",
+      "review": "ok",
+      "back": "{count, number} live"
+    },
+    "left_out.not_live": {
+      "hash": "bdfefd7d6424168b",
+      "meaning": "35e705ecbb528f39",
+      "review": "ok",
+      "back": "{count, number} not live"
+    },
+    "left_out.title": {
+      "hash": "361b1cee2bb9796a",
+      "meaning": "8a2dfc7dc9b51fdf",
+      "review": "ok",
+      "back": "{count, number} by title"
+    },
+    "left_out.position": {
+      "hash": "28ab085b27a3bd8b",
+      "meaning": "416653d3a1d67139",
+      "terms": {
+        "list": "lista"
+      },
+      "review": "ok",
+      "back": "{count, number} by position on the list"
+    },
+    "left_out.language": {
+      "hash": "cdcd4b67a639890a",
+      "meaning": "774eed8bb12c982e",
+      "terms": {
+        "language": "język"
+      },
+      "review": "ok",
+      "back": "{count, number} in other languages"
+    },
+    "left_out.size": {
+      "hash": "6650f84e6850bfa0",
+      "meaning": "68c9ebeed5185fd1",
+      "review": "ok",
+      "back": "{count, number} of a different size"
+    },
+    "left_out.before_start": {
+      "hash": "f3526442c8451e7d",
+      "meaning": "f16c73014d76df3d",
+      "terms": {
+        "subscription": "subskrypcja"
+      },
+      "review": "ok",
+      "back": "{count, number} from before the subscription started"
+    },
+    "left_out.wrong_kind": {
+      "hash": "28619f7b84007fef",
+      "meaning": "a0c47878de8ad378",
+      "terms": {
+        "video": "film",
+        "sound": "dźwięk",
+        "picture": "obraz",
+        "subtitles": "napisy",
+        "document": "dokument",
+        "image": "grafika"
+      },
+      "review": "ok",
+      "back": "{count, number} without multimedia / a video / sound / a picture / images / documents / files / subtitles / sound / {kind}"
+    },
+    "left_out.preview_only": {
+      "hash": "a5c2ed671f8d5a88",
+      "meaning": "9c56fec69e81d12f",
+      "review": "ok",
+      "back": "{count, number} with only a short excerpt"
+    },
+    "left_out.other": {
+      "hash": "9e5540d471ec076e",
+      "meaning": "90714e8adf7390f0",
+      "review": "ok",
+      "back": "{count, number} by other filters"
+    },
+    "action.try_with_account": {
+      "hash": "aa3d4f34f7bd8bb5",
+      "meaning": "5c541df375990def",
+      "terms": {
+        "account": "konto"
+      },
+      "review": "ok",
+      "back": "Try now with your own account"
+    },
+    "action.understand": {
+      "hash": "f7960e1c86d9a209",
+      "meaning": "3dbaf95ceb14ce97",
+      "review": "ok",
+      "back": "I understand"
+    },
+    "skip.account_unconfirmed": {
+      "hash": "15829c1c2d6fd6cb",
+      "meaning": "cea3affa6c165460",
+      "terms": {
+        "download": "pobieranie",
+        "account": "konto"
+      },
+      "review": "ok",
+      "back": "Site {site} is rejecting downloads for now and trying earlier with the user's account could make the site lock it; only the user can decide, and can run {command} to do so."
+    },
+    "skip.limits_unconfirmed": {
+      "hash": "8dd902de6921a8f9",
+      "meaning": "0e93bf3f87478066",
+      "terms": {
+        "account": "konto"
+      },
+      "review": "ok",
+      "back": "Arroxy would send more requests than now to other sites / to site {site}, which could lock the account / make refusals start sooner; only the user can decide and can run {command} to do so."
+    },
+    "skip.gentle_gone": {
+      "hash": "d6f241d174f38c8f",
+      "meaning": "3716a9d326740828",
+      "terms": {
+        "limit": "limit"
+      },
+      "review": "ok",
+      "back": "The Don't burden sites setting is gone; each site now has its own limits. A command such as arroxy limits show youtube shows one site's limits, and arroxy setting set other_sites sets all other sites' limits."
+    },
+    "skip.terms_unconfirmed": {
+      "hash": "e3c1cefbeaa2f6ab",
+      "meaning": "65ad826a756d94e1",
+      "review": "ok",
+      "back": "Only the user can confirm reading what Arroxy is for; to do so they can open Arroxy or run {command}."
+    },
+    "problem.limits_never_atomic": {
+      "hash": "6799337cf235e158",
+      "meaning": "b6c1cbf99074dd98",
+      "terms": {
+        "part": "część",
+        "limit": "limit"
+      },
+      "review": "ok",
+      "back": "Site limits cannot be part of an all-or-nothing (atomic) change."
+    },
+    "ignored.copy_protected": {
+      "hash": "71b9d29e8b8a2a6b",
+      "meaning": "8d48b23478d82ed0",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Arroxy can't download from the {service} service."
+    },
+    "terms.title": {
+      "hash": "eb9e2647eed66ad3",
+      "meaning": "e23a32b14c219bd2",
+      "review": "ok",
+      "back": "Before you start"
+    },
+    "terms.title_updated": {
+      "hash": "6700b91559436193",
+      "meaning": "2881d74e291da1af",
+      "review": "ok",
+      "back": "Before you move on"
+    },
+    "terms.lead": {
+      "hash": "0392ddb67aa4a305",
+      "meaning": "b356bd214f64519d",
+      "review": "ok",
+      "back": "What Arroxy is for and what depends on you."
+    },
+    "terms.lead_updated": {
+      "hash": "da6fd1aad45fbd4d",
+      "meaning": "6a35a712eee5b20d",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "New in this version: what Arroxy is for and what depends on you. Previously added downloads keep going, new ones wait."
+    },
+    "terms.point.for": {
+      "hash": "b37d6f8e36e5203c",
+      "meaning": "3e5ee65568ba0763",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "For content you have the right to download"
+    },
+    "terms.point.for_text": {
+      "hash": "6a3ddd250ddb0ff1",
+      "meaning": "d6e69efad0b0e628",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Your own content, what anyone can copy, and what its owner, site or law allows you to download. Please do not use Arroxy for anything else."
+    },
+    "terms.point.you": {
+      "hash": "781df5aa21df0d2d",
+      "meaning": "1d3dc503d254c27d",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "You are responsible for what you download."
+    },
+    "terms.point.you_text": {
+      "hash": "0d818409fa6142cc",
+      "meaning": "b5941d07c837c29f",
+      "review": "ok",
+      "back": "Follow the law in force where you live and every site's terms."
+    },
+    "terms.point.unchecked": {
+      "hash": "814d4aa9a16f410f",
+      "meaning": "bdf521de70ae87f9",
+      "review": "ok",
+      "back": "Arroxy cannot check that for you."
+    },
+    "terms.point.unchecked_text": {
+      "hash": "5476ec43004661dc",
+      "meaning": "02bb607e88aa20ca",
+      "review": "ok",
+      "back": "It cannot determine what you have the right to. As far as the law allows, Arroxy's creators are not liable for how you use Arroxy."
+    },
+    "terms.full": {
+      "hash": "b12692af2e830e19",
+      "meaning": "5f1ed87721f476aa",
+      "review": "ok",
+      "back": "Full Terms."
+    },
+    "terms.again": {
+      "hash": "8f48b8e5a6256f6f",
+      "meaning": "fa36093174bbd886",
+      "terms": {
+        "Settings": "Ustawienia"
+      },
+      "review": "ok",
+      "back": "You can reread this in Settings › About and privacy."
+    },
+    "value.TranscriptMissing.not_inside": {
+      "hash": "e5aee9ea3fc02e37",
+      "meaning": "ece678893393df60",
+      "terms": {
+        "video": "film"
+      },
+      "review": "ok",
+      "back": "Could not put the subtitles in the video file."
+    },
+    "status.leftOut": {
+      "hash": "269f22131e859644",
+      "meaning": "626280b8e89cf5ff",
+      "review": "ok",
+      "back": "Count skipped: reasons."
+    },
+    "setting.other_sites": {
+      "hash": "ca1c7f7413356837",
+      "meaning": "f60b00ab89b75ec8",
+      "review": "ok",
+      "back": "All other sites."
+    },
+    "setting.other_sitesHint": {
+      "hash": "b30a127b0bb6a768",
+      "meaning": "b7e6c903571c4b6c",
+      "terms": {
+        "limit": "limit"
+      },
+      "review": "ok",
+      "back": "Every site without limits of its own."
+    },
+    "setting.terms": {
+      "hash": "98069cb90c819df2",
+      "meaning": "94e9a8c7394b2180",
+      "review": "ok",
+      "back": "What Arroxy is for has been read."
+    },
+    "cli.tree.gatesIdle": {
+      "hash": "22dcdb795c7a1998",
+      "meaning": "dbf01c76e2a1f1b2",
+      "terms": {
+        "limit": "limit"
+      },
+      "review": "ok",
+      "back": "No site is currently in use and none rejected Arroxy's requests. Limits of all sites: command."
+    },
+    "cli.tree.gateOpen": {
+      "hash": "fe27f7f26ebf778a",
+      "meaning": "45cea844a3eaa47e",
+      "review": "ok",
+      "back": "Access open: the site lets Arroxy in."
+    },
+    "cli.tree.gateClosed": {
+      "hash": "d5f44fa763d8c00c",
+      "meaning": "89bc49da3112d217",
+      "terms": {
+        "download": "pobieranie",
+        "picture": "obraz",
+        "subtitles": "napisy",
+        "proxy": "serwer proxy",
+        "link": "link",
+        "account": "konto"
+      },
+      "review": "ok",
+      "back": "{only, select, yes {Access closed to links {by} checks {to, select, in {with your account} other {without signing in}}} other {{to, select, all {Access closed} in {Access closed to your account} out {Access closed to downloads without signing in} other {Access closed to subtitles and pictures}}}}{tr"
+    },
+    "cli.tree.gateLimits": {
+      "hash": "2c5c29e0d04b9c03",
+      "meaning": "67285ec2ca1d4c7f",
+      "terms": {
+        "download": "pobieranie",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Concurrent downloads used of max; no pause or about a number of seconds between links; count checked this hour, alone if unlimited or out of the limit."
+    },
+    "cli.tree.gateAccount": {
+      "hash": "d21aa5349513e7ae",
+      "meaning": "31d3e66fe861cf39",
+      "terms": {
+        "download": "pobieranie",
+        "link": "link",
+        "account": "konto"
+      },
+      "review": "ok",
+      "back": "Your account ID: concurrent downloads used of max; no pause or about a number of seconds between links; count checked this hour, alone if unlimited or out of the limit."
+    },
+    "cli.tree.gateOwn": {
+      "hash": "9ebd7082ae498bc3",
+      "meaning": "4e380a44526fbcfe",
+      "terms": {
+        "link": "link",
+        "limit": "limit",
+        "account": "konto"
+      },
+      "review": "ok",
+      "back": "{by, select, others {Your limits for all other sites, used here as well.} other {Your own limits.}} Arroxy's values: at once – {most}, pause between links – {seconds, plural, =0 {none} one {about {seconds, number} s} few {about {seconds, number} s} many {about {seconds, number} s} other {about {seco"
+    },
+    "cli.tree.gateLine": {
+      "hash": "7db41c03ca2931de",
+      "meaning": "328bbdede70a493f",
+      "terms": {
+        "download": "pobieranie",
+        "picture": "obraz",
+        "subtitles": "napisy",
+        "link": "link",
+        "look up": "sprawdzanie"
+      },
+      "review": "ok",
+      "back": "{kind, select, look_up {{count, plural, one {# link to check} few {# links to check} many {# links to check} other {# of a link to check}}} name_search {{count, plural, one {# title to search for} few {# titles to search for} many {# titles to search for} other {# of a title to search for}}} downloa"
+    },
+    "cli.tree.siteAnswer": {
+      "hash": "5695082d4e03695f",
+      "meaning": "cb47a571a8ae6304",
+      "terms": {
+        "download": "pobieranie",
+        "video": "film",
+        "picture": "obraz",
+        "subtitles": "napisy",
+        "proxy": "serwer proxy",
+        "link": "link",
+        "answer": "odpowiedź",
+        "account": "konto"
+      },
+      "review": "ok",
+      "back": "Time, then a link check, title search, download, subtitles or picture, or playing a video or opening a page. With your account or signed out, via the proxy and downloader if used. Let in, told to slow down, denied access from this network, asked whether Arroxy is a bot, refused without reason, the f"
+    },
+    "cli.tree.siteAnswersNone": {
+      "hash": "ed752b0dc0227e1a",
+      "meaning": "13445e8208703019",
+      "terms": {
+        "answer": "odpowiedź"
+      },
+      "review": "ok",
+      "back": "No recorded site replies yet."
+    },
+    "cli.tree.gateHistory": {
+      "hash": "a937d690cff2854f",
+      "meaning": "df964cbe7e63fd58",
+      "review": "ok",
+      "back": "The site's latest replies: {command}"
+    },
+    "cli.tree.gateNext": {
+      "hash": "c2f5a5d9b6c83b3c",
+      "meaning": "5796b92d91490901",
+      "terms": {
+        "in line": "w kolejce"
+      },
+      "review": "ok",
+      "back": "Next in the queue."
+    },
+    "cli.tree.gateNextMore": {
+      "hash": "a3d07d3bf7315b2e",
+      "meaning": "7c4d190df24c5615",
+      "review": "ok",
+      "back": "And count more in all branches."
+    },
+    "cli.tree.fileOnDrive": {
+      "hash": "7eebf1ff88350fca",
+      "meaning": "d1e508508eee94f2",
+      "review": "ok",
+      "back": "The drive is not connected."
+    },
+    "cli.tree.speedLimitLift": {
+      "hash": "eadae4b6758ac99e",
+      "meaning": "a21710d3663e3195",
+      "review": "ok",
+      "back": "To remove it for all these downloads: command."
+    },
+    "cli.tree.pauseNotTime": {
+      "hash": "3261c08cdfbf48e5",
+      "meaning": "93fea01b800d3fd6",
+      "review": "ok",
+      "back": "--pause accepts a time like 10s or 1m30s, or 0 to omit the pause, rather than the given value."
+    },
+    "cli.tree.limitsNone": {
+      "hash": "b681196e48eb0b2f",
+      "meaning": "ee9205260974a0c0",
+      "terms": {
+        "limit": "limit"
+      },
+      "review": "ok",
+      "back": "Specify at least one limit: --at-once, --pause or --hour, for example the command."
+    },
+    "cli.terms.started": {
+      "hash": "72c8d11cbab4fcd4",
+      "meaning": "322a64eff2e416ed",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Thank you. New downloads now start."
+    },
+    "cli.terms.standing": {
+      "hash": "eeded58c7a072c46",
+      "meaning": "150497d055dd7daf",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Your confirmation that you understand is already saved, so new downloads start."
+    },
+    "cli.terms.unread": {
+      "hash": "a74f15af9aad406c",
+      "meaning": "e757c642372fc0ca",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "New downloads wait until you confirm you understand. Run the command."
+    },
+    "cli.follow.leftByList": {
+      "hash": "b0c7916e8185064b",
+      "meaning": "e353771e2c236441",
+      "terms": {
+        "list": "lista"
+      },
+      "review": "ok",
+      "back": "While downloading the list the named item or this item was skipped, with the reason if known."
+    },
+    "cli.follow.answerIt": {
+      "hash": "88f973f0d8d2dbb9",
+      "meaning": "d819725182dc2f47",
+      "terms": {
+        "choice": "opcja",
+        "answer": "odpowiedź"
+      },
+      "review": "ok",
+      "back": "To see the options and answer: command."
+    },
+    "cli.follow.asksFor": {
+      "hash": "645534f672527c83",
+      "meaning": "60c30fd4e7705b1c",
+      "review": "ok",
+      "back": "Asks: what."
+    },
+    "cli.follow.takeSuggested": {
+      "hash": "8a6ae910441777da",
+      "meaning": "7899c9728e0e7e1a",
+      "review": "ok",
+      "back": "Accept what Arroxy suggests: command."
+    },
+    "takes.pause_up_to_a_day": {
+      "hash": "8de5e747cad467bb",
+      "meaning": "4392fdfe0a069fb1",
+      "review": "ok",
+      "back": "A number of milliseconds, from zero to one day."
     }
   },
   "renderer": {
@@ -19027,8 +19555,8 @@
       "back": "Two things the previous version of Arroxy didn't have:"
     },
     "firstStart.reportsWhat": {
-      "hash": "ce5d6ce8eb9d2b52",
-      "meaning": "e09d6b42721d49cd",
+      "hash": "fe98e3aaa00bb1a8",
+      "meaning": "b00ee6ecf9848f3a",
       "terms": {
         "download": "pobieranie",
         "sign-in": "logowanie",
@@ -19044,7 +19572,7 @@
         "Downloads": "Pobieranie"
       },
       "review": "ok",
-      "back": "Arroxy transmits which version it is, your system and language, information on how and when Arroxy got installed, how often downloading worked at the individual sites, what kind of causes the failures had and whether downloading was done while logged in, and how the configuration of Arroxy's tools w"
+      "back": "Arroxy sends its version, your system and language, how and when it was installed, how often downloads worked at each site, why some failed and whether they ran signed in, whether YouTube demanded an anti-bot code and got it, and how tool setup went. It sends usage by name only: features and buttons"
     },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",
@@ -19074,18 +19602,6 @@
       "review": "ok",
       "back": "You'll find all your choices in Settings.",
       "polished": true
-    },
-    "firstStart.demo.title": {
-      "hash": "806a6c396487a2f1",
-      "meaning": "e0401a5cfca9afab",
-      "review": "ok",
-      "back": "Red Light, Honeycomb · Lo-fi Session"
-    },
-    "firstStart.demo.by": {
-      "hash": "b1a99e2f76c93d24",
-      "meaning": "13bc23a015dd28d9",
-      "review": "ok",
-      "back": "Honeycomb Studio"
     },
     "firstStart.hotkeyWay": {
       "hash": "cef9060f007c0ce9",
@@ -19235,7 +19751,7 @@
       "back": "Loading what's new…"
     },
     "whatsNew.noCore": {
-      "hash": "50d7a4c2d35565b7",
+      "hash": "bc12b816fdaeaea0",
       "meaning": "230e33556f3c72ba",
       "review": "ok",
       "back": "The list of changes couldn't be loaded.",
@@ -21101,15 +21617,6 @@
       "meaning": "e9aa516ba111cdfb",
       "review": "ok",
       "back": "typed: {typed, number}, from file(s): {files, number}"
-    },
-    "several.noLink": {
-      "hash": "e7f1495dc2cc1831",
-      "meaning": "698fa492c17d1d64",
-      "terms": {
-        "link": "link"
-      },
-      "review": "ok",
-      "back": "# line(s) don't contain links"
     },
     "several.sorting": {
       "hash": "1bf4dc27c6420ec6",
@@ -25209,7 +25716,7 @@
       "back": "Website"
     },
     "settings.aboutLink.discord": {
-      "hash": "5058f8f4bd8b1c68",
+      "hash": "6b5731eff5302d89",
       "meaning": "04489241dd1af8c1",
       "review": "ok",
       "back": "Discord community"
@@ -25235,12 +25742,6 @@
       "back": "Powered by Electron {electron}, Chromium {chrome} and Node {node}.",
       "notes": "Shorten „Działa w oparciu o” to „Działa na”.",
       "polished": true
-    },
-    "settings.gentleCustom": {
-      "hash": "c06b5035fb13bcf5",
-      "meaning": "9b410d7e1ae489fd",
-      "review": "ok",
-      "back": "Custom: {factor} times slower"
     },
     "settings.desktopOnlyComputer": {
       "hash": "1b6b835d3d0bb9ae",
@@ -29413,7 +29914,7 @@
       "back": "The download uses your profiles, so you get the file the way you like it."
     },
     "coming.studio.name": {
-      "hash": "085896f589c30748",
+      "hash": "9e1748189c9e2cfb",
       "meaning": "7bf874f7585803c3",
       "review": "ok",
       "back": "Studio."
@@ -29428,7 +29929,7 @@
       "back": "Create GIFs, crop and burn subtitles into the picture"
     },
     "coming.studio.body": {
-      "hash": "e7f71e97e87f01e4",
+      "hash": "66b2ac7e2b918ec4",
       "meaning": "864e5bbe9b76b7da",
       "terms": {
         "download": "pobieranie",
@@ -30555,7 +31056,7 @@
       "polished": true
     },
     "add.card.inMix": {
-      "hash": "eae6bf0006da87f1",
+      "hash": "299ad0c40d2291e2",
       "meaning": "a6d325efbe1a3208",
       "terms": {
         "item": "element",
@@ -31503,50 +32004,6 @@
       "review": "ok",
       "back": "Dismiss the copied link or links"
     },
-    "coming.textSearch.name": {
-      "hash": "1ed530cd9f65b53e",
-      "meaning": "3233d30639ee17fe",
-      "review": "ok",
-      "back": "Searching"
-    },
-    "coming.textSearch.heading": {
-      "hash": "e99787bedf0dcc7b",
-      "meaning": "85147ac69510c563",
-      "review": "ok",
-      "back": "Search in YouTube, YouTube Music and other sites"
-    },
-    "coming.textSearch.body": {
-      "hash": "0d6c12a1914e893a",
-      "meaning": "22457526f7ec1745",
-      "terms": {
-        "download": "pobieranie",
-        "list": "lista",
-        "link": "link"
-      },
-      "review": "ok",
-      "back": "Instead of pasting a link, type what you're looking for, or paste a list of names, one per line. Arroxy searches the chosen site and shows a list of the items found, to download.",
-      "polished": true
-    },
-    "coming.textSearch.point1": {
-      "hash": "734bb05d4237f77c",
-      "meaning": "b0af1125b58be2c7",
-      "terms": {
-        "download": "pobieranie",
-        "list": "lista"
-      },
-      "review": "ok",
-      "back": "A list of song titles turns into a list of downloads"
-    },
-    "coming.textSearch.point2": {
-      "hash": "c3bcd1e9dfad2280",
-      "meaning": "8e7a150284c96db6",
-      "terms": {
-        "channel": "kanał"
-      },
-      "review": "ok",
-      "back": "Each result shows its duration and channel, and you can change a wrong result to another with one click",
-      "polished": true
-    },
     "coming.aiSummary.name": {
       "hash": "53f6a8206f6df899",
       "meaning": "16b5b29ff8eaa145",
@@ -31589,47 +32046,6 @@
       },
       "review": "ok",
       "back": "The summary is kept together with the downloaded file"
-    },
-    "coming.musicServices.name": {
-      "hash": "0378cb7bec91f6b4",
-      "meaning": "baaed2dc51a53f70",
-      "review": "ok",
-      "back": "Music services"
-    },
-    "coming.musicServices.heading": {
-      "hash": "d14fcb7b57abbfd5",
-      "meaning": "7e3052a2d7d7cb84",
-      "terms": {
-        "playlist": "playlista"
-      },
-      "review": "ok",
-      "back": "Download from YouTube the songs from your Spotify playlists"
-    },
-    "coming.musicServices.body": {
-      "hash": "100dfa395b6e3bba",
-      "meaning": "22e3776175b0c810",
-      "terms": {
-        "playlist": "playlista",
-        "track": "utwór"
-      },
-      "review": "ok",
-      "back": "Paste a link to a track, album or playlist from Spotify, Apple Music or Deezer, and Arroxy will find each track on YouTube and save it with the tags from the music service.",
-      "polished": true
-    },
-    "coming.musicServices.point1": {
-      "hash": "d4186dbf402ca6c1",
-      "meaning": "6e7dd464a2cf44a3",
-      "terms": {
-        "track": "utwór"
-      },
-      "review": "ok",
-      "back": "Title, artist, cover and track numbers come from the music service"
-    },
-    "coming.musicServices.point2": {
-      "hash": "939bb9216f92aa01",
-      "meaning": "cacf121f0eb11cc9",
-      "review": "ok",
-      "back": "Next to each track you see what was matched to it, so you can correct a wrong match"
     },
     "coming.themes.name": {
       "hash": "d4a0023364bceaf2",
@@ -32972,36 +33388,6 @@
       "meaning": "4eac6435010b7c32",
       "review": "ok",
       "back": "Table"
-    },
-    "queue.tableHint.lead": {
-      "hash": "7f25f5637ada3505",
-      "meaning": "1b41ecfa4051852c",
-      "review": "ok",
-      "back": "You have room for a table here.",
-      "polished": true
-    },
-    "queue.tableHint.text": {
-      "hash": "a909873fb10c6c74",
-      "meaning": "fb18a95f2b66e253",
-      "terms": {
-        "download": "pobieranie",
-        "folder": "folder"
-      },
-      "review": "ok",
-      "back": "It shows more downloads at once, along with size, speed and folder.",
-      "polished": true
-    },
-    "queue.tableHint.try": {
-      "hash": "31f686b5e7b2ae3a",
-      "meaning": "688db82df94657f5",
-      "review": "ok",
-      "back": "Try it"
-    },
-    "queue.tableHint.close": {
-      "hash": "e4dc07b91d987bce",
-      "meaning": "0ef5dc6e7a651675",
-      "review": "ok",
-      "back": "Don't show again"
     },
     "queue.sortFinished": {
       "hash": "36cdd0b5086bd186",
@@ -35730,7 +36116,7 @@
       "back": "Downloading subtitles for # downloaded file(s)"
     },
     "queue.gettingTextMore": {
-      "hash": "1fdfa7394221a12b",
+      "hash": "070e57c15f4be88b",
       "meaning": "8926fe10e2ec0a71",
       "review": "ok",
       "back": "plus this many more, in all count branches"
@@ -35872,7 +36258,7 @@
       "back": "A live broadcast is on now or will start later. A finished broadcast counts as a video."
     },
     "choices.rowHint.filter.duration": {
-      "hash": "ea11e74888ea2795",
+      "hash": "1fd5f6c14b752bcc",
       "meaning": "ab3cd0e7a969dd8d",
       "terms": {
         "entry": "pozycja"
@@ -36193,7 +36579,7 @@
       "back": "Go to the Explore screen"
     },
     "picker.picked.inTranscripts": {
-      "hash": "6a08352c1c4831ea",
+      "hash": "eb0799b9268fd12f",
       "meaning": "eada9febe67adbc9",
       "terms": {
         "transcript": "transkrypcja"
@@ -36202,7 +36588,7 @@
       "back": "in the Transcripts section"
     },
     "nav.transcripts": {
-      "hash": "025fdc6063bb80ed",
+      "hash": "190aea58af08c1cc",
       "meaning": "132fd23f45cefa37",
       "terms": {
         "transcript": "transkrypcja"
@@ -38553,7 +38939,7 @@
       "back": "You use this"
     },
     "tip.label": {
-      "hash": "a5ec7e4cdee32b5c",
+      "hash": "48b2deef21773f4b",
       "meaning": "19e651707892ac93",
       "review": "ok",
       "back": "Tip"
@@ -38613,7 +38999,7 @@
       "back": "Set a keyboard shortcut for Arroxy: copy a link in any app, press the shortcut, and the download will begin."
     },
     "tip.part.lead": {
-      "hash": "b9779e8381eefd4d",
+      "hash": "1d14444974011091",
       "meaning": "407d12d0edd4633f",
       "terms": {
         "video": "film",
@@ -38623,7 +39009,7 @@
       "back": "Do you need only part of a video?"
     },
     "tip.part.text": {
-      "hash": "26b179dea8133742",
+      "hash": "3ab6c4e8f5f55646",
       "meaning": "375418fc26f412fa",
       "terms": {
         "link": "link"
@@ -38632,7 +39018,7 @@
       "back": "Paste the link to it, press \"Choose first…\" and set the start and the end."
     },
     "tip.explore.lead": {
-      "hash": "ca7045d6a5de1cc6",
+      "hash": "d0f0b0b1af98c6ea",
       "meaning": "2f5a7cab7f4095bd",
       "terms": {
         "video": "film"
@@ -38641,7 +39027,7 @@
       "back": "You don't have to open the video."
     },
     "tip.explore.text": {
-      "hash": "c4ac6c196c501a75",
+      "hash": "ec67b56e6bd47eca",
       "meaning": "a935dac5262b57ac",
       "terms": {
         "download": "pobieranie",
@@ -38672,7 +39058,7 @@
       "back": "Open a finished download, and then the \"Transcript\" tab."
     },
     "tip.sound.lead": {
-      "hash": "b561393b9e98a8d4",
+      "hash": "04adb1f41a2f33d8",
       "meaning": "7f522b07066c2c40",
       "terms": {
         "sound": "dźwięk"
@@ -38692,7 +39078,7 @@
       "back": "Choose the profile \"Audio only\", and you'll get a sound file."
     },
     "tip.several_links.lead": {
-      "hash": "763f7ef02a6907ea",
+      "hash": "ca854d9f3d1d2364",
       "meaning": "36b9d2e225fb58c1",
       "terms": {
         "link": "link"
@@ -38710,7 +39096,7 @@
       "back": "Press \"Several links\" and paste them all at once."
     },
     "tip.start_time.lead": {
-      "hash": "5396bb7e5d55b32f",
+      "hash": "fff53ad24ee53245",
       "meaning": "608c72422d3a9b5c",
       "terms": {
         "download": "pobieranie"
@@ -38729,7 +39115,7 @@
       "back": "Paste the link, press the arrow beside the \"Download\" button and set \"Start at\"."
     },
     "tip.agent.lead": {
-      "hash": "ac97ddae6eb6b87d",
+      "hash": "84b7e17376959f5a",
       "meaning": "c59635cd081fe705",
       "review": "ok",
       "back": "Do you use an AI agent?"
@@ -38764,7 +39150,7 @@
       "back": "Open its ⋯ menu: \"Trim\", \"Extract audio\" or \"Convert\"."
     },
     "tip.sleep.lead": {
-      "hash": "c41489e83b8deb6c",
+      "hash": "7520089170a36d6f",
       "meaning": "a086d4111934fc89",
       "review": "ok",
       "back": "Are you going to sleep?"
@@ -38800,13 +39186,13 @@
       "back": "Paste the link and download everything or only those videos you want."
     },
     "tip.table.lead": {
-      "hash": "b6bdf018ab5f5125",
+      "hash": "5c2158f9ad3abd28",
       "meaning": "1b41ecfa4051852c",
       "review": "ok",
       "back": "You have room for a table."
     },
     "tip.table.text": {
-      "hash": "ed15ace1218198ae",
+      "hash": "178dd2c8179c8ee5",
       "meaning": "fb18a95f2b66e253",
       "terms": {
         "download": "pobieranie",
@@ -38948,6 +39334,882 @@
       },
       "review": "ok",
       "back": "You already have these subtitles."
+    },
+    "queue.viewAs.line": {
+      "hash": "7c03282d3a69a290",
+      "meaning": "a719a10deeda22af",
+      "terms": {
+        "in line": "w kolejce"
+      },
+      "review": "ok",
+      "back": "In the queue."
+    },
+    "queue.line.here": {
+      "hash": "26e25d4e97d2c127",
+      "meaning": "6693f1cbbe5a4cf7",
+      "terms": {
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "This computer."
+    },
+    "queue.line.allSites": {
+      "hash": "2992954fa3ed8981",
+      "meaning": "de98cececdab7c04",
+      "review": "ok",
+      "back": "All sites."
+    },
+    "queue.line.allLimits": {
+      "hash": "073ad2289ec1775a",
+      "meaning": "b9f28daa64a76a98",
+      "terms": {
+        "limit": "limit"
+      },
+      "review": "ok",
+      "back": "All limits."
+    },
+    "queue.line.freeSlot": {
+      "hash": "e2df1c71e644919f",
+      "meaning": "92abb975b2322e4e",
+      "review": "ok",
+      "back": "Available slot."
+    },
+    "queue.line.next": {
+      "hash": "6a635aa088787ea6",
+      "meaning": "76ab483aafbabc91",
+      "review": "ok",
+      "back": "Next."
+    },
+    "queue.line.waiting": {
+      "hash": "a6a873ea7b1e301b",
+      "meaning": "7638fc6eaff773fd",
+      "review": "ok",
+      "back": "Waiting."
+    },
+    "queue.line.after": {
+      "hash": "e52e93c4000e37d4",
+      "meaning": "f2036a2bea61d5a3",
+      "review": "ok",
+      "back": "Then."
+    },
+    "queue.line.others": {
+      "hash": "124b5e99f6d944b3",
+      "meaning": "d79cec92c1cc863b",
+      "review": "ok",
+      "back": "They are waiting too."
+    },
+    "queue.line.more": {
+      "hash": "5534f0d55f53e2a8",
+      "meaning": "85a742999e7074cc",
+      "review": "ok",
+      "back": "And count more."
+    },
+    "queue.line.showMore": {
+      "hash": "580873e39ef83aa4",
+      "meaning": "3e815dab33a6c83e",
+      "review": "ok",
+      "back": "Show more."
+    },
+    "queue.line.paused": {
+      "hash": "c2111631d64bd954",
+      "meaning": "2d919b427277d6cd",
+      "terms": {
+        "paused": "wstrzymane"
+      },
+      "review": "ok",
+      "back": "Paused: count."
+    },
+    "queue.line.noMatch": {
+      "hash": "7143331681d5a951",
+      "meaning": "f270c86293deb9a1",
+      "terms": {
+        "in line": "w kolejce"
+      },
+      "review": "ok",
+      "back": "Nothing in the queue matches the query."
+    },
+    "queue.line.found": {
+      "hash": "765efaebedbd58d1",
+      "meaning": "021c26815df19026",
+      "review": "ok",
+      "back": "Count found, in all four branches."
+    },
+    "queue.line.place": {
+      "hash": "944b477c7e546f4f",
+      "meaning": "e7a314fffb9fd6d9",
+      "terms": {
+        "in line": "w kolejce"
+      },
+      "review": "ok",
+      "back": "Number place in the queue."
+    },
+    "queue.line.lookedUp": {
+      "hash": "f8cf4199ef6fe149",
+      "meaning": "8d7f24ad9a0079e9",
+      "review": "ok",
+      "back": "Checked."
+    },
+    "queue.line.lookingUp": {
+      "hash": "f01add84bdfb9962",
+      "meaning": "4adc8dc0c003d98c",
+      "review": "ok",
+      "back": "Checking."
+    },
+    "queue.line.door.open": {
+      "hash": "0b010078491e6b27",
+      "meaning": "ead18c4f98444dc6",
+      "review": "ok",
+      "back": "Access open."
+    },
+    "queue.line.door.trying": {
+      "hash": "12edef03780fc09c",
+      "meaning": "57f1603b030e7e06",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "One download is checking access"
+    },
+    "queue.line.door.slow_down": {
+      "hash": "6ab9d348b1409ed9",
+      "meaning": "93bceb3ba18086d3",
+      "review": "ok",
+      "back": "A request to slow down."
+    },
+    "queue.line.door.blocked": {
+      "hash": "28a4387fe67f54d8",
+      "meaning": "7b17e377907dd961",
+      "review": "ok",
+      "back": "Access from this network denied."
+    },
+    "queue.line.door.bot_check": {
+      "hash": "e2eabdda577e5c11",
+      "meaning": "cfa9b708bc9e35ac",
+      "review": "ok",
+      "back": "A question about whether it is a bot."
+    },
+    "queue.line.door.unclear": {
+      "hash": "bdf4d57f7bd0bd80",
+      "meaning": "0cd76f5f6d565e7b",
+      "review": "ok",
+      "back": "Refused without a reason given."
+    },
+    "queue.line.door.noAnswer": {
+      "hash": "a0b768a3a76945e7",
+      "meaning": "f6c95079dd3e5624",
+      "terms": {
+        "answer": "odpowiedź"
+      },
+      "review": "ok",
+      "back": "No reply."
+    },
+    "queue.line.door.of": {
+      "hash": "63258ff4996cdf19",
+      "meaning": "f080b1ea7731c5a4",
+      "review": "ok",
+      "back": "Who: what it says."
+    },
+    "queue.line.door.closed": {
+      "hash": "2e998814e506d465",
+      "meaning": "b99c69554ec2456b",
+      "review": "ok",
+      "back": "Access closed for now"
+    },
+    "queue.line.holds.closed": {
+      "hash": "082c7e4d8238d723",
+      "meaning": "a1ff7cbf4ff93fed",
+      "review": "ok",
+      "back": "Waiting for the next try."
+    },
+    "queue.line.holds.trying": {
+      "hash": "a59a12420f413544",
+      "meaning": "4b369c60debc5e8f",
+      "review": "ok",
+      "back": "Waiting for the result of another download's try."
+    },
+    "queue.line.holds.pause": {
+      "hash": "3f1f6cbdf85e49cc",
+      "meaning": "4dfc6213443871bf",
+      "review": "ok",
+      "back": "A pause between requests."
+    },
+    "queue.line.holds.hour": {
+      "hash": "053b9a1ac0095af2",
+      "meaning": "c056af7968ac76fc",
+      "review": "ok",
+      "back": "The hourly request limit has been used up"
+    },
+    "queue.line.holds.full": {
+      "hash": "c07a8bf512d8a614",
+      "meaning": "2d1331fb50bd675a",
+      "review": "ok",
+      "back": "Waiting for another one to finish."
+    },
+    "queue.line.holds.slot": {
+      "hash": "9088fef2a090adb3",
+      "meaning": "ee4e52df5287d0d8",
+      "review": "ok",
+      "back": "All slots occupied."
+    },
+    "queue.line.limits.site": {
+      "hash": "e267ed0224552579",
+      "meaning": "d0da12eeb0d6f652",
+      "review": "ok",
+      "back": "Site."
+    },
+    "queue.line.limits.signedOut": {
+      "hash": "4085a9fa951e0ee3",
+      "meaning": "570390d12d21bd92",
+      "review": "ok",
+      "back": "Signed out."
+    },
+    "queue.line.limits.account": {
+      "hash": "68dcdb6fe092ac04",
+      "meaning": "559fa19839c49534",
+      "terms": {
+        "account": "konto"
+      },
+      "review": "ok",
+      "back": "Your account."
+    },
+    "queue.line.limits.accountOf": {
+      "hash": "52770e103739a134",
+      "meaning": "c43d2be95e56733d",
+      "terms": {
+        "account": "konto"
+      },
+      "review": "ok",
+      "back": "Your account number n."
+    },
+    "queue.line.limits.accountBefore": {
+      "hash": "ac4f4f6ecd1110c8",
+      "meaning": "273f37c04e413411",
+      "terms": {
+        "account": "konto"
+      },
+      "review": "ok",
+      "back": "Previous account number n."
+    },
+    "queue.line.limits.atOnce": {
+      "hash": "d0fa50802de0d1c5",
+      "meaning": "f36113aaa8a50126",
+      "review": "ok",
+      "back": "Simultaneously."
+    },
+    "queue.line.limits.pause": {
+      "hash": "9510bcee982e8d94",
+      "meaning": "73bddc1dd518d4cf",
+      "review": "ok",
+      "back": "Pause."
+    },
+    "queue.line.limits.hour": {
+      "hash": "60f44e9a4a3c3018",
+      "meaning": "e9b93b52cd80b0e0",
+      "review": "ok",
+      "back": "Per hour."
+    },
+    "queue.line.limits.noLimit": {
+      "hash": "a9f53e365d6d4eab",
+      "meaning": "629559ec7f4d4422",
+      "terms": {
+        "limit": "limit"
+      },
+      "review": "ok",
+      "back": "No limit."
+    },
+    "queue.line.limits.noPause": {
+      "hash": "6b3cbd1a0b8e53b8",
+      "meaning": "a5516f403f37c7b3",
+      "review": "ok",
+      "back": "None."
+    },
+    "queue.line.limits.named": {
+      "hash": "158137434ab0a637",
+      "meaning": "09f8dc3708963a01",
+      "review": "ok",
+      "back": "The site tells us to wait."
+    },
+    "queue.line.limits.guess": {
+      "hash": "f8f01b9bab37061d",
+      "meaning": "92a4121ce48d59b8",
+      "review": "ok",
+      "back": "Our estimate."
+    },
+    "queue.line.limits.less": {
+      "hash": "7c5af88e2af2f601",
+      "meaning": "fd94e82726bd12c0",
+      "review": "ok",
+      "back": "What: less."
+    },
+    "queue.line.limits.more": {
+      "hash": "5f8176b50a167248",
+      "meaning": "41bdc5cc8efcfdac",
+      "review": "ok",
+      "back": "What: more."
+    },
+    "queue.line.limits.own": {
+      "hash": "47846a01bcef8fba",
+      "meaning": "69a21771dbd5d560",
+      "review": "ok",
+      "back": "Arroxy's values: numbers."
+    },
+    "queue.line.limits.reset": {
+      "hash": "16571dcbbc051447",
+      "meaning": "153f87afbe6a2841",
+      "review": "ok",
+      "back": "Reset."
+    },
+    "queue.line.limits.pushed": {
+      "hash": "1f5fba1039aded83",
+      "meaning": "69f5af8ada8ff1bf",
+      "review": "ok",
+      "back": "This is more than Arroxy would ask from this site: it may start refusing sooner."
+    },
+    "queue.line.limits.pushedAccount": {
+      "hash": "f9d135cc5262a359",
+      "meaning": "776f1958bd8dce3a",
+      "terms": {
+        "account": "konto"
+      },
+      "review": "ok",
+      "back": "This is more than Arroxy would ask for with your account: the site may block the account."
+    },
+    "queue.line.limits.keep": {
+      "hash": "1f3c45b700d01dd8",
+      "meaning": "2d3246bff7edba8b",
+      "review": "ok",
+      "back": "Keep: number."
+    },
+    "queue.line.limits.change": {
+      "hash": "4008724a911dc2ab",
+      "meaning": "0a9c4de853e63e75",
+      "review": "ok",
+      "back": "Change to: {number}"
+    },
+    "queue.line.limits.fromOthers": {
+      "hash": "8e37ebccb3701040",
+      "meaning": "300fe3564a4da155",
+      "review": "ok",
+      "back": "Like all other sites"
+    },
+    "queue.line.limits.inSettings": {
+      "hash": "bda131aee3f0b6d2",
+      "meaning": "5dbdd0c7d2e12347",
+      "terms": {
+        "limit": "limit"
+      },
+      "review": "ok",
+      "back": "Limits of all sites."
+    },
+    "queue.line.needYou": {
+      "hash": "c0e4949b32935354",
+      "meaning": "9b0a3edb883c2da5",
+      "review": "ok",
+      "back": "Count requires your attention in one, many and other; count require your attention in few."
+    },
+    "add.links.placeholder": {
+      "hash": "9de3b2b15eb9c1a2",
+      "meaning": "7c5d8f6b584b8029",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Paste a link to almost any file."
+    },
+    "add.links.placeholderNarrow": {
+      "hash": "cc30f83da60b6911",
+      "meaning": "61010f21a19ef994",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Paste a link."
+    },
+    "choices.rowHint.filter.language": {
+      "hash": "4ed3ba79a79043d3",
+      "meaning": "a016811373b8f1fd",
+      "terms": {
+        "download": "pobieranie",
+        "playlist": "playlista",
+        "channel": "kanał",
+        "video": "film",
+        "sound": "dźwięk",
+        "link": "link",
+        "language": "język",
+        "sound track": "ścieżka dźwiękowa",
+        "search results": "wyniki wyszukiwania"
+      },
+      "review": "ok",
+      "back": "Skips films in other languages from playlists, channels or a search-results link that supplies several films. Films stay when the site does not give the language. An individual link always downloads. Use Sound tracks to choose the sound you would rather hear."
+    },
+    "details.tab.line": {
+      "hash": "52328d6485c49158",
+      "meaning": "a719a10deeda22af",
+      "terms": {
+        "in line": "w kolejce"
+      },
+      "review": "ok",
+      "back": "In the queue."
+    },
+    "details.line.path": {
+      "hash": "994204b9ac6e76a6",
+      "meaning": "2870fcacc9596c35",
+      "terms": {
+        "queue": "kolejka"
+      },
+      "review": "ok",
+      "back": "The download's journey through the queue."
+    },
+    "details.line.started": {
+      "hash": "50c2632757b69c3c",
+      "meaning": "826982e6ab2fb375",
+      "review": "ok",
+      "back": "Started."
+    },
+    "details.line.paused": {
+      "hash": "3fe6006b96d41e84",
+      "meaning": "6e1674756d601e06",
+      "terms": {
+        "paused": "wstrzymane"
+      },
+      "review": "ok",
+      "back": "Paused."
+    },
+    "details.line.lookUp": {
+      "hash": "aafa333ce9d818d3",
+      "meaning": "dd8b548c8817270c",
+      "review": "ok",
+      "back": "Check."
+    },
+    "details.line.slot": {
+      "hash": "07a06c6eeb7e0772",
+      "meaning": "557cb9d34185315f",
+      "review": "ok",
+      "back": "Slot."
+    },
+    "details.line.downloading": {
+      "hash": "30ba9a07b90111bb",
+      "meaning": "ae13c442d598df0a",
+      "review": "ok",
+      "back": "Downloading."
+    },
+    "details.line.downloaded": {
+      "hash": "fb90b22cf78e6614",
+      "meaning": "be64fe6b2725d7e1",
+      "review": "ok",
+      "back": "Downloaded."
+    },
+    "details.line.converting": {
+      "hash": "2b47860014d4b6b5",
+      "meaning": "6dd07b36aec0e3d2",
+      "review": "ok",
+      "back": "Converting."
+    },
+    "details.line.waitsToConvert": {
+      "hash": "bb83b7ad9ca7a5a1",
+      "meaning": "d898aa92192ed7ab",
+      "terms": {
+        "convert": "konwertuj"
+      },
+      "review": "ok",
+      "back": "Waiting for conversion."
+    },
+    "details.line.isNext": {
+      "hash": "aa873260374fb547",
+      "meaning": "76ab483aafbabc91",
+      "review": "ok",
+      "back": "Next."
+    },
+    "details.line.show": {
+      "hash": "70624e27c823e491",
+      "meaning": "67b65f43b004cc9d",
+      "terms": {
+        "in line": "w kolejce"
+      },
+      "review": "ok",
+      "back": "Show in the queue."
+    },
+    "details.line.answers.heading": {
+      "hash": "b77eb863788f7934",
+      "meaning": "e4e88fceb2533490",
+      "review": "ok",
+      "back": "The site's latest replies"
+    },
+    "details.line.answers.served": {
+      "hash": "7c191f9a38bd96f0",
+      "meaning": "b7cce1fee7d22f58",
+      "review": "ok",
+      "back": "They let us in."
+    },
+    "details.line.answers.file_refused": {
+      "hash": "b3a55338fdef08af",
+      "meaning": "4d7e9e8a11bf74f6",
+      "review": "ok",
+      "back": "The server holding the file refused."
+    },
+    "details.line.answers.error": {
+      "hash": "b96b2a1c4779907a",
+      "meaning": "2440e016d28563d9",
+      "terms": {
+        "answer": "odpowiedź"
+      },
+      "review": "ok",
+      "back": "Error or no reply."
+    },
+    "details.line.answers.asked": {
+      "hash": "4622d836c55f8b9e",
+      "meaning": "28aa406a17ca965f",
+      "terms": {
+        "download": "pobieranie",
+        "video": "film",
+        "picture": "obraz",
+        "subtitles": "napisy",
+        "proxy": "serwer proxy",
+        "account": "konto"
+      },
+      "review": "ok",
+      "back": "Link check, search, download, subtitles or picture, or video playback or opening a page; with your account or signed out; through a proxy if used."
+    },
+    "details.line.answers.next": {
+      "hash": "d95ae1e25e657326",
+      "meaning": "4c2018614bf36a89",
+      "review": "ok",
+      "back": "Next try at the time given in the response or at our estimated time."
+    },
+    "details.line.answers.none": {
+      "hash": "c429cc6e66dd38f5",
+      "meaning": "227a446fb7694f0a",
+      "terms": {
+        "answer": "odpowiedź"
+      },
+      "review": "ok",
+      "back": "No saved replies yet."
+    },
+    "details.line.answers.unread": {
+      "hash": "4cca569e4bfdbd34",
+      "meaning": "74eba0e888c75327",
+      "terms": {
+        "answer": "odpowiedź"
+      },
+      "review": "ok",
+      "back": "Could not read the site's replies."
+    },
+    "set.try_with_account": {
+      "hash": "ec9a458af475dfa2",
+      "meaning": "cf7dd46370b7bb08",
+      "terms": {
+        "account": "konto"
+      },
+      "review": "ok",
+      "back": "Try now with your own account (count), in each plural branch."
+    },
+    "settings.section.limits": {
+      "hash": "b7dede156a33da47",
+      "meaning": "51a7160215006349",
+      "terms": {
+        "limit": "limit"
+      },
+      "review": "ok",
+      "back": "Limits for sites"
+    },
+    "settings.terms": {
+      "hash": "93f89caa3b035c8e",
+      "meaning": "c4c57dfcb1432db5",
+      "review": "ok",
+      "back": "What Arroxy is used for"
+    },
+    "settings.limits.hint": {
+      "hash": "8c1f2170c4a9eff2",
+      "meaning": "edbc6db29d167e63",
+      "review": "ok",
+      "back": "How fast Arroxy works on each site so that none rejects its requests. Arroxy sets these values itself; change any to go slower or faster there."
+    },
+    "settings.limits.accounts": {
+      "hash": "95c1424ad091cfae",
+      "meaning": "0ba4749744810579",
+      "terms": {
+        "limit": "limit",
+        "account": "konto"
+      },
+      "review": "ok",
+      "back": "The account you sign into has its own limits, visible beneath its site. On some sites they only appear once Arroxy has used the account."
+    },
+    "settings.limits.atOnce": {
+      "hash": "bfa693cb850b6f4e",
+      "meaning": "176f42630a823e56",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "How many downloads from the site run at the same time."
+    },
+    "settings.limits.pause": {
+      "hash": "47497f5288de5da0",
+      "meaning": "6c513ff8df51bafa",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Time between checking two links on this site."
+    },
+    "settings.limits.hour": {
+      "hash": "b18a8b58bb08d347",
+      "meaning": "90b644dd23b7b3de",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "At most how many links Arroxy checks there in an hour."
+    },
+    "settings.limits.sites": {
+      "hash": "85382293bb038bbe",
+      "meaning": "495361f4ca18f186",
+      "review": "ok",
+      "back": "Sites"
+    },
+    "settings.limits.others": {
+      "hash": "9e32c848593a45e3",
+      "meaning": "f60b00ab89b75ec8",
+      "review": "ok",
+      "back": "All other sites"
+    },
+    "settings.limits.othersHint": {
+      "hash": "41b00f15fb53f365",
+      "meaning": "b7e6c903571c4b6c",
+      "terms": {
+        "limit": "limit"
+      },
+      "review": "ok",
+      "back": "Every site that lacks limits of its own."
+    },
+    "settings.limits.account": {
+      "hash": "2854332ead51341a",
+      "meaning": "de7bd04ad2d4c9a3",
+      "terms": {
+        "account": "konto"
+      },
+      "review": "ok",
+      "back": "{site}: your account"
+    },
+    "settings.limits.accountOf": {
+      "hash": "d153faf6ac0245ec",
+      "meaning": "3335a17babfb708e",
+      "terms": {
+        "account": "konto"
+      },
+      "review": "ok",
+      "back": "{site}: your account {n}"
+    },
+    "settings.limits.accountBefore": {
+      "hash": "d82cd3e4c1b055ea",
+      "meaning": "06d7be1b6c3705e2",
+      "terms": {
+        "account": "konto"
+      },
+      "review": "ok",
+      "back": "{site}: previous account {n}"
+    },
+    "settings.limits.accountHint": {
+      "hash": "f7ad4770d238b459",
+      "meaning": "51767363bf563e66",
+      "terms": {
+        "download": "pobieranie",
+        "limit": "limit"
+      },
+      "review": "ok",
+      "back": "Its downloads also count against the site's limits."
+    },
+    "settings.limits.follow": {
+      "hash": "91c5cfdac2b088be",
+      "meaning": "7c53cc887e69fa24",
+      "review": "ok",
+      "back": "# site(s) with these limits, with forms for 1, the few and many groups, and fractional counts"
+    },
+    "settings.limits.reset": {
+      "hash": "3bd6a24de4cab8fb",
+      "meaning": "17bf49acd0d62a56",
+      "review": "ok",
+      "back": "{name}: restore Arroxy's values"
+    },
+    "settings.limits.resetShared": {
+      "hash": "48379611d348362e",
+      "meaning": "8d9ca9a9a70dd162",
+      "terms": {
+        "limit": "limit"
+      },
+      "review": "ok",
+      "back": "{name}: restore the limits of all other sites"
+    },
+    "settings.limits.each": {
+      "hash": "36f8b507c327b484",
+      "meaning": "66d98e4ce742d449",
+      "terms": {
+        "limit": "limit"
+      },
+      "review": "ok",
+      "back": "Limits of each site"
+    },
+    "settings.limits.eachHint": {
+      "hash": "62e52d20792aea77",
+      "meaning": "785e9894057e31f8",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "How many downloads at once, the pause between links, and how many links per hour."
+    },
+    "settings.logs.site": {
+      "hash": "68651070e2b353d4",
+      "meaning": "16b3cf250679af6d",
+      "review": "ok",
+      "back": "Site {site} is letting Arroxy in again / is still rejecting Arroxy's requests, next attempt {time} / rejected Arroxy's requests, next attempt {time}."
+    },
+    "settings.logs.closedTo": {
+      "hash": "9f6afa68941e4e47",
+      "meaning": "aa1fa0840c6d4afe",
+      "terms": {
+        "picture": "obraz",
+        "subtitles": "napisy",
+        "account": "konto"
+      },
+      "review": "ok",
+      "back": "Without signing in / with your account / subtitles and pictures"
+    },
+    "settings.logs.lookedUpBy": {
+      "hash": "b6ef7473dd2ae52d",
+      "meaning": "9476d012811311d7",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Links that {by} checks"
+    },
+    "settings.logs.why": {
+      "hash": "cb58640ea6258504",
+      "meaning": "e5e78edb8357d03b",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "The site denied access from this network / asked whether Arroxy was a bot / rejected several downloads in succession without a reason / asked Arroxy to slow down."
+    },
+    "settings.logs.guessed": {
+      "hash": "9c4f20f631f0cec8",
+      "meaning": "53b290ccdda00d27",
+      "review": "ok",
+      "back": "The time is Arroxy's estimate"
+    },
+    "settings.aboutLink.telegram": {
+      "hash": "a2dcd7fa3343a9ed",
+      "meaning": "83fe3750a393d61d",
+      "terms": {
+        "channel": "kanał"
+      },
+      "review": "ok",
+      "back": "Channel on Telegram"
+    },
+    "settings.also.terms": {
+      "hash": "321741e32fb7603b",
+      "meaning": "2886f3774abb202c",
+      "review": "ok",
+      "back": "conditions terms responsibility law copyright license"
+    },
+    "tip.sound.here": {
+      "hash": "853d0a68d9f8730d",
+      "meaning": "d47e476c9348d88c",
+      "terms": {
+        "audio": "audio"
+      },
+      "review": "ok",
+      "back": "Choose Audio only here and you will get a sound file."
+    },
+    "tip.several_links.here": {
+      "hash": "6009875fcd2b26a4",
+      "meaning": "8b710f08bae6dded",
+      "review": "ok",
+      "back": "Paste them all here in one go."
+    },
+    "tip.start_time.here": {
+      "hash": "a7c5adc80c2a4ec1",
+      "meaning": "5867ef462eb5bbd7",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Paste the link, press this arrow and set Start time."
+    },
+    "tip.agent.here": {
+      "hash": "df81dab7ae4a1402",
+      "meaning": "e72655c03fcf4fa2",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Connect Claude or Codex here and ask it to download for you."
+    },
+    "tip.sleep.here": {
+      "hash": "bac1fa7f71e04b51",
+      "meaning": "dbd0b28e9e363472",
+      "terms": {
+        "download": "pobieranie",
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "Turn on Sleep when done here: after the last download the computer will go to sleep."
+    },
+    "tip.line.lead": {
+      "hash": "91575cc4d586850e",
+      "meaning": "5eeee9705fe40baa",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Downloads are waiting. Want to know why?"
+    },
+    "tip.line.text": {
+      "hash": "68dce38baa2b39cc",
+      "meaning": "ef212123b032f1ce",
+      "terms": {
+        "queue": "kolejka"
+      },
+      "review": "ok",
+      "back": "The queue by site shows which download is next on each site and what it is waiting for."
+    },
+    "tip.line.try": {
+      "hash": "b00de5177c0b5bc8",
+      "meaning": "7ec6b246efd9bbf4",
+      "terms": {
+        "queue": "kolejka"
+      },
+      "review": "ok",
+      "back": "Show the queue"
+    },
+    "leftOut.count": {
+      "hash": "23f7d24658317274",
+      "meaning": "2e8700e696b6eeb0",
+      "review": "ok",
+      "back": "Omitted: {count, number}"
+    },
+    "leftOut.anyway": {
+      "hash": "a5d5dcdabd349de2",
+      "meaning": "74fd367571f00c50",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Download anyway"
+    },
+    "leftOut.added": {
+      "hash": "4aa016eefcfd1097",
+      "meaning": "8835d0d132c00e61",
+      "review": "ok",
+      "back": "Added"
+    },
+    "leftOut.unread": {
+      "hash": "c71b41392b4304c2",
+      "meaning": "0043274bf08589f1",
+      "review": "ok",
+      "back": "Couldn't read which videos they were."
     }
   },
   "core": {
@@ -40463,6 +41725,351 @@
       "meaning": "ee3eb6e02cd8772b",
       "review": "ok",
       "back": "Cancel"
+    },
+    "notes.v1_4_0.before-you-start": {
+      "hash": "643b0a9d852c27dc",
+      "meaning": "f54c71e809c394d0",
+      "terms": {
+        "download": "pobieranie",
+        "update": "aktualizacja"
+      },
+      "review": "ok",
+      "back": "After this update Arroxy starts no new downloads on a server or in scripts until someone confirms once that they understand what it is for. Run arroxy terms or in a script arroxy terms --yes, or set ARROXY_TERMS=understood where Arroxy runs, even before updating. A separate page asks once in the win"
+    },
+    "notes.v1_4_0.new-queue_lead": {
+      "hash": "71bb4da684201c5b",
+      "meaning": "ee40741c7868a95d",
+      "terms": {
+        "queue": "kolejka"
+      },
+      "review": "ok",
+      "back": "A new queue."
+    },
+    "notes.v1_4_0.new-queue": {
+      "hash": "53d61221c29074fa",
+      "meaning": "1bd3a765e93edcdd",
+      "terms": {
+        "download": "pobieranie",
+        "in line": "w kolejce",
+        "Downloads": "Pobieranie"
+      },
+      "review": "ok",
+      "back": "Downloads waiting for the same thing at a site now give the same reason. In line, a new view next to Tiles and Table on Downloads, shows what is next at each site and why it waits. When a site refuses Arroxy's requests, one download retries on behalf of all, so the others no longer prolong the wait."
+    },
+    "notes.v1_4_0.site-limits_lead": {
+      "hash": "b5c9f6fc5f80bb75",
+      "meaning": "df3ed957b904e57f",
+      "review": "ok",
+      "back": "Set how fast Arroxy works on each site."
+    },
+    "notes.v1_4_0.site-limits": {
+      "hash": "3a4b2e14061d7cee",
+      "meaning": "09709f4488302f06",
+      "terms": {
+        "download": "pobieranie",
+        "link": "link",
+        "limit": "limit",
+        "Settings": "Ustawienia"
+      },
+      "review": "ok",
+      "back": "The new Site limits page in Settings lets you set concurrent downloads, the pause between links, and links per hour. It replaces Don't overload sites, so if you previously changed it, set your limits there."
+    },
+    "notes.v1_4_0.transcripts-page_lead": {
+      "hash": "8745867ffdc9286f",
+      "meaning": "d2b0143efb1d51ef",
+      "terms": {
+        "video": "film"
+      },
+      "review": "ok",
+      "back": "Search for things said in your videos."
+    },
+    "notes.v1_4_0.transcripts-page": {
+      "hash": "a0efd47b0e1d2f88",
+      "meaning": "521a84d3f521d406",
+      "terms": {
+        "download": "pobieranie",
+        "video": "film",
+        "subtitles": "napisy",
+        "transcript": "transkrypcja",
+        "Downloads": "Pobieranie",
+        "Transcripts": "Transkrypcje"
+      },
+      "review": "ok",
+      "back": "The new Transcripts page finds a word or sentence in all your downloaded videos with a transcript and shows every match and its time. A click opens the text there. In Without a transcript, a button gets subtitles for every such video still in Downloads."
+    },
+    "notes.v1_4_0.get-subtitles_lead": {
+      "hash": "0fe9601d93c85bc0",
+      "meaning": "4f52b829d9e1ca55",
+      "terms": {
+        "video": "film",
+        "subtitles": "napisy"
+      },
+      "review": "ok",
+      "back": "Subtitles for videos you already have."
+    },
+    "notes.v1_4_0.get-subtitles": {
+      "hash": "fb136ae6196e9a7d",
+      "meaning": "247bc2831bd2aa45",
+      "terms": {
+        "video": "film",
+        "subtitles": "napisy",
+        "language": "język"
+      },
+      "review": "ok",
+      "back": "A finished video's menu now has Get subtitles. Pick the languages and Arroxy puts the files next to the video, embeds them in it, or saves their text for reading without downloading the video again. Select several videos to get all their subtitles at once."
+    },
+    "notes.v1_4_0.what-arroxy-can-do_lead": {
+      "hash": "6988da45d822b14c",
+      "meaning": "b11c903ee2828601",
+      "review": "ok",
+      "back": "See what Arroxy can do."
+    },
+    "notes.v1_4_0.what-arroxy-can-do": {
+      "hash": "58efe402bfb06979",
+      "meaning": "be65de058b1acd3c",
+      "terms": {
+        "video": "film",
+        "part": "część",
+        "Settings": "Ustawienia"
+      },
+      "review": "ok",
+      "back": "“What Arroxy can do” in the sidebar above “Settings” shows the main features in short animations: almost any file, part of a video, starting downloads at night and others. A button leads to each one."
+    },
+    "notes.v1_4_0.whole-streams": {
+      "hash": "fa628a2a1f173be8",
+      "meaning": "f8c94b2012762cd6",
+      "terms": {
+        "download": "pobieranie",
+        "video": "film",
+        "resume": "wznów"
+      },
+      "review": "ok",
+      "back": "A video stream that loses a piece along the way or that you pause and resume is no longer shown as finished with a missing or repeated section: Arroxy downloads the piece again or retries the download. A few rare streams can still be missing a piece."
+    },
+    "notes.v1_4_0.links-that-failed": {
+      "hash": "d9a72aa9d456e4b0",
+      "meaning": "796f52a801281b93",
+      "terms": {
+        "download": "pobieranie",
+        "profile": "profil",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Links to TikTok profiles, recorded X Spaces and X broadcasts now download, as do some streams at ordinary http:// addresses that previously failed."
+    },
+    "notes.v1_4_0.posts-in-list-order": {
+      "hash": "2d80b0ebb4789b33",
+      "meaning": "fe6b075c89849c54",
+      "terms": {
+        "download": "pobieranie",
+        "profile": "profil",
+        "list": "lista",
+        "video": "film",
+        "post": "post",
+        "Downloads": "Pobieranie"
+      },
+      "review": "ok",
+      "back": "Arroxy now downloads profiles and galleries whose posts contain several videos apiece in their order, with videos from the same post together. On Instagram the first video appears much faster. Lists already on the Downloads screen will be put in order too."
+    },
+    "notes.v1_4_0.lists-judge-language-and-size": {
+      "hash": "839b29948f15f2a6",
+      "meaning": "e57b5783a3a07345",
+      "terms": {
+        "download": "pobieranie",
+        "playlist": "playlista",
+        "video": "film",
+        "language": "język"
+      },
+      "review": "ok",
+      "back": "Language and size filters now work on the whole playlist and skip items they reject, so if you ask for ten videos you get ten matches. Other-language videos used to turn into failed downloads and Size did nothing."
+    },
+    "notes.v1_4_0.filters-say-unsaid": {
+      "hash": "c1efa0f09dcea620",
+      "meaning": "71e941e687962c47",
+      "terms": {
+        "download": "pobieranie",
+        "playlist": "playlista",
+        "list": "lista",
+        "video": "film"
+      },
+      "review": "ok",
+      "back": "Views now works on playlists that give no view counts because Arroxy checks each video. If the site does not give a filter what it needs, the video still downloads and the playlist now tells you."
+    },
+    "notes.v1_4_0.long-lists-answer": {
+      "hash": "ada8159d7d502e77",
+      "meaning": "80a2e52b9ac4ac50",
+      "terms": {
+        "download": "pobieranie",
+        "choice": "opcja",
+        "folder": "folder",
+        "link": "link",
+        "answer": "odpowiedź",
+        "resume": "wznów"
+      },
+      "review": "ok",
+      "back": "With thousands of links or downloads Arroxy reacts much faster when you change options, start time or folder, pause or resume them, press Download or type in Find."
+    },
+    "notes.v1_4_0.silent-streams": {
+      "hash": "83795fb63576bf77",
+      "meaning": "6bdfe5bef1ce4dfc",
+      "terms": {
+        "download": "pobieranie",
+        "video": "film"
+      },
+      "review": "ok",
+      "back": "When a site stops sending a video stream Arroxy retries after roughly ten minutes. Previously the download could occupy its place for good and hold up those waiting behind it."
+    },
+    "notes.v1_4_0.reddit-asks-sign-in": {
+      "hash": "e0ab5d859e98f93b",
+      "meaning": "d468cc7e3b0deec1",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "When a Reddit link requires sign-in, Arroxy now asks you to sign in to Reddit. Before, it advised another network and retried by itself, which never helped."
+    },
+    "notes.v1_4_0.second-run-quality": {
+      "hash": "f9b85f9f47ea0579",
+      "meaning": "42b631c6f469abea",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "When a converted file is larger than the one downloaded, Arroxy now shrinks it with less harm to busy scenes in processor-produced AV1 or H.264, all output of Mac graphics cards and NVIDIA-produced AV1 or H.265."
+    },
+    "notes.v1_4_0.languages-for-lists": {
+      "hash": "50621c82eb1cef9e",
+      "meaning": "a3cb61dd87ac41ed",
+      "terms": {
+        "download": "pobieranie",
+        "profile": "profil",
+        "playlist": "playlista",
+        "channel": "kanał",
+        "video": "film",
+        "link": "link",
+        "language": "język",
+        "sound track": "ścieżka dźwiękowa",
+        "search results": "wyniki wyszukiwania"
+      },
+      "review": "ok",
+      "back": "Languages is now Only films in these languages. It applies only to playlists, channels and search links delivering several videos. One added link always downloads. Choose the language heard using Sound tracks. Profiles retain their settings."
+    },
+    "notes.v1_4_0.open-with": {
+      "hash": "67eef2d3d9f65cfc",
+      "meaning": "410a4e3291fb1859",
+      "terms": {
+        "download": "pobieranie",
+        "app": "aplikacja",
+        "details": "szczegóły",
+        "audio": "audio",
+        "computer": "komputer",
+        "convert": "konwertuj"
+      },
+      "review": "ok",
+      "back": "A completed download now offers Open with… next to Open. The computer asks which app to open the file in. The download details now offer Trim, Extract audio and Convert as in the ⋯ menu."
+    },
+    "notes.v1_4_0.trash-asks-first": {
+      "hash": "c22f475a880083af",
+      "meaning": "3e385f77790bea1c",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Move to trash now asks first for a single download too. In scripts, arroxy result remove requires --yes."
+    },
+    "notes.v1_4_0.downloads-starts-at-the-top": {
+      "hash": "f8acd7a47ffa7e98",
+      "meaning": "46d24ce40a391ded",
+      "terms": {
+        "download": "pobieranie",
+        "list": "lista",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "In Downloads the panel for pasting links now starts at the top edge of the window so the list fits one more download. While the sidebar is open, its hide button is on the sidebar itself."
+    },
+    "notes.v1_4_0.a-tip-a-day": {
+      "hash": "651f2e059a223b20",
+      "meaning": "5608511ef1b605a5",
+      "terms": {
+        "download": "pobieranie",
+        "computer": "komputer",
+        "Settings": "Ustawienia"
+      },
+      "review": "ok",
+      "back": "Downloads can show a short tip about something Arroxy can do that you do not yet use, at most one a day. Turn off Show tips in Settings › This computer to stop seeing them."
+    },
+    "notes.v1_4_0.av1-stays": {
+      "hash": "8e037acbe2c841aa",
+      "meaning": "7cf3559b30cde96b",
+      "terms": {
+        "download": "pobieranie",
+        "video": "film",
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "AV1 video that only needs fewer frames per second now stays AV1 on every computer, so its file is rarely bigger than the download. It takes longer where the graphics card cannot create AV1."
+    },
+    "notes.v1_4_0.surround-dolby": {
+      "hash": "71e873f47b9fe17b",
+      "meaning": "bbd6ff4b15443a3d",
+      "terms": {
+        "video": "film",
+        "sound": "dźwięk"
+      },
+      "review": "ok",
+      "back": "When a video has surround sound in Dolby and AAC, Surround when available now chooses Dolby if the file type allows it, because TVs, soundbars and receivers often play AAC in stereo."
+    },
+    "notes.v1_4_0.song-page-link": {
+      "hash": "ee2e7ed352063746",
+      "meaning": "1206918073a79c54",
+      "terms": {
+        "link": "link",
+        "player": "odtwarzacz"
+      },
+      "review": "ok",
+      "back": "A song in FLAC, Ogg, Opus or MP3 now also has the link it came from in the file's URL field, where players and tag editors show it."
+    },
+    "notes.v1_4_0.commands-and-agents": {
+      "hash": "671c87249926ec2e",
+      "meaning": "9b88b36d3ac86b26",
+      "terms": {
+        "download": "pobieranie",
+        "subtitles": "napisy",
+        "question": "pytanie",
+        "command line": "wiersz polecenia",
+        "limit": "limit",
+        "answer": "odpowiedź"
+      },
+      "review": "ok",
+      "back": "The CLI and AI agents can do the new things too; see arroxy limits and arroxy subtitles. On the CLI a download awaiting your reply shows its question and the command to answer."
+    },
+    "notes.v1_4_0.usage-youtube-codes": {
+      "hash": "29cb2b54c01c438b",
+      "meaning": "e23b6eb9f6453bb5",
+      "terms": {
+        "usage reports": "statystyki użytkowania",
+        "Settings": "Ustawienia"
+      },
+      "review": "ok",
+      "back": "Usage statistics can now also report whether YouTube requested a code that protects against bots and whether it received it. You can turn them off under Settings."
+    },
+    "notes.v1_4_0.left-out-says-why": {
+      "hash": "512fbc16063e42d6",
+      "meaning": "706abf0e7f8d63c4",
+      "terms": {
+        "download": "pobieranie",
+        "playlist": "playlista",
+        "video": "film"
+      },
+      "review": "ok",
+      "back": "A playlist now tells how many videos its filters skipped and why. Press that information to see them and download the selected one anyway."
+    },
+    "notes.v1_4_0.mac-reopened-hidden": {
+      "hash": "d890cfc239bc94e4",
+      "meaning": "251b8757d542496e",
+      "review": "ok",
+      "back": "When macOS reopened Arroxy after restarting the computer, its window could open by itself. Now Arroxy stays in the menu bar."
     }
   },
   "glossary": {

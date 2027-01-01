@@ -181,6 +181,40 @@
     },
     "v1_3_3": {
       "music-albums": "YouTube Music-albums die in jouw land alleen met een account te beluisteren zijn, worden nu helemaal gedownload als je Arroxy laat aanmelden voor betere bestanden. Eerder stonden de meeste nummers ervan als verwijderd aangegeven."
+    },
+    "v1_4_0": {
+      "before-you-start": "Op een server of in scripts start Arroxy na deze update geen nieuwe downloads totdat iemand één keer heeft aangegeven te begrijpen waar Arroxy voor bedoeld is: voer arroxy terms uit, of in een script arroxy terms --yes, of stel ARROXY_TERMS=understood in op de plek waar Arroxy draait. Dat kan al voordat je de update installeert. In het venster vraagt een pagina er één keer naar, en downloads die je al had toegevoegd, lopen gewoon door.",
+      "new-queue_lead": "Een nieuwe wachtrij.",
+      "new-queue": "Downloads die bij een site op hetzelfde wachten, geven nu dezelfde reden. “In de rij”, een nieuwe weergave naast “Kaarten” en “Tabel” in Downloads, laat zien welke download bij elke site als volgende aan de beurt is en waarom die wacht. Als een site Arroxy weigert, probeert één download het opnieuw voor allemaal, zodat de andere de wachttijd niet meer verlengen.",
+      "site-limits_lead": "Stel in hoe snel Arroxy bij elke site te werk gaat.",
+      "site-limits": "Op “Sitelimieten”, een nieuwe pagina in Instellingen, stel je in hoeveel downloads tegelijk lopen, hoelang de pauze tussen links duurt en hoeveel links er per uur worden opgezocht. De pagina vervangt “Sites ontzien”, dus als je die instelling had gewijzigd, stel je limieten dan daar in.",
+      "transcripts-page_lead": "Zoek in wat er in je video's wordt gezegd.",
+      "transcripts-page": "De nieuwe pagina Transcripten vindt een woord of een zin in elke gedownloade video met een transcript, en toont elke plek met de tijd erbij: met een klik open je de tekst op die plek. Onder “Zonder transcript” haalt een knop ondertiteling op voor al zulke video's die nog in Downloads staan.",
+      "get-subtitles_lead": "Ondertiteling voor video's die je al hebt.",
+      "get-subtitles": "Een voltooide video heeft nu “Ondertiteling ophalen” in het menu: kies de talen, en Arroxy zet de bestanden naast de video, zet ze in de video zelf of bewaart de tekst om te lezen, zonder de video opnieuw te downloaden. Selecteer er meerdere om de ondertiteling voor allemaal tegelijk op te halen.",
+      "what-arroxy-can-do_lead": "Bekijk wat Arroxy kan.",
+      "what-arroxy-can-do": "“Wat Arroxy kan”, in de zijbalk boven Instellingen, toont de belangrijkste functies in korte animaties: bijna elk bestand, een deel van een video, 's nachts starten en meer. Met een knop ga je er meteen naartoe.",
+      "whole-streams": "Een videostream die onderweg een stukje kwijtraakt, of die je pauzeert en hervat, wordt niet meer als voltooid getoond terwijl er een stuk ontbreekt of dubbel in zit: Arroxy haalt het stukje opnieuw op of probeert de download nog een keer. Bij een paar zeldzame streams kan er nog steeds een stukje verloren gaan.",
+      "links-that-failed": "Links naar TikTok-profielen, opgenomen X Spaces en X-uitzendingen kun je nu downloaden. Dat geldt ook voor sommige streams op gewone http://-adressen die eerder mislukten.",
+      "posts-in-list-order": "Een profiel of galerij met posts die meerdere video's bevatten, wordt nu in de eigen volgorde gedownload, met de video's van elke post bij elkaar, en bij Instagram komt de eerste veel sneller. Lijsten die al in Downloads staan, worden ook op volgorde gezet.",
+      "lists-judge-language-and-size": "De filters voor taal en grootte werken nu op een hele afspeellijst: wat ze tegenhouden, wordt weggelaten, dus als je er tien vraagt, krijg je er tien die voldoen. Eerder werden video's in andere talen mislukte downloads, en deed “Grootte” niets.",
+      "filters-say-unsaid": "Het filter “Weergaven” werkt nu ook bij afspeellijsten die geen aantallen weergaven vermelden: Arroxy zoekt elke video op. Als een site niet vermeldt wat een filter nodig heeft, wordt de video toch gedownload, en de afspeellijst laat je dat nu weten.",
+      "long-lists-answer": "Met duizenden links of downloads reageert Arroxy veel sneller als je de keuzes, de starttijd of de map ervan wijzigt, ze pauzeert of hervat, op Downloaden klikt of iets typt in Zoeken.",
+      "silent-streams": "Een videostream waarvan de site niets meer stuurt, wordt na ongeveer tien minuten opnieuw geprobeerd. Eerder kon zo'n stream zijn plek voorgoed bezet houden en de downloads erachter ophouden.",
+      "reddit-asks-sign-in": "Een Reddit-link vraagt je nu om je aan te melden bij Reddit als dat nodig is. Eerder kreeg je het advies een ander netwerk te proberen en bleef de link het zelf opnieuw proberen, wat nooit hielp.",
+      "second-run-quality": "Een conversie die groter uitviel dan de download, wordt nu kleiner gemaakt met minder kwaliteitsverlies in drukke scènes: in AV1 of H.264 gemaakt door de processor, in alles wat de videokaart van een Mac maakt, en in AV1 of H.265 gemaakt door een NVIDIA-kaart.",
+      "languages-for-lists": "Het filter “Talen” heet nu “Alleen video's in deze talen”. Het geldt alleen voor afspeellijsten, kanalen en links naar zoekresultaten die meerdere video's opleveren: een losse link die je toevoegt, wordt altijd gedownload. De taal die je hoort, kies je met “Audiosporen”. Je profielen houden wat je hebt ingesteld.",
+      "open-with": "Een voltooide download heeft nu “Openen met…” naast “Openen”: je computer vraagt in welke app je het bestand wilt openen. Bij de details vind je nu ook “Bijknippen”, “Audio extraheren” en “Converteren”, net als in het menu ⋯.",
+      "trash-asks-first": "“Naar prullenbak verplaatsen” vraagt nu ook bij één download eerst om bevestiging. In een script heeft arroxy result remove nu --yes nodig.",
+      "downloads-starts-at-the-top": "In Downloads begint het paneel waarin je links plakt nu boven aan het venster, zodat er één download meer in de lijst past. Als de zijbalk open is, zit de knop om die te verbergen in de zijbalk zelf.",
+      "a-tip-a-day": "Downloads kan een korte tip tonen over iets wat Arroxy kan en wat je nog niet hebt gebruikt, hoogstens één per dag. Wil je geen tips, zet dan “Tips weergeven” uit via Instellingen › Deze computer.",
+      "av1-stays": "Een AV1-video die alleen een lagere framerate nodig heeft, blijft nu op elke computer AV1, zodat het bestand zelden groter is dan de download. Op computers waarvan de videokaart geen AV1 kan maken, duurt het maken langer.",
+      "surround-dolby": "Als een video surroundaudio heeft in zowel Dolby als AAC, kiest “Surround indien aangeboden” nu Dolby als het bestandstype dat kan bevatten, omdat tv's, soundbars en receivers AAC vaak in stereo afspelen.",
+      "song-page-link": "Een nummer in FLAC, Ogg, Opus of MP3 heeft de link waar het vandaan komt nu ook in het eigen URL-veld van het bestand, waar spelers en tageditors die tonen.",
+      "commands-and-agents": "De opdrachtregel en AI-agents kunnen de nieuwe dingen ook: zie arroxy limits en arroxy subtitles. Op de opdrachtregel toont een download die op je antwoord wacht nu de vraag en de opdracht waarmee je die beantwoordt.",
+      "usage-youtube-codes": "Gebruiksrapporten kunnen nu ook vermelden of YouTube om een antibotcode vroeg en die ook kreeg. Je kunt ze uitzetten in Instellingen.",
+      "left-out-says-why": "Een afspeellijst vermeldt nu hoeveel video's door de filters zijn overgeslagen, en waarom. Klik op die regel om ze te bekijken en er eventueel een toch te downloaden.",
+      "mac-reopened-hidden": "Als macOS Arroxy na een herstart weer opende, kon het venster vanzelf opengaan. Arroxy blijft nu in de menubalk."
     }
   }
 }
