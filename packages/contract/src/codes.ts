@@ -3577,7 +3577,7 @@ export const skips = {
   // computer's terminal.
   // Go easy on sites, which slowed every site by a factor.
   gentle_gone: e(
-    "Go easy on sites is gone: each site has its own limits now. See a site's with a command such as arroxy limits show youtube, and set those of all other sites with arroxy setting set other_sites",
+    "The setting Go easy on sites is gone: each site has its own limits now. See one site's limits with a command such as arroxy limits show youtube, and set the limits of all other sites with arroxy setting set other_sites",
   ),
   this_device_only: e("Set only on the computer Arroxy runs on: there, run {command}", {
     command: OwnText,
@@ -3951,7 +3951,7 @@ export const editability = {
 
 // What a plan still needs before the core can make it.
 export const needs = {
-  probe: c("site", "A probe of the link"),
+  probe: c("site", "A look-up of the link"),
   answer: c("choice", "An answer to {choice}", choice),
   sign_in: c("sign_in", "A sign-in to {site}", site),
   folder: c("folder", "A folder this machine can use", { path: Schema.optionalKey(PathText) }),

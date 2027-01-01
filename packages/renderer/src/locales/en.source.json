@@ -2577,7 +2577,7 @@
           "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Under a site's name: the site takes Arroxy's requests, as an open door."
         },
         "trying": {
-          "text": "One download tries",
+          "text": "One download is trying",
           "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Under a site's name: the site had refused, and one download now tries whether it takes requests again."
         },
         "slow_down": {
@@ -2585,8 +2585,8 @@
           "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Under a site's name, in amber: the site asked Arroxy to send fewer requests, so its downloads wait."
         },
         "blocked": {
-          "text": "Blocked us",
-          "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Under a site's name, in red: the site refused Arroxy outright. Us is Arroxy."
+          "text": "Refused this network",
+          "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Under a site's name, in red: the site refused Arroxy outright. This network is the person's own connection."
         },
         "bot_check": {
           "text": "Asked if we're a bot",
@@ -2602,7 +2602,7 @@
         },
         "of": {
           "text": "{who}: {says}",
-          "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Under a site's name, when only one account is refused there. {who} is Your account or Signed out, {says} what the site did, such as: Your account: Blocked us."
+          "note": "In Downloads' In line view, which shows the queue by site: each site is a box with the downloads that wait there. Under a site's name, when only one account is refused there. {who} is Your account or Signed out, {says} what the site did, such as: Your account: Refused this network."
         },
         "closed": {
           "text": "Closed",
@@ -2615,7 +2615,7 @@
           "note": "Why the next download at a site waits: the site refused, and Arroxy tries it again later. The time left, such as 9:45, may stand after it."
         },
         "trying": {
-          "text": "Waits for the one that tries",
+          "text": "Waits while one tries the site",
           "note": "Why the next download at a site waits: one download tries whether the site takes requests again, and the rest wait for what comes of it."
         },
         "pause": {
@@ -2627,7 +2627,7 @@
           "note": "Why the next download at a site waits: as many requests as are allowed in an hour were made. The time left may stand after it."
         },
         "full": {
-          "text": "As many at once as this site takes",
+          "text": "Waits for another to finish",
           "note": "Why the next download at a site waits: as many run there at once as Arroxy lets run at that site."
         },
         "slot": {
@@ -2681,8 +2681,8 @@
           "note": "In a site's limits, beside Pause: there is no pause between requests."
         },
         "named": {
-          "text": "Site's time",
-          "note": "Beside the time until Arroxy tries a site again, such as: Site's time 9:45. The site itself said how long to wait."
+          "text": "Site says",
+          "note": "Beside the time until Arroxy tries a site again, such as: Site says 9:45. The site itself said how long to wait."
         },
         "guess": {
           "text": "Our guess",
@@ -2721,8 +2721,8 @@
           "note": "Button beside the warning that a site may lock the person's account if Arroxy asks it for more: changes the limit all the same. {number} is the new limit, such as 3, 6 sec or No limit."
         },
         "fromOthers": {
-          "text": "Set for all other sites",
-          "note": "Under a site's limits, after Arroxy's own numbers: the numbers shown are those the person set for all sites Arroxy has no numbers for. All other sites is the name of that row in Settings (settings.limits.others): word it the same."
+          "text": "Same as all other sites",
+          "note": "Under a site's limits, after Arroxy's own numbers: the numbers shown are those the person set for all sites Arroxy has no numbers for. All other sites is the name of that row in Settings (settings.limits.others): word it the same. The limits hold for this site too."
         },
         "inSettings": {
           "text": "Limits of all sites",
@@ -4569,7 +4569,7 @@
         "note": "The same sentence as under Length."
       },
       "filter.language": {
-        "text": "Leaves the other videos of a playlist or channel out, unless their site doesn't say, and of a search you take several results from. One link by itself always downloads. For the sound you'd rather hear, use Sound tracks.",
+        "text": "Leaves out videos in other languages from a playlist, a channel, or a link to search results that brings several. Videos whose site doesn't say their language stay. One link by itself always downloads. For the sound you'd rather hear, use Sound tracks.",
         "note": "Help text under the list filter 'Only videos in these languages'. 'One link by itself' is a single video the person adds, which this filter never leaves out. 'Sound tracks' is the name of another option, which prefers a language without leaving anything out: use its translation."
       },
       "embed.cover": {
@@ -7404,7 +7404,7 @@
         "note": "Line at the top of the Settings page Site limits, over a list of sites with three numbers each."
       },
       "accounts": {
-        "text": "An account you sign in with has limits of its own, which show under its site, at some sites only after Arroxy has used it.",
+        "text": "An account you sign in with has its own limits, shown under its site. At some sites they show only after Arroxy has used the account.",
         "note": "Second line at the top of the Settings page Site limits: why a site may have a second row, for the person's account there."
       },
       "atOnce": {
@@ -7444,7 +7444,7 @@
         "note": "On the Settings page Site limits: name of the row with the limits of an account the person used at a site before the one they are signed in with now. {site} is the site's name, {n} the account's number, from 1."
       },
       "accountHint": {
-        "text": "Counts within the site’s numbers.",
+        "text": "Its downloads count toward the site’s limits too.",
         "note": "Under an account on the Settings page Site limits: what goes with the account counts in the limits of the site too."
       },
       "follow": {
@@ -7649,7 +7649,7 @@
         "limit": 25
       },
       "site": {
-        "text": "{change, select, opened {{site} lets Arroxy in again} still_closed {{site} stays closed until {time}, after a try} other {{site} is closed until {time}}}",
+        "text": "{change, select, opened {{site} lets Arroxy in again} still_closed {{site} still turns Arroxy away. Next try: {time}} other {{site} turned Arroxy away. Next try: {time}}}",
         "note": "A line of Arroxy's log, in Settings: a website stopped answering Arroxy's requests (closed), still does after one more try (still_closed), or answers again (opened). {site} is the website's name; {time} is a time of day, such as 14:30, with its date if it is another day than the line's."
       },
       "closedTo": {
@@ -11456,7 +11456,7 @@
         "note": "In the tip above the downloads, one a day. Follows the bold words. Audio only is a profile's name; use its translation."
       },
       "here": {
-        "text": "Pick Audio only here, and you get a sound file.",
+        "text": "Pick “Audio only” here, and you get an audio file.",
         "note": "In the tip that hangs on the Profile button as a bubble whose arrow points at it. Follows the bold words (lead); 'here' is that button. Audio only is a profile's name; use its translation."
       }
     },
@@ -11484,7 +11484,7 @@
         "note": "In the tip above the downloads, one a day. Follows the bold words. Start at is a field of that menu, Download the button."
       },
       "here": {
-        "text": "Paste its link, press this arrow and set Start at.",
+        "text": "Paste its link, press this arrow and set “Start at”.",
         "note": "In the tip that hangs on the arrow beside Download as a bubble whose arrow points at it. Follows the bold words (lead). Start at is a field of the menu it opens."
       }
     },
@@ -11522,7 +11522,7 @@
         "note": "In the tip above the downloads, one a day. Follows the bold words. More is a button (queue.more), Sleep when done an item of its menu."
       },
       "here": {
-        "text": "Turn on Sleep when done here: the computer sleeps after the last download.",
+        "text": "Turn on “Sleep when done” here: the computer sleeps after the last download.",
         "note": "In the tip that hangs on the More (⋯) button as a bubble whose arrow points at it. Follows the bold words (lead); 'here' is that button. Sleep when done is an item of its menu."
       }
     },

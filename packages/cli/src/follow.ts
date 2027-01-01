@@ -916,8 +916,7 @@ export const questionText = (
     );
   if (answer !== undefined)
     lines.push(
-      say("report.actionRun", {
-        action: w.code("action", answer as Coded),
+      say("follow.takeSuggested", {
         command: commandLine(["arroxy", "answer", id, ...answerWords(prompts, answer)]),
       }),
     );

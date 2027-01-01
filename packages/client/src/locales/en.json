@@ -199,7 +199,7 @@
     "earlier_entries": "The edit applies from today; earlier items can be added once",
     "filter_edited": "Items already decided stay so; the list can be added again",
     "list_removed_alone": "Only the list was removed. {count, plural, one {# of its downloads is} other {# of its downloads are}} still in Downloads",
-    "account_at_risk": "{site} is turning downloads away for now. Asking it sooner with your account may get the account locked, or make the wait longer",
+    "account_at_risk": "{site} is turning downloads away for now. Trying sooner with your account may get the account locked, or make the wait longer",
     "choice_retired": "“{choice}” is no longer honored",
     "entry_removed": "Its task was removed without a result",
     "left_out_of_export": "Left out of a portable export: it can't exist without {path}",
@@ -383,8 +383,8 @@
     "language": "{count, number} in other languages",
     "size": "{count, number} of another size",
     "before_start": "{count, number} from before the subscription",
-    "wrong_kind": "{count, number} without {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}}",
-    "preview_only": "{count, number} only a preview",
+    "wrong_kind": "{count, number} without {kind, select, as_served {media} video {video} audio {sound} picture {pictures} images {images} documents {documents} files {files} subtitles {subtitles} transcript {sound} other {{kind}}}",
+    "preview_only": "{count, number} with only a preview",
     "other": "{count, number} by other filters"
   },
   "wait": {
@@ -661,9 +661,9 @@
     "pick_both": "The answer names an item both to leave out and to also keep: name it once",
     "links_unconfirmed": "{count, plural, one {It would send the link of # download} other {It would send the links of # downloads}}: ask the person first",
     "route_unconfirmed": "It would change how Arroxy connects to every site, which only the person may choose: they can run {command}",
-    "account_unconfirmed": "{site} is turning downloads away for now, and asking it sooner with your account may get the account locked: only the person may choose that, and they can run {command}",
-    "limits_unconfirmed": "It would ask {site, select, none {other sites} other {{site}}} for more than now, which {account, select, true {may get the account locked} other {may have it refuse sooner}}: only the person may choose that, and they can run {command}",
-    "gentle_gone": "Go easy on sites is gone: each site has its own limits now. See a site's with a command such as arroxy limits show youtube, and set those of all other sites with arroxy setting set other_sites",
+    "account_unconfirmed": "{site} is turning downloads away for now, and trying sooner with your account may get the account locked: only the person may choose that, and they can run {command}",
+    "limits_unconfirmed": "This would ask {site, select, none {other sites} other {{site}}} for more than now, which {account, select, true {may get the account locked} other {may lead to refusals sooner}}: only the person may choose that, and they can run {command}",
+    "gentle_gone": "The setting Go easy on sites is gone: each site has its own limits now. See one site's limits with a command such as arroxy limits show youtube, and set the limits of all other sites with arroxy setting set other_sites",
     "reports_unconfirmed": "It may let usage reports go out, which only the person may allow: they can run {command}",
     "terms_unconfirmed": "Only the person can say that they have read what Arroxy is for: they can open Arroxy or run {command}",
     "reset_unconfirmed": "It would reset more than was agreed to: ask the person first",
@@ -897,7 +897,7 @@
     }
   },
   "need": {
-    "probe": "A probe of the link",
+    "probe": "A look-up of the link",
     "answer": "An answer to “{choice}”",
     "sign_in": "A sign-in to {site}",
     "folder": "A folder this machine can use",
@@ -1142,7 +1142,7 @@
       "other": "{by, select, computer {This computer uses a proxy ({address}).} other {A proxy app is running on this computer ({address}).}}"
     },
     "site_failing": "Arroxy tries one from time to time by itself.",
-    "blocked_signed_out": "Arroxy tries again by itself. If you're signed in at {site} and it shows this only to signed-in people, choose to always use your sign-in: the next try goes with it. If the site refuses this network, try another one, or turn your VPN off.",
+    "blocked_signed_out": "Arroxy tries again by itself. If you're signed in at {site} and it shows this only to signed-in people, choose to always use your sign-in: the next try uses it. If the site refuses this network, try another one, or turn your VPN off.",
     "blocked": "{proof, select, true {{site} may refuse VPNs, proxies, data centres or some countries, and requests it can't verify as coming from a real viewer. Arroxy tries again by itself; if it keeps refusing, try another network, or turn your VPN off.} other {{site} may refuse VPNs, proxies, data centres or some countries. Try another network, or turn your VPN off; Arroxy tries again by itself.}}",
     "cooldown": "Arroxy waits and goes on by itself. Trying again too soon makes the wait longer.",
     "folder_starts_over": "Another folder starts this download over from the beginning.",
@@ -1665,7 +1665,7 @@
       "too_large": "its captions are too big to read",
       "failed": "the site's captions couldn't be fetched",
       "had": "it has all that was asked for already",
-      "not_inside": "Couldn't put them inside the video"
+      "not_inside": "couldn't put them inside the video"
     },
     "RemakeNotBuilt": {
       "untag_loudness": "taking its loudness tags out",
@@ -2027,7 +2027,7 @@
     "load_limitHint": "How many of a playlist's videos Arroxy looks up in one go, and shows you at a time when it asks which to download.",
     "speed_limit": "Speed limit",
     "other_sites": "All other sites",
-    "other_sitesHint": "Each site without a row of its own.",
+    "other_sitesHint": "Each site without limits of its own.",
     "speed_limitHint": "For all downloads together: one alone can use all of it. Updates of Arroxy and its tools aren't limited.",
     "route": "Connect",
     "give_up_after": "When a download keeps failing",
@@ -2135,9 +2135,9 @@
       "gateClosed": "{only, select, yes {Closed to links {by} looks up {to, select, in {with your account} other {signed out}}} other {{to, select, all {Closed} in {Closed to your account} out {Closed to downloads that go signed out} other {Closed to subtitles and pictures}}}}{trying, select, yes {} other { until {time}}}{proxy, select, proxy { through a proxy you don''t use now} direct { without your proxy} other {}}: {why, select, blocked {it refused this network} bot_check {it asked if Arroxy is a bot} unclear {it refused several downloads in a row and didn't say why} other {it asked Arroxy to slow down}}{trying, select, yes {. One request tries it now for all who wait} other {{named, select, yes {, and named the time} other {; the time is Arroxy's guess}}}}",
       "gateLimits": "{used} of {most} downloads at once; {seconds, plural, =0 {no pause} other {about {seconds, number} s}} between links; {hour, plural, =0 {{asked, number} looked up this hour} other {{asked, number} of {hour, number} looked up this hour}}",
       "gateAccount": "Your account ({id}): {used} of {most} downloads at once; {seconds, plural, =0 {no pause} other {about {seconds, number} s}} between links; {hour, plural, =0 {{asked, number} looked up this hour} other {{asked, number} of {hour, number} looked up this hour}}",
-      "gateOwn": "{by, select, others {Your limits for all other sites.} other {Your own limits.}} Arroxy's: {most} at once, {seconds, plural, =0 {no pause} other {about {seconds, number} s}}, {hour, plural, =0 {any number} other {{hour, number}}} an hour{over, select, site {. Yours ask for more: the site may refuse sooner} account {. Yours ask for more: the site may lock the account} other {}}",
-      "gateLine": "{kind, select, look_up {{count, plural, one {# link to look up} other {# links to look up}}} name_search {{count, plural, one {# name to search for} other {# names to search for}}} download {{count, plural, one {# download} other {# downloads}}} other {{count, plural, one {# subtitle or picture} other {# subtitles or pictures}}}} {account, select, in {waiting, signed in} other {waiting}}{by, select, closed {, until {time}} trying {, while one tries the site} pause {, for the pause between requests} hour {, until {time}, as this hour's links are used up} full {, until another finishes} other {}}",
-      "siteAnswer": "{time}  {kind, select, look_up {link looked up} name_search {name searched for} download {download} extra {subtitles or a picture} other {video played or page opened}}{account, select, in {, with your account} other {, signed out}}{proxy, select, yes {, through the proxy} other {}}{by, select, none {} other {, by {by}}}: {answer, select, served {let in} slow_down {asked to slow down} blocked {this network refused} bot_check {asked if Arroxy is a bot} unclear {refused, without saying why} file_refused {refused by the file's own server} other {an error, or no answer}}{until, select, none {} other {, until {until} {named, select, yes {as it said} other {by Arroxy's guess}}}}{task, select, none {} other { (download {task})}}",
+      "gateOwn": "{by, select, others {Your limits for all other sites, used here too.} other {Your own limits.}} Arroxy's: {most} at once, {seconds, plural, =0 {no pause} other {about {seconds, number} s}} between links, {hour, plural, =0 {any number of links} other {{hour, number} links}} an hour{over, select, site {. Yours ask for more: the site may refuse sooner} account {. Yours ask for more: the site may lock the account} other {}}",
+      "gateLine": "{kind, select, look_up {{count, plural, one {# link to look up} other {# links to look up}}} name_search {{count, plural, one {# name to search for} other {# names to search for}}} download {{count, plural, one {# download} other {# downloads}}} other {{count, plural, one {# subtitle or picture} other {# subtitles or pictures}}}} {account, select, in {waiting, signed in} other {waiting}}{by, select, closed {, until {time}} trying {, while one tries the site} pause {, for the pause between requests} hour {, until {time}, as this hour's requests are used up} full {, until another finishes} other {}}",
+      "siteAnswer": "{time}  {kind, select, look_up {link looked up} name_search {name searched for} download {download} extra {subtitles or a picture} other {video played or page opened}}{account, select, in {, with your account} other {, signed out}}{proxy, select, yes {, through the proxy} other {}}{by, select, none {} other {, by {by}}}: {answer, select, served {let in} slow_down {asked to slow down} blocked {refused this network} bot_check {asked if Arroxy is a bot} unclear {refused, without saying why} file_refused {refused by the file's own server} other {an error, or no answer}}{until, select, none {} other {, until {until} {named, select, yes {as it said} other {by Arroxy's guess}}}}{task, select, none {} other { (download {task})}}",
       "siteAnswersNone": "No answers from {site} are kept yet",
       "gateHistory": "What it answered lately: {command}",
       "gateNext": "Next in line:",
@@ -2170,7 +2170,7 @@
         "long_path": "its file's path is too long for the trash",
         "odd_name": "a name in its file's path ends in a dot or a space, which the trash can't take"
       },
-      "fileOnDrive": "On {drive}, not connected",
+      "fileOnDrive": "on {drive}, not connected",
       "noTroubleMatch": "To see the troubles downloads have now: {command}",
       "noSiteMatch": "To see the sites downloads are at: {command}",
       "fromNothing": "--from {from}: nothing there",
@@ -2685,7 +2685,8 @@
       "inDownloads": "see it with {show}, or add it again with --again",
       "remakeUnderway": "see it with {show}",
       "linkToAdd": "Name a link to add, or --from a file of links",
-      "cantReadLinks": "Can't read {from}: name a file of links, or - for links piped in"
+      "cantReadLinks": "Can't read {from}: name a file of links, or - for links piped in",
+      "takeSuggested": "Take what is suggested: {command}"
     },
     "values": {
       "setTakes": "--set takes {form}, not {given}",

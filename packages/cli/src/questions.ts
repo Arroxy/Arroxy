@@ -446,7 +446,7 @@ export const answerCommand = (view: SchemaView) => {
       }).pipe(Effect.catchTag("Refused", refused)),
   ).pipe(
     Command.withDescription(
-      "Answer a download's question, such as which entries to keep; it asks, or takes flags",
+      "Answer a download's question, such as which entries to keep: without flags it shows the choices, their flags and the command that takes what is suggested",
     ),
   ) as Command.Command<"answer", any, any, any, Needs>;
 };

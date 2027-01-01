@@ -2005,7 +2005,7 @@ it("shows where each of a result's files is, by its kind as plan names it, and s
   );
   expect(shown).toContain("  subtitles: /home/u/Downloads/Post post [post].en.srt\n");
   expect(shown).toContain(
-    "  thumbnail: /media/u/USB/Post post [post].jpg (On USB, not connected)\n",
+    "  thumbnail: /media/u/USB/Post post [post].jpg (on USB, not connected)\n",
   );
   // The core names no drive it has no record of.
   expect(shown).toContain(
@@ -4950,7 +4950,8 @@ const asking = asks(task7, {
 });
 
 // The words of the command a question's text prints to answer it.
-const printedAnswer = (printed: string) => printed.match(/^Choose: arroxy (.*)$/m)![1]!.split(" ");
+const printedAnswer = (printed: string) =>
+  printed.match(/^Take what is suggested: arroxy (.*)$/m)![1]!.split(" ");
 
 it("a remake skipped because another remake of the file hasn't ended prints the command that shows that remake, from a result's action and from a Start over alike", async () => {
   // Hand-written, modeled on the core's refusal of a second remake of one
@@ -5150,7 +5151,9 @@ it("a link with no video under a video profile prints what it has and the number
   expect(shown.printed).toContain("This link has no video");
   expect(shown.printed).toContain("It has sound.");
   expect(shown.printed).toMatch(/2\. Audio only {2}"builtin\.audio" {2}\(suggested\)/);
-  expect(shown.printed).toContain("Choose: arroxy answer 7 --instead builtin.audio\n");
+  expect(shown.printed).toContain(
+    "Take what is suggested: arroxy answer 7 --instead builtin.audio\n",
+  );
   // Its details and its row among the downloads lead there.
   const waits = {
     ...noVideo,
@@ -5362,7 +5365,7 @@ it("the command a question prints answers it as it stands and runs as printed: e
   });
   const printed = (await run(["answer", "7"], () => big)).printed;
   expect(printed).toContain(
-    "Answering as it stands starts an unknown number of downloads: add --yes\nChoose: arroxy answer 7 --yes\n",
+    "Answering as it stands starts an unknown number of downloads: add --yes\nTake what is suggested: arroxy answer 7 --yes\n",
   );
   const yes = await run([...printedAnswer(printed), "--no-wait"], (m) =>
     m === "get" ? big : changed,
@@ -6854,7 +6857,7 @@ it("plans an add without adding it, printing each output's name, what it needs, 
   expect(r.printed).toContain("thumbnail: /out/<title>-<artist>");
   expect(r.printed.split("<title>: known once Arroxy looks the link up")).toHaveLength(2);
   expect(r.printed).toContain("<artist>: the site doesn't give it");
-  expect(r.printed).toContain("needs: A probe of the link");
+  expect(r.printed).toContain("needs: A look-up of the link");
   expect(r.printed).toContain("notice: No downloader honors “Highest quality” for this item");
   // Why the format: each reason with the flag of its choice, judged, the
   // deciding one marked.
@@ -10122,7 +10125,9 @@ it("limits set takes a pause as a person types a time and changes only the limit
     });
   const { printed } = await limits("set", "youtube", "--pause", "1m30s", "--hour", "0");
   expect(printed).toContain("about 2 s between links; 7 looked up this hour");
-  expect(printed).toContain("Arroxy's: 2 at once, about 6 s, 300 an hour. Yours ask for more");
+  expect(printed).toContain(
+    "Arroxy's: 2 at once, about 6 s between links, 300 links an hour. Yours ask for more",
+  );
   await limits("set", "youtube", "--account", "a1", "--at-once", "1");
   await limits("reset", "youtube");
   expect(sent).toEqual([

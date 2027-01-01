@@ -731,7 +731,7 @@
       "note": "Said on the command line, and to an AI agent, after a playlist or another list was removed from Arroxy's downloads by itself while videos of it were still waiting or downloading: the list's own row is gone, and those videos stay in Downloads, each with a row of its own. {count} is how many. Downloads is the name of that page."
     },
     "account_at_risk": {
-      "text": "{site} is turning downloads away for now. Asking it sooner with your account may get the account locked, or make the wait longer",
+      "text": "{site} is turning downloads away for now. Trying sooner with your account may get the account locked, or make the wait longer",
       "note": "The warning in the question before a download is tried again at once with the person's account, and on the command line. {site} is the website's name, which 'it' stands for."
     },
     "choice_retired": {
@@ -1425,11 +1425,11 @@
       "note": "One part of a quiet line under a playlist or channel that says what was left out of it, such as '12 left out: 8 too short, 4 too old'. {count} is how many videos or other items. Keep it very short, with no full stop. They were published before the person subscribed to this list."
     },
     "wrong_kind": {
-      "text": "{count, number} without {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}}",
+      "text": "{count, number} without {kind, select, as_served {media} video {video} audio {sound} picture {pictures} images {images} documents {documents} files {files} subtitles {subtitles} transcript {sound} other {{kind}}}",
       "note": "One part of a quiet line under a playlist or channel that says what was left out of it, such as '12 left out: 8 too short, 4 too old'. {count} is how many videos or other items. Keep it very short, with no full stop. They lack the kind of content the person asked for. {kind} selects what they lack."
     },
     "preview_only": {
-      "text": "{count, number} only a preview",
+      "text": "{count, number} with only a preview",
       "note": "One part of a quiet line under a playlist or channel that says what was left out of it, such as '12 left out: 8 too short, 4 too old'. {count} is how many videos or other items. Keep it very short, with no full stop. The website gives only a short preview of them."
     },
     "other": {
@@ -2466,15 +2466,15 @@
       "note": "Why an AI agent's change of the Connection setting (directly, through a proxy, or like this computer) wasn't made: only the person at the computer may choose it. {command} is a shell command they can run to make it, kept as written."
     },
     "account_unconfirmed": {
-      "text": "{site} is turning downloads away for now, and asking it sooner with your account may get the account locked: only the person may choose that, and they can run {command}",
+      "text": "{site} is turning downloads away for now, and trying sooner with your account may get the account locked: only the person may choose that, and they can run {command}",
       "note": "Reason an AI agent's or a script's try was refused: only the person may risk their account at the website {site}. {command} is a command they can type in a terminal; keep it as it is."
     },
     "limits_unconfirmed": {
-      "text": "It would ask {site, select, none {other sites} other {{site}}} for more than now, which {account, select, true {may get the account locked} other {may have it refuse sooner}}: only the person may choose that, and they can run {command}",
+      "text": "This would ask {site, select, none {other sites} other {{site}}} for more than now, which {account, select, true {may get the account locked} other {may lead to refusals sooner}}: only the person may choose that, and they can run {command}",
       "note": "Why an AI agent's change of a site's limits wasn't made: it would have Arroxy download more or faster there than it may now, which only the person may choose. {site} is a site's key, or `none` for every site without limits of its own. {command} is a command line."
     },
     "gentle_gone": {
-      "text": "Go easy on sites is gone: each site has its own limits now. See a site's with a command such as arroxy limits show youtube, and set those of all other sites with arroxy setting set other_sites",
+      "text": "The setting Go easy on sites is gone: each site has its own limits now. See one site's limits with a command such as arroxy limits show youtube, and set the limits of all other sites with arroxy setting set other_sites",
       "note": "Why a script's or an agent's write of the old setting \"Go easy on sites\" changed nothing. The words from arroxy on are commands and stay as they are."
     },
     "reports_unconfirmed": {
@@ -3273,7 +3273,7 @@
   },
   "need": {
     "probe": {
-      "text": "A probe of the link",
+      "text": "A look-up of the link",
       "note": "Item in a list of what a download plan is still waiting for: the app must first look up (inspect) the link to learn what it contains."
     },
     "answer": {
@@ -4079,7 +4079,7 @@
       "note": "Help sentence under a waiting download whose status says that downloads from its website keep failing and go on once one works."
     },
     "blocked_signed_out": {
-      "text": "Arroxy tries again by itself. If you're signed in at {site} and it shows this only to signed-in people, choose to always use your sign-in: the next try goes with it. If the site refuses this network, try another one, or turn your VPN off.",
+      "text": "Arroxy tries again by itself. If you're signed in at {site} and it shows this only to signed-in people, choose to always use your sign-in: the next try uses it. If the site refuses this network, try another one, or turn your VPN off.",
       "note": "Help sentence under a download whose status says the website refused this network, when Arroxy holds what may be the person's sign-in at the website and downloads go without it. Arroxy can't tell which it was: the website may show the item only to signed-in people, or may refuse this internet connection, as many do for VPNs. A button beside it reads 'Always use your {site} sign-in'. {site} is the website's name."
     },
     "blocked": {
@@ -5766,8 +5766,8 @@
         "note": "What the last request for subtitles came to, in a downloaded video's details: it already had every subtitle asked for, so nothing was downloaded."
       },
       "not_inside": {
-        "text": "Couldn't put them inside the video",
-        "note": "Why asking for subtitles didn't bring all of them: they came, but couldn't be put into the video file, for a reason that may follow after a colon, such as that another program changed the file. The file stayed as it was."
+        "text": "couldn't put them inside the video",
+        "note": "Why asking for subtitles didn't bring all of them: they came, but couldn't be put into the video file, for a reason that may follow after a colon, such as that another program changed the file. The file stayed as it was. It stands inside a line, so it begins in lower case."
       }
     },
     "RemakeNotBuilt": {
@@ -6846,7 +6846,7 @@
       "note": "Label of a setting: the limits (files at once, the pause between links, links an hour) of every site Arroxy has no limits of its own for. In a list of sites with their limits it is the last row."
     },
     "other_sitesHint": {
-      "text": "Each site without a row of its own.",
+      "text": "Each site without limits of its own.",
       "note": "Explanation under that setting's row."
     },
     "speed_limitHint": {
@@ -7245,15 +7245,15 @@
         "note": "Printed by the command line's `limits show <site>`: the same as the site's line above it, for one account the person is signed in with there. {id} is Arroxy's own id of the account, which `--account` takes."
       },
       "gateOwn": {
-        "text": "{by, select, others {Your limits for all other sites.} other {Your own limits.}} Arroxy's: {most} at once, {seconds, plural, =0 {no pause} other {about {seconds, number} s}}, {hour, plural, =0 {any number} other {{hour, number}}} an hour{over, select, site {. Yours ask for more: the site may refuse sooner} account {. Yours ask for more: the site may lock the account} other {}}",
+        "text": "{by, select, others {Your limits for all other sites, used here too.} other {Your own limits.}} Arroxy's: {most} at once, {seconds, plural, =0 {no pause} other {about {seconds, number} s}} between links, {hour, plural, =0 {any number of links} other {{hour, number} links}} an hour{over, select, site {. Yours ask for more: the site may refuse sooner} account {. Yours ask for more: the site may lock the account} other {}}",
         "note": "Printed by the command line's `limits show <site>` under a site's or an account's limits when the person set their own: what Arroxy would keep to by itself, and a warning where the person's ask the site for more than that. {hour} is how many links it may look up in an hour, 0 for any number. {by}: `others` where the person set no limits for this site but did for all sites Arroxy has no numbers for."
       },
       "gateLine": {
-        "text": "{kind, select, look_up {{count, plural, one {# link to look up} other {# links to look up}}} name_search {{count, plural, one {# name to search for} other {# names to search for}}} download {{count, plural, one {# download} other {# downloads}}} other {{count, plural, one {# subtitle or picture} other {# subtitles or pictures}}}} {account, select, in {waiting, signed in} other {waiting}}{by, select, closed {, until {time}} trying {, while one tries the site} pause {, for the pause between requests} hour {, until {time}, as this hour's links are used up} full {, until another finishes} other {}}",
+        "text": "{kind, select, look_up {{count, plural, one {# link to look up} other {# links to look up}}} name_search {{count, plural, one {# name to search for} other {# names to search for}}} download {{count, plural, one {# download} other {# downloads}}} other {{count, plural, one {# subtitle or picture} other {# subtitles or pictures}}}} {account, select, in {waiting, signed in} other {waiting}}{by, select, closed {, until {time}} trying {, while one tries the site} pause {, for the pause between requests} hour {, until {time}, as this hour's requests are used up} full {, until another finishes} other {}}",
         "note": "Printed by the command line's `limits show <site>`, one line for each group that waits at the site for the same thing. {by}: what holds them: the site is closed, one of them tries it for all, the pause between two requests, the site's or the account's limit for an hour, or as many running as may. {time} is a time of day."
       },
       "siteAnswer": {
-        "text": "{time}  {kind, select, look_up {link looked up} name_search {name searched for} download {download} extra {subtitles or a picture} other {video played or page opened}}{account, select, in {, with your account} other {, signed out}}{proxy, select, yes {, through the proxy} other {}}{by, select, none {} other {, by {by}}}: {answer, select, served {let in} slow_down {asked to slow down} blocked {this network refused} bot_check {asked if Arroxy is a bot} unclear {refused, without saying why} file_refused {refused by the file's own server} other {an error, or no answer}}{until, select, none {} other {, until {until} {named, select, yes {as it said} other {by Arroxy's guess}}}}{task, select, none {} other { (download {task})}}",
+        "text": "{time}  {kind, select, look_up {link looked up} name_search {name searched for} download {download} extra {subtitles or a picture} other {video played or page opened}}{account, select, in {, with your account} other {, signed out}}{proxy, select, yes {, through the proxy} other {}}{by, select, none {} other {, by {by}}}: {answer, select, served {let in} slow_down {asked to slow down} blocked {refused this network} bot_check {asked if Arroxy is a bot} unclear {refused, without saying why} file_refused {refused by the file's own server} other {an error, or no answer}}{until, select, none {} other {, until {until} {named, select, yes {as it said} other {by Arroxy's guess}}}}{task, select, none {} other { (download {task})}}",
         "note": "Printed by the command line's `site-answer list --site <site>`, one line for each request Arroxy made to that site lately, the newest first: when, what it was for, whether the person's account, a proxy and which downloader ({by}) it went out with, then after the colon what the site answered. {until}: when the site may be asked again, which the site said or Arroxy guessed. {task}: the id of the download that asked."
       },
       "siteAnswersNone": {
@@ -7379,7 +7379,7 @@
         }
       },
       "fileOnDrive": {
-        "text": "On {drive}, not connected",
+        "text": "on {drive}, not connected",
         "note": "Shown in brackets after a file's path in the command line's `result show`: the file is on a drive or network share that isn't connected now. {drive} is the drive's name, such as Media or E:, the last folder of where it was connected or its drive letter."
       },
       "noTroubleMatch": {
@@ -9309,6 +9309,10 @@
       "cantReadLinks": {
         "text": "Can't read {from}: name a file of links, or - for links piped in",
         "note": "Error of `arroxy add --from` when the file cannot be read. {from} is the path the user typed."
+      },
+      "takeSuggested": {
+        "text": "Take what is suggested: {command}",
+        "note": "Under a download's question on the command line, after the list of what it offers: the command that answers the question with the choices Arroxy already ticked or suggests. {command} is that command, such as arroxy answer 7 --yes."
       }
     },
     "values": {

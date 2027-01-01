@@ -712,9 +712,9 @@
       "lookingUp": "Looking up",
       "door": {
         "open": "Open",
-        "trying": "One download tries",
+        "trying": "One download is trying",
         "slow_down": "Asked to slow down",
-        "blocked": "Blocked us",
+        "blocked": "Refused this network",
         "bot_check": "Asked if we're a bot",
         "unclear": "Refused without a reason",
         "noAnswer": "No answer",
@@ -723,10 +723,10 @@
       },
       "holds": {
         "closed": "Waits for the next try",
-        "trying": "Waits for the one that tries",
+        "trying": "Waits while one tries the site",
         "pause": "Pause between requests",
         "hour": "This hour's requests are used up",
-        "full": "As many at once as this site takes",
+        "full": "Waits for another to finish",
         "slot": "All slots are taken"
       },
       "limits": {
@@ -741,7 +741,7 @@
         "of": "{used} / {most}",
         "noLimit": "No limit",
         "noPause": "None",
-        "named": "Site's time",
+        "named": "Site says",
         "guess": "Our guess",
         "less": "{what}: less",
         "more": "{what}: more",
@@ -751,7 +751,7 @@
         "pushedAccount": "More than Arroxy would ask with your account: the site may lock it.",
         "keep": "Keep {number}",
         "change": "Change to {number}",
-        "fromOthers": "Set for all other sites",
+        "fromOthers": "Same as all other sites",
         "inSettings": "Limits of all sites"
       },
       "needYou": "{count, plural, one {# needs you} other {# need you}}"
@@ -1265,7 +1265,7 @@
       "filter.date": "Entries stay in when their site doesn't say.",
       "filter.views": "Entries stay in when their site doesn't say.",
       "filter.size": "Entries stay in when their site doesn't say.",
-      "filter.language": "Leaves the other videos of a playlist or channel out, unless their site doesn't say, and of a search you take several results from. One link by itself always downloads. For the sound you'd rather hear, use Sound tracks.",
+      "filter.language": "Leaves out videos in other languages from a playlist, a channel, or a link to search results that brings several. Videos whose site doesn't say their language stay. One link by itself always downloads. For the sound you'd rather hear, use Sound tracks.",
       "embed.cover": "None for WebM and WAV files, which can't hold one.",
       "extras.listFiles": "A cover or poster, and a show's info file. None for library types other than Music, Podcasts and Shows.",
       "convert.quality": "Arroxy turns this into each encoder's own setting, so it means the same on the graphics card and on the processor.",
@@ -2085,7 +2085,7 @@
     "defaultsHint": "What every profile uses for the choices it leaves unset.",
     "limits": {
       "hint": "How fast Arroxy goes at each site, so that none turns it away. Arroxy sets these itself; change one to go slower or faster there.",
-      "accounts": "An account you sign in with has limits of its own, which show under its site, at some sites only after Arroxy has used it.",
+      "accounts": "An account you sign in with has its own limits, shown under its site. At some sites they show only after Arroxy has used the account.",
       "atOnce": "Downloads from the site at the same time.",
       "pause": "The time between two links Arroxy looks up there.",
       "hour": "The most links it looks up there in an hour.",
@@ -2095,7 +2095,7 @@
       "account": "{site}: your account",
       "accountOf": "{site}: your account {n}",
       "accountBefore": "{site}: earlier account {n}",
-      "accountHint": "Counts within the site’s numbers.",
+      "accountHint": "Its downloads count toward the site’s limits too.",
       "follow": "{count, plural, one {# site goes by these} other {# sites go by these}}",
       "reset": "{name}: back to Arroxy’s own",
       "resetShared": "{name}: back to the limits of all other sites",
@@ -2149,7 +2149,7 @@
     "logs": {
       "hint": "The log names sites, but no titles or links. A feedback report carries its last lines, unless you turn diagnostics off.",
       "problems": "Problems only",
-      "site": "{change, select, opened {{site} lets Arroxy in again} still_closed {{site} stays closed until {time}, after a try} other {{site} is closed until {time}}}",
+      "site": "{change, select, opened {{site} lets Arroxy in again} still_closed {{site} still turns Arroxy away. Next try: {time}} other {{site} turned Arroxy away. Next try: {time}}}",
       "closedTo": "{who, select, signed_out {Signed out} account {With your account} other {Subtitles and pictures}}",
       "lookedUpBy": "Links {by} looks up",
       "why": "{why, select, blocked {It refused this network} bot_check {It asked if Arroxy is a bot} unclear {It refused several downloads in a row and didn't say why} other {It asked Arroxy to slow down}}",
@@ -3258,7 +3258,7 @@
     "sound": {
       "lead": "Want only the sound?",
       "text": "Pick Audio only as the profile, and you get a sound file.",
-      "here": "Pick Audio only here, and you get a sound file."
+      "here": "Pick “Audio only” here, and you get an audio file."
     },
     "several_links": {
       "lead": "Many links?",
@@ -3268,7 +3268,7 @@
     "start_time": {
       "lead": "Big download? Let it start at night.",
       "text": "Paste its link, press the arrow beside Download and set Start at.",
-      "here": "Paste its link, press this arrow and set Start at."
+      "here": "Paste its link, press this arrow and set “Start at”."
     },
     "agent": {
       "lead": "Use an AI agent?",
@@ -3282,7 +3282,7 @@
     "sleep": {
       "lead": "Going to bed?",
       "text": "Open More and turn on Sleep when done: the computer sleeps after the last download.",
-      "here": "Turn on Sleep when done here: the computer sleeps after the last download."
+      "here": "Turn on “Sleep when done” here: the computer sleeps after the last download."
     },
     "playlist": {
       "lead": "A playlist or a channel works too.",
