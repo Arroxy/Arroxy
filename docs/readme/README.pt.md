@@ -1,4 +1,4 @@
-<!-- Translated from README.md at e206a6d19f728051ab8409475c13dc20664d30ec. -->
+<!-- Translated from README.md at 20cb0853049c751a95dbf783d906694c8d3c512b. -->
 
 <div align="center">
 
@@ -32,6 +32,7 @@ Sem anúncios, sem conta, sem plano pago e sem limites de uso.
   <img src="https://img.shields.io/badge/Shorts-30363d?style=flat" alt="Shorts" height="22">
   <img src="https://img.shields.io/badge/MP3-30363d?style=flat" alt="MP3" height="22">
   <img src="https://img.shields.io/badge/Legendas-30363d?style=flat" alt="Legendas" height="22">
+  <img src="https://img.shields.io/badge/Biblioteca%20e%20player-30363d?style=flat" alt="Biblioteca e player" height="22">
   <img src="https://img.shields.io/badge/SponsorBlock-30363d?style=flat" alt="SponsorBlock" height="22">
   <img src="https://img.shields.io/badge/Linha%20de%20comando-30363d?style=flat" alt="Linha de comando" height="22">
   <img src="https://img.shields.io/badge/Milhares%20de%20sites-30363d?style=flat" alt="Milhares de sites" height="22">
@@ -117,6 +118,26 @@ Vídeos, música e mais, de todos os sites das listas do [yt-dlp](https://github
 </tr>
 <tr>
 <td width="50%">
+<h3>Uma Biblioteca com tudo o que você tem</h3>
+<p>Tudo o que você baixou, em um só lugar, junto com as pastas de vídeos e músicas que você já tinha. Encontre com os filtros, reproduza no Arroxy e continue de onde parou.</p>
+<p><a href="#g-library">Biblioteca</a> · <a href="#g-player">Player</a> →</p>
+</td>
+<td width="50%">
+<img src="pt-BR/tableShelf-dark.webp" alt="A Biblioteca: um álbum, filmes, vídeos de família e um curso em imagens, com um curso e um vídeo para continuar acima deles e os filtros em uma coluna ao lado">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Cursos e anotações</h3>
+<p>Uma pasta de aulas numeradas aparece como um curso, com as seções, os PDFs e o que você já assistiu. Escreva uma anotação em qualquer momento de um vídeo: ela fica em um arquivo Markdown, em uma pasta sua.</p>
+<p><a href="#g-courses">Cursos e anotações</a> →</p>
+</td>
+<td width="50%">
+<img src="pt-BR/tableCourse-dark.webp" alt="Um curso de pintura na Biblioteca: as aulas em três seções, quatro das oito já assistidas, uma lista de materiais em PDF e o botão Continuar">
+</td>
+</tr>
+<tr>
+<td width="50%">
 <h3>Parte de um vídeo</h3>
 <p>Escolha capítulos na linha do tempo ou digite os tempos de início e fim.</p>
 <p><a href="#g-extras">Partes e legendas</a> →</p>
@@ -148,7 +169,7 @@ Vídeos, música e mais, de todos os sites das listas do [yt-dlp](https://github
 <tr>
 <td width="50%">
 <h3>Altere o que você já baixou</h3>
-<p>Em <strong>Downloads</strong>, abra o menu <strong>…</strong> de um vídeo já baixado para cortá-lo, extrair o áudio ou convertê-lo.</p>
+<p>Em <strong>Downloads</strong> ou na <strong>Biblioteca</strong>, abra o menu <strong>…</strong> de um vídeo já baixado para cortá-lo, extrair o áudio ou convertê-lo.</p>
 <p><a href="#g-finished">Downloads concluídos</a> →</p>
 </td>
 <td width="50%">
@@ -191,6 +212,7 @@ E mais:
 
 - **Faça login uma vez** para baixar o que a sua conta pode ver, como vídeos privados. O Arroxy pode usar o login de um navegador seu, de um arquivo de cookies ou do Explorar. Um site pode limitar ou banir uma conta que baixa muito, então é mais seguro usar uma conta reserva.
 - **Salve qualquer arquivo.** Cole um link que leva direto a uma imagem de disco, um aplicativo, um arquivo compactado ou um documento, e o Arroxy o salva como ele é, com o próprio nome. Se o link parar de funcionar no meio do download, o Arroxy guarda o que já tem: dê ao Arroxy um novo link para o mesmo arquivo. Ele retoma o download de onde parou. Se o site não permitir retomar, o Arroxy recomeça com o novo link.
+- **Encontre o que foi dito.** **Transcrições** pesquisa nas palavras dos seus vídeos, e você lê o texto ao lado do vídeo.
 - **Você no controle.** Pause e retome downloads, ou tente de novo os que falharam. Quando um download precisa de uma decisão sua, ele pergunta e espera.
 - **Use pela linha de comando**, em um script ou no terminal de um agente de IA, com os mesmos downloads e as mesmas opções do aplicativo.
 
@@ -293,7 +315,8 @@ E mais:
 - Tags, capítulos e capa gravados no arquivo; a miniatura e a descrição como arquivos separados, se você quiser.
 - **Letra da música**, se você ativar: do próprio site da música, quando ele tem a letra; senão, procurada em [lrclib.net](https://lrclib.net); nas tags da música e em um arquivo `.lrc` ao lado dela. **Obter a letra em lrclib.net** adiciona a letra a uma música que você já tem.
 - Um arquivo de playlist (`.m3u`) junto dos downloads de uma lista.
-- **Leia o que é dito em um vídeo**: um download concluído de vídeo ou áudio tem a aba **Transcrição**. Clique em **Obter a transcrição** e o Arroxy guarda o texto das legendas do site, com os tempos, sem baixar o vídeo de novo. Pesquise palavras nele, copie-o ou salve-o como texto ou legendas; o seu agente de IA também pode lê-lo. A página **Transcrições** encontra uma palavra em todos os seus vídeos que têm transcrição.
+- **Leia o que é dito em um vídeo**: um download concluído de vídeo ou áudio tem a aba **Transcrição**. Clique em **Obter a transcrição** e o Arroxy guarda o texto das legendas do site, com os tempos, sem baixar o vídeo de novo. Pesquise palavras nele, copie-o ou salve-o como texto ou legendas; o seu agente de IA também pode lê-lo.
+- **Transcrições**, uma página própria, pesquisa em tudo o que é dito nos seus downloads e nas legendas das suas próprias pastas, e também nos nomes e nas descrições deles. Abra um vídeo ali para ler o texto ao lado: clique em uma linha para reproduzir a partir dela, copiá-la ou salvá-la nas suas anotações. **Exportar** copia ou salva o texto inteiro.
 - **Divida um download em capítulos**, cada um em um arquivo numerado, e mantenha também o arquivo inteiro, se quiser.
 
 </details>
@@ -322,7 +345,7 @@ E mais:
   </p>
 - Uma linha ao lado de **Baixar** mostra como cada vídeo será baixado, por exemplo, “até 1080p, MP4”.
 - **Títulos do YouTube no seu idioma**: ao escolher vídeos de uma playlist, de um canal ou de uma pesquisa, você vê os títulos que os autores escreveram no idioma do Arroxy ou em outro que escolher em Configurações. Os arquivos mantêm o título original.
-- O que você já tem não é baixado de novo.
+- O que você já tem não é baixado de novo. Isso vale também para os arquivos das pastas que você adicionou à Biblioteca, quando as tags do arquivo contêm o link do vídeo.
 - Listas longas chegam em partes, com **Listar mais** e **Listar todos**; o Arroxy pergunta antes de iniciar uma quantidade muito grande de downloads.
 
 </details>
@@ -392,7 +415,7 @@ E mais:
 <details open>
 <summary><strong><a id="g-files"></a>📁 Onde os arquivos ficam</strong></summary>
 
-- **Arquivos organizados para o seu servidor de mídia**: escolha um tipo de biblioteca (Música, Podcasts, Séries e programas, Filmes, Cursos, Canais e mais) e cada download vai para a própria pasta, com nomes adequados, como `Artist/Album/03 Title`, e com arquivos de informações `.nfo` e capas, se você quiser.
+- **Arquivos organizados para o seu servidor de mídia**: escolha um tipo de biblioteca (Música, Podcasts, Séries e programas, Filmes, Cursos, Canais e mais) e cada download vai para a própria pasta, com nomes adequados, como `Artist/Album/03 Title`, e com arquivos de informações `.nfo` e capas, se você quiser. O tipo de biblioteca só define onde os arquivos ficam no disco; a página **Biblioteca** mostra os seus arquivos, seja qual for o tipo.
 
   <p>
   <img src="pt-BR/library-dark.webp" alt="Onde os arquivos do perfil Só áudio ficam quando o tipo de biblioteca é Música: uma pasta com o nome do álbum dentro da pasta do artista e um nome de arquivo com o número e o título da faixa, como An artist/An album/03 A track">
@@ -435,10 +458,10 @@ E mais:
 <details>
 <summary><strong><a id="g-finished"></a>✅ Downloads concluídos</strong></summary>
 
-- Eles ficam em **Downloads**, agrupados pelo dia em que terminaram.
+- Eles ficam em **Downloads**, agrupados pelo dia em que terminaram, e os arquivos deles aparecem na [Biblioteca](#g-library).
 - Veja os de hoje ou dos últimos 7 ou 30 dias e ordene-os (mais recentes, mais antigos ou maiores primeiro, ou por nome).
 - Mostre na pasta, abra, copie o caminho ou o link, abra no site, baixe de novo ou mova os arquivos para a Lixeira (no Mac, o Lixo).
-- **Altere o que você já baixou.** Em **Downloads**, o menu **…** de um vídeo ou de uma música já concluídos tem **Cortar**, **Extrair áudio** e **Converter** (um vídeo para H.264, H.265 ou AV1), que criam uma cópia ao lado do arquivo. Nesse menu, você também pode nivelar o volume, trocar o contêiner, por exemplo de MKV para MP4, ou cortar os patrocínios de um vídeo do YouTube; nesses três casos, o próprio arquivo é alterado, e o antigo vai para a Lixeira (no Mac, o Lixo).
+- **Altere o que você já baixou.** Em **Downloads** ou na **Biblioteca**, o menu **…** de um vídeo ou de uma música já concluídos tem **Cortar**, **Extrair áudio** e **Converter** (um vídeo para H.264, H.265 ou AV1), que criam uma cópia ao lado do arquivo. Em **Downloads**, nesse menu, você também pode nivelar o volume, trocar o contêiner, por exemplo de MKV para MP4, ou cortar os patrocínios de um vídeo do YouTube; nesses três casos, o próprio arquivo é alterado, e o antigo vai para a Lixeira (no Mac, o Lixo).
 
   No terminal, `arroxy result list` mostra os seus arquivos, e este comando cria uma cópia de um minuto de um deles: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
 
@@ -450,7 +473,51 @@ E mais:
   <img src="pt-BR/fileConvert-dark.webp" alt="A opção Converter para um vídeo já baixado: H.265 escolhido como codec de vídeo e um aviso de que a cópia fica ao lado do arquivo, que continua como está">
   </p>
 
-- Os downloads concluídos podem sair da lista depois de 5 segundos; os arquivos ficam.
+- Os downloads concluídos podem sair da lista depois de 5 segundos; os arquivos ficam, no disco e na Biblioteca.
+
+</details>
+
+<details open>
+<summary><strong><a id="g-library"></a>📚 Biblioteca</strong></summary>
+
+- **Tudo o que você baixou, em um só lugar**, mesmo muito depois de sair de **Downloads**: cada vídeo, música ou documento aparece uma vez, e cada playlist, álbum ou canal, como um só item, com o que contém e o que falta. Um só botão baixa o resto.
+- Em imagens ou em uma tabela, com filtros por tipo, site, data e pasta, e com ou sem transcrição. A pesquisa encontra um título, um artista ou um arquivo.
+- **Pastas que você já tem**: adicione uma pasta de vídeos ou músicas em **Suas pastas**, nos filtros, e os arquivos dela aparecem junto com os seus downloads. O Arroxy nunca altera nada nela. Clique em **Sincronizar** quando os arquivos de lá mudarem.
+- **Os detalhes de cada item**: o player, os arquivos, o download e o canal de onde ele veio, as playlists de que faz parte e o que foi criado a partir dele.
+- **Tirar da Biblioteca** oculta um item até você colocá-lo de volta; os arquivos dele ficam. **Mover para a lixeira** diz antes o que vai e o que fica; os arquivos das suas próprias pastas sempre ficam.
+
+</details>
+
+<details open>
+<summary><strong><a id="g-player"></a>▶ Player</strong></summary>
+
+- **Reproduza vídeos e músicas no Arroxy**, de onde você parou. O que você deixou pela metade espera no topo da Biblioteca. Se preferir usar o seu próprio player, mude **Onde reproduzir itens da Biblioteca** em Configurações.
+- Velocidades de 0,5× a 4× e **Pular silêncio**, que reproduz as partes silenciosas a 4×. O Arroxy guarda as duas opções para cada playlist ou curso.
+- Legendas no tamanho e na altura que você preferir, com ou sem fundo escuro, adiantadas ou atrasadas, e em dois idiomas ao mesmo tempo quando o vídeo os tem.
+
+  <p>
+  <img src="pt-BR/player-dark.webp" alt="Uma aula de pintura no player do Arroxy a 1,5×, com legendas em inglês e espanhol e as configurações abertas: Pular silêncio e o tamanho, a altura, o fundo, a sincronia e o segundo idioma das legendas">
+  </p>
+
+- Tela cheia, uma janela pequena sobre a página ou só o áudio, em uma barra na parte de baixo, enquanto você faz outra coisa no Arroxy.
+- Quando uma parte de uma playlist, de um álbum ou de um curso termina, a próxima começa; antes de um vídeo, você tem alguns segundos para impedir isso.
+- Alguns formatos, como AVI, não são reproduzidos no Arroxy; um botão os abre no seu próprio player.
+
+</details>
+
+<details open>
+<summary><strong><a id="g-courses"></a>🎓 Cursos e anotações</strong></summary>
+
+- **Uma pasta como curso**: dentro de uma pasta que você adicionou, o Arroxy trata uma pasta de vídeos numerados como um curso, e as pastas dentro dela, como as seções. Se ele errar, transforme qualquer pasta em curso ou diga que ela não é um.
+- **Veja o que você já assistiu**, aula por aula e no curso inteiro, e clique em **Continuar** para ir à próxima aula. Você também pode marcar aulas como reproduzidas ou não reproduzidas.
+- **Arquivos ao lado de uma aula**, como PDFs, documentos e arquivos compactados, aparecem com a aula, a seção ou o curso a que pertencem. Um PDF abre no Arroxy, com zoom e pesquisa; os outros abrem no aplicativo deles.
+- **Anotações em um momento do vídeo**: clique em **Anotação** durante a reprodução e escreva, com a imagem daquele momento, se você quiser. As suas anotações ficam embaixo do vídeo, e um clique em uma delas leva ao momento dela.
+
+  <p>
+  <img src="pt-BR/note-dark.webp" alt="Uma anotação sendo escrita embaixo de uma aula de pintura parada em 5:12, com a opção de incluir a imagem daquele momento marcada e o PDF da aula acima dela">
+  </p>
+
+- **As suas anotações são suas**: cada vídeo tem um arquivo Markdown em uma pasta que você escolhe, como o seu cofre do Obsidian. O Arroxy só acrescenta ao fim do arquivo e mostra o que você mudar nele.
 
 </details>
 
@@ -458,6 +525,8 @@ E mais:
 <summary><strong>⌨ Linha de comando</strong></summary>
 
 - Todos os downloads, configurações, perfis e logins, não só adicionar links.
+- **A sua Biblioteca também**: `arroxy library list` mostra o que você tem e, com `--go-on`, o que você pode continuar; `arroxy folder add ~/Movies` adiciona uma pasta sua.
+- `arroxy result list --text "<words>"` encontra onde algo é dito nos seus downloads, e `arroxy library note <id> --at 1:23 --text "<your note>"` escreve uma anotação nesse momento, na sua pasta de anotações.
 - Links de um arquivo ou de um pipe com `--from`; `--json` para scripts.
 - As mesmas perguntas e respostas do aplicativo, no terminal; uma ajuda que funciona mesmo sem o Arroxy em execução e diz como iniciá-lo.
 
@@ -554,7 +623,7 @@ Baixe o Arroxy somente da [página de versões](https://github.com/Arroxy/arroxy
 
 Ao desinstalar qualquer um dos dois, as suas configurações, os seus logins e a lista de downloads continuam nessa pasta. Para removê-los também, escolha **Encerrar Arroxy** no menu da área de notificação e depois exclua `%LOCALAPPDATA%\Arroxy Core`.
 
-Para mudar de PC, escolha **Encerrar Arroxy** no menu da área de notificação e copie essa pasta para o mesmo lugar no PC novo. As suas configurações e os logins que você fez no Arroxy vão junto. A lista de downloads também, mas o Arroxy diferencia as unidades e, para ele, a do PC novo é outra: os downloads feitos no PC antigo aparecem como se estivessem em uma unidade que não está conectada, mesmo que você copie os arquivos.
+Para mudar de PC, escolha **Encerrar Arroxy** no menu da área de notificação e copie essa pasta para o mesmo lugar no PC novo. As suas configurações e os logins que você fez no Arroxy vão junto. A lista de downloads e a Biblioteca também, mas o Arroxy diferencia as unidades e, para ele, a do PC novo é outra: os downloads feitos no PC antigo aparecem como se estivessem em uma unidade que não está conectada, mesmo que você copie os arquivos.
 
 </details>
 
@@ -602,7 +671,7 @@ Se quiser uma segunda opinião, envie o arquivo ao [VirusTotal](https://www.viru
 
 ## <a id="use"></a>🚀 Como usar
 
-No aplicativo, cole um link na caixa em Downloads e pressione Enter. O Arroxy mostra o download na fila, pergunta se precisar de uma decisão e o mantém na mesma lista depois de concluído, no dia em que terminou.
+No aplicativo, cole um link na caixa em Downloads e pressione Enter. O Arroxy mostra o download na fila, pergunta se precisar de uma decisão e o mantém na mesma lista depois de concluído, no dia em que terminou. Para encontrar, reproduzir e organizar o que você tem, abra **Biblioteca**.
 
 <p>
 <img src="pt-BR/downloads-dark.webp" alt="Downloads: a caixa para colar links, uma playlist que precisa das suas escolhas, outra de 60 vídeos com 14 concluídos, mais dois downloads em andamento, dois na fila e, em Hoje, os que já foram concluídos">
@@ -623,6 +692,7 @@ A mesma coisa pelo terminal: PowerShell ou Prompt de Comando no Windows, qualque
 | `arroxy add "<link>"` | Baixa o link e acompanha o download até o fim |
 | `arroxy plan --look-up "<link>"` | Mostra o que há no link, sem baixar |
 | `arroxy task list` | Lista os seus downloads |
+| `arroxy library list` | Lista o que você tem: os downloads concluídos e as suas próprias pastas |
 | `arroxy --help` | Mostra todo o resto |
 
 Mantenha as aspas: muitos links contêm `&`, um caractere com significado próprio no terminal.
@@ -670,6 +740,8 @@ Depois, é só pedir com as suas palavras, por exemplo:
 - “Baixe esta playlist em MP3, só os 10 mais recentes: `<link>`”
 - “Quais downloads falharam e por quê? Tente de novo os que já podem dar certo.”
 - “Pause todos os downloads até eu avisar.”
+- “Mostre minha pasta Filmes na Biblioteca e me diga qual é a próxima aula do meu curso de desenho.”
+- “Quais dos meus vídeos falam de perspectiva, e em que momento?”
 
 O Arroxy não precisa estar aberto: o primeiro pedido do seu agente inicia o Arroxy sem abrir uma janela (com o Flatpak, abra o Arroxy antes). A versão sem instalação para Windows não pode ser conectada ao agente: use o instalador. Excluir é uma etapa à parte, então o aplicativo do seu agente pode pedir a sua confirmação todas as vezes. Um agente também pergunta a você antes de mudar a forma como o Arroxy se conecta, por exemplo, através de um proxy, ou de fazê-lo passar a usar uma cópia do yt-dlp, do gallery-dl ou do FFmpeg encontrada no seu computador.
 
@@ -767,7 +839,7 @@ Com o `tar.gz`, depois de iniciá-lo pela primeira vez:
 
 ## <a id="privacy"></a>🔒 Privacidade
 
-O Arroxy não tem contas e mantém os seus downloads, perfis e logins no seu computador. Ele envia relatórios de uso anônimos: onde a lei exige, pede a sua permissão antes; nos outros lugares, eles ficam ativados. Dá para desativá-los quando quiser. Eles informam a versão do Arroxy, como e quando ele foi instalado, o seu sistema e idioma, com que frequência os downloads funcionaram em cada site, por que alguns falharam e se você tinha feito login no site, se o YouTube pediu um código antirrobô e se recebeu um, e como foi a preparação das ferramentas do Arroxy. Eles também informam como você o usa, indicando só os nomes: os recursos e botões que você usou (incluindo a linha de comando e os aplicativos de agentes de IA), se você baixou vídeos, áudio, imagens ou outros arquivos (e o tipo desses outros arquivos, como ZIP ou PDF, nunca os nomes deles), as configurações que você alterou e se os pedidos dele, como o de dar uma estrela no GitHub ou o de enviar feedback, foram exibidos e se você os aceitou. Eles nunca contêm os seus links, arquivos, dados de login ou o valor de uma configuração. O nosso servidor também contabiliza o seu país. O feedback só é enviado quando você clica em Enviar, e o formulário mostra exatamente o que vai junto, incluindo as últimas linhas do log do Arroxy, a menos que você desative os dados de diagnóstico. Ele pede a sua permissão antes de adicionar qualquer link. Se você ativar o SponsorBlock, ou usá-lo em um vídeo que já tem, o Arroxy pede ao servidor do SponsorBlock os dados de um pequeno grupo de vídeos do YouTube e identifica o seu vídeo nesse grupo sem informar ao servidor qual é. O servidor recebe o seu endereço IP. Se você ativar Letra da música ou obtiver a letra de uma música, o lrclib.net recebe o título, o artista e a duração dessa música, além do seu endereço IP.
+O Arroxy não tem contas e mantém no seu computador os seus downloads, a sua Biblioteca com o que você reproduziu, os seus perfis e os seus logins. Ele envia relatórios de uso anônimos: onde a lei exige, pede a sua permissão antes; nos outros lugares, eles ficam ativados. Dá para desativá-los quando quiser. Eles informam a versão do Arroxy, como e quando ele foi instalado, o seu sistema e idioma, com que frequência os downloads funcionaram em cada site, por que alguns falharam e se você tinha feito login no site, se o YouTube pediu um código antirrobô e se recebeu um, e como foi a preparação das ferramentas do Arroxy. Eles também informam como você o usa, indicando só os nomes: os recursos e botões que você usou (incluindo a linha de comando e os aplicativos de agentes de IA), se você baixou vídeos, áudio, imagens ou outros arquivos (e o tipo desses outros arquivos, como ZIP ou PDF, nunca os nomes deles), as configurações que você alterou e se os pedidos dele, como o de dar uma estrela no GitHub ou o de enviar feedback, foram exibidos e se você os aceitou. Eles nunca contêm os seus links, arquivos, dados de login ou o valor de uma configuração. O nosso servidor também contabiliza o seu país. O feedback só é enviado quando você clica em Enviar, e o formulário mostra exatamente o que vai junto, incluindo as últimas linhas do log do Arroxy, a menos que você desative os dados de diagnóstico. Ele pede a sua permissão antes de adicionar qualquer link. Se você ativar o SponsorBlock, ou usá-lo em um vídeo que já tem, o Arroxy pede ao servidor do SponsorBlock os dados de um pequeno grupo de vídeos do YouTube e identifica o seu vídeo nesse grupo sem informar ao servidor qual é. O servidor recebe o seu endereço IP. Se você ativar Letra da música ou obtiver a letra de uma música, o lrclib.net recebe o título, o artista e a duração dessa música, além do seu endereço IP.
 
 ## <a id="help"></a>💬 Ajuda e feedback
 

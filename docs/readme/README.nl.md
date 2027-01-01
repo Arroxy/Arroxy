@@ -1,4 +1,4 @@
-<!-- Translated from README.md at e206a6d19f728051ab8409475c13dc20664d30ec. -->
+<!-- Translated from README.md at 20cb0853049c751a95dbf783d906694c8d3c512b. -->
 
 <div align="center">
 
@@ -32,6 +32,7 @@ Geen advertenties, geen account, geen betaalde versie en geen gebruikslimieten.
   <img src="https://img.shields.io/badge/Shorts-30363d?style=flat" alt="Shorts" height="22">
   <img src="https://img.shields.io/badge/MP3-30363d?style=flat" alt="MP3" height="22">
   <img src="https://img.shields.io/badge/Ondertiteling-30363d?style=flat" alt="Ondertiteling" height="22">
+  <img src="https://img.shields.io/badge/Bibliotheek%20en%20speler-30363d?style=flat" alt="Bibliotheek en speler" height="22">
   <img src="https://img.shields.io/badge/SponsorBlock-30363d?style=flat" alt="SponsorBlock" height="22">
   <img src="https://img.shields.io/badge/Opdrachtregel-30363d?style=flat" alt="Opdrachtregel" height="22">
   <img src="https://img.shields.io/badge/Duizenden%20sites-30363d?style=flat" alt="Duizenden sites" height="22">
@@ -117,6 +118,26 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 </tr>
 <tr>
 <td width="50%">
+<h3>Een bibliotheek van wat je hebt</h3>
+<p>Alles wat je hebt gedownload, op één plek, naast de mappen met video's en muziek die je al had. Vind het met filters, speel het af in Arroxy en ga verder waar je was gestopt.</p>
+<p><a href="#g-library">Bibliotheek</a> · <a href="#g-player">Speler</a> →</p>
+</td>
+<td width="50%">
+<img src="nl/tableShelf-dark.webp" alt="De bibliotheek: een album, films, familievideo's en een cursus als afbeeldingen, daarboven een cursus en een video om mee verder te gaan, en ernaast een kolom met filters">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Cursussen en notities</h3>
+<p>Een map met genummerde lessen verschijnt als cursus, met de secties, de PDF's en wat je al hebt bekeken. Schrijf op elk moment van een video een notitie: die wordt bewaard in een Markdown-bestand in een map van jezelf.</p>
+<p><a href="#g-courses">Cursussen en notities</a> →</p>
+</td>
+<td width="50%">
+<img src="nl/tableCourse-dark.webp" alt="Een schildercursus in de bibliotheek: de lessen in drie secties, vier van de acht bekeken, een materiaallijst als PDF en de knop Verdergaan">
+</td>
+</tr>
+<tr>
+<td width="50%">
 <h3>Deel van een video</h3>
 <p>Kies hoofdstukken op de tijdlijn of vul zelf de begin- en eindtijd in.</p>
 <p><a href="#g-extras">Fragmenten en ondertiteling</a> →</p>
@@ -148,7 +169,7 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 <tr>
 <td width="50%">
 <h3>Pas aan wat je hebt gedownload</h3>
-<p>Knip een gedownloade video bij, haal de audio eruit of converteer de video. Dat kan via het menu <strong>…</strong> van de video bij <strong>Downloads</strong>.</p>
+<p>Knip een gedownloade video bij, haal de audio eruit of converteer de video. Dat kan via het menu <strong>…</strong> van de video bij <strong>Downloads</strong> of in de <strong>Bibliotheek</strong>.</p>
 <p><a href="#g-finished">Voltooide downloads</a> →</p>
 </td>
 <td width="50%">
@@ -191,6 +212,7 @@ En verder:
 
 - **Meld je één keer aan** om te downloaden wat je account mag zien, zoals privévideo's. Arroxy kan de aanmelding overnemen uit een browser die je gebruikt, uit een cookiebestand of uit Verkennen. Een site kan een account dat veel downloadt beperken of blokkeren, dus je kunt je beter aanmelden met een reserveaccount.
 - **Sla elk bestand op.** Plak een link die rechtstreeks naar een schijfkopie, een app, een archief of een document leidt, en Arroxy slaat het bestand ongewijzigd op, onder de oorspronkelijke naam. Werkt de link halverwege niet meer, dan bewaart Arroxy wat het al heeft: geef Arroxy een nieuwe link naar hetzelfde bestand. Daarmee hervat Arroxy de download. Ondersteunt de site hervatten niet, dan begint Arroxy met de nieuwe link opnieuw.
+- **Vind terug wat er is gezegd.** **Transcripten** doorzoekt wat er in je video's wordt gezegd, en je leest de tekst naast de video.
 - **Houd zelf de regie.** Pauzeer en hervat downloads of probeer ze opnieuw. Moet je iets beslissen, dan vraagt Arroxy om je antwoord en wacht daarop.
 - **Gebruik het vanaf de opdrachtregel**, in een script of in de terminal van een AI-agent, met dezelfde downloads en dezelfde keuzes als in de app.
 
@@ -293,7 +315,8 @@ En verder:
 - Tags, hoofdstukken en de hoes worden in het bestand gezet; de miniatuur en beschrijving krijg je desgewenst als losse bestanden.
 - **Songtekst** bij nummers, als je dat aanzet: van de site van het nummer zelf als die de tekst heeft, en anders opgezocht bij [lrclib.net](https://lrclib.net); in de tags van het nummer en als `.lrc`-bestand ernaast. Met **Songtekst ophalen van lrclib.net** voeg je die toe aan een nummer dat je al hebt.
 - Een afspeellijstbestand (`.m3u`) bij de downloads van een lijst.
-- **Lees wat er in een video wordt gezegd**: een voltooide video- of audiodownload heeft een tabblad **Transcript**. Klik op **Het transcript ophalen**. Arroxy bewaart de tekst van de ondertiteling van de site met tijdcodes, zonder de video opnieuw te downloaden. Je kunt er woorden in zoeken, de tekst kopiëren of opslaan als tekst of ondertiteling; ook je AI-agent kan die lezen. De pagina **Transcripten** vindt een woord in al je video's die een transcript hebben.
+- **Lees wat er in een video wordt gezegd**: een voltooide video- of audiodownload heeft een tabblad **Transcript**. Klik op **Het transcript ophalen**. Arroxy bewaart de tekst van de ondertiteling van de site met tijdcodes, zonder de video opnieuw te downloaden. Je kunt er woorden in zoeken, de tekst kopiëren of opslaan als tekst of ondertiteling; ook je AI-agent kan die lezen.
+- **Transcripten**, een eigen pagina, doorzoekt alles wat er wordt gezegd in je downloads en in de ondertiteling van je eigen mappen, en ook de namen en beschrijvingen. Open daar een video om de tekst ernaast te lezen: klik op een regel om vanaf daar af te spelen, de regel te kopiëren of op te slaan in je notities. Met **Exporteren** kopieer je de hele tekst of sla je die op.
 - **Splits een download in hoofdstukken**, elk als eigen genummerd bestand, en bewaar desgewenst ook het hele bestand.
 
 </details>
@@ -322,7 +345,7 @@ En verder:
   </p>
 - Een regel naast **Downloaden** laat zien in welke kwaliteit en welk formaat elke video komt, zoals “tot 1080p, MP4”.
 - **YouTube-titels in jouw taal**: als je kiest uit een afspeellijst, kanaal of zoekopdracht, zie je de titels die uploaders hebben geschreven in de taal waarin je Arroxy gebruikt, of in een andere die je kiest in Instellingen. Bestanden houden de oorspronkelijke titel.
-- Wat je al hebt, wordt niet opnieuw gedownload.
+- Wat je al hebt, wordt niet opnieuw gedownload. Dat geldt ook voor bestanden in de mappen die je aan de bibliotheek hebt toegevoegd, als de link van de video in de tags van het bestand staat.
 - Lange lijsten komen in delen, met **Meer ophalen** en **Alles ophalen**; Arroxy vraagt het je voordat het een heel groot aantal downloads start.
 
 </details>
@@ -392,7 +415,7 @@ En verder:
 <details open>
 <summary><strong><a id="g-files"></a>📁 Waar bestanden terechtkomen</strong></summary>
 
-- **Bestanden geordend voor je mediaserver**: kies een soort bibliotheek (Muziek, Podcasts, Series, Films, Cursussen, Kanalen en meer) en elke download komt in een eigen map met een passende naam, zoals `Artist/Album/03 Title`, desgewenst met `.nfo`-infobestanden en hoezen.
+- **Bestanden geordend voor je mediaserver**: kies een soort bibliotheek (Muziek, Podcasts, Series, Films, Cursussen, Kanalen en meer) en elke download komt in een eigen map met een passende naam, zoals `Artist/Album/03 Title`, desgewenst met `.nfo`-infobestanden en hoezen. De soort bibliotheek bepaalt alleen waar bestanden op de schijf komen; de pagina **Bibliotheek** toont je bestanden, van welke soort ze ook zijn.
 
   <p>
   <img src="nl/library-dark.webp" alt="Bestanden van het profiel Alleen audio met de soort bibliotheek Muziek komen in de albummap binnen de map van de artiest. De bestandsnaam bestaat uit het tracknummer en de titel, bijvoorbeeld An artist/An album/03 A track">
@@ -435,10 +458,10 @@ En verder:
 <details>
 <summary><strong><a id="g-finished"></a>✅ Voltooide downloads</strong></summary>
 
-- Ze blijven bij **Downloads** staan, onder de dag waarop ze zijn voltooid.
+- Ze blijven bij **Downloads** staan, onder de dag waarop ze zijn voltooid, en de bestanden ervan staan in de [Bibliotheek](#g-library).
 - Bekijk die van vandaag of van de afgelopen 7 of 30 dagen en sorteer ze: nieuwste, oudste of grootste eerst, of op naam.
 - Weergeven in map, openen, het pad of de link kopiëren, openen op de site, opnieuw downloaden, of de bestanden naar de prullenbak (op een Mac de prullenmand) verplaatsen.
-- **Pas aan wat je al hebt gedownload.** Bij **Downloads** vind je in het menu **…** van een voltooide video of een voltooid nummer **Bijknippen**, **Audio extraheren** en **Converteren** (een video naar H.264, H.265 of AV1), die een kopie naast het bestand maken. Via hetzelfde menu kun je ook de luidheid gelijk maken, de container wijzigen, bijvoorbeeld van MKV naar MP4, of de sponsors uit een YouTube-video knippen. Dan verandert het bestand zelf en gaat het oude naar de prullenbak (op een Mac de prullenmand).
+- **Pas aan wat je al hebt gedownload.** Bij **Downloads** en in de **Bibliotheek** vind je in het menu **…** van een voltooide video of een voltooid nummer **Bijknippen**, **Audio extraheren** en **Converteren** (een video naar H.264, H.265 of AV1), die een kopie naast het bestand maken. Bij **Downloads** kun je via dat menu ook de luidheid gelijk maken, de container wijzigen, bijvoorbeeld van MKV naar MP4, of de sponsors uit een YouTube-video knippen. Dan verandert het bestand zelf en gaat het oude naar de prullenbak (op een Mac de prullenmand).
 
   In een terminal toont `arroxy result list` je bestanden, en deze opdracht maakt van een daarvan een kopie van één minuut: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
 
@@ -450,7 +473,51 @@ En verder:
   <img src="nl/fileConvert-dark.webp" alt="Converteren bij een voltooide video: H.265 gekozen als videocodec, met de opmerking dat de kopie naast het bestand komt en dat het bestand zelf blijft zoals het is">
   </p>
 
-- Voltooide downloads kunnen na 5 seconden uit de lijst verdwijnen; de bestanden blijven staan.
+- Voltooide downloads kunnen na 5 seconden uit de lijst verdwijnen; de bestanden blijven staan, op de schijf en in de bibliotheek.
+
+</details>
+
+<details open>
+<summary><strong><a id="g-library"></a>📚 Bibliotheek</strong></summary>
+
+- **Alles wat je hebt gedownload, op één plek**, ook lang nadat het uit **Downloads** is verdwenen: elke video, elk nummer en elk document één keer, en elke afspeellijst, elk album en elk kanaal als één geheel, met wat erin zit en wat er ontbreekt. Met één knop haal je de rest op.
+- Als afbeeldingen of als tabel, met filters voor de soort, de site, de periode, je mappen, en met of zonder transcript. Zoeken vindt een titel, een artiest of een bestand.
+- **Mappen die je al hebt**: voeg bij de filters, onder **Je mappen**, een map met video's of muziek toe, en de bestanden verschijnen naast je downloads. Arroxy wijzigt er nooit iets in. Klik op **Synchroniseren** als er bestanden in de map zijn veranderd.
+- **De details van elk item**: de speler, de bestanden, de download en het kanaal waar het vandaan komt, de afspeellijsten waar het in staat en wat ervan is gemaakt.
+- **Uit de bibliotheek halen** verbergt een item tot je het terugzet; de bestanden blijven staan. **Naar prullenbak verplaatsen** laat eerst zien wat er weggaat en wat er blijft; bestanden in je eigen mappen blijven altijd staan.
+
+</details>
+
+<details open>
+<summary><strong><a id="g-player"></a>▶ Speler</strong></summary>
+
+- **Speel video's en muziek af in Arroxy**, vanaf waar je was gestopt. Wat je niet hebt afgemaakt, staat boven in de bibliotheek voor je klaar. Gebruik je liever je eigen speler, stel dat dan in bij **Afspelen vanuit de bibliotheek** in Instellingen.
+- Snelheden van 0,5× tot 4×, en **Stilte overslaan**, dat stille delen op 4× afspeelt. Arroxy onthoudt beide voor elke afspeellijst of cursus.
+- Ondertiteling zo groot en zo hoog als jij wilt, met of zonder donkere achtergrond, eerder of later, en in twee talen tegelijk als de video die heeft.
+
+  <p>
+  <img src="nl/player-dark.webp" alt="Een schilderles in de speler van Arroxy op 1,5×, met ondertiteling in het Engels en het Spaans, en de instellingen open: Stilte overslaan, en de grootte, hoogte, achtergrond, timing en tweede taal van de ondertiteling">
+  </p>
+
+- Volledig scherm, een klein venster over de pagina heen, of alleen de audio in een balk onderaan terwijl je iets anders doet in Arroxy.
+- Als een deel van een afspeellijst, album of cursus is afgelopen, begint het volgende; vóór een video heb je een paar seconden om dat tegen te houden.
+- Sommige formaten, zoals AVI, kun je niet afspelen in Arroxy; met één knop open je ze in je eigen speler.
+
+</details>
+
+<details open>
+<summary><strong><a id="g-courses"></a>🎓 Cursussen en notities</strong></summary>
+
+- **Een map als cursus**: in een map die je hebt toegevoegd, ziet Arroxy een map met genummerde video's als een cursus, en de mappen daarin als de secties. Klopt dat niet, maak dan zelf van een map een cursus, of juist niet.
+- **Zie wat je hebt bekeken**, per les en voor de hele cursus, en klik op **Verdergaan** voor de volgende les. Je kunt lessen ook zelf markeren als afgespeeld of niet afgespeeld.
+- **Bestanden bij een les**, zoals PDF's, documenten en archieven, staan bij de les, sectie of cursus waar ze bij horen. Een PDF opent in Arroxy, met zoomen en zoeken; de andere openen in hun eigen app.
+- **Notities bij een moment**: klik op **Notitie** terwijl een video speelt en schrijf, met het beeld van dat moment erbij als je wilt. Je notities staan onder de video, en met een klik op een notitie ga je naar dat moment.
+
+  <p>
+  <img src="nl/note-dark.webp" alt="Een notitie die wordt geschreven onder een schilderles die is gestopt op 5:12, met het beeld van dat moment aangevinkt en de PDF van de les erboven">
+  </p>
+
+- **Je notities zijn van jou**: elke video heeft één Markdown-bestand in een map die je kiest, zoals je Obsidian-kluis. Arroxy voegt alleen onderaan iets toe, en toont wat je daar wijzigt.
 
 </details>
 
@@ -458,6 +525,8 @@ En verder:
 <summary><strong>⌨ Opdrachtregel</strong></summary>
 
 - Alle downloads, instellingen, profielen en aanmeldingen, niet alleen links toevoegen.
+- **Ook je bibliotheek**: `arroxy library list` toont wat je hebt, en met `--go-on` waarmee je verder kunt gaan; `arroxy folder add ~/Movies` voegt een eigen map toe.
+- `arroxy result list --text "<words>"` vindt waar iets in je downloads wordt gezegd, en `arroxy library note <id> --at 1:23 --text "<your note>"` schrijft een notitie bij dat moment, in je map voor notities.
 - Links uit een bestand of een pipe met `--from`; `--json` voor scripts.
 - Dezelfde vragen en antwoorden als in de app, in de terminal; en hulp die ook werkt als Arroxy niet draait en uitlegt hoe je het start.
 
@@ -554,7 +623,7 @@ Download Arroxy alleen van de [releasepagina](https://github.com/Arroxy/arroxy/r
 
 Welke van de twee je ook verwijdert, je instellingen, aanmeldingen en downloadlijst blijven in die map staan. Wil je die ook weg hebben, kies dan **Arroxy afsluiten** in het menu van het systeemvakpictogram en verwijder daarna `%LOCALAPPDATA%\Arroxy Core`.
 
-Wil je overstappen naar een andere pc, kies dan **Arroxy afsluiten** in het menu van het systeemvakpictogram en kopieer die map naar dezelfde plek op de nieuwe pc. Je instellingen en de aanmeldingen die je in Arroxy hebt gedaan, gaan mee. De downloadlijst ook, maar Arroxy houdt schijven uit elkaar en ziet die van de nieuwe pc als een andere: downloads van de oude pc worden getoond alsof ze op een niet-verbonden schijf staan, zelfs als je de bestanden meekopieert.
+Wil je overstappen naar een andere pc, kies dan **Arroxy afsluiten** in het menu van het systeemvakpictogram en kopieer die map naar dezelfde plek op de nieuwe pc. Je instellingen en de aanmeldingen die je in Arroxy hebt gedaan, gaan mee. De downloadlijst en de bibliotheek ook, maar Arroxy houdt schijven uit elkaar en ziet die van de nieuwe pc als een andere: downloads van de oude pc worden getoond alsof ze op een niet-verbonden schijf staan, zelfs als je de bestanden meekopieert.
 
 </details>
 
@@ -602,7 +671,7 @@ Wil je een second opinion, upload het bestand dan naar [VirusTotal](https://www.
 
 ## <a id="use"></a>🚀 Gebruiken
 
-Plak in de app een link in het vak bij Downloads en druk op Enter. Arroxy toont de download in de wachtrij, vraagt het je als er iets te beslissen valt en laat hem in de lijst staan als hij klaar is, onder de dag waarop hij is voltooid.
+Plak in de app een link in het vak bij Downloads en druk op Enter. Arroxy toont de download in de wachtrij, vraagt het je als er iets te beslissen valt en laat hem in de lijst staan als hij klaar is, onder de dag waarop hij is voltooid. Wil je vinden, afspelen en ordenen wat je hebt, open dan **Bibliotheek**.
 
 <p>
 <img src="nl/downloads-dark.webp" alt="Downloads: het vak om links in te plakken, een afspeellijst die op jouw keuzes wacht, een afspeellijst van 60 video's waarvan er 14 klaar zijn, nog twee lopende downloads, twee in de rij en onder “Vandaag” wat al voltooid is">
@@ -623,6 +692,7 @@ Hetzelfde kan ook vanuit een terminal: PowerShell of Opdrachtprompt op Windows, 
 | `arroxy add "<link>"` | Downloadt de link en volgt de download tot het einde |
 | `arroxy plan --look-up "<link>"` | Laat zien wat de link bevat, zonder te downloaden |
 | `arroxy task list` | Toont je downloads |
+| `arroxy library list` | Toont wat je hebt: voltooide downloads en je eigen mappen |
 | `arroxy --help` | Toont al het overige |
 
 Laat de aanhalingstekens staan: veel links bevatten een `&`, en dat teken heeft in een terminal een eigen betekenis.
@@ -670,6 +740,8 @@ Vraag daarna in je eigen woorden wat je wilt, bijvoorbeeld:
 - “Download deze afspeellijst als MP3, alleen de 10 nieuwste: `<link>`”
 - “Welke downloads zijn mislukt en waarom? Probeer opnieuw wat nu wel kan lukken.”
 - “Pauzeer alle downloads tot ik zeg dat ze verder mogen.”
+- “Zet mijn map Films in de bibliotheek en zeg me welke les van mijn tekencursus nu aan de beurt is.”
+- “In welke van mijn video's gaat het over perspectief, en wanneer?”
 
 Arroxy hoeft niet open te zijn: het eerste verzoek van je agent start Arroxy zonder venster (gebruik je de Flatpak, open Arroxy dan eerst zelf). De Windows-versie zonder installatie kun je niet koppelen: gebruik het installatieprogramma. Verwijderen is een aparte stap, zodat de app van je agent elke keer vooraf om toestemming kan vragen. Een agent vraagt ook eerst je toestemming om de verbindingsinstellingen van Arroxy te wijzigen, bijvoorbeeld om een proxy te gebruiken, of om Arroxy te laten overschakelen op een exemplaar van yt-dlp, gallery-dl of FFmpeg dat op je computer is gevonden.
 
@@ -767,7 +839,7 @@ Met de `tar.gz`, na de eerste start:
 
 ## <a id="privacy"></a>🔒 Privacy
 
-Arroxy werkt zonder account en bewaart je downloads, profielen en aanmeldingen op je computer. Het verstuurt anonieme gebruiksrapporten: waar de wet dat vereist, vraagt het eerst toestemming; elders staan ze aan. Je kunt ze altijd uitzetten. Ze vermelden de versie van Arroxy, hoe en wanneer het is geïnstalleerd, je systeem en taal, hoe vaak downloads per site zijn gelukt, waarom sommige zijn mislukt en of je er was aangemeld, of YouTube om een antibotcode vroeg en die ook kreeg, en hoe het klaarzetten van zijn hulpprogramma's verliep. Ze geven ook aan hoe je het gebruikt en vermelden daarbij alleen namen: de functies en knoppen die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents), of je video's, audio, afbeeldingen of andere bestanden hebt gedownload (en het type van die andere bestanden, zoals ZIP of PDF, nooit hun namen), de instellingen die je hebt gewijzigd en of je verzoeken van Arroxy te zien kreeg, bijvoorbeeld om een ster op GitHub of om feedback, en of je daarop ja hebt gezegd. Ze bevatten nooit je links, bestanden, aanmeldgegevens of de waarde van een instelling. Onze server telt ook je land mee. Feedback wordt alleen verstuurd als je op Versturen klikt, en het formulier laat precies zien wat erin staat, waaronder de laatste regels van het logboek van Arroxy, tenzij je de diagnostische gegevens uitzet. Het vraagt toestemming voordat het een link toevoegt. Als je SponsorBlock aanzet of gebruikt voor een video die je al hebt, vraagt Arroxy bij de SponsorBlock-server gegevens op over een kleine groep YouTube-video's en haalt het zelf de gegevens voor jouw video eruit. De server krijgt dus niet te horen welke het is, maar wel je IP-adres. Als je Songtekst aanzet of de songtekst van één nummer ophaalt, ontvangt lrclib.net de titel, de artiest en de duur van het betreffende nummer, en je IP-adres.
+Arroxy werkt zonder account en bewaart je downloads, je bibliotheek met wat je hebt afgespeeld, je profielen en je aanmeldingen op je computer. Het verstuurt anonieme gebruiksrapporten: waar de wet dat vereist, vraagt het eerst toestemming; elders staan ze aan. Je kunt ze altijd uitzetten. Ze vermelden de versie van Arroxy, hoe en wanneer het is geïnstalleerd, je systeem en taal, hoe vaak downloads per site zijn gelukt, waarom sommige zijn mislukt en of je er was aangemeld, of YouTube om een antibotcode vroeg en die ook kreeg, en hoe het klaarzetten van zijn hulpprogramma's verliep. Ze geven ook aan hoe je het gebruikt en vermelden daarbij alleen namen: de functies en knoppen die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents), of je video's, audio, afbeeldingen of andere bestanden hebt gedownload (en het type van die andere bestanden, zoals ZIP of PDF, nooit hun namen), de instellingen die je hebt gewijzigd en of je verzoeken van Arroxy te zien kreeg, bijvoorbeeld om een ster op GitHub of om feedback, en of je daarop ja hebt gezegd. Ze bevatten nooit je links, bestanden, aanmeldgegevens of de waarde van een instelling. Onze server telt ook je land mee. Feedback wordt alleen verstuurd als je op Versturen klikt, en het formulier laat precies zien wat erin staat, waaronder de laatste regels van het logboek van Arroxy, tenzij je de diagnostische gegevens uitzet. Het vraagt toestemming voordat het een link toevoegt. Als je SponsorBlock aanzet of gebruikt voor een video die je al hebt, vraagt Arroxy bij de SponsorBlock-server gegevens op over een kleine groep YouTube-video's en haalt het zelf de gegevens voor jouw video eruit. De server krijgt dus niet te horen welke het is, maar wel je IP-adres. Als je Songtekst aanzet of de songtekst van één nummer ophaalt, ontvangt lrclib.net de titel, de artiest en de duur van het betreffende nummer, en je IP-adres.
 
 ## <a id="help"></a>💬 Hulp en feedback
 

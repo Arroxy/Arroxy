@@ -1,4 +1,4 @@
-<!-- Translated from README.md at e206a6d19f728051ab8409475c13dc20664d30ec. -->
+<!-- Translated from README.md at 20cb0853049c751a95dbf783d906694c8d3c512b. -->
 
 <div align="center">
 
@@ -32,6 +32,7 @@ Reklam yok, hesap yok, ücretli sürüm yok, kullanım sınırı yok.
   <img src="https://img.shields.io/badge/Shorts-30363d?style=flat" alt="Shorts" height="22">
   <img src="https://img.shields.io/badge/MP3-30363d?style=flat" alt="MP3" height="22">
   <img src="https://img.shields.io/badge/Altyazı-30363d?style=flat" alt="Altyazı" height="22">
+  <img src="https://img.shields.io/badge/Kitaplık%20ve%20oynatıcı-30363d?style=flat" alt="Kitaplık ve oynatıcı" height="22">
   <img src="https://img.shields.io/badge/SponsorBlock-30363d?style=flat" alt="SponsorBlock" height="22">
   <img src="https://img.shields.io/badge/Komut%20satırı-30363d?style=flat" alt="Komut satırı" height="22">
   <img src="https://img.shields.io/badge/Binlerce%20site-30363d?style=flat" alt="Binlerce site" height="22">
@@ -117,6 +118,26 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 </tr>
 <tr>
 <td width="50%">
+<h3>Elinizdeki her şey Kitaplıkta</h3>
+<p>İndirdiğiniz her şey, zaten elinizde olan video ve müzik klasörleriyle birlikte tek bir yerde. Aradığınızı filtrelerle bulun, Arroxy'de oynatın ve kaldığınız yerden devam edin.</p>
+<p><a href="#g-library">Kitaplık</a> · <a href="#g-player">Oynatıcı</a> →</p>
+</td>
+<td width="50%">
+<img src="tr/tableShelf-dark.webp" alt="Kitaplık: küçük resimler hâlinde bir albüm, filmler, aile videoları ve bir kurs; üstlerinde devam edilecek bir kurs ve bir video, yanlarında bir sütunda filtreler">
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Kurslar ve notlar</h3>
+<p>Numaralı derslerden oluşan bir klasör; bölümleri, PDF'leri ve izledikleriniz görünecek şekilde kurs olarak gösterilir. Videonun istediğiniz anında not yazın: notunuz, kendi klasörünüzdeki bir Markdown dosyasında saklanır.</p>
+<p><a href="#g-courses">Kurslar ve notlar</a> →</p>
+</td>
+<td width="50%">
+<img src="tr/tableCourse-dark.webp" alt="Kitaplıkta bir resim kursu: üç bölüme ayrılmış dersler, sekiz dersin dördü izlenmiş, PDF olarak bir malzeme listesi ve “Devam et” düğmesi">
+</td>
+</tr>
+<tr>
+<td width="50%">
 <h3>Videonun bir parçası</h3>
 <p>Zaman çizelgesinde bölümleri seçin veya başlangıç ve bitiş zamanlarını yazın.</p>
 <p><a href="#g-extras">Video parçaları ve altyazılar</a> →</p>
@@ -148,7 +169,7 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 <tr>
 <td width="50%">
 <h3>İndirdiğiniz dosyaları değiştirin</h3>
-<p><strong>İndirmeler</strong> ekranında, indirdiğiniz bir videonun <strong>…</strong> menüsünden videoyu kırpabilir, sesini ayıklayabilir veya videoyu dönüştürebilirsiniz.</p>
+<p><strong>İndirmeler</strong> veya <strong>Kitaplık</strong> ekranında, indirdiğiniz bir videonun <strong>…</strong> menüsünden videoyu kırpabilir, sesini ayıklayabilir veya videoyu dönüştürebilirsiniz.</p>
 <p><a href="#g-finished">Tamamlanan indirmeler</a> →</p>
 </td>
 <td width="50%">
@@ -191,6 +212,7 @@ Dahası da var:
 
 - **Bir kez oturum açın**; özel videolar gibi hesabınızın görebildiği her şeyi indirin. Arroxy oturumu kullandığınız bir tarayıcıdan, bir çerez dosyasından veya Keşfet'ten alabilir. Siteler çok indirme yapan bir hesabı kısıtlayabilir veya yasaklayabilir; bu yüzden yedek bir hesapla oturum açmak daha güvenlidir.
 - **Dilediğiniz dosyayı kaydedin.** Doğrudan bir disk görüntüsüne, uygulamaya, arşive veya belgeye giden bir bağlantı yapıştırın; Arroxy dosyayı olduğu gibi ve kendi adıyla kaydeder. Bağlantı indirmenin ortasında çalışmaz olursa Arroxy indirdiği kısmı saklar: Aynı dosya için yeni bir bağlantı verdiğinizde Arroxy indirmeye kaldığı yerden devam eder. Site indirmeyi sürdürmeye izin vermiyorsa yeni bağlantıyla baştan başlar.
+- **Söyleneni bulun.** **Transkriptler** ekranı videolarınızda söylenenler içinde arama yapar; metni videonun yanında okursunuz.
 - **Kontrol sizde olsun.** İndirmeleri duraklatın, devam ettirin, yeniden deneyin. Karar vermeniz gerektiğinde Arroxy sorar ve yanıtınızı bekler.
 - **Komut satırından kullanın**: bir betikten veya yapay zekâ ajanının terminalinden, uygulamadakiyle aynı indirmeler ve aynı seçeneklerle.
 
@@ -293,7 +315,8 @@ Dahası da var:
 - Etiketler, bölümler ve kapak dosyanın içine yazılır; isterseniz küçük resim ve açıklama ayrı dosya olarak kaydedilir.
 - **Şarkı sözleri**: açarsanız şarkılara eklenir. Şarkının kendi sitesinde varsa oradan alınır, yoksa [lrclib.net](https://lrclib.net)'te aranır; şarkının etiketlerine yazılır ve yanına `.lrc` dosyası olarak kaydedilir. Zaten sizde olan bir şarkıya sözlerini **Şarkı sözlerini lrclib.net'ten al** ile ekleyebilirsiniz.
 - Bir listenin indirmelerinin yanında oynatma listesi dosyası (`.m3u`).
-- **Bir videoda söylenenleri okuyun**: tamamlanan video ve ses indirmelerinde bir **Transkript** sekmesi vardır. **Transkripti al** düğmesine basın; Arroxy, sitedeki altyazıların metnini zaman kodlarıyla birlikte, videoyu yeniden indirmeden saklar. Metinde sözcük arayabilir, metni kopyalayabilir, metin veya altyazı olarak kaydedebilirsiniz; yapay zekâ ajanınız da okuyabilir. **Transkriptler** ekranı, bir sözcüğü transkripti olan tüm videolarınızda bulur.
+- **Bir videoda söylenenleri okuyun**: tamamlanan video ve ses indirmelerinde bir **Transkript** sekmesi vardır. **Transkripti al** düğmesine basın; Arroxy, sitedeki altyazıların metnini zaman kodlarıyla birlikte, videoyu yeniden indirmeden saklar. Metinde sözcük arayabilir, metni kopyalayabilir, metin veya altyazı olarak kaydedebilirsiniz; yapay zekâ ajanınız da okuyabilir.
+- **Transkriptler**, kendi başına bir ekrandır: indirmelerinizde ve kendi klasörlerinizdeki altyazılarda söylenen her şeyde, ayrıca adlarda ve açıklamalarda arama yapar. Bir videoyu orada açıp metnini yanında okuyun: bir satıra basarak videoyu oradan oynatın, satırı kopyalayın veya notlarınıza kaydedin. **Dışa aktar** metnin tamamını kopyalar veya kaydeder.
 - **İndirmeyi bölümlere ayırın**: her bölüm ayrı, numaralı bir dosya olur; isterseniz dosyanın tamamı da saklanır.
 
 </details>
@@ -322,7 +345,7 @@ Dahası da var:
   </p>
 - **İndir** düğmesinin yanındaki satır, her videonun hangi kalite ve biçimde ineceğini gösterir: örneğin “en fazla 1080p, MP4”.
 - **YouTube başlıkları sizin dilinizde**: bir oynatma listesinden, kanaldan veya aramadan seçim yaparken, yükleyenlerin Arroxy'yi kullandığınız dilde ya da Ayarlar'da seçtiğiniz başka bir dilde yazdığı başlıkları görürsünüz. Dosyalar özgün başlığı korur.
-- Zaten sizde olanlar yeniden indirilmez.
+- Zaten sizde olanlar yeniden indirilmez. Kitaplığa eklediğiniz klasörlerdeki dosyalar da, etiketlerinde videonun bağlantısı varsa, buna dahildir.
 - Uzun listeler parça parça gelir; **Daha fazla listele** ve **Tümünü listele** ile devamını getirirsiniz. Çok sayıda indirme başlatmadan önce Arroxy size sorar.
 
 </details>
@@ -392,7 +415,7 @@ Dahası da var:
 <details open>
 <summary><strong><a id="g-files"></a>📁 Dosyaların konumu</strong></summary>
 
-- **Medya sunucunuza göre düzenlenmiş dosyalar**: bir kitaplık türü seçin (Müzik, Podcastler, Diziler ve programlar, Filmler, Kurslar, Kanallar ve diğerleri); her indirme, `Artist/Album/03 Title` örneğindeki gibi uygun adlarla kendi klasörüne yerleşir. İsterseniz `.nfo` bilgi dosyaları ve kapaklar da eklenir.
+- **Medya sunucunuza göre düzenlenmiş dosyalar**: bir kitaplık türü seçin (Müzik, Podcastler, Diziler ve programlar, Filmler, Kurslar, Kanallar ve diğerleri); her indirme, `Artist/Album/03 Title` örneğindeki gibi uygun adlarla kendi klasörüne yerleşir. İsterseniz `.nfo` bilgi dosyaları ve kapaklar da eklenir. Kitaplık türü yalnızca dosyaların diskte nereye kaydedileceğini belirler; **Kitaplık** ekranı, türü ne olursa olsun tüm dosyalarınızı gösterir.
 
   <p>
   <img src="tr/library-dark.webp" alt="Kitaplık türü “Müzik” olduğunda “Yalnızca ses” profilinin dosyalarının konumu: sanatçı klasörünün altında albümün adını taşıyan bir klasör ve parça numarasıyla başlığı içeren dosya adı. Örnek dosya yolu An artist/An album/03 A track">
@@ -435,10 +458,10 @@ Dahası da var:
 <details>
 <summary><strong><a id="g-finished"></a>✅ Tamamlanan indirmeler</strong></summary>
 
-- **İndirmeler** ekranında, tamamlandıkları günün altında kalırlar.
+- **İndirmeler** ekranında, tamamlandıkları günün altında kalırlar; dosyaları da [Kitaplıkta](#g-library) görünür.
 - Bugünün, son 7 günün veya son 30 günün indirmelerini görün; önce en yeni, en eski veya en büyük olanlar gelecek şekilde ya da ada göre sıralayın.
 - Klasörde gösterin, açın, yolunu veya bağlantısını kopyalayın, sitede açın, yeniden indirin ya da dosyalarını Geri Dönüşüm Kutusu'na veya Çöp Sepeti'ne taşıyın.
-- **İndirdiğiniz dosyaları sonradan değiştirin.** **İndirmeler** ekranındaki tamamlanmış bir videonun veya şarkının **…** menüsünde **Kırp**, **Sesi ayıkla** ve **Dönüştür** (videoyu H.264, H.265 veya AV1'e) bulunur; bunlar dosyanın yanında bir kopya oluşturur. Aynı menüden ses yüksekliğini eşitleyebilir, dosya türünü değiştirebilir (örneğin MKV'den MP4'e) veya bir YouTube videosundaki sponsorlu kısımları kesip çıkarabilirsiniz. Bu işlemler dosyanın kendisini değiştirir, eskisi de Geri Dönüşüm Kutusu'na veya Çöp Sepeti'ne taşınır.
+- **İndirdiğiniz dosyaları sonradan değiştirin.** **İndirmeler** veya **Kitaplık** ekranındaki tamamlanmış bir videonun veya şarkının **…** menüsünde **Kırp**, **Sesi ayıkla** ve **Dönüştür** (videoyu H.264, H.265 veya AV1'e) bulunur; bunlar dosyanın yanında bir kopya oluşturur. **İndirmeler** ekranında aynı menüden ses yüksekliğini eşitleyebilir, dosya türünü değiştirebilir (örneğin MKV'den MP4'e) veya bir YouTube videosundaki sponsorlu kısımları kesip çıkarabilirsiniz. Bu işlemler dosyanın kendisini değiştirir, eskisi de Geri Dönüşüm Kutusu'na veya Çöp Sepeti'ne taşınır.
 
   Terminalde `arroxy result list` dosyalarınızı listeler; şu komut da bunlardan birinin bir dakikalık kopyasını oluşturur: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
 
@@ -450,7 +473,51 @@ Dahası da var:
   <img src="tr/fileConvert-dark.webp" alt="İndirmesi tamamlanan bir video için “Dönüştür”: video kodeği olarak H.265 seçili ve kopyanın dosyanın yanına kaydedileceğini, dosyanın ise olduğu gibi kalacağını belirten bir not var">
   </p>
 
-- Tamamlanan indirmeler 5 saniye sonra listeden kalkabilir; dosyaları yerinde kalır.
+- Tamamlanan indirmeler 5 saniye sonra listeden kalkabilir; dosyaları diskte ve Kitaplıkta kalır.
+
+</details>
+
+<details open>
+<summary><strong><a id="g-library"></a>📚 Kitaplık</strong></summary>
+
+- **İndirdiğiniz her şey tek bir yerde**, **İndirmeler** ekranından kalktıktan çok sonra bile: her video, şarkı veya belge bir kez; her oynatma listesi, albüm veya kanal ise tek bir öğe olarak, içindekiler ve eksikleriyle birlikte. Geri kalanını tek bir düğmeyle indirirsiniz.
+- Küçük resimler veya tablo hâlinde; türe, siteye, zamana, klasörlerinize ve transkripti olup olmamasına göre filtrelerle. Arama; başlığı, sanatçıyı veya dosyayı bulur.
+- **Zaten elinizde olan klasörler**: filtrelerdeki **Klasörleriniz** başlığının altında bir video veya müzik klasörü ekleyin; dosyaları indirmelerinizin yanında görünür. Arroxy o klasörde hiçbir şeyi değiştirmez. Oradaki dosyalar değiştiğinde **Senkronize et** düğmesine basın.
+- **Her öğenin ayrıntıları**: oynatıcısı, dosyaları, geldiği indirme ve kanal, bulunduğu oynatma listeleri ve ondan oluşturulanlar.
+- **Kitaplıktan çıkar**, öğeyi siz geri koyana kadar gizler, dosyalarını ise korur. **Çöp kutusuna taşı** ise önce neyin gideceğini, neyin kalacağını söyler; kendi klasörlerinizdeki dosyalar her zaman kalır.
+
+</details>
+
+<details open>
+<summary><strong><a id="g-player"></a>▶ Oynatıcı</strong></summary>
+
+- **Videoları ve müzikleri Arroxy'de oynatın**, kaldığınız yerden. Yarıda bıraktıklarınız Kitaplığın en üstünde sizi bekler. Kendi oynatıcınızı tercih ediyorsanız Ayarlar'da **Kitaplıktakilerin oynatılacağı yer** seçeneğini değiştirin.
+- 0,5× ile 4× arasında hızlar ve sessiz kısımları 4× hızda oynatan **Sessizliği atla** seçeneği. Arroxy ikisini de her oynatma listesi veya kurs için ayrı ayrı hatırlar.
+- Altyazılar istediğiniz boyutta ve yükseklikte, koyu arka planlı veya arka plansız, daha erken veya daha geç; videoda varsa aynı anda iki dilde.
+
+  <p>
+  <img src="tr/player-dark.webp" alt="Arroxy'nin oynatıcısında 1,5× hızda, İngilizce ve İspanyolca altyazılı bir resim dersi; ayarları açık: “Sessizliği atla” ile altyazıların boyutu, yüksekliği, arka planı, zamanlaması ve ikinci dili">
+  </p>
+
+- Tam ekran, sayfanın üzerinde küçük bir pencere ya da siz Arroxy'de başka bir şey yaparken altta bir çubukta yalnızca ses.
+- Bir oynatma listesinin, albümün veya kursun bir öğesi bitince sıradaki başlar; sıradaki bir videoysa iptal etmek için birkaç saniyeniz olur.
+- AVI gibi bazı biçimler Arroxy'de oynatılamaz; tek bir düğme bunları kendi oynatıcınızda açar.
+
+</details>
+
+<details open>
+<summary><strong><a id="g-courses"></a>🎓 Kurslar ve notlar</strong></summary>
+
+- **Kurs olarak bir klasör**: Arroxy, eklediğiniz bir klasörün içinde numaralı videolardan oluşan bir klasörü kurs, onun içindeki klasörleri de kursun bölümleri sayar. Yanıldığında herhangi bir klasörü kurs yapabilir veya kurs olmaktan çıkarabilirsiniz.
+- **Neleri izlediğinizi görün**, hem ders ders hem de kursun tamamı için; sıradaki derse geçmek için **Devam et** düğmesine basın. Dersleri kendiniz de oynatıldı veya oynatılmadı olarak işaretleyebilirsiniz.
+- **Dersin yanındaki dosyalar**, örneğin PDF'ler, belgeler ve arşivler, ait oldukları ders, bölüm veya kursla birlikte görünür. PDF'ler Arroxy'de açılır, yakınlaştırma ve arama da vardır; diğerleri kendi uygulamalarında açılır.
+- **Videonun bir anına not**: video oynarken **Not** düğmesine basıp yazın, isterseniz o anın görüntüsüyle birlikte. Notlarınız videonun altında durur; birine bastığınızda video o ana gider.
+
+  <p>
+  <img src="tr/note-dark.webp" alt="5:12'de durdurulmuş bir resim dersinin altında yazılmakta olan bir not; o anın görüntüsü işaretli, notun üstünde dersin PDF'i">
+  </p>
+
+- **Notlarınız sizindir**: her videonun, seçtiğiniz bir klasörde, örneğin Obsidian kasanızda, tek bir Markdown dosyası olur. Arroxy bu dosyanın yalnızca sonuna ekleme yapar ve orada yaptığınız değişiklikleri gösterir.
 
 </details>
 
@@ -458,6 +525,8 @@ Dahası da var:
 <summary><strong>⌨ Komut satırı</strong></summary>
 
 - Yalnızca bağlantı eklemek değil, tüm indirmeler, ayarlar, profiller ve oturumlar.
+- **Kitaplığınız da**: `arroxy library list` elinizde olanları, `--go-on` ile de devam edebileceklerinizi gösterir; `arroxy folder add ~/Movies` kendi klasörlerinizden birini ekler.
+- `arroxy result list --text "<words>"` indirmelerinizde bir şeyin nerede söylendiğini bulur; `arroxy library note <id> --at 1:23 --text "<your note>"` ise o an için not klasörünüze bir not yazar.
 - `--from` ile bir dosyadan veya başka bir komutun çıktısından (pipe) alınan bağlantılar; betikler için `--json`.
 - Uygulamadaki soruların ve yanıtların aynısı terminalde; yardım, Arroxy çalışmıyorken de açılır ve onu nasıl başlatacağınızı söyler.
 
@@ -554,7 +623,7 @@ Arroxy'yi yalnızca kendi [sürümler sayfasından](https://github.com/Arroxy/ar
 
 Hangisini kaldırırsanız kaldırın ayarlarınız, oturumlarınız ve indirme listeniz o klasörde kalır. Onları da kaldırmak için bildirim alanındaki Arroxy menüsünden **Arroxy'den Çık** komutunu seçin, ardından `%LOCALAPPDATA%\Arroxy Core` klasörünü silin.
 
-Başka bir bilgisayara geçmek için bildirim alanındaki menüden **Arroxy'den Çık** komutunu seçin ve bu klasörü yeni bilgisayarda aynı yere kopyalayın. Ayarlarınız ve Arroxy'de açtığınız oturumlar da taşınır. İndirme listesi de gelir, ancak Arroxy sürücüleri birbirinden ayırt eder ve yeni bilgisayarın sürücüsünü farklı bir sürücü sayar: eski bilgisayarda yapılan indirmeler, dosyalarını kopyalasanız bile bağlı olmayan bir sürücüde görünür.
+Başka bir bilgisayara geçmek için bildirim alanındaki menüden **Arroxy'den Çık** komutunu seçin ve bu klasörü yeni bilgisayarda aynı yere kopyalayın. Ayarlarınız ve Arroxy'de açtığınız oturumlar da taşınır. İndirme listesi ve Kitaplık da gelir, ancak Arroxy sürücüleri birbirinden ayırt eder ve yeni bilgisayarın sürücüsünü farklı bir sürücü sayar: eski bilgisayarda yapılan indirmeler, dosyalarını kopyalasanız bile bağlı olmayan bir sürücüde görünür.
 
 </details>
 
@@ -602,7 +671,7 @@ Her sürümün sağlama toplamları [`SHA256SUMS`](https://github.com/Arroxy/arr
 
 ## <a id="use"></a>🚀 Kullanım
 
-Uygulamada bağlantıyı İndirmeler ekranındaki kutuya yapıştırıp Enter'a basın. Arroxy indirmeyi kuyrukta gösterir, karar vermeniz gereken bir şey varsa sorar ve bittiğinde onu aynı listede, tamamlandığı günün altında tutar.
+Uygulamada bağlantıyı İndirmeler ekranındaki kutuya yapıştırıp Enter'a basın. Arroxy indirmeyi kuyrukta gösterir, karar vermeniz gereken bir şey varsa sorar ve bittiğinde onu aynı listede, tamamlandığı günün altında tutar. Elinizde olanları bulmak, oynatmak ve düzenlemek için **Kitaplık** ekranını açın.
 
 <p>
 <img src="tr/downloads-dark.webp" alt="İndirmeler: bağlantıların yapıştırıldığı kutu, seçiminizi bekleyen bir oynatma listesi, 60 videosundan 14'ü tamamlanmış bir oynatma listesi, süren iki indirme daha, sırada iki indirme ve “Bugün” başlığının altında tamamlananlar">
@@ -623,6 +692,7 @@ Aynı işi terminalden de yapabilirsiniz: Windows'ta PowerShell veya Komut İste
 | `arroxy add "<link>"` | Bağlantıyı indirir ve sonuna kadar takip eder |
 | `arroxy plan --look-up "<link>"` | Bağlantıda ne olduğunu gösterir, indirme yapmaz |
 | `arroxy task list` | İndirmelerinizi listeler |
+| `arroxy library list` | Elinizde olanları listeler: tamamlanan indirmeler ve kendi klasörleriniz |
 | `arroxy --help` | Geri kalan her şeyi gösterir |
 
 Tırnakları kaldırmayın: birçok bağlantıda, terminal için ayrı bir anlamı olan `&` karakteri bulunur.
@@ -670,6 +740,8 @@ Sonra kendi cümlelerinizle isteyin, örneğin:
 - “Bu oynatma listesinden yalnızca en yeni 10 öğeyi MP3 olarak indir: `<link>`”
 - “Hangi indirmeler başarısız oldu, neden? Şu an indirilebilecek olanları yeniden dene.”
 - “Ben söyleyene kadar tüm indirmeleri duraklat.”
+- “Filmler klasörümü Kitaplıkta göster, çizim kursumda sırada hangi ders olduğunu da söyle.”
+- “Hangi videolarımda perspektiften söz ediliyor, kaçıncı dakikada?”
 
 Arroxy'nin açık olması gerekmez: ajanınızın ilk isteği Arroxy'yi pencere açmadan başlatır (Flatpak'ta önce Arroxy'yi açın). Windows için kurulumsuz sürümü ajana bağlayamazsınız: yükleyiciyi kullanın. Silme ayrı bir adımdır. Böylece ajanınızın uygulaması her seferinde önceden onayınızı isteyebilir. Ajan, örneğin proxy kullanmak için Arroxy'nin bağlantı ayarlarını değiştirmeden önce size sorar. Arroxy'yi bilgisayarınızda bulunan bir yt-dlp, gallery-dl ya da FFmpeg kopyasına geçirmeden önce de onayınızı ister.
 
@@ -767,7 +839,7 @@ Flatpak ile (ajanınız kullanmadan önce Arroxy'yi açın):
 
 ## <a id="privacy"></a>🔒 Gizlilik
 
-Arroxy hesap gerektirmez; indirmelerinizi, profillerinizi ve oturumlarınızı bilgisayarınızda tutar. Anonim kullanım raporları gönderir: yasaların gerektirdiği yerlerde önce sorar, diğer yerlerde raporlar açıktır. Raporları istediğiniz zaman kapatabilirsiniz. Bu raporlar Arroxy'nin sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını, YouTube'un anti-bot kodu isteyip istemediğini ve bu kodu alıp almadığını ve Arroxy'nin araçlarının hazırlanmasının nasıl sonuçlandığını içerir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zekâ ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz (diğer dosyalar için ZIP veya PDF gibi dosya türleri de bildirilir, dosya adları ise hiçbir zaman bildirilmez), değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Bu raporlar bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez. Sunucumuz ülkenizi de sayıma katar. Geri bildirim yalnızca “Gönder” düğmesine bastığınızda gönderilir ve form, tam olarak ne gönderildiğini gösterir; tanılama bilgilerini kapatmadığınız sürece Arroxy günlüğünün son satırları da bunların arasındadır. Herhangi bir bağlantı eklemeden önce size sorar. SponsorBlock'u açarsanız veya zaten sizde olan bir videoda kullanırsanız Arroxy, SponsorBlock'un sunucusundan küçük bir grup YouTube videosu için bilgi ister ve sizinkini aralarından kendisi seçer. Böylece sunucuya bunun hangi video olduğu söylenmez; ancak sunucu IP adresinizi alır. “Şarkı sözleri” seçeneğini açarsanız veya bir şarkının sözlerini alırsanız lrclib.net'e ilgili şarkının adı, sanatçısı ve süresi ile IP adresiniz iletilir.
+Arroxy hesap gerektirmez; indirmelerinizi, oynattıklarınızla birlikte Kitaplığınızı, profillerinizi ve oturumlarınızı bilgisayarınızda tutar. Anonim kullanım raporları gönderir: yasaların gerektirdiği yerlerde önce sorar, diğer yerlerde raporlar açıktır. Raporları istediğiniz zaman kapatabilirsiniz. Bu raporlar Arroxy'nin sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını, YouTube'un anti-bot kodu isteyip istemediğini ve bu kodu alıp almadığını ve Arroxy'nin araçlarının hazırlanmasının nasıl sonuçlandığını içerir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zekâ ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz (diğer dosyalar için ZIP veya PDF gibi dosya türleri de bildirilir, dosya adları ise hiçbir zaman bildirilmez), değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Bu raporlar bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez. Sunucumuz ülkenizi de sayıma katar. Geri bildirim yalnızca “Gönder” düğmesine bastığınızda gönderilir ve form, tam olarak ne gönderildiğini gösterir; tanılama bilgilerini kapatmadığınız sürece Arroxy günlüğünün son satırları da bunların arasındadır. Herhangi bir bağlantı eklemeden önce size sorar. SponsorBlock'u açarsanız veya zaten sizde olan bir videoda kullanırsanız Arroxy, SponsorBlock'un sunucusundan küçük bir grup YouTube videosu için bilgi ister ve sizinkini aralarından kendisi seçer. Böylece sunucuya bunun hangi video olduğu söylenmez; ancak sunucu IP adresinizi alır. “Şarkı sözleri” seçeneğini açarsanız veya bir şarkının sözlerini alırsanız lrclib.net'e ilgili şarkının adı, sanatçısı ve süresi ile IP adresiniz iletilir.
 
 ## <a id="help"></a>💬 Yardım ve geri bildirim
 
