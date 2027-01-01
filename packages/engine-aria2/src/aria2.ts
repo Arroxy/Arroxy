@@ -324,7 +324,9 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
                     ? engineError("file_too_big", { _tag: "final" }, e.raw)
                     : /denied|not permitted|read-only|write.protected/i.test(e.raw)
                       ? engineError("write_refused", { _tag: "final" }, e.raw)
-                      : drive(e.raw),
+                      : /no space left|not enough space/i.test(e.raw)
+                        ? engineError("no_space", backoff, e.raw)
+                        : drive(e.raw),
                 );
               case "no_room":
                 return yield* Effect.fail(engineError("no_space", backoff, e.raw));
