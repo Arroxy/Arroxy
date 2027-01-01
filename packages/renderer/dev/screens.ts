@@ -1,6 +1,6 @@
 // The ways to the screens that more than one set of pictures shows, for a
-// shot's `to` (shots.ts): the demo's (`readme`, `readme-asks`) and the finished
-// video's (`finished-video`).
+// shot's `to` (shots.ts): the demo's (`readme`, `readme-asks`), the finished
+// video's (`finished-video`) and the Library's (`own-library`).
 
 import * as fs from "node:fs";
 import path from "node:path";
@@ -8,7 +8,8 @@ import type { Page } from "playwright";
 import { artwork, palettes } from "@arroxy/dev/artwork";
 import { readme, readmeAsked } from "@arroxy/dev/catalog";
 import { finishedVideo } from "./finished.ts";
-import { headed, over, pointAway, row, scrolledTo, sectionOf, sidebar } from "./shots.ts";
+import { course, lesson } from "./ownLibrary.ts";
+import { headed, held, over, pointAway, row, scrolledTo, sectionOf, sidebar } from "./shots.ts";
 
 /** Opens the pane of the download `title` asks about, once its Download says what it makes. */
 export const choose = async (p: Page, title: string) => {
@@ -239,3 +240,77 @@ export const videoMenu = async (p: Page) => {
  * take two lines in it: a lower one cuts the menu off without an error.
  */
 export const VIDEO_MENU_SIZE = { width: 766, height: 1000 };
+
+const rowsOf = (p: Page, grid: string) => p.getByRole("grid", { name: grid }).getByRole("row");
+
+/** The Library as pictures (`own-library`), what to go on with over it, every picture in. */
+export const libraryScreen = async (p: Page) => {
+  await sidebar(p).getByRole("button", { name: "Library", exact: true }).click();
+  await rowsOf(p, "Library").filter({ hasText: course.title }).waitFor();
+  // Each is made of its file as it is asked for: until then a tile has its icon.
+  await p.waitForFunction(() => {
+    const tiles = [...document.querySelectorAll("[role=grid] [role=row]")];
+    return tiles.every((t) => t.querySelector("img") !== null);
+  });
+  await pointAway(p);
+};
+
+/** The page of the course in the Library, its lessons in their sections. */
+export const coursePage = async (p: Page) => {
+  await libraryScreen(p);
+  await rowsOf(p, "Library").filter({ hasText: course.title }).focus();
+  await p.keyboard.press("Enter");
+  await rowsOf(p, course.title).first().waitFor();
+  await pointAway(p);
+};
+
+/** The course's lesson that was left midway, gone on with and stopped at `lesson.at`, its subtitles on; answers its player. */
+export const lessonPlayed = async (p: Page) => {
+  await coursePage(p);
+  await p
+    .getByRole("button", { name: /^Go on/ })
+    .first()
+    .click();
+  const player = p.getByRole("group", { name: "Video player" });
+  await player.getByRole("button", { name: "Pause", exact: true }).click();
+  await player.getByRole("button", { name: "Show the words on the video" }).click();
+  // The same moment in every picture.
+  await player.locator("video").evaluate(
+    (v: HTMLVideoElement, at) =>
+      new Promise<void>((done) => {
+        v.addEventListener("seeked", () => done(), { once: true });
+        v.currentTime = at;
+      }),
+    lesson.at,
+  );
+  return player;
+};
+
+/** That lesson at 1.5×, with the player's settings open and a second language under its subtitles. */
+export const playerSettings = async (p: Page) => {
+  const player = await lessonPlayed(p);
+  await player.getByRole("button", { name: /^Speed: / }).click();
+  await p.getByRole("menuitemradio", { name: "1.5×" }).click();
+  await player.getByRole("button", { name: "Player settings" }).click();
+  await p.getByRole("button", { name: "Second language: None" }).click();
+  await p.getByRole("menuitemradio", { name: "Spanish" }).click();
+  const panel = await held(p.getByRole("dialog", { name: "Player settings" }));
+  await p.mouse.move(0, 0);
+  return over(await held(player), panel);
+};
+
+/** A note being written at that moment of the lesson, its words by `said` in the window's language. */
+export const noteWritten = async (p: Page, said: (language: string) => string) => {
+  const player = await lessonPlayed(p);
+  await player.getByRole("button", { name: "Note", exact: true }).click();
+  const words = await held(p.getByRole("textbox", { name: /^Note at / }));
+  const field = (
+    await words.evaluateHandle((e) => e.parentElement!.parentElement as HTMLElement)
+  ).asElement()!;
+  await p.mouse.move(0, 0);
+  const lights = over(await held(player), field);
+  return async () => {
+    await words.fill(said(await p.evaluate(() => document.documentElement.lang)));
+    return lights();
+  };
+};

@@ -6,8 +6,8 @@
 //   node packages/renderer/dev/readme-all.ts --page   makes the page of those there are
 //
 // The page is .dev/readme-pictures.html.  A computer rarely can take them all:
-// those of the finished video need the real tools (ARROXY_DEV_TOOLS), and the
-// themes a Mac's graphics card.  What this one leaves out it names, and
+// those of the finished video need the real tools (ARROXY_DEV_TOOLS), those of
+// the Library an FFmpeg, and the themes a Mac's graphics card.  What this one leaves out it names, and
 // `readme-check --release` refuses until another has taken it.
 
 import { spawnSync } from "node:child_process";

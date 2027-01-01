@@ -30,6 +30,7 @@ No ads, no account, no paid tier and no usage limits.
   <img src="https://img.shields.io/badge/Shorts-30363d?style=flat" alt="Shorts" height="22">
   <img src="https://img.shields.io/badge/MP3-30363d?style=flat" alt="MP3" height="22">
   <img src="https://img.shields.io/badge/Subtitles-30363d?style=flat" alt="Subtitles" height="22">
+  <img src="https://img.shields.io/badge/Library%20and%20player-30363d?style=flat" alt="Library and player" height="22">
   <img src="https://img.shields.io/badge/SponsorBlock-30363d?style=flat" alt="SponsorBlock" height="22">
   <img src="https://img.shields.io/badge/Command%20line-30363d?style=flat" alt="Command line" height="22">
   <img src="https://img.shields.io/badge/Thousands%20of%20sites-30363d?style=flat" alt="Thousands of sites" height="22">
@@ -130,6 +131,32 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 </tr>
 <tr>
 <td width="50%">
+<h3>A Library of what you have</h3>
+<p>Everything you downloaded, in one place, beside the folders of videos and music you already had. Find it with filters, play it in Arroxy and go on where you stopped.</p>
+<p><a href="#g-library">Library</a> · <a href="#g-player">Player</a> →</p>
+</td>
+<td width="50%">
+<picture>
+<source media="(prefers-color-scheme: light)" srcset="docs/readme/tableShelf-light.webp">
+<img src="docs/readme/tableShelf-dark.webp" alt="The Library: an album, films, family videos and a course as pictures, a course and a video to go on with above them, and the filters in a column beside them">
+</picture>
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Courses and notes</h3>
+<p>A folder of numbered lessons shows as a course, with its sections, its PDFs and what you have watched. Write a note at any moment of a video: it is kept in a Markdown file in a folder of yours.</p>
+<p><a href="#g-courses">Courses and notes</a> →</p>
+</td>
+<td width="50%">
+<picture>
+<source media="(prefers-color-scheme: light)" srcset="docs/readme/tableCourse-light.webp">
+<img src="docs/readme/tableCourse-dark.webp" alt="A painting course in the Library: its lessons in three sections, four of the eight watched, a list of materials as a PDF, and the Go on button">
+</picture>
+</td>
+</tr>
+<tr>
+<td width="50%">
 <h3>Part of a video</h3>
 <p>Pick chapters on a timeline, or type when to start and stop.</p>
 <p><a href="#g-extras">Parts and subtitles</a> →</p>
@@ -170,7 +197,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 <tr>
 <td width="50%">
 <h3>Change what you downloaded</h3>
-<p>Trim a finished video, extract its sound or convert it, from its <strong>…</strong> menu in <strong>Downloads</strong>.</p>
+<p>Trim a finished video, extract its sound or convert it, from its <strong>…</strong> menu in <strong>Downloads</strong> or the <strong>Library</strong>.</p>
 <p><a href="#g-finished">Finished downloads</a> →</p>
 </td>
 <td width="50%">
@@ -222,6 +249,7 @@ And more:
 
 - **Sign in once** to download what your account can see, such as private videos. Arroxy can take the sign-in from a browser you use, from a cookies file or from Explore. A site can limit or ban an account that downloads a lot, so a spare account is the safer one to sign in with.
 - **Save any file.** Paste a link that leads straight to a disk image, an app, an archive or a document, and Arroxy saves it as it is, under its own name. If the link stops working midway, Arroxy keeps what it has: give it a new link to the same file, and it continues from there, or starts over where the site can't continue a file.
+- **Find what was said.** **Transcripts** searches the words of your videos, and you read the text beside the video.
 - **Stay in control.** Pause, resume and retry downloads. When a download needs a decision from you, it asks and waits.
 - **Use it from the command line**, from a script or from an AI agent's terminal, with the same downloads and the same choices as the app.
 
@@ -348,7 +376,8 @@ And more:
 - Tags, chapters and the cover written into the file; the thumbnail and description as files if you want them.
 - **Lyrics** for songs, if you turn it on: from the song's own site where it has them, else looked up at [lrclib.net](https://lrclib.net); in the song's tags and as an `.lrc` file beside it. **Get lyrics from lrclib.net** adds them to a song you already have.
 - A playlist file (`.m3u`) beside a list's downloads.
-- **Read what a video says**: a finished video or audio download has a **Transcript** tab. Press **Get the transcript**, and Arroxy keeps the text of the captions on the site, with times, without downloading the video again. Find words in it, copy it, or save it as text or subtitles; your AI agent can read it too. The **Transcripts** page finds a word in all your videos that have one.
+- **Read what a video says**: a finished video or audio download has a **Transcript** tab. Press **Get the transcript**, and Arroxy keeps the text of the captions on the site, with times, without downloading the video again. Find words in it, copy it, or save it as text or subtitles; your AI agent can read it too.
+- **Transcripts**, a page of its own, searches all that is said in your downloads and in the subtitles of your own folders, and their names and descriptions too. Open a video there to read its text beside it: press a line to play from it, copy it or save it to your notes. **Export** copies or saves the whole text.
 - **Split a download into chapters**, each its own numbered file, and keep the whole one too if you want.
 
 </details>
@@ -386,7 +415,7 @@ And more:
   </p>
 - A line beside **Download** says what each video comes as, such as "up to 1080p, MP4".
 - **YouTube titles in your language**: when you choose from a playlist, channel or search, you see the titles uploaders wrote in the language you use Arroxy in, or in another you pick in Settings. Files keep the original title.
-- What you already have isn't downloaded again.
+- What you already have isn't downloaded again. That counts files in the folders you added to the Library too, when a file's tags hold the video's link.
 - Long lists come in parts, with **List more** and **List all**; Arroxy asks before starting a very large number of downloads.
 
 </details>
@@ -468,7 +497,7 @@ And more:
 <details open>
 <summary><strong><a id="g-files"></a>📁 Where files go</strong></summary>
 
-- **Files sorted for your media server**: pick a library type (Music, Podcasts, Shows, Films, Courses, Channels and more) and each download lands in its own folder with names to match, such as `Artist/Album/03 Title`, with `.nfo` info files and covers if you want them.
+- **Files sorted for your media server**: pick a library type (Music, Podcasts, Shows, Films, Courses, Channels and more) and each download lands in its own folder with names to match, such as `Artist/Album/03 Title`, with `.nfo` info files and covers if you want them. The library type only says where files go on the disk; the **Library** page shows your files whatever their type.
 
   <p>
   <picture>
@@ -514,10 +543,10 @@ And more:
 <details>
 <summary><strong><a id="g-finished"></a>✅ Finished downloads</strong></summary>
 
-- They stay in **Downloads**, under the day they ended.
+- They stay in **Downloads**, under the day they ended, and their files show in the [Library](#g-library).
 - See today's or the last 7 or 30 days', and sort them by newest, oldest, largest or name.
 - Show in folder, open, copy the path or the link, open it at the site, download it again, or move its files to the Recycle Bin or the trash.
-- **Change what you already downloaded.** The **…** menu of a finished video or song in **Downloads** has **Trim**, **Extract audio** and **Convert** (a video to H.264, H.265 or AV1), which make a copy beside the file. It can also even out the loudness, change the container, such as from MKV to MP4, or cut the sponsors out of a YouTube video; each of these changes the file itself, and the old one goes to the Recycle Bin or the trash.
+- **Change what you already downloaded.** The **…** menu of a finished video or song, in **Downloads** or the **Library**, has **Trim**, **Extract audio** and **Convert** (a video to H.264, H.265 or AV1), which make a copy beside the file. In **Downloads**, it can also even out the loudness, change the container, such as from MKV to MP4, or cut the sponsors out of a YouTube video; each of these changes the file itself, and the old one goes to the Recycle Bin or the trash.
 
   In a terminal, `arroxy result list` shows your files, and this makes a one-minute copy of one: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
 
@@ -535,7 +564,57 @@ And more:
   </picture>
   </p>
 
-- Finished downloads can leave the list after 5 seconds; their files stay.
+- Finished downloads can leave the list after 5 seconds; their files stay, on the disk and in the Library.
+
+</details>
+
+<details open>
+<summary><strong><a id="g-library"></a>📚 Library</strong></summary>
+
+- **Everything you downloaded, in one place**, long after it has left **Downloads**: each video, song or document once, and each playlist, album or channel as one, with what it holds and what is missing. One button downloads the rest.
+- As pictures or as a table, with filters for the kind, the site, the time, your folders, and with or without a transcript. Search finds a title, an artist or a file.
+- **Folders you already have**: add a folder of videos or music under **Your folders**, in the filters, and its files show beside your downloads. Arroxy never changes anything in it. Press **Sync** when files there have changed.
+- **Each thing's details**: its player, its files, the download and the channel it came from, the playlists it is part of, and what was made from it.
+- **Take out of the Library** hides a thing until you put it back; its files stay. **Move to trash** first says what goes and what stays; files in your own folders always stay.
+
+</details>
+
+<details open>
+<summary><strong><a id="g-player"></a>▶ Player</strong></summary>
+
+- **Play videos and music in Arroxy**, from where you stopped. What you left midway waits at the top of the Library. If you'd rather use your own player, set **Where the Library plays** in Settings.
+- Speeds from 0.5× to 4×, and **Skip silence**, which plays quiet parts at 4×. Arroxy keeps both for each playlist or course.
+- Subtitles at the size and height you like, on a dark background or without one, earlier or later, and in two languages at once when the video has them.
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/player-light.webp">
+    <img src="docs/readme/player-dark.webp" alt="A painting lesson in Arroxy's player at 1.5×, with subtitles in English and Spanish, and its settings open: Skip silence, and the subtitles' size, height, background, timing and second language">
+  </picture>
+  </p>
+
+- Full screen, a small window over the page, or only the sound in a bar at the bottom while you do something else in Arroxy.
+- When a part of a playlist, album or course ends, the next one starts. If that is a video, you first have a few seconds to cancel it.
+- Some formats, such as AVI, don't play in Arroxy; one button opens them in your own player.
+
+</details>
+
+<details open>
+<summary><strong><a id="g-courses"></a>🎓 Courses and notes</strong></summary>
+
+- **A folder as a course**: in a folder you added, Arroxy takes a folder of numbered videos for a course, and the folders in it for its sections. Where it is wrong, say yourself which folders are courses and which aren't.
+- **See what you have watched**, lesson by lesson and for the whole course, and press **Go on** for the next lesson. You can mark lessons as played or not played yourself.
+- **Files beside a lesson**, such as PDFs, documents and archives, show with the lesson, section or course they belong to. A PDF opens in Arroxy, with zoom and search; the others open in their own app.
+- **Notes at a moment**: press **Note** while a video plays and write, with the picture of that moment if you want it. Your notes stand under the video, and a press on one goes to its moment.
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/note-light.webp">
+    <img src="docs/readme/note-dark.webp" alt="A note being written under a painting lesson stopped at 5:12, with the picture of that moment ticked, and the lesson's PDF above it">
+  </picture>
+  </p>
+
+- **Your notes are yours**: each video has one Markdown file in a folder you pick, such as your Obsidian vault. Arroxy only adds to the end of it, and shows what you change there.
 
 </details>
 
@@ -543,6 +622,8 @@ And more:
 <summary><strong>⌨️ Command line</strong></summary>
 
 - Every download, setting, profile and sign-in, not only adding links.
+- **Your Library too**: `arroxy library list` shows what you have, and with `--go-on` what you can go on with; `arroxy folder add ~/Movies` adds a folder of yours.
+- `arroxy result list --text "<words>"` finds where your downloads say something, and `arroxy library note <id> --at 1:23 --text "<your note>"` writes a note at that moment, in your folder for notes.
 - Links from a file or a pipe with `--from`; `--json` for scripts.
 - The same questions and answers as the app, in the terminal; help that works with no Arroxy running and says how to start it.
 
@@ -642,7 +723,7 @@ Download Arroxy only from its [releases](https://github.com/Arroxy/arroxy/releas
 
 Uninstalling either one keeps your settings, sign-ins and downloads list in that folder. To remove them too, choose **Quit Arroxy** in its tray menu, then delete `%LOCALAPPDATA%\Arroxy Core`.
 
-To move to another PC, choose **Quit Arroxy** in the tray menu and copy that folder to the same place on the new PC. Your settings and the sign-ins you made in Arroxy come along. So does the downloads list, but Arroxy tells drives apart, and to it the new PC's drive is a different one: downloads made on the old PC show as on a drive that isn't connected, even if you copy their files over.
+To move to another PC, choose **Quit Arroxy** in the tray menu and copy that folder to the same place on the new PC. Your settings and the sign-ins you made in Arroxy come along. So do the downloads list and the Library, but Arroxy tells drives apart, and to it the new PC's drive is a different one: downloads made on the old PC show as on a drive that isn't connected, even if you copy their files over.
 
 </details>
 
@@ -690,7 +771,7 @@ For a second opinion, upload the file to [VirusTotal](https://www.virustotal.com
 
 ## <a id="use"></a>🚀 Use it
 
-In the app, paste a link into the box on Downloads and press Enter. Arroxy shows the download in the queue, asks if it needs a decision, and keeps it there when it is finished, under the day it ended.
+In the app, paste a link into the box on Downloads and press Enter. Arroxy shows the download in the queue, asks if it needs a decision, and keeps it there when it is finished, under the day it ended. To find, play and sort out what you have, open **Library**.
 
 <p>
 <picture>
@@ -720,6 +801,7 @@ The same job from a terminal: PowerShell or Command Prompt on Windows, any shell
 | `arroxy add "<link>"` | Downloads it, following it to the end |
 | `arroxy plan --look-up "<link>"` | Shows what it holds, without downloading |
 | `arroxy task list` | Lists your downloads |
+| `arroxy library list` | Lists what you have: finished downloads and your own folders |
 | `arroxy --help` | Shows everything else |
 
 Keep the quotes: many links hold an `&`, which a terminal takes for its own.
@@ -770,6 +852,8 @@ Then ask in your own words, for example:
 - "Download this playlist as MP3, only the 10 newest: `<link>`"
 - "Which downloads failed, and why? Retry the ones that can work now."
 - "Pause all downloads until I say so."
+- "Show my Movies folder in the Library, and tell me which lesson of my drawing course comes next."
+- "Which of my videos talk about perspective, and when?"
 
 Arroxy needn't be open: your agent's first request starts it, with no window (with the Flatpak, open Arroxy first). The no-install Windows version can't be connected: use the installer. Deleting is a step of its own, so your agent's app can ask you first each time. An agent also asks you before it changes how Arroxy connects, such as through a proxy, or switches it to a copy of yt-dlp, gallery-dl or FFmpeg found on your computer.
 
@@ -867,7 +951,7 @@ With the `tar.gz`, after its first start:
 
 ## <a id="privacy"></a>🔒 Privacy
 
-Arroxy has no account and keeps your downloads, profiles and sign-ins on your computer. It sends anonymous usage reports: where the law asks, it asks first; elsewhere they are on. You can turn them off at any time. They say its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, whether YouTube asked for an anti-bot code and got one, and how setting up its tools went. They also say how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files (and the type of those other files, such as ZIP or PDF, never their names), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. They never hold your links, files, sign-ins or a setting's value. Our server also counts your country. Feedback is sent only when you press Send, and the form shows exactly what it carries, the last lines of Arroxy's log among it unless you turn diagnostics off. It asks before it adds any link. If you turn on SponsorBlock, or use it on a video you have, Arroxy asks SponsorBlock's server about a small group of YouTube videos and picks yours out itself, so the server isn't told which one it is; it does get your IP address. If you turn on Lyrics or get them for a song, lrclib.net receives that song's title, artist and length, and your IP address.
+Arroxy has no account and keeps your downloads, your Library with what you played, your profiles and your sign-ins on your computer. It sends anonymous usage reports: where the law asks, it asks first; elsewhere they are on. You can turn them off at any time. They say its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, whether YouTube asked for an anti-bot code and got one, and how setting up its tools went. They also say how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files (and the type of those other files, such as ZIP or PDF, never their names), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. They never hold your links, files, sign-ins or a setting's value. Our server also counts your country. Feedback is sent only when you press Send, and the form shows exactly what it carries, the last lines of Arroxy's log among it unless you turn diagnostics off. It asks before it adds any link. If you turn on SponsorBlock, or use it on a video you have, Arroxy asks SponsorBlock's server about a small group of YouTube videos and picks yours out itself, so the server isn't told which one it is; it does get your IP address. If you turn on Lyrics or get them for a song, lrclib.net receives that song's title, artist and length, and your IP address.
 
 ## <a id="help"></a>💬 Help and feedback
 

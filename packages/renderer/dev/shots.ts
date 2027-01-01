@@ -24,6 +24,7 @@ import { lay, overlaid } from "../test/screens/overlay.ts";
 import { standInScript } from "../test/screens/shell.ts";
 import { corePath } from "./core.ts";
 import { openFinished } from "./finished.ts";
+import { openLibrary } from "./ownLibrary.ts";
 import { BUTTONS, framed, type Side } from "./frame.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -128,8 +129,14 @@ export const headed = (p: Page, starts: string) =>
 /** A scenario's window, open: its address, and the data folder of its daemon. */
 export type Up = { readonly url: string; readonly data: string };
 
-/** What a shot's daemon holds: a dev scenario, or `finished-video`, which runs the real tools (finished.ts). */
-export type State = "readme" | "readme-asks" | "finished-video";
+// The states a shot may be of, in the order they are taken in.
+const states = ["readme", "readme-asks", "finished-video", "own-library"] as const;
+/**
+ * What a shot's daemon holds: a dev scenario; `finished-video`, which runs the
+ * real tools (finished.ts); or `own-library`, a Library with a person's own
+ * folders, whose videos FFmpeg makes (ownLibrary.ts).
+ */
+export type State = (typeof states)[number];
 
 /**
  * A shot: `to` moves the window to it from Downloads and answers what the
@@ -421,7 +428,11 @@ export const withWindow = async (b: Browser, state: State, use: (up: Up) => Prom
   let stop = () => endScenario(folder);
   try {
     const opened =
-      state === "finished-video" ? await openFinished(folder) : await openScenario(state, folder);
+      state === "finished-video"
+        ? await openFinished(folder)
+        : state === "own-library"
+          ? await openLibrary(folder)
+          : await openScenario(state, folder);
     ({ stop } = opened);
     const { data } = opened;
     const server = await preview({
@@ -474,7 +485,7 @@ export const takeAll = async (
   },
 ) => {
   const scenarioOf = (s: Shot): State => s.scenario ?? "readme";
-  const together = (["readme", "readme-asks", "finished-video"] as const).map((scenario) => ({
+  const together = states.map((scenario) => ({
     scenario,
     themes,
     its: shots.filter(([, s]) => scenarioOf(s) === scenario && !s.alone),

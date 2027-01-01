@@ -1,9 +1,10 @@
 // The README's screenshots and its share card, all but the two boxes at its top
 // (readme-ways.ts) and the themes (readme-themes.ts), made from the window the
 // app ships: the `readme` and `readme-asks` dev scenarios
-// (@arroxy/dev/scenarios), and a finished video made with the real tools
-// (finished.ts), each on its own daemon and fixture site, offline, its window
-// opened headless (shots.ts).
+// (@arroxy/dev/scenarios), a finished video made with the real tools
+// (finished.ts), and a Library with a person's own folders (ownLibrary.ts),
+// each on its own daemon and fixture site, offline, its window opened headless
+// (shots.ts).
 //
 // Each shot is in light and dark (docs/readme/<shot>-<theme>.webp, lossy
 // WebP), which GitHub shows by the reader's theme through <picture>, dark
@@ -21,7 +22,8 @@
 //
 // It builds the renderer first, and replaces the files of every shot, or of
 // the shots named (`shots` below, and `banner`); without a dev tools cache
-// (`ARROXY_DEV_TOOLS`), every shot is all but those of the finished video.
+// (`ARROXY_DEV_TOOLS`), every shot is all but those of the finished video, and
+// without an FFmpeg either, those of the Library.
 // Run it again after a change to what a shot shows, and commit the files;
 // docs/readme/pictures.json says which version each was taken of.
 // `--lang` takes them in other languages of the app's, `all` for every one and
@@ -29,7 +31,8 @@
 // README in that language beside it: the window's words change, and the demo's
 // titles stay.  Those are dark alone, which halves what fifteen languages add
 // to the repository.  What the shortcut's picture and the card say beside the
-// app's own words is in readme-words.json.  `--card` writes only the English
+// app's own words, and the note a person writes, is in readme-words.json.
+// `--card` writes only the English
 // card, as a PNG at twice its size, for a post of its own, and touches nothing
 // of the README's.  GitHub's social preview, 1280×640, is its middle:
 //
@@ -50,6 +53,7 @@ import { devToolsFolder } from "@arroxy/os/devTools";
 import { blobOf, readmeIn } from "../../../scripts/readme-check.ts";
 import { oneAtATime, picturesWereTaken } from "../../../scripts/readme-pictures.ts";
 import { launch } from "../test/screens/window.ts";
+import { canMakeLibrary } from "./ownLibrary.ts";
 import { escaped, onPage, pictureUrl, wordsIn } from "./readme-pages.ts";
 import {
   AGENTS_SIZE,
@@ -59,13 +63,17 @@ import {
   chaptersPicked,
   choose,
   chooseVideo,
+  coursePage,
   editorGroup,
   explore,
   EXPLORE_WIDTH,
   exploreBesideDownloads,
   lessons,
+  libraryScreen,
+  noteWritten,
   onlyFinished,
   pasteOne,
+  playerSettings,
   profileEditor,
   profilePerLesson,
   sectionsLit,
@@ -441,6 +449,29 @@ const shots: Record<string, Shot> = {
   },
   dolby: { scenario: "readme-asks", to: (p) => askedAt(p, readmeAsked.dolby.title, "Sound") },
   part: { scenario: "readme-asks", alone: true, to: chaptersPicked },
+  // The Library's two rows of the features' table: what to go on with and the
+  // filters, and a course's page.
+  tableShelf: { scenario: "own-library", size: inTable(1020), to: libraryScreen },
+  tableCourse: { scenario: "own-library", size: inTable(900), to: coursePage },
+  // Alone, both: a lesson that plays moves where it was left.
+  // Tall enough for its settings where a long word takes a second line.
+  player: {
+    scenario: "own-library",
+    alone: true,
+    size: { width: 766, height: 766 },
+    to: playerSettings,
+  },
+  note: {
+    scenario: "own-library",
+    alone: true,
+    to: (p) =>
+      noteWritten(p, (language) => {
+        const { lessonNote } = wordsIn(language);
+        if (lessonNote === undefined)
+          throw new Error(`readme-words.json has no lessonNote in ${language}`);
+        return lessonNote;
+      }),
+  },
 };
 
 // The download shortcut's picture: its keys beside `png`, the row it started, or `stacked` above it.
@@ -619,12 +650,14 @@ try {
   else {
     // Those that need the real tools are left out where there are none, unless named.
     const missing = (s: Shot) =>
-      only.length === 0 && s.scenario === "finished-video" && devToolsFolder() === undefined;
+      only.length === 0 &&
+      ((s.scenario === "finished-video" && devToolsFolder() === undefined) ||
+        (s.scenario === "own-library" && !canMakeLibrary()));
     const taken = Object.entries(shots).filter(([n, s]) => wanted(n) && !missing(s));
     const left = Object.entries(shots).filter(([, s]) => missing(s));
     if (left.length > 0)
       console.log(
-        `Not taken, as they need a dev tools cache (ARROXY_DEV_TOOLS): ${left.map(([n]) => n).join(", ")}`,
+        `Not taken, as they need a dev tools cache (ARROXY_DEV_TOOLS), or an FFmpeg for the Library's: ${left.map(([n]) => n).join(", ")}`,
       );
     const save = async (name: string, scheme: Scheme, language: string, png: Buffer, up: Up) =>
       savePicture(

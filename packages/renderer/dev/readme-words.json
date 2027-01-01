@@ -9,7 +9,8 @@
     "answer": "All three downloads are complete.",
     "ctrl": "Ctrl",
     "shift": "Shift",
-    "note": "From the link you copied, with Arroxy's window closed"
+    "note": "From the link you copied, with Arroxy's window closed",
+    "lessonNote": "Grey first, then the warm colour. Tilt the paper before it dries."
   },
   "ar": {
     "slogan": ["الصق رابطًا،", "أو تصفّح مباشرةً."],
@@ -21,7 +22,8 @@
     "answer": "اكتملت التنزيلات الثلاثة.",
     "ctrl": "Ctrl",
     "shift": "Shift",
-    "note": "من الرابط الذي نسخته، ونافذة Arroxy مغلقة"
+    "note": "من الرابط الذي نسخته، ونافذة Arroxy مغلقة",
+    "lessonNote": "الرمادي أولًا، ثم اللون الدافئ. إمالة الورقة قبل أن تجف."
   },
   "de": {
     "slogan": ["Link einfügen", "oder stöbern."],
@@ -33,7 +35,8 @@
     "answer": "Alle drei Downloads sind fertig.",
     "ctrl": "Strg",
     "shift": "Umschalt",
-    "note": "Mit dem kopierten Link gestartet, bei geschlossenem Arroxy-Fenster"
+    "note": "Mit dem kopierten Link gestartet, bei geschlossenem Arroxy-Fenster",
+    "lessonNote": "Erst Grau, dann die warme Farbe. Blatt kippen, bevor es trocknet."
   },
   "es": {
     "slogan": ["Pega un enlace", "o solo navega."],
@@ -45,7 +48,8 @@
     "answer": "Las tres descargas ya terminaron.",
     "ctrl": "Ctrl",
     "shift": "Shift",
-    "note": "Del enlace que copiaste, con la ventana de Arroxy cerrada"
+    "note": "Del enlace que copiaste, con la ventana de Arroxy cerrada",
+    "lessonNote": "Primero el gris, luego el color cálido. Inclinar el papel antes de que se seque."
   },
   "fr": {
     "slogan": ["Collez un lien,", "ou naviguez."],
@@ -57,7 +61,8 @@
     "answer": "Les trois téléchargements sont terminés.",
     "ctrl": "Ctrl",
     "shift": "Shift",
-    "note": "Depuis le lien que vous avez copié, fenêtre d'Arroxy fermée"
+    "note": "Depuis le lien que vous avez copié, fenêtre d'Arroxy fermée",
+    "lessonNote": "D'abord le gris, puis la couleur chaude. Incliner la feuille avant que ça sèche."
   },
   "it": {
     "slogan": ["Incolla un link,", "oppure naviga."],
@@ -69,7 +74,8 @@
     "answer": "Tutti e tre i download sono completati.",
     "ctrl": "Ctrl",
     "shift": "Shift",
-    "note": "Dal link che hai copiato, con la finestra di Arroxy chiusa"
+    "note": "Dal link che hai copiato, con la finestra di Arroxy chiusa",
+    "lessonNote": "Prima il grigio, poi il colore caldo. Inclinare il foglio prima che asciughi."
   },
   "ja": {
     "slogan": ["リンクを貼るか、", "そのままブラウズ。"],
@@ -81,7 +87,8 @@
     "answer": "3 本ともダウンロードが完了しました。",
     "ctrl": "Ctrl",
     "shift": "Shift",
-    "note": "コピーしたリンクから、Arroxy のウィンドウを閉じたままダウンロード"
+    "note": "コピーしたリンクから、Arroxy のウィンドウを閉じたままダウンロード",
+    "lessonNote": "先にグレー、次に暖色。乾く前に紙を傾ける。"
   },
   "ko": {
     "slogan": ["링크를 붙여 넣거나", "그냥 둘러보세요."],
@@ -93,7 +100,8 @@
     "answer": "세 편 모두 다운로드됐습니다.",
     "ctrl": "Ctrl",
     "shift": "Shift",
-    "note": "복사한 링크로, Arroxy 창을 닫아 둔 채 다운로드"
+    "note": "복사한 링크로, Arroxy 창을 닫아 둔 채 다운로드",
+    "lessonNote": "회색 먼저, 그다음 따뜻한 색. 마르기 전에 종이 기울이기."
   },
   "nl": {
     "slogan": ["Plak een link", "of kijk rond."],
@@ -105,7 +113,8 @@
     "answer": "Alle drie de downloads zijn klaar.",
     "ctrl": "Ctrl",
     "shift": "Shift",
-    "note": "Via de link die je hebt gekopieerd, met het venster van Arroxy gesloten"
+    "note": "Via de link die je hebt gekopieerd, met het venster van Arroxy gesloten",
+    "lessonNote": "Eerst grijs, dan de warme kleur. Papier kantelen voor het droogt."
   },
   "pl": {
     "slogan": ["Wklej link", "albo przeglądaj."],
@@ -117,7 +126,8 @@
     "answer": "Wszystkie trzy filmy zostały pobrane.",
     "ctrl": "Ctrl",
     "shift": "Shift",
-    "note": "Ze skopiowanego linku, przy zamkniętym oknie Arroxy"
+    "note": "Ze skopiowanego linku, przy zamkniętym oknie Arroxy",
+    "lessonNote": "Najpierw szary, potem ciepły kolor. Przechylić kartkę, zanim wyschnie."
   },
   "pt-BR": {
     "slogan": ["Cole um link", "ou só navegue."],
@@ -129,7 +139,8 @@
     "answer": "Os três downloads foram concluídos.",
     "ctrl": "Ctrl",
     "shift": "Shift",
-    "note": "Do link que você copiou, com a janela do Arroxy fechada"
+    "note": "Do link que você copiou, com a janela do Arroxy fechada",
+    "lessonNote": "Primeiro o cinza, depois a cor quente. Inclinar o papel antes de secar."
   },
   "ru": {
     "slogan": ["Вставьте ссылку", "или откройте сайт."],
@@ -141,7 +152,8 @@
     "answer": "Все три загрузки завершены.",
     "ctrl": "Ctrl",
     "shift": "Shift",
-    "note": "По скопированной ссылке, при закрытом окне Arroxy"
+    "note": "По скопированной ссылке, при закрытом окне Arroxy",
+    "lessonNote": "Сначала серый, потом тёплый цвет. Наклонить лист, пока не высох."
   },
   "tr": {
     "slogan": ["Bağlantı yapıştırın", "ya da gezinin."],
@@ -153,7 +165,8 @@
     "answer": "Üç indirme de tamamlandı.",
     "ctrl": "Ctrl",
     "shift": "Shift",
-    "note": "Kopyaladığınız bağlantıdan, Arroxy penceresi kapalıyken"
+    "note": "Kopyaladığınız bağlantıdan, Arroxy penceresi kapalıyken",
+    "lessonNote": "Önce gri, sonra sıcak renk. Kâğıdı kurumadan eğ."
   },
   "uk": {
     "slogan": ["Вставте посилання", "або відкрийте сайт."],
@@ -165,7 +178,8 @@
     "answer": "Усі три завантаження завершено.",
     "ctrl": "Ctrl",
     "shift": "Shift",
-    "note": "За скопійованим посиланням, коли вікно Arroxy закрите"
+    "note": "За скопійованим посиланням, коли вікно Arroxy закрите",
+    "lessonNote": "Спершу сірий, потім теплий колір. Нахилити папір, поки не висох."
   },
   "zh-Hans": {
     "slogan": ["粘贴链接，", "或直接浏览。"],
@@ -177,7 +191,8 @@
     "answer": "三部影片都下载完成了。",
     "ctrl": "Ctrl",
     "shift": "Shift",
-    "note": "来自你复制的链接，Arroxy 窗口全程未打开"
+    "note": "来自你复制的链接，Arroxy 窗口全程未打开",
+    "lessonNote": "先上灰色，再上暖色。趁纸没干，把纸斜一斜。"
   },
   "zh-Hant": {
     "slogan": ["貼上連結，", "或直接瀏覽。"],
@@ -189,6 +204,7 @@
     "answer": "三部影片都下載完成了。",
     "ctrl": "Ctrl",
     "shift": "Shift",
-    "note": "來自您複製的連結，Arroxy 視窗全程未開啟"
+    "note": "來自您複製的連結，Arroxy 視窗全程未開啟",
+    "lessonNote": "先上灰色，再上暖色。趁還沒乾，把紙傾斜。"
   }
 }

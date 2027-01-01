@@ -15,6 +15,8 @@ export type Words = Record<
   "paste" | "pasteLine" | "ask" | "request" | "used" | "answer" | "ctrl" | "shift" | "note",
   string
 > & {
+  /** What a person writes on a moment of a painting lesson; missing until it is translated. */
+  readonly lessonNote?: string;
   /** The card's two lines, as arroxy.com has them. */
   readonly slogan: readonly [string, string];
 };
