@@ -3402,14 +3402,17 @@ const straightFileOf: StraightFiles["of"] = (data, picks, run) => {
     format: pick.format,
     from,
     as: named(`${pick.format}.${ending}`),
-    own: directFileOf(data, "") !== undefined,
   };
 };
 // What a site's refusal of a file with this status is.
 const refusedWith = (status: number): DownloaderError =>
   classify([`ERROR: unable to download video data: HTTP Error ${status}: refused`]);
 /** The links yt-dlp finds lead straight to a file. */
-export const straightFiles: StraightFiles = { of: straightFileOf, refusedWith };
+export const straightFiles: StraightFiles = {
+  of: straightFileOf,
+  isOwn: (data) => isObj(data) && directFileOf(data, "") !== undefined,
+  refusedWith,
+};
 
 // A format's address as `Seen` has it, without its query.
 const addressOf = (format: Obj) => str(format, "url")?.replace(/[?#].*$/s, "");

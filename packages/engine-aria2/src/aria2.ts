@@ -16,7 +16,7 @@
 
 import { Effect, FileSystem, Result, Stream } from "effect";
 import type { Continues, Downloader, Instance, StraightFiles } from "@arroxy/engine/downloader";
-import { type Has, type Held, HoldFailed, type Holds } from "@arroxy/engine/hold";
+import { type Has, type Held, HoldFailed } from "@arroxy/engine/hold";
 import {
   type Asked,
   cameWhole,
@@ -32,7 +32,7 @@ import {
   type Fetched,
   Spawner,
 } from "@arroxy/engine/values";
-import { ofVersion, programFor, Stopped, takesRoute, versionOf } from "./program.ts";
+import { ofVersion, programFor, Stopped, takesRoute, type Version, versionOf } from "./program.ts";
 
 // Smaller files come over one connection before several would pay.
 const LEAST = 16 * 1024 * 1024;
@@ -63,14 +63,15 @@ const nameOf = (picks: FetchArgs["picks"]): string | undefined => {
     : pick.format.replace(/[^\w-]/g, "_");
 };
 // A word that names one version: a weak tag says only that two are alike.
-const versionSaid = (s: Seen) => ({
+const versionSaid = (s: Seen): Version => ({
+  at: s.at,
   tag: s.tag?.startsWith('"') === true ? s.tag : "",
   date: s.date ?? "",
 });
 const seenAs = (has: Has): Seen => {
-  const { tag, date } = versionOf(has);
+  const { at, tag, date } = versionOf(has);
   return {
-    at: "",
+    at,
     size: has.size,
     ...(tag === "" ? {} : { tag }),
     ...(date === "" ? {} : { date }),
@@ -106,74 +107,85 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
           (c) => c.is,
         );
 
-      const takeOver = (a: FetchArgs, holds: Holds, name: string, kept: boolean) =>
-        Effect.gen(function* () {
-          yield* Effect.mapError(holds.drop(name), ofHold);
-          if (kept) yield* a.report.beganAgain?.("cannot") ?? Effect.void;
-          return yield* other.fetch(a);
-        });
-
       const fetch: Instance["fetch"] = (a) =>
         Effect.gen(function* () {
           const { holds, run } = a;
           const most = run.mostConnections ?? 1;
           const name = nameOf(a.picks);
           if (holds === undefined || name === undefined) return yield* other.fetch(a);
-          let kept = a.fresh ? undefined : yield* Effect.mapError(holds.kept(name), ofHold);
+          const own = files.isOwn(a.data) && a.fresh !== true;
+          const keptNow = Effect.mapError(holds.kept(name), ofHold);
+          // The one way to the other downloader, which begins the file again:
+          // nothing held is left behind for a later fetch to go on from, and a
+          // person's own goes only on their word.
+          const toOther = Effect.gen(function* () {
+            const kept = a.fresh === true ? undefined : yield* keptNow;
+            if (kept !== undefined && own) return yield* Effect.fail(startsOver("cannot"));
+            yield* Effect.mapError(holds.drop(name), ofHold);
+            if (kept !== undefined) yield* a.report.beganAgain?.("cannot") ?? Effect.void;
+            return yield* other.fetch(a);
+          });
+
           const file = a.range === undefined ? files.of(a.data, a.picks, run) : undefined;
           const tool = run.tools["aria2-next"];
           if (file === undefined || tool === undefined || !takesRoute(key.route))
-            return yield* takeOver(a, holds, name, kept !== undefined);
+            return yield* toOther;
 
+          const kept = a.fresh === true ? undefined : yield* keptNow;
           let now: Seen & { readonly restarts?: true };
+          let of: Version;
+          let fresh = kept === undefined;
           if (kept === undefined) {
             const names = yield* Effect.mapError(fs.readDirectory(a.folder), drive);
             const begun = inner.leaves({ data: a.data, picks: a.picks, connections: 1 })(names);
-            if (begun.length > 0 || most < 2) return yield* other.fetch(a);
+            if (begun.length > 0 || most < 2) return yield* toOther;
             const seen = yield* Effect.result(see(file.from));
             // Whatever it is, the other one's words for it are as good.
-            if (Result.isFailure(seen)) return yield* other.fetch(a);
+            if (Result.isFailure(seen)) return yield* toOther;
             now = seen.success;
-            const { tag, date } = versionSaid(now);
+            of = versionSaid(now);
             if (
               now.restarts === true ||
               now.page === true ||
               (now.size ?? 0) < LEAST ||
-              (tag === "" && date === "")
+              (of.tag === "" && of.date === "")
             )
-              return yield* other.fetch(a);
+              return yield* toOther;
           } else if (isWhole(kept.has)) {
-            // Only its name is still to be given: nothing is asked of its site.
+            // Only its end is still to be looked at: nothing more is fetched.
             now = seenAs(kept.has);
+            of = versionOf(kept.has);
           } else {
             now = yield* Effect.mapError(see(file.from), notServed);
+            if (now.page === true) return yield* Effect.fail(files.refusedWith(403));
             const held = versionOf(kept.has);
-            const said = versionSaid(now);
-            const is: Continues =
-              now.page === true
-                ? yield* Effect.fail(files.refusedWith(403))
-                : now.restarts === true
-                  ? "cannot"
-                  : now.size === kept.has.size && held.tag === said.tag && held.date === said.date
-                    ? "yes"
-                    : yield* Effect.mapError(sameAs(file.from, kept), (e) =>
-                        e._tag === "NotServed" || e._tag === "NoAnswer" ? notServed(e) : e,
-                      );
+            of = versionSaid(now);
+            let is: Continues = "yes";
+            if (now.restarts === true) is = "cannot";
+            else if (now.size !== kept.has.size || held.tag !== of.tag || held.date !== of.date) {
+              is = yield* Effect.mapError(sameAs(file.from, kept), (e) =>
+                e._tag === "NotServed" || e._tag === "NoAnswer" ? notServed(e) : e,
+              );
+              // The same file by another tag: one each of its servers makes up.
+              // Its date says it for all of them.
+              if (held.tag !== of.tag && of.date !== "" && of.date === held.date)
+                of = { ...of, tag: "" };
+            }
+            if (is === "cannot") return yield* toOther;
             if (is !== "yes") {
-              if (file.own) return yield* Effect.fail(startsOver(is));
-              if (is === "cannot") return yield* takeOver(a, holds, name, true);
+              if (own) return yield* Effect.fail(startsOver(is));
               yield* a.report.beganAgain?.("another") ?? Effect.void;
-              kept = undefined;
+              fresh = true;
             }
           }
 
-          let fresh = a.fresh === true || kept === undefined;
+          let connections = Math.max(1, most);
           // Once each: what it doesn't get past twice is the other one's to try.
           let broke = false;
           let changed = false;
+          let refused = false;
           for (;;) {
             const size = now.size!;
-            const of = ofVersion(versionSaid(now));
             let began = false;
             const program = programFor({
               tool,
@@ -182,9 +194,10 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
               run,
               route: key.route,
               url: file.from.url,
+              at: now.at,
               headers: file.from.headers,
               size,
-              connections: Math.max(1, most),
+              connections,
               progress: (done, rate) =>
                 a.report.progress({ done, total: size, unit: "bytes", rate }),
               used: a.report.used,
@@ -204,23 +217,29 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
                 },
                 (held) =>
                   Effect.gen(function* () {
-                    yield* program.run(
-                      held.has === undefined ? held : { ...held, has: { ...held.has, of } },
-                    );
+                    if (held.has === undefined) yield* program.run(held);
+                    else if (!isWhole(held.has))
+                      yield* program.run({ ...held, has: { ...held.has, of: ofVersion(of) } });
                     // An answer with no word of its version passes the program.
                     const read = (from: number, length: number) =>
                       Effect.mapError(
                         readIn(held.path)(from, length),
                         (e) => new Stopped({ why: "drive", raw: String(e), came: true }),
                       );
-                    const is = yield* cameWhole(file.from, { size, read }, now, false);
-                    if (is === "another")
+                    const came = program.version() ?? of;
+                    const is = yield* cameWhole(
+                      file.from,
+                      { size, read },
+                      seenAs({ of: ofVersion(came), size, stretches: [] }),
+                      changed,
+                    );
+                    if (is !== "one")
                       return yield* new Stopped({
                         why: "changed",
                         raw: "its site has another version at its end",
                         came: true,
                       });
-                    return { as: file.as, of, size };
+                    return { as: file.as, of: ofVersion(came), size };
                   }),
               ),
             );
@@ -235,10 +254,8 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
               ];
             fresh = false;
             const e = ended.failure;
-            if (e instanceof HoldFailed) {
-              if (e.why === "drive") return yield* Effect.fail(ofHold(e));
-              return yield* takeOver(a, holds, name, kept !== undefined);
-            }
+            if (e instanceof HoldFailed)
+              return e.why === "drive" ? yield* Effect.fail(ofHold(e)) : yield* toOther;
             switch (e.why) {
               case "drive":
                 // In the system's words, which are all it says.
@@ -251,34 +268,37 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
                 );
               case "no_room":
                 return yield* Effect.fail(engineError("no_space", backoff, e.raw));
-              case "no_answer":
-                return yield* Effect.fail(
-                  engineError(
-                    "network",
-                    e.came ? { ...backoff, after: DROPPED } : { ...backoff, noAnswer: true },
-                    e.raw,
-                  ),
-                );
               case "changed":
-                if (file.own) return yield* Effect.fail(startsOver("another"));
-                if (changed) return yield* takeOver(a, holds, name, true);
+                if (own) return yield* Effect.fail(startsOver("another"));
+                if (changed) return yield* toOther;
                 changed = true;
                 fresh = true;
                 if (!began) yield* a.report.beganAgain?.("another") ?? Effect.void;
                 now = yield* Effect.mapError(see(file.from), notServed);
-                if (now.size === undefined) return yield* takeOver(a, holds, name, true);
+                of = versionSaid(now);
+                if (now.size === undefined) return yield* toOther;
                 break;
-              case "refused": {
+              case "refused":
+              case "no_answer": {
+                const dropped = engineError("network", { ...backoff, after: DROPPED }, e.raw);
+                if (e.why === "no_answer" && e.came) return yield* Effect.fail(dropped);
                 // Its words say too little: the site is asked what it is.
                 const again = yield* Effect.result(see(file.from));
                 if (Result.isFailure(again)) return yield* Effect.fail(notServed(again.failure));
-                // It serves this, so it is aria2-next that it refuses, which goes
-                // down to one connection by itself.
-                return yield* takeOver(a, holds, name, true);
+                // It serves this.  Going on, aria2-next asks over all its
+                // connections at once, which a site may refuse; what else it
+                // can't get past here, as a certificate, the other one may.
+                if (e.why === "no_answer") return yield* toOther;
+                if (refused) return yield* e.came ? Effect.fail(dropped) : toOther;
+                refused = true;
+                connections = 1;
+                break;
               }
               case "broken":
-                if (broke && !e.came) return yield* takeOver(a, holds, name, true);
-                if (broke) return yield* Effect.fail(engineError("network", backoff, e.raw));
+                if (broke)
+                  return yield* e.came
+                    ? Effect.fail(engineError("network", backoff, e.raw))
+                    : toOther;
                 broke = true;
             }
           }

@@ -408,7 +408,6 @@ export interface StraightFile {
   readonly format: string;
   readonly from: Asked;
   readonly as: string; // the name its downloader gives it, fetched
-  readonly own: boolean; // one a person's link named: begun again only on their word
 }
 /** What a downloader knows of such files, for another to fetch them in its place. */
 export interface StraightFiles {
@@ -419,6 +418,9 @@ export interface StraightFiles {
     picks: ReadonlyArray<Pick | ThumbnailPick>,
     run: Run,
   ) => StraightFile | undefined;
+  // Whether the link a person gave led to the file, so that none of it is
+  // thrown away but on their word.
+  readonly isOwn: (data: Json) => boolean;
   // What its site's refusal with this status is, as a fetch ends with it.
   readonly refusedWith: (status: number) => DownloaderError;
 }

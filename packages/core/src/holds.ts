@@ -126,22 +126,25 @@ const readKept = (files: Files, folder: string, name: string) =>
     }),
   );
 
-/** The bytes safely kept of all held files among `names`, a work folder's. */
+/**
+ * The bytes safely kept of all held files among `names`, a work folder's;
+ * undefined where that can't be told now, so there may be any.
+ */
 export const heldBytes = (
   files: Files,
   folder: string,
   names: ReadonlyArray<string>,
-): Effect.Effect<number> =>
+): Effect.Effect<number | undefined> =>
   Effect.gen(function* () {
     let sum = 0;
     for (const n of names) {
       const name = NOTE.exec(n)?.[1];
       if (name === undefined) continue;
-      const held = yield* Effect.orElseSucceed(heldIn(files, folder, name), () => undefined);
+      const held = yield* heldIn(files, folder, name);
       for (const [from, to] of held?.has.stretches ?? []) sum += to - from;
     }
     return sum;
-  });
+  }).pipe(Effect.orElseSucceed(() => undefined));
 const NOTE = /^\.kept\.hold\.(.+)\.json$/;
 
 const OWN = /^(json(\.(start|running|last))?|[0-9a-f]{16})$/;

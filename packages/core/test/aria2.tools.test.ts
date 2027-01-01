@@ -25,36 +25,41 @@ const bytes = (version: number) => {
   for (let i = 0; i < SIZE; i += 4) b.writeUInt32LE((i * 2654435761 + version) >>> 0, i);
   return b;
 };
-const versions = [bytes(1), bytes(2)];
+// The third is the first but for one byte, which no few samples of it show.
+const versions = [bytes(1), bytes(2), bytes(1)];
+versions[2]![1_500_000]! ^= 1;
 
 // What the site does with one link.
 interface Served {
-  version?: 0 | 1;
+  version?: 0 | 1 | 2;
   rate?: number; // bytes/s of each connection
-  most?: number; // connections at once, others refused
+  most?: number; // connections at once, others refused, and sooner than the one is answered
   dead?: boolean;
   noTag?: boolean;
+  // Each of its servers has its own tag, and all one date.
+  servers?: boolean;
 }
 let site: http.Server;
 let tool: ToolRef;
-const links = new Map<string, Served & { open: number; peak: number; sent: number }>();
+const links = new Map<
+  string,
+  Served & { open: number; peak: number; sent: number; asked: number; direct: number }
+>();
+// Passes on what it is asked, marked as come through it.
+let proxy: http.Server;
 beforeAll(async () => {
   tool = await unpackDevTool("aria2-next", tempFolder("aria2-next"));
   site = http.createServer((req, res) => {
     const link = links.get(req.url ?? "");
-    if (link === undefined || link.dead === true) return void res.writeHead(403).end();
+    if (link === undefined) return void res.writeHead(404).end();
+    link.asked++;
+    if (req.headers["x-through"] === undefined) link.direct++;
+    if (link.dead === true) return void res.writeHead(403).end();
     if (link.open >= (link.most ?? Infinity)) return void res.writeHead(403).end();
     const version = link.version ?? 0;
     const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? "");
     const from = Number(m?.[1] ?? 0);
     const to = m?.[2] ? Number(m[2]) : SIZE - 1;
-    res.writeHead(m === null ? 200 : 206, {
-      "accept-ranges": "bytes",
-      "content-type": "application/octet-stream",
-      "content-length": to - from + 1,
-      ...(link.noTag ? {} : { etag: `"v${version}"` }),
-      ...(m === null ? {} : { "content-range": `bytes ${from}-${to}/${SIZE}` }),
-    });
     link.open++;
     link.peak = Math.max(link.peak, link.open);
     res.once("close", () => link.open--);
@@ -62,6 +67,18 @@ beforeAll(async () => {
     let at = from;
     const next = () => {
       if (res.destroyed) return;
+      if (!res.headersSent)
+        res.writeHead(m === null ? 200 : 206, {
+          "accept-ranges": "bytes",
+          "content-type": "application/octet-stream",
+          "content-length": to - from + 1,
+          ...(link.noTag
+            ? {}
+            : link.servers
+              ? { etag: `"s${link.asked % 3}"`, "last-modified": "Mon, 05 Jan 2026 10:00:00 GMT" }
+              : { etag: `"v${version}"` }),
+          ...(m === null ? {} : { "content-range": `bytes ${from}-${to}/${SIZE}` }),
+        });
       // Its file changed: what it was sending is cut off.
       if ((link.version ?? 0) !== version || link.dead === true) return void res.destroy();
       const end = Math.min(at + piece, to + 1);
@@ -71,21 +88,38 @@ beforeAll(async () => {
       if (at > to) return void res.end();
       setTimeout(next, (piece / (link.rate ?? 8 << 20)) * 1000);
     };
-    next();
+    setTimeout(next, link.most === undefined ? 0 : 200);
   });
   await new Promise<void>((done) => site.listen(0, "127.0.0.1", done));
+  proxy = http.createServer((req, res) => {
+    const on = http.request(
+      req.url ?? "",
+      { method: req.method ?? "GET", headers: { ...req.headers, "x-through": "1" } },
+      (from) => {
+        res.writeHead(from.statusCode ?? 502, from.headers);
+        from.pipe(res);
+      },
+    );
+    on.on("error", () => res.destroy());
+    res.on("close", () => on.destroy());
+    on.end();
+  });
+  await new Promise<void>((done) => proxy.listen(0, "127.0.0.1", done));
 });
-afterAll(() => void site.close());
+afterAll(() => {
+  site.close();
+  proxy.close();
+});
 
 const constant = <A>(a: A): Live<A> => ({ get: Effect.succeed(a), changes: Stream.make(a) });
 
 let n = 0;
 const setup = (
   served: Served = {},
-  o: { readonly route?: Route; readonly own?: boolean; readonly tool?: ToolRef | null } = {},
+  o: { route?: Route; own?: boolean; tool?: ToolRef | null } = {},
 ) => {
   const at = `/file-${++n}`;
-  const link = { open: 0, peak: 0, sent: 0, ...served };
+  const link = { open: 0, peak: 0, sent: 0, asked: 0, direct: 0, ...served };
   links.set(at, link);
   const folder = tempFolder("work");
   const url = `http://127.0.0.1:${(site.address() as AddressInfo).port}${at}`;
@@ -117,8 +151,8 @@ const setup = (
       format: "0",
       from: { http: run.http, url, headers: { "user-agent": "test" } },
       as: "0.bin",
-      own: o.own === true,
     }),
+    isOwn: () => o.own === true,
     refusedWith: (status) => ({
       _tag: "engine_error",
       code: `refused_${status}`,
@@ -126,12 +160,13 @@ const setup = (
     }),
   };
   let done = 0;
+  const with_ = { ...o };
   const fetch = (fresh = false) =>
     Effect.scoped(
       Effect.gen(function* () {
         const inst = yield* overSeveral(inner, files).open({
           identity: { _tag: "anonymous" },
-          route: o.route ?? { _tag: "direct" },
+          route: with_.route ?? { _tag: "direct" },
         });
         return yield* inst.fetch({
           data: {},
@@ -140,7 +175,7 @@ const setup = (
           holds: holdsIn(dataFolderFiles, folder),
           ...(fresh ? { fresh: true as const } : {}),
           run: {
-            tools: o.tool === null ? {} : { "aria2-next": o.tool ?? tool },
+            tools: with_.tool === null ? {} : { "aria2-next": with_.tool ?? tool },
             cacheDir: folder,
             scratch: tempFolder("scratch"),
             http: yield* HttpClient.HttpClient,
@@ -182,6 +217,7 @@ const setup = (
     again,
     others,
     fetch,
+    with: with_,
     until,
     note,
     done: () => done,
@@ -229,6 +265,13 @@ describe("a large file by aria2-next", () => {
       yield* stopped.fetch();
       expect([stopped.whole(1), stopped.again]).toEqual([true, ["another"]]);
 
+      // Though all but one byte is the same.
+      const nearly = setup({ rate: 1 << 20 });
+      yield* Fiber.interrupt(yield* nearly.until(SIZE / 4));
+      Object.assign(nearly.link, { version: 2, rate: 16 << 20 });
+      yield* nearly.fetch();
+      expect([nearly.whole(2), nearly.again]).toEqual([true, ["another"]]);
+
       const running = setup({ rate: 1 << 20 });
       const fiber = yield* running.until(SIZE / 4);
       Object.assign(running.link, { version: 1, rate: 16 << 20 });
@@ -260,11 +303,27 @@ describe("a large file by aria2-next", () => {
     }),
   );
 
-  it.live("comes over one connection from a site that refuses several", () =>
+  it.live("comes from a site that refuses several connections, and goes on there", () =>
     Effect.gen(function* () {
-      const t = setup({ most: 1 });
+      const t = setup({ most: 1, rate: 2 << 20 });
+      yield* Fiber.interrupt(yield* t.until(SIZE / 4));
+      t.link.rate = 16 << 20;
       yield* t.fetch();
-      expect([t.whole(), t.link.peak]).toEqual([true, 1]);
+      expect([t.whole(), t.link.peak, t.again, t.others]).toEqual([true, 1, [], []]);
+      expect(t.link.sent).toBeLessThan(SIZE * 1.05);
+    }),
+  );
+
+  it.live("goes on where each of its site's servers has a tag of its own", () =>
+    Effect.gen(function* () {
+      const t = setup({ servers: true, rate: 1 << 20 });
+      yield* Fiber.interrupt(yield* t.until(SIZE / 4));
+      const began = t.again.length;
+      t.link.rate = 16 << 20;
+      const before = t.link.sent;
+      yield* t.fetch();
+      expect([t.whole(), t.again.length, t.others]).toEqual([true, began, []]);
+      expect(t.link.sent - before).toBeLessThan(SIZE * 0.95);
     }),
   );
 
@@ -277,6 +336,10 @@ describe("a large file by aria2-next", () => {
           { tool: { ...tool, files: { "aria2-next": path.join(tool.dir, "none") } } },
         ),
         "its site names no version": setup({ noTag: true }),
+        "it can't get through where the other can": setup(
+          {},
+          { route: { _tag: "proxy", url: "http://127.0.0.1:9" } },
+        ),
         "a route it can't take": setup(
           {},
           { route: { _tag: "proxy", url: "socks4://127.0.0.1:9" } },
@@ -288,17 +351,33 @@ describe("a large file by aria2-next", () => {
     }),
   );
 
-  it.live("never goes around a proxy", () =>
+  it.live("leaves what it has for a person to give up, and nothing of it once they did", () =>
+    Effect.gen(function* () {
+      const t = setup({ rate: 1 << 20 }, { own: true });
+      yield* Fiber.interrupt(yield* t.until(SIZE / 4));
+      t.with.tool = null;
+      expect(yield* Effect.flip(t.fetch())).toMatchObject({ class: { _tag: "start_over" } });
+      expect(t.note()).toBeDefined();
+      expect(t.others).toEqual([]);
+      yield* t.fetch(true);
+      expect(t.others).toEqual([""]);
+    }),
+  );
+
+  it.live("goes through a proxy, whatever the environment says", () =>
     Effect.gen(function* () {
       const env = { no_proxy: process.env["no_proxy"], NO_PROXY: process.env["NO_PROXY"] };
       process.env["no_proxy"] = process.env["NO_PROXY"] = "127.0.0.1";
-      const t = setup({}, { route: { _tag: "proxy", url: "http://127.0.0.1:9" } });
-      yield* Effect.exit(t.fetch());
+      const port = (proxy.address() as AddressInfo).port;
+      const t = setup({}, { route: { _tag: "proxy", url: `http://127.0.0.1:${port}` } });
+      yield* t.fetch();
       for (const [k, v] of Object.entries(env))
         if (v === undefined) delete process.env[k];
         else process.env[k] = v;
-      // The one look of the adapter's own, whose client here takes no proxy.
-      expect(t.link.sent).toBeLessThan(1024 * 1024);
+      expect([t.whole(), t.others]).toEqual([true, []]);
+      // The adapter's own two looks, whose client here takes no proxy.
+      expect(t.link.direct).toBe(2);
+      expect(t.link.asked).toBeGreaterThan(t.link.direct);
     }),
   );
 });

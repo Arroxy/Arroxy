@@ -481,7 +481,11 @@ export const continuesIn = <E>(
       if (differ(then.size, answer.seen.size)) return { is: "another", seen };
       if (answer.bytes === undefined) return { is: "cannot", seen };
       if (!equal(yield* kept.read(from, to - from), answer.bytes)) return { is: "another", seen };
-      if (i === n - 1 && said(then, seen) === "yes") return { is: "yes", seen };
+      if (i < n - 1) continue;
+      const word = said(then, seen);
+      if (word === "yes") return { is: "yes", seen };
+      if (word === "another" && (yield* Effect.orElseSucceed(steady(a, then, seen), () => true)))
+        return { is: "another", byWord: true, seen };
     }
     return { is: "yes", ...(seen === undefined ? {} : { seen }) };
   });

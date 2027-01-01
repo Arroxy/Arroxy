@@ -8894,7 +8894,7 @@ export const makeSites = Effect.fn(function* (deps: {
           return { _tag: "ended" } as const;
         }
         for (const tool of runner.better ?? []) {
-          const ref = yield* host.readyTool(tool, at);
+          const ref = yield* host.betterTool(tool, at);
           if (ref !== undefined) tools.tools[tool] = ref;
         }
         const main = toolOf(runner.engine);

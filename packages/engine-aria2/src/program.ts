@@ -2,9 +2,10 @@
 // so many connections to one address and writes wherever each is.
 //
 // It is told all it needs over its control channel, on this computer alone and
-// under a secret of the run's own, so the link and its headers reach neither a
-// command line nor a file.  What must be there as it starts, the secret and the
-// proxy, is in a settings file only its user may read.
+// under a secret of the run's own, so the link and its headers reach no command
+// line.  What must be there as it starts, the secret and the proxy, is in a
+// settings file only its user may read.  That file and the program's notes, which
+// hold the link, are in the run's own folder, deleted after it.
 //
 // Its notes say what it has of the file: one row of a database, in a folder of
 // the run's own.  They begin with what the core says is safely there, never with
@@ -28,13 +29,14 @@ import type { Route, Run, Spawner, ToolRef } from "@arroxy/engine/values";
 
 /** A version of a file by its site's words, as the program compares them. */
 export interface Version {
+  readonly at: string; // the address that gave them (`Seen.at`)
   readonly tag: string; // empty where the site gives none
   readonly date: string;
 }
-export const ofVersion = (v: Version): string => JSON.stringify([v.tag, v.date]);
+export const ofVersion = (v: Version): string => JSON.stringify([v.at, v.tag, v.date]);
 export const versionOf = (has: Has): Version => {
-  const [tag, date] = JSON.parse(has.of) as [string, string];
-  return { tag, date };
+  const [at, tag, date] = JSON.parse(has.of) as [string, string, string];
+  return { at, tag, date };
 };
 
 /**
@@ -176,7 +178,7 @@ const writeNotes = (folder: string, file: string, has: Has) => {
 };
 // Undefined where there are none, as before its first byte and once it is done,
 // or where they can't be read now.
-const readNotes = (folder: string): Has | undefined => {
+const readNotes = (folder: string, at: string): Has | undefined => {
   let db: DatabaseSync | undefined;
   try {
     db = new DatabaseSync(notesFile(folder), { readOnly: true });
@@ -185,7 +187,7 @@ const readNotes = (folder: string): Has | undefined => {
       .get();
     if (row === undefined || row["completed_ranges"] === "") return undefined;
     return {
-      of: ofVersion({ tag: String(row["etag"]), date: String(row["last_modified"]) }),
+      of: ofVersion({ at, tag: String(row["etag"]), date: String(row["last_modified"]) }),
       size: Number(row["total_length"]),
       stretches: String(row["completed_ranges"])
         .split(",")
@@ -206,6 +208,7 @@ export interface Wanted {
   readonly run: Run;
   readonly route: Route;
   readonly url: string;
+  readonly at: string; // as `Version`'s
   readonly headers: Readonly<Record<string, string>>;
   readonly size: number;
   readonly connections: number;
@@ -219,12 +222,17 @@ export interface Wanted {
 export interface Program {
   readonly run: (held: Held) => Effect.Effect<void, Stopped>;
   readonly look: Effect.Effect<Has | undefined>;
+  // The version it came to fetch, where it began the file anew and said which.
+  readonly version: () => Version | undefined;
 }
 
 // How often it is asked how far it is.
 const ASKED = "500 millis";
 // How many of its last lines go with an error that says too little.
 const LINES = 20;
+// How long it may take to open its control channel, which it does at once: it may
+// not get the port it was given, and says so in no way known.
+const OPENS = "30 seconds";
 
 let started = 0;
 export const programFor = (w: Wanted): Program => {
@@ -250,8 +258,9 @@ export const programFor = (w: Wanted): Program => {
         ]),
   );
 
+  let version: Version | undefined;
   const look = Effect.gen(function* () {
-    const has = readNotes(notes);
+    const has = readNotes(notes, w.at);
     if (has === undefined || restarts === 0) return has;
     // It began the file anew and may not have been able to delete its notes of
     // the one before: more than it says it has is that one's.
@@ -323,7 +332,7 @@ export const programFor = (w: Wanted): Program => {
       );
 
       const fetching = Effect.gen(function* () {
-        yield* Deferred.await(listening);
+        yield* Effect.timeout(Deferred.await(listening), OPENS);
         ask = asking(port, secret);
         const limit = (rate: number | undefined) =>
           String(rate === undefined ? 0 : Math.max(1, Math.floor(rate)));
@@ -364,6 +373,10 @@ export const programFor = (w: Wanted): Program => {
               `${s.errorCode}: ${s.errorMessage ?? s.status}`,
             );
           if (n % 2 === 1) {
+            if (restarts > 0) {
+              const has = yield* look;
+              if (has !== undefined) version = versionOf(has);
+            }
             yield* w.progress(done, since);
             if (since > 0 && w.used !== undefined)
               yield* w.used({ bytes: since, waited: since >= (share ?? Infinity) * 0.85 });
@@ -375,5 +388,5 @@ export const programFor = (w: Wanted): Program => {
       // Its end comes first where both do: its channel is gone by then.
       yield* Effect.raceFirst(ended, fetching);
     });
-  return { look, run: (held) => Effect.scoped(running(held)) };
+  return { look, version: () => version, run: (held) => Effect.scoped(running(held)) };
 };

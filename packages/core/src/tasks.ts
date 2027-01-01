@@ -4568,7 +4568,7 @@ export const makeTasks = (
       return (
         names === undefined ||
         names.some((n) => !isNote(n)) ||
-        (yield* heldBytes(files, at.path, names)) > 0
+        (yield* heldBytes(files, at.path, names)) !== 0
       );
     });
   // Whether a work folder holds a file a downloader left with bytes in it.
@@ -4587,7 +4587,7 @@ export const makeTasks = (
         );
         if (size > 0) return true;
       }
-      return (yield* heldBytes(files, at.path, names)) > 0;
+      return (yield* heldBytes(files, at.path, names)) !== 0;
     });
   // Whether the task keeps some of its download: a file a step recorded, or
   // one left in its work folder.
@@ -10225,7 +10225,9 @@ export const makeTasks = (
       if (at?._tag !== "mounted") return undefined;
       const names = yield* Effect.orElseSucceed(files.readdir(at.path), () => undefined);
       if (names === undefined) return undefined;
-      let sum = yield* heldBytes(files, at.path, names);
+      const held = yield* heldBytes(files, at.path, names);
+      if (held === undefined) return undefined;
+      let sum = held;
       for (const n of of(names))
         if (isDownloaded(n))
           sum +=
