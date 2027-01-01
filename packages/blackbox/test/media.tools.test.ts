@@ -54,6 +54,7 @@ describe("real tools", () => {
         (q["tools"] as ReadonlyArray<Obj>).every((t) => t["state"] === "ready"),
       );
       expect((queue["tools"] as ReadonlyArray<Obj>).map((t) => t["tool"]).sort()).toEqual([
+        "aria2-next",
         "bgutils",
         "ffmpeg",
         "gallery-dl",

@@ -234,6 +234,8 @@ const LINES = 20;
 // How long it may take to open its control channel, which it does at once: it may
 // not get the port it was given, and says so in no way known.
 const OPENS = "30 seconds";
+// How long it may take to end once asked, which it does at once.
+const ENDS = "2 seconds";
 
 let started = 0;
 export const programFor = (w: Wanted): Program => {
@@ -316,6 +318,18 @@ export const programFor = (w: Wanted): Program => {
           ],
         })
         .pipe(Effect.mapError((e) => stopped("broken", e.reason)));
+      // Asked to stop before it is made to: on Windows that is in the middle of
+      // whatever it does, and the last seconds it got would be in no notes.
+      yield* Effect.addFinalizer(() =>
+        ask === undefined
+          ? Effect.void
+          : ask("forceShutdown").pipe(
+              Effect.andThen(running.exit),
+              Effect.interruptible,
+              Effect.timeout(ENDS),
+              Effect.ignore,
+            ),
+      );
 
       const listening = yield* Deferred.make<void>();
       const heard = (line: string) =>
