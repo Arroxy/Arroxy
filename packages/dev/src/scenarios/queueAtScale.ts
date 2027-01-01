@@ -4,8 +4,8 @@
 // day, and on the smaller scenarios each trouble comes from (heldStep.ts,
 // signInWall.ts, failedDownload.ts, fullQueue.ts, pausedAdd.ts,
 // toolNotices.ts).  By site:
-//   fixture.test    3 running, stalled partway, holding the 3 download
-//                   slots; the rest waiting for one
+//   fixture.test    3 running, a byte at a time, holding the 3 download
+//                   slots for as long as it is open; the rest waiting for one
 //   b.fixture.test  held in a cooldown (rate-limit for 10 minutes)
 //   c.fixture.test  held on a quota (rate-limit for 2 hours)
 //   d.fixture.test  held for a sign-in (members-only videos)
@@ -72,7 +72,7 @@ export const queueAtScale: Scenario = {
       yield* ctx.pull("rate-limit", "on", "600", "--host", B);
       yield* ctx.pull("rate-limit", "on", "7200", "--host", C);
       yield* ctx.pull("silent", "on", "--host", E);
-      for (const id of running) yield* ctx.pull("stall", id);
+      for (const id of running) yield* ctx.pull("trickle", id);
 
       const add = (at: string, some: ReadonlyArray<string>, more: Obj = {}) =>
         Effect.map(
@@ -137,7 +137,7 @@ export const queueAtScale: Scenario = {
               new Error(`expected a ${failure} failure, got ${JSON.stringify(r["state"])}`),
             );
         }
-      // Still so once the rest settled: the stalled ones keep their slots.
+      // Still so once the rest settled: the slow ones keep their slots.
       const now = yield* Effect.forEach(first, (ref) => ctx.call("get", { ref }));
       if (!now.every((r) => fetching(r, "running")))
         return yield* Effect.fail(

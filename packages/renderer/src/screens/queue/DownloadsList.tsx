@@ -13,8 +13,8 @@ import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { type Action, useAhead, useStore } from "@/store";
 import { keepSort, readSort } from "@/view/doneSort";
-import { everything, finishedRows, narrows, type Picked, withSpan } from "@/view/downloads";
-import { pick, usePicked } from "@/view/picked";
+import { finishedRows, narrows, type Picked, withSpan } from "@/view/downloads";
+import { pick, showEverything, usePicked } from "@/view/picked";
 import { isPicked } from "@/view/selection";
 import {
   downloadsTable,
@@ -57,10 +57,13 @@ export function useDownloadsList({
   const s = useStore();
   const picked = usePicked();
   const [find, setFind] = useState(picked.text);
-  // Everything shown again from elsewhere, as after an add, empties Find too.
-  useEffect(() => {
+  // Everything shown again from elsewhere, as after an add, empties Find too: in the same redraw,
+  // since an effect below would ask for the words still in it, which then narrow the list again.
+  const [was, setWas] = useState(picked);
+  if (was !== picked) {
+    setWas(picked);
     if (!narrows(picked)) setFind("");
-  }, [picked]);
+  }
   // A span's start holds until this computer's next midnight: Today is then the new day.
   useEffect(() => {
     if (picked.span === "any") return;
@@ -94,7 +97,7 @@ export function useDownloadsList({
   useEffect(() => {
     if (lead === undefined) return;
     onView("line");
-    if (narrows(picked)) pick(everything);
+    showEverything();
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- once for each place led to
   }, [lead]);
   const columns = useColumns(downloadsTable, room);

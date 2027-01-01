@@ -196,7 +196,7 @@ export const levers: Readonly<Record<string, Lever>> = {
   },
   stall: {
     usage: "<item or path> [<at bytes>]",
-    doc: "the file's next request sends its first bytes, 1024 unless given, then nothing until unstall",
+    doc: "the file's next request sends its first bytes, 1024 unless given, then nothing until unstall; the core gives it up after a minute",
     pull: (site, args) => {
       const [item, at] = taking(args, 1, 2);
       site.misbehave(fileOf(item), {
@@ -204,6 +204,12 @@ export const levers: Readonly<Record<string, Lever>> = {
         at: at === undefined ? 1024 : count(at, "at"),
       });
     },
+  },
+  trickle: {
+    usage: "<item or path>",
+    doc: "the file's next request sends its first 1024 bytes, then one more every 10 seconds until unstall, so its download goes on running",
+    pull: (site, args) =>
+      site.misbehave(fileOf(taking(args, 1, 1)[0]), { _tag: "stall", at: 1024, trickle: true }),
   },
   unstall: {
     usage: "<item or path>",

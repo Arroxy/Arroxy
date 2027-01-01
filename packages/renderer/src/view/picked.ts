@@ -13,7 +13,11 @@ export const pick = (to: Picked) => {
   now = to;
   for (const h of heard) h();
 };
-export const showEverything = () => pick(everything);
+/**
+ * Told as a change even where nothing was picked: words just typed in Find may
+ * not be among the picks yet, and go with it (`useDownloadsList`).
+ */
+export const showEverything = () => pick({ ...everything });
 
 export const usePicked = (): Picked =>
   useSyncExternalStore(

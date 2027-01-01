@@ -5,7 +5,7 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
-import { untilEach, withCore } from "./atScale.ts";
+import { withCore } from "./atScale.ts";
 import { journey } from "./journey.ts";
 import { countRedraws } from "./redraws.ts";
 import { expect, launch } from "./window.ts";
@@ -33,9 +33,6 @@ test("In line shows each site with what holds its downloads and each one's place
   await expect(rows).toHaveCount(7);
   await slow.getByRole("button", { name: /^Show more/ }).click();
   await expect(rows).toHaveCount(20);
-  const idsShown = () =>
-    rows.evaluateAll((all) => all.map((r) => (r as HTMLElement).dataset["lineRow"]!));
-  const waiting = await idsShown();
 
   await expect(rows.nth(1)).toContainText("Number 2 in line");
   await slow.getByRole("button", { name: "Bramble Clips, At once: less" }).click();
@@ -93,32 +90,45 @@ test("In line shows each site with what holds its downloads and each one's place
   await view("Cards").click();
   await expect(slow).toHaveCount(0);
   const find = page.getByRole("textbox", { name: "Find a download" });
+  const showInLine = details.getByRole("button", { name: "Show in line" });
+  const row = slow.locator(`[data-line-row="${id}"]`);
   await find.fill("h600");
-  await details.getByRole("button", { name: "Show in line" }).click();
-  await expect(slow.locator(`[data-line-row="${id}"]`)).toBeInViewport();
+  await showInLine.click();
+  await expect(row).toBeInViewport();
   await expect(find).toHaveValue("");
+  // Pressed before the list has changed for the words typed: they don't come back over it.
+  await find.focus();
+  await showInLine.evaluate(async (button) => {
+    document.execCommand("insertText", false, "h600");
+    if ((document.activeElement as HTMLInputElement).value !== "h600")
+      throw new Error("Find took no words");
+    await Promise.resolve();
+    (button as HTMLElement).click();
+  });
+  await expect(find).toHaveValue("");
+  await expect(row).toBeInViewport();
 
   await scenario.pull("rate-limit", "off", "--host", "b.fixture.test");
   await slow.getByRole("button", { name: "Try now" }).click();
   await expect(head).toHaveText(/Open/);
   await expect(answers).toContainText("Let us in");
 
-  // Each look-up the opened site still ends moves rows of its own.
-  await untilEach(
-    scenario.data,
-    waiting,
-    (t) => t.state.wait?.hold?.code === "slot",
-    "looked up and waiting for a slot",
-  );
-  // Loaded anew, on the view picked.
+  // Loaded anew, on the view picked.  The rows counted are of a site whose downloads all wait for a
+  // slot, which the scenario's running ones keep: nothing of its own moves them, while the site
+  // just opened goes on looking up its downloads.
   const redraws = await countRedraws(page);
-  await head.click();
+  const still = site("fixture");
+  await still.locator("button[aria-expanded]").click();
+  const stillRows = still.locator("[data-line-row]");
+  await expect(stillRows).toHaveCount(7);
   const others = site("fixture-h").locator("[data-line-row]");
   await site("fixture-h")
     .getByRole("button", { name: /^Harrowdale/ })
     .click();
   await expect(others).toHaveCount(7);
-  const ids = await idsShown();
+  const ids = await stillRows.evaluateAll((all) =>
+    all.map((r) => (r as HTMLElement).dataset["lineRow"]!),
+  );
   const seen = Object.keys(await redraws.drawn());
   expect(ids.slice(1).filter((k) => !seen.includes(k))).toEqual([]);
   await redraws.forget();

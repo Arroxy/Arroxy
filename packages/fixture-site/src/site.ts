@@ -1386,12 +1386,18 @@ const rssOf = (feed: Feed, size: (file: string) => number) => {
   ].join("\n");
 };
 
+/** How often a stall that trickles sends a byte, in ms: well inside the minute a core waits for one. */
+const TRICKLE_MS = 10_000;
+
 // How one file misbehaves.  `stall` and `drop` meet only the next request
 // that would send past byte `at` of the file, sending the bytes before it;
 // the others last.
 export type Misbehavior =
-  // Then nothing more until `unstall`, or until the connection closes.
-  | { readonly _tag: "stall"; readonly at: number }
+  // Then nothing more until `unstall`, or until the connection closes.  The
+  // core closes it after a minute of silence, and its next request isn't
+  // stalled.  With `trickle`, then one byte every `TRICKLE_MS` until
+  // `unstall`, so the download runs for as long as the file has bytes.
+  | { readonly _tag: "stall"; readonly at: number; readonly trickle?: true }
   // Then the connection closes, short of the length it promised.
   | { readonly _tag: "drop"; readonly at: number }
   // Every request gets the whole file, answered 200, whatever its `Range`.
@@ -1667,6 +1673,7 @@ const collect = async (r: Readable) => {
 interface Shot {
   readonly _tag: "stall" | "drop";
   readonly at: number;
+  readonly trickle?: true;
   readonly reached: () => void;
   release?: () => void;
   released?: boolean;
@@ -1817,18 +1824,33 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
       shots.delete(p);
       if (shot._tag === "stall") stalls.set(p, shot);
     }
-    collect(body.read(from, shot.at)).then(
-      (head) =>
+    const held = Promise.all([
+      collect(body.read(from, shot.at)),
+      shot.trickle === true ? collect(body.read(shot.at, to)) : undefined,
+    ]);
+    held.then(
+      ([head, slow]) =>
         res.write(head, () => {
           shot.reached();
           if (shot._tag === "drop") res.destroy();
           else {
             shot.cut = () => res.destroy();
+            let sent = 0;
+            let trickling: NodeJS.Timeout | undefined;
             const rest = () => {
-              if (!res.destroyed) body.read(shot.at, to).pipe(res);
+              clearInterval(trickling);
+              if (res.destroyed) return;
+              if (slow === undefined) body.read(shot.at, to).pipe(res);
+              else res.end(slow.subarray(sent));
             };
-            if (shot.released === true) rest();
-            else shot.release = rest;
+            if (shot.released === true) return rest();
+            shot.release = rest;
+            if (slow === undefined || res.destroyed) return;
+            trickling = setInterval(() => {
+              // The last byte is left for `unstall`.
+              if (sent + 1 < slow.length) res.write(slow.subarray(sent, ++sent));
+            }, TRICKLE_MS);
+            res.once("close", () => clearInterval(trickling));
           }
         }),
       () => res.destroy(),
@@ -2523,7 +2545,7 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
           reach.used = true;
           reach.resolve();
         };
-        shots.set(p, { _tag: how._tag, at: how.at, reached });
+        shots.set(p, { ...how, reached });
       }
     },
     reached: (p) => reachOf(p).promise,
