@@ -7285,11 +7285,11 @@
     },
     "play_in": {
       "text": "Where the Library plays",
-      "note": "Label of a setting with two choices, In Arroxy and In your own player: where a double-click on a film or song in the Library plays it."
+      "note": "Label of a setting with two choices, In Arroxy and In your own player: where a double-click on a video or song in the Library plays it."
     },
     "play_inHint": {
-      "text": "What a double-click on a film or song in the Library does. Arroxy goes on from where you left it.",
-      "note": "Explanation under that setting. The second sentence says what playing in Arroxy itself is good for: a video or song starts at the place the person stopped it."
+      "text": "What a double-click on a video or song in the Library does. Played in Arroxy, it goes on from where you left it.",
+      "note": "Explanation under that setting. The second sentence is about the choice In Arroxy alone: the video or song, which “it” is, starts at the place the person stopped it. In their own player it doesn't."
     },
     "title_language": {
       "text": "Title language",
@@ -7309,11 +7309,11 @@
     },
     "notes_folder": {
       "text": "Folder for notes",
-      "note": "Label of a setting for a folder on the computer: what the person saves from videos, such as a line, a summary or an answer, goes into notes there, one note for each video."
+      "note": "Label of a setting for a folder on the computer: what the person saves from videos, such as a line that is said or a note they write themselves, goes there, into one file for each video."
     },
     "notes_folderHint": {
-      "text": "Each video gets one Markdown note here. It can be your Obsidian vault, or a folder in it.",
-      "note": "Explanation under the notes folder setting. Obsidian is a note-taking app; a vault is what it calls its folder of notes. Markdown is a plain text format."
+      "text": "Each video you save notes from gets one Markdown file here. The folder can be your Obsidian vault, or one inside it.",
+      "note": "Explanation under the notes folder setting, whose folder “here” is. A video's file holds all the person saved from it. Obsidian is a note-taking app; a vault is what it calls its folder of notes. Markdown is a plain text format."
     },
     "usage_reports": {
       "text": "Send anonymous usage reports",
@@ -7609,7 +7609,7 @@
         "note": "Printed by the command line's `library open` for a thing with no file on this computer now."
       },
       "nothingToNote": {
-        "text": "Arroxy has no file of it to note anything on",
+        "text": "It has no file of its own to write a note on",
         "note": "Said by the command line's `library note` for a thing with no file of its own, such as a playlist."
       },
       "libraryEmpty": {
@@ -7649,7 +7649,7 @@
         "note": "Printed by the command line's `library mark-played` and `library mark-not-played` where the thing was marked so already, or has no video or sound to play."
       },
       "goOnNotThere": {
-        "text": "It isn't among what to go on with: arroxy library list --go-on shows what is",
+        "text": "It isn't on the list of what to go on with. See that list: arroxy library list --go-on",
         "note": "Printed by the command line's `library stop-go-on` for a thing that isn't on that list. “arroxy library list --go-on” is a command line: keep it as it is."
       },
       "gatesIdle": {
@@ -8859,8 +8859,8 @@
         "note": "Error of arroxy transcript when --note, which adds to the person's notes, is given together with --save or --find. Keep the flags as they are."
       },
       "notBesideYours": {
-        "text": "Arroxy writes no file beside your own ones; --note adds the text to your notes",
-        "note": "Error of arroxy transcript when --save, which saves a transcript beside a download’s file, is used on a file of the person’s own that they opened, which Arroxy only reads. Keep --note as it is."
+        "text": "Arroxy writes no files beside your own; --note adds the transcript to your notes instead",
+        "note": "Error of arroxy transcript when --save, which saves a transcript beside a download’s file, is used on a video or music file of the person’s own, such as one in a folder they added to the Library, which Arroxy only reads. Keep --note as it is."
       },
       "untranslated": {
         "text": "{count, plural, one {# line has no translation} other {# lines have no translation}}: the same command tries them again",
@@ -8903,7 +8903,7 @@
         "note": "Line under the error that a playlist was named where one video is needed, about the transcripts of its videos. {command} is the command that translates them."
       },
       "whichFile": {
-        "text": "It has several files, or no video or sound. Name one it shows: {command}",
+        "text": "It has several files, or no video or sound. Name one of its files, which this lists: {command}",
         "note": "Error of a command that reads one video or sound file, when what was named has not exactly one. {command} is the command that lists its files."
       }
     },

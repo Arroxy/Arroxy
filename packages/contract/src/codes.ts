@@ -3815,7 +3815,7 @@ export const skips = {
     ai: AiAsked.strict,
   }),
   // An AI agent's write of what only a person picks (writes.ts, `AiServicePatch`).
-  person_only: e("Only a person can change this, in Arroxy itself"),
+  person_only: e("Only a person can do this, in Arroxy itself"),
   answer_underway: e("The answer before it is still being written"),
   not_a_tool_file: e("{path} isn't a file Arroxy can run: {why}", {
     path: PathText,
@@ -3893,7 +3893,7 @@ export const problems = {
     "A transcript can't be part of an all-or-nothing (atomic) change: getting it from its site or saving it as a file can't be undone",
   ),
   texts_never_atomic: e(
-    "Making a text, asking an AI and playing a file can't be part of an all-or-nothing (atomic) change",
+    "Playing a file, marking a thing as played, saving to your notes, opening them, making a transcript and asking an AI can't be part of an all-or-nothing (atomic) change",
   ),
   get_missing_never_atomic: e(
     "Get all that is missing can't be part of an all-or-nothing (atomic) change",

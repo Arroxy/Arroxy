@@ -399,7 +399,7 @@ export const ItemWhere = where("Item", ItemKey, {
   fileFrom: optDescribed(arr(FileFrom), "With a file from here, whether it is there now or not"),
   list: optDescribed(
     arr(ItemKey),
-    "Held by one of these lists, nested lists included; what the person took out of one only with shown naming taken_out",
+    "Held by one of these lists, nested lists included; what the person took out of one is left out unless shown names taken_out",
   ),
   makingText: optDescribed(arr(TextState), "With a file whose text stands so"),
   textUnwritten: optDescribed(

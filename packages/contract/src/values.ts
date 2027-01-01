@@ -784,7 +784,7 @@ export const ListKind = annotate(
 export const ListGroup = annotate(
   enumOf("ListGroup", {
     playlist:
-      "Playlists, and every other list put together of things, such as a Mix, Liked videos, Watch later or search results",
+      "Playlists, and every list that is no album or channel, such as a course, a show, a Mix, Liked videos, Watch later or search results",
     album: "Albums",
     channel: "Channels, their uploads and their tabs",
   }),
@@ -1520,7 +1520,7 @@ export const settingKeyMessages = {
   title_language:
     "The language of the titles in a YouTube list, such as a playlist, a channel or a search, where the uploader wrote them in it, else the original; title filters use these titles too, and files keep the original title",
   related_videos: "List the videos a site relates to a video on its page: a watch page's rows",
-  play_in: "Where a double-click on a film or song in the Library plays it",
+  play_in: "Where a double-click on a video or song in the Library plays it",
   incoming_port: "The port torrents listen on",
   usage_reports: `Send anonymous usage reports. ${usageReportsSend}`,
   terms:
