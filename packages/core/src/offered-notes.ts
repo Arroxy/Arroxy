@@ -62,8 +62,9 @@ const titled = (heading: string) =>
     .replace(/^[^a-z]+/, "");
 
 /**
- * The lines under a release page's What's new, up to its folded list of
- * commits or a part headed Download: neither is news, wherever it stands.  A paragraph
+ * The lines under a release page's What's new, or from its Fixed on where a
+ * release of fixes alone has none, up to its folded list of commits or a part
+ * headed Download: neither is news, wherever it stands.  A paragraph
  * that is little but links to other releases' pages, such as "New to 1.2?
  * What 1.2.0 brought", is left out, since without them it leads nowhere.
  */
@@ -74,6 +75,8 @@ const linesOf = (html: string): OfferedLines => {
   // How deep the heading read is, and the one What's new stands at.
   let level = 0;
   let newsLevel = 0;
+  // Within a folded part, whose Fixed is the list of commits'.
+  let folded = false;
   let kind: OfferedLines[number]["kind"] = "paragraph";
   let lead = "";
   let text = "";
@@ -103,6 +106,10 @@ const linesOf = (html: string): OfferedLines => {
         news = true;
         newsLevel = level;
         return;
+      }
+      if (!news && !folded && /^fix(ed|es)$/.test(title)) {
+        news = true;
+        newsLevel = level;
       }
       // Downloads is a screen of Arroxy's, whose news a part of that name tells.
       if (title === "download" && level <= newsLevel) news = false;
@@ -138,6 +145,7 @@ const linesOf = (html: string): OfferedLines => {
       // A list's item may hold a paragraph, which is still that point's.
       if (name === "p" && kind === "point") continue;
       end();
+      if (name === "details") folded = closes === "";
       const heading = closes === "" ? /^h([1-6])$/.exec(name) : null;
       if (heading !== null) level = Number(heading[1]);
       kind = heading !== null ? "heading" : closes === "" && name === "li" ? "point" : "paragraph";

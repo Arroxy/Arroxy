@@ -67,9 +67,17 @@ it("a page a maintainer words or orders another way still tells its news, and no
     "<h2>🎉 What's new in 1.0.0</h2><p>News.</p>",
     "<h2>Download</h2><details><summary>All</summary><p>A file</p></details><h2>What's new</h2><p>News.</p>",
     "<h2>What's new</h2><p>News.</p><h2>Download</h2><p>A file</p>",
+    "<details><summary>All</summary><h3>Fixed</h3><p>a1b2c3 a commit</p></details><h2>What's new</h2><p>News.</p>",
     `<h2>What's new</h2><p>News.</p><p>New to 1.0? ${link("What 0.9.0 brought")}</p>`,
   ])
     expect([html, of(html)]).toEqual([html, news]);
+  // A release of fixes alone, as 1.3.3, has no What's new.
+  expect(
+    of("<h2>Download</h2><p>A file</p><h2>Fixed</h2><ul><li>A bug</li></ul><details>All</details>"),
+  ).toEqual([
+    { kind: "heading", text: "Fixed" },
+    { kind: "point", text: "A bug" },
+  ]);
 });
 
 it("reads the list of the repository whose latest release the feed is, else the one beside the feed", () => {
