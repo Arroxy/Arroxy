@@ -681,7 +681,7 @@
       },
       "own-folders": {
         "text": "In the Library's filters, under Your folders, add a folder of videos or music you already have, and it shows there too. Arroxy only reads your files; press Sync after you add new ones. A folder of numbered videos, or of numbered sections of them, becomes a course, with what you have watched, what comes next, and the PDFs and other files that go with each lesson. If Arroxy guessed wrong, the menu of the course, or of a video in the folder, changes that.",
-        "note": "A highlight in Arroxy 1.4.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. 'Your folders' is a heading in the Library's filters (library.folders.yours), 'Sync' a button (library.folders.sync). The course's menu has 'Not a course', a video's 'Make its folder a course'."
+        "note": "A highlight in Arroxy 1.4.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. 'Your folders' is a heading in the Library's filters (library.folders.yours), 'Sync' a button (library.folders.sync). The course's menu has 'Not a course', a video's 'Make the folder a course'."
       },
       "watch-and-note_lead": {
         "text": "Watch it here, and take notes.",

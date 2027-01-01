@@ -1550,7 +1550,7 @@
     },
     "make_course": {
       "text": "Make the folder a course",
-      "note": "In the menu of a video or song from a folder of the person's own: shows that folder as one course, its files as lessons and the folders in it as sections. Nothing on the disk changes."
+      "note": "In the menu of a video or song from a folder of the person's own, and of such a folder itself: shows that folder as one course, its files as lessons and the folders in it as sections. Nothing on the disk changes."
     },
     "not_a_course": {
       "text": "Not a course: show its files one by one",
