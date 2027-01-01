@@ -333,6 +333,7 @@ And more:
 
 - Subtitles as SRT, WebVTT, ASS or LRC, made by people or automatic, in any language the video has, or exact tracks you tick.
 - **Where subtitles go**: inside the video, as separate files (beside it or in a subtitles folder), or both; **Only in Transcripts** keeps just their text, to read in the **Transcript** tab and search in **Transcripts**. **Subtitles only** downloads just them.
+- **Get subtitles** for videos you already have: pick the languages, and Arroxy puts the files beside the video, puts them inside it, or keeps their text to read, without downloading the video again.
 - **Play with subtitles on**: most players then show the first language inside the video by themselves.
 - **SponsorBlock**: leave sponsor segments, intros and other parts in, mark them as chapters, or cut them out.
 - Part of a video: pick chapters on a timeline or type the times; cut at the nearest keyframe, or exactly.
@@ -347,7 +348,7 @@ And more:
 - Tags, chapters and the cover written into the file; the thumbnail and description as files if you want them.
 - **Lyrics** for songs, if you turn it on: from the song's own site where it has them, else looked up at [lrclib.net](https://lrclib.net); in the song's tags and as an `.lrc` file beside it. **Get lyrics from lrclib.net** adds them to a song you already have.
 - A playlist file (`.m3u`) beside a list's downloads.
-- **Read what a video says**: a finished video or audio download has a **Transcript** tab. Press **Get the transcript**, and Arroxy keeps the text of the captions on the site, with times, without downloading the video again. Find words in it, copy it, or save it as text or subtitles; your AI agent can read it too.
+- **Read what a video says**: a finished video or audio download has a **Transcript** tab. Press **Get the transcript**, and Arroxy keeps the text of the captions on the site, with times, without downloading the video again. Find words in it, copy it, or save it as text or subtitles; your AI agent can read it too. The **Transcripts** page finds a word in all your videos that have one.
 - **Split a download into chapters**, each its own numbered file, and keep the whole one too if you want.
 
 </details>
@@ -490,6 +491,7 @@ And more:
 - **Everything in one list**: what's running, what needs you and what's finished, by day, in **Downloads**.
 - Search your downloads, and show them all or only those that need you, are in progress, finished or were cancelled; filter by site, by kind, or by when they ended.
 - Cards, or a table in a wide window: pick its columns, move and resize them, and sort by name, status, progress, size, quality, channel, site, folder or date.
+- **In line**, a third view: who goes next at each site, and why it waits. When a site turns Arroxy away, one download tries it again for all of them.
 - Select several downloads and act on them together, such as changing the folder of those that haven't started.
 - Right-click a download for its menu, or several picked ones for what they can do together.
 - Add without starting.
@@ -505,7 +507,7 @@ And more:
 - Retries by itself, waiting longer each time, and stops after a day of failing the same way, or sooner if the site's other downloads work; you choose how long it tries.
 - Downloads stuck for the same reason share one row, with one button for all of them; retry what failed with one click.
 - **Report this** on a failed download opens the feedback form, already about that download; no account needed.
-- **Downloads at once**, **Links looked up at once** and **Conversions at once**, and each site's own limits: files at once, the pause between them, and files an hour.
+- **Downloads at once**, **Links looked up at once** and **Conversions at once**, and in **Site limits**, for each site: how many downloads run at once, the pause between links and how many links an hour.
 
 </details>
 

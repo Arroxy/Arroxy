@@ -1,4 +1,4 @@
-<!-- Translated from README.md at c2c6e8789aae513d09f6bfa3398e719b44edc279. -->
+<!-- Translated from README.md at e206a6d19f728051ab8409475c13dc20664d30ec. -->
 
 <div align="center">
 
@@ -280,7 +280,8 @@ Et aussi :
 <summary><strong><a id="g-extras"></a>📝 Sous-titres et suppléments</strong></summary>
 
 - Des sous-titres en SRT, WebVTT, ASS ou LRC, créés par des humains ou automatiques, dans toutes les langues disponibles pour la vidéo, ou les pistes précises que vous cochez.
-- **Où vont les sous-titres** : dans la vidéo, dans des fichiers séparés (à côté ou dans un dossier de sous-titres), ou les deux ; **Uniquement dans Transcriptions** ne garde que leur texte, pour l'onglet **Transcription**. **Sous-titres uniquement** ne télécharge qu'eux.
+- **Où vont les sous-titres** : dans la vidéo, dans des fichiers séparés (à côté ou dans un dossier de sous-titres), ou les deux ; **Uniquement dans Transcriptions** ne garde que leur texte, pour le lire dans l'onglet **Transcription** et le retrouver par une recherche dans **Transcriptions**. **Sous-titres uniquement** ne télécharge qu'eux.
+- **Récupérer les sous-titres** de vidéos que vous avez déjà : choisissez les langues, et Arroxy place les fichiers à côté de la vidéo, les intègre à la vidéo ou garde leur texte à lire, sans télécharger à nouveau la vidéo.
 - **Lire avec les sous-titres activés** : la plupart des lecteurs affichent alors d'eux-mêmes la première langue présente dans la vidéo.
 - **SponsorBlock** : laissez les passages sponsorisés, les intros et d'autres parties dans la vidéo, marquez-les comme chapitres ou coupez-les.
 - Une partie d'une vidéo : choisissez des chapitres sur une frise ou saisissez le début et la fin ; coupez à l'image clé la plus proche, ou exactement.
@@ -292,7 +293,7 @@ Et aussi :
 - Tags, chapitres et pochette écrits dans le fichier ; miniature et description dans des fichiers à part si vous le voulez.
 - **Paroles** des chansons, si vous activez cette option : elles viennent du site de la chanson quand il les a, sinon elles sont cherchées sur [lrclib.net](https://lrclib.net) ; elles sont enregistrées dans les tags de la chanson et dans un fichier `.lrc` à côté. **Récupérer les paroles sur lrclib.net** les ajoute à une chanson que vous avez déjà.
 - Un fichier de playlist (`.m3u`) à côté des téléchargements d'une liste.
-- **Lisez ce que dit une vidéo** : un téléchargement vidéo ou audio terminé a un onglet **Transcription**. Cliquez sur **Récupérer la transcription**, et Arroxy conserve le texte des sous-titres du site, avec le minutage, sans télécharger à nouveau la vidéo. Cherchez-y des mots, copiez-le ou enregistrez-le sous forme de texte ou de sous-titres ; votre agent IA peut le lire aussi.
+- **Lisez ce que dit une vidéo** : un téléchargement vidéo ou audio terminé a un onglet **Transcription**. Cliquez sur **Récupérer la transcription**, et Arroxy conserve le texte des sous-titres du site, avec le minutage, sans télécharger à nouveau la vidéo. Cherchez-y des mots, copiez-le ou enregistrez-le sous forme de texte ou de sous-titres ; votre agent IA peut le lire aussi. La page **Transcriptions** retrouve un mot dans toutes vos vidéos qui ont une transcription.
 - **Découpez un téléchargement en chapitres**, chacun dans son fichier numéroté, et gardez aussi le fichier entier si vous le souhaitez.
 
 </details>
@@ -411,6 +412,7 @@ Et aussi :
 - **Tout dans une seule liste.** Dans **Téléchargements**, retrouvez les téléchargements en cours, ceux qui nécessitent votre intervention et ceux qui sont terminés. Les téléchargements terminés sont regroupés par jour.
 - Recherchez parmi vos téléchargements et affichez-les tous, ou seulement ceux qui ont besoin de vous, sont en cours, terminés ou annulés ; filtrez-les par site, par type ou par date de fin.
 - Des cartes ou, dans une fenêtre large, un tableau : choisissez ses colonnes, déplacez-les, redimensionnez-les, et triez par nom, état, progression, taille, qualité, chaîne, site, dossier ou date.
+- **En file d'attente**, une troisième vue : quel téléchargement passe ensuite sur chaque site, et pourquoi il attend. Quand un site refuse Arroxy, un seul téléchargement réessaie pour tous les autres.
 - Sélectionnez plusieurs téléchargements pour agir sur tous à la fois, par exemple pour changer le dossier de ceux qui n'ont pas commencé.
 - Faites un clic droit sur un téléchargement pour ouvrir son menu, ou sur plusieurs téléchargements sélectionnés pour voir les actions groupées disponibles.
 - Ajouter sans démarrer.
@@ -426,7 +428,7 @@ Et aussi :
 - De nouveaux essais automatiques, de plus en plus espacés, qui s'arrêtent après un jour d'échecs identiques, ou plus tôt si les autres téléchargements du site fonctionnent ; vous choisissez pendant combien de temps Arroxy réessaie.
 - Les téléchargements bloqués pour la même raison partagent une ligne, avec un seul bouton pour tous ; ceux qui ont échoué se relancent en un clic.
 - **Signaler ce problème**, sur un téléchargement qui a échoué, ouvre le formulaire de commentaires, où ce téléchargement est déjà indiqué ; aucun compte n'est nécessaire.
-- **Téléchargements simultanés**, **Liens analysés simultanément** et **Conversions simultanées**, ainsi que **Ménager les sites** pour espacer les requêtes envoyées à un site.
+- **Téléchargements simultanés**, **Liens analysés simultanément** et **Conversions simultanées**, et, dans **Limites par site**, pour chaque site : le nombre de téléchargements simultanés, la pause entre les liens et le nombre de liens par heure.
 
 </details>
 
@@ -765,7 +767,7 @@ Avec le `tar.gz`, après son premier démarrage :
 
 ## <a id="privacy"></a>🔒 Confidentialité
 
-Arroxy fonctionne sans compte et garde vos téléchargements, vos profils et vos connexions sur votre ordinateur. Il envoie des rapports d'utilisation anonymes : là où la loi l'exige, il demande d'abord votre accord ; ailleurs, ils sont activés. Vous pouvez les désactiver à tout moment. Ils indiquent la version d'Arroxy, comment et quand il a été installé, votre système et votre langue, à quelle fréquence les téléchargements ont fonctionné sur chaque site, pourquoi certains ont échoué et si vous étiez connecté au site, et comment s'est passée la mise en place de ses outils. Ils indiquent aussi comment vous l'utilisez, en se limitant aux noms : les fonctionnalités et les boutons que vous avez utilisés (y compris la ligne de commande et les applications d'agents IA), si vous avez téléchargé des vidéos, de l'audio, des images ou d'autres fichiers (et le type de ces autres fichiers, comme ZIP ou PDF, jamais leur nom), les paramètres que vous avez modifiés, et si ses demandes, par exemple de donner une étoile sur GitHub ou de laisser un commentaire, se sont affichées et si vous les avez acceptées. Ils ne contiennent jamais vos liens, vos fichiers, vos identifiants de connexion ni la valeur d'un paramètre. Notre serveur comptabilise aussi votre pays. Vos commentaires ne partent que lorsque vous cliquez sur Envoyer, et le formulaire montre exactement ce qui est envoyé, dont les dernières lignes du journal d'Arroxy, sauf si vous désactivez les diagnostics. Il demande votre accord avant d'ajouter le moindre lien. Si vous activez SponsorBlock, ou si vous l'utilisez sur une vidéo que vous avez déjà, Arroxy demande au serveur de SponsorBlock les informations d'un petit groupe de vidéos YouTube et y trouve lui-même la vôtre : Arroxy ne lui indique donc pas quelle vidéo vous avez choisie, mais le serveur reçoit bien votre adresse IP. Si vous activez « Paroles » ou si vous récupérez les paroles d'une chanson, lrclib.net reçoit le titre, l'artiste et la durée de cette chanson, ainsi que votre adresse IP.
+Arroxy fonctionne sans compte et garde vos téléchargements, vos profils et vos connexions sur votre ordinateur. Il envoie des rapports d'utilisation anonymes : là où la loi l'exige, il demande d'abord votre accord ; ailleurs, ils sont activés. Vous pouvez les désactiver à tout moment. Ils indiquent la version d'Arroxy, comment et quand il a été installé, votre système et votre langue, à quelle fréquence les téléchargements ont fonctionné sur chaque site, pourquoi certains ont échoué et si vous étiez connecté au site, si YouTube a demandé un code anti-robot et en a obtenu un, et comment s'est passée la mise en place de ses outils. Ils indiquent aussi comment vous l'utilisez, en se limitant aux noms : les fonctionnalités et les boutons que vous avez utilisés (y compris la ligne de commande et les applications d'agents IA), si vous avez téléchargé des vidéos, de l'audio, des images ou d'autres fichiers (et le type de ces autres fichiers, comme ZIP ou PDF, jamais leur nom), les paramètres que vous avez modifiés, et si ses demandes, par exemple de donner une étoile sur GitHub ou de laisser un commentaire, se sont affichées et si vous les avez acceptées. Ils ne contiennent jamais vos liens, vos fichiers, vos identifiants de connexion ni la valeur d'un paramètre. Notre serveur comptabilise aussi votre pays. Vos commentaires ne partent que lorsque vous cliquez sur Envoyer, et le formulaire montre exactement ce qui est envoyé, dont les dernières lignes du journal d'Arroxy, sauf si vous désactivez les diagnostics. Il demande votre accord avant d'ajouter le moindre lien. Si vous activez SponsorBlock, ou si vous l'utilisez sur une vidéo que vous avez déjà, Arroxy demande au serveur de SponsorBlock les informations d'un petit groupe de vidéos YouTube et y trouve lui-même la vôtre : Arroxy ne lui indique donc pas quelle vidéo vous avez choisie, mais le serveur reçoit bien votre adresse IP. Si vous activez « Paroles » ou si vous récupérez les paroles d'une chanson, lrclib.net reçoit le titre, l'artiste et la durée de cette chanson, ainsi que votre adresse IP.
 
 ## <a id="help"></a>💬 Aide et commentaires
 
@@ -779,7 +781,15 @@ Les dons sont facultatifs ; voir [DONATE.md](../../DONATE.md).
 
 ## <a id="terms"></a>📜 Conditions d'utilisation
 
-Arroxy télécharge ce que vous lui indiquez. Vous êtes responsable de ce que vous téléchargez, du respect des conditions de chaque site et des lois du pays où vous vivez. Arroxy s'appuie sur [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl) et [FFmpeg](https://ffmpeg.org). Sa façon d'associer une liste de noms à des vidéos s'inspire d'idées de [spotDL](https://github.com/spotDL/spotify-downloader), sans rien reprendre de son code.
+Arroxy télécharge ce que vous lui indiquez. Il est fait pour les contenus que vous avez le droit de télécharger : les vôtres, ceux que tout le monde peut copier, et ceux que leur propriétaire, le site ou la loi vous permet de télécharger. Merci de ne pas l'utiliser pour autre chose, et de ne pas partager ni vendre ce à quoi vous n'avez pas droit.
+
+Vous êtes responsable de ce que vous téléchargez et de ce que vous en faites, ainsi que du respect des conditions d'utilisation de chaque site et des lois en vigueur là où vous vivez. Cela vaut aussi pour les téléchargements que vos scripts et vos agents IA ajoutent pour vous. Arroxy ne peut pas savoir ce que vous avez le droit de télécharger.
+
+Arroxy est un logiciel libre, fourni sans garantie. Dans les limites permises par la loi, ses développeurs ne sont pas responsables de l'usage que vous en faites. La [licence](../../LICENSE) (AGPL, articles 15 à 17) le dit en détail.
+
+Avant le premier téléchargement, Arroxy vous montre ce texte en bref et vous demande de cliquer sur **J’ai compris** ; d'ici là, les nouveaux téléchargements attendent. Dans un terminal, `arroxy terms` l'affiche et enregistre votre réponse. Sur un serveur, définissez `ARROXY_TERMS=understood` là où Arroxy s'exécute, ce que vous pouvez faire avant la mise à jour.
+
+Arroxy s'appuie sur [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl) et [FFmpeg](https://ffmpeg.org). Sa façon d'associer une liste de noms à des vidéos s'inspire d'idées de [spotDL](https://github.com/spotDL/spotify-downloader), sans rien reprendre de son code.
 
 ## <a id="licence"></a>⚖ Licence
 

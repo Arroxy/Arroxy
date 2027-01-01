@@ -1,4 +1,4 @@
-<!-- Translated from README.md at c2c6e8789aae513d09f6bfa3398e719b44edc279. -->
+<!-- Translated from README.md at e206a6d19f728051ab8409475c13dc20664d30ec. -->
 
 <div align="center">
 
@@ -280,7 +280,8 @@ En verder:
 <summary><strong><a id="g-extras"></a>📝 Ondertiteling en extra's</strong></summary>
 
 - Ondertiteling als SRT, WebVTT, ASS of LRC, door mensen gemaakt of automatisch, in elke taal die de video heeft, of precies de sporen die je aanvinkt.
-- **Waar ondertiteling komt**: in de video, als aparte bestanden (ernaast of in een ondertitelingsmap) of allebei; **Alleen in Transcripten** bewaart alleen de tekst ervan, voor het tabblad **Transcript**. **Alleen ondertiteling** downloadt niets anders.
+- **Waar ondertiteling komt**: in de video, als aparte bestanden (ernaast of in een ondertitelingsmap) of allebei; **Alleen in Transcripten** bewaart alleen de tekst ervan, om te lezen op het tabblad **Transcript** en te doorzoeken in **Transcripten**. **Alleen ondertiteling** downloadt niets anders.
+- **Ondertiteling ophalen** voor video's die je al hebt: kies de talen, en Arroxy zet de bestanden naast de video, zet ze in de video of bewaart de tekst om te lezen, zonder de video opnieuw te downloaden.
 - **Afspelen met ondertiteling aan**: de meeste spelers tonen dan vanzelf de eerste taal in de video.
 - **SponsorBlock**: laat sponsorsegmenten, intro's en andere delen staan, markeer ze als hoofdstukken of knip ze weg.
 - Deel van een video: kies hoofdstukken op een tijdlijn of typ de tijden; geknipt bij het dichtstbijzijnde keyframe, of precies.
@@ -292,7 +293,7 @@ En verder:
 - Tags, hoofdstukken en de hoes worden in het bestand gezet; de miniatuur en beschrijving krijg je desgewenst als losse bestanden.
 - **Songtekst** bij nummers, als je dat aanzet: van de site van het nummer zelf als die de tekst heeft, en anders opgezocht bij [lrclib.net](https://lrclib.net); in de tags van het nummer en als `.lrc`-bestand ernaast. Met **Songtekst ophalen van lrclib.net** voeg je die toe aan een nummer dat je al hebt.
 - Een afspeellijstbestand (`.m3u`) bij de downloads van een lijst.
-- **Lees wat er in een video wordt gezegd**: een voltooide video- of audiodownload heeft een tabblad **Transcript**. Klik op **Het transcript ophalen**. Arroxy bewaart de tekst van de ondertiteling van de site met tijdcodes, zonder de video opnieuw te downloaden. Je kunt er woorden in zoeken, de tekst kopiëren of opslaan als tekst of ondertiteling; ook je AI-agent kan die lezen.
+- **Lees wat er in een video wordt gezegd**: een voltooide video- of audiodownload heeft een tabblad **Transcript**. Klik op **Het transcript ophalen**. Arroxy bewaart de tekst van de ondertiteling van de site met tijdcodes, zonder de video opnieuw te downloaden. Je kunt er woorden in zoeken, de tekst kopiëren of opslaan als tekst of ondertiteling; ook je AI-agent kan die lezen. De pagina **Transcripten** vindt een woord in al je video's die een transcript hebben.
 - **Splits een download in hoofdstukken**, elk als eigen genummerd bestand, en bewaar desgewenst ook het hele bestand.
 
 </details>
@@ -411,6 +412,7 @@ En verder:
 - **Alles in één lijst**: bij **Downloads** zie je wat bezig is, wat op jou wacht en, per dag, wat voltooid is.
 - Zoek in je downloads en toon ze allemaal, of alleen de downloads die op jou wachten, die bezig zijn of die voltooid of geannuleerd zijn; filter op site, soort of einddatum.
 - Kaarten, of een tabel in een breed venster: kies de kolommen, verplaats ze, pas de breedte aan en sorteer op naam, status, voortgang, grootte, kwaliteit, kanaal, site, map of datum.
+- **In de rij**, een derde weergave: welke download bij elke site als volgende aan de beurt is, en waarom die wacht. Als een site Arroxy weigert, probeert één download het daar opnieuw voor allemaal.
 - Selecteer meerdere downloads en doe er in één keer iets mee, zoals de map wijzigen van downloads die nog niet zijn gestart.
 - Klik met de rechtermuisknop op een download voor het menu ervan, of op meerdere geselecteerde downloads voor wat je er samen mee kunt doen.
 - Toevoegen zonder te starten.
@@ -426,7 +428,7 @@ En verder:
 - Probeert het vanzelf opnieuw, wacht daar elke keer langer mee en stopt als een download een dag lang op dezelfde manier mislukt, of eerder als andere downloads van de site wel lukken; jij kiest hoelang Arroxy het blijft proberen.
 - Downloads die om dezelfde reden vastzitten, delen één rij, met één knop voor allemaal; wat mislukt is, probeer je met één klik opnieuw.
 - **Dit probleem melden** bij een mislukte download opent het feedbackformulier, waarin die download al vermeld staat; je hebt geen account nodig.
-- **Downloads tegelijk**, **Links tegelijk opzoeken**, **Conversies tegelijk**, plus **Sites ontzien** om de verzoeken aan een site te spreiden.
+- **Downloads tegelijk**, **Links tegelijk opzoeken** en **Conversies tegelijk**, en bij **Sitelimieten** voor elke site: hoeveel downloads er tegelijk lopen, de pauze tussen links en hoeveel links per uur.
 
 </details>
 
@@ -765,7 +767,7 @@ Met de `tar.gz`, na de eerste start:
 
 ## <a id="privacy"></a>🔒 Privacy
 
-Arroxy werkt zonder account en bewaart je downloads, profielen en aanmeldingen op je computer. Het verstuurt anonieme gebruiksrapporten: waar de wet dat vereist, vraagt het eerst toestemming; elders staan ze aan. Je kunt ze altijd uitzetten. Ze vermelden de versie van Arroxy, hoe en wanneer het is geïnstalleerd, je systeem en taal, hoe vaak downloads per site zijn gelukt, waarom sommige zijn mislukt en of je er was aangemeld, en hoe het klaarzetten van zijn hulpprogramma's verliep. Ze geven ook aan hoe je het gebruikt en vermelden daarbij alleen namen: de functies en knoppen die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents), of je video's, audio, afbeeldingen of andere bestanden hebt gedownload (en het type van die andere bestanden, zoals ZIP of PDF, nooit hun namen), de instellingen die je hebt gewijzigd en of je verzoeken van Arroxy te zien kreeg, bijvoorbeeld om een ster op GitHub of om feedback, en of je daarop ja hebt gezegd. Ze bevatten nooit je links, bestanden, aanmeldgegevens of de waarde van een instelling. Onze server telt ook je land mee. Feedback wordt alleen verstuurd als je op Versturen klikt, en het formulier laat precies zien wat erin staat, waaronder de laatste regels van het logboek van Arroxy, tenzij je de diagnostische gegevens uitzet. Het vraagt toestemming voordat het een link toevoegt. Als je SponsorBlock aanzet of gebruikt voor een video die je al hebt, vraagt Arroxy bij de SponsorBlock-server gegevens op over een kleine groep YouTube-video's en haalt het zelf de gegevens voor jouw video eruit. De server krijgt dus niet te horen welke het is, maar wel je IP-adres. Als je Songtekst aanzet of de songtekst van één nummer ophaalt, ontvangt lrclib.net de titel, de artiest en de duur van het betreffende nummer, en je IP-adres.
+Arroxy werkt zonder account en bewaart je downloads, profielen en aanmeldingen op je computer. Het verstuurt anonieme gebruiksrapporten: waar de wet dat vereist, vraagt het eerst toestemming; elders staan ze aan. Je kunt ze altijd uitzetten. Ze vermelden de versie van Arroxy, hoe en wanneer het is geïnstalleerd, je systeem en taal, hoe vaak downloads per site zijn gelukt, waarom sommige zijn mislukt en of je er was aangemeld, of YouTube om een antibotcode vroeg en die ook kreeg, en hoe het klaarzetten van zijn hulpprogramma's verliep. Ze geven ook aan hoe je het gebruikt en vermelden daarbij alleen namen: de functies en knoppen die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents), of je video's, audio, afbeeldingen of andere bestanden hebt gedownload (en het type van die andere bestanden, zoals ZIP of PDF, nooit hun namen), de instellingen die je hebt gewijzigd en of je verzoeken van Arroxy te zien kreeg, bijvoorbeeld om een ster op GitHub of om feedback, en of je daarop ja hebt gezegd. Ze bevatten nooit je links, bestanden, aanmeldgegevens of de waarde van een instelling. Onze server telt ook je land mee. Feedback wordt alleen verstuurd als je op Versturen klikt, en het formulier laat precies zien wat erin staat, waaronder de laatste regels van het logboek van Arroxy, tenzij je de diagnostische gegevens uitzet. Het vraagt toestemming voordat het een link toevoegt. Als je SponsorBlock aanzet of gebruikt voor een video die je al hebt, vraagt Arroxy bij de SponsorBlock-server gegevens op over een kleine groep YouTube-video's en haalt het zelf de gegevens voor jouw video eruit. De server krijgt dus niet te horen welke het is, maar wel je IP-adres. Als je Songtekst aanzet of de songtekst van één nummer ophaalt, ontvangt lrclib.net de titel, de artiest en de duur van het betreffende nummer, en je IP-adres.
 
 ## <a id="help"></a>💬 Hulp en feedback
 
@@ -779,7 +781,15 @@ In [CONTRIBUTING.md](../../CONTRIBUTING.md) staat hoe Arroxy is gebouwd en welke
 
 ## <a id="terms"></a>📜 Voorwaarden
 
-Arroxy downloadt wat jij opgeeft. Je bent zelf verantwoordelijk voor wat je downloadt en voor het naleven van de voorwaarden van elke site en de wetten van het land waar je woont. Arroxy is gebouwd op [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl) en [FFmpeg](https://ffmpeg.org). Arroxy gebruikt ideeën van [spotDL](https://github.com/spotDL/spotify-downloader) om de juiste video's bij een lijst met titels te vinden. Er zit geen code van spotDL in Arroxy.
+Arroxy downloadt wat jij opgeeft. Het is bedoeld voor materiaal dat je mag downloaden: je eigen materiaal, materiaal dat iedereen mag kopiëren, en materiaal waarvan de eigenaar, de site of de wet het downloaden toestaat. Gebruik het alsjeblieft niet voor iets anders, en deel of verkoop niets waar je geen recht op hebt.
+
+Je bent zelf verantwoordelijk voor wat je downloadt en wat je ermee doet, en voor het naleven van de voorwaarden van elke site en de wetten die gelden waar je woont. Dat geldt ook voor downloads die je scripts en AI-agents voor je toevoegen. Arroxy kan niet zien waar je recht op hebt.
+
+Arroxy is vrije software en komt zonder garantie. Voor zover de wet dat toestaat, zijn de ontwikkelaars niet aansprakelijk voor hoe je het gebruikt. In de [licentie](../../LICENSE) (AGPL, artikelen 15 tot en met 17) staat dit volledig.
+
+Vóór de eerste download laat Arroxy je dit in het kort zien en vraagt het je op **Ik begrijp het** te klikken; tot je dat doet, wachten nieuwe downloads. In een terminal toont `arroxy terms` het en kun je meteen antwoorden. Op een server stel je `ARROXY_TERMS=understood` in op de plek waar Arroxy draait; dat kan al voordat je bijwerkt.
+
+Arroxy is gebouwd op [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl) en [FFmpeg](https://ffmpeg.org). Arroxy gebruikt ideeën van [spotDL](https://github.com/spotDL/spotify-downloader) om de juiste video's bij een lijst met titels te vinden. Er zit geen code van spotDL in Arroxy.
 
 ## <a id="licence"></a>⚖ Licentie
 

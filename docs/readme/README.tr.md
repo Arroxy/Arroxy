@@ -1,4 +1,4 @@
-<!-- Translated from README.md at c2c6e8789aae513d09f6bfa3398e719b44edc279. -->
+<!-- Translated from README.md at e206a6d19f728051ab8409475c13dc20664d30ec. -->
 
 <div align="center">
 
@@ -280,7 +280,8 @@ Dahası da var:
 <summary><strong><a id="g-extras"></a>📝 Altyazılar ve ekstralar</strong></summary>
 
 - SRT, WebVTT, ASS veya LRC olarak altyazılar: insanların yazdığı veya otomatik, videoda bulunan her dilde ya da tam olarak işaretlediğiniz parçalar.
-- **Altyazılar nereye kaydedilsin**: videonun içine, ayrı dosyalara (videonun yanına veya bir altyazı klasörüne) ya da her ikisine; **Yalnızca Transkriptler ekranına** seçildiğinde Arroxy yalnızca altyazı metnini saklar. Metni **Transkript** sekmesinde okuyabilirsiniz. **Yalnızca altyazı** ise sadece altyazıları indirir.
+- **Altyazılar nereye kaydedilsin**: videonun içine, ayrı dosyalara (videonun yanına veya bir altyazı klasörüne) ya da her ikisine; **Yalnızca Transkriptler ekranına** seçildiğinde Arroxy yalnızca altyazı metnini saklar. Metni **Transkript** sekmesinde okuyabilir, **Transkriptler** ekranında arayabilirsiniz. **Yalnızca altyazı** ise sadece altyazıları indirir.
+- Zaten sizde olan videolar için **Altyazıları al**: dilleri seçin; Arroxy, videoyu yeniden indirmeden altyazı dosyalarını videonun yanına koyar, videonun içine ekler veya okumanız için metinlerini saklar.
 - **Altyazılar açık olarak oynat**: çoğu oynatıcı böylece videonun içindeki ilk dili kendiliğinden gösterir.
 - **SponsorBlock**: sponsorlu kısımları, girişleri ve diğer parçaları olduğu gibi bırakın, bölüm olarak işaretleyin veya kesip çıkarın.
 - Videonun bir parçası: zaman çizelgesinde bölümleri seçin veya zamanları yazın; en yakın anahtar kareden veya tam yerinden kesin.
@@ -292,7 +293,7 @@ Dahası da var:
 - Etiketler, bölümler ve kapak dosyanın içine yazılır; isterseniz küçük resim ve açıklama ayrı dosya olarak kaydedilir.
 - **Şarkı sözleri**: açarsanız şarkılara eklenir. Şarkının kendi sitesinde varsa oradan alınır, yoksa [lrclib.net](https://lrclib.net)'te aranır; şarkının etiketlerine yazılır ve yanına `.lrc` dosyası olarak kaydedilir. Zaten sizde olan bir şarkıya sözlerini **Şarkı sözlerini lrclib.net'ten al** ile ekleyebilirsiniz.
 - Bir listenin indirmelerinin yanında oynatma listesi dosyası (`.m3u`).
-- **Bir videoda söylenenleri okuyun**: tamamlanan video ve ses indirmelerinde bir **Transkript** sekmesi vardır. **Transkripti al** düğmesine basın; Arroxy, sitedeki altyazıların metnini zaman kodlarıyla birlikte, videoyu yeniden indirmeden saklar. Metinde sözcük arayabilir, metni kopyalayabilir, metin veya altyazı olarak kaydedebilirsiniz; yapay zekâ ajanınız da okuyabilir.
+- **Bir videoda söylenenleri okuyun**: tamamlanan video ve ses indirmelerinde bir **Transkript** sekmesi vardır. **Transkripti al** düğmesine basın; Arroxy, sitedeki altyazıların metnini zaman kodlarıyla birlikte, videoyu yeniden indirmeden saklar. Metinde sözcük arayabilir, metni kopyalayabilir, metin veya altyazı olarak kaydedebilirsiniz; yapay zekâ ajanınız da okuyabilir. **Transkriptler** ekranı, bir sözcüğü transkripti olan tüm videolarınızda bulur.
 - **İndirmeyi bölümlere ayırın**: her bölüm ayrı, numaralı bir dosya olur; isterseniz dosyanın tamamı da saklanır.
 
 </details>
@@ -411,6 +412,7 @@ Dahası da var:
 - **Her şey tek listede.** **İndirmeler** ekranında devam edenleri, sizi bekleyenleri ve tamamlananları görürsünüz. Tamamlanan indirmeler bitiş gününe göre gruplanır.
 - İndirmelerinizde arama yapın; tümünü ya da yalnızca sizi bekleyenleri, devam edenleri, tamamlananları veya iptal edilenleri gösterin; siteye, türe veya bitiş tarihine göre filtreleyin.
 - Kartlar veya geniş bir pencerede tablo: sütunları seçin, taşıyın, genişliklerini değiştirin; indirmeleri ada, duruma, ilerlemeye, boyuta, kaliteye, kanala, siteye, klasöre veya tarihe göre sıralayın.
+- **Sırada**, üçüncü görünüm: her sitede sıradaki indirmeyi ve neden beklediğini gösterir. Bir site Arroxy'yi geri çevirdiğinde tek bir indirme, hepsi adına siteyi yeniden dener.
 - Birkaç indirmeyi seçip birlikte yönetin; örneğin henüz başlamamış olanların klasörünü değiştirin.
 - Menüsünü açmak için bir indirmeye sağ tıklayın; seçili birkaç indirmeye sağ tıkladığınızda ise hepsine birlikte uygulayabileceğiniz işlemleri görürsünüz.
 - Başlatmadan ekleyin.
@@ -426,7 +428,7 @@ Dahası da var:
 - Kendiliğinden yeniden dener, her seferinde biraz daha uzun bekler; bir indirme bir gün boyunca aynı şekilde başarısız olursa denemeyi bırakır; sitenin diğer indirmeleri başarılı oluyorsa daha erken bırakır. Ne kadar süre deneyeceğini siz seçersiniz.
 - Aynı nedenle takılan indirmeler tek satırda toplanır ve hepsi için tek düğme vardır; başarısız olanları tek tıklamayla yeniden deneyin.
 - Başarısız bir indirmedeki **Sorunu bildir** düğmesi, o indirmenin zaten belirtildiği geri bildirim formunu açar; hesap gerekmez.
-- **Aynı anda indirme sayısı**, **Aynı anda sorgulanan bağlantı sayısı** ve **Aynı anda dönüştürme sayısı** ile bir siteye giden isteklerin arasını açan **Siteleri yormadan indir**.
+- **Aynı anda indirme sayısı**, **Aynı anda sorgulanan bağlantı sayısı** ve **Aynı anda dönüştürme sayısı**; **Site sınırları** bölümünde ise her site için aynı anda kaç indirme yapılacağı, bağlantılar arasındaki bekleme ve saatte kaç bağlantı sorgulanacağı.
 
 </details>
 
@@ -765,7 +767,7 @@ Flatpak ile (ajanınız kullanmadan önce Arroxy'yi açın):
 
 ## <a id="privacy"></a>🔒 Gizlilik
 
-Arroxy hesap gerektirmez; indirmelerinizi, profillerinizi ve oturumlarınızı bilgisayarınızda tutar. Anonim kullanım raporları gönderir: yasaların gerektirdiği yerlerde önce sorar, diğer yerlerde raporlar açıktır. Raporları istediğiniz zaman kapatabilirsiniz. Bu raporlar Arroxy'nin sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını ve Arroxy'nin araçlarının hazırlanmasının nasıl sonuçlandığını içerir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zekâ ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz (diğer dosyalar için ZIP veya PDF gibi dosya türleri de bildirilir, dosya adları ise hiçbir zaman bildirilmez), değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Bu raporlar bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez. Sunucumuz ülkenizi de sayıma katar. Geri bildirim yalnızca “Gönder” düğmesine bastığınızda gönderilir ve form, tam olarak ne gönderildiğini gösterir; tanılama bilgilerini kapatmadığınız sürece Arroxy günlüğünün son satırları da bunların arasındadır. Herhangi bir bağlantı eklemeden önce size sorar. SponsorBlock'u açarsanız veya zaten sizde olan bir videoda kullanırsanız Arroxy, SponsorBlock'un sunucusundan küçük bir grup YouTube videosu için bilgi ister ve sizinkini aralarından kendisi seçer. Böylece sunucuya bunun hangi video olduğu söylenmez; ancak sunucu IP adresinizi alır. “Şarkı sözleri” seçeneğini açarsanız veya bir şarkının sözlerini alırsanız lrclib.net'e ilgili şarkının adı, sanatçısı ve süresi ile IP adresiniz iletilir.
+Arroxy hesap gerektirmez; indirmelerinizi, profillerinizi ve oturumlarınızı bilgisayarınızda tutar. Anonim kullanım raporları gönderir: yasaların gerektirdiği yerlerde önce sorar, diğer yerlerde raporlar açıktır. Raporları istediğiniz zaman kapatabilirsiniz. Bu raporlar Arroxy'nin sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını, YouTube'un anti-bot kodu isteyip istemediğini ve bu kodu alıp almadığını ve Arroxy'nin araçlarının hazırlanmasının nasıl sonuçlandığını içerir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zekâ ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz (diğer dosyalar için ZIP veya PDF gibi dosya türleri de bildirilir, dosya adları ise hiçbir zaman bildirilmez), değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Bu raporlar bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez. Sunucumuz ülkenizi de sayıma katar. Geri bildirim yalnızca “Gönder” düğmesine bastığınızda gönderilir ve form, tam olarak ne gönderildiğini gösterir; tanılama bilgilerini kapatmadığınız sürece Arroxy günlüğünün son satırları da bunların arasındadır. Herhangi bir bağlantı eklemeden önce size sorar. SponsorBlock'u açarsanız veya zaten sizde olan bir videoda kullanırsanız Arroxy, SponsorBlock'un sunucusundan küçük bir grup YouTube videosu için bilgi ister ve sizinkini aralarından kendisi seçer. Böylece sunucuya bunun hangi video olduğu söylenmez; ancak sunucu IP adresinizi alır. “Şarkı sözleri” seçeneğini açarsanız veya bir şarkının sözlerini alırsanız lrclib.net'e ilgili şarkının adı, sanatçısı ve süresi ile IP adresiniz iletilir.
 
 ## <a id="help"></a>💬 Yardım ve geri bildirim
 
@@ -779,7 +781,15 @@ Bağış isteğe bağlıdır; bkz. [DONATE.md](../../DONATE.md).
 
 ## <a id="terms"></a>📜 Koşullar
 
-Arroxy, ona gösterdiğiniz şeyi indirir. İndirdiklerinizden, her sitenin koşullarına ve yaşadığınız yerin yasalarına uymaktan siz sorumlusunuz. Arroxy; [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl) ve [FFmpeg](https://ffmpeg.org) üzerine kuruludur. Bir listedeki adları videolarla eşleştirme yöntemi [spotDL](https://github.com/spotDL/spotify-downloader) projesindeki fikirlerden yararlanır, ancak projenin kodunu kullanmaz.
+Arroxy, ona gösterdiğiniz şeyi indirir. İndirme hakkınız olan içerikler için yapılmıştır: kendi içerikleriniz, herkesin kopyalayabileceği içerikler ve sahibinin, sitenin veya yasaların indirmenize izin verdiği içerikler. Lütfen Arroxy'yi başka bir şey için kullanmayın; hakkınız olmayan şeyleri paylaşmayın ve satmayın.
+
+İndirdiklerinizden ve onlarla ne yaptığınızdan, ayrıca her sitenin kullanım koşullarına ve yaşadığınız yerin yasalarına uymaktan siz sorumlusunuz. Bu, betiklerinizin ve yapay zekâ ajanlarınızın sizin adınıza eklediği indirmeler için de geçerlidir. Arroxy neye hakkınız olduğunu bilemez.
+
+Arroxy özgür bir yazılımdır ve garanti verilmeden sunulur. Yasaların izin verdiği ölçüde, geliştiricileri onu nasıl kullandığınızdan sorumlu değildir. Bunların tamamı [lisansta](../../LICENSE) yazar (AGPL, 15-17. maddeler).
+
+İlk indirmeden önce Arroxy bunu size kısaca gösterir ve **Anladım** düğmesine basmanızı ister; siz basana kadar yeni indirmeler bekler. Terminalde `arroxy terms` komutu bunu gösterir ve yanıtınızı alır. Sunucuda, Arroxy'nin çalıştığı yerde `ARROXY_TERMS=understood` değişkenini ayarlayın; bunu güncellemeden önce de yapabilirsiniz.
+
+Arroxy; [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl) ve [FFmpeg](https://ffmpeg.org) üzerine kuruludur. Bir listedeki adları videolarla eşleştirme yöntemi [spotDL](https://github.com/spotDL/spotify-downloader) projesindeki fikirlerden yararlanır, ancak projenin kodunu kullanmaz.
 
 ## <a id="licence"></a>⚖ Lisans
 
