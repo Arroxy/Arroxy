@@ -26921,6 +26921,10 @@
           "sleep",
           "transcript",
           "change",
+          "own_folder",
+          "course",
+          "note",
+          "said",
           "line",
           "table"
         ],
@@ -26937,6 +26941,10 @@
           "sleep": "Sleep when done",
           "transcript": "Read a video's words",
           "change": "Cut or convert a file",
+          "own_folder": "Videos you already have",
+          "course": "Take a course",
+          "note": "Notes while you watch",
+          "said": "Find where it was said",
           "line": "Your downloads by site, in line",
           "table": "Your downloads as a table"
         }
@@ -49513,7 +49521,11 @@
           "start_time",
           "sleep",
           "transcript",
-          "change"
+          "change",
+          "own_folder",
+          "course",
+          "note",
+          "said"
         ],
         "x-values": {
           "file": "Nearly any file",
@@ -49527,7 +49539,11 @@
           "start_time": "Start at night",
           "sleep": "Sleep when done",
           "transcript": "Read a video's words",
-          "change": "Cut or convert a file"
+          "change": "Cut or convert a file",
+          "own_folder": "Videos you already have",
+          "course": "Take a course",
+          "note": "Notes while you watch",
+          "said": "Find where it was said"
         }
       },
       "Action": {
@@ -50988,7 +51004,7 @@
                 "type": "string",
                 "enum": ["make_course"],
                 "x-values": {
-                  "make_course": "Make its folder a course"
+                  "make_course": "Make the folder a course"
                 }
               },
               "params": {
@@ -96859,7 +96875,7 @@
           "forget_not_found": "Forget files not found",
           "read_again": "Try again",
           "remove_folder": "Take out of the Library; its files stay",
-          "make_course": "Make its folder a course",
+          "make_course": "Make the folder a course",
           "not_a_course": "Not a course: show its files one by one",
           "save_note": "Save to your notes",
           "open_note": "Open your notes",
