@@ -43,6 +43,11 @@ export interface MinterTools {
   readonly js: ToolRef; // the JS runtime it runs on
 }
 
+// What the minter reads as one line: its `readline` ends one at U+2028 and
+// U+2029 too, which JSON leaves as they are in a page's text.
+const lineOf = (m: ToMinter) =>
+  JSON.stringify(m).replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
+
 interface Warm {
   readonly id: number;
   readonly site: string;
@@ -139,7 +144,7 @@ export const makeMinters = Effect.fn(function* (deps: {
       const scope = yield* Scope.fork(parent);
       const ready = yield* Deferred.make<Micros | undefined>();
       const toMinter = yield* Queue.unbounded<string>();
-      const say = (m: ToMinter) => Queue.offer(toMinter, JSON.stringify(m));
+      const say = (m: ToMinter) => Queue.offer(toMinter, lineOf(m));
       const asked = new Map<number, Deferred.Deferred<Option.Option<string>>>();
       const stderr: Array<string> = [];
       let lastAsk = 0;
