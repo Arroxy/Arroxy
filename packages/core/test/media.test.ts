@@ -2851,39 +2851,46 @@ describe("Convert", () => {
         open: () =>
           Effect.map(breaking.open(), (inst) => ({
             ...inst,
+            // A second file that begins with "?" can't be looked at.
             inspect: ({ path: p }) =>
-              matroska && path.basename(p).startsWith("media.")
-                ? Effect.succeed({
-                    duration: 1000,
-                    bitrate: fs.statSync(p).size * 250_000 + 128_000,
-                    streams: [
-                      { index: 0, kind: "picture" as const, codec: to, ...sdr },
-                      { index: 1, kind: "sound" as const, codec: "aac" as const },
-                    ],
-                  })
-                : Effect.succeed({
-                    duration: 1000,
-                    streams: p.endsWith("sound.m4a")
-                      ? [
-                          {
-                            index: 0,
-                            kind: "sound" as const,
-                            codec: "aac" as const,
-                            bitrate: 128_000,
-                          },
-                        ]
-                      : [
-                          {
-                            index: 0,
-                            kind: "picture" as const,
-                            codec: p.endsWith(".webm") ? ("vp9" as const) : ("h264" as const),
-                            ...sdr,
-                            bitrate: path.basename(p).startsWith("media.")
-                              ? fs.statSync(p).size * 250_000
-                              : 1_000_000,
-                          },
-                        ],
-                  }),
+              path.basename(p).startsWith("media.again") && fs.readFileSync(p, "utf8")[0] === "?"
+                ? Effect.fail({
+                    _tag: "engine_error",
+                    code: "unreadable",
+                    class: { _tag: "final" },
+                  } as const)
+                : matroska && path.basename(p).startsWith("media.")
+                  ? Effect.succeed({
+                      duration: 1000,
+                      bitrate: fs.statSync(p).size * 250_000 + 128_000,
+                      streams: [
+                        { index: 0, kind: "picture" as const, codec: to, ...sdr },
+                        { index: 1, kind: "sound" as const, codec: "aac" as const },
+                      ],
+                    })
+                  : Effect.succeed({
+                      duration: 1000,
+                      streams: p.endsWith("sound.m4a")
+                        ? [
+                            {
+                              index: 0,
+                              kind: "sound" as const,
+                              codec: "aac" as const,
+                              bitrate: 128_000,
+                            },
+                          ]
+                        : [
+                            {
+                              index: 0,
+                              kind: "picture" as const,
+                              codec: p.endsWith(".webm") ? ("vp9" as const) : ("h264" as const),
+                              ...sdr,
+                              bitrate: path.basename(p).startsWith("media.")
+                                ? fs.statSync(p).size * 250_000
+                                : 1_000_000,
+                            },
+                          ],
+                    }),
             make: ({ make: m, report }) =>
               Effect.suspend(
                 () => (made.push(m), Effect.map(make(m, report), (done) => done ?? {})),
@@ -2970,7 +2977,9 @@ describe("Convert", () => {
   // above it runs again, at a lower quality number, and the smaller file
   // stands.  Bug: that run was under a peak limit, which took the look of a
   // busy scene (VMAF 98 to 79 on camera clips); now one takes over only
-  // where the encoder's scale ends first.  The downloaded files hold 8 bytes.  The file that
+  // where the encoder's scale ends first.  Bug: a lower quality that still came
+  // out above the download's rate, as on Apple's H.265, stood; now the limit
+  // follows it.  The downloaded files hold 8 bytes.  The file that
   // doesn't stand is gone before the other gets its name, which a full APFS
   // drive refuses else, and the conversion would be made again.
   // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
@@ -2998,9 +3007,23 @@ describe("Convert", () => {
       "converted_larger",
     ],
     [
-      "above it, and the second run no smaller: the first file stands",
-      ["1234567890", "12345678901"],
+      "above it, and above it still at a lower quality: a last time, under a peak limit, which stands",
+      ["1234567890", "1234567", "123"],
+      ["first", "lower", 1_000_000],
+      "123",
+      "converted_smaller",
+    ],
+    [
+      "above it, and its second file can't be looked at: the smaller stands, with no run after",
+      ["1234567890", "?234567"],
       ["first", "lower"],
+      "?234567",
+      "converted_smaller",
+    ],
+    [
+      "above it, and no smaller in either run after: the first file stands",
+      ["1234567890", "12345678901", "12345678901"],
+      ["first", "lower", 1_000_000],
       "1234567890",
       "converted_larger",
     ],

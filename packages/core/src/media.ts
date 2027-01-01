@@ -956,7 +956,10 @@ export const onEncoder = (
  * a rate halves every 11.1 to 14.1 of SVT-AV1's steps, 6.0 to 8.4 of x264's,
  * 12.1 to 15.0 of VideoToolbox's, and on an RTX 4090 every 5.4 to 6.2 of
  * NVENC's for H.265 and 7.9 to 9.6 for AV1.  The aim is 5 % under `rate`, so
- * that a picture unlike these comes out under it too; one that doesn't stays
+ * that most pictures unlike these come out under it too.  It is a guess: one
+ * whose rate falls slower, as a plain picture's does on Apple's H.265 and a busy
+ * one's on x264, is above `rate` still, and then the peak limit is asked for.
+ * Apple's H.264 has a floor nothing takes it under; a picture there stays
  * larger, and the pass's notice says so.  VMAF against the download, film and
  * clips, under a peak limit and as here:
  *   SVT-AV1 88.5 78.8 -> 95.5 89.3,  x264 92.7 90.6 -> 93.5 91.8,
@@ -2209,8 +2212,8 @@ export const makeMedia = Effect.fn(function* (
   const containers = new Map<string, Container>();
   // The codec a pass converts its picture to, by its key, kept as `ops` is.
   const codecs = new Map<string, Encode["codec"]>();
-  // The passes converting their picture a second time, held to the
-  // download's rate, by key: until the pass ends, however it does.
+  // The passes converting their picture again, for a file no larger than the
+  // download's, by key: until the pass ends, however it does.
   const secondRuns = new Set<string>();
   // The encoder converting a pass's picture, by its key: the one that ran
   // last, kept as `ops` is.
@@ -3340,8 +3343,10 @@ export const makeMedia = Effect.fn(function* (
             );
           // A conversion held to a rate runs first at its word's number, and
           // once more, made smaller (`madeSmaller`), only when its picture came
-          // out above the rate, on the encoder the first run ended on; the
-          // smaller file stands, and the first one when that run fails.
+          // out above the rate, on the encoder the first run ended on.  Where
+          // that guessed a quality and the picture is above the rate still, it
+          // runs a last time, under the peak limit.  The smallest file stands,
+          // and what was made before a run that fails.
           let done = first;
           // Another conversion may run while this one's file is written.
           const slotFree = Effect.gen(function* () {
@@ -3350,44 +3355,57 @@ export const makeMedia = Effect.fn(function* (
             yield* held.release;
           });
           yield* stayed;
-          const made =
-            d.holdTo === undefined ? undefined : yield* inst.inspect({ path: temp, run });
-          const madePicture = made?.streams.find((t) => t.kind === "picture");
-          const madeRate =
-            madePicture?.bitrate !== undefined && madePicture.bitrate > 0
-              ? madePicture.bitrate
-              : made?.bitrate === undefined
-                ? undefined
-                : made.bitrate - (d.soundRate ?? 0);
-          if (
-            d.holdTo !== undefined &&
-            used !== undefined &&
-            madeRate !== undefined &&
-            madeRate > d.holdTo
-          ) {
-            // Told before it begins, so the first run's progress never stands
-            // for this one's.
-            secondRuns.add(id);
-            progress.delete(id);
-            const capped = yield* Effect.andThen(
-              onProgress(step),
-              make(madeSmaller(used, madeRate, d.holdTo), again),
-            ).pipe(
-              Effect.map((m): typeof first | undefined => m),
-              Effect.catchIf(
-                (e) => e._tag === "engine_error",
-                () => Effect.succeed(undefined),
-              ),
-            );
-            yield* slotFree;
-            const sizeOf = (f: string) =>
-              Effect.map(waited(f, files.stat(f)), (st) => st?.size ?? Infinity);
-            if (capped !== undefined && (yield* sizeOf(again)) < (yield* sizeOf(temp))) {
-              yield* rename(again, temp);
-              done = capped;
-              // Its room goes back before the first file gets its name, which a
-              // full APFS drive refuses else.
-            } else yield* waited(again, files.remove(again));
+          // The rate of a made file's picture where it is above `holdTo`.
+          const aboveRate = (file: string) =>
+            Effect.map(inst.inspect({ path: file, run }), (made) => {
+              const own = made.streams.find((t) => t.kind === "picture")?.bitrate;
+              const rate =
+                own !== undefined && own > 0
+                  ? own
+                  : made.bitrate === undefined
+                    ? undefined
+                    : made.bitrate - (d.soundRate ?? 0);
+              return rate !== undefined && rate > d.holdTo! ? rate : undefined;
+            });
+          if (d.holdTo !== undefined && used !== undefined) {
+            const limited: Encode = { ...used, maxRate: d.holdTo };
+            const above = yield* aboveRate(temp);
+            let next = above === undefined ? undefined : madeSmaller(used, above, d.holdTo);
+            while (next !== undefined) {
+              const guessed = next.maxRate === undefined;
+              // Told before it begins, so the run before's progress never
+              // stands for this one's.
+              secondRuns.add(id);
+              progress.delete(id);
+              const smaller = yield* Effect.andThen(onProgress(step), make(next, again)).pipe(
+                Effect.map((m): typeof first | undefined => m),
+                Effect.catchIf(
+                  (e) => e._tag === "engine_error",
+                  () => Effect.succeed(undefined),
+                ),
+              );
+              // A file that can't be looked at, as on a drive that falters, asks
+              // for no further run: its size alone is compared, once the drive answers.
+              const still =
+                guessed && smaller !== undefined
+                  ? yield* aboveRate(again).pipe(
+                      Effect.catchIf(
+                        (e) => e._tag === "engine_error",
+                        () => Effect.succeed(undefined),
+                      ),
+                    )
+                  : undefined;
+              next = still === undefined ? undefined : limited;
+              if (next === undefined) yield* slotFree;
+              const sizeOf = (f: string) =>
+                Effect.map(waited(f, files.stat(f)), (st) => st?.size ?? Infinity);
+              if (smaller !== undefined && (yield* sizeOf(again)) < (yield* sizeOf(temp))) {
+                yield* rename(again, temp);
+                done = smaller;
+                // Its room goes back before the first file gets its name, which a
+                // full APFS drive refuses else.
+              } else yield* waited(again, files.remove(again));
+            }
           }
           const out = yield* inst.inspect({ path: temp, run });
           // A file that ended early may lack only its last bytes, so it is
@@ -3882,7 +3900,7 @@ export const makeMedia = Effect.fn(function* (
     containerOf: (step: StepRef) => containers.get(keyOf(step)),
     // The codec it converts its picture to, which a cap alone leaves to it.
     codecOf: (step: StepRef) => codecs.get(keyOf(step)),
-    // Whether it converts the picture a second time now, for a smaller file.
+    // Whether it converts the picture again now, for a smaller file.
     secondRunOf: (step: StepRef) => secondRuns.has(keyOf(step)),
     // What converts a running pass's picture: the processor or the
     // graphics card, and the encoder's name for people.
