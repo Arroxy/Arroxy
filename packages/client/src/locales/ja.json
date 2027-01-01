@@ -255,7 +255,6 @@
     "cooldown": "{site} からリクエストの頻度を下げるよう求められました",
     "blocked": "{proof, select, true {{site} が Arroxy のリクエストを拒否しました} other {{site} がこのネットワークを拒否しました}}",
     "quota": "{site} の利用枠を使い切りました（{at} に回復）",
-    "pacing": "{cap, select, true {{site} からの別のダウンロードの完了を待っています} other {{site} へのリクエストの間隔を空けています}}",
     "after_trial": "1 件のダウンロードが {site} を試行中のため待機中。通過すればこのダウンロードも続きます",
     "looking_up": "{site} の同じアイテムについて、別のタスクの解析が終わるのを待っています",
     "failing": "{times, plural, other {# 回}}連続で失敗しました。{site} からのダウンロードを再試行中",

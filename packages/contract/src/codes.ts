@@ -596,13 +596,14 @@ export const holds = {
     ...triedMaybe,
   }),
   // `cap`: the site's request cap holds it, which lifts when one of the
-  // site's requests ends and has no time; otherwise the spacing between the
-  // site's request starts, or a signed-in account's, which lifts at `until`.
+  // site's requests ends and has no time; otherwise, until `until`, `hour`:
+  // as many look-ups as may in an hour went out, the site's or a signed-in
+  // account's; absent, the spacing between the starts of either's requests.
   pacing: h(
     "site",
     "arroxy",
-    "{cap, select, true {Waiting for another download from {site} to finish} other {Spacing requests to {site}}}",
-    { ...site, cap: Schema.Boolean },
+    "{cap, select, true {Waiting for another download from {site} to finish} other {{hour, select, true {This hour's requests to {site} are used up} other {Spacing requests to {site}}}}}",
+    { ...site, cap: Schema.Boolean, hour: Schema.optionalKey(Schema.Boolean) },
   ),
   // Another step is looking up the same item; its end answers this one.
   looking_up: h("site", "arroxy", "Waiting for another lookup of the same item on {site}", site),

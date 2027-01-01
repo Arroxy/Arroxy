@@ -260,7 +260,7 @@
     "cooldown": "{site} asked Arroxy to slow down",
     "blocked": "{proof, select, true {{site} refused Arroxy's requests} other {{site} refused this network}}",
     "quota": "{site}'s allowance for this is used up until {at}",
-    "pacing": "{cap, select, true {Waiting for another download from {site} to finish} other {Spacing requests to {site}}}",
+    "pacing": "{cap, select, true {Waiting for another download from {site} to finish} other {{hour, select, true {This hour's requests to {site} are used up} other {Spacing requests to {site}}}}}",
     "after_trial": "Waiting while one download tries {site}; this one follows if it gets through",
     "looking_up": "Waiting for another lookup of the same item on {site}",
     "failing": "Failed {times, plural, one {# time} other {# times}} in a row; trying {site} again",

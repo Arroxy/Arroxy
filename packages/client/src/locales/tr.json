@@ -255,7 +255,6 @@
     "cooldown": "{site}, Arroxy'den yavaşlamasını istedi",
     "blocked": "{proof, select, true {{site}, Arroxy'nin isteklerini reddetti} other {{site} bu ağı reddetti}}",
     "quota": "{site} sitesinin bunun için kotası tükendi; {at} itibarıyla yenilenir",
-    "pacing": "{cap, select, true {{site} sitesinden başka bir indirmenin bitmesi bekleniyor} other {{site} sitesine istekler aralıklarla gönderiliyor}}",
     "after_trial": "Bir indirme {site} sitesini denerken bekleniyor; o geçerse bu da ardından gelir",
     "looking_up": "{site} sitesinde aynı öğe için süren başka bir sorgulama bekleniyor",
     "failing": "Art arda {times, plural, one {# kez} other {# kez}} başarısız oldu; {site} yeniden deneniyor",

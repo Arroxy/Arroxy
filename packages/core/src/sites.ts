@@ -5663,7 +5663,7 @@ export const makeSites = Effect.fn(function* (deps: {
       case "hour":
         return {
           code: "pacing",
-          params: { site, cap: false },
+          params: { site, cap: false, ...(now._tag === "hour" ? { hour: true } : {}) },
           since: now.since,
           until: now.until,
           startNow: false,

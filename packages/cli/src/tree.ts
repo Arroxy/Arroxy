@@ -21,6 +21,7 @@ import {
   checksLink,
   keptOf,
   rowNoticeOf,
+  soonOver,
   type Task,
   triesSameAccount,
   troubleFixes,
@@ -1384,6 +1385,9 @@ const reportNewLink = (ref: Obj, answer: unknown, link: string) =>
       const hold = holdOf(t);
       if (!running(t) || hold?.["movedBy"] === "person") return true;
       if (paused(t)) return true;
+      // Its site is asked about the link only once its full hour lets it.
+      if ((hold?.params as Obj | undefined)?.["hour"] === true)
+        return !soonOver(hold as never, Date.now());
       if (checksLink(t as never)) return false;
       if (hold !== undefined) return hold.code !== "slot" && hold.code !== "pacing";
       before ??= now;

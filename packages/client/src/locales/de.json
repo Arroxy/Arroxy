@@ -255,7 +255,6 @@
     "cooldown": "{site} hat Arroxy gebeten, langsamer zu machen",
     "blocked": "{proof, select, true {{site} hat die Anfragen von Arroxy abgelehnt} other {{site} hat dieses Netzwerk abgelehnt}}",
     "quota": "Das Kontingent von {site} dafür ist bis {at} aufgebraucht",
-    "pacing": "{cap, select, true {Warten, bis ein anderer Download von {site} fertig ist} other {Anfragen an {site} werden zeitlich verteilt}}",
     "after_trial": "Warten, während ein Download {site} ausprobiert; dieser folgt, wenn er durchkommt",
     "looking_up": "Wartet auf eine bereits laufende Abfrage desselben Elements auf {site}",
     "failing": "{times, plural, one {# Mal} other {# Mal}} in Folge fehlgeschlagen; neuer Versuch bei {site}",

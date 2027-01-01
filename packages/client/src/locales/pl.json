@@ -255,7 +255,6 @@
     "cooldown": "{site} prosi Arroxy o zwolnienie tempa",
     "blocked": "{proof, select, true {Witryna {site} odrzuciła żądania Arroxy} other {Witryna {site} odmówiła dostępu z tej sieci}}",
     "quota": "Przydział w {site} dla tej operacji jest wyczerpany do {at}",
-    "pacing": "{cap, select, true {Oczekiwanie na zakończenie innego pobierania z witryny {site}} other {Zachowywanie odstępów między żądaniami do witryny {site}}}",
     "after_trial": "Oczekiwanie: jedno pobieranie próbuje {site}; to ruszy, jeśli tamtemu się uda",
     "looking_up": "Oczekiwanie na inne sprawdzanie tego samego elementu w {site}",
     "failing": "Nie udało się {times, plural, one {# raz} few {# razy} many {# razy} other {# raza}} z rzędu; ponowna próba pobrania z {site}",

@@ -11387,7 +11387,7 @@ it.effect(
       ).value.fetchData;
       yield* h.sites.setLimits("youtube", undefined, { hour: 1 });
       expect(yield* h.probe("b", link("b"))).toMatchObject({
-        hold: { code: "pacing", until: 3600 * S },
+        hold: { code: "pacing", params: { cap: false, hour: true }, until: 3600 * S },
       });
       expect(yield* h.fetch("f1", "youtube", data)).toEqual({ _tag: "started" });
       expect(yield* h.fetch("f2", "youtube", data)).toEqual({ _tag: "started" });

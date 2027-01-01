@@ -969,8 +969,8 @@
       "note": "Queue status: the site's allowance, such as a daily limit, is used up, so requests wait until it resets; slowing down doesn't help. {site} is the website's name. {at} is a date and time."
     },
     "pacing": {
-      "text": "{cap, select, true {Waiting for another download from {site} to finish} other {Spacing requests to {site}}}",
-      "note": "Queue status for a download Arroxy holds back to go easy on a site. {cap} says which limit holds it: true, Arroxy already runs as many requests to the site at once as it allows, so this one waits until one of them ends, which can take as long as a download (no time is shown); otherwise, Arroxy spaces out the start of its requests by a few seconds, and the time it goes follows. {site} is the website's name."
+      "text": "{cap, select, true {Waiting for another download from {site} to finish} other {{hour, select, true {This hour's requests to {site} are used up} other {Spacing requests to {site}}}}}",
+      "note": "Queue status for a download Arroxy holds back to go easy on a site. {cap} and {hour} say which limit holds it: {cap} true, Arroxy already runs as many requests to the site at once as it allows, so this one waits until one of them ends, which can take as long as a download (no time is shown); {hour} true, Arroxy made as many requests to the site as it allows itself in an hour, and the time it goes on follows; otherwise, Arroxy spaces out the start of its requests by a few seconds, and the time it goes follows. {site} is the website's name."
     },
     "after_trial": {
       "text": "Waiting while one download tries {site}; this one follows if it gets through",

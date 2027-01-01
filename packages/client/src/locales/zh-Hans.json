@@ -255,7 +255,6 @@
     "cooldown": "{site} 要求 Arroxy 放慢速度",
     "blocked": "{proof, select, true {{site} 拒绝了 Arroxy 的请求} other {{site} 拒绝了此网络}}",
     "quota": "{site} 的此项额度已用完，将于 {at} 恢复",
-    "pacing": "{cap, select, true {正在等待来自 {site} 的另一个下载完成} other {正在间隔发送请求至 {site}}}",
     "after_trial": "正在等待一个下载试探 {site}；若其成功，此下载将随后进行",
     "looking_up": "正在等待 {site} 上同一项目的另一次查询完成",
     "failing": "已连续失败 {times, plural, other {# 次}}，正在重试 {site}",

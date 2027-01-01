@@ -171,6 +171,7 @@ const byName: { readonly [name: string]: (r: Rng) => Json } = {
   own: (r) => r() < 0.5,
   windows: (r) => r() < 0.5,
   cap: (r) => r() < 0.5,
+  hour: (r) => r() < 0.5,
   proof: (r) => r() < 0.5,
   signIn: (r) => r() < 0.5,
   bot: (r) => r() < 0.5,

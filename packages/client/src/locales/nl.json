@@ -255,7 +255,6 @@
     "cooldown": "{site} heeft Arroxy gevraagd minder verzoeken te sturen",
     "blocked": "{proof, select, true {{site} heeft de verzoeken van Arroxy geweigerd} other {{site} heeft dit netwerk geweigerd}}",
     "quota": "Het quotum van {site} hiervoor is op tot {at}",
-    "pacing": "{cap, select, true {Wachten tot een andere download van {site} klaar is} other {Verzoeken aan {site} worden gespreid}}",
     "after_trial": "Wachten terwijl één download {site} probeert; deze volgt als die erdoor komt",
     "looking_up": "Wachten tot een andere taak hetzelfde item op {site} heeft opgezocht",
     "failing": "{times, plural, one {# keer} other {# keer}} achter elkaar mislukt; nieuwe poging bij {site}",

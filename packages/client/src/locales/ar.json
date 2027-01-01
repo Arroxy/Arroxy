@@ -255,7 +255,6 @@
     "cooldown": "طلب {site} من Arroxy خفض معدّل طلباته",
     "blocked": "{proof, select, true {رفض {site} طلبات Arroxy} other {رفض {site} هذه الشبكة}}",
     "quota": "استُنفدت حصة {site} المخصصة لهذا حتى {at}",
-    "pacing": "{cap, select, true {في انتظار انتهاء تنزيل آخر من {site}} other {تُرسَل الطلبات إلى {site} على فترات}}",
     "after_trial": "في الانتظار بينما يجرّب تنزيل واحد {site}؛ يتبعه هذا التنزيل إن نجح",
     "looking_up": "في انتظار بحث آخر عن العنصر نفسه على {site}",
     "failing": "فشل التنزيل {times, plural, zero {# مرة} one {مرة واحدة} two {مرتين متتاليتين} few {# مرات متتالية} many {# مرة متتالية} other {# مرة متتالية}}؛ تُعاد المحاولة مع {site}",

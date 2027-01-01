@@ -34,6 +34,7 @@ it.each([
 it.each([
   [{ site: "youtube", cap: true }, "Waiting for another download from YouTube to finish"],
   [{ site: "youtube", cap: false }, "Spacing requests to YouTube"],
+  [{ site: "youtube", cap: false, hour: true }, "This hour's requests to YouTube are used up"],
 ])(
   "the core's English words a site's pacing wait as the client catalog's English does: %o",
   (params, said) => {

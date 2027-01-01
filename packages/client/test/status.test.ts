@@ -495,13 +495,18 @@ it("a row for several downloads whose links a site refused says so and leads wit
 
 // Bug: a download the site's request cap held read "Spacing requests to
 // YouTube", which reads as seconds, though it waits for a download to end.
-it("a download the site's request cap holds says it waits for another of the site's downloads to finish, and one its spacing holds that it spaces requests", () => {
+// And one that waits for its full hour read so too, which sent a person to
+// shorten the pause.
+it("a download the site's request cap holds says it waits for another of the site's downloads to finish, one its spacing holds that it spaces requests, and one its full hour holds that the hour's requests are used up", () => {
   const t = translator("en", { en });
   const pacing = (params: object) => text(t, "hold", { code: "pacing", message: "", params });
   expect(pacing({ site: "example", cap: true })).toBe(
     "Waiting for another download from example to finish",
   );
   expect(pacing({ site: "example", cap: false })).toBe("Spacing requests to example");
+  expect(pacing({ site: "example", cap: false, hour: true })).toBe(
+    "This hour's requests to example are used up",
+  );
 });
 
 // Bug: a site that refused a VPN's network read as a slow-down or a wait for

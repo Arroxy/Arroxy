@@ -122,8 +122,15 @@ export const keptLine = (k: Kept): Status | undefined =>
         values: { sized: k.size === undefined ? "no" : "yes", done: k.done, size: k.size ?? 0 },
       };
 
-// The holds of a step whose request goes out in a moment.
-const soonOver: ReadonlySet<string> = new Set(["pacing", "slot", "looking_up"]);
+// A wait between two of a site's requests this short is no news: a list
+// goes on through it.
+const SHORT_SPACING = 2 * 60_000;
+type Until = { readonly code: string; readonly until?: string | undefined };
+const spacedShortly = ({ code, until }: Until, now: number): boolean =>
+  code === "pacing" && until !== undefined && Date.parse(until) - now < SHORT_SPACING;
+/** Whether a held step's request goes out in a moment. */
+export const soonOver = (hold: Until, now: number): boolean =>
+  hold.code === "slot" || hold.code === "looking_up" || spacedShortly(hold, now);
 const toCome: ReadonlySet<string> = new Set(["planned", "waiting", "running"]);
 /**
  * Whether a file's download asks its site about its link now, or next:
@@ -168,9 +175,6 @@ export const listRowStatusOf = (head: Task | undefined, first: Task): Status =>
     ? statusOf(head)
     : statusOf(first);
 
-// A wait between two of a site's requests this short is no news: a list
-// goes on through it.
-const SHORT_SPACING = 2 * 60_000;
 // Whether a list's download goes on as it is: it runs, or waits only for a
 // moment, its next step's turn or its site's spacing; not for the site's cap,
 // which other downloads hold, or for an account's hour to pass.
@@ -178,12 +182,7 @@ const goesOn = (t: Task, now: number): boolean => {
   const w = waitOf(t);
   if (w === undefined) return true;
   if (w._tag === "turn") return t.section === "downloading";
-  return (
-    w._tag === "held" &&
-    w.hold.code === "pacing" &&
-    w.hold.until !== undefined &&
-    Date.parse(w.hold.until) - now < SHORT_SPACING
-  );
+  return w._tag === "held" && spacedShortly(w.hold, now);
 };
 
 /**
@@ -345,7 +344,7 @@ export const statusOf = (t: Task, where: "row" | "pane" = "row"): Status => {
   // wait for the answer, so their bar stays.
   if (
     checksLink(t) &&
-    (w === undefined || w._tag === "turn" || (w._tag === "held" && soonOver.has(w.hold.code)))
+    (w === undefined || w._tag === "turn" || (w._tag === "held" && soonOver(w.hold, Date.now())))
   )
     return {
       tone: "lookingUp",
