@@ -9,6 +9,7 @@
 import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
 import { keptOf, sameSignIn } from "./account-tries.ts";
+import { afterRead } from "./db.ts";
 import { randomId } from "./ids.ts";
 import type { Account } from "./site-gates.ts";
 import type { Credential, Source } from "./signins.ts";
@@ -36,7 +37,7 @@ interface Known {
  * `standing`: every working sign-in at the site, whichever source holds it.
  * `works`: whether the site has one its downloads may use.
  * `maybeAnother`: a new sign-in is about to go on as `id`, though it may well
- * be another account's.
+ * be another account's; answers what then saves the change that made, if any.
  */
 export const makeSiteAccounts = Effect.fn(function* (deps: {
   readonly sql: SqlClient.SqlClient;
@@ -44,7 +45,7 @@ export const makeSiteAccounts = Effect.fn(function* (deps: {
   readonly same: (site: string, from: Account, to: Account) => Effect.Effect<void>;
   readonly standing: (site: string) => Effect.Effect<ReadonlyArray<Credential>>;
   readonly works: (site: string) => Effect.Effect<boolean>;
-  readonly maybeAnother: (site: string, id: Account) => Effect.Effect<void>;
+  readonly maybeAnother: (site: string, id: Account) => Effect.Effect<unknown, unknown> | undefined;
 }) {
   const { sql, noted, same } = deps;
   // Each site's, the one last signed in as or ended at the end.
@@ -69,12 +70,46 @@ export const makeSiteAccounts = Effect.fn(function* (deps: {
     ]);
   // Each site's sign-in as last asked for, which nearly every ask names again.
   const last = new Map<string, { readonly hash: string; readonly id: Account }>();
+  // What is still to be saved, in order, by what it is of: each writes what holds
+  // as it runs.  A record's read may be the first to see a sign-in, as a window
+  // that shows its site, and can't write: it is saved once the read has answered.
+  // What no write has committed, as where the read was cut off or the disk was
+  // full, the next ask saves.  Else the account would have another id after a
+  // restart, and nothing kept by this one would hold it.
+  const unsaved = new Map<Known | Account, Effect.Effect<unknown, unknown>>();
+  const flush = afterRead(
+    Effect.suspend(() =>
+      unsaved.size === 0
+        ? Effect.void
+        : noted(
+            sql.withTransaction(
+              Effect.gen(function* () {
+                const writes = [...unsaved];
+                for (const [, write] of writes) yield* write;
+                yield* sql.afterCommit(
+                  Effect.sync(() => {
+                    for (const [of, write] of writes)
+                      if (unsaved.get(of) === write) unsaved.delete(of);
+                  }),
+                );
+              }),
+            ),
+          ),
+    ).pipe(Effect.uninterruptible),
+  );
   // Puts `k` at the end, in the database too, where a replaced row goes there.
   const save = (site: string, k: Known) => {
     known.set(site, [...(known.get(site) ?? []).filter((o) => o !== k), k]);
-    return noted(sql`INSERT OR REPLACE INTO sites_accounts (id, site, sign_in, source, ended)
-      VALUES (${k.id}, ${site}, ${k.signIns.length === 0 ? null : JSON.stringify(k.signIns)},
-        ${k.source ?? null}, ${k.ended ?? null})`);
+    unsaved.delete(k);
+    unsaved.set(
+      k,
+      Effect.suspend(
+        () => sql`INSERT OR REPLACE INTO sites_accounts (id, site, sign_in, source, ended)
+          VALUES (${k.id}, ${site}, ${k.signIns.length === 0 ? null : JSON.stringify(k.signIns)},
+            ${k.source ?? null}, ${k.ended ?? null})`,
+      ),
+    );
+    return flush;
   };
   const isOf = (k: Known, c: Credential) => k.signIns.some((s) => sameSignIn(s, c));
   const knownAs = (c: Credential) => known.get(c.site)?.find((k) => isOf(k, c));
@@ -85,7 +120,10 @@ export const makeSiteAccounts = Effect.fn(function* (deps: {
   const named = (c: Credential, replaces: boolean): Effect.Effect<Account> =>
     Effect.gen(function* () {
       const asked = last.get(c.site);
-      if (asked?.hash === c.hash) return asked.id;
+      if (asked?.hash === c.hash) {
+        yield* flush;
+        return asked.id;
+      }
       let warned: Account | undefined;
       for (;;) {
         const standing = yield* deps.standing(c.site);
@@ -110,7 +148,9 @@ export const makeSiteAccounts = Effect.fn(function* (deps: {
         // Before anyone goes out as it.
         if (unsure && account !== undefined && account.id !== warned) {
           warned = account.id;
-          yield* deps.maybeAnother(c.site, account.id);
+          const saves = deps.maybeAnother(c.site, account.id);
+          // Before the sign-in is saved as this account's.
+          if (saves !== undefined) unsaved.set(account.id, saves);
           continue;
         }
         account ??= { id: randomId("account"), signIns: [], source: undefined, ended: undefined };
@@ -196,11 +236,16 @@ export const makeSiteAccounts = Effect.fn(function* (deps: {
         first.source = undefined;
         first.ended = undefined;
         known.set(site, [first]);
-        for (const { id } of others) {
+        unsaved.delete(first.id);
+        for (const o of others) {
+          const { id } = o;
+          unsaved.delete(o);
+          unsaved.delete(id);
           yield* same(site, id, first.id);
           yield* noted(sql`DELETE FROM sites_accounts WHERE id = ${id}`);
         }
       }
+      yield* flush;
       yield* noted(sql`UPDATE sites_accounts SET sign_in = NULL, source = NULL, ended = NULL`);
     }),
   };

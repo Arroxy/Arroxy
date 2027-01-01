@@ -296,7 +296,7 @@ const dataFolder = Effect.gen(function* () {
   const db = yield* openFresh(dir);
   if (db._tag !== "open") return yield* Effect.die(db.failure);
   // The core's own stamp clock, which writes: a Try now's `tryAt` is one.
-  return { dir, sql: db.sql, stamp: makeStampClock(db.sql) };
+  return { dir, sql: db.sql, snapshot: db.snapshot, stamp: makeStampClock(db.sql) };
 });
 
 // `engines`: the downloaders Sites gets in place of the fake; `budget`,
@@ -328,7 +328,7 @@ const setupWith = (
   looks?: Looks,
 ) =>
   Effect.gen(function* () {
-    const { dir, sql, stamp } = yield* dataFolder;
+    const { dir, sql, snapshot, stamp } = yield* dataFolder;
     const keys: Array<string> = [];
     // The notices Sites reports, as Tasks' `onNotice` receives them.
     const notices: Array<{ readonly task: string; readonly code: string; readonly params: Json }> =
@@ -732,6 +732,7 @@ const setupWith = (
       otherSites,
       restart,
       sql,
+      snapshot,
       stamp,
       set,
       keys,
@@ -11637,6 +11638,65 @@ it.effect(
         { account, atOnce: { most: atOnce.own }, hour: { used: 1, most: 6 } },
       ]);
       expect(accounts).toHaveLength(1);
+    }),
+);
+
+// What a record's read of YouTube's gate says of its accounts, once what it left to save is saved.
+const accountsRead = (h: Effect.Success<typeof setup>) =>
+  Effect.tap(
+    Effect.map(
+      Effect.suspend(() => h.snapshot(h.sites.gate("youtube"))),
+      (g) => g.accounts,
+    ),
+    () => TestClock.adjust("1 second"),
+  );
+const youtubeCookies = (h: Effect.Success<typeof setup>, all: Readonly<Record<string, string>>) =>
+  h.push(
+    "youtube",
+    Object.entries(all).map(([name, value]) => ({
+      name,
+      value,
+      domain: ".youtube.com",
+      path: "/",
+    })),
+  );
+
+// Bug: a read can't write, so the account's id was lost with the core, and all kept by it.
+it.effect(
+  "an account first seen by a read, even one cut off, keeps its own numbers over a restart",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* youtubeCookies(h, { SID: "one" });
+      yield* Effect.flip(h.snapshot(Effect.andThen(h.sites.gate("youtube"), Effect.fail("cut"))));
+      const { account } = (yield* accountsRead(h))[0]!;
+      yield* h.sites.setLimits("youtube", account, { hour: 6 });
+      yield* h.restart;
+      expect(yield* accountsRead(h)).toMatchObject([
+        { account, current: true, hour: { most: 6, by: "person" } },
+      ]);
+    }),
+);
+
+// Bug: the numbers a read dropped came back with the next start.
+it.effect(
+  "numbers raised for an account, which a read drops as another may have signed in there, stay dropped over a restart",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* youtubeCookies(h, { SID: "one" });
+      const { account, atOnce } = (yield* h.sites.gate("youtube")).accounts[0]!;
+      yield* h.sites.setLimits("youtube", account, { atOnce: 9, hour: 6 });
+      yield* youtubeCookies(h, {});
+      yield* youtubeCookies(h, { SID: "two" });
+      const next = [{ account, atOnce: { most: atOnce.own }, hour: { most: 6 } }];
+      expect(yield* accountsRead(h)).toMatchObject(next);
+      // Its cookies change, which saves it as the account.
+      yield* youtubeCookies(h, { SID: "two", HSID: "new" });
+      yield* h.restart;
+      const accounts = yield* accountsRead(h);
+      expect(accounts).toMatchObject(next);
+      expect(accounts[0]!.atOnce.by).toBeUndefined();
     }),
 );
 

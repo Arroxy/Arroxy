@@ -1790,18 +1790,38 @@ export const makeSiteGates = Effect.fn(function* (deps: {
       { discard: true },
     ),
   );
-  // Whole, so what is kept and what is saved stay one.
+  // Saves a person's own numbers there, as they stand when it runs.
+  const saveLimits = (site: string, as: Account | undefined) =>
+    Effect.suspend(() => {
+      const mine = own.get(ownKey(site, as));
+      return mine === undefined
+        ? Effect.void
+        : Effect.asVoid(sql`INSERT OR REPLACE INTO sites_limits (site, account, at_once, pause, hour, stamp)
+            VALUES (${site}, ${as ?? null}, ${mine.atOnce ?? null}, ${mine.pause ?? null},
+              ${mine.hour ?? null}, ${mine.stamp})`);
+    });
+  // Never cut off halfway.  Where the write fails the change is taken back, unless
+  // another has built on it meanwhile.
   const setLimits = (site: string, account: Account | undefined, to: LimitsPatch | null) =>
     Effect.uninterruptible(
       Effect.gen(function* () {
         const as = account === undefined ? undefined : nowOf(account);
         const key = ownKey(site, as);
-        const next = changedBy(own.get(key), to);
         const stamp = yield* stamped;
-        yield* sql`INSERT OR REPLACE INTO sites_limits (site, account, at_once, pause, hour, stamp)
-          VALUES (${site}, ${as ?? null}, ${next.atOnce ?? null}, ${next.pause ?? null},
-            ${next.hour ?? null}, ${stamp})`;
-        own.set(key, { ...next, stamp });
+        // Before the write, which may wait: what changes them meanwhile, as
+        // `dropRaised` does, goes by these.
+        const had = own.get(key);
+        const next = { ...changedBy(had, to), stamp };
+        own.set(key, next);
+        yield* saveLimits(site, as).pipe(
+          Effect.onError(() =>
+            Effect.sync(() => {
+              if (own.get(key) !== next) return;
+              if (had === undefined) own.delete(key);
+              else own.set(key, had);
+            }),
+          ),
+        );
         yield* limitsMoved(site, as);
       }),
     );
@@ -1977,25 +1997,26 @@ export const makeSiteGates = Effect.fn(function* (deps: {
     ),
     /**
      * Drops an account's own numbers that ask more of the site than Arroxy's:
-     * it may be another person's now, for whom nobody chose them.
+     * it may be another person's now, for whom nobody chose them.  Answers what
+     * saves those left, as they are when it runs; none where it dropped none.
      */
-    dropRaised: (site: string, account: Account): Effect.Effect<void> =>
-      Effect.gen(function* () {
-        const key = ownKey(site, nowOf(account));
-        const mine = own.get(key);
-        if (mine === undefined) return;
-        const { atOnce, pause, hour } = limitsAt(site, account, {});
-        const usual = { atOnce, pause: middle(pause), hour };
-        const raised = limitNames.filter((k) => {
-          const set = mine[k];
-          return set !== undefined && asksMoreOf(k, set, usual[k]);
-        });
-        if (raised.length === 0) return;
-        const to = Object.fromEntries(raised.map((k) => [k, null]));
-        // At once, whether or not the database takes it.
-        own.set(key, { ...changedBy(mine, to), stamp: mine.stamp });
-        yield* noted(setLimits(site, account, to));
-      }).pipe(Effect.uninterruptible),
+    dropRaised: (site: string, account: Account): Effect.Effect<unknown, unknown> | undefined => {
+      const key = ownKey(site, nowOf(account));
+      const mine = own.get(key);
+      if (mine === undefined) return undefined;
+      const { atOnce, pause, hour } = limitsAt(site, account, {});
+      const usual = { atOnce, pause: middle(pause), hour };
+      const raised = limitNames.filter((k) => {
+        const set = mine[k];
+        return set !== undefined && asksMoreOf(k, set, usual[k]);
+      });
+      if (raised.length === 0) return undefined;
+      const to = Object.fromEntries(raised.map((k) => [k, null]));
+      // At once, whether or not the database takes it.
+      own.set(key, { ...changedBy(mine, to), stamp: mine.stamp });
+      const as = nowOf(account);
+      return Effect.andThen(saveLimits(site, as), sql.afterCommit(limitsMoved(site, as)));
+    },
     /** A person's own numbers there, only those they set. */
     ownLimits: (site: string, account: Account | undefined): OwnLimits => {
       const { atOnce, pause, hour } = own.get(ownKey(site, account)) ?? {};
