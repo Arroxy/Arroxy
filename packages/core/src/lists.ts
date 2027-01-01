@@ -5830,6 +5830,15 @@ export const makeLists = (deps: ListsDeps) => {
           WHERE task = ${task} AND row = 'entry' AND state = 'kept' LIMIT 1`,
         (rows) => rows.length > 0,
       ),
+    // The failed lists a stop of the core kept from making every task they owe.
+    owing: Effect.map(
+      // By its failure, which has an index: a start looks at no other task.
+      sql<{ id: string }>`SELECT id FROM tasks_tasks t
+        WHERE failure_code IS NOT NULL AND end_state = 'failed' AND EXISTS (
+          SELECT 1 FROM tasks_walked WHERE task = t.id AND epoch = t.epoch AND state = 'kept')
+        ORDER BY added`,
+      (rows) => rows.map((r) => r.id),
+    ),
     // The walk's steps that may run now, as the last `steps` left them,
     // read without settling anything: each with whether it opens or fills
     // in its question, for how a step readied on its own, after a hold or

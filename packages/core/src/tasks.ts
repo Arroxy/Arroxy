@@ -7611,8 +7611,8 @@ export const makeTasks = (
   // Goes on with a list that kept entries whose tasks are still to make, in a
   // fiber of its own that first gives others their turn: a write waiting for
   // its lock, as a Pause of it does, and the edit whose answer took them come
-  // before.  A list that failed meanwhile, as its site did, still makes them:
-  // a person took them.
+  // before.  A list that failed meanwhile, as its site did, still makes them,
+  // after a restart too (`resumeAll`): a person took them.
   const goOnLater = (id: string): Effect.Effect<unknown> =>
     forkFree(
       Effect.andThen(
@@ -30884,7 +30884,9 @@ export const makeTasks = (
       const toCome = (id: string) => inLineBy.get(id) === mine;
       for (const r of rest) inLineBy.set(r.id, mine);
       yield* dispatcher().arrive(rest.map((r) => r.add_key));
+      const owing = yield* lists.owing;
       return Effect.gen(function* () {
+        for (const id of owing) yield* goOnLater(id);
         for (const { id } of rest) {
           // A press on many brings in line what it took over, and a reset
           // removes what it did.

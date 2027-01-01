@@ -14,6 +14,7 @@ import {
   Effect,
   Exit,
   Fiber,
+  Logger,
   Option,
   Queue,
   Result,
@@ -1066,12 +1067,18 @@ it.effect.each([
     { fails: true },
     { "filter.position": { max: 400 } },
   ],
+  [
+    "as such a filter's new list fails and the core stops before it goes on",
+    { fails: true, cut: true },
+    { "filter.position": { max: 400 } },
+  ],
   ["under its add's pause, over a stop of the core", { paused: true, stop: true }, {}],
   ["over a Cancel and a Retry of the list", { cancel: true }, {}],
 ] as const)(
   "an answer that takes 400 of a list ends once a part of their downloads is made, saying how many it took, and the rest are made after it: %s",
   ([, how, choices]) =>
     Effect.gen(function* () {
+      const gaveUp = yield* Deferred.make<void>();
       const h = yield* setup;
       const pl = header("PL");
       const { id, key } = yield* h.add(linkOf("PL"), { choices: { entries: "ask" } });
@@ -1095,7 +1102,25 @@ it.effect.each([
       expect(notice(took as Rec, "taken_in_parts")?.["params"]).toEqual({ count: 400 });
       if ("stop" in how) yield* h.restart;
       if ("fails" in how) {
-        yield* (yield* h.probeOf(id)).end(failedTab);
+        if ("cut" in how)
+          // None is made from the failure on, as if the core had stopped there.
+          yield* h.sql.unsafe(`CREATE TEMP TRIGGER cut BEFORE INSERT ON tasks_tasks
+            WHEN EXISTS (SELECT 1 FROM tasks_tasks WHERE id = '${id}' AND end_state = 'failed')
+            BEGIN SELECT RAISE(ABORT, 'stopped'); END`);
+        const logged = Logger.make(({ message }) => {
+          if (String([message].flat()[0]) === "a list's downloads weren't all made")
+            Deferred.doneUnsafe(gaveUp, Effect.void);
+        });
+        yield* Effect.provide(
+          (yield* h.probeOf(id)).end(failedTab),
+          Logger.layer([logged], { mergeWithExisting: true }),
+        );
+        if ("cut" in how) {
+          yield* Deferred.await(gaveUp);
+          expect(yield* made).toBeLessThan(400);
+          yield* h.sql.unsafe("DROP TRIGGER cut");
+          yield* h.restart;
+        }
         yield* h.until(id, (x) =>
           x["state"]["_tag"] === "failed" ? Effect.map(made, (n) => n >= 400) : false,
         );
