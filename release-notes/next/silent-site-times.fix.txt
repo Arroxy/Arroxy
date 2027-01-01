@@ -1,1 +1,0 @@
-While a site or your proxy doesn't answer, every download that waits for it shows when Arroxy tries again, not only the first.

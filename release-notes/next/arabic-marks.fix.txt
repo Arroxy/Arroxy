@@ -1,1 +1,0 @@
-In Arabic, options, file endings and web addresses in the window's texts, such as .download, now show their dots and dashes on the right side.

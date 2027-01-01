@@ -1,1 +1,0 @@
-A paused picture or video from a gallery site that changed there meanwhile is downloaded anew, where the old and the new part could end up in one file shown as finished.

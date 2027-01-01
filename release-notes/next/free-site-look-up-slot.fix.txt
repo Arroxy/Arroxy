@@ -1,1 +1,0 @@
-A pasted link no longer waits while links at other sites take long to look up.

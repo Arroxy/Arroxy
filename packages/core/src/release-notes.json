@@ -1,5 +1,118 @@
 [
   {
+    "version": "1.4.0",
+    "notes": [
+      {
+        "slug": "before-you-start",
+        "kind": "intro"
+      },
+      {
+        "slug": "new-queue",
+        "kind": "highlight"
+      },
+      {
+        "slug": "site-limits",
+        "kind": "highlight"
+      },
+      {
+        "slug": "transcripts-page",
+        "kind": "highlight"
+      },
+      {
+        "slug": "get-subtitles",
+        "kind": "highlight"
+      },
+      {
+        "slug": "what-arroxy-can-do",
+        "kind": "highlight"
+      },
+      {
+        "slug": "whole-streams",
+        "kind": "fix"
+      },
+      {
+        "slug": "links-that-failed",
+        "kind": "fix"
+      },
+      {
+        "slug": "posts-in-list-order",
+        "kind": "fix"
+      },
+      {
+        "slug": "lists-judge-language-and-size",
+        "kind": "fix"
+      },
+      {
+        "slug": "filters-say-unsaid",
+        "kind": "fix"
+      },
+      {
+        "slug": "long-lists-answer",
+        "kind": "fix"
+      },
+      {
+        "slug": "silent-streams",
+        "kind": "fix"
+      },
+      {
+        "slug": "mac-reopened-hidden",
+        "kind": "fix"
+      },
+      {
+        "slug": "reddit-asks-sign-in",
+        "kind": "fix"
+      },
+      {
+        "slug": "second-run-quality",
+        "kind": "fix"
+      },
+      {
+        "slug": "left-out-says-why",
+        "kind": "note"
+      },
+      {
+        "slug": "languages-for-lists",
+        "kind": "note"
+      },
+      {
+        "slug": "open-with",
+        "kind": "note"
+      },
+      {
+        "slug": "trash-asks-first",
+        "kind": "note"
+      },
+      {
+        "slug": "downloads-starts-at-the-top",
+        "kind": "note"
+      },
+      {
+        "slug": "a-tip-a-day",
+        "kind": "note"
+      },
+      {
+        "slug": "av1-stays",
+        "kind": "note"
+      },
+      {
+        "slug": "surround-dolby",
+        "kind": "note"
+      },
+      {
+        "slug": "song-page-link",
+        "kind": "note"
+      },
+      {
+        "slug": "commands-and-agents",
+        "kind": "note"
+      },
+      {
+        "slug": "usage-youtube-codes",
+        "kind": "note"
+      }
+    ]
+  },
+  {
     "version": "1.3.3",
     "notes": [
       {

@@ -1,1 +1,0 @@
-On Windows, the × of a side pane no longer moves beside the window's own buttons when you maximize the window.

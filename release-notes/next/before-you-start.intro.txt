@@ -1,1 +1,0 @@
-On a server or in scripts, Arroxy starts no new download after this update until someone has said once that they understand what Arroxy is for: run arroxy terms, or set ARROXY_TERMS=understood where Arroxy runs, which you can do before you update. In the window a page asks once, and downloads you already added keep running.

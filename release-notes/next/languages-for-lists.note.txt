@@ -1,1 +1,0 @@
-The Languages filter is now called “Only videos in these languages”, and only playlists, channels and searches you take several results from follow it: a single link you add always downloads. To choose the language you hear, use Sound tracks. Your profiles keep what you set.

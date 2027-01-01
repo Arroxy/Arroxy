@@ -1,1 +1,0 @@
-On the command line, a download that waits for your answer says what it asks, and its details and the list of downloads show the command that answers it.

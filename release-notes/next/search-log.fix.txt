@@ -1,1 +1,0 @@
-The log Arroxy keeps on your computer no longer holds the words of a search link you pasted. It could when the site's search failed.

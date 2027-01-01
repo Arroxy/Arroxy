@@ -1,1 +1,0 @@
-A finished download now has Open with… beside Open: your computer asks which of its apps to open the file in.

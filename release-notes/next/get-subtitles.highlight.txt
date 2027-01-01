@@ -1,2 +1,0 @@
-Subtitles for videos you already have
-A finished video now has Get subtitles in its menu: pick the languages, and Arroxy puts the files beside it, puts them inside the video, or keeps their text to read, without downloading the video again. Select several to get them all at once; a line on top of Downloads says how far it is, and which videos got none.

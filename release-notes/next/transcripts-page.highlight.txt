@@ -1,2 +1,0 @@
-Search what your videos say
-The new Transcripts page finds a word or a sentence in everything you have downloaded: it shows each place a video says it, with its time, and a click opens the text there. It looks in names and descriptions too. For videos without a transcript, one button gets subtitles for all of them at once.

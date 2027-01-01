@@ -1,1 +1,0 @@
-With many links pasted, Download starts right after a change of the options instead of some seconds later.

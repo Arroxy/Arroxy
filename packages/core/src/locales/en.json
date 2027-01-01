@@ -181,6 +181,40 @@
     },
     "v1_3_3": {
       "music-albums": "YouTube Music albums that play in your country only with an account now download in full when you let Arroxy sign in for better files. Before, most of their tracks were shown as removed."
+    },
+    "v1_4_0": {
+      "before-you-start": "On a server or in scripts, Arroxy starts no new download after this update until someone has said once that they understand what Arroxy is for: run arroxy terms, or in a script arroxy terms --yes, or set ARROXY_TERMS=understood where Arroxy runs, which you can do before you update. In the window a page asks once, and downloads you already added keep running.",
+      "new-queue_lead": "A new queue.",
+      "new-queue": "Downloads that wait for the same thing at a site now give the same reason. In line, a new view beside Cards and Table in Downloads, shows who goes next at each site and why it waits. When a site turns Arroxy away, one download tries it again for all of them, so the others no longer make the wait longer.",
+      "site-limits_lead": "Set how fast Arroxy goes at each site.",
+      "site-limits": "Site limits, a new page in Settings, sets how many downloads run at once, the pause between links and how many links an hour. It replaces Go easy on sites, so if you had changed that, set your limits there.",
+      "transcripts-page_lead": "Search what your videos say.",
+      "transcripts-page": "The new Transcripts page finds a word or a sentence in every video you have downloaded that has a transcript, and shows each place with its time: a click opens the text there. Under Without one, a button gets subtitles for all such videos still in Downloads.",
+      "get-subtitles_lead": "Subtitles for videos you already have.",
+      "get-subtitles": "A finished video now has Get subtitles in its menu: pick the languages, and Arroxy puts the files beside it, puts them inside the video, or keeps their text to read, without downloading the video again. Select several to get them all at once.",
+      "what-arroxy-can-do_lead": "See what Arroxy can do.",
+      "what-arroxy-can-do": "What Arroxy can do, in the sidebar above Settings, shows the main features in short animations: nearly any file, a part of a video, starting at night and more. A button takes you to each.",
+      "whole-streams": "A video stream that loses a piece on the way, or that you pause and resume, is no longer shown as finished with a stretch missing or doubled: Arroxy gets the piece again, or tries the download again. A few rare streams still can lose one.",
+      "links-that-failed": "Links to TikTok profiles, recorded X Spaces and X broadcasts now download. So do some streams at plain http:// addresses that failed before.",
+      "posts-in-list-order": "A profile or gallery whose posts hold several videos now downloads in its order, each post's videos together, and on Instagram the first one comes much sooner. Lists already in Downloads are put in order too.",
+      "lists-judge-language-and-size": "The language and size filters now work on a whole playlist: what they keep out is left out, so ten asked for are ten that fit. Before, videos in other languages became failed downloads, and Size did nothing.",
+      "filters-say-unsaid": "The Views filter now works on playlists that list no view counts: Arroxy looks each video up. When a site doesn't say what a filter needs, the video still downloads, and the playlist now tells you so.",
+      "long-lists-answer": "With thousands of links or downloads, Arroxy answers much sooner when you change their choices, start time or folder, pause or resume them, press Download or type in Find.",
+      "silent-streams": "A video stream whose site stops sending is tried again after about ten minutes. Before, it could keep its place for good and hold up the downloads behind it.",
+      "reddit-asks-sign-in": "A Reddit link asks you to sign in to Reddit when it needs that. Before, it advised another network and kept trying again by itself, which never helped.",
+      "second-run-quality": "A conversion that came out larger than the download is now made smaller with less harm to its busy scenes: in AV1 or H.264 made by the processor, in all that a Mac's graphics card makes, and in AV1 or H.265 made by an NVIDIA card.",
+      "languages-for-lists": "The Languages filter is now called “Only videos in these languages”. Only playlists, channels and links to search results that bring several videos follow it: a single link you add always downloads. To choose the language you hear, use Sound tracks. Your profiles keep what you set.",
+      "open-with": "A finished download now has Open with… beside Open: your computer asks which of its apps to open the file in. Its details now offer Trim, Extract audio and Convert too, as its ⋯ menu does.",
+      "trash-asks-first": "Move to trash now asks first for a single download too. In a script, arroxy result remove needs --yes.",
+      "downloads-starts-at-the-top": "On Downloads, the panel you paste links into now starts at the window's top, so one more download fits in the list. While the sidebar is open, the button that hides it is in the sidebar itself.",
+      "a-tip-a-day": "Downloads can show a short tip about something Arroxy can do that you have not used yet, one a day at most. To stop them, turn off Show tips in Settings, under This computer.",
+      "av1-stays": "An AV1 video that only needs a lower frame rate now stays AV1 on every computer, so its file is rarely larger than the download. Making it takes longer on computers whose graphics card can't make AV1.",
+      "surround-dolby": "Where a video has surround sound both as Dolby and as AAC, Surround when offered now takes Dolby if the file type can hold it, since TVs, soundbars and receivers often play AAC in stereo.",
+      "song-page-link": "A song in FLAC, Ogg, Opus or MP3 now also has the link it came from in its file's own URL field, where players and tag editors show it.",
+      "commands-and-agents": "The command line and AI agents can do the new things too: see arroxy limits and arroxy subtitles. On the command line, a download that waits for your answer now shows its question and the command that answers it.",
+      "usage-youtube-codes": "Usage reports can now also say whether YouTube asked for an anti-bot code and whether Arroxy got one. You can turn them off in Settings.",
+      "left-out-says-why": "A playlist now says how many videos its filters left out, and why. Press it to see them, and to download one anyway.",
+      "mac-reopened-hidden": "When macOS opened Arroxy again after a restart, its window could open by itself. It now stays in the menu bar."
     }
   }
 }
