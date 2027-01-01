@@ -13,6 +13,10 @@ case "$(uname -s)-$(uname -m)" in
     name=node-v$version-linux-x64.tar.xz
     sum=4f2b175a6d53a5c617a80dba2676238a0688cef28c6da4eba35c7d844e66fcfb
     ;;
+  Linux-aarch64)
+    name=node-v$version-linux-arm64.tar.xz
+    sum=6e51a2ada00f0011cc266f65d98922b403d7ad88f809ca2aa615a5fe1ce6e86c
+    ;;
   Darwin-arm64)
     name=node-v$version-darwin-arm64.tar.gz
     sum=ff6e17d4874b76d272212b908cc020d6e815fba5a6c7eaaa06add725840307fd

@@ -489,6 +489,7 @@ export const runScenario = async (
   name: string,
   folder: string,
   programs: Programs = { daemon: daemonSource, site: siteSource },
+  asRelease = false,
 ): Promise<Ran> => {
   const scenario = scenarios[name];
   if (scenario === undefined) throw new Error(`No scenario ${name}`);
@@ -499,7 +500,7 @@ export const runScenario = async (
   fs.mkdirSync(folder, { recursive: true });
   const flags = [
     "--no-tool-search",
-    ...(scenario.releaseAreas ? [] : ["--all-areas"]),
+    ...(scenario.releaseAreas || asRelease ? [] : ["--all-areas"]),
     ...((await scenario.daemon?.(folder)) ?? []),
   ];
   const env: NodeJS.ProcessEnv =

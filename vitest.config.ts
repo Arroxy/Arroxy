@@ -135,6 +135,11 @@ const screensTools = "packages/renderer/test/screens/**/*.tools.test.ts";
 // gate, whose machines have no card, so the checks would observe nothing;
 // a manual run on a machine with one asks for them.
 const realCards = "packages/*/test/**/*.cards.ts";
+// Runs of the real engines for texts, from the folder `ARROXY_ENGINES` names
+// (scripts/engines/build.ts): engines.yml's, which builds it.  No tools cache
+// holds them until they are published, so the gate has nothing to run.
+const textEngines =
+  process.env["ARROXY_ENGINES"] === undefined ? [] : ["packages/*/test/**/*.engines.ts"];
 // The real-tool journeys whose tests take past the 30 s budget the other
 // groups that start processes have: a group of their own until each fits.
 const realToolsAt120 = [
@@ -186,6 +191,7 @@ export const leftOut = [
 // its own.
 const startsProcesses = [
   "packages/blackbox/test/**/*.test.ts",
+  "packages/answers/test/programs.test.ts",
   "packages/core/test/spawner.test.ts",
   "packages/core/test/exit.test.ts",
   "packages/core/test/host-search.test.ts",
@@ -381,6 +387,15 @@ export default defineConfig({
           name: "real tools, 120 s",
           include: realToolsAt120,
           globalSetup: [HEAVY, PROGRAMS],
+          testTimeout: STARTS,
+          hookTimeout: STARTS,
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "text engines",
+          include: textEngines,
           testTimeout: STARTS,
           hookTimeout: STARTS,
         },

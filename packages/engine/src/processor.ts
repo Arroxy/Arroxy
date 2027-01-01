@@ -273,6 +273,18 @@ export interface Still {
   readonly square?: true;
 }
 
+/** What `poster` makes: a small JPEG of what a file shows. */
+export interface Poster {
+  readonly input: string;
+  readonly output: string;
+  /** At most this wide, in px. */
+  readonly width: number;
+  /** Seconds in, where to look for a frame of its video; absent, its cover. */
+  readonly at?: number;
+  /** The frame shown at `at` itself, black or not, or the last there is. */
+  readonly exact?: true;
+}
+
 // A sound's loudness as EBU R128 measures it: integrated loudness in LUFS,
 // true peak in dBTP, loudness range in LU, and the gating threshold and the
 // offset to the target that a second, adjusting pass reads.
@@ -353,6 +365,14 @@ export interface ProcessorInstance {
     readonly still: Still;
     readonly run: ProcessorRun;
   }) => Effect.Effect<void, ProcessorError, Scope.Scope>;
+  // A frame of a video from a place in it on, one that isn't black where there
+  // is one soon after, or the cover a file holds.  It reads little of the file.
+  // Fails `final` with code `unreadable` on a file the tool can't read or that
+  // has no such picture.
+  readonly poster: (a: {
+    readonly poster: Poster;
+    readonly run: ProcessorRun;
+  }) => Effect.Effect<void, ProcessorError, Scope.Scope>;
   // The words of `path`'s subtitle stream `stream`, of `codec`, as a subtitle
   // file holds them (SRT, WebVTT or ASS), on the file's own clock.  It may read
   // the whole file.  Fails `final`, code `unreadable`, on
@@ -365,6 +385,18 @@ export interface ProcessorInstance {
     readonly most: number;
     readonly run: ProcessorRun;
   }) => Effect.Effect<string, ProcessorError, Scope.Scope>;
+  // A checksum of all the sound in `path` as the file holds it, the same
+  // whatever its tags, its container and its picture; undefined for a file with
+  // no sound.  It reads the file through.  `to`: also writes its first sound
+  // there, as what hears speech takes it (speech.ts, `SoundFile`).  `most`: of
+  // its first milliseconds alone.  Fails `final`, code `unreadable`, on a file
+  // the tool can't read through, and `no_space` where `to` has no room.
+  readonly sound: (a: {
+    readonly path: string;
+    readonly to?: string;
+    readonly most?: number;
+    readonly run: ProcessorRun;
+  }) => Effect.Effect<string | undefined, ProcessorError, Scope.Scope>;
   // The loudness of `path`'s sound stream `stream` (absent, its first),
   // of its `keep` stretches only when given, in the input's own time;
   // none for a sound too quiet to measure, such as silence.  Fails `final`

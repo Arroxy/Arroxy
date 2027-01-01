@@ -30,6 +30,7 @@
     "mutants": "stryker run",
     "stories": "node scripts/stories.ts",
     "real-site": "vitest run --config vitest.real-site.config.ts",
+    "real-programs": "vitest run --config vitest.programs.config.ts",
     "probe": "node scripts/probe.ts",
     "census": "node packages/core/test/census/census.ts"
   },

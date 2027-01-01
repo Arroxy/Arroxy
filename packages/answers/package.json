@@ -1,0 +1,27 @@
+{
+  "name": "@arroxy/answers",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "node ../../scripts/typecheck.ts"
+  },
+  "dependencies": {
+    "@arroxy/os": "workspace:*",
+    "@effect/platform-node": "catalog:",
+    "@opencode/ai": "catalog:",
+    "@t3tools/provider-acp": "workspace:*",
+    "@t3tools/shared": "workspace:*",
+    "effect": "catalog:",
+    "effect-acp": "workspace:*",
+    "effect-codex-app-server": "workspace:*",
+    "ollama": "catalog:"
+  },
+  "devDependencies": {
+    "@arroxy/dev": "workspace:*",
+    "vitest": "catalog:"
+  }
+}

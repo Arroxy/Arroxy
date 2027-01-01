@@ -1,0 +1,29 @@
+{
+  "name": "@t3tools/provider-acp",
+  "version": "0.1.18",
+  "private": true,
+  "license": "MIT",
+  "repository": "https://github.com/pingdotgg/t3code",
+  "type": "module",
+  "exports": {
+    "./server/AcpSessionRuntime": "./src/server/AcpSessionRuntime.ts",
+    "./server/adapter": "./src/server/adapter.ts",
+    "./server/capabilities": "./src/server/capabilities.ts",
+    "./server/clientPolicy": "./src/server/clientPolicy.ts",
+    "./server/clientTerminals": "./src/server/clientTerminals.ts",
+    "./server/elicitationForm": "./src/server/elicitationForm.ts",
+    "./server/mcpOverAcpBridge": "./src/server/mcpOverAcpBridge.ts",
+    "./server/nativeLogging": "./src/server/nativeLogging.ts",
+    "./server/posixProcessTree": "./src/server/posixProcessTree.ts",
+    "./server/runtimeModel": "./src/server/runtimeModel.ts",
+    "./server/sessionConfig": "./src/server/sessionConfig.ts",
+    "./server/stderr": "./src/server/stderr.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "dependencies": {
+    "@t3tools/contracts": "workspace:*",
+    "@t3tools/shared": "workspace:*",
+    "effect-acp": "workspace:*",
+    "effect": "catalog:"
+  }
+}

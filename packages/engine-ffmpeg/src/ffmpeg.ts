@@ -24,12 +24,14 @@ import type {
   MakeDone,
   Processor,
   ProcessorRun,
+  Poster,
   Still,
   Stream as Track,
   SongTags,
   SubtitleCodec,
 } from "@arroxy/engine/processor";
 import { LOUDNESS_TARGET, replayGain } from "@arroxy/engine/processor";
+import { SAMPLES_A_SECOND } from "@arroxy/engine/speech";
 import { ARTISTS_TAG, artistsWay, namesOf, packArtists, splitArtists } from "./artists-tag.ts";
 import { asLink, asLinkFrame, holdsLink, LINK_TAG, linkIn, plainLink } from "./link-tag.ts";
 import { asLyricsFrame, isLyricsKey, LYRICS_LANGUAGE, lyricsKey } from "./lyrics-tag.ts";
@@ -3303,6 +3305,74 @@ const still = (spawn: Spawn, s: Still, run: ProcessorRun) =>
     );
   });
 
+// ---- poster
+
+// A frame counts as black up to this mean brightness, of 255: video's black is 16.
+const BLACK = 24;
+// Where to look for a poster's frame, the next where the last found none: the
+// keyframes around the place, each of which decodes alone; every frame from it
+// on, as in a short clip with one keyframe; then the first there is, black or not.
+const looksAt = (at: number) =>
+  [
+    {
+      from: ["-skip_frame", "nokey", "-noaccurate_seek", "-ss", String(at), "-t", "20"],
+      lit: true,
+    },
+    { from: ["-ss", String(at), "-t", "5"], lit: true },
+    { from: [], lit: false },
+  ] as const;
+
+const poster = (spawn: Spawn, fsys: FileSystem.FileSystem, p: Poster, run: ProcessorRun) =>
+  Effect.gen(function* () {
+    const tool = yield* toolOf(run);
+    // As wide as it plays, whose pixels may not be square, in even numbers.
+    const size =
+      `scale=w=max(2\\,trunc(min(${p.width}\\,iw*sar)/2)*2)` +
+      ":h=max(2\\,trunc(ow/dar/2)*2),setsar=1,format=yuv420p";
+    const lit = `,signalstats,metadata=select:key=lavfi.signalstats.YAVG:value=${BLACK}:function=greater`;
+    let said: ReadonlyArray<string> = [];
+    const looks =
+      p.at === undefined
+        ? [{ from: [], lit: false }]
+        : p.exact === true
+          ? [
+              { from: ["-ss", String(p.at)], lit: false },
+              // Past its last frame, as where its sound goes on.
+              { from: ["-ss", String(Math.max(0, p.at - 1))], lit: false },
+            ]
+          : looksAt(p.at);
+    for (const look of looks) {
+      const { exit, stderr } = yield* execute(
+        spawn,
+        {
+          tool,
+          file: "ffmpeg",
+          args: [
+            ..."-nostdin -hide_banner -v error -y -threads 1".split(" "),
+            ...look.from,
+            ...toOpen(p.input),
+            "-map",
+            // `V` leaves out a cover, which a video may hold too.
+            p.at === undefined ? "0:v:0" : "0:V:0",
+            "-vf",
+            look.lit ? size + lit : size,
+            ..."-frames:v 1 -c:v mjpeg -q:v 4 -update 1 -f image2".split(" "),
+            `file:${p.output}`,
+          ],
+          cwd: folderOf(p.output),
+        },
+        () => Effect.void,
+      );
+      // With no frame that will do, it writes nothing, whatever its exit says.
+      if (exit === 0 && (yield* Effect.orElseSucceed(fsys.exists(p.output), () => false))) return;
+      if (stderr.some((l) => NO_SPACE.test(l))) return yield* Effect.fail(final("no_space"));
+      said = stderr;
+    }
+    return yield* Effect.fail(
+      final("unreadable", { params: { path: p.input }, raw: said.join("\n") }),
+    );
+  });
+
 const words = (
   spawn: Spawn,
   a: {
@@ -3353,6 +3423,43 @@ const words = (
     );
   });
 
+const sound = (
+  spawn: Spawn,
+  a: { readonly path: string; readonly to?: string; readonly most?: number },
+  run: ProcessorRun,
+) =>
+  Effect.gen(function* () {
+    const tool = yield* toolOf(run);
+    const { parsed } = yield* probeStreams(spawn, tool, a.path);
+    if (!parsed.streams.some((s) => s.kind === "sound")) return undefined;
+    const sums: Array<string> = [];
+    const samples = `-map 0:a:0 -ac 1 -ar ${SAMPLES_A_SECOND} -f s16le -y`.split(" ");
+    const { exit, stderr } = yield* execute(
+      spawn,
+      {
+        tool,
+        file: "ffmpeg",
+        args: [
+          ..."-nostdin -hide_banner -v error".split(" "),
+          ...(a.most === undefined ? [] : ["-t", String(a.most / 1000)]),
+          ...toOpen(a.path),
+          // One line for each sound: its number, its packets' size and their sum.
+          // Those led by `#` tell FFmpeg's version and the container's clock,
+          // which change where the sound doesn't.
+          ..."-map 0:a -c copy -f streamhash -hash md5 pipe:1".split(" "),
+          ...(a.to === undefined ? [] : [...samples, `file:${a.to}`]),
+        ],
+        cwd: folderOf(a.path),
+      },
+      (l) => Effect.sync(() => void (/^\s*(#|$)/.test(l) || sums.push(l.trim()))),
+    );
+    if (exit === 0 && sums.length > 0) return sums.join(" ");
+    if (stderr.some((l) => NO_SPACE.test(l))) return yield* Effect.fail(final("no_space"));
+    return yield* Effect.fail(
+      final("unreadable", { params: { path: a.path }, raw: stderr.join("\n") }),
+    );
+  });
+
 export const ffmpeg: Processor = {
   id: "ffmpeg",
   tools: ["ffmpeg"],
@@ -3375,7 +3482,9 @@ export const ffmpeg: Processor = {
           ),
         make: ({ make: m, run, report }) => make(spawn, fsys, m, run, report),
         still: ({ still: s, run }) => still(spawn, s, run),
+        poster: ({ poster: p, run }) => poster(spawn, fsys, p, run),
         words: ({ run, ...a }) => words(spawn, a, run),
+        sound: ({ run, ...a }) => sound(spawn, a, run),
         loudness: ({ path, stream, keep, run }) => loudness(spawn, path, stream, keep, run),
         starts: ({ run }) => startsOf(spawn, run),
         encoders: ({ run }) => encodersOf(spawn, run),

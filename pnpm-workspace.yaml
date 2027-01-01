@@ -1,5 +1,6 @@
 packages:
   - packages/*
+  - vendor/t3code/packages/*
 
 # Effect's packages stay on one minor: effect/rpc may break in a minor
 # release, so each bump is a migration.
@@ -12,6 +13,9 @@ catalog:
   '@fontsource-variable/inter': 5.3.0
   '@ghostery/adblocker-electron': 2.20.3
   '@modelcontextprotocol/server': 2.4.0
+  # Pinned: each update may change names and defaults, such as asking again by
+  # itself, which could be paid twice (packages/answers/src/model.ts).
+  '@opencode/ai': 2.6.7
   '@google/design.md': 0.4.0
   '@stryker-mutator/core': ^10.1.1
   '@stryker-mutator/vitest-runner': ^10.1.1
@@ -44,9 +48,13 @@ catalog:
   intl-messageformat: ^12.1.4
   jsdom: 30.1.3
   lucide-react: ^1.68.0
+  ollama: 0.6.4
   oxfmt: ^0.75.0
   oxlint: ^1.90.0
   papaparse: ^5.7.2
+  # Pinned: its viewer's parts are no promised interface, and a file is hostile until
+  # shown otherwise, so each update is read for what it fixes and tried (screens/library/pdf).
+  pdfjs-dist: 6.5.438
   playwright: 1.64.1
   react: ^19.3.1
   react-dom: ^19.3.1
@@ -79,6 +87,8 @@ allowBuilds:
 # drop a line once every user asks for the fixed version itself.
 # `pnpm why -r <package>` names the users.
 overrides:
+  # Draws for pdf.js in Node alone, with a binary for each system; the window draws by itself.
+  pdfjs-dist>@napi-rs/canvas: '-'
   # electron-updater, in the app, and electron-builder ask for ~7.7.3.
   semver@7: ^7.8.6
   # electron-builder, Stryker and shadcn's command, for file patterns.

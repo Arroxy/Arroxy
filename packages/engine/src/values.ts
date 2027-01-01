@@ -72,6 +72,8 @@ export type ToolName =
   | "aria2-next"
   | "bgutils"
   | "js-runtime"
+  | "tinyasr"
+  | "tinytranslate"
   | "vibe-server";
 // A tool as `ensureTool` readied it: the newest listed version, which Sites
 // passes in, so the engine only runs it.  `files` maps each of the tool's

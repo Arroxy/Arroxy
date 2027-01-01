@@ -1,0 +1,20 @@
+{
+  "name": "@arroxy/engine-tinyasr",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "node ../../scripts/typecheck.ts"
+  },
+  "dependencies": {
+    "@arroxy/engine": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@arroxy/dev": "workspace:*",
+    "@effect/vitest": "catalog:"
+  }
+}

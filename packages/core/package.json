@@ -10,12 +10,15 @@
     "typecheck": "node ../../scripts/typecheck.ts"
   },
   "dependencies": {
+    "@arroxy/answers": "workspace:*",
     "@arroxy/contract": "workspace:*",
     "@arroxy/engine": "workspace:*",
     "@arroxy/engine-aria2": "workspace:*",
     "@arroxy/engine-ffmpeg": "workspace:*",
     "@arroxy/engine-fixture": "workspace:*",
     "@arroxy/engine-gallerydl": "workspace:*",
+    "@arroxy/engine-tinyasr": "workspace:*",
+    "@arroxy/engine-tinytranslate": "workspace:*",
     "@arroxy/engine-ytdlp": "workspace:*",
     "@arroxy/manifest": "workspace:*",
     "@arroxy/os": "workspace:*",
