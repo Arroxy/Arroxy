@@ -45,10 +45,10 @@ const arroxy = (data: string, ...args: ReadonlyArray<string>) =>
   });
 
 /** A core that has just been updated from 1.3.1, its requests kept to the fixture site. */
-const updated = async (terms: boolean) => {
+const updated = async () => {
   const data = tempFolder("data");
   fs.copyFileSync(saved, path.join(data, "arroxy.db"));
-  const start = () => startDaemon(data, [], { terms });
+  const start = (terms = false) => startDaemon(data, [], { terms });
   const daemon = start();
   await daemon.next("ready");
   await call(data, "edit", {
@@ -85,7 +85,7 @@ const asks = async (data: string) =>
   );
 
 it("after an update, a new download waits until a person says they understand: one added before goes on, an agent can't say it for them, a script is told how, and it is asked once", async () => {
-  const { data, start, daemon } = await updated(false);
+  const { data, start, daemon } = await updated();
   const fresh = await add(data, "new");
   expect(await settled(data, fresh)).toBe("terms_unread");
   const flags = ["--no-wait", "--folder", tempFolder("out")];
@@ -123,8 +123,16 @@ it("after an update, a new download waits until a person says they understand: o
   expect(await settled(data, await add(data, "newer"))).toBe("done");
 });
 
-it("a server whose owner said so in its environment before the update downloads what is new without asking", async () => {
-  const { data } = await updated(true);
-  expect(await asks(data)).toBe(false);
+// No setting is written once the variable is there: any such write makes the
+// core read its settings again, and would hide an answer its start missed.
+it("a server started again with its owner's answer in its environment downloads what is new without asking, and `arroxy terms --yes` finds the answer given", async () => {
+  const { data, start, daemon } = await updated();
+  daemon.process.kill("SIGTERM");
+  await daemon.exited;
+  await start(true).next("ready");
   expect(await settled(data, await add(data, "new"))).toBe("done");
+  expect(await asks(data)).toBe(false);
+  expect((await arroxy(data, "terms", "--yes")).said).toContain(
+    "You have said that you understand",
+  );
 });

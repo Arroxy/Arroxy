@@ -781,6 +781,27 @@ export const runDaemon = (
             dispatcher === undefined ? Effect.void : dispatcher.wake(key),
           ),
         );
+      // Any setting the start itself writes is written here, before Host is
+      // made: Host keeps the settings it is made with until a client changes
+      // one, so it would act on the values from before a later write.
+      //
+      // The answer whoever runs the server gave beforehand, written as any
+      // client's is, once.  While there is none, the log says why new
+      // downloads wait and how to answer, since such a core has no window.
+      if (termsSaid === UNDERSTOOD)
+        yield* settings
+          .write([{ ref: { _tag: "setting", key: "terms" }, patch: { value: UNDERSTOOD } }], {
+            dryRun: false,
+            who: { device: yield* settings.thisDevice, client: "core" },
+            at: yield* now,
+          })
+          .pipe(Effect.orDie);
+      if ((yield* settings.read("terms").pipe(Effect.orDie)).value !== UNDERSTOOD)
+        yield* log("terms_unanswered", {
+          waits: "new downloads",
+          answer: `open Arroxy, run "arroxy terms", or start the core with ${TERMS_VARIABLE}=${UNDERSTOOD}`,
+          ...(termsSaid === undefined ? {} : { ignored: `${TERMS_VARIABLE}=${termsSaid}` }),
+        });
       const host = makeHost(
         wake,
         {
@@ -898,23 +919,6 @@ export const runDaemon = (
           firstStart: { questions: settings.coreQuestions, answer: settings.answerFirstStart },
         },
       );
-      // The answer whoever runs the server gave beforehand, written as any
-      // client's is, once.  While there is none, the log says why new
-      // downloads wait and how to answer, since such a core has no window.
-      if (termsSaid === UNDERSTOOD)
-        yield* settings
-          .write([{ ref: { _tag: "setting", key: "terms" }, patch: { value: UNDERSTOOD } }], {
-            dryRun: false,
-            who: { device: yield* settings.thisDevice, client: "core" },
-            at: yield* now,
-          })
-          .pipe(Effect.orDie);
-      if ((yield* settings.read("terms").pipe(Effect.orDie)).value !== UNDERSTOOD)
-        yield* log("terms_unanswered", {
-          waits: "new downloads",
-          answer: `open Arroxy, run "arroxy terms", or start the core with ${TERMS_VARIABLE}=${UNDERSTOOD}`,
-          ...(termsSaid === undefined ? {} : { ignored: `${TERMS_VARIABLE}=${termsSaid}` }),
-        });
       // Slots and the speed limit, now and on every change of a setting.
       const hostSettings = Effect.flatMap(settings.host.pipe(Effect.orDie), host.useSettings);
       const reaped = yield* host.start.pipe(Scope.provide(core));
