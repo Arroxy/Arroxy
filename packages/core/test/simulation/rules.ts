@@ -288,7 +288,8 @@ export const makeRules = (w: World) => {
       return closes(door, r, GUESS);
     const had = shuts.get(door);
     if (r.ended!.how === "served") {
-      if (asked !== undefined && r.at >= asked.since) {
+      // A picture or a file let in says nothing of who may look up.
+      if (asked !== undefined && r.kind === "look_up" && r.at >= asked.since) {
         unsure.delete(door);
         settled.set(door, at);
       }
