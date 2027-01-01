@@ -1,0 +1,1 @@
+Pause stops a download at once, also while its link is looked up again after the site refused its thumbnail. It could run on to the end.

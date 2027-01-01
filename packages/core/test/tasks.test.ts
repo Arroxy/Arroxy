@@ -10668,6 +10668,26 @@ it.effect.each([
     }),
 );
 
+// Bug: once the site had refused the picture of a download, which is looked up
+// again then, a Pause left its video downloading to the end.
+it.effect(
+  "Pause stops a download's video while its link is looked up again for its picture, and Resume goes on with both",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add({ choices: { "extras.thumbnail": true } });
+      yield* h.probe(rich());
+      const first = yield* takeFetches(h, ["fetch", "thumbnail"]);
+      yield* first["thumbnail"]!.end({ _tag: "reprobe" });
+      yield* Queue.take(h.probes);
+      yield* h.write(id, { want: "paused" });
+      expect(h.stopped).toContain(stepId(first["fetch"]!.step));
+      yield* h.write(id, { want: "go" });
+      yield* h.probe(rich());
+      yield* takeFetches(h, ["fetch", "thumbnail"]);
+    }),
+);
+
 it.effect(
   "a finished video remade for its cover stays the video it is when its link leads to another one by then",
   () =>

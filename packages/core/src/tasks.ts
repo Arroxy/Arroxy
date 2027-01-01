@@ -7440,6 +7440,7 @@ export const makeTasks = (
         const wanted = new Map([...feeding].filter(([k]) => kinds.includes(k)));
         if (wanted.size > 0) feeds.set(id, wanted);
       }
+      const q = yield* queueRow;
       for (const k of stepKeys) {
         if (kinds.includes(k)) continue;
         const step = stepRef(t, k);
@@ -7457,12 +7458,22 @@ export const makeTasks = (
         ) {
           yield* stopStep(step);
         }
+        // Looked up again, its download runs on meanwhile, but not past a pause.
+        if (
+          w === undefined &&
+          k !== "deliver" &&
+          runningStep(step) &&
+          pausedOf(t, a, q, yield* laneOf(t, a, k)) !== undefined
+        ) {
+          yield* stopStep(step);
+          if (!landingSteps.has(stepId(step))) yield* releaseIfEmpty(id, t.epoch);
+          yield* hub.publish({ type: "task", key: id });
+        }
       }
       if (kinds.length === 0) {
         if (w !== undefined) yield* finishU(t, w);
         return;
       }
-      const q = yield* queueRow;
       for (const kind of kinds) {
         const step = stepRef(t, kind);
         const lane = yield* laneOf(t, a, kind, ahead);
