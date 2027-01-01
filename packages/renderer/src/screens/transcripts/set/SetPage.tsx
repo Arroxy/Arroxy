@@ -253,6 +253,7 @@ export function SetPage({
         <TextRoom
           at={open}
           back={() => go("transcripts", { list })}
+          gone={() => go("transcripts", { list })}
           under={name}
           steps={
             all && at >= 0 ? (

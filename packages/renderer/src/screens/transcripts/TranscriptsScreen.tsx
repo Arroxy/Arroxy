@@ -93,7 +93,8 @@ export function TranscriptsScreen({
       {list !== undefined ? (
         <SetPage key={keyOf(list)} list={list} open={open} back={back} under={under} />
       ) : open === undefined ? null : (
-        <TextRoom at={open} back={back} under={under} />
+        // The sidebar leads here too, so where the text is gone its own page comes, never the Library.
+        <TextRoom at={open} back={back} gone={() => go("transcripts")} under={under} />
       )}
     </div>
   );

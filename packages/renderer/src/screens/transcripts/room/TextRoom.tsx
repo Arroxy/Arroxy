@@ -70,26 +70,31 @@ const keyOf = (t: Pick<Kept, "source" | "language">) => `${t.source}:${t.languag
 const wordsOf = (of: object | undefined) =>
   (of as { readonly where: { readonly text?: string } } | undefined)?.where.text;
 
-/** `under`: the page it lies over, where that is not the list of all; `steps`: what stands beside its name there. */
+/**
+ * `under`: the page it lies over, where that is not the list of all; `steps`: what stands beside its name there.
+ * `gone` is called once its file is gone, also where it went before this opened.
+ */
 export function TextRoom({
   at,
   back,
+  gone,
   under,
   steps,
 }: {
   at: At;
   back: () => void;
+  gone: () => void;
   under?: string | undefined;
   steps?: ReactNode;
 }) {
   const x = useText();
   const over = under ?? x.t("nav.transcripts");
   const file = useOpenFile(at);
-  const gone = file === null;
+  const isGone = file === null;
   useEffect(() => {
-    if (gone) back();
+    if (isGone) gone();
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- once, as it goes
-  }, [gone]);
+  }, [isGone]);
   return (
     <section
       aria-label={file?.title ?? x.t("nav.transcripts")}
