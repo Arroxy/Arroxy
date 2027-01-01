@@ -202,6 +202,7 @@ const readNotes = (folder: string, at: string): Has | undefined => {
 
 /** One file to fetch, and who hears of it. */
 export interface Wanted {
+  readonly authorities: string | undefined; // a PEM file of those to trust too
   readonly tool: ToolRef;
   readonly spawner: Spawner["Service"];
   readonly fs: FileSystem.FileSystem;
@@ -292,6 +293,8 @@ export const programFor = (w: Wanted): Program => {
         .spawn({
           tool: w.tool,
           cwd: notes,
+          // Beside the system's, which it finds on some Linux systems alone.
+          ...(w.authorities === undefined ? {} : { env: { SSL_CERT_FILE: w.authorities } }),
           needsNoPrograms: true,
           args: [
             `--conf-path=${settings}`,

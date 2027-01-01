@@ -3412,6 +3412,7 @@ export const straightFiles: StraightFiles = {
   of: straightFileOf,
   isOwn: (data) => isObj(data) && directFileOf(data, "") !== undefined,
   refusedWith,
+  authorities: (run) => run.tools["yt-dlp"]?.files["ca-certificates"],
 };
 
 // A format's address as `Seen` has it, without its query.

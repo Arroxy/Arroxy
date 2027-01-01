@@ -315,6 +315,7 @@ const setupWith = (
       Host,
       | "ensureTool"
       | "inUse"
+      | "betterTool"
       | "versionSetUp"
       | "lookForNewerTools"
       | "toolLooks"
@@ -13062,6 +13063,36 @@ it.effect.each([
       expect(started).toEqual({ _tag: "started" });
       const { e } = yield* h.finish(yield* h.call, { error });
       expect(e._tag === "hold" ? e.hold.code : e._tag).toBe(ends);
+    }),
+);
+
+// Without them it would say of any link that what is kept can't go on there.
+it.effect(
+  "a link asked whether it goes on with a download's file is asked with all its tools",
+  () =>
+    Effect.gen(function* () {
+      const calls = yield* Queue.unbounded<Call>();
+      const better = { tool: "aria2-next", version: "1", dir: "/tools", files: {} } as const;
+      const h = yield* setupWith(
+        undefined,
+        [{ ...fake(calls), tools: { probe: [], fetch: [], fetchBetter: ["aria2-next"] } }],
+        undefined,
+        { betterTool: () => Effect.succeed(better) },
+      );
+      yield* h.sites.lookAgain(
+        h.step("a", "probe"),
+        {
+          link: "https://example.org/os.iso?key=2",
+          item: { site: "example.org", id: "os" },
+          downloader: "fake",
+          picks: [{ format: "f", parts: ["file:1"] }],
+          folder: h.dir,
+          newLink: true,
+          readSignedIn: false,
+        },
+        h.onEnd("a") as never,
+      );
+      expect((yield* Queue.take(calls)).run.tools).toEqual({ "aria2-next": better });
     }),
 );
 

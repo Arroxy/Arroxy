@@ -3260,6 +3260,12 @@ const runnerOf = <A>(
     ),
 });
 
+// A look at whether a link's file goes on from what is kept has the tools that would.
+const lookerOf = <A>(d: Downloader, attempt: Parameters<typeof runnerOf<A>>[2]): Runner<A> => ({
+  ...runnerOf(d, "probe", attempt),
+  better: d.tools.fetchBetter ?? [],
+});
+
 // ---- A probe's ceilings.
 //
 // One downloader's probe is stopped, its scope closed with every process it
@@ -12019,7 +12025,7 @@ export const makeSites = Effect.fn(function* (deps: {
         const begun = yield* start<LookedAgain | OwnEnd>(
           step,
           site,
-          runnerOf(downloader, "probe", (inst, run, r, route, identity, credential) =>
+          lookerOf(downloader, (inst, run, r, route, identity, credential) =>
             Effect.gen(function* () {
               const tool = mainTool(downloader);
               const toolVersion = tool === undefined ? undefined : run.tools[tool]?.version;

@@ -18,8 +18,14 @@
 // Of any other, what is kept goes with the first byte the other one gets.
 
 import { Effect, FileSystem, Result, Stream } from "effect";
-import type { Continues, Downloader, Instance, StraightFiles } from "@arroxy/engine/downloader";
-import { type Has, type Held, HoldFailed } from "@arroxy/engine/hold";
+import type {
+  Continues,
+  Downloader,
+  Instance,
+  StraightFile,
+  StraightFiles,
+} from "@arroxy/engine/downloader";
+import { type Has, type Held, HoldFailed, type KeptHeld } from "@arroxy/engine/hold";
 import {
   type Asked,
   cameWhole,
@@ -84,6 +90,10 @@ const seenAs = (has: Has): Seen => {
     ...(date === "" ? {} : { date }),
   };
 };
+// Of its link, which stays as its site sends each request on to another server.
+const hostOf = (file: StraightFile) => new URL(file.from.url).host;
+const stuck = (kept: KeptHeld | undefined, file: StraightFile) =>
+  kept?.inVain !== undefined && kept.inVain.at === hostOf(file) && kept.inVain.times >= IN_VAIN;
 const isWhole = ({ size, stretches }: Has) =>
   stretches.length === 1 && stretches[0]![0] === 0 && stretches[0]![1] === size;
 
@@ -127,14 +137,21 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
           const toOther = Effect.gen(function* () {
             const kept = a.fresh === true ? undefined : yield* keptNow;
             if (kept !== undefined && own) return yield* Effect.fail(startsOver("cannot"));
-            let came = false;
+            let said = kept === undefined;
+            let gone = false;
             const first = Effect.suspend(() => {
-              if (came) return Effect.void;
-              came = true;
-              return Effect.andThen(
-                Effect.ignore(holds.drop(name)),
-                kept === undefined ? Effect.void : (a.report.beganAgain?.("cannot") ?? Effect.void),
-              );
+              const tell = said ? undefined : a.report.beganAgain?.("cannot");
+              said = true;
+              const drop = gone
+                ? Effect.void
+                : // One that another program has open now goes at a later word of it.
+                  Effect.ignore(
+                    Effect.tap(
+                      holds.drop(name),
+                      Effect.sync(() => void (gone = true)),
+                    ),
+                  );
+              return Effect.andThen(tell ?? Effect.void, drop);
             });
             const fetched = yield* other.fetch({
               ...a,
@@ -155,8 +172,9 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
           if (file === undefined || tool === undefined || !takesRoute(key.route))
             return yield* toOther;
 
-          const kept = a.fresh === true ? undefined : yield* keptNow;
-          if (kept !== undefined && kept.inVain >= IN_VAIN) return yield* toOther;
+          const here = yield* keptNow;
+          if (stuck(here, file)) return yield* toOther;
+          const kept = a.fresh === true ? undefined : here;
           let now: Seen & { readonly restarts?: true };
           let of: Version;
           let fresh = kept === undefined;
@@ -219,6 +237,7 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
               run,
               route: key.route,
               url: file.from.url,
+              authorities: files.authorities(run),
               at: now.at,
               headers: file.from.headers,
               size,
@@ -239,7 +258,10 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
                   ...(fresh ? { fresh: true as const } : {}),
                   look: program.look,
                   keeps: (e) => e.why === "refused" || e.why === "no_answer",
-                  inVain: (e) => e.why === "refused" || e.why === "no_answer" || e.why === "broken",
+                  inVain: {
+                    at: hostOf(file),
+                    is: (e) => e.why === "refused" || e.why === "no_answer" || e.why === "broken",
+                  },
                 },
                 (held) =>
                   Effect.gen(function* () {
@@ -359,7 +381,7 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
             return is.success === "yes" &&
               (a.run.tools["aria2-next"] === undefined ||
                 !takesRoute(key.route) ||
-                kept.inVain >= IN_VAIN)
+                stuck(kept, file))
               ? "cannot"
               : is.success;
           const e = is.failure;

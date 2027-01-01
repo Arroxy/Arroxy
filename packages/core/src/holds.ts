@@ -38,6 +38,7 @@ import {
   type Hold,
   HoldFailed,
   type Holds,
+  type InVain,
   type KeptHeld,
 } from "@arroxy/engine/hold";
 import { type Files, isOffline, type Opened } from "./files.ts";
@@ -58,8 +59,7 @@ interface Note {
   // older note that a power cut brings back finds no newer file.
   readonly file: string;
   readonly safe?: Safe;
-  // The runs since `safe` that ended in vain (`KeptHeld.inVain`).
-  readonly inVain?: number;
+  readonly inVain?: InVain; // since `safe` last grew
   // Its tool has ended with the whole of it, on its drive, so nothing empties it
   // any more and it needs no mark: only its name is still to be given.
   readonly ended?: Finished;
@@ -69,16 +69,24 @@ type Kept =
   | {
       readonly file: string;
       readonly safe: Safe;
-      readonly inVain?: number;
+      readonly inVain?: InVain;
       readonly ended?: undefined;
     }
-  | { readonly file: string; readonly ended: Finished; readonly safe?: undefined };
+  | {
+      readonly file: string;
+      readonly ended: Finished;
+      readonly safe?: undefined;
+      readonly inVain?: undefined;
+    };
 // With the mark or without.
 const isWhole = (is: number, size: number) => is === size || is === size + MARK;
 // Whether `a` has all that `b` has, of the same version.
 const covers = (a: Has, b: Has) =>
   a.of === b.of &&
   b.stretches.every(([from, to]) => a.stretches.some(([x, y]) => x <= from && to <= y));
+
+const countOf = (a: Has | undefined) =>
+  (a?.stretches ?? []).reduce((sum, [from, to]) => sum + to - from, 0);
 
 const drive = (cause: unknown) => new HoldFailed({ why: "drive", cause });
 const cannot = new HoldFailed({ why: "cannot" });
@@ -107,7 +115,7 @@ export const heldIn = (
       : {
           path: path.join(folder, note.file),
           has: keptBy(note),
-          inVain: note.ended === undefined ? (note.inVain ?? 0) : 0,
+          ...(note.ended !== undefined || note.inVain === undefined ? {} : { inVain: note.inVain }),
         },
   );
 const keptBy = ({ safe, ended }: Kept): Has =>
@@ -127,14 +135,14 @@ const readKept = (files: Files, folder: string, name: string) =>
         // One that can't be read vouches for nothing.
         return undefined;
       }
-      const { file, safe, inVain = 0, ended } = note;
+      const { file, safe, inVain, ended } = note;
       if (safe === undefined && ended === undefined) return undefined;
       const opened = yield* files.open(path.join(folder, file));
       if (opened === undefined) return undefined;
       if (ended !== undefined)
         return isWhole(yield* opened.size, ended.size) ? { file, ended } : undefined;
       return safe !== undefined && (yield* hasMark(opened, safe.size, safe.mark))
-        ? { file, safe, inVain }
+        ? { file, safe, ...(inVain === undefined ? {} : { inVain }) }
         : undefined;
     }),
   );
@@ -248,7 +256,14 @@ const holdIn = (files: Files, folder: string): Hold => {
                 // delete its notes before it emptied the file.
                 const { safe } = note;
                 if (safe !== undefined && safe.mark !== mark && covers(has, safe)) return;
-                const next: Note = { file: note.file, safe: { ...hasOf(has), mark } };
+                const next: Note = {
+                  file: note.file,
+                  safe: { ...hasOf(has), mark },
+                  // A site that names another version or address gave no byte by it.
+                  ...(note.inVain === undefined || countOf(has) > countOf(safe)
+                    ? {}
+                    : { inVain: note.inVain }),
+                };
                 if (JSON.stringify(next.safe) === JSON.stringify(safe)) return;
                 yield* flush(h);
                 yield* writeNote(next, when);
@@ -274,7 +289,7 @@ const holdIn = (files: Files, folder: string): Hold => {
               }).pipe(Effect.mapError(asFailed), restore);
 
             if (note.ended !== undefined) return yield* finish(note.ended);
-            const before = note;
+            const before = countOf(note.safe);
             const given = note.safe === undefined ? {} : { has: hasOf(note.safe) };
             const exit = yield* Effect.exit(
               restore(Effect.raceFirst(run({ path: file, ...given }), saving)),
@@ -291,10 +306,16 @@ const holdIn = (files: Files, folder: string): Hold => {
               });
             const vain = Option.exists(
               Exit.findErrorOption(exit),
-              (e) => !isHoldFailed(e) && o.inVain?.(e) === true,
+              (e) => !isHoldFailed(e) && o.inVain?.is(e) === true,
             );
-            if (vain && note === before && note.safe !== undefined)
-              yield* Effect.ignore(writeNote({ ...note, inVain: (note.inVain ?? 0) + 1 }, "last"));
+            if (vain && o.inVain !== undefined && note.safe !== undefined) {
+              const { at: where } = o.inVain;
+              const times = note.inVain?.at === where ? note.inVain.times : 0;
+              if (countOf(note.safe) <= before)
+                yield* Effect.ignore(
+                  writeNote({ ...note, inVain: { at: where, times: times + 1 } }, "last"),
+                );
+            }
             return yield* Effect.failCause(exit.cause);
           }),
         ),

@@ -140,7 +140,7 @@ const setup = (
   const url = `http://127.0.0.1:${(site.address() as AddressInfo).port}${at}`;
   const again: Array<string> = [];
   const others: Array<string> = [];
-  const with_: typeof o & { otherRefused?: boolean } = { ...o };
+  const with_: typeof o & { otherRefused?: boolean; host?: string } = { ...o };
   // The one it takes over from, which only says that it was asked, and what was
   // there once it had a byte.
   const inner: Downloader = {
@@ -168,10 +168,15 @@ const setup = (
   const files: StraightFiles = {
     of: (_data, _picks, run) => ({
       format: "0",
-      from: { http: run.http, url, headers: { "user-agent": "test" } },
+      from: {
+        http: run.http,
+        url: url.replace("127.0.0.1", with_.host ?? "127.0.0.1"),
+        headers: { "user-agent": "test" },
+      },
       as: "0.bin",
     }),
     isOwn: () => o.own === true,
+    authorities: () => undefined,
     refusedWith: (status) => ({
       _tag: "engine_error",
       code: `refused_${status}`,
@@ -437,6 +442,17 @@ describe("a large file by aria2-next", () => {
           expect(JSON.stringify(e)).not.toContain("after");
           expect([yield* t.kept, t.others]).toEqual([true, []]);
         }
+        // Begun again or not, until the other one has a byte.
+        t.with.otherRefused = true;
+        for (const fresh of [false, true]) yield* Effect.flip(t.fetch(fresh));
+        expect(yield* t.kept).toBe(true);
+        expect(yield* t.continues).toBe("cannot");
+        // A link at another host may serve it.
+        t.link.looks = false;
+        t.with.host = "localhost";
+        expect(yield* t.continues).toBe("yes");
+        delete t.with.host;
+        t.with.otherRefused = false;
         yield* t.fetch();
         expect([t.others, t.again]).toEqual([[""], ["cannot"]]);
       }

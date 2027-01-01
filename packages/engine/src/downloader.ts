@@ -423,4 +423,7 @@ export interface StraightFiles {
   readonly isOwn: (data: Json) => boolean;
   // What its site's refusal with this status is, as a fetch ends with it.
   readonly refusedWith: (status: number) => DownloaderError;
+  // The certificate authorities its tool trusts, a PEM file; undefined where it
+  // trusts the system's.
+  readonly authorities: (run: Run) => string | undefined;
 }
