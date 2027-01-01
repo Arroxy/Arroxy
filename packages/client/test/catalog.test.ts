@@ -4,6 +4,7 @@
 // newer core reads as the core's English (ARCHITECTURE.md, Contract and
 // handshake: "a code's English message is shown only by a client that
 // doesn't know the code").
+import { offInRelease, partsOff } from "@arroxy/contract/areas";
 import { choiceOptions } from "@arroxy/contract/choices";
 import { actions, catalog } from "@arroxy/contract/codes";
 // Registers the records' enums, such as `ToolState`.
@@ -377,9 +378,15 @@ it("words a sign-in wait's help by why it is asked, a failure's help, and each d
   ).toEqual(["Not signed in, gallery-dl was refused."]);
 });
 
-// Bug: seven choices had no words in the catalog, so their values read in
-// English in every language.
-it("has words of its own for every value a choice offers", () => {
+// Bug: seven choices, and later 22 codes of the Library's, had no words in the
+// catalog, so they read in English in every language.
+it("has words of its own for every code a release serves and every value a choice offers", () => {
+  const off = partsOff(offInRelease);
+  const silent = served.filter(
+    ({ kind, code, words }) =>
+      words === undefined && !(kind === "action" ? off.actions : off.codes).has(code),
+  );
+  expect(silent.map(({ kind, code }) => `${kind}.${code}`)).toEqual([]);
   const unworded = Object.entries(choiceOptions).flatMap(([key, options]) =>
     (options ?? []).flatMap((o) =>
       choiceValueText(translator("en", catalogs), key, o.value, "none") === "none"
