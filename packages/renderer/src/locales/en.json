@@ -4309,7 +4309,7 @@
       "up": "Height",
       "ground": "Dark background",
       "shift": "Timing",
-      "shiftIs": "{seconds, number, ::sign-exceptzero .0} s",
+      "shiftIs": "{seconds, number, ::sign-except-zero .0} s",
       "earlier": "0.1 seconds earlier",
       "later": "0.1 seconds later",
       "shiftNone": "Back to the file's own timing",

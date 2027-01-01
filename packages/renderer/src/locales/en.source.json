@@ -15208,7 +15208,7 @@
         "note": "In the player: shows this file's subtitles earlier or later. Before a minus button, the seconds and a plus button."
       },
       "shiftIs": {
-        "text": "{seconds, number, ::sign-exceptzero .0} s",
+        "text": "{seconds, number, ::sign-except-zero .0} s",
         "note": "How much later (+) or earlier (-) than the file says its subtitles show, in seconds: +0.3 s."
       },
       "earlier": {
