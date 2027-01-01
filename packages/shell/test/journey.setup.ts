@@ -3,8 +3,11 @@
 // names).
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
+import { apart } from "@arroxy/dev/apart";
 
-export default async function setup() {
+export const buildRenderer = async (): Promise<void> => {
   const root = fileURLToPath(new URL("../../renderer", import.meta.url));
   await build({ root, configFile: `${root}/vite.config.ts`, logLevel: "silent" });
-}
+};
+
+export default () => apart(import.meta.url, "buildRenderer");

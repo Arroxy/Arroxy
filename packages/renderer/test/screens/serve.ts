@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
 import type { TestProject } from "vitest/node";
+import { apart } from "@arroxy/dev/apart";
 
 declare module "vitest" {
   export interface ProvidedContext {
@@ -17,14 +18,19 @@ declare module "vitest" {
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 
-export default async function setup(project: TestProject) {
-  const out = mkdtempSync(path.join(tmpdir(), "arroxy-renderer-"));
-  const config = {
+/** Builds the renderer into `out`. */
+export const buildRenderer = async (out: string): Promise<void> => {
+  await build({
     root,
     configFile: path.join(root, "vite.config.ts"),
-    logLevel: "silent" as const,
-  };
-  await build({ ...config, build: { outDir: out, emptyOutDir: true } });
+    logLevel: "silent",
+    build: { outDir: out, emptyOutDir: true },
+  });
+};
+
+export default async function setup(project: TestProject) {
+  const out = mkdtempSync(path.join(tmpdir(), "arroxy-renderer-"));
+  await apart(import.meta.url, "buildRenderer", out);
   project.provide("rendererBuild", out);
   return async () => {
     rmSync(out, { recursive: true, force: true });

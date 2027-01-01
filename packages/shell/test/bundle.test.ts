@@ -11,6 +11,7 @@ import { promisify } from "node:util";
 import { Effect } from "effect";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { ensure, stop } from "@arroxy/client/node/connect";
+import { apart } from "@arroxy/dev/apart";
 import { reaped } from "@arroxy/dev/reaper";
 import { bundle } from "../package/bundle.ts";
 import { startDaemon } from "../src/daemon.ts";
@@ -36,8 +37,10 @@ beforeAll(async () => {
     fs.writeFileSync(path.join(at, "pnpm-workspace.yaml"), "");
   }
   released = path.join(checkout, "out", "release");
-  await bundle(app, "1.2.3");
-  await bundle(released, "1.2.3", REPORTING);
+  // Imported though called apart: by its imports a test is known to rest on a file.
+  const module = new URL("../package/bundle.ts", import.meta.url).href;
+  await apart(module, bundle.name, app, "1.2.3");
+  await apart(module, bundle.name, released, "1.2.3", REPORTING);
 });
 // Windows lets go of a stopped daemon's files, such as its log, a moment
 // after its drain lets go of the folder.
