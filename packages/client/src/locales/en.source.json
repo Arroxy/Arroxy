@@ -1425,7 +1425,7 @@
       "note": "One part of a quiet line under a playlist or channel that says what was left out of it, such as '12 left out: 8 too short, 4 too old'. {count} is how many videos or other items. Keep it very short, with no full stop. They were published before the person subscribed to this list."
     },
     "wrong_kind": {
-      "text": "{count, number} without {kind, select, as_served {media} video {video} audio {sound} picture {pictures} images {images} documents {documents} files {files} subtitles {subtitles} transcript {sound} other {{kind}}}",
+      "text": "{count, number} without {kind, select, as_served {media} video {video} audio {sound} picture {a picture} images {images} documents {documents} files {files} subtitles {subtitles} transcript {sound} other {{kind}}}",
       "note": "One part of a quiet line under a playlist or channel that says what was left out of it, such as '12 left out: 8 too short, 4 too old'. {count} is how many videos or other items. Keep it very short, with no full stop. They lack the kind of content the person asked for. {kind} selects what they lack."
     },
     "preview_only": {

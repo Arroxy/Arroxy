@@ -383,7 +383,7 @@
     "language": "{count, number} in other languages",
     "size": "{count, number} of another size",
     "before_start": "{count, number} from before the subscription",
-    "wrong_kind": "{count, number} without {kind, select, as_served {media} video {video} audio {sound} picture {pictures} images {images} documents {documents} files {files} subtitles {subtitles} transcript {sound} other {{kind}}}",
+    "wrong_kind": "{count, number} without {kind, select, as_served {media} video {video} audio {sound} picture {a picture} images {images} documents {documents} files {files} subtitles {subtitles} transcript {sound} other {{kind}}}",
     "preview_only": "{count, number} with only a preview",
     "other": "{count, number} by other filters"
   },
