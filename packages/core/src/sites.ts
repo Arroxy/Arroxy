@@ -9144,6 +9144,7 @@ export const makeSites = Effect.fn(function* (deps: {
           // The minter's too, which may start at any ask for a proof.
           yield* host.inUse([...Object.values(tools.tools), ...Object.values(minterTools ?? {})]);
           const connections = yield* settings.connections.pipe(Effect.orDie);
+          const most = connectionsOf(connections ?? pass.connections, pass.connections, identity);
           // The engine's own requests go out as the attempt's identity.
           const routed = yield* clientFor(route);
           const http = credential === undefined ? routed : requestsAs(credential)(routed);
@@ -9174,14 +9175,16 @@ export const makeSites = Effect.fn(function* (deps: {
             spacing: pass.between === 0 ? unset : constant(pass.between),
             cacheDir,
             scratch,
-            ...(connections === undefined
+            ...(connections === undefined ? {} : { connections: most }),
+            ...(pass.several === undefined || most < 2
               ? {}
-              : { connections: connectionsOf(connections, pass.connections, identity) }),
-            mostConnections: connectionsOf(
-              connections ?? pass.connections,
-              pass.connections,
-              identity,
-            ),
+              : {
+                  several: {
+                    get: Effect.map(pass.several.get, (n) => Math.min(n, most)),
+                    changes: Stream.map(pass.several.changes, (n) => Math.min(n, most)),
+                    refused: pass.several.refused,
+                  },
+                }),
           };
           const { share } = lease;
           const own = opts.speedLimit;

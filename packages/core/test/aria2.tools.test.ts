@@ -8,7 +8,7 @@ import type { AddressInfo } from "node:net";
 import * as path from "node:path";
 import { NodeFileSystem } from "@effect/platform-node";
 import { afterAll, beforeAll, describe, expect, it } from "@effect/vitest";
-import { Effect, Fiber, Layer, Stream } from "effect";
+import { Effect, Fiber, Layer, Stream, SubscriptionRef } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { tempFolder } from "@arroxy/dev/temp";
 import { unpackDevTool } from "@arroxy/dev/tools";
@@ -184,6 +184,9 @@ const setup = (
     }),
   };
   let done = 0;
+  // What its site's downloads leave it, and how often it said its site refuses several.
+  const several = Effect.runSync(SubscriptionRef.make(4));
+  let refusals = 0;
   const opened = Effect.gen(function* () {
     const inst = yield* overSeveral(inner, files).open({
       identity: { _tag: "anonymous" },
@@ -196,7 +199,11 @@ const setup = (
       http: yield* HttpClient.HttpClient,
       spacing: constant<number | undefined>(undefined),
       rate: constant<number | undefined>(undefined),
-      mostConnections: 4,
+      several: {
+        get: SubscriptionRef.get(several),
+        changes: SubscriptionRef.changes(several),
+        refused: Effect.sync(() => void refusals++),
+      },
     };
     const picks = [{ format: "0", parts: ["file"] }];
     return {
@@ -258,6 +265,8 @@ const setup = (
     until,
     note,
     done: () => done,
+    several,
+    refusals: () => refusals,
     whole: (version = 0) => fs.readFileSync(path.join(folder, "0.bin")).equals(versions[version]!),
   };
 };
@@ -272,6 +281,29 @@ describe("a large file by aria2-next", () => {
       expect(t.link.peak).toBe(4);
       expect(t.done()).toBe(SIZE);
       expect(fs.readdirSync(t.folder)).toEqual(["0.bin"]);
+    }),
+  );
+
+  it.live("gives up connections while it runs, and takes them back", () =>
+    Effect.gen(function* () {
+      const t = setup({ rate: 1 << 20 });
+      const open = (n: number) =>
+        Effect.promise(async () => {
+          while (t.link.open !== n) await new Promise((r) => setTimeout(r, 20));
+        });
+      // Begun beside another, so it gets more than it began with, too.
+      yield* SubscriptionRef.set(t.several, 2);
+      const fiber = yield* Effect.forkChild(t.fetch());
+      yield* open(2);
+      yield* SubscriptionRef.set(t.several, 1);
+      yield* open(1);
+      yield* SubscriptionRef.set(t.several, 3);
+      yield* open(3);
+      t.link.rate = 16 << 20;
+      yield* Fiber.join(fiber);
+      expect([t.whole(), t.again, t.others, t.refusals()]).toEqual([true, [], [], 0]);
+      // Nothing it had was fetched again for it.
+      expect(t.link.sent).toBeLessThan(SIZE * 1.05);
     }),
   );
 
@@ -343,9 +375,13 @@ describe("a large file by aria2-next", () => {
     Effect.gen(function* () {
       const t = setup({ most: 1, rate: 2 << 20 });
       yield* Fiber.interrupt(yield* t.until(SIZE / 4));
+      // Begun over one, aria2-next got on without the others by itself.
+      expect(t.refusals()).toBe(0);
       t.link.rate = 16 << 20;
       yield* t.fetch();
       expect([t.whole(), t.link.peak, t.again, t.others]).toEqual([true, 1, [], []]);
+      // It goes on over all at once, which ended it: the site's others needn't try.
+      expect(t.refusals()).toBe(1);
       expect(t.link.sent).toBeLessThan(SIZE * 1.05);
     }),
   );

@@ -10973,6 +10973,64 @@ it.effect(
 );
 
 it.effect(
+  "a site's downloads share its connections: fewer at once as another begins, more once it has been calm, and one each where it refuses several",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setupWith({ slots: { probe: 5, network: 3 } });
+      const link = "https://example.org/a";
+      yield* h.probe("a", link);
+      const data = ((yield* h.finish(yield* h.call, { ok: probed(link) })).e as { value: Probed })
+        .value.fetchData;
+      yield* h.sites.setLimits("example.org", undefined, { atOnce: 4, pause: 0 });
+      const begin = (task: string) =>
+        Effect.gen(function* () {
+          expect(yield* h.fetch(task, "example.org", data)).toEqual({ _tag: "started" });
+          return yield* h.call;
+        });
+      const parts = (...calls: ReadonlyArray<Call>) =>
+        Effect.forEach(calls, (c) => c.run.several!.get);
+      const one = yield* begin("f1");
+      expect(yield* parts(one)).toEqual([4]);
+      const two = yield* begin("f2");
+      expect(yield* parts(one, two)).toEqual([2, 2]);
+      const three = yield* begin("f3");
+      expect(yield* parts(one, two, three)).toEqual([2, 1, 1]);
+
+      yield* h.finish(three, { ok: [] });
+      yield* TestClock.adjust("9 seconds");
+      expect(yield* parts(one, two)).toEqual([2, 1]);
+      // One more that came and went begins the wait anew.
+      yield* h.finish(yield* begin("f4"), { ok: [] });
+      yield* TestClock.adjust("9 seconds");
+      expect(yield* parts(one, two)).toEqual([2, 1]);
+      yield* TestClock.adjust("1 second");
+      expect(yield* parts(one, two)).toEqual([2, 2]);
+      // One that finds no slot hasn't begun, and takes nothing.
+      expect(yield* h.fetch("x", "example.com", data)).toEqual({ _tag: "started" });
+      yield* h.call;
+      expect(yield* h.fetch("f5", "example.org", data)).toMatchObject({ _tag: "hold" });
+      expect(yield* parts(one, two)).toEqual([2, 2]);
+
+      yield* two.run.several!.refused;
+      expect(yield* parts(one, two)).toEqual([1, 1]);
+      yield* TestClock.adjust("59 minutes");
+      expect(yield* parts(one, two)).toEqual([1, 1]);
+      yield* TestClock.adjust("2 minutes");
+      expect(yield* parts(one, two)).toEqual([2, 2]);
+      yield* h.finish(two, { ok: [] });
+      yield* TestClock.adjust("10 seconds");
+      expect(yield* parts(one)).toEqual([4]);
+
+      // A person's own number of them for a download goes before its part.
+      h.set.connections = 3;
+      yield* h.finish(one, { ok: [] });
+      expect(yield* parts(yield* begin("f6"))).toEqual([3]);
+      h.set.connections = 1;
+      expect((yield* begin("f7")).run.several).toBeUndefined();
+    }),
+);
+
+it.effect(
   "a person's own numbers hold at once for those in line, asking less or more, and after a restart, and null gives Arroxy's back",
   () =>
     Effect.gen(function* () {

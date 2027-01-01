@@ -18,7 +18,8 @@
 // answer means is Sites'.
 
 import { asksMoreOf } from "@arroxy/contract/values";
-import { Clock, Duration, Effect, Fiber, Random, Scope } from "effect";
+import type { Several } from "@arroxy/engine/values";
+import { Clock, Duration, Effect, Fiber, PubSub, Random, Scope, Stream } from "effect";
 import type { SqlClient, SqlError } from "effect/sql";
 import type { Tried } from "./sites.ts";
 // How long one tries for all before the next may too: a download that hangs, or
@@ -219,6 +220,13 @@ export interface Pass {
   /** Pieces of one file it may fetch at once. */
   readonly connections: number;
   /**
+   * A download's even part of the site's connections, for a tool that can
+   * change how many it uses: less at once as another begins there, more only
+   * once none has begun or ended for a while, since small files come and go.
+   * A site that is said to refuse several (`refused`) gets one from each for an hour.
+   */
+  readonly several?: Several;
+  /**
    * The request goes out now, which counts it from here on.  What the hour
    * or a pause needs of its start after a restart is written first, so a
    * crash counts one too many, never too few: where it can't be, this fails,
@@ -359,6 +367,10 @@ export const RESETS_FROM: Micros = HOUR;
 // How many of Start now's may run past what may at once, as many as run past
 // the slots (ARCHITECTURE.md, Waits, "Start now jumps the queue").
 const STARTED_PAST = 3;
+// How long a site's downloads stay the same before one gets more connections.
+const CALM = Duration.seconds(10);
+// How long a site that refused several connections gets one from each download.
+const ONE_EACH = Duration.hours(1);
 // How many look-ups a person waits on skip the pause, one after another.
 const SKIPS = 3;
 // What their downloader keeps between its own requests, of the least pause.
@@ -444,6 +456,8 @@ interface Place extends Start {
   past: boolean; // of what may run at once
   sent: number; // `changes` as it went out
   asked: Micros; // its latest request, as its tool tells of them
+  // `Pass.several`, a download's alone.
+  readonly connections?: { now: number; readonly told: PubSub.PubSub<number> } | undefined;
   // The keys of what was closed still when a Try now let it past.
   readonly pressedPast: ReadonlySet<string>;
 }
@@ -478,6 +492,10 @@ interface Paced {
   skips: number;
   // How many were turned away for want of a place or a turn.
   turnedAway: number;
+  // How often its connections were shared out.
+  shared: number;
+  // How often it refused several connections within `ONE_EACH`.
+  refusedSeveral: number;
 }
 // The look-ups of the last hour that one limit counts: an account's, on every
 // connection; all of a site's on one; or its searches there.
@@ -604,7 +622,14 @@ export const makeSiteGates = Effect.fn(function* (deps: {
   const pacedAt = (site: string) => {
     const had = paced.get(site);
     if (had !== undefined) return had;
-    const p: Paced = { places: new Set(), unsent: new Set(), skips: SKIPS, turnedAway: 0 };
+    const p: Paced = {
+      places: new Set(),
+      unsent: new Set(),
+      skips: SKIPS,
+      turnedAway: 0,
+      shared: 0,
+      refusedSeveral: 0,
+    };
     paced.set(site, p);
     return p;
   };
@@ -881,6 +906,38 @@ export const makeSiteGates = Effect.fn(function* (deps: {
         !x.past &&
         (account === undefined || nowOf(x.account) === nowOf(account)),
     ).length;
+  // Gives each download that went out its part of the site's connections: more
+  // only where `more`.  In one go, or another's share-out could come between and
+  // leave parts of both.  Says whether one has less than its part.
+  const shareNow = (site: string, p: Paced, more: boolean) => {
+    const most = p.refusedSeveral > 0 ? 1 : ruleOf(site).connections;
+    const all = [...p.places].flatMap((x) => (p.unsent.has(x) ? [] : (x.connections ?? [])));
+    let less = false;
+    for (const [i, c] of all.entries()) {
+      const part = Math.max(1, Math.floor((most + all.length - 1 - i) / all.length));
+      if (part > c.now && !more) less = true;
+      else if (part !== c.now) {
+        c.now = part;
+        PubSub.publishUnsafe(c.told, part);
+      }
+    }
+    return less;
+  };
+  const shareOut = (site: string): Effect.Effect<void> =>
+    Effect.suspend(() => {
+      const p = pacedAt(site);
+      const turn = ++p.shared;
+      return shareNow(site, p, false)
+        ? Effect.asVoid(
+            Effect.forkDetach(
+              Effect.andThen(
+                Effect.sleep(CALM),
+                Effect.sync(() => void (p.shared === turn && shareNow(site, p, true))),
+              ),
+            ),
+          )
+        : Effect.void;
+    });
   const extrasNow = (p: Paced) => [...p.places].filter((x) => x.kind === "extra").length;
   // Whether one more of Start now's goes past what may run at once.
   const goesPast = (p: Paced, may: boolean) =>
@@ -1398,6 +1455,13 @@ export const makeSiteGates = Effect.fn(function* (deps: {
         const { site } = at;
         const signedIn = ask.as !== signedOut;
         const drawn = yield* Random.next;
+        const connections =
+          ask.kind === "download"
+            ? {
+                now: ruleOf(site).connections,
+                told: yield* PubSub.unbounded<number>({ replay: 1 }),
+              }
+            : undefined;
         const clock = yield* now;
         const mono = yield* monotonic;
         const chosenAt = Math.min(clock, ask.chosenAt ?? clock);
@@ -1424,6 +1488,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
           past: goesPast(p, line.startNow),
           sent: changes,
           asked: clock,
+          connections,
           pressedPast: new Set(got.filter((c) => c.until > clock).map(closedKey)),
         };
         const limited = Array.isArray(shut)
@@ -1443,6 +1508,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
           }
         } else if (limited.held !== undefined) p.turnedAway++;
         // Decided, so from here on others may ask.
+        const turnedAway = p.turnedAway;
         yield* Effect.forEach(moved, save, { discard: true });
         for (const { of } of limited.forget)
           yield* noted(
@@ -1457,7 +1523,6 @@ export const makeSiteGates = Effect.fn(function* (deps: {
             place.pressedPast.size === 0 ? line : lineOf(at, ask, true),
             limited.held,
           );
-        const turnedAway = p.turnedAway;
         // Puts back what its start changed, for a request that never went out.
         let unsend: Effect.Effect<void> | undefined;
         const over = Effect.suspend(() => {
@@ -1466,7 +1531,10 @@ export const makeSiteGates = Effect.fn(function* (deps: {
           // One that never went out frees only what another was turned away for:
           // else the first of those a full resource holds would take a place and
           // give it back without end.
-          return unsent && p.turnedAway === turnedAway ? Effect.void : lookAt(site);
+          return Effect.andThen(
+            connections === undefined || unsent ? Effect.void : shareOut(site),
+            unsent && p.turnedAway === turnedAway ? Effect.void : lookAt(site),
+          );
         });
         const freeTries = Effect.suspend(() => {
           const mine = [...closed.values()].filter((c) => c.trial === place);
@@ -1505,6 +1573,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
           const isTry = takesTries(got);
           yield* Effect.forEach(moved, save, { discard: true });
           if (isTry) yield* trying;
+          if (connections !== undefined) yield* shareOut(site);
           return undefined;
         });
         const counts = Effect.gen(function* () {
@@ -1741,6 +1810,25 @@ export const makeSiteGates = Effect.fn(function* (deps: {
           _tag: "pass",
           between: place.between,
           connections: ruleOf(site).connections,
+          ...(connections === undefined
+            ? {}
+            : {
+                several: {
+                  get: Effect.sync(() => connections.now),
+                  changes: Stream.fromPubSub(connections.told),
+                  refused: Effect.gen(function* () {
+                    p.refusedSeveral++;
+                    yield* shareOut(site);
+                    yield* Effect.forkDetach(
+                      Effect.gen(function* () {
+                        yield* Effect.sleep(ONE_EACH);
+                        p.refusedSeveral--;
+                        yield* shareOut(site);
+                      }),
+                    );
+                  }).pipe(Effect.uninterruptible),
+                },
+              }),
           sending,
           asksAgain: signedIn && looksUp(ask.kind) ? asksAgain : Effect.void,
           pressed: () =>

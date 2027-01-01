@@ -25,7 +25,7 @@ import { Data, Deferred, Effect, type FileSystem, Option, type Scope, Stream } f
 import type { Has, Held, Stretch } from "@arroxy/engine/hold";
 import { writePrivate } from "@arroxy/engine/privateFile";
 import type { Used } from "@arroxy/engine/share";
-import type { Route, Run, Spawner, ToolRef } from "@arroxy/engine/values";
+import type { Live, Route, Run, Spawner, ToolRef } from "@arroxy/engine/values";
 
 /** A version of a file by its site's words, as the program compares them. */
 export interface Version {
@@ -212,7 +212,7 @@ export interface Wanted {
   readonly at: string; // as `Version`'s
   readonly headers: Readonly<Record<string, string>>;
   readonly size: number;
-  readonly connections: number;
+  readonly connections: Live<number>;
   // A second's progress: the bytes there, kept ones among them, and the rate.
   readonly progress: (done: number, rate: number) => Effect.Effect<void>;
   readonly used: ((u: Used) => Effect.Effect<void>) | undefined;
@@ -355,11 +355,14 @@ export const programFor = (w: Wanted): Program => {
         const limit = (rate: number | undefined) =>
           String(rate === undefined ? 0 : Math.max(1, Math.floor(rate)));
         let share = yield* w.run.rate.get;
+        const over = (connections: number) => ({
+          split: String(connections),
+          "max-connection-per-server": String(connections),
+        });
         gid = yield* ask<string>("addUri", [w.url], {
           dir: path.dirname(held.path),
           out: path.basename(held.path),
-          split: String(w.connections),
-          "max-connection-per-server": String(w.connections),
+          ...over(yield* w.connections.get),
           "expected-length": String(w.size),
           "auto-file-renaming": "false",
           "max-download-limit": limit(share),
@@ -371,6 +374,12 @@ export const programFor = (w: Wanted): Program => {
             share = rate;
             return Effect.ignore(ask!("changeOption", own, { "max-download-limit": limit(rate) }));
           }),
+        );
+        // It closes those too many at once, and opens more, without starting again.
+        yield* Effect.forkScoped(
+          Stream.runForEach(w.connections.changes, (n) =>
+            Effect.ignore(ask!("changeOption", own, over(n))),
+          ),
         );
         let before: number | undefined;
         let since = 0;

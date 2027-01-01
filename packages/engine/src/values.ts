@@ -267,6 +267,12 @@ export type Identity =
 export type Route = { readonly _tag: "direct" } | { readonly _tag: "proxy"; readonly url: string };
 export type RouteKind = "direct" | "http_proxy" | "socks_proxy";
 
+/** How many connections one file may come over now, at least one: fewer as others download there. */
+export interface Several extends Live<number> {
+  /** Its site refused them, which ended a run, and then served the same file over one. */
+  readonly refused: Effect.Effect<void>;
+}
+
 // What one run uses: its sign-in's fresh copy, scoped to the site's hosts
 // and deleted after the run, the tools and the limits in force.
 export interface Run {
@@ -289,10 +295,9 @@ export interface Run {
   // Pieces of one file fetched at once, read once per attempt; absent, the
   // tool's own default.
   readonly connections?: number;
-  // The most connections one file may come over, by the setting, the site's
-  // rule and the sign-in: for a tool whose own default isn't to be trusted.
-  // Absent, one.
-  readonly mostConnections?: number;
+  // Absent, one file may come over one connection alone, by the setting, the
+  // site's rule or the sign-in.
+  readonly several?: Several;
   // The language the user wants titles in, by YouTube's code, for a list's
   // rows on a site that keeps a title in several; absent, as the site gives
   // them.  A download's own probe is never given it: a file keeps the title

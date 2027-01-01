@@ -39,6 +39,7 @@ import {
   type DownloaderClass,
   type DownloaderError,
   type Fetched,
+  type Live,
   Spawner,
 } from "@arroxy/engine/values";
 import { ofVersion, programFor, Stopped, takesRoute, type Version, versionOf } from "./program.ts";
@@ -58,6 +59,7 @@ const engineError = (code: string, cls: DownloaderClass, raw?: string): Download
   class: cls,
   ...(raw === undefined ? {} : { raw }),
 });
+const ONE: Live<number> = { get: Effect.succeed(1), changes: Stream.empty };
 const backoff = { _tag: "backoff" } as const;
 const drive = (e: unknown) => engineError("write", backoff, String(e));
 const ofHold = (e: HoldFailed) => drive(e.cause ?? e.why);
@@ -127,7 +129,6 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
       const fetch: Instance["fetch"] = (a) =>
         Effect.gen(function* () {
           const { holds, run } = a;
-          const most = run.mostConnections ?? 1;
           const name = nameOf(a.picks);
           if (holds === undefined || name === undefined) return yield* other.fetch(a);
           const own = files.isOwn(a.data) && a.fresh !== true;
@@ -181,7 +182,7 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
           if (kept === undefined) {
             const names = yield* Effect.mapError(fs.readDirectory(a.folder), drive);
             const begun = inner.leaves({ data: a.data, picks: a.picks, connections: 1 })(names);
-            if (begun.length > 0 || most < 2) return yield* toOther;
+            if (begun.length > 0 || run.several === undefined) return yield* toOther;
             const seen = yield* Effect.result(see(file.from));
             // Whatever it is, the other one's words for it are as good.
             if (Result.isFailure(seen)) return yield* toOther;
@@ -222,14 +223,17 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
             }
           }
 
-          let connections = Math.max(1, most);
+          let connections = run.several ?? ONE;
           // Once each: what it doesn't get past twice is the other one's to try.
           let broke = false;
           let changed = false;
           let refused = false;
+          // Its site's refusal of several, until one brings what they didn't.
+          let told = true;
           for (;;) {
             const size = now.size!;
             let began = false;
+            let had: number | undefined;
             const program = programFor({
               tool,
               spawner,
@@ -242,8 +246,15 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
               headers: file.from.headers,
               size,
               connections,
-              progress: (done, rate) =>
-                a.report.progress({ done, total: size, unit: "bytes", rate }),
+              progress: (done, rate) => {
+                had ??= done;
+                const tell = !told && done > had ? run.several?.refused : undefined;
+                if (tell !== undefined) told = true;
+                return Effect.andThen(
+                  tell ?? Effect.void,
+                  a.report.progress({ done, total: size, unit: "bytes", rate }),
+                );
+              },
               used: a.report.used,
               beganAgain: Effect.suspend(() => {
                 if (began) return Effect.void;
@@ -354,7 +365,8 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
                 if (!held && (refused || why === "no_answer")) return yield* toOther;
                 if (refused) return yield* Effect.fail(engineError("network", backoff, e.raw));
                 refused = true;
-                connections = 1;
+                told = why !== "refused" || (yield* connections.get) < 2;
+                connections = ONE;
                 break;
               }
               case "broken":
