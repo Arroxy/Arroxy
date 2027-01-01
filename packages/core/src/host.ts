@@ -42,7 +42,7 @@ import type { SqlClient } from "effect/sql";
 import { Spawner, type ToolName, type ToolRef } from "@arroxy/engine/values";
 import type { Failed, Hold, Progress, StepRef } from "./model.ts";
 import { currentRoute, hostAnswers, makeRoutes } from "./routes.ts";
-import type { Dispatcher } from "./dispatcher.ts";
+import { ChosenAt, type Dispatcher } from "./dispatcher.ts";
 import {
   makeRouteOffers,
   noOffers,
@@ -3131,6 +3131,11 @@ export const makeHost = (
     // at once in its turn than the slots.  Its hold names the site beside the
     // slot: the Dispatcher then skips the others of that site, and offers those
     // of another.
+    // A look-up slot, or a place past or beside them, that came free while a
+    // step was offered isn't that step's: it is held, and the first in order
+    // goes (`ChosenAt`).  A download may still take its slot so: held, it would
+    // look at its folder again first, and a step that needs no look would take
+    // the slot meanwhile.
     // Releasing it emits the resource's slot keys, which wakes the steps
     // held on them.
     lease: (
@@ -3157,12 +3162,15 @@ export const makeHost = (
           !lookingUpAt.has(site) &&
           aside < ASIDE &&
           isFull(resource);
+        const cameFree =
+          resource === "probe" && (yield* ChosenAt).woke?.(slotKey(resource)) === true;
         if (
-          !isPast &&
-          !isAside &&
-          (asks
-            ? isFull(resource) || (askedLast && othersWait(resource))
-            : isFullFor(resource, site))
+          cameFree ||
+          (!isPast &&
+            !isAside &&
+            (asks
+              ? isFull(resource) || (askedLast && othersWait(resource))
+              : isFullFor(resource, site)))
         )
           return {
             code: "slot",

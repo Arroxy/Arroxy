@@ -13,6 +13,7 @@ import { decodeList, encodeList } from "@arroxy/manifest/manifest";
 import { generateKeys, sign } from "@arroxy/manifest/sign";
 import { type ReportsAnswer, WORDS } from "../src/consent.ts";
 import { openDatabase } from "../src/db.ts";
+import { makeDispatcher, type Offered } from "../src/dispatcher.ts";
 import {
   fileOps,
   type Flushed,
@@ -121,6 +122,51 @@ describe("a resource's slots", () => {
         yield* now.release;
         yield* next.release;
         expect("code" in (yield* host.lease("network", 0))).toBe(false);
+      }),
+  );
+
+  // Bug: a playlist's look-up freed its slot while its last video was offered,
+  // which took it: that video was looked up and downloaded before the first.
+  it.effect(
+    "a look-up slot, or a place past or beside full ones, that comes free while a later step is offered goes to the first that waits for it, one started now before the others",
+    () =>
+      Effect.gen(function* () {
+        for (const [lane, place] of [
+          ["turn", "slot"],
+          ["now", "slot"],
+          ["turn", "beside"],
+          ["now", "past"],
+        ] as const) {
+          const extra = place === "past" ? 1 : 0;
+          const went = yield* Queue.unbounded<string>();
+          let listed: Effect.Effect<void> = Effect.void;
+          const d: Effect.Success<ReturnType<typeof makeDispatcher>> = yield* makeDispatcher((s) =>
+            Effect.gen(function* (): Effect.fn.Return<Offered> {
+              if (s.task === "last") yield* listed;
+              const l = yield* host.lease("probe", 0, extra, s, "a site");
+              if ("code" in l) return { _tag: "hold", hold: l };
+              yield* Queue.offer(went, s.task);
+              return { _tag: "started" };
+            }),
+          );
+          const host = makeHost((k) => d.wake(k), undefined, {
+            settings: { slots: { probe: 1 } },
+            dispatcher: () => d,
+          });
+          if (place === "beside") yield* host.lease("probe", 0, 0, undefined, "another");
+          const listing = yield* host.lease("probe", 0, extra, undefined, "a site");
+          if (place === "past") yield* host.lease("probe", 0, 0, undefined, "a site");
+          if ("code" in listing) throw new Error(`held: ${listing.code}`);
+          listed = listing.release;
+          const ready = (task: string, order: number, at: "turn" | "now" = "turn") =>
+            d.ready({ task, epoch: 1, kind: "probe" }, { turn: "a list", lane: at, order });
+          for (const [i, task] of ["first", "second"].entries()) {
+            yield* ready(task, i, task === "first" || place === "past" ? lane : "turn");
+            yield* d.offered({ task, epoch: 1, kind: "probe" }, "1 minute");
+          }
+          yield* ready("last", 2, place === "past" ? lane : "turn");
+          expect(yield* Queue.take(went)).toBe("first");
+        }
       }),
   );
 });

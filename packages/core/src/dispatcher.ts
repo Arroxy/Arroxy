@@ -169,16 +169,20 @@ export type Answer =
   | { readonly _tag: "again"; readonly found: unknown };
 export type Reply = (a: Answer) => Effect.Effect<void>;
 /**
- * In an offer, what the clock read as the pass chose its step.  Unset
- * elsewhere, and once the offer answers, so a fiber it started never reads it.
- * A turn that came up since is no step's yet: whoever gives turns out holds
- * the step until then, and the pass offers the first in order.  Why: with
- * thousands waiting an offer is always under way when a site's turn comes up,
- * and took it from a Start now each time.
+ * In an offer, what the clock read as the pass chose its step, and whether a
+ * key woke since.  Unset elsewhere, and once the offer answers, so a fiber it
+ * started never reads it.
+ * A turn that came up since is no step's yet, nor is a look-up slot that came
+ * free: whoever gives them out holds the step, and the pass offers the first
+ * in order.  Why: with thousands waiting an offer is always under way when a
+ * site's turn comes up, and took it from a Start now each time; and a
+ * playlist's look-up frees its slot as its last video is offered, which then
+ * went before its first.
  */
-export const ChosenAt = Context.Reference<{ at?: Micros }>("arroxy/core/ChosenAt", {
-  defaultValue: () => ({}),
-});
+export const ChosenAt = Context.Reference<{ at?: Micros; woke?: (key: string) => boolean }>(
+  "arroxy/core/ChosenAt",
+  { defaultValue: () => ({}) },
+);
 
 const spends = (h: Hold) => !h.tryNow || h.spends === true;
 
@@ -824,9 +828,13 @@ export const makeDispatcher = Effect.fn(function* (
             if (e.waiting === undefined) e.early = a;
             return Effect.void;
           });
-        const chosen: { at?: Micros } = { at };
+        const chosen: (typeof ChosenAt)["Service"] = {
+          at,
+          woke: (key) => (keyWoke.get(key) ?? 0) > wakesBefore,
+        };
         const r = yield* Effect.provideService(offer(e.step, found, reply), ChosenAt, chosen);
         delete chosen.at;
+        delete chosen.woke;
         const early = e.early;
         delete e.early;
         // Unless the step was withdrawn or readied again while it was offered.

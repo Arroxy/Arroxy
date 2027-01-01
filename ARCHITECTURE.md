@@ -684,6 +684,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   At a site, up to 3 of them run past the downloads that may run at once there (`site-gates.ts`, `STARTED_PAST`), and Back in line moves each under that number too.
   None of them passes a closed site, a pause or a full hour.
   A site's or an account's next turn after its pause goes to the first in line as it comes up, a Start now before all others, never to a step whose offer was under way by then (`dispatcher.ts`, `ChosenAt`).
+  So does a look-up slot that frees, or a place past or beside them, so a list whose look-up frees one starts with its first entry, not with the last, which is being offered just then (`host.ts`, `lease`).
   Why: running past the CPU's or GPU's slots would only slow the others, and nothing a user or an agent starts can get an account banned;
   a download started now never holds back the one ahead of it;
   and one sent back waits for its turn rather than running beside the one ahead.
