@@ -293,7 +293,7 @@ export const programFor = (w: Wanted): Program => {
         .spawn({
           tool: w.tool,
           cwd: notes,
-          // Beside the system's, which it finds on some Linux systems alone.
+          // Beside the system's folder of them, which not every Linux fills.
           ...(w.authorities === undefined ? {} : { env: { SSL_CERT_FILE: w.authorities } }),
           needsNoPrograms: true,
           args: [

@@ -260,7 +260,9 @@ const holdIn = (files: Files, folder: string): Hold => {
                   file: note.file,
                   safe: { ...hasOf(has), mark },
                   // A site that names another version or address gave no byte by it.
-                  ...(note.inVain === undefined || countOf(has) > countOf(safe)
+                  ...(note.inVain === undefined ||
+                  safe?.mark !== mark ||
+                  countOf(has) > countOf(safe)
                     ? {}
                     : { inVain: note.inVain }),
                 };
@@ -289,7 +291,7 @@ const holdIn = (files: Files, folder: string): Hold => {
               }).pipe(Effect.mapError(asFailed), restore);
 
             if (note.ended !== undefined) return yield* finish(note.ended);
-            const before = countOf(note.safe);
+            const before = note.safe;
             const given = note.safe === undefined ? {} : { has: hasOf(note.safe) };
             const exit = yield* Effect.exit(
               restore(Effect.raceFirst(run({ path: file, ...given }), saving)),
@@ -311,7 +313,8 @@ const holdIn = (files: Files, folder: string): Hold => {
             if (vain && o.inVain !== undefined && note.safe !== undefined) {
               const { at: where } = o.inVain;
               const times = note.inVain?.at === where ? note.inVain.times : 0;
-              if (countOf(note.safe) <= before)
+              // Another mark: it began the file anew, and got something of it.
+              if (note.safe.mark === before?.mark && countOf(note.safe) <= countOf(before))
                 yield* Effect.ignore(
                   writeNote({ ...note, inVain: { at: where, times: times + 1 } }, "last"),
                 );
