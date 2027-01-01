@@ -1274,9 +1274,9 @@ describe("Media with the real FFmpeg", () => {
     head.writeUInt32BE(head.length + text.length);
     return Buffer.concat([head, text]);
   };
-  const names = ["Ana", "Björk, Jr."];
+  const names = ["Ana", "Björn, Jr."];
   const comments = Buffer.concat(names.map(comment));
-  const byBoth = { catalog: { title: "Clip", artist: "Ana, Björk\uff0c Jr.", artists: names } };
+  const byBoth = { catalog: { title: "Clip", artist: "Ana, Björn\uff0c Jr.", artists: names } };
   const song = (audio: string, cover: boolean): Partial<PassInput> => ({
     files: [{ path: s("sound.webm"), parts: ["sound:en"] }],
     made: "audio",
@@ -1292,7 +1292,7 @@ describe("Media with the real FFmpeg", () => {
     ["flac", true, comments],
     ["opus", true, comments],
     ["ogg", true, comments],
-    ["mp3", false, Buffer.from("ARTISTS\0Ana\0Björk, Jr.\0")],
+    ["mp3", false, Buffer.from("ARTISTS\0Ana\0Björn, Jr.\0")],
     ["m4a", true, Buffer.concat(names.map(box))],
     // ID3v2.3, which a cover brings, can't hold several: the line alone.
     ["mp3", true, undefined],
@@ -1309,7 +1309,7 @@ describe("Media with the real FFmpeg", () => {
         expect(file.includes("Ana\x1f")).toBe(false);
         expect(tags(probe(out.path))).toMatchObject({
           title: "Clip",
-          artist: "Ana, Björk\uff0c Jr.",
+          artist: "Ana, Björn\uff0c Jr.",
         });
         expect(decodeErrors(out.path)).toBe("");
       }).pipe(Effect.scoped, Effect.runPromise),
@@ -1393,7 +1393,7 @@ describe("Media with the real FFmpeg", () => {
           });
           expect(out.container).toBe("mp4");
           const got = tags(probe(out.path));
-          expect(got["artist"]).toBe("Ana, Björk\uff0c Jr.");
+          expect(got["artist"]).toBe("Ana, Björn\uff0c Jr.");
           expect(got["replaygain_track_gain"] !== undefined).toBe(loudness === "tags");
           expect(fs.readFileSync(out.path).includes(Buffer.concat(names.map(box)))).toBe(
             loudness === "tags",
@@ -1486,7 +1486,7 @@ describe("Media with the real FFmpeg", () => {
         embed: { cover: { path: s("cover.jpg") } },
       });
       const { artist, ARTISTS } = probe(again.path).streams[0].tags;
-      expect([artist, ARTISTS]).toEqual(["Ana, Björk\uff0c Jr.", undefined]);
+      expect([artist, ARTISTS]).toEqual(["Ana, Björn\uff0c Jr.", undefined]);
     }).pipe(Effect.scoped, Effect.runPromise));
 
   // Bug: each remake wrote the description into the comment once more.
@@ -1556,7 +1556,7 @@ describe("Media with the real FFmpeg", () => {
             tags(probe(f.path))["artist"],
             fs.readFileSync(f.path).includes("ARTISTS"),
           ]),
-        ).toEqual(chapters.map(() => ["Ana, Björk\uff0c Jr.", false]));
+        ).toEqual(chapters.map(() => ["Ana, Björn\uff0c Jr.", false]));
       }).pipe(Effect.scoped, Effect.runPromise),
   );
 

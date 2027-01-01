@@ -9323,9 +9323,9 @@ it.each([
   ["https://www.bbc.co.uk/programmes/b039g8p7", k("bbc", "b039g8p7"), undefined],
   ["https://www.bbc.co.uk/sounds/play/w3ct5rgx", k("bbc", "w3ct5rgx"), undefined],
   [
-    "https://www.bbc.co.uk/iplayer/episodes/b094m5t9/doctor-foster",
+    "https://www.bbc.co.uk/iplayer/episodes/b0xyzt12/glass-harbour",
     undefined,
-    { kind: "show", key: k("bbc", "episodes/b094m5t9") },
+    { kind: "show", key: k("bbc", "episodes/b0xyzt12") },
   ],
   [
     "https://archive.org/details/XD300-23_68HighlightsAResearchCntAugHumanIntellect",
