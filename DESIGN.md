@@ -784,6 +784,7 @@ Why: both words sound like deleting, and the one that touches files must never b
 
 **Coming is quiet, and never disabled.**
 Below the screens the sidebar has one entry, Coming soon, smaller and dimmer than the screens, with the features' count at its end; it opens a menu of the features Arroxy plans, and collapsed to icons it is one icon that opens the same menu.
+It leaves out a feature that stands locked in a place of its own, below: shown twice, the list grew past what anyone reads.
 Bare stage labels (Soon, Planned, Later) divide the menu's entries, which are ordinary items: a disabled item can't take focus and reads as broken.
 While a feature's page shows, the Coming soon entry is the usual blue on the usual grey row, and in the menu the feature is blue alone, its icon included, without the grey row, which in a menu is keyboard focus.
 Why one entry: eleven entries under six working screens made the sidebar read as a list of what Arroxy can't do yet.
@@ -798,7 +799,7 @@ Either way: the same first question and "Don't ask again", "Noted" for a few sec
 Why: products that promise nothing look dead, and the entry is shown to excite users, so it stays below what works and never competes with it.
 
 A coming feature may also stand where it will be, once what is around it is there (`ComingHere`): its control as it will look, dimmed, with Coming soon's rocket on its corner. Pressed, it shows the entry's words and "I want this".
-A control that is only a part of an entry says what it will do itself; one that no entry stands for does too, and takes no vote.
+A control that is only a part of an entry says what it will do itself.
 Studio is such a line under Transcripts, which leads to its page, and leaves the menu.
 Why: someone who looks for it there learns that it is coming, and a plain disabled control would read as broken.
 

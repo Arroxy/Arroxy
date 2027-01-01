@@ -363,7 +363,7 @@ The page that finds what a user's videos say: it lists those with a transcript a
 _Avoid_: Studio, for this page.
 
 **Studio**:
-The page where a user will make a new video, such as one with subtitles burnt in. It isn't built yet: Coming soon lists it, and a user can vote for it there.
+The page where a user will make a new video, such as one with subtitles burnt in. It isn't built yet: it stands locked where it will be, and a user can vote for it there.
 
 **passage**:
 A paragraph of a transcript with when it starts and ends, broken where the speaker pauses: what reading a transcript answers with.

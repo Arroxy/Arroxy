@@ -17,7 +17,7 @@ import {
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { useOff } from "@/store";
-import { type ComingId, comingOf } from "@/view/coming";
+import { comingOf, type PlacedId } from "@/view/coming";
 import { WantThis } from "./WantThis";
 
 /** A small button's look, for a locked one. */
@@ -33,15 +33,14 @@ export function Later({ area, ...here }: { area: Area } & Parameters<typeof Comi
   return useComesLater(area) ? <ComingHere {...here} /> : null;
 }
 
-/** The controls that do a part of an entry, or what no entry has, so they say it in words of their own (`coming.own`). */
-type Own = "edit" | "voiceNote" | "watchFolder";
+/** The controls that do a part of an entry, so they say it in words of their own (`coming.own`). */
+type Own = "edit";
 
 /**
  * `children`: the control as it will look, which gets no press, focus or name of
  * its own here.  `inside`: the rocket stands within its corner, for one whose
  * edge would cut it off.  `id`: the Coming list's entry (view/coming.ts) it is,
- * which has its stage and its vote, and its words where it has no `own`.  One no
- * entry stands for takes no vote.
+ * which has its stage and its vote, and its words where it has no `own`.
  */
 export function ComingHere({
   id,
@@ -50,13 +49,12 @@ export function ComingHere({
   className,
   children,
 }: {
+  id: PlacedId;
+  own?: Own;
   inside?: boolean;
   className?: string;
   children: ReactNode;
-} & (
-  | { readonly id: ComingId; readonly own?: Own }
-  | { readonly id?: undefined; readonly own: Own }
-)) {
+}) {
   const x = useText();
   const words = `coming.${own === undefined ? id : `own.${own}`}`;
   const name = x.t(`${words}.name`);
@@ -90,12 +88,12 @@ export function ComingHere({
         <PopoverContent className="w-72">
           <PopoverHeader>
             <p className="text-xs text-muted-foreground">
-              {x.t(`coming.line.${id === undefined ? "later" : comingOf(id)!.stage}`)}
+              {x.t(`coming.line.${comingOf(id)!.stage}`)}
             </p>
             <PopoverTitle>{x.t(`${words}.heading`)}</PopoverTitle>
             <PopoverDescription>{x.t(`${words}.body`)}</PopoverDescription>
           </PopoverHeader>
-          {id === undefined ? null : <WantThis id={id} name={x.t(`coming.${id}.name`)} />}
+          <WantThis id={id} name={x.t(`coming.${id}.name`)} />
         </PopoverContent>
       </Popover>
     </span>

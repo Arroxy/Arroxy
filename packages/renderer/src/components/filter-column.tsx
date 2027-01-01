@@ -6,7 +6,7 @@ import { type ReactNode, useId } from "react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useText } from "@/i18n";
 import { ComingHere } from "@/screens/coming/ComingHere";
-import type { ComingId } from "@/view/coming";
+import type { PlacedId } from "@/view/coming";
 import { cn } from "@/lib/utils";
 
 export type FilterLine = {
@@ -22,7 +22,7 @@ export type FilterLine = {
 };
 /** A line of what is still to come, locked in its place. */
 export type ComingLine = {
-  readonly coming: ComingId;
+  readonly coming: PlacedId;
   readonly icon: ReactNode;
   readonly inner?: boolean;
 };

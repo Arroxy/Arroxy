@@ -38,7 +38,6 @@ import { cn } from "@/lib/utils";
 import { lastShown } from "@/view/openText";
 import { useTopOfSidebar } from "@/view/topRow";
 import { ComingNav } from "@/screens/coming/ComingNav";
-import { cameHere } from "@/view/coming";
 import { Busy } from "@/screens/transcripts/make/TextsLine";
 import type { At, Screen } from "@/view/nav";
 import { tipControl } from "@/view/tipControl";
@@ -141,7 +140,7 @@ export function ScreensNav({
                     </SidebarMenuBadge>
                   ) : null}
                 </SidebarMenuItem>
-                {id === "transcripts" && cameHere("studio", off) ? (
+                {id === "transcripts" && off?.has("speech") === false ? (
                   <StudioEntry
                     active={screen === "coming" && at.coming === "studio"}
                     onClick={() => go("coming", { coming: "studio" })}

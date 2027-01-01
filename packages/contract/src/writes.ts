@@ -1513,6 +1513,8 @@ export const ComingFeature = enumOf("ComingFeature", {
   playlistSummary: "Summary of a whole playlist",
   dubbing: "A video in another language",
   recordCalls: "Record a call",
+  voiceNote: "Voice note",
+  watchFolder: "Watch a folder",
   typeByVoice: "Type by voice",
   findMistakes: "Finding mistakes",
 });

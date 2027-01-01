@@ -1,5 +1,6 @@
-// What is coming to Arroxy: the one list behind the sidebar's "Coming" group,
-// its icon rail menu and each entry's preview page. An entry's words are the
+// What is coming to Arroxy: each feature that can be voted for, with its stage
+// and its preview page.  The sidebar's "Coming" menu lists those with no place
+// of their own on a screen; the others stand locked in theirs (`ComingHere`). An entry's words are the
 // catalog's `coming.<id>.*` (its name, what it does and two points); a stage
 // says how near it is, never a date.
 import {
@@ -39,6 +40,7 @@ import {
   Mic,
   SpellCheck,
   FolderOpen,
+  FolderSync,
   Heart,
   Import,
   MessageCircle,
@@ -63,8 +65,13 @@ export interface Coming {
   readonly icon: LucideIcon;
   /** The area it adds to: until a core turns that on, its words would speak of what isn't there. */
   readonly needs?: Area;
-  /** The entry whose words tell of this one too, which the list shows in its place. */
-  readonly partOf?: ComingFeatureId;
+  /**
+   * It stands locked in the place it will have, once the screen around that is
+   * there, or is told of by the one that does, as Studio tells of splitting a
+   * voice from music.  A person meets it and votes for it there, so the list
+   * leaves it out.
+   */
+  readonly placed?: true;
 }
 
 export const COMING = [
@@ -73,24 +80,24 @@ export const COMING = [
   { id: "textSearch", stage: "soon", icon: Search },
   { id: "musicServices", stage: "soon", icon: ListMusic },
   { id: "browserExtension", stage: "soon", icon: Puzzle },
-  { id: "makeTranscripts", stage: "soon", icon: AudioLines },
-  { id: "translateTexts", stage: "soon", icon: Languages },
-  { id: "aiSummary", stage: "soon", icon: Sparkles },
-  { id: "askVideo", stage: "soon", icon: MessageCircle },
-  { id: "openFiles", stage: "soon", icon: FolderOpen },
-  { id: "everyFormat", stage: "soon", icon: FileVideo },
+  { id: "makeTranscripts", stage: "soon", icon: AudioLines, placed: true },
+  { id: "translateTexts", stage: "soon", icon: Languages, placed: true },
+  { id: "aiSummary", stage: "soon", icon: Sparkles, placed: true },
+  { id: "askVideo", stage: "soon", icon: MessageCircle, placed: true },
+  { id: "openFiles", stage: "soon", icon: FolderOpen, placed: true },
+  { id: "everyFormat", stage: "soon", icon: FileVideo, placed: true },
   { id: "remoteAccess", stage: "planned", icon: Smartphone },
   { id: "telegram", stage: "planned", icon: Send },
-  { id: "studio", stage: "planned", icon: Clapperboard },
-  { id: "vocalSeparation", stage: "planned", icon: AudioLines, partOf: "studio" },
-  { id: "subtitleEditor", stage: "planned", icon: Captions, partOf: "studio" },
+  { id: "studio", stage: "planned", icon: Clapperboard, placed: true },
+  { id: "vocalSeparation", stage: "planned", icon: AudioLines, placed: true },
+  { id: "subtitleEditor", stage: "planned", icon: Captions, placed: true },
   { id: "subscriptions", stage: "planned", icon: Rss },
   { id: "plugins", stage: "planned", icon: Blocks },
   { id: "selfHosting", stage: "planned", icon: Server },
   { id: "live", stage: "planned", icon: Radio },
-  { id: "artists", stage: "later", icon: MicVocal },
-  { id: "favourites", stage: "later", icon: Heart },
-  { id: "fromOtherApps", stage: "later", icon: Import },
+  { id: "artists", stage: "later", icon: MicVocal, placed: true },
+  { id: "favourites", stage: "later", icon: Heart, placed: true },
+  { id: "fromOtherApps", stage: "later", icon: Import, placed: true },
   { id: "automations", stage: "later", icon: Workflow },
   { id: "cloudDrives", stage: "later", icon: Cloud },
   { id: "songIdentification", stage: "later", icon: Music },
@@ -99,20 +106,24 @@ export const COMING = [
   { id: "editByAsking", stage: "later", icon: TextCursorInput },
   { id: "fileHosts", stage: "later", icon: HardDriveDownload },
   { id: "usenet", stage: "later", icon: Newspaper },
-  { id: "listen", stage: "soon", icon: Headphones, needs: "speech" },
-  { id: "speechModels", stage: "soon", icon: Ear, needs: "speech" },
+  { id: "listen", stage: "soon", icon: Headphones, placed: true },
+  { id: "speechModels", stage: "soon", icon: Ear, placed: true },
   { id: "severalVideos", stage: "soon", icon: ListVideo, needs: "speech" },
-  { id: "speakers", stage: "later", icon: Users, needs: "speech" },
-  { id: "noteApps", stage: "soon", icon: NotebookPen, needs: "speech" },
-  { id: "documents", stage: "later", icon: FileType, needs: "speech" },
-  { id: "playlistSummary", stage: "later", icon: ListChecks, needs: "ask" },
+  { id: "speakers", stage: "later", icon: Users, placed: true },
+  { id: "noteApps", stage: "soon", icon: NotebookPen, placed: true },
+  { id: "documents", stage: "later", icon: FileType, placed: true },
+  { id: "playlistSummary", stage: "later", icon: ListChecks, placed: true },
   { id: "dubbing", stage: "later", icon: Languages, needs: "translate" },
-  { id: "recordCalls", stage: "later", icon: Phone, needs: "speech" },
-  { id: "typeByVoice", stage: "later", icon: Mic, needs: "speech" },
-  { id: "findMistakes", stage: "soon", icon: SpellCheck, needs: "speech" },
+  { id: "recordCalls", stage: "later", icon: Phone, placed: true },
+  { id: "voiceNote", stage: "later", icon: Mic, placed: true },
+  { id: "watchFolder", stage: "later", icon: FolderSync, placed: true },
+  { id: "typeByVoice", stage: "later", icon: Mic, placed: true },
+  { id: "findMistakes", stage: "soon", icon: SpellCheck, placed: true },
 ] as const satisfies ReadonlyArray<Coming>;
 
 export type ComingId = (typeof COMING)[number]["id"];
+/** Those that may stand locked in a place of their own. */
+export type PlacedId = Extract<(typeof COMING)[number], { readonly placed: true }>["id"];
 // The one that has come in every core: the contract keeps its id, as votes for it were sent.
 type Came = "scheduler";
 // Every other feature the contract can vote for is on the list, and only those.
@@ -121,29 +132,19 @@ void _everyFeature;
 
 export const comingOf = (id: string): Coming | undefined => COMING.find((c) => c.id === id);
 
-// Those that have come in a core that turned their area on, or stand in their
-// own place there: the Library and Studio on the sidebar.
-const placedBy: { readonly [id: string]: string } = {
+// Those that have come in a core that turned their area on.
+const broughtBy: { readonly [id: string]: Area } = {
   library: "library",
-  aiSummary: "ask",
-  askVideo: "ask",
-  makeTranscripts: "speech",
-  translateTexts: "translate",
-  openFiles: "opened_files",
   textSearch: "search",
   musicServices: "search",
-  studio: "speech",
 };
-/** Whether `id` is no longer the Coming list's to show, by the areas the core turns off; unknown yet, it is. */
-export const cameHere = (id: ComingId, off: ReadonlySet<string> | undefined): boolean => {
-  const area = placedBy[id];
-  return area !== undefined && off?.has(area) === false;
-};
-/** The entries the Coming list shows, in its order. */
+/** The entries the Coming list shows, in its order, by the areas the core turns off; one whose area isn't known yet stays. */
 export const stillComing = (off: ReadonlySet<string> | undefined): ReadonlyArray<Coming> =>
-  COMING.filter(
-    (c: Coming & { readonly id: ComingId }) =>
-      c.partOf === undefined &&
-      !cameHere(c.id, off) &&
-      (c.needs === undefined || off?.has(c.needs) === false),
-  );
+  COMING.filter((c: Coming) => {
+    const area = broughtBy[c.id];
+    return (
+      c.placed !== true &&
+      (area === undefined || off?.has(area) !== false) &&
+      (c.needs === undefined || off?.has(c.needs) === false)
+    );
+  });

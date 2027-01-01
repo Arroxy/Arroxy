@@ -70,10 +70,10 @@ export function Start({
         <ComingHere id="recordCalls" className="flex">
           <span className={tile}>{look(Phone, "record")}</span>
         </ComingHere>
-        <ComingHere own="voiceNote" className="flex">
+        <ComingHere id="voiceNote" className="flex">
           <span className={tile}>{look(Mic, "memo")}</span>
         </ComingHere>
-        <ComingHere own="watchFolder" className="flex">
+        <ComingHere id="watchFolder" className="flex">
           <span className={tile}>{look(FolderSync, "watch")}</span>
         </ComingHere>
       </div>

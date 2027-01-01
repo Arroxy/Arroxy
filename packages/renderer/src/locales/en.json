@@ -3630,16 +3630,6 @@
         "name": "Edit",
         "heading": "Correct a word",
         "body": "Press a word and type the right one. The subtitles change too."
-      },
-      "voiceNote": {
-        "name": "Voice note",
-        "heading": "Talk, and it is written down",
-        "body": "Arroxy records what you say and writes it down as you talk."
-      },
-      "watchFolder": {
-        "name": "Watch a folder",
-        "heading": "A transcript for every new recording",
-        "body": "Put a recording in a folder. Its text appears beside it."
       }
     },
     "points": "In short",
@@ -3886,6 +3876,20 @@
       "body": "Record a call on your computer and get its transcript.",
       "point1": "Nothing leaves your computer",
       "point2": "You start and stop it yourself"
+    },
+    "voiceNote": {
+      "name": "Voice note",
+      "heading": "Talk, and it is written down",
+      "body": "Arroxy records what you say and writes it down as you talk.",
+      "point1": "You start and stop it yourself",
+      "point2": "The speech is turned into text on your computer"
+    },
+    "watchFolder": {
+      "name": "Watch a folder",
+      "heading": "A transcript for every new recording",
+      "body": "Put a recording in a folder. Its text appears beside it.",
+      "point1": "Your files stay as they are",
+      "point2": "Free, and the sound never leaves your computer"
     },
     "typeByVoice": {
       "name": "Type by voice",

@@ -12998,34 +12998,6 @@
           "text": "Press a word and type the right one. The subtitles change too.",
           "note": "Says what it will do, in the small window that opens on the Edit button of an open transcript, for a feature Arroxy does not have yet: a person corrects a misheard word right in the open transcript."
         }
-      },
-      "voiceNote": {
-        "name": {
-          "text": "Voice note",
-          "note": "Name of a feature Arroxy does not have yet, on the Voice note tile of the Transcripts page: the person speaks, and Arroxy records it and writes it down. Read out to a screen reader as “Voice note, coming soon”."
-        },
-        "heading": {
-          "text": "Talk, and it is written down",
-          "note": "Heading of the small window that opens on the Voice note tile of the Transcripts page, for a feature Arroxy does not have yet: the person speaks, and Arroxy records it and writes it down."
-        },
-        "body": {
-          "text": "Arroxy records what you say and writes it down as you talk.",
-          "note": "Says what it will do, in the small window that opens on the Voice note tile of the Transcripts page, for a feature Arroxy does not have yet: the person speaks, and Arroxy records it and writes it down."
-        }
-      },
-      "watchFolder": {
-        "name": {
-          "text": "Watch a folder",
-          "note": "Name of a feature Arroxy does not have yet, on the Watch a folder tile of the Transcripts page: new recordings in a folder the person picked get a transcript by themselves. Read out to a screen reader as “Watch a folder, coming soon”."
-        },
-        "heading": {
-          "text": "A transcript for every new recording",
-          "note": "Heading of the small window that opens on the Watch a folder tile of the Transcripts page, for a feature Arroxy does not have yet: new recordings in a folder the person picked get a transcript by themselves."
-        },
-        "body": {
-          "text": "Put a recording in a folder. Its text appears beside it.",
-          "note": "Says what it will do, in the small window that opens on the Watch a folder tile of the Transcripts page, for a feature Arroxy does not have yet: new recordings in a folder the person picked get a transcript by themselves."
-        }
       }
     },
     "points": {
@@ -13841,6 +13813,50 @@
       "point2": {
         "text": "You start and stop it yourself",
         "note": "Second of two short points on the preview page for a feature Arroxy does not have yet: keep what was said in a call."
+      }
+    },
+    "voiceNote": {
+      "name": {
+        "text": "Voice note",
+        "note": "Name of a feature Arroxy does not have yet, on the Voice note tile of the Transcripts page: the person speaks, and Arroxy records it and writes it down. Read out to a screen reader as “Voice note, coming soon”."
+      },
+      "heading": {
+        "text": "Talk, and it is written down",
+        "note": "Heading of the small window that opens on the Voice note tile of the Transcripts page, for a feature Arroxy does not have yet: the person speaks, and Arroxy records it and writes it down."
+      },
+      "body": {
+        "text": "Arroxy records what you say and writes it down as you talk.",
+        "note": "Says what it will do, in the small window that opens on the Voice note tile of the Transcripts page, for a feature Arroxy does not have yet: the person speaks, and Arroxy records it and writes it down."
+      },
+      "point1": {
+        "text": "You start and stop it yourself",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: a voice note: the person talks, and Arroxy records it and writes down what they say. A fact the person can rely on, not a sentence of promotion."
+      },
+      "point2": {
+        "text": "The speech is turned into text on your computer",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: a voice note: the person talks, and Arroxy records it and writes down what they say. A fact the person can rely on, not a sentence of promotion."
+      }
+    },
+    "watchFolder": {
+      "name": {
+        "text": "Watch a folder",
+        "note": "Name of a feature Arroxy does not have yet, on the Watch a folder tile of the Transcripts page: new recordings in a folder the person picked get a transcript by themselves. Read out to a screen reader as “Watch a folder, coming soon”."
+      },
+      "heading": {
+        "text": "A transcript for every new recording",
+        "note": "Heading of the small window that opens on the Watch a folder tile of the Transcripts page, for a feature Arroxy does not have yet: new recordings in a folder the person picked get a transcript by themselves."
+      },
+      "body": {
+        "text": "Put a recording in a folder. Its text appears beside it.",
+        "note": "Says what it will do, in the small window that opens on the Watch a folder tile of the Transcripts page, for a feature Arroxy does not have yet: new recordings in a folder the person picked get a transcript by themselves."
+      },
+      "point1": {
+        "text": "Your files stay as they are",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: watching a folder: each recording put into a folder gets its text by itself. A fact the person can rely on, not a sentence of promotion."
+      },
+      "point2": {
+        "text": "Free, and the sound never leaves your computer",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: watching a folder: each recording put into a folder gets its text by itself. A fact the person can rely on, not a sentence of promotion."
       }
     },
     "typeByVoice": {
