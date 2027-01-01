@@ -4,12 +4,23 @@
 // why there is none.  Which paragraphs, in what order, which words match and
 // what a file holds are the core's.
 import { type ReactNode, useDeferredValue, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronDown, Copy, FileDown, FolderOpen, Languages } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronDown,
+  Copy,
+  FileDown,
+  FolderOpen,
+  Languages,
+  ScrollText,
+  AudioLines,
+} from "lucide-react";
+import { Later, pill } from "@/screens/coming/ComingHere";
 import { formatDay, formatDayTime } from "@arroxy/client/format";
 import { lengthText } from "@arroxy/client/length";
 import { matchPieces } from "@arroxy/client/matches";
 import { noticeWhy } from "@arroxy/client/text";
 import { ActionIcon } from "@/components/action-icon";
+import { KeepsFocus } from "@/components/keeps-focus";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -28,6 +39,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import {
   type Action,
+  type FileOwner,
   type Passage,
   type Result,
   type Task,
@@ -39,9 +51,17 @@ import {
 } from "@/store";
 import { useText } from "@/i18n";
 import { Missing } from "@/screens/actions/GetSubtitles";
+import {
+  canMake,
+  isMaking,
+  NotSpoken,
+  OneText,
+  Remaking,
+} from "@/screens/transcripts/make/OneText";
 import { useAct, useActionText, useReveal } from "@/view/action";
 import { windowName } from "@/view/language";
 import type { Moment } from "@/view/nav";
+import { useOpenText } from "@/view/openText";
 import { slotOf } from "@/view/slots";
 
 /** How long typing in the find box rests before the core is asked. */
@@ -70,10 +90,13 @@ const formats = [
 
 /** What has a transcript: a result, or a file in a folder of the person's own, which has no `actions` that get or save one. */
 export type Spoken = {
-  readonly ref: { readonly id: string };
+  readonly ref: FileOwner;
   /** Moves whenever its transcripts do. */
   readonly revision: Result["revision"];
-} & Pick<Result, "transcripts" | "transcriptChecked" | "transcriptGetting" | "actions" | "files">;
+} & Pick<
+  Result,
+  "transcripts" | "transcriptChecked" | "transcriptGetting" | "makingText" | "actions" | "files"
+>;
 type Kept = NonNullable<Result["transcripts"]>[number];
 const actionOf = (result: Spoken, code: string) => result.actions.find((a) => a.code === code);
 const keyOf = (c: Kept) => `${c.source}:${c.language ?? ""}`;
@@ -95,6 +118,7 @@ export const useTranscriptIn = (id: string | undefined): Result | undefined => {
   return result &&
     ((result.transcripts ?? []).length > 0 ||
       result.transcriptGetting !== undefined ||
+      canMake(result) ||
       result.transcriptChecked !== undefined ||
       actionOf(result, "get_transcript") !== undefined)
     ? result
@@ -127,40 +151,62 @@ export function Transcript({ result, at }: { result: Spoken; at?: Moment | undef
   };
   const shown = kept.find((c) => keyOf(c) === picked) ?? kept.find((c) => c.current) ?? kept[0];
   const checked = result.transcriptChecked;
-  return shown === undefined ? (
-    <None result={result} />
-  ) : (
-    <>
-      {/* What Get subtitles didn't bring beside those here, once its pane has closed. */}
-      {checked === undefined || checked.reason === "had" ? null : (
-        <p className="mb-3 text-xs text-muted-foreground">
-          <Missing checked={checked} />{" "}
-          {x.t("details.transcript.asked", { when: formatDayTime(x.lang, checked.at, clock) })}
-        </p>
+  return (
+    <KeepsFocus>
+      {shown === undefined ? (
+        <None result={result}>
+          <OnItsPage of={result.ref} />
+        </None>
+      ) : (
+        <>
+          {/* What Get subtitles didn't bring beside those here, once its pane has closed. */}
+          {checked === undefined || checked.reason === "had" ? null : (
+            <p className="mb-3 text-xs text-muted-foreground">
+              <Missing checked={checked} />{" "}
+              {x.t("details.transcript.asked", { when: formatDayTime(x.lang, checked.at, clock) })}
+            </p>
+          )}
+          <Remaking of={result} />
+          <Words
+            key={keyOf(shown)}
+            result={result}
+            shown={shown}
+            asked={asked}
+            onReached={onReached}
+            languages={
+              kept.length < 2 ? null : (
+                <LanguageMenu kept={kept} shown={shown} onPick={(c) => setPicked(keyOf(c))} />
+              )
+            }
+          />
+        </>
       )}
-      <Words
-        key={keyOf(shown)}
-        result={result}
-        shown={shown}
-        asked={asked}
-        onReached={onReached}
-        languages={
-          kept.length < 2 ? null : (
-            <LanguageMenu kept={kept} shown={shown} onPick={(c) => setPicked(keyOf(c))} />
-          )
-        }
-      />
-    </>
+    </KeepsFocus>
   );
 }
 
-function None({ result }: { result: Spoken }) {
+/** The way to the page where the text has the room and its video plays beside it, once Arroxy has it. */
+function OnItsPage({ of }: { of: FileOwner }) {
+  const x = useText();
+  const open = useOpenText();
+  return useOff()?.has("reading") === false ? (
+    <Button size="sm" onClick={() => void open(of)}>
+      <ScrollText aria-hidden />
+      {x.t("transcripts.read")}
+    </Button>
+  ) : null;
+}
+
+/** `children`: what stands first, over why there is none. */
+export function None({ result, children }: { result: Spoken; children?: ReactNode }) {
   const x = useText();
   const act = useAct();
   const label = useActionText();
   const clock = useClock();
   const going = result.transcriptGetting;
   const stop = actionOf(result, "stop_text");
+  // Its captions are asked for as the first step of making it, which says so itself.
+  if (isMaking(result)) return <OneText of={result} />;
   if (going !== undefined) {
     const hold = going.wait?._tag === "held" ? going.wait.hold : undefined;
     return (
@@ -190,7 +236,9 @@ function None({ result }: { result: Spoken }) {
   const failure = checked && noticeWhy({ params: { reason: checked.failure } });
   return (
     <div className="flex flex-col items-start gap-3">
-      {checked === undefined ? null : (
+      {children}
+      {/* Of one made since, or that failed to be, what was asked of the site before says nothing. */}
+      {checked === undefined || (result.makingText ?? []).length > 0 ? null : (
         <div className="flex flex-col gap-1 text-sm">
           <p>
             {x.t(`details.transcript.why.${checked.reason}`, {
@@ -203,25 +251,37 @@ function None({ result }: { result: Spoken }) {
           </p>
         </div>
       )}
-      {get === undefined ? null : (
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={get.unavailable !== undefined}
-          onClick={() => void act(get)}
-        >
-          <ActionIcon code={get.code} />
-          {checked === undefined ? label(get) : x.t("details.transcript.again")}
-        </Button>
+      {canMake(result) ? (
+        <OneText of={result} />
+      ) : (
+        <>
+          <Later area="speech" id="makeTranscripts">
+            <span className={pill}>
+              <AudioLines aria-hidden />
+              {x.t("library.makeTexts")}
+            </span>
+          </Later>
+          {get === undefined ? null : (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={get.unavailable !== undefined}
+              onClick={() => void act(get)}
+            >
+              <ActionIcon code={get.code} />
+              {checked === undefined ? label(get) : x.t("details.transcript.again")}
+            </Button>
+          )}
+          {checked === undefined ? (
+            <p className="text-xs text-muted-foreground">{x.t("details.transcript.from")}</p>
+          ) : null}
+        </>
       )}
-      {checked === undefined ? (
-        <p className="text-xs text-muted-foreground">{x.t("details.transcript.from")}</p>
-      ) : null}
     </div>
   );
 }
 
-function LanguageMenu({
+export function LanguageMenu({
   kept,
   shown,
   onPick,
@@ -442,6 +502,7 @@ function Words({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
+        <OnItsPage of={result.ref} />
         {languages}
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button size="sm" variant="outline" disabled={!whole} />}>
@@ -489,18 +550,21 @@ function Words({
             {x.t("details.transcript.back", { count: pinned.count, words: pinned.words })}
           </Button>
         ) : (
-          <p className="text-xs text-muted-foreground">
-            {x.joined([
-              x.t(`details.transcript.source.${shown.source}`, {
-                defaultValue: x.t("details.transcript.sourceOther"),
-              }),
-              shown.language === undefined ? undefined : windowName(shown.language, x.lang),
-              shown.inSpokenLanguage || !shown.current
-                ? undefined
-                : x.t("details.transcript.notSpoken"),
-              x.t("details.transcript.made", { when: formatDay(x.lang, shown.made, clock) }),
-            ])}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span>
+              {x.joined([
+                x.t(`details.transcript.source.${shown.source}`, {
+                  defaultValue: x.t("details.transcript.sourceOther"),
+                }),
+                shown.language === undefined ? undefined : windowName(shown.language, x.lang),
+                shown.inSpokenLanguage || !shown.current
+                  ? undefined
+                  : x.t("details.transcript.notSpoken"),
+                x.t("details.transcript.made", { when: formatDay(x.lang, shown.made, clock) }),
+              ])}
+            </span>
+            {shown.source === "speech" ? <NotSpoken of={result} language={shown.language} /> : null}
+          </div>
         )}
       </div>
       {passages === null ? (

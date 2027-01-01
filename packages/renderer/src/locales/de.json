@@ -79,7 +79,6 @@
     "countTakenOut": "{count, plural, one {# herausgenommen} other {# herausgenommen}}",
     "countGone": "{count, plural, one {# auf der Website nicht mehr vorhanden} other {# auf der Website nicht mehr vorhanden}}",
     "when": "Heruntergeladen",
-    "hidden": "Ausgeblendet",
     "saidIn": "In {count, plural, one {# Video} other {# Videos}} gesagt",
     "inAll": "Insgesamt {count, number}",
     "selection": "Auswahl in der Bibliothek",
@@ -112,12 +111,8 @@
       "list": "Diese Liste ist leer"
     },
     "fact": {
-      "sort": "Typ",
       "has": "Vorhanden",
       "state": "Status",
-      "by": "Von",
-      "from": "Quelle",
-      "newest": "Heruntergeladen",
       "length": "Länge",
       "size": "Größe",
       "arrived": "Ursprüngliches Format",
@@ -207,15 +202,9 @@
     "found": "In {count, plural, one {# Video} other {# Videos}} gefunden",
     "noMatch": "In keinem Video wird „{words}“ gesagt.",
     "unread": "Die Suche ist fehlgeschlagen. Versuchen Sie es erneut.",
-    "show": {
-      "with": "Mit Transkript",
-      "without": "Ohne Transkript"
-    },
     "from": "Ein Transkript erhalten Sie zusammen mit den Untertiteln, die Sie herunterladen.",
     "fromFolders": "Ein Transkript erhalten Sie zusammen mit den Untertiteln, die Sie herunterladen, und mit denen in Ihren eigenen Ordnern.",
     "getAll": "{count, plural, one {Untertitel für # Video abrufen…} other {Untertitel für alle # Videos abrufen…}}",
-    "none": "Noch keine Transkripte.",
-    "allHave": "Jedes Video hat ein Transkript.",
     "places": "Fundstellen im Video",
     "morePlaces": "{count, plural, one {# weitere Stelle} other {# weitere Stellen}}",
     "description": "In der Beschreibung"

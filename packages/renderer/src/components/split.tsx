@@ -27,23 +27,26 @@ import { TopArea } from "@/view/topRow";
 // width for every pane).
 const mainMin = 25;
 const sideUsual = 36;
+// What a pane with the main thing leaves the main area, as a list's page beside its video.
+const mainBesideLarge = 27.5;
 /** The narrowest a pane or a page beside a list is shown, in rem (DESIGN.md, One width for every pane). */
 export const paneMin = 20;
 
-// The pane's width in rem, one for every pane, a convenience of this window, kept per device.
-const widthKey = "arroxy.split.pane";
-const savedWidth = () => {
+// The pane's width in rem, one for every pane but one beside a list's own page, whose large video
+// has another: a convenience of this window, kept per device.
+const widthKeys = { usual: "arroxy.split.pane", large: "arroxy.split.list" } as const;
+const savedWidth = (of: keyof typeof widthKeys) => {
   try {
-    const n = Number(localStorage.getItem(widthKey));
+    const n = Number(localStorage.getItem(widthKeys[of]));
     return Number.isFinite(n) && n > 0 ? n : undefined;
   } catch {
     return undefined;
   }
 };
-const keepWidth = (rem: number | undefined) => {
+const keepWidth = (of: keyof typeof widthKeys, rem: number | undefined) => {
   try {
-    if (rem === undefined) localStorage.removeItem(widthKey);
-    else localStorage.setItem(widthKey, rem.toFixed(2));
+    if (rem === undefined) localStorage.removeItem(widthKeys[of]);
+    else localStorage.setItem(widthKeys[of], rem.toFixed(2));
   } catch {
     // Not kept: the next start opens the pane at its usual width.
   }
@@ -189,6 +192,8 @@ export function Split({
   side,
   label,
   back,
+  large = false,
+  under = false,
 }: {
   main: React.ReactNode;
   /** The pane, or nothing while none is open. */
@@ -197,6 +202,10 @@ export function Split({
   label: string;
   /** Where the page's Back leads, as its accessible name ("Back to Downloads"); the pane's own frame closes it. */
   back: string;
+  /** The pane holds the main thing, such as a lesson's video beside its course: it takes what a narrow main area leaves until the person drags it, to a width of its own. */
+  large?: boolean;
+  /** Something covers all of it, such as a video that fills the page: it waits as it is, out of reach. */
+  under?: boolean;
 }) {
   const x = useText();
   const pane = usePanelRef();
@@ -215,12 +224,35 @@ export function Split({
     },
   });
   const rem = (n: number) => `${n}rem`;
+  const its = large ? "large" : "usual";
+  const usual = large ? Math.max(paneMin, width - mainBesideLarge) : sideUsual;
+  // The panels remember a layout by their names, which would bring back the width of the page the pane
+  // last stood beside: each time it comes it has a new one, and keeps that while it stands, as a panel
+  // made anew would stop the video in it.
+  const [came, setCame] = useState(0);
+  const stands = form === "beside";
+  const sideId = `side ${came}`;
+  useLayoutEffect(() => {
+    if (!stands) setCame((n) => n + 1);
+  }, [stands]);
+  // Beside another page its width is that one's; and one nobody dragged stays the widest as the
+  // window grows.  A pane that only now comes is made at its width (`defaultSize`).
+  const stood = useRef<string>(undefined);
+  useLayoutEffect(() => {
+    const was = stood.current;
+    stood.current = form === "beside" ? its : undefined;
+    if (was === undefined || form !== "beside") return;
+    const saved = savedWidth(its);
+    if (was !== its || (large && saved === undefined)) pane.current?.resize(rem(saved ?? usual));
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- as its page or its usual width changes
+  }, [form, its, usual]);
   const paneForm = useMemo(() => ({ page: form === "page", back }), [form, back]);
   // One group always, so the main area keeps its place in the tree.
   return (
     <div
       ref={ref}
-      className="relative flex min-h-0 min-w-0 flex-1"
+      inert={under}
+      className={cn("relative flex min-h-0 min-w-0 flex-1", under && "invisible")}
       onFocus={(e) => {
         // Only the main area's own focus: the pane's bubbles here through its portal.
         if (!mainProps.ref.current?.contains(e.target)) return;
@@ -235,8 +267,9 @@ export function Split({
       <ResizablePanelGroup
         orientation="horizontal"
         onLayoutChanged={(layout, meta) => {
-          const pct = meta.requestedLayout?.["side"] ?? layout["side"];
-          if (meta.isUserInteraction && pct !== undefined) keepWidth((pct * width) / 100);
+          const pct = meta.requestedLayout?.[sideId] ?? layout[sideId];
+          if (!meta.isUserInteraction || pct === undefined) return;
+          keepWidth(its, (pct * width) / 100);
         }}
       >
         <ResizablePanel
@@ -259,14 +292,14 @@ export function Split({
               title={x.t("split.resizeHint")}
               disableDoubleClick
               onDoubleClick={() => {
-                keepWidth(undefined);
-                pane.current?.resize(rem(sideUsual));
+                keepWidth(its, undefined);
+                pane.current?.resize(rem(usual));
               }}
             />
             <ResizablePanel
-              id="side"
+              id={sideId}
               panelRef={pane}
-              defaultSize={rem(savedWidth() ?? sideUsual)}
+              defaultSize={rem(savedWidth(its) ?? usual)}
               minSize={rem(paneMin)}
               groupResizeBehavior="preserve-pixel-size"
               className="flex min-w-0"

@@ -82,7 +82,10 @@ export function useCommand(
 const yes = () => true;
 
 const typing = (t: Element | null) =>
-  !!t?.closest("input, textarea, select, [contenteditable]:not([contenteditable=false])");
+  // A slider's own element is an input too, in which nothing is typed: the keys it moves by it takes itself.
+  !!t?.closest(
+    "input:not([type=range]), textarea, select, [contenteditable]:not([contenteditable=false])",
+  );
 
 /** Runs the command a key press asks for, if any; answers whether one ran. Keeps a held Enter one press of its button. */
 export function dispatch(e: KeyboardEvent): boolean {

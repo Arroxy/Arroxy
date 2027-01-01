@@ -78,16 +78,16 @@ export function useThumbnail(t: Task): string | undefined {
 }
 
 /**
- * The picture the core serves for `item`, once it has one; while it has none, it is asked
- * again whenever `changes` does.
+ * The picture the core serves for `item`, or the one saved with the person's `note` at that
+ * moment of it, once it has one; while it has none, it is asked again whenever `changes` does.
  */
 export function usePicture(
-  item: { readonly site: string; readonly id: string } | undefined,
+  item: { readonly site: string; readonly id: string; readonly note?: number } | undefined,
   changes = "",
 ): string | undefined {
   const { thumbnail } = useStoreNow()();
   const [url, setUrl] = useState<{ of: string; url: string }>();
-  const key = item ? `${item.site} ${item.id}` : "";
+  const key = item ? `${item.site} ${item.id} ${item.note ?? ""}` : "";
   const shown = url?.of === key ? url.url : undefined;
   const cue = shown ? "" : changes;
   useEffect(() => {

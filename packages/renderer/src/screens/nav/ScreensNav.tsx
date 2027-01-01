@@ -3,13 +3,16 @@
 // What Arroxy can do, the community's links and Settings.  The window draws them, and
 // so do the demonstrations, which show the window as the user will see it.
 // Both sit inside a SidebarProvider.
+import { Fragment } from "react";
 import {
   Bot,
+  Clapperboard,
   Compass,
   Download,
   KeyRound,
   Library,
   Lightbulb,
+  Rocket,
   ScrollText,
   Settings,
   SlidersHorizontal,
@@ -32,8 +35,11 @@ import { useText } from "@/i18n";
 import { useOff } from "@/store";
 import { useLibraryOn } from "@/view/libraryEntries";
 import { cn } from "@/lib/utils";
+import { lastShown } from "@/view/openText";
 import { useTopOfSidebar } from "@/view/topRow";
 import { ComingNav } from "@/screens/coming/ComingNav";
+import { cameHere } from "@/view/coming";
+import { Busy } from "@/screens/transcripts/make/TextsLine";
 import type { At, Screen } from "@/view/nav";
 import { tipControl } from "@/view/tipControl";
 
@@ -102,40 +108,77 @@ export function ScreensNav({
         <SidebarGroup>
           <SidebarMenu>
             {nav.map(({ id, icon: Icon, badge, says, warn }) => (
-              <SidebarMenuItem key={id}>
-                <SidebarMenuButton
-                  isActive={screen === id}
-                  {...tipControl(tipOf[id])}
-                  className="data-active:text-sidebar-primary"
-                  onClick={() => go(id)}
-                  tooltip={named(id, badge, says)}
-                  aria-label={badge ? named(id, badge, says) : undefined}
-                >
-                  <Icon aria-hidden />
-                  <span>{x.t(`nav.${id}`)}</span>
-                </SidebarMenuButton>
-                {badge ? (
-                  <SidebarMenuBadge
-                    className={cn(
-                      warn
-                        ? "bg-warning text-warning-foreground peer-hover/menu-button:text-warning-foreground peer-data-active/menu-button:text-warning-foreground"
-                        : // The grey over the page's own ground: on glass the grey alone is see-through.
-                          "bg-background bg-linear-to-r from-muted to-muted text-foreground peer-hover/menu-button:text-foreground peer-data-active/menu-button:text-foreground group-data-[collapsible=icon]:ring-1 group-data-[collapsible=icon]:ring-muted-foreground",
-                      // On the rail it stands on the icon's upper corner: more digits run along the icon's top edge, and larger words grow up from it, never down over its middle.
-                      "group-data-[collapsible=icon]:top-auto! group-data-[collapsible=icon]:-end-1 group-data-[collapsible=icon]:bottom-4.5 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:min-h-4 group-data-[collapsible=icon]:min-w-4 group-data-[collapsible=icon]:px-0.5 group-data-[collapsible=icon]:text-2xs group-data-[collapsible=icon]:leading-none",
-                    )}
-                    aria-hidden
+              <Fragment key={id}>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={screen === id}
+                    {...tipControl(tipOf[id])}
+                    className="data-active:text-sidebar-primary"
+                    // Back to what Transcripts showed; pressed there, to its first page.
+                    onClick={() =>
+                      go(id, id === "transcripts" && screen !== id ? lastShown() : undefined)
+                    }
+                    tooltip={named(id, badge, says)}
+                    aria-label={badge ? named(id, badge, says) : undefined}
                   >
-                    {x.number(badge)}
-                  </SidebarMenuBadge>
+                    <Icon aria-hidden />
+                    <span>{x.t(`nav.${id}`)}</span>
+                    {id === "transcripts" ? <Busy /> : null}
+                  </SidebarMenuButton>
+                  {badge ? (
+                    <SidebarMenuBadge
+                      className={cn(
+                        warn
+                          ? "bg-warning text-warning-foreground peer-hover/menu-button:text-warning-foreground peer-data-active/menu-button:text-warning-foreground"
+                          : // The grey over the page's own ground: on glass the grey alone is see-through.
+                            "bg-background bg-linear-to-r from-muted to-muted text-foreground peer-hover/menu-button:text-foreground peer-data-active/menu-button:text-foreground group-data-[collapsible=icon]:ring-1 group-data-[collapsible=icon]:ring-muted-foreground",
+                        // On the rail it stands on the icon's upper corner: more digits run along the icon's top edge, and larger words grow up from it, never down over its middle.
+                        "group-data-[collapsible=icon]:top-auto! group-data-[collapsible=icon]:-end-1 group-data-[collapsible=icon]:bottom-4.5 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:min-h-4 group-data-[collapsible=icon]:min-w-4 group-data-[collapsible=icon]:px-0.5 group-data-[collapsible=icon]:text-2xs group-data-[collapsible=icon]:leading-none",
+                      )}
+                      aria-hidden
+                    >
+                      {x.number(badge)}
+                    </SidebarMenuBadge>
+                  ) : null}
+                </SidebarMenuItem>
+                {id === "transcripts" && cameHere("studio", off) ? (
+                  <StudioEntry
+                    active={screen === "coming" && at.coming === "studio"}
+                    onClick={() => go("coming", { coming: "studio" })}
+                  />
                 ) : null}
-              </SidebarMenuItem>
+              </Fragment>
             ))}
           </SidebarMenu>
         </SidebarGroup>
         <ComingNav screen={screen} at={at} go={go} />
       </SidebarContent>
     </>
+  );
+}
+
+/**
+ * Studio's place under Transcripts, where a core makes texts for it to make
+ * videos of: locked, with Coming soon's rocket, it leads to what it will do.
+ */
+function StudioEntry({ active, onClick }: { active: boolean; onClick: () => void }) {
+  const x = useText();
+  const name = x.t("coming.studio.name");
+  const says = x.t("coming.here", { feature: name });
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        isActive={active}
+        className="text-sidebar-foreground/70 data-active:text-sidebar-primary"
+        onClick={onClick}
+        tooltip={says}
+        aria-label={says}
+      >
+        <Clapperboard aria-hidden />
+        <span>{name}</span>
+        <Rocket aria-hidden className="ms-auto size-3 group-data-[collapsible=icon]:hidden" />
+      </SidebarMenuButton>
+    </SidebarMenuItem>
   );
 }
 

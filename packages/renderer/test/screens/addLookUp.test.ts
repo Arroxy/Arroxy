@@ -69,7 +69,8 @@ test("an option changed while the links are being looked up reaches the download
   await page.getByRole("button", { name: "Dismiss" }).click();
   await download.click();
   await expect.poll(() => core.requests().some((r) => r.includes('"accept"'))).toBe(true);
-  expect(links.asked).toBeGreaterThan(0);
+  // Download may go out before the first of those frames is there to hold.
+  await expect.poll(() => links.asked).toBeGreaterThan(0);
   links.release();
   // Each download it started holds the option as its own.
   await page.getByText("Downloading 2").waitFor();

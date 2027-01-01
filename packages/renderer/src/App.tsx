@@ -42,6 +42,7 @@ import {
   useNamedTasks,
   useSearches,
   useStore,
+  useOff,
 } from "@/store";
 import { dirOf, useText } from "@/i18n";
 import { useTranslation } from "react-i18next";
@@ -51,6 +52,9 @@ import { FoldersPane } from "@/screens/library/FoldersPane";
 import { FilePane, ItemPane } from "@/screens/library/ItemPane";
 import { useLibraryOn } from "@/view/libraryEntries";
 import { LibraryScreen } from "@/screens/library/LibraryScreen";
+import { PlayingOn } from "@/screens/playing/PlayingOn";
+import { fillsPage } from "@/screens/transcripts/room/places";
+import { AskFirst } from "@/screens/transcripts/make/Question";
 import { LibraryTrash } from "@/view/libraryTrash";
 import { ProfilesScreen } from "@/screens/profiles/ProfilesScreen";
 import { SettingsScreen } from "@/screens/settings/SettingsScreen";
@@ -234,7 +238,19 @@ function Window() {
   // feature's thumb pressed twice) opens that page afresh.
   const [visit, setVisit] = useState(0);
   // The same one always: whatever reads it draws again only for its own changes.
-  const go = useCallback((to: Screen, where: At = {}) => {
+  const here = useRef<{ readonly screen: Screen; readonly at: At }>({ screen: "queue", at: {} });
+  const go = useCallback((to: Screen, place: At = {}) => {
+    const from = here.current;
+    // A text or a playlist's texts opened in the Library lead back there, whichever of them comes next.
+    const inLibrary = from.screen === "library" ? from.at : from.at.inLibrary;
+    const where =
+      to === "transcripts" &&
+      (place.item ?? place.list) !== undefined &&
+      place.inLibrary === undefined &&
+      inLibrary !== undefined
+        ? { ...place, inLibrary }
+        : place;
+    here.current = { screen: to, at: where };
     setAt(where);
     setScreen(to);
     setVisit((v) => v + 1);
@@ -595,10 +611,15 @@ function Frame({
           : undefined,
     );
   };
+  // Transcripts with a text open in it, once Arroxy makes texts; until then one opens in the pane.
+  const makesTexts = useOff()?.has("reading") === false;
+  const reads = makesTexts && screen === "transcripts" && at.item !== undefined;
   // A download another screen shows, as Watch's Show does: its details open where it lands,
   // focus on them, as a Choose… opens them.
   useEffect(() => {
     const file = at.result ?? at.own;
+    // An open text has the screen, not the pane, which leaves it the room.
+    if (reads) return uncover();
     if (at.task === undefined && file === undefined) return;
     // A file's stays open though its download was removed (`alone`), so it is no step, which goes with it.
     select(at.task, file === undefined ? [at.task!] : undefined);
@@ -651,6 +672,7 @@ function Frame({
   // A file by itself, on its transcript, where no download here shows it: it was removed
   // from Downloads, or changed into another since, or lies in a folder of the person's own.
   const alone =
+    !reads &&
     at !== left &&
     selected === at.task &&
     shown.complete &&
@@ -689,6 +711,7 @@ function Frame({
   // over the screen; a window grown back opens it as it was kept.  The
   // collapse itself isn't kept, only what the user picks.
   const small = useIsMobile();
+  const filled = fillsPage.use();
   const [open, setOpen] = useState(() => window.innerWidth >= MOBILE_BREAKPOINT && sidebarOpen());
   useEffect(() => setOpen(small ? false : sidebarOpen()), [small]);
   const sideShows =
@@ -800,6 +823,7 @@ function Frame({
               key={shownKey(actionShown)}
               action={actionShown.action}
               result={actionShown.result}
+              also={actionShown.also}
               onClose={() => setActionShown(undefined)}
             />
           ) : actionShown ? (
@@ -958,92 +982,103 @@ function Frame({
                             setWriting,
                           }}
                         >
-                          <Split
-                            label={sideLabel}
-                            back={x.t("pane.backTo", {
-                              screen: x.t(`nav.${screen === "scenarios" ? "queue" : screen}`),
-                            })}
-                            main={
-                              <CrashGuard
-                                part={screen}
-                                // Going to a download changes only the pane: Downloads, and Transcripts,
-                                // stay as they are, scrolled and opened as the person left them.
-                                {...(screen === "queue" || screen === "transcripts"
-                                  ? {}
-                                  : { at: JSON.stringify(at) })}
-                              >
-                                {screen === "queue" ? (
-                                  <UncoverCtx.Provider value={uncover}>
-                                    <QueueScreen selected={selected} onSelect={select} />
-                                  </UncoverCtx.Provider>
-                                ) : screen === "library" ? (
-                                  <LibraryScreen list={at.list} />
-                                ) : screen === "profiles" ? (
-                                  <ProfilesScreen key={at.profile} at={at.profile} />
-                                ) : screen === "signIns" ? (
-                                  <SignInsScreen
-                                    key={`${at.site}:${at.search === true}`}
-                                    at={at.site}
-                                    search={at.search === true}
-                                  />
-                                ) : screen === "explore" ? (
-                                  <ExploreScreen
-                                    downloads={{
-                                      selected,
-                                      onSelect: select,
-                                      side: inPanel ? side : null,
-                                      yields: sideShows && !inPanel,
-                                      closeOther: () => {
-                                        if (edit.shown) edit.close();
-                                        closeSide();
-                                      },
-                                      label: sideLabel,
-                                    }}
-                                  />
-                                ) : screen === "transcripts" ? (
-                                  <TranscriptsScreen
-                                    shown={at !== left && sideShows ? at.item : undefined}
-                                  />
-                                ) : screen === "agents" ? (
-                                  <AgentsScreen />
-                                ) : screen === "canDo" ? (
-                                  <Suspense fallback={null}>
-                                    <CanDoPage
-                                      // Asked for a feature again, it opens there again.
-                                      key={at.feature && `${at.feature} ${visit}`}
-                                      at={at.feature}
+                          <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+                            <Split
+                              under={filled}
+                              label={sideLabel}
+                              large={
+                                screen === "library" && at.list !== undefined && item !== undefined
+                              }
+                              back={x.t("pane.backTo", {
+                                screen: x.t(`nav.${screen === "scenarios" ? "queue" : screen}`),
+                              })}
+                              main={
+                                <CrashGuard
+                                  part={screen}
+                                  // Going to a download changes only the pane: Downloads, and Transcripts,
+                                  // stay as they are, scrolled and opened as the person left them.
+                                  {...(screen === "queue" || screen === "transcripts"
+                                    ? {}
+                                    : { at: JSON.stringify(at) })}
+                                >
+                                  {screen === "queue" ? (
+                                    <UncoverCtx.Provider value={uncover}>
+                                      <QueueScreen selected={selected} onSelect={select} />
+                                    </UncoverCtx.Provider>
+                                  ) : screen === "library" ? (
+                                    <LibraryScreen list={at.list} />
+                                  ) : screen === "profiles" ? (
+                                    <ProfilesScreen key={at.profile} at={at.profile} />
+                                  ) : screen === "signIns" ? (
+                                    <SignInsScreen
+                                      key={`${at.site}:${at.search === true}`}
+                                      at={at.site}
+                                      search={at.search === true}
                                     />
-                                  </Suspense>
-                                ) : screen === "coming" ? (
-                                  <ComingPage
-                                    key={`${at.coming}${at.ask === true ? ` asking ${visit}` : ""}`}
-                                    id={at.coming}
-                                    ask={at.ask === true}
-                                    go={setScreen}
-                                  />
-                                ) : screen === "scenarios" && DevScenariosScreen !== undefined ? (
-                                  <Suspense fallback={null}>
-                                    <DevScenariosScreen />
-                                  </Suspense>
-                                ) : (
-                                  <SettingsScreen
-                                    // Asked for a place in it again, it opens there again.
-                                    key={at.settings && `${at.settings} ${visit}`}
-                                    at={at.settings}
-                                    lines={at.lines}
-                                    from={at.from}
-                                  />
-                                )}
-                              </CrashGuard>
-                            }
-                            side={inPanel ? null : side}
-                          />
+                                  ) : screen === "explore" ? (
+                                    <ExploreScreen
+                                      downloads={{
+                                        selected,
+                                        onSelect: select,
+                                        side: inPanel ? side : null,
+                                        yields: sideShows && !inPanel,
+                                        closeOther: () => {
+                                          if (edit.shown) edit.close();
+                                          closeSide();
+                                        },
+                                        label: sideLabel,
+                                      }}
+                                    />
+                                  ) : screen === "transcripts" ? (
+                                    <TranscriptsScreen
+                                      shown={at !== left && sideShows ? at.item : undefined}
+                                      list={makesTexts ? at.list : undefined}
+                                      open={reads ? at : undefined}
+                                      inLibrary={at.inLibrary}
+                                    />
+                                  ) : screen === "agents" ? (
+                                    <AgentsScreen />
+                                  ) : screen === "canDo" ? (
+                                    <Suspense fallback={null}>
+                                      <CanDoPage
+                                        // Asked for a feature again, it opens there again.
+                                        key={at.feature && `${at.feature} ${visit}`}
+                                        at={at.feature}
+                                      />
+                                    </Suspense>
+                                  ) : screen === "coming" ? (
+                                    <ComingPage
+                                      key={`${at.coming}${at.ask === true ? ` asking ${visit}` : ""}`}
+                                      id={at.coming}
+                                      ask={at.ask === true}
+                                      go={setScreen}
+                                    />
+                                  ) : screen === "scenarios" && DevScenariosScreen !== undefined ? (
+                                    <Suspense fallback={null}>
+                                      <DevScenariosScreen />
+                                    </Suspense>
+                                  ) : (
+                                    <SettingsScreen
+                                      // Asked for a place in it again, it opens there again.
+                                      key={at.settings && `${at.settings} ${visit}`}
+                                      at={at.settings}
+                                      lines={at.lines}
+                                      from={at.from}
+                                    />
+                                  )}
+                                </CrashGuard>
+                              }
+                              side={inPanel ? null : side}
+                            />
+                            {makesTexts ? <PlayingOn narrow={small} /> : null}
+                          </div>
                         </PastePaneContext.Provider>
                       )}
                     </TopArea>
                   </SidebarInset>
                   <Toasts over={over} />
                   <LibraryTrash />
+                  <AskFirst />
                 </SidebarProvider>
               </ActionPaneCtx.Provider>
             </NotesPaneCtx.Provider>

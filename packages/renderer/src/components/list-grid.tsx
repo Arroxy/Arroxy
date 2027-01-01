@@ -514,7 +514,8 @@ export function ListGrid({
           e.preventDefault();
           onOpen(key);
         } else if (sideways) {
-          if (!row) return;
+          // With Cmd or Ctrl it is a command's key, such as the player's Next.
+          if (!row || e.metaKey || e.ctrlKey) return;
           // Only those shown: a button a narrow window hides takes no focus.
           const stops = [
             row,

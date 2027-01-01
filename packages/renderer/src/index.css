@@ -95,6 +95,10 @@
   html {
     @apply font-sans;
   }
+  /* The words a search found, in the blue of what is picked, not the browser's yellow. */
+  mark {
+    @apply rounded-sm bg-primary/30 text-inherit;
+  }
 }
 
 /* The control a tip points at (screens/queue/DayTip.tsx), whatever look it has of its own. */

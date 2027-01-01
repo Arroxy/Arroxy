@@ -1,10 +1,11 @@
 // How the window names a language and whether it has words for one: in a
 // window's words, so every list reads the same.
+import { knownLanguage } from "@arroxy/client/names";
 
-/** `tag`'s name in `lang`'s words, or the tag itself when `Intl` rejects it as not BCP 47. */
+/** `tag`'s name in `lang`'s words (`knownLanguage`), or the tag itself where it has none. */
 export function windowName(tag: string, lang: string): string {
   try {
-    return new Intl.DisplayNames([lang], { type: "language" }).of(tag) ?? tag;
+    return knownLanguage(lang)(tag) ?? tag;
   } catch {
     return tag;
   }

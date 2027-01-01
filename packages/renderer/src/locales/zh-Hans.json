@@ -79,7 +79,6 @@
     "countTakenOut": "{count, plural, other {# 个已移出}}",
     "countGone": "{count, plural, other {# 个已不在原网站上}}",
     "when": "下载时间",
-    "hidden": "已隐藏",
     "saidIn": "{count, plural, other {有 # 个视频说到}}",
     "inAll": "共 {count, number} 个",
     "selection": "在媒体库中选中的内容",
@@ -112,12 +111,8 @@
       "list": "此列表中没有内容"
     },
     "fact": {
-      "sort": "类型",
       "has": "包含",
       "state": "状态",
-      "by": "创作者",
-      "from": "来源",
-      "newest": "下载日期",
       "length": "时长",
       "size": "大小",
       "arrived": "原始格式",
@@ -207,15 +202,9 @@
     "found": "在 {count, plural, other {# 个视频}}中找到",
     "noMatch": "没有找到包含“{words}”的视频。",
     "unread": "无法搜索。请重试。",
-    "show": {
-      "with": "有转写文稿",
-      "without": "没有转写文稿"
-    },
     "from": "转写文稿来自你下载的字幕。",
     "fromFolders": "转写文稿来自你下载的字幕，以及你自己文件夹中的字幕。",
     "getAll": "{count, plural, =1 {为 # 个视频获取字幕…} other {为全部 # 个视频获取字幕…}}",
-    "none": "还没有转写文稿。",
-    "allHave": "每个视频都有转写文稿。",
     "places": "说到这些词的位置",
     "morePlaces": "{count, plural, other {还有 # 处}}",
     "description": "简介中"

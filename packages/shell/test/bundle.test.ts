@@ -205,7 +205,8 @@ it("the bundle carries Explore's look extension beside the code that loads it, a
 // copy.  One package per way into a bundle: the core's code, the shell's,
 // the renderer's, a stylesheet the renderer's imports pull in, and the ad
 // blocker's preload, copied beside the code; among them licence texts not
-// named LICENSE and a NOTICE beside a LICENSE.  And for code copied into
+// named LICENSE, a NOTICE beside a LICENSE, and the own licences of fonts
+// and decoders a package carries from others.  And for code copied into
 // Arroxy's own files, whose comments the bundles drop.
 it("the staged app carries Arroxy's licence and, for each package its bundles include, that package's own licence text and where its source is, and the notice of each piece of code copied into its own", () => {
   expect(fs.readFileSync(path.join(app, "LICENSE.txt"), "utf8")).toMatch(
@@ -237,6 +238,12 @@ it("the staged app carries Arroxy's licence and, for each package its bundles in
     installed(path.join(here, "..", "renderer", "node_modules"), "react"),
     installed(path.join(here, "..", "renderer", "node_modules"), "tailwind-merge", ["LICENSE.md"]),
     installed(path.join(here, "..", "renderer", "node_modules"), "tw-animate-css"),
+    installed(path.join(here, "..", "renderer", "node_modules"), "pdfjs-dist", [
+      "LICENSE",
+      "cmaps/LICENSE",
+      "standard_fonts/LICENSE_LIBERATION",
+      "wasm/LICENSE_OPENJPEG",
+    ]),
     installed(path.join(adblocker.dir, "..", ".."), "@ghostery/adblocker-electron-preload"),
   ]) {
     const entry = notices.split(/^={78}$/m).find((e) => e.trimStart().startsWith(`${id}\n`));

@@ -79,7 +79,6 @@
     "countTakenOut": "{count, plural, other {뺀 항목 #개}}",
     "countGone": "{count, plural, other {#개는 사이트에서 사라짐}}",
     "when": "다운로드한 날짜",
-    "hidden": "숨김",
     "saidIn": "{count, plural, other {동영상 #개}}에서 언급됨",
     "inAll": "총 {count, number}개",
     "selection": "라이브러리에서 선택한 항목",
@@ -112,12 +111,8 @@
       "list": "이 목록에 항목이 없습니다"
     },
     "fact": {
-      "sort": "종류",
       "has": "보유",
       "state": "상태",
-      "by": "제작자",
-      "from": "출처",
-      "newest": "다운로드한 날짜",
       "length": "길이",
       "size": "크기",
       "arrived": "다운로드 당시 품질",
@@ -207,15 +202,9 @@
     "found": "{count, plural, other {동영상 #개}}에서 찾았습니다",
     "noMatch": "“{words}” 단어가 나오는 동영상이 없습니다.",
     "unread": "검색하지 못했습니다. 다시 시도하세요.",
-    "show": {
-      "with": "스크립트 있음",
-      "without": "스크립트 없음"
-    },
     "from": "자막을 다운로드하면 스크립트도 함께 추가됩니다.",
     "fromFolders": "자막을 다운로드하면 스크립트도 함께 추가됩니다. 내 폴더에 있는 자막도 스크립트로 추가됩니다.",
     "getAll": "{count, plural, =1 {동영상 #개의 자막 가져오기…} other {전체 동영상 #개의 자막 가져오기…}}",
-    "none": "아직 스크립트가 없습니다.",
-    "allHave": "모든 동영상에 스크립트가 있습니다.",
     "places": "말한 부분",
     "morePlaces": "{count, plural, other {#곳 더 보기}}",
     "description": "설명에서 찾음"

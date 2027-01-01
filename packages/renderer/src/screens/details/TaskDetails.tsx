@@ -135,6 +135,8 @@ import { useFormatsText } from "./FormatGrid";
 import { exactText, choiceName, choiceNames } from "@/view/value";
 import { profileNameOf } from "@/view/profile";
 import { type Exact, overriddenBy, picksOf } from "@/view/formats";
+import { useSpeechOn } from "@/screens/transcripts/make/words";
+import { ListTexts } from "@/screens/transcripts/make/TextsLine";
 import { Transcript, useTranscriptOf } from "./Transcript";
 import { WhyPick } from "./WhyPick";
 import { SaveOffer } from "@/screens/choices/SaveOffer";
@@ -325,6 +327,8 @@ export function TaskDetails({
     setLeftOut(true);
   }, [atLeftOut]);
   const transcript = useTranscriptOf(t);
+  // A list's own tab makes those of its videos.
+  const listTexts = useSpeechOn() && t.downloads !== undefined;
   // Back from the editor, focus returns to the button that opened it.
   const [back, setBack] = useState(false);
   const doneEditing = () => {
@@ -955,7 +959,9 @@ export function TaskDetails({
     <Tabs
       // One without the picked tab shows its files; the next with it shows it again.
       value={
-        (tab === "transcript" && !transcript) || (tab === "line" && !hasLine(t)) ? "files" : tab
+        (tab === "transcript" && !transcript && !listTexts) || (tab === "line" && !hasLine(t))
+          ? "files"
+          : tab
       }
       onValueChange={(v) => {
         showTab(String(v));
@@ -968,7 +974,7 @@ export function TaskDetails({
         <TabsTrigger value="files">{x.t("details.tab.files")}</TabsTrigger>
         <TabsTrigger value="choices">{x.t("details.tab.choices")}</TabsTrigger>
         <TabsTrigger value="steps">{x.t("details.tab.steps")}</TabsTrigger>
-        {transcript ? (
+        {transcript || listTexts ? (
           <TabsTrigger value="transcript">{x.t("details.tab.transcript")}</TabsTrigger>
         ) : null}
       </TabsList>
@@ -997,6 +1003,11 @@ export function TaskDetails({
       <TabsContent value="steps" className="pt-2">
         <Steps t={t} />
       </TabsContent>
+      {listTexts ? (
+        <TabsContent value="transcript" className="pt-2">
+          <ListTexts list={t.ref.id} item={t.item} />
+        </TabsContent>
+      ) : null}
       {transcript ? (
         <TabsContent value="transcript" className="pt-2">
           <Transcript key={transcript.ref.id} result={transcript} at={atTab?.moment} />

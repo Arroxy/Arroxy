@@ -2,7 +2,9 @@
 import {
   type FocusEvent,
   type ReactNode,
+  type RefObject,
   useLayoutEffect,
+  useMemo,
   useReducer,
   useRef,
   useState,
@@ -45,6 +47,7 @@ export function RowsInSight({
   current,
   row,
   className,
+  bare = false,
 }: {
   label?: string | undefined;
   keys: ReadonlyArray<string>;
@@ -52,9 +55,11 @@ export function RowsInSight({
   current?: string | undefined;
   row: (key: string) => ReactNode;
   className?: string | undefined;
+  /** Its rows are only for the eye, with no frame and no lines: each holds items of the list (`CardsInSight`). */
+  bare?: boolean;
 }) {
   const whole = keys.length <= drawnWhole;
-  const list = useRef<HTMLUListElement>(null);
+  const list = useRef<HTMLElement>(null);
   const scroller = useRef<Element>(null);
   // How far down what scrolls the list begins; none until it is measured, and no row's place is
   // known before.
@@ -93,7 +98,7 @@ export function RowsInSight({
   // Not cleared as focus leaves: a row's open menu has it meanwhile, and one row more costs nothing.
   const [focusAt, setFocusAt] = useState<string>();
   const onFocus = (e: FocusEvent) => {
-    const at = e.target.closest<HTMLElement>("li[data-index]");
+    const at = e.target.closest<HTMLElement>("[data-index]");
     if (at && list.current?.contains(at)) setFocusAt(keys[Number(at.dataset["index"])]);
   };
   // How tall a row not drawn yet is taken to be: as most of those drawn are.
@@ -111,7 +116,8 @@ export function RowsInSight({
     scrollMargin: from,
     // Until what scrolls is measured, or the first draw would draw every row.
     initialRect: { width: 0, height: window.innerHeight },
-    overscan: 8,
+    // A row of cards is as tall as three of the others, and costs as much more to draw.
+    overscan: bare ? 2 : 8,
     rangeExtractor: (range) => {
       const drawn = defaultRangeExtractor(range);
       const at = focusAt === undefined ? -1 : keys.indexOf(focusAt);
@@ -143,7 +149,8 @@ export function RowsInSight({
     v.measure();
     v.getTotalSize();
     // A height is kept only where it differs from the one the row's place has by now.
-    for (const row of el.querySelectorAll<HTMLElement>(":scope > li")) v.measureElement(row);
+    for (const row of el.querySelectorAll<HTMLElement>(":scope > [data-index]"))
+      v.measureElement(row);
     redraw();
   };
   // Whatever comes, goes or changes its height above the rows in view, they stay where they are,
@@ -199,13 +206,17 @@ export function RowsInSight({
     ? keys.map((_, index) => ({ index, start: 0, end: 0 }))
     : v.getVirtualItems().filter((it) => it.index < keys.length);
   const last = drawn.at(-1);
+  // A list's own rows must be its items, which cards side by side aren't.
+  const [List, Item] = bare ? (["div", "div"] as const) : (["ul", "li"] as const);
   return (
-    <ul
-      ref={list}
+    <List
+      ref={list as RefObject<never>}
+      role={bare ? "list" : undefined}
       aria-label={label}
       onFocus={onFocus}
       className={cn(
-        "flex flex-col rounded-lg border",
+        "flex flex-col",
+        !bare && "rounded-lg border",
         !whole && "[overflow-anchor:none]",
         className,
       )}
@@ -215,24 +226,86 @@ export function RowsInSight({
       {drawn.map(({ index, start }, i) => {
         const key = keys[index]!;
         return (
-          <li
+          <Item
             key={key}
             ref={whole ? undefined : v.measureElement}
             data-index={index}
-            aria-current={key === current || undefined}
-            {...(whole ? {} : { "aria-posinset": index + 1, "aria-setsize": keys.length })}
+            {...(bare
+              ? { role: "presentation" }
+              : {
+                  "aria-current": key === current || undefined,
+                  ...(whole ? {} : { "aria-posinset": index + 1, "aria-setsize": keys.length }),
+                })}
             // What the caller draws in the first and the last fits the list's round corners.
             className={cn(
               "shrink-0",
-              index > 0 ? "border-t" : "*:rounded-t-[9px]",
-              index === keys.length - 1 && "*:rounded-b-[9px]",
+              !bare && (index > 0 ? "border-t" : "*:rounded-t-[9px]"),
+              !bare && index === keys.length - 1 && "*:rounded-b-[9px]",
             )}
             style={whole ? undefined : { marginTop: start - (drawn[i - 1]?.end ?? from) }}
           >
             {row(key)}
-          </li>
+          </Item>
         );
       })}
-    </ul>
+    </List>
+  );
+}
+
+/**
+ * `RowsInSight` for cards, `across` of them side by side and those of a row
+ * as tall as its tallest: only the rows of cards near the view are drawn.
+ */
+export function CardsInSight({
+  label,
+  keys,
+  current,
+  across,
+  card,
+}: {
+  label: string;
+  /** The cards in order, each once. */
+  keys: ReadonlyArray<string>;
+  /** The card that is open elsewhere, marked as the current one. */
+  current?: string | undefined;
+  across: number;
+  card: (key: string) => ReactNode;
+}) {
+  const rows = useMemo(() => {
+    const out = new Map<string, number>();
+    // A row goes by its first card.
+    for (let i = 0; i < keys.length; i += across) out.set(keys[i]!, i);
+    return out;
+  }, [keys, across]);
+  const firsts = useMemo(() => [...rows.keys()], [rows]);
+  return (
+    <RowsInSight
+      bare
+      label={label}
+      keys={firsts}
+      row={(first) => {
+        const from = rows.get(first)!;
+        return (
+          <div
+            role="presentation"
+            className="grid gap-3 pb-3"
+            style={{ gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))` }}
+          >
+            {keys.slice(from, from + across).map((key, n) => (
+              <div
+                key={key}
+                role="listitem"
+                aria-current={key === current || undefined}
+                aria-posinset={from + n + 1}
+                aria-setsize={keys.length}
+                className="flex min-w-0"
+              >
+                {card(key)}
+              </div>
+            ))}
+          </div>
+        );
+      }}
+    />
   );
 }

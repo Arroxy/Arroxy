@@ -22,6 +22,7 @@ import { ChoiceEditor } from "@/screens/choices/ChoiceEditor";
 import { useLayerName } from "@/screens/choices/words";
 import { type Draft } from "@/view/choices";
 import { beneathFrom, type Key } from "@/view/choices";
+import { useCopies } from "@/view/copies";
 import { usePlanWait } from "@/view/plan";
 import { useActionText } from "@/view/action";
 import { slotOf } from "@/view/slots";
@@ -45,10 +46,13 @@ const partKeys: ReadonlySet<Key> = new Set<Key>(["section.range", "cut"]);
 export function ActionPane({
   action: opened,
   result: read,
+  also: others = [],
   onClose,
 }: {
   action: Action;
   result: Result;
+  /** Other results the same is made of: the pane is drawn from the one, and the choices hold for all. */
+  also?: ReadonlyArray<string> | undefined;
   onClose: () => void;
 }) {
   const { action, result, why } = actionNow(
@@ -56,9 +60,11 @@ export function ActionPane({
     { action: opened, result: read },
     useResultNow(read.ref.id),
   );
+  const several = others.length > 0;
   const whyId = useId();
   const x = useText();
   const s = useStore();
+  const copies = useCopies();
   const label = useActionText();
   const layerName = useLayerName();
   const [draft, setDraft] = useState<Draft>({});
@@ -69,6 +75,8 @@ export function ActionPane({
   const answer = usePlanWait(plan as never);
   const planned = answer.plan?.planned[0];
   const outcome = planned?.outcome;
+  // Of several, a change of the file itself is never made: each has its own pane for that.
+  const changes = outcome === "in_place" && !several;
   const beneath = actionBeneath(
     beneathFrom(answer, planned?.choices, "add", layerName, undefined, undefined, true),
     ownChoices(action),
@@ -106,6 +114,10 @@ export function ActionPane({
   const send = async () => {
     setSending(true);
     try {
+      if (several) {
+        if ((await copies(action, [result.ref.id, ...others], fills)) > 0) onClose();
+        return;
+      }
       const sent = await s.send(action, fills);
       // One not known to be taken is told by a toast, and the pane keeps its draft.
       if (sent?.added?.length) onClose();
@@ -116,7 +128,11 @@ export function ActionPane({
   return (
     <Pane
       title={label(action)}
-      context={<span className="truncate">{file}</span>}
+      context={
+        <span className="truncate">
+          {several ? x.t("actionPane.several", { count: others.length + 1 }) : file}
+        </span>
+      }
       closeLabel={x.t("actionPane.close")}
       onClose={onClose}
       note={
@@ -127,9 +143,9 @@ export function ActionPane({
               {x.t(`actionPane.notNow.${why}`, { defaultValue: x.t("actionPane.notNow.any") })}
             </span>
           ) : outcome === "in_place" ? (
-            x.t("actionPane.inPlaceNote")
+            x.t(several ? "actionPane.notOfSeveral" : "actionPane.inPlaceNote")
           ) : outcome === "copy" ? (
-            x.t("actionPane.copyNote", { file })
+            x.t(several ? "actionPane.copiesNote" : "actionPane.copyNote", { file })
           ) : null}
         </span>
       }
@@ -141,18 +157,21 @@ export function ActionPane({
             why !== undefined ||
             wrongTimes ||
             partRefused !== undefined ||
-            (outcome !== "copy" && outcome !== "in_place")
+            // One of several may need nothing, which the core says of it as it is sent.
+            (outcome !== "copy" && !changes && !(several && outcome === "nothing"))
           }
           aria-describedby={why === undefined ? undefined : whyId}
-          variant={outcome === "in_place" ? "destructive" : "default"}
+          variant={changes ? "destructive" : "default"}
           onClick={() => void send()}
         >
-          {outcome === "in_place" ? x.t("actionPane.changeFile") : x.t("actionPane.makeCopy")}
+          {changes
+            ? x.t("actionPane.changeFile")
+            : x.t(several ? "actionPane.makeCopies" : "actionPane.makeCopy")}
         </Button>
       }
     >
       <div className="flex flex-col gap-4 p-3 text-sm">
-        {(outcome === "nothing" && !unpicked) || outcome === "not_built" ? (
+        {(outcome === "nothing" && !unpicked && !several) || outcome === "not_built" ? (
           <p className="rounded-lg border p-3 text-muted-foreground">
             {outcome === "nothing"
               ? x.code("ignored", {

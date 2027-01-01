@@ -260,12 +260,18 @@ export const keepLayout = (of: TableOf<string>, l: Layout) => keep(of.key, l);
 
 const libraryKey = "arroxy.library.view";
 /** How the Library shows: as pictures until the table is picked on this device, and what the table goes by. */
-export type LibraryLook = { readonly table: boolean; readonly sort: LibrarySort };
+/** `filters`: whether the column of filters stands beside the entries. */
+export type LibraryLook = {
+  readonly table: boolean;
+  readonly sort: LibrarySort;
+  readonly filters: boolean;
+};
 export const readLibraryLook = (): LibraryLook => {
   const kept = read(libraryKey) as Partial<Record<keyof LibraryLook, unknown>> | null;
   return {
     table: kept?.table === true,
     sort: librarySorts.find((s) => s === kept?.sort) ?? "newest",
+    filters: kept?.filters !== false,
   };
 };
 export const keepLibraryLook = (l: LibraryLook) => keep(libraryKey, l);
@@ -277,6 +283,15 @@ const viewKey = "arroxy.downloads.view";
 /** Cards until another is picked on this device. */
 export const readView = (): View => views.find((v) => v === read(viewKey)) ?? "cards";
 export const keepView = (v: View) => keep(viewKey, v);
+
+const weakKey = "arroxy.translate.agreed";
+/** The languages a person agreed to have translated into though Arroxy's own translator is less exact in them. */
+export const readAgreed = (): ReadonlyArray<string> => {
+  const kept = read(weakKey);
+  return Array.isArray(kept) ? kept.filter((l) => typeof l === "string") : [];
+};
+export const keepAgreed = (language: string) =>
+  keep(weakKey, [...new Set([...readAgreed(), language])]);
 
 const lineKey = "arroxy.downloads.lineSeen";
 /** Whether the queue by site was ever opened on this device, so it needs no tip. */

@@ -79,7 +79,6 @@
     "countTakenOut": "{count, plural, one {# eruitgehaald} other {# eruitgehaald}}",
     "countGone": "{count, plural, one {# niet meer op de site} other {# niet meer op de site}}",
     "when": "Gedownload",
-    "hidden": "Verborgen",
     "saidIn": "Gezegd in {count, plural, one {# video} other {# video's}}",
     "inAll": "{count, number} in totaal",
     "selection": "Selectie in de bibliotheek",
@@ -112,12 +111,8 @@
       "list": "Deze lijst is leeg"
     },
     "fact": {
-      "sort": "Soort",
       "has": "Aanwezig",
       "state": "Status",
-      "by": "Door",
-      "from": "Van",
-      "newest": "Gedownload",
       "length": "Lengte",
       "size": "Grootte",
       "arrived": "Geleverd als",
@@ -207,15 +202,9 @@
     "found": "Gevonden in {count, plural, one {# video} other {# video's}}",
     "noMatch": "In geen enkele video wordt “{words}” gezegd.",
     "unread": "Zoeken is niet gelukt. Probeer het opnieuw.",
-    "show": {
-      "with": "Met transcript",
-      "without": "Zonder transcript"
-    },
     "from": "Een transcript krijg je bij de ondertiteling die je downloadt.",
     "fromFolders": "Een transcript krijg je bij de ondertiteling die je downloadt en bij die in je eigen mappen.",
     "getAll": "{count, plural, one {Ondertiteling voor # video ophalen…} other {Ondertiteling voor alle # video's ophalen…}}",
-    "none": "Nog geen transcripten.",
-    "allHave": "Elke video heeft een transcript.",
     "places": "Waar het wordt gezegd",
     "morePlaces": "{count, plural, one {Nog # plek} other {Nog # plekken}}",
     "description": "In de beschrijving"

@@ -1,24 +1,14 @@
 // A coming feature's preview page: what it will do, when, and the ways on.
-// It is a page like any screen's, never a disabled one. "I want this" sends
-// the person's vote to Arroxy's makers, which the core sends (view/votes.ts),
-// and only after they have said yes to what the vote carries (its feature's
-// name beside the app and machine line every report has, no diagnostics, no
-// contact), here or once for all with "Don't ask again"; it then says it was
-// noted and shows no count.
-import { Fragment, useEffect, useRef, useState } from "react";
-import { CircleAlert, CircleCheck, ThumbsUp } from "lucide-react";
-import { DontAskAgain } from "@/components/dont-ask";
+// It is a page like any screen's, never a disabled one.
+import { Fragment } from "react";
 import { Button } from "@/components/ui/button";
 import { Mascot } from "@/components/mascot";
 import { Page } from "@/components/page";
-import { Spinner } from "@/components/ui/spinner";
 import { useText } from "@/i18n";
-import { setAsks, useAsks } from "@/view/asking";
-import { COMING, comingOf, inStage } from "@/view/coming";
+import { useOff } from "@/store";
+import { COMING, comingOf, stillComing } from "@/view/coming";
 import type { At, Screen } from "@/view/nav";
-import { useSendVote, useVotes, useVoting, voteKey } from "@/view/votes";
-
-type Vote = "idle" | "asking" | "sending" | "failed";
+import { WantThis } from "./WantThis";
 
 /**
  * `names` joined as `lang` joins a list, each name by its place, in the pieces
@@ -41,130 +31,6 @@ const joined = (lang: string, names: ReadonlyArray<string>) => {
   return pieces;
 };
 
-/** "I want this": a click asks, the yes sends, and a sent vote is noted; with asking off, a click sends. */
-function WantThis({
-  id,
-  name,
-  startAsking,
-  go,
-}: {
-  id: string;
-  name: string;
-  startAsking: boolean;
-  go: (s: Screen, at?: At) => void;
-}) {
-  const x = useText();
-  const { sent, sending } = useVotes();
-  const ask = useAsks()("vote");
-  const voting = useVoting();
-  const send = useSendVote();
-  const [vote, setVote] = useState<Vote>(startAsking && ask ? "asking" : "idle");
-  const [never, setNever] = useState(false);
-  const live = useRef(true);
-  useEffect(() => {
-    live.current = true;
-    return () => {
-      live.current = false;
-    };
-  }, []);
-  // Focus goes to what the person is answering, and back to the button they asked with.
-  const want = useRef<HTMLButtonElement>(null);
-  const yes = useRef<HTMLButtonElement>(null);
-  const asked = useRef(false);
-  useEffect(() => {
-    if (vote === "asking" || vote === "failed") yes.current?.focus();
-    else if (vote === "idle" && asked.current) want.current?.focus();
-  }, [vote]);
-  const go_ = (stop: boolean) => {
-    setVote("sending");
-    void send({ kind: "feature", id }).then((end) => {
-      if (end === "went" && stop) setAsks("vote", false);
-      if (live.current && end !== "went") setVote("failed");
-    });
-  };
-  // Not now: nothing is kept, a ticked Don't ask again included.
-  const back = () => {
-    setNever(false);
-    setVote("idle");
-  };
-  if (!voting) return null;
-  if (sent.includes(voteKey({ kind: "feature", id })))
-    return (
-      <div className="flex flex-col gap-2">
-        <p role="status" className="flex items-center gap-2 text-sm">
-          <CircleCheck className="size-4 shrink-0 text-success" aria-hidden />
-          {x.t("coming.vote.noted")}
-        </p>
-        {ask ? null : (
-          <p className="flex flex-col items-start gap-2 border-s ps-3 text-xs text-muted-foreground">
-            {x.t("coming.vote.offNote")}
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={() => go("settings", { settings: "asks.vote" })}
-            >
-              {x.t("coming.vote.openSettings")}
-            </Button>
-          </p>
-        )}
-      </div>
-    );
-  if (vote === "idle" || vote === "sending")
-    return (
-      <div>
-        <Button
-          ref={want}
-          variant="outline"
-          disabled={vote === "sending" || sending.includes(voteKey({ kind: "feature", id }))}
-          onClick={() => {
-            if (ask) {
-              asked.current = true;
-              setVote("asking");
-            } else go_(false);
-          }}
-        >
-          {vote === "sending" ? <Spinner aria-hidden /> : <ThumbsUp aria-hidden />}
-          {x.t("coming.vote.want")}
-        </Button>
-      </div>
-    );
-  return (
-    <div
-      role="group"
-      aria-label={x.t("coming.vote.want")}
-      className="flex flex-col gap-3"
-      onKeyDown={(e) => {
-        // Escape steps back: nothing was sent, and nothing is.
-        if (e.key !== "Escape") return;
-        e.stopPropagation();
-        back();
-      }}
-    >
-      {vote === "failed" ? (
-        <p role="alert" className="flex items-start gap-2 text-sm text-destructive">
-          <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-          {x.t("coming.vote.failed")}
-        </p>
-      ) : (
-        <>
-          <p className="text-sm text-muted-foreground">
-            {x.t("coming.vote.ask", { feature: name })}
-          </p>
-          <DontAskAgain checked={never} onChange={setNever} />
-        </>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <Button ref={yes} variant="outline" onClick={() => go_(never)}>
-          {x.t(vote === "failed" ? "coming.vote.retry" : "coming.vote.send")}
-        </Button>
-        <Button variant="outline" onClick={back}>
-          {x.t("coming.vote.cancel")}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
 export function ComingPage({
   id,
   ask = false,
@@ -177,7 +43,8 @@ export function ComingPage({
 }) {
   const x = useText();
   const entry = (id === undefined ? undefined : comingOf(id)) ?? COMING[0];
-  const others = inStage(entry.stage).filter((c) => c.id !== entry.id);
+  const off = useOff();
+  const others = stillComing(off).filter((c) => c.stage === entry.stage && c.id !== entry.id);
   const name = x.t(`coming.${entry.id}.name`);
   return (
     <Page title={name}>
@@ -194,7 +61,7 @@ export function ComingPage({
           <li>{x.t(`coming.${entry.id}.point1`)}</li>
           <li>{x.t(`coming.${entry.id}.point2`)}</li>
         </ul>
-        <WantThis id={entry.id} name={name} startAsking={ask} go={go} />
+        <WantThis id={entry.id} name={name} startAsking={ask} />
         {others.length === 0 ? null : (
           <p className="text-xs text-muted-foreground">
             <span>{x.t(`coming.also.${entry.stage}`)}</span>{" "}

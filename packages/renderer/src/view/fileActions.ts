@@ -4,7 +4,7 @@
 // (`plan`'s `outcome` and `also`); this only fills and arranges.
 import { forward } from "@arroxy/contract/decode";
 import { fillSlots } from "@arroxy/client/slots";
-import type { Action, Fill, Plan, Result } from "@/store";
+import type { Action, Fill, Plan, Result, Store, Toast } from "@/store";
 import type { Below, Beneath } from "./choices";
 import { slotOf, slotValue } from "./slots";
 
@@ -156,3 +156,38 @@ export const turned = (draft: Obj, r: { readonly row: Also; readonly off: boolea
   ...draft,
   ...(r.off ? (r.row.on ?? {}) : r.row.off),
 });
+
+/** `a`, a copy of one result's file, as the same of the result `id`, refused where it would change that file itself. */
+const actionOn = (a: Action, id: string): Action =>
+  ({
+    ...a,
+    call: { ...(a.call as object), inputs: [{ _tag: "result", id }], noDelete: true },
+  }) as unknown as Action;
+
+/**
+ * Sends `a`, a copy of one result's file, for each of `results`, by id, with the
+ * same `fills`, one after another, since the core takes a file's copy as an add
+ * of its own: how many were added, how many were left alone, since the core
+ * sorts each by itself and the same choices would change that file in place, what
+ * kept others out, once for each reason, and whether the core stopped answering,
+ * after which the rest aren't tried.
+ */
+export const sendCopies = async (
+  send: Store["send"],
+  a: Action,
+  results: ReadonlyArray<string>,
+  fills: ReadonlyArray<Fill>,
+) => {
+  let count = 0;
+  let kept = 0;
+  const lines = new Map<string, NonNullable<Toast["lines"]>[number]>();
+  for (const id of results) {
+    const r = await send(actionOn(a, id), fills, { quiet: true });
+    if (r?.unknown) return { count, kept, lines: [...lines.values()], unknown: true };
+    if (r?.added?.length) count++;
+    const said = r?.said?.lines ?? [];
+    if (said.some((l) => l.code === "would_delete")) kept++;
+    else for (const l of said) lines.set(JSON.stringify(l), l);
+  }
+  return { count, kept, lines: [...lines.values()], unknown: false };
+};

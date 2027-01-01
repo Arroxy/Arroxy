@@ -5,6 +5,7 @@
 // (client `forGood.ts`), as after any removal.
 import { useCallback, useMemo, useRef, useState } from "react";
 import { afterForGood, type ForGood, forGoodOf } from "@arroxy/client/forGood";
+import { bothForget, forgetsIn } from "@arroxy/client/forgets";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -23,6 +24,7 @@ import { focusFromNowhere } from "@/lib/focus";
 import { useReadable } from "@/lib/readable";
 import { shared } from "@/lib/shared";
 import { type Action, type ActedOn, useStoreNow, type WriteReport } from "@/store";
+import { ForgetsLine } from "./forgets";
 import { keyOf } from "./itemKey";
 import { skipsOf, unsavedBy, unsavedToast } from "./refused";
 import { FilesForGood } from "./trash";
@@ -34,6 +36,8 @@ type Asking = {
   readonly id: number;
   /** The things it is about, by their keys. */
   readonly of: ReadonlyArray<string>;
+  /** How many files of the person's own were picked with them, which no trash here takes. */
+  readonly own: number;
 } & (
   | { readonly _tag: "counting" }
   | { readonly _tag: "listed"; readonly report: WriteReport; readonly after: () => void }
@@ -83,6 +87,8 @@ const together = (report: WriteReport) => {
     // Whether some of it may be the person's own, from before Arroxy recorded who asked for
     // what: that goes only with the box ticked.
     older: asked.some((q) => q.unknown !== undefined),
+    forgets: forgetsIn(report),
+    unknownForgets: forgetsIn(report, "unknownToo"),
     unknown: sum((q) => q.unknown?.things),
     unknownFiles: sum((q) => q.unknown && q.unknown.files - q.unknown.notFound),
   };
@@ -103,25 +109,18 @@ function useSending() {
       );
       if (left.length > 0) store().toast({ key: "toast.notTrashed", lines: left });
     };
-    const settle = (id: number, of: Asking["of"], report: WriteReport) => {
+    const settle = ({ id, of, own }: Pick<Asking, "id" | "of" | "own">, report: WriteReport) => {
       const asked = forGoodOf(report);
       if (asked === undefined) return tell(report.results);
-      put({ _tag: "for_good", id, of, report, asked });
+      put({ _tag: "for_good", id, of, own, report, asked });
     };
-    const send = async (
-      { id, of }: Asking,
-      batch: ReadonlyArray<unknown>,
-      before?: WriteReport,
-    ) => {
+    const send = async (said: Asking, batch: ReadonlyArray<unknown>, before?: WriteReport) => {
+      const { of } = said;
       going.set(new Set([...going.get(), ...of]));
       try {
         const report = await store().send(removal(batch));
         if (report === undefined) return;
-        settle(
-          id,
-          of,
-          before === undefined ? report : (afterForGood(before, report) as WriteReport),
-        );
+        settle(said, before === undefined ? report : (afterForGood(before, report) as WriteReport));
       } catch (e) {
         failed(e);
         if (before !== undefined) tell(before.results);
@@ -131,10 +130,11 @@ function useSending() {
         going.set(left);
       }
     };
-    const trash = async (items: ReadonlyArray<ActedOn>, after: () => void) => {
+    const trash = async (items: ReadonlyArray<ActedOn>, own: number, after: () => void) => {
       const id = ++questions;
       const of = items.map((i) => keyOf(i.ref));
-      put({ _tag: "counting", id, of });
+      const about = { id, of, own };
+      put({ _tag: "counting", ...about });
       const batch = items.map((i) => ({ ref: i.ref, revision: i.revision }));
       try {
         const report = await store().send(removal(batch), [], { dryRun: true });
@@ -145,12 +145,12 @@ function useSending() {
         // With no file for the trash, only what may go for good is left to ask.
         const judged = report.results.some((r) => r.trash !== undefined);
         if (judged && (files + gone > 0 || older || forGoodOf(report) === undefined)) {
-          put({ _tag: "listed", id, of, report, after });
+          put({ _tag: "listed", ...about, report, after });
           // One the core asks nothing about, such as one changed since, stays.
           return tell(report.results.filter((r) => r.trash === undefined));
         }
         if (forGoodOf(report) === undefined) drop(id);
-        settle(id, of, report);
+        settle(about, report);
       } catch (e) {
         if (!waits(id)) return;
         drop(id);
@@ -163,12 +163,17 @@ function useSending() {
 
 /**
  * Moves Library entries to the trash, asking first in the window's
- * `LibraryTrash`. `after` is called once files are on their way, as a
- * selection's end is.
+ * `LibraryTrash`. `own`: how many files of the person's own were picked with
+ * them, which the question says stay.  `after` is called once files are on
+ * their way, as a selection's end is.
  */
-export const useItemTrash = (): ((items: ReadonlyArray<ActedOn>, after: () => void) => void) => {
+export const useItemTrash = (): ((
+  items: ReadonlyArray<ActedOn>,
+  own: number,
+  after: () => void,
+) => void) => {
   const { trash } = useSending();
-  return useCallback((items, after) => void trash(items, after), [trash]);
+  return useCallback((items, own, after) => void trash(items, own, after), [trash]);
 };
 
 /** The window's one dialog of the questions `useItemTrash` asks, beside every screen. */
@@ -196,6 +201,10 @@ function Asked({ said, open }: { said: Asking; open: boolean }) {
   };
   const listed = said._tag === "listed" ? together(said.report) : undefined;
   const files = (listed?.files ?? 0) + (unknownToo ? (listed?.unknownFiles ?? 0) : 0);
+  const forgets =
+    said._tag === "for_good"
+      ? said.asked.forgets
+      : listed && bothForget(listed.forgets, unknownToo ? listed.unknownForgets : undefined);
   const nothing =
     listed !== undefined && files + listed.gone === 0 && !(unknownToo && listed.older);
   const forGood = said._tag === "for_good" ? said.asked.files : [];
@@ -252,6 +261,10 @@ function Asked({ said, open }: { said: Asking; open: boolean }) {
             {listed !== undefined && listed.gone > 0 ? (
               <span className="block">{x.t("library.trash.gone", { count: listed.gone })}</span>
             ) : null}
+            {said._tag !== "for_good" && said.own > 0 ? (
+              <span className="block">{x.t("library.trash.yours", { count: said.own })}</span>
+            ) : null}
+            {forgets === undefined ? null : <ForgetsLine of={forgets} />}
           </DialogDescription>
         </DialogHeader>
         <FilesForGood files={forGood} />

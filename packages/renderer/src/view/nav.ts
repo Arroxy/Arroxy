@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useRef } from "react";
 import type { Feature } from "@arroxy/contract/features";
 import { Covered } from "@/components/cover";
 import { shared } from "@/lib/shared";
-import type { Action, Result } from "@/store";
+import type { Action, BesideFile, Result } from "@/store";
 import type { LineId } from "./siteProfile";
 
 export type Screen =
@@ -22,7 +22,7 @@ export type Screen =
   // A checkout's app's contact sheet (dev/Scenarios.tsx), never in a package's.
   | "scenarios";
 /** Where on a screen to land, such as the profile a pencil edits. */
-/** `settings`: `about`, `updates`, `appearance` and `speed`, the pages that hold them; `hotkey` and `command`, the rows of the shortcut and of the `arroxy` command; `choice.<key>`, that one of the user's defaults; `route`, the proxy's row; `encoders`, the row that converts on the graphics card; `asks.vote`, the switch of a vote's question; `links`, Profiles for links; `site_key.<site>`, that site's own key's row. */
+/** `settings`: `about`, `updates`, `appearance`, `ai` and `speed`, the pages that hold them; `hotkey` and `command`, the rows of the shortcut and of the `arroxy` command; `choice.<key>`, that one of the user's defaults; `route`, the proxy's row; `encoders`, the row that converts on the graphics card; `asks.vote`, the switch of a vote's question; `links`, Profiles for links; `site_key.<site>`, that site's own key's row. */
 /** `coming`: the id of the coming entry (view/coming.ts) whose page shows. */
 export type At = {
   readonly profile?: string;
@@ -38,7 +38,7 @@ export type At = {
   readonly lines?: ReadonlyArray<LineId>;
   /** With `settings: "links"`: the profile whose page led there, which the page leads back to. */
   readonly from?: string;
-  /** With `library`: the list whose page shows, such as a course; none, the entries. */
+  /** With `library`: the list whose page shows, such as a course; none, the entries.  With `transcripts`: the playlist whose page of texts shows, or, with `item`, the one it was opened from. */
   readonly list?: { readonly site: string; readonly id: string };
   /** With `queue`: the download whose details open, such as the copy Watch's Already in Downloads shows. */
   readonly task?: string;
@@ -54,13 +54,19 @@ export type At = {
   readonly own?: string;
   /** With `tab`, `result` or `own`: the moment its transcript opens at. */
   readonly moment?: Moment;
+  /** With `transcripts`, and `item` or `list`: where in the Library it was opened, which it leads back to. */
+  readonly inLibrary?: At;
+  /** With `transcripts` and `item`: what stands beside the text. */
+  readonly side?: "summary" | "chat";
+  /** With `transcripts` and `item`: the text opens on the languages it can be translated into. */
+  readonly languages?: true;
   /** With `task`, a list: its details open on the files it left out. */
   readonly leftOut?: true;
   /** With `task`: its details open on that row of its choices. */
   readonly row?: ChoicesRow;
   /** With `signIns`: the site whose row shows, as a sign-in's Sign in on Sites names it. */
   readonly site?: string;
-  /** With `signIns`: Sign in to a site… opens, as Choose sites does. */
+  /** With `signIns`: Sign in to a site… opens, as Choose sites does.  With `transcripts` and a `list`: its search box is ready to type in. */
   readonly search?: boolean;
 };
 /** A moment a search found: when, or none for all of them, the words that found it, and which transcript says them where the current one doesn't. */
@@ -76,6 +82,7 @@ export type SettingsAt =
   | "asks.vote"
   | "encoders"
   | "links"
+  | "ai"
   | "updates"
   | "appearance"
   | "speed"
@@ -164,20 +171,46 @@ export const useNotesPane = () => useContext(NotesPaneCtx);
 
 // The Library entry whose details the side pane shows, by its key (view/libraryEntries.ts).
 const itemShown = shared<string | undefined>(undefined);
-/** Whether that entry's details show now, asked once something it waited for ended. */
-export const itemPaneShows = (key: string) => itemShown.get() === key;
+/**
+ * The document that shows in the place of the details of the entry `of`, by its key, until
+ * the person goes back to them or the pane shows something else.
+ */
+export const documentShown = shared<{ readonly of: string; readonly file: BesideFile } | undefined>(
+  undefined,
+);
+/** Whether that entry's details show now, asked once something it waited for ended; not while a document is read in their place. */
+export const itemPaneShows = (key: string) =>
+  itemShown.get() === key && documentShown.get() === undefined;
+const showItem = (key: string | undefined) => {
+  documentShown.set(undefined);
+  itemShown.set(key);
+};
 /** The Library entry whose details show beside the Library, and what shows another's, or with none closes them. */
-export const useItemPane = () => ({ shown: itemShown.use(), show: itemShown.set });
+export const useItemPane = () => ({ shown: itemShown.use(), show: showItem });
+/** The list whose page shows, and whether a thing, by its key, stands on it: what is played from its details is played in it. */
+export const pageShown = shared<
+  | {
+      readonly list: NonNullable<At["list"]>;
+      readonly has: (key: string) => boolean;
+    }
+  | undefined
+>(undefined);
 /** In place of an entry's key: the pane holds the person's own folders. */
 export const FOLDERS = "folders";
 
 /**
  * An action that asks in the side pane (screens/actions) beside any screen:
  * one on a downloaded file, with the result it acts on, both as the row's
- * menu read them, the pane following the result from there; or, with no
+ * menu read them, the pane following the result from there, and with `also` on
+ * others with it; or, with no
  * result, Limit speed… or Get subtitles on several downloads.
  */
-export type ActionShown = { readonly action: Action; readonly result?: Result };
+export type ActionShown = {
+  readonly action: Action;
+  readonly result?: Result;
+  /** Other results the same is made of, with the same choices, by id. */
+  readonly also?: ReadonlyArray<string>;
+};
 /** What tells one shown action from another, so a new one opens fresh. */
 export const shownKey = (a: ActionShown) =>
   `${a.result?.ref.id ?? JSON.stringify(a.action.call)} ${a.action.code}`;

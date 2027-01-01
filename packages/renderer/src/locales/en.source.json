@@ -124,9 +124,9 @@
     },
     "chip": {
       "media": {
-        "text": "Media",
-        "note": "Button over the Library that shows everything but plain files: videos, music, podcasts, courses, documents. The first one, picked at the start.",
-        "limit": 12
+        "text": "Everything",
+        "note": "First line of the Library's column of filters: everything but plain files: videos, music, podcasts, courses, documents. Picked at the start.",
+        "limit": 20
       },
       "videos": {
         "text": "Videos",
@@ -249,6 +249,10 @@
       "text": "{count, plural, one {# {word, select, lessons {lesson} tracks {track} episodes {episode} videos {video} other {item}}} other {# {word, select, lessons {lessons} tracks {tracks} episodes {episodes} videos {videos} other {items}}}}",
       "note": "How many things a course, album, podcast or playlist in the Library holds, such as 10 tracks. {word} is what the list's things are called: lessons of a course, tracks of an album, episodes of a podcast or show, videos of a playlist or channel, else items."
     },
+    "sectionCount": {
+      "text": "{count, number} of {total, number}",
+      "note": "At the end of a section's heading on a course's page, after a thin bar: how many of its lessons the person has played to the end, of how many, such as “2 of 3”."
+    },
     "thingsOf": {
       "text": "{count} of {total, plural, one {# {word, select, lessons {lesson} tracks {track} episodes {episode} videos {video} other {item}}} other {# {word, select, lessons {lessons} tracks {tracks} episodes {episodes} videos {videos} other {items}}}}",
       "note": "How many things of a list arrived, out of all it holds, such as 22 of 24 lessons. {word} is what the list's things are called: lessons of a course, tracks of an album, episodes of a podcast or show, videos of a playlist or channel, else items."
@@ -313,10 +317,6 @@
       "text": "Downloaded",
       "note": "Heading in the Library's filter menu over the time spans Any time, Today, Past 7 days, Past 30 days: when the thing was downloaded."
     },
-    "hidden": {
-      "text": "Hidden",
-      "note": "Heading in the Library's filter menu over the filter Taken out: things the person hid from the Library."
-    },
     "saidIn": {
       "text": "Said in {count, plural, one {# video} other {# videos}}",
       "note": "Button under the Library's search box once words are typed: in how many downloaded videos somebody says these words, by their transcripts. It opens the Transcripts screen with the search done."
@@ -331,7 +331,7 @@
     },
     "takes": {
       "text": "{label} ({count})",
-      "note": "A button for several picked things that only some of them take. {label} is the button's words, such as Take out of the Library; {count}, how many it takes."
+      "note": "A button for several picked things, with how many its press takes, where that is fewer than are picked, or how many transcripts it makes or translates. {label} is the button's words, such as Take out of the Library; {count}, how many it takes."
     },
     "openList": {
       "text": "Show what's in it",
@@ -428,13 +428,13 @@
       "list": {
         "text": "Nothing in this list",
         "note": "A list's page in the Library when it holds nothing to show."
+      },
+      "notNamed": {
+        "text": "No name here has “{text}” in it.",
+        "note": "In place of the Library's entries when the searched words are in no name, though some videos say them. {text} is what the person typed. The button under it says in how many videos it is said, and leads to them."
       }
     },
     "fact": {
-      "sort": {
-        "text": "Kind",
-        "note": "Label in a Library entry's details: whether it is an album, a course, a playlist and so on."
-      },
       "has": {
         "text": "Has",
         "note": "Label in a list's details in the Library: how many of its things are there, such as 22 of 24 lessons."
@@ -442,18 +442,6 @@
       "state": {
         "text": "State",
         "note": "Label in a thing's details in the Library: what is wrong with its file, such as Not found."
-      },
-      "by": {
-        "text": "By",
-        "note": "Label in a Library entry's details: the channel or artist who made it."
-      },
-      "from": {
-        "text": "From",
-        "note": "Label in a Library entry's details: the site it was downloaded from."
-      },
-      "newest": {
-        "text": "Downloaded",
-        "note": "Label in a Library entry's details: the day it, or the newest thing of a list, was downloaded."
       },
       "length": {
         "text": "Length",
@@ -535,6 +523,10 @@
         "text": "{count, plural, one {and # more} other {and # more}}",
         "note": "Last line of the list of things that stay, in the trash question: how many aren't named."
       },
+      "yours": {
+        "text": "{count, plural, one {A file of your own stays where it is.} other {# files of your own stay where they are.}}",
+        "note": "Line in the question 'Move 4 files to the trash?'. {count} is how many of the picked entries' files are the person's own, from their own folders, which Arroxy never moves or deletes."
+      },
       "unknown": {
         "text": "{count, plural, =0 {Move older ones too} one {Move # older one too} other {Move # older ones too}}",
         "note": "Checkbox in the trash question of a list, off at first: also moves videos downloaded before Arroxy kept track of which ones the person added by themselves."
@@ -610,6 +602,38 @@
       "getting": {
         "text": "{count, plural, one {Getting the missing one} other {Getting the # missing}}",
         "note": "Message after the button that downloads all that is missing of a list, with the button Show, which opens Downloads."
+      },
+      "allSaid": {
+        "text": "They have their transcripts already, or nothing to make one of.",
+        "note": "Message after Make transcripts on several picked things in the Library, where nothing was left to make."
+      },
+      "allTranslated": {
+        "text": "{count, plural, one {Nothing to translate: it is in {language} already.} other {Nothing to translate: they are in {language} already.}}",
+        "note": "Brief pop-up after the person asked to translate the transcript of one video or song, or those of several or of whole lists, and each one's transcript or translation in that language is there already. {count} is how many; {language} is a language's name."
+      },
+      "translating": {
+        "text": "{count, plural, one {It is being translated into {language} already.} other {# are being translated into {language} already.}}",
+        "note": "Brief pop-up after the person asked to translate the transcript of one video or song, or those of several or of whole lists, while Arroxy is translating them into that language: nothing new was begun. {count} is how many are being translated or wait for their turn; {language} is a language's name."
+      },
+      "noneToMake": {
+        "text": "None of them has a video on this computer now.",
+        "note": "Message after Extract audio or Convert on several picked things in the Library, where no video file of them is there."
+      },
+      "copies": {
+        "text": "{count, plural, one {Making # file. It shows with its video once it's done.} other {Making # files. Each shows with its video once it's done.}}",
+        "note": "Message after Extract audio or Convert on several picked things in the Library, with the button Show, which opens Downloads, where they are being made. Each new file then stands in the details of the video it was made from."
+      },
+      "copiesSome": {
+        "text": "{count, plural, one {Making # file.} other {Making # files.}} {kept, plural, one {# stays as it is, since these choices would change the file itself. Do that from its own details.} other {# stay as they are, since these choices would change the files themselves. Do that from each one's own details.}}",
+        "note": "The message after Convert on several picked things in the Library, where some are left alone ({kept}): with the choices made, they would be changed themselves instead of copied. Details is the pane that opens on a thing."
+      },
+      "copiesNone": {
+        "text": "No copies made: these choices would change the files themselves. Do that from each one's own details.",
+        "note": "Message after Convert on several picked things in the Library, where with the choices made every file would be changed itself instead of copied, which Arroxy does for one at a time only."
+      },
+      "copiesUnknown": {
+        "text": "Arroxy stopped answering after {count} of {all}. Look in Downloads before you make the rest.",
+        "note": "Message when contact was lost while files were being made of several picked things: {count} of {all} were surely started; the next one may or may not have been."
       }
     },
     "viewAs": {
@@ -682,9 +706,25 @@
         "text": "Sync this folder",
         "note": "In a folder's menu in the Library's Folders: looks through this one for new, changed and missing files."
       },
+      "courses": {
+        "text": "Courses in it",
+        "note": "Over a list of ticks in Folders, under one of the person's own folders: the folders inside it that Arroxy shows as courses, each with a tick the person can take off."
+      },
+      "moreCourses": {
+        "text": "{count, plural, one {Show # more} other {Show # more}}",
+        "note": "The button under that list, where the folder holds many courses: shows the rest of them."
+      },
       "forget": {
         "text": "{count, plural, one {Forget the file not found} other {Forget the # files not found}}",
         "note": "In a folder's menu in the Library's Folders: the Library no longer shows the files that weren't there when Arroxy last looked. No file is deleted."
+      },
+      "forgetAsk": {
+        "text": "{count, plural, one {Forget the file not found?} other {Forget the # files not found?}}",
+        "note": "Question in a folder's row, asked only where transcripts Arroxy made of those files would be deleted. Plural by count."
+      },
+      "forgetYes": {
+        "text": "Forget",
+        "note": "The button that says yes to 'Forget the files not found?'."
       },
       "readAgain": {
         "text": "{count, plural, one {Try again to read # file} other {Try again to read # files}}",
@@ -699,7 +739,7 @@
         "note": "Question in the Library's Folders. {name} is the folder's name."
       },
       "takeOutSays": {
-        "text": "Your files stay where they are, untouched.",
+        "text": "Your files stay where they are, untouched, and so do your notes. Arroxy forgets what you played there and which folders are courses.",
         "note": "Under the question whether to take a folder out of the Library."
       },
       "takeOutYes": {
@@ -735,6 +775,349 @@
       "dated": {
         "text": "File from",
         "note": "Label in the details of a thing in the Library that lies only in the person's own folder, before the day its file was last changed. It was never downloaded by Arroxy."
+      },
+      "manage": {
+        "text": "About your folders",
+        "note": "Name and tooltip of an icon button beside the heading Your folders in the Library's column of filters; it opens a pane that says how each folder stands, where one can be taken out."
+      }
+    },
+    "column": {
+      "what": {
+        "text": "What",
+        "note": "Heading in the Library's column of filters over the kinds of things: Everything, Videos, Music, Films."
+      },
+      "single": {
+        "text": "Single",
+        "note": "Line of the Library's column of filters, under Everything: only things that are no list, such as one video or one song.",
+        "limit": 20
+      },
+      "lists": {
+        "text": "Lists",
+        "note": "Line of the Library's column of filters, under Everything: only lists, such as playlists, albums and channels.",
+        "limit": 20
+      },
+      "videos": {
+        "text": "Single videos",
+        "note": "Line of the Library's column of filters, under Videos: only videos by themselves, no playlists or channels.",
+        "limit": 20
+      },
+      "songs": {
+        "text": "Songs",
+        "note": "Line of the Library's column of filters, under Music: only songs by themselves, no albums or playlists.",
+        "limit": 20
+      },
+      "playlist": {
+        "text": "Playlists",
+        "note": "Line of the Library's column of filters, under Videos and under Music: only playlists.",
+        "limit": 20
+      },
+      "album": {
+        "text": "Albums",
+        "note": "Line of the Library's column of filters, under Music: only albums.",
+        "limit": 20
+      },
+      "channel": {
+        "text": "Channels",
+        "note": "Line of the Library's column of filters, under Videos: only whole channels.",
+        "limit": 20
+      },
+      "said": {
+        "text": "What is said",
+        "note": "Heading in the Library's column of filters over With a transcript and Without one."
+      },
+      "kept": {
+        "text": "With a transcript",
+        "note": "Line of the Library's column of filters: only things whose spoken words Arroxy has as text.",
+        "limit": 24
+      },
+      "none": {
+        "text": "Without one",
+        "note": "Line of the Library's column of filters, under With a transcript: only videos and sounds whose spoken words Arroxy doesn't have as text.",
+        "limit": 24
+      },
+      "noneLong": {
+        "text": "Without a transcript",
+        "note": "Over the Library's pictures, naming the filter that is on: only videos and sounds whose spoken words Arroxy doesn't have as text."
+      },
+      "allSites": {
+        "text": "All {count, number} sites",
+        "note": "Button under the first few websites in the Library's column of filters; it shows the rest. {count} is how many there are, always more than 8."
+      },
+      "clear": {
+        "text": "Clear",
+        "note": "Button over the Library's pictures, beside the names of the filters that are on; it takes them all off."
+      },
+      "order": {
+        "text": "Order",
+        "note": "Name of the button over the Library's pictures that opens the orders to pick from, such as Newest first."
+      },
+      "on": {
+        "text": "Filters, {count, number} on",
+        "note": "Name of the button that opens the Library's filters in a narrow window, while some are on. {count} is how many."
+      },
+      "collections": {
+        "text": "Collections",
+        "note": "Heading over a group of lines in the Library's filter column: what the person grouped themselves. For now it holds one line, Favourites, which Arroxy does not have yet."
+      },
+      "hide": {
+        "text": "Hide filters",
+        "note": "Name and tooltip of a button over the Library's entries: hides the column of filters beside them."
+      },
+      "show": {
+        "text": "Show filters",
+        "note": "Name and tooltip of the same button while the column of filters is hidden: shows it again."
+      }
+    },
+    "order": {
+      "newest": {
+        "text": "Newest first",
+        "note": "An order of the things in the Library: by when they were downloaded, the newest first."
+      },
+      "oldest": {
+        "text": "Oldest first",
+        "note": "An order of the things in the Library: by when they were downloaded, the oldest first."
+      },
+      "name": {
+        "text": "By name",
+        "note": "An order of the things in the Library: by name, from A to Z."
+      },
+      "name_back": {
+        "text": "By name, from the end",
+        "note": "An order of the things in the Library: by name, from Z to A."
+      },
+      "largest": {
+        "text": "Largest first",
+        "note": "An order of the things in the Library: by the size of their files."
+      },
+      "smallest": {
+        "text": "Smallest first",
+        "note": "An order of the things in the Library: by the size of their files."
+      }
+    },
+    "makeTexts": {
+      "text": "Make transcripts",
+      "note": "Button over the Library while several things are picked: Arroxy makes the transcripts of those that have none yet. “Transcript” is the text of what is said in a video or sound."
+    },
+    "details": {
+      "read": {
+        "text": "Read",
+        "note": "Label before a row of buttons in a thing's details in the Library: what can be done with what is said in it, such as Watch and read, Summary, Ask. A verb, as in “to read”; short."
+      },
+      "make": {
+        "text": "Make",
+        "note": "Label before a row of buttons in a thing's details in the Library: what can be made of a video, such as Trim, Extract audio, Convert. A verb; short."
+      },
+      "watchRead": {
+        "text": "Watch and read",
+        "note": "Button in a video's details in the Library: opens the video with its transcript beside it, at the same second."
+      },
+      "listenRead": {
+        "text": "Listen and read",
+        "note": "Button in a song's or a podcast's details in the Library: opens the sound with its transcript beside it, at the same second."
+      },
+      "ask": {
+        "text": "Ask",
+        "note": "Button in a video's details in the Library: opens the video with a chat beside it, where the person asks an AI about what is said. A verb; short."
+      },
+      "searchIn": {
+        "text": "Search in it",
+        "note": "Button in a list's details in the Library, such as a course's or an album's: opens the page of its transcripts, ready to search what all of its things say."
+      },
+      "beside": {
+        "text": "Files that go with it",
+        "note": "Name, for screen readers, of a row of small buttons in the details of a lesson or a course in the Library: the PDFs and other documents that lie beside it in the person's own folder, each a button that opens it."
+      },
+      "besideMore": {
+        "text": "{count, plural, one {# more file} other {# more files}}",
+        "note": "Last button of that row of documents when there are many: shows the rest of them."
+      },
+      "besideRest": {
+        "text": "{count, plural, one {# more is} other {# more are}} in its folder",
+        "note": "Words after that row once all it can show are there: how many more documents (PDFs and the like) lie in the course's folder on the person's computer, which are not listed."
+      },
+      "comesFrom": {
+        "text": "Where it comes from",
+        "note": "Heading in a thing's details in the Library, over its download, who made it and its page."
+      },
+      "holds": {
+        "text": "What it holds",
+        "note": "Heading over the first few lessons, songs, episodes or videos of a list, in its details in the Library."
+      },
+      "downloaded": {
+        "text": "Downloaded: {day}",
+        "note": "Line in a thing's details in the Library: when the file was downloaded. {day} is a date, or “today”."
+      },
+      "madeOn": {
+        "text": "Made in Arroxy: {day}",
+        "note": "Line in the details of a file that Arroxy made from another, such as a part cut from a video: when. {day} is a date, or “today”."
+      },
+      "theirs": {
+        "text": "{count, plural, one {# thing} other {# things}} from them in your Library · {site}",
+        "note": "Line under the name of a channel or an artist in a thing's details in the Library; pressed, it shows all of them. {site} is a site's name, such as YouTube."
+      },
+      "allInFolder": {
+        "text": "Show all in it",
+        "note": "Small button on the line of one of the person's own folders in a thing's details in the Library: shows everything that is in that folder."
+      },
+      "again": {
+        "text": "Get it again",
+        "note": "Line in a thing's details in the Library: downloads it once more, with other choices."
+      },
+      "againHint": {
+        "text": "In another quality, with subtitles, or with another profile",
+        "note": "Line under Get it again in a thing's details in the Library: what it is for. “Profile” is a saved set of download choices."
+      },
+      "madeFrom": {
+        "text": "Made from",
+        "note": "Heading in the details of a file that Arroxy made from another, over the file it was made from."
+      },
+      "madeOfIt": {
+        "text": "Made from it",
+        "note": "Heading in a thing's details in the Library, over its transcripts and the files Arroxy made from it, such as a cut part or its sound."
+      },
+      "transcripts": {
+        "text": "{count, plural, one {Transcript} other {Transcripts}}",
+        "note": "Line in a thing's details in the Library that opens the text of what is said in it. The number itself isn't shown."
+      },
+      "transcriptsToo": {
+        "text": "Transcripts and translations",
+        "note": "The same line where at least one of the texts is a translation."
+      },
+      "others": {
+        "text": "Its other files",
+        "note": "Heading in a thing's details in the Library, over the other files the person has of the same video or song."
+      },
+      "hasTranscript": {
+        "text": "Has a transcript",
+        "note": "Name of a small mark on a picture in the Library: there is a text of what is said in it."
+      },
+      "goOnWith": {
+        "text": "Go on with {word, select, lessons {lesson} tracks {track} episodes {episode} videos {video} other {item}} {number, number}",
+        "note": "Main button in the details of a course, album, podcast or playlist in the Library, once the person played some of it: opens the next part, or the one they stopped in, such as “Go on with lesson 3”. {number} is its number in the list; {word} is what the list's things are called: lessons of a course, tracks of an album, episodes of a podcast or show, videos of a playlist or channel, else items."
+      },
+      "goOn": {
+        "text": "Go on",
+        "note": "Main button in the details of a course or playlist in the Library, as “Go on with lesson 3”, where the part has no number in the list: opens the next part, or the one the person stopped in."
+      }
+    },
+    "translate": {
+      "title": {
+        "text": "Translate into which language?",
+        "note": "Heading of a dialog that lists languages to pick from. It came from Translate, pressed for several things picked in the Library, or for a list such as a course."
+      },
+      "what": {
+        "text": "What has a transcript here is translated. Each translation stands under its own lines.",
+        "note": "Under the heading of the dialog where the person picks the language that several transcripts are translated into: those picked that have no transcript are left out, and a translation shows line by line under the words said."
+      }
+    },
+    "pdf": {
+      "read": {
+        "text": "Read here",
+        "note": "Hint of a button with a PDF's name, in the details of a lesson or a course in the Library: a press opens the PDF in Arroxy itself, in the pane where the details are. 'Here' is in this window, as against another app."
+      },
+      "close": {
+        "text": "Close the document",
+        "note": "Name of the × button of the pane that shows a PDF: closes the pane."
+      },
+      "details": {
+        "text": "Details",
+        "note": "On the button that leads back from a PDF to the details of the lesson or course it was opened from; on a phone its name becomes 'Back to Details'.",
+        "limit": 20
+      },
+      "tools": {
+        "text": "Document tools",
+        "note": "Name, for screen readers, of the row of controls over a PDF: its page, its size and its search."
+      },
+      "page": {
+        "text": "Page",
+        "note": "Name, for screen readers, of the field that shows the number of the page in view of a PDF and takes another to go to."
+      },
+      "ofPages": {
+        "text": "of {count, number}",
+        "note": "After the field with the number of the page in view, over a PDF: 'of 300', how many pages it has. Read together as 'page 12 of 300'. Little room: keep it as short as the English."
+      },
+      "pageName": {
+        "text": "Page {page, number}",
+        "note": "Name, for screen readers, of one page of a PDF."
+      },
+      "smaller": {
+        "text": "Zoom out",
+        "note": "Hint of a button over a PDF: shows its pages smaller."
+      },
+      "larger": {
+        "text": "Zoom in",
+        "note": "Hint of a button over a PDF: shows its pages larger."
+      },
+      "fit": {
+        "text": "Fit the width",
+        "note": "Hint of a button over a PDF that stays on: its pages are as wide as the pane, and follow its width."
+      },
+      "find": {
+        "text": "Find in the document",
+        "note": "Hint of the search button over a PDF, and the placeholder of the field it opens, which looks for words in the whole PDF.",
+        "limit": 28
+      },
+      "closeFind": {
+        "text": "Close the search",
+        "note": "Hint of the × button at the end of a PDF's search field: closes the search."
+      },
+      "found": {
+        "text": "{at, number} of {count, number}",
+        "note": "Beside a PDF's search field: which of the places found is shown, and how many there are, such as '3 of 17'. Little room: keep it as short as the English."
+      },
+      "looking": {
+        "text": "Looking…",
+        "note": "Beside a PDF's search field, while the pages are still being looked through and nothing was found yet.",
+        "limit": 14
+      },
+      "notFound": {
+        "text": "Not found",
+        "note": "Beside a PDF's search field: the words are nowhere in it. A scanned book has pictures of pages and no words, so nothing is found in it.",
+        "limit": 14
+      },
+      "before": {
+        "text": "Previous match",
+        "note": "Hint of a button beside a PDF's search field: shows the place found before this one."
+      },
+      "next": {
+        "text": "Next match",
+        "note": "Hint of a button beside a PDF's search field: shows the next place found."
+      },
+      "elsewhere": {
+        "text": "Open in another app",
+        "note": "Button and hint by a PDF shown in Arroxy: opens it in the app this computer opens PDFs with."
+      },
+      "opening": {
+        "text": "Opening…",
+        "note": "In the place of a PDF's pages while it is being opened."
+      },
+      "broken": {
+        "text": "This file is damaged, or isn't a PDF, so it can't be shown here.",
+        "note": "In the place of a PDF's pages when it can't be read. Buttons under it open it in another app and show it in its folder."
+      },
+      "failed": {
+        "text": "The document couldn't be read.",
+        "note": "In the place of a PDF's pages when Arroxy's core or its drive stopped answering. A Try again button stands under it."
+      },
+      "again": {
+        "text": "Try again",
+        "note": "Button under the reason a PDF couldn't be opened: opens it once more."
+      },
+      "locked": {
+        "text": "This document has a password.",
+        "note": "Over the field that asks for the password of a PDF its author locked."
+      },
+      "password": {
+        "text": "Password",
+        "note": "Name and placeholder of the field for a PDF's own password."
+      },
+      "wrongPassword": {
+        "text": "That isn't its password.",
+        "note": "Under the password field of a PDF, after a password that didn't open it. 'Its' is the document's."
+      },
+      "unlock": {
+        "text": "Open",
+        "note": "Button under a PDF's password field: opens the PDF with the password typed."
       }
     }
   },
@@ -763,16 +1146,6 @@
       "text": "Couldn't search. Try again.",
       "note": "Line under the search box when the search failed."
     },
-    "show": {
-      "with": {
-        "text": "With a transcript",
-        "note": "Button that shows only downloaded videos that have a transcript (their speech as text). Followed by their number."
-      },
-      "without": {
-        "text": "Without one",
-        "note": "Button next to 'With a transcript' that shows only downloaded videos that have no transcript. Followed by their number."
-      }
-    },
     "from": {
       "text": "A transcript comes with the subtitles you download.",
       "note": "Line over the list on the Transcripts screen, saying how a video gets its transcript (its speech as text): Arroxy keeps the text of every subtitle track it downloads."
@@ -785,14 +1158,6 @@
       "text": "{count, plural, one {Get subtitles for # video…} other {Get subtitles for all # videos…}}",
       "note": "Button over the list of videos without a transcript. It opens a side pane that asks which languages, then gets subtitles for all of them. Plural by count."
     },
-    "none": {
-      "text": "No transcripts yet.",
-      "note": "In place of the list when no downloaded video has a transcript."
-    },
-    "allHave": {
-      "text": "Every video has a transcript.",
-      "note": "In place of the list of videos without a transcript when there are none."
-    },
     "places": {
       "text": "Where it says it",
       "note": "Accessible name of the list under a found video: the moments where the searched words are said, each with its time."
@@ -804,6 +1169,1104 @@
     "description": {
       "text": "In the description",
       "note": "Start of a line under a found video, before the words around the match: the video's description at its site has the searched words. Pressing it shows the whole description."
+    },
+    "about": {
+      "text": "Read your videos, understand them, and keep what you learned in your notes",
+      "note": "Under the big title of the Transcripts page: what the page is for."
+    },
+    "start": {
+      "library": {
+        "name": {
+          "text": "Choose from the Library",
+          "note": "The first large tile on the Transcripts page: opens the Library, showing only what has a transcript. 'Library' is the page's name in the sidebar."
+        },
+        "hint": {
+          "text": "{count, plural, one {# with a transcript} other {# with a transcript}}",
+          "note": "Under 'Choose from the Library' on its tile: how many videos, songs and playlists there have a transcript. Plural by count."
+        },
+        "none": {
+          "text": "Nothing has a transcript yet",
+          "note": "Under 'Choose from the Library' on its tile, while nothing there has a transcript. Pressed, the Library shows all there is, to make one of."
+        }
+      },
+      "openFiles": {
+        "name": {
+          "text": "Open files",
+          "note": "A large tile on the Transcripts page: opens the system's file chooser, to read a video or sound the person already has. Nothing is copied or changed."
+        },
+        "hint": {
+          "text": "Video or sound",
+          "note": "Under 'Open files' on its tile: which files can be opened."
+        }
+      },
+      "record": {
+        "name": {
+          "text": "Record a call",
+          "note": "A large tile on the Transcripts page for a feature still to come: records a call on this computer and writes down what was said."
+        },
+        "hint": {
+          "text": "You and the other side",
+          "note": "Under 'Record a call' on its tile: whose voices are recorded."
+        }
+      },
+      "memo": {
+        "name": {
+          "text": "Voice note",
+          "note": "A large tile on the Transcripts page for a feature still to come: the person speaks and Arroxy writes it down."
+        },
+        "hint": {
+          "text": "Talk, and it is written down",
+          "note": "Under 'Voice note' on its tile."
+        }
+      },
+      "watch": {
+        "name": {
+          "text": "Watch a folder",
+          "note": "A large tile on the Transcripts page for a feature still to come: new recordings in a folder get a transcript by themselves."
+        },
+        "hint": {
+          "text": "New recordings, by themselves",
+          "note": "Under 'Watch a folder' on its tile: new recordings in that folder are taken in without asking."
+        }
+      }
+    },
+    "open": {
+      "text": "Open video or sound files",
+      "note": "Title of the system's file chooser, and of the small dialog where a path is typed in a browser. Its button has the same words."
+    },
+    "opening": {
+      "text": "{count, plural, one {Opening # file…} other {Opening # files…}}",
+      "note": "While files the person picked or dropped on the Transcripts page are being read. Plural by count."
+    },
+    "opened": {
+      "text": "{count, plural, one {Opened # file} other {Opened # files}}",
+      "note": "Toast after several files were picked or dropped on the Transcripts page; the Library shows them. Plural by count."
+    },
+    "dropHint": {
+      "text": "You can also drop files anywhere on this page.",
+      "note": "At the foot of the Transcripts page: videos and sounds can be dragged onto it."
+    },
+    "dropInApp": {
+      "text": "A browser can't tell Arroxy where a dropped file is. Use Open files.",
+      "note": "Toast when a file is dropped on the Transcripts page in a browser, which hides the file's path. 'Open files' is the tile of that name on the page."
+    },
+    "away": {
+      "not_found": {
+        "text": "Moved or deleted",
+        "note": "On a video's card on the Transcripts page, in place of its details: its file isn't where it was. Its text can still be read."
+      },
+      "offline": {
+        "text": "Its drive isn't connected",
+        "note": "On a video's card on the Transcripts page, in place of its details: its file is on a drive that isn't connected."
+      }
+    },
+    "takeOff": {
+      "title": {
+        "text": "Take it off your files?",
+        "note": "Question before a file the person opened leaves the Transcripts page, asked only where transcripts Arroxy made of it would be deleted."
+      },
+      "body": {
+        "text": "The file itself stays where it is.",
+        "note": "Under 'Take it off your files?'."
+      },
+      "yes": {
+        "text": "Take it off",
+        "note": "The button that says yes to 'Take it off your files?'."
+      }
+    },
+    "read": {
+      "text": "Open in Transcripts",
+      "note": "Button over a transcript in a download's or a file's details: opens its text on the Transcripts page, with the video beside it. 'Transcripts' is the page's name in the sidebar."
+    },
+    "set": {
+      "have": {
+        "text": "{count} of {total} have a transcript",
+        "note": "On a playlist's card: how many of its downloaded videos have a transcript. {count} and {total} are numbers."
+      },
+      "search": {
+        "text": "Search in {count, plural, one {# {word, select, lessons {lesson} tracks {track} episodes {episode} videos {video} other {item}}} other {all # {word, select, lessons {lessons} tracks {tracks} episodes {episodes} videos {videos} other {items}}}}",
+        "note": "Placeholder of the search box on the Transcripts page of one list, such as a course or an album: it looks through what all of its things say. # is how many it has here; {word} is what the list calls them and is never shown itself."
+      },
+      "allHave": {
+        "text": "{count, plural, one {The one in it has a transcript} other {All # have a transcript}}",
+        "note": "Line on a list's page of transcripts, with a check mark: nothing is left to make. # is how many videos, songs or episodes the list has here."
+      },
+      "noneYet": {
+        "text": "No transcript yet",
+        "note": "Under a video's name: it has no transcript. On the page of a playlist's transcripts, which lists its videos with what each says."
+      },
+      "none": {
+        "text": "Nothing of it is downloaded yet.",
+        "note": "Shown on a list's page of transcripts, such as a course's or an album's, that has nothing on this computer yet."
+      },
+      "export": {
+        "text": "Export all",
+        "note": "A button still to come, dimmed: saves the transcripts of all the playlist's videos at once. On the page of a playlist's transcripts, which lists its videos with what each says."
+      },
+      "ask": {
+        "text": "Summary and chat",
+        "note": "A button still to come, dimmed: opens a summary of all the playlist's videos and a chat about them. On the page of a playlist's transcripts, which lists its videos with what each says."
+      },
+      "steps": {
+        "text": "Others in this list",
+        "note": "Name of the group of controls over an open transcript that lead to the other videos, songs or episodes of the list it was opened from, such as a course or an album."
+      },
+      "before": {
+        "text": "Previous in the list",
+        "note": "Name and tooltip of an arrow button over an open transcript: opens the one before it in the list it was opened from, which may be a video, a song or an episode."
+      },
+      "after": {
+        "text": "Next in the list",
+        "note": "Name and tooltip of an arrow button over an open transcript: opens the one after it in the list it was opened from, which may be a video, a song or an episode."
+      },
+      "place": {
+        "text": "{place} of {total}",
+        "note": "Which video of the playlist is open, such as 2 of 5; pressed, it lists those around it. Both are numbers."
+      },
+      "translate": {
+        "text": "{count, plural, one {Translate it} other {Translate all #}}",
+        "note": "Button that opens the list of languages the transcripts of a playlist can be translated into, where each of its videos has one. {count} is how many videos that is. Plural by count. The pick translates them all. On the page of a playlist's transcripts, which lists its videos with what each says."
+      },
+      "translateThose": {
+        "text": "{count, plural, one {Translate the one with a transcript} other {Translate the # with a transcript}}",
+        "note": "The same button where some videos of the playlist have no transcript yet, so that only the others can be translated. {count} is how many have one. Plural by count. The pick translates them all. On the page of a playlist's transcripts, which lists its videos with what each says."
+      }
+    },
+    "last": {
+      "name": {
+        "text": "Read last",
+        "note": "Heading over the few videos whose transcripts the person opened last, on the Transcripts page, the latest first."
+      },
+      "all": {
+        "text": "All in the Library",
+        "note": "Button beside the heading 'Read last': opens the Library, showing everything that has a transcript. 'Library' is the page's name in the sidebar."
+      },
+      "stopped": {
+        "text": "Stopped at {at} of {length}",
+        "note": "Under a video's name in 'Read last': where the person stopped watching it. {at} and {length} are times such as 0:34 and 1:12."
+      },
+      "remove": {
+        "text": "Remove from Read last",
+        "note": "Line in the menu of a video in 'Read last': it no longer shows there. Nothing else changes; 'Read last' is the heading."
+      }
+    }
+  },
+  "making": {
+    "none": {
+      "text": "This video has no transcript yet.",
+      "note": "In a finished video's or sound's details, where its transcript would stand. Under it a button makes one."
+    },
+    "how": {
+      "text": "The site's captions where it has them. Where it has none, Arroxy listens to the sound and writes down what is said, on this computer, free.",
+      "note": "Small line beside a button that makes a transcript of one or many videos. Says where the text comes from: first the site's own captions, and only without them speech to text on the person's computer."
+    },
+    "howSound": {
+      "text": "Arroxy listens to the sound and writes down what is said, on this computer, free.",
+      "note": "Small line beside a button that makes a transcript of a video or sound file by speech to text on the person's computer."
+    },
+    "takes": {
+      "text": "The first time, it gets {model}, about {size}. After that it needs no internet.",
+      "note": "Small line under the button that makes a transcript, while the speech model isn't on the computer yet. {model} is the model's name, {size} the most it downloads, such as 45 MB."
+    },
+    "once": {
+      "text": "Only this once for each language.",
+      "note": "Small line under the progress of a speech model that is being downloaded."
+    },
+    "one": {
+      "text": "Making a transcript",
+      "note": "Title of a line with a progress bar and a Stop button, while Arroxy makes the transcript of one video. Also names the progress bar."
+    },
+    "oneTranslation": {
+      "text": "Translating a transcript",
+      "note": "Title of a line with a progress bar and a Stop button, while Arroxy translates the transcript of one video."
+    },
+    "many": {
+      "text": "Making transcripts: {done} of {total}",
+      "note": "Title of a line with a progress bar and a Stop button, while Arroxy makes transcripts of several videos. {done} is how many have ended, {total} how many there are."
+    },
+    "rest": {
+      "text": "The rest waits",
+      "note": "Small line under 'Making transcripts: 12 of 40' while none is being made: those left wait for the person's answer or for Resume, which lines below say."
+    },
+    "stopAll": {
+      "text": "{count, plural, one {Stop} other {Stop all #}}",
+      "note": "Button beside 'Making transcripts: 1 of 4'. Ends all of them that are left, and {count} says how many that is. On a playlist's page it is only what that playlist holds."
+    },
+    "work": {
+      "text": "Making transcripts",
+      "note": "Name, for a screen reader and as a hover hint, of the part that shows how the making of transcripts goes, and of its sign in the sidebar."
+    },
+    "held": {
+      "text": "{count, plural, one {# waits} other {# wait}} until you resume downloads, to ask the site for captions.",
+      "note": "Line under the progress of transcripts being made, while the person has paused downloads. {count} is how many videos. Beside it stands the button Resume downloads. Plural by count."
+    },
+    "ended": {
+      "text": "{count, plural, one {# didn't get the transcript or translation asked for} other {# didn't get the transcript or translation asked for}}",
+      "note": "Line that opens to a list of the videos, songs, lessons and other files whose transcript, or its translation, couldn't be made, each with why; one may still have an older transcript, which was to be made again in another language; the number stands alone, since they may be of several sorts. Beside it stand Try again and Dismiss. Plural by count."
+    },
+    "again": {
+      "text": "Try again",
+      "note": "Button that makes a transcript once more after it couldn't be made."
+    },
+    "dismiss": {
+      "text": "Dismiss",
+      "note": "Button that takes away the line about videos left without a transcript, and leaves them so."
+    },
+    "all": {
+      "text": "{count, plural, one {Make a transcript} other {Make transcripts for all #}}",
+      "note": "Button that makes transcripts of all videos that have none. {count} is how many. Plural by count."
+    },
+    "list": {
+      "text": "{count, plural, one {# finished download has no transcript yet.} other {# finished downloads have no transcript yet.}}",
+      "note": "In a playlist's details, over a button that makes transcripts of those videos. Plural by count."
+    },
+    "listNone": {
+      "text": "No finished download here is without a transcript.",
+      "note": "In a playlist's details, in place of the button that makes transcripts, when there is nothing to make."
+    },
+    "started": {
+      "text": "Making transcripts. You can go on using Arroxy.",
+      "note": "Toast after the person asked for transcripts of several videos at once. Beside it a button Show leads to the page with their progress."
+    },
+    "startedTranslating": {
+      "text": "Translating transcripts. You can go on using Arroxy.",
+      "note": "Brief pop-up after the person had several transcripts translated from a screen that doesn't show how far the work is. Its button leads to Transcripts, which does."
+    },
+    "state": {
+      "waiting": {
+        "text": "Waits its turn",
+        "note": "State of a video's transcript: others are made before it."
+      },
+      "paused": {
+        "text": "Waits until you resume downloads",
+        "note": "State of a video's transcript: its site must be asked for captions first, which waits while downloads are paused."
+      },
+      "asking_site": {
+        "text": "Asking the site for captions",
+        "note": "State of a video's transcript, or of several, before Arroxy listens to the sound."
+      },
+      "getting_model": {
+        "text": "Getting the speech model",
+        "note": "State of a video's transcript: the speech model it needs is being downloaded."
+      },
+      "language_needed": {
+        "text": "Which language is spoken?",
+        "note": "State of a video's transcript: it waits for the person to say the language."
+      },
+      "writing": {
+        "text": "Listening",
+        "note": "State of a video's transcript: Arroxy turns its sound into text."
+      },
+      "writingDone": {
+        "text": "Listening · {percent}",
+        "note": "State of a video's transcript: Arroxy turns its sound into text. {percent} is how far it is, such as 34%."
+      },
+      "translating": {
+        "text": "Translating into {language}",
+        "note": "State of a video's transcript that is being translated."
+      }
+    },
+    "why": {
+      "stopped": {
+        "text": "Stopped. No transcript was made.",
+        "note": "Why a video has no transcript: the person stopped it."
+      },
+      "restarted": {
+        "text": "Arroxy closed before it was done.",
+        "note": "Why a transcript or its translation wasn't made."
+      },
+      "site": {
+        "text": "The site gave no answer about captions.",
+        "note": "Why a video has no transcript. May be followed by a sentence with the reason, such as that a sign-in is needed. Beside it buttons try again or make it from the sound."
+      },
+      "no_sound": {
+        "text": "This file has no sound.",
+        "note": "Why a video has no transcript."
+      },
+      "no_speech": {
+        "text": "Nothing is said in it.",
+        "note": "Why a video has no transcript: no speech was heard."
+      },
+      "no_text": {
+        "text": "There is no transcript to translate.",
+        "note": "Why a translation wasn't made."
+      },
+      "no_model": {
+        "text": "No model on this computer knows {language} well enough.",
+        "note": "Why a video has no transcript: speech to text doesn't work well in the language spoken. {language} is its name, such as Catalan."
+      },
+      "model_failed": {
+        "text": "The speech model couldn't be got.",
+        "note": "Why a video has no transcript: the download of the model failed. May be followed by a sentence with the reason."
+      },
+      "away": {
+        "text": "The file isn't where it was, or its drive isn't connected.",
+        "note": "Why a video has no transcript."
+      },
+      "ai": {
+        "text": "The AI didn't answer.",
+        "note": "Why a translation wasn't made."
+      },
+      "failed": {
+        "text": "Something went wrong.",
+        "note": "Why a video has no transcript. May be followed by a sentence with the reason."
+      }
+    },
+    "language": {
+      "ask": {
+        "text": "Which language is spoken?",
+        "note": "Question, also a dialog's title, before Arroxy turns a video's sound into text."
+      },
+      "askGuess": {
+        "text": "Do they speak {language} here?",
+        "note": "Question before Arroxy turns a video's sound into text, with its own guess from the sound. {language} is a language's name."
+      },
+      "guess": {
+        "text": "The site doesn't say. This is Arroxy's guess.",
+        "note": "Under the question 'Do they speak Spanish here?'"
+      },
+      "noGuess": {
+        "text": "The site doesn't say, and Arroxy can't tell.",
+        "note": "Under the question which language is spoken in a video."
+      },
+      "why": {
+        "text": "{count, plural, one {The site doesn't say it for # video.} other {The sites don't say it for # videos.}}",
+        "note": "Under the title 'Which language is spoken?' of a dialog that lists those videos. Plural by count."
+      },
+      "many": {
+        "text": "{count, plural, one {# video waits} other {# videos wait}} for you to say which language is spoken.",
+        "note": "Line under the progress of transcripts being made. Beside it stands a button that opens the question. Also a hover hint in the sidebar. Plural by count."
+      },
+      "yes": {
+        "text": "Yes, {language}",
+        "note": "Button that says yes to 'Do they speak Spanish here?' and starts the transcript."
+      },
+      "another": {
+        "text": "Another language",
+        "note": "Button that opens a list of languages, beside 'Yes, Spanish'."
+      },
+      "wrong": {
+        "text": "Not {language}?",
+        "note": "Small button beside where a transcript comes from, 'Written from the sound · French'. For when that isn't the language spoken. A press opens a list to pick the right one, and the transcript is made again in it. {language} is the language it was made in, such as French."
+      },
+      "pick": {
+        "text": "Choose the language",
+        "note": "Button that opens a list of languages, or the question which language is spoken in several videos."
+      },
+      "gets": {
+        "text": "{size} to get",
+        "note": "Beside a language in a list: how much must be downloaded before Arroxy can turn speech in it into text, such as '12 MB to get'."
+      },
+      "none": {
+        "text": "No model here knows it well enough",
+        "note": "Beside a language in a list that can't be picked: speech to text works too badly in it."
+      },
+      "noMatch": {
+        "text": "No language by this name.",
+        "note": "In a list of languages, when the search finds none."
+      },
+      "for": {
+        "each": {
+          "text": "Each its own",
+          "note": "Choice in the question which language is spoken in several videos: a language for each video. The other choice is 'One for all'."
+        },
+        "all": {
+          "text": "One for all",
+          "note": "Choice in the question which language is spoken in several videos: the same language for all. The other choice is 'Each its own'."
+        }
+      },
+      "yours": {
+        "text": "Your pick",
+        "note": "Beside a video in a list: the person picked its language."
+      },
+      "guessed": {
+        "text": "Arroxy's guess",
+        "note": "Beside a video in a list: Arroxy guessed its language from the sound."
+      },
+      "cantTell": {
+        "text": "Arroxy can't tell",
+        "note": "Beside a video in a list: Arroxy couldn't guess its language."
+      },
+      "allSpeak": {
+        "text": "{count, plural, one {It speaks} other {All # speak}}",
+        "note": "Before a button that picks one language for several videos, as in 'All 12 speak [Spanish]'. Plural by count."
+      },
+      "left": {
+        "text": "{count, plural, one {# waits} other {# wait}} until you pick a language for it.",
+        "note": "Under a list of videos: how many have no language picked, so they aren't begun. Plural by count."
+      }
+    },
+    "ask": {
+      "who": {
+        "text": "Ask {name}?",
+        "note": "Title of a dialog before a question about a video is sent to an AI: another was picked than the page showed as the person pressed, or that one can cost money since. {name} is the AI and its model, such as Opus, Claude Code."
+      },
+      "whoNow": {
+        "text": "Nothing was sent yet. This AI would answer now{costs, select, true {, and it may charge you for it} other {}}.",
+        "note": "In the dialog titled Ask {name}?, which names the AI right above. {costs} is true where it can cost money. Under it stand the AI and where what the video says goes."
+      },
+      "model": {
+        "text": "Get a speech model?",
+        "note": "Title of a dialog before the first transcript is made: a model must be downloaded for a video whose site has no captions."
+      },
+      "many": {
+        "text": "{count, plural, one {Make a transcript?} other {Make # transcripts?}}",
+        "note": "Heading of the question before transcripts are made that will take hours. # is how many, each of one video, song or episode."
+      },
+      "again": {
+        "text": "{count, plural, one {Try # text again?} other {Try # texts again?}}",
+        "note": "Title of a question before texts that ended unfinished are tried again, some of them transcripts and some translations. {count} is how many. Plural by count."
+      },
+      "captions": {
+        "text": "The site's captions come first. Where it has none, Arroxy listens to the sound, on this computer.",
+        "note": "In a dialog before transcripts are made."
+      },
+      "sound": {
+        "text": "Arroxy listens to the sound and writes down what is said, on this computer.",
+        "note": "In a dialog before a transcript is made from a video's sound."
+      },
+      "length": {
+        "text": "Sound",
+        "note": "Left column of a small table: how many hours the videos last."
+      },
+      "hours": {
+        "text": "{count, plural, =0 {Less than an hour} one {# hour} other {# hours}}",
+        "note": "How long all the videos last together. Plural by count. 0 is less than half an hour."
+      },
+      "unknown": {
+        "text": "{count, plural, one {# of unknown length} other {# of unknown length}}",
+        "note": "Part of the line that says how many hours of sound Arroxy would listen to: how many more files there are whose length isn't known."
+      },
+      "goOn": {
+        "text": "Less where the site has captions. You can go on using the computer.",
+        "note": "Small line under how many hours of sound there are to listen to."
+      },
+      "first": {
+        "text": "Comes first",
+        "note": "Left column of a small table: what is downloaded before the first transcript."
+      },
+      "size": {
+        "text": "{model}, about {size}",
+        "note": "What is downloaded before the first transcript: the speech model's name and about how much it takes at most, such as 'tinyasr, about 45 MB'."
+      },
+      "once": {
+        "text": "Once for each language. After that it needs no internet.",
+        "note": "Small line under the name and size of the speech model."
+      },
+      "stop": {
+        "text": "You can stop at any time. What is ready stays.",
+        "note": "Small line at the end of a dialog before transcripts are made."
+      },
+      "yes": {
+        "text": "{count, plural, one {Make a transcript} other {Make transcripts}}",
+        "note": "Button that says yes in a dialog before transcripts are made. {count} is how many. Plural by count."
+      },
+      "goOnSound": {
+        "text": "You can go on using the computer.",
+        "note": "Small line under how many hours of sound there are to listen to."
+      },
+      "translate": {
+        "text": "{count, plural, one {Translate # transcript?} other {Translate # transcripts?}}",
+        "note": "Title of a question before an AI translates transcripts, as it may cost money or may be another AI than before. {count} is how many. Plural by count."
+      },
+      "byAi": {
+        "text": "{some, select, true {An AI translates {count} of them} other {{count, plural, one {An AI translates it} other {An AI translates them}}}}{costs, select, true {, which can cost money} other {}}.",
+        "note": "Under the question whether an AI should translate transcripts. {some} is true where it translates only {count} of them and the rest are made on this computer; else {count} is how many it translates, all of them. {costs} is true where it can cost money."
+      },
+      "ai": {
+        "text": "AI model",
+        "note": "Row label in that question; the value is the model's name and whose it is, such as \"GPT-6 · With your OpenAI key\"."
+      },
+      "long": {
+        "text": "Length",
+        "note": "Row label in that question; the value is how long the videos are together, such as \"12 hours\"."
+      }
+    },
+    "manyTranslations": {
+      "text": "Translating transcripts: {done} of {total}",
+      "note": "Title of a line with a progress bar and a Stop button, while Arroxy translates the transcripts of several videos. {done} is how many have ended, {total} how many there are, both numbers."
+    }
+  },
+  "text": {
+    "words": {
+      "text": "What it says",
+      "note": "Accessible name of the text itself, read by a screen reader. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "search": {
+      "text": "Search",
+      "note": "Grey hint inside the narrow search box over the text. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "found": {
+      "text": "{count, plural, one {# sentence says it} other {# sentences say it}}",
+      "note": "Told by a screen reader after a search in the text: how many sentences hold the words. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "reading": {
+      "text": "Reading the text…",
+      "note": "Shown while the text is being read from the disk. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "none": {
+      "text": "This file has no transcript yet.",
+      "note": "Shown in place of the text for a file of the person's own that has none. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "wentOn": {
+      "text": "Goes on from {time}",
+      "note": "A line over the text as the video is opened again: it stands where the person left it. {time} is such as 12:40. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "fromStart": {
+      "text": "From the start",
+      "note": "Button beside 'Goes on from 12:40': goes to the video's beginning instead. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "playFrom": {
+      "text": "Play from {time}",
+      "note": "Accessible name of a sentence's time, which goes to that moment of the video when pressed. {time} is such as 12:40. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "toNow": {
+      "text": "Show the line being said",
+      "note": "Button over the text, after the person scrolled away from where the video is: scrolls back there. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "menu": {
+      "text": "This word or line",
+      "note": "Accessible name of the small menu that opens on a pressed word. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "what": {
+      "text": "The word or the whole line",
+      "note": "Accessible name of the choice of what the menu's buttons act on: the pressed word, or the line it stands in. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "wholeLine": {
+      "text": "Whole line",
+      "note": "One of two choices in the menu on a pressed word: its buttons act on the whole line. The other choice is the word itself. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "wordBefore": {
+      "text": "Previous word",
+      "note": "Arrow button in the menu on a pressed word: picks the word before it. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "wordAfter": {
+      "text": "Next word",
+      "note": "Arrow button in the menu on a pressed word: picks the word after it. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "playAgain": {
+      "text": "Play again",
+      "note": "Button in the menu on a pressed word: the video says that line again, from the line's start. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "explain": {
+      "text": "Explain",
+      "note": "Button in the menu on a pressed word: an AI says what the word or the line means there. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "copy": {
+      "text": "Copy",
+      "note": "Button that copies the pressed word, the line or the whole text. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "copied": {
+      "text": "Copied",
+      "note": "Takes the place of 'Copy' on its button for a moment, once it is copied. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "byLine": {
+      "text": "Line by line",
+      "note": "Accessible name of three buttons: previous line, say it again, next line. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "place": {
+      "text": "Place in the video",
+      "note": "Accessible name of the bar that shows and changes where the video is. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "speed": {
+      "text": "Speed: {speed}",
+      "note": "Accessible name of the button that picks how fast the video plays. {speed} is such as 1.5×. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "soundOn": {
+      "text": "Turn the sound on",
+      "note": "Button of the video while it is muted. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "soundOff": {
+      "text": "Turn the sound off",
+      "note": "Button of the video that mutes it. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "wordsOn": {
+      "text": "Show the words on the video",
+      "note": "Button that shows the line being said on the picture, as subtitles. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "wordsOff": {
+      "text": "Hide the words on the video",
+      "note": "Button that takes the line being said off the picture. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "cant": {
+      "text": "Arroxy can't show this video",
+      "note": "In the video's place, for a file whose format the window can't play. Its text works all the same. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "playHere": {
+      "text": "Play it here",
+      "note": "A locked button in the video's place, for a file whose format the window can't play yet: a later version will play it. It has a small rocket on it, and a press says what is coming."
+    },
+    "offline": {
+      "text": "Its drive isn't connected",
+      "note": "In the video's place, when the file is on a drive that isn't connected now. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "gone": {
+      "text": "The file isn't where it was",
+      "note": "In the video's place, when the file was moved or deleted. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "cantHint": {
+      "text": "You can still read the text and search it.",
+      "note": "Under 'Arroxy can't show this video', 'Its drive isn't connected' and 'The file isn't where it was'. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "unheard": {
+      "text": "This window can't play its sound.",
+      "note": "Over a video that plays with a picture and no sound, as Arroxy's window can't decode that kind of sound. A button 'Open in your player' stands beside it."
+    },
+    "openElsewhere": {
+      "text": "Open in your player",
+      "note": "Button that opens the file in the computer's own video app, when Arroxy can't show it. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "video": {
+      "where": {
+        "text": "Video size",
+        "note": "Button on the video that opens the choice of where the video stands and how large it is. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "side": {
+        "text": "Beside the text",
+        "note": "One of four places for the video. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "sideHint": {
+        "text": "The text keeps most of the room",
+        "note": "Under 'Beside the text'. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "large": {
+        "text": "Large",
+        "note": "One of four places for the video: large, with the text beside it. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "largeHint": {
+        "text": "To watch, with the text beside it",
+        "note": "Under 'Large'. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "float": {
+        "text": "Floating",
+        "note": "One of four places for the video: a small window over the text. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "floatHint": {
+        "text": "A small window you put anywhere",
+        "note": "Under 'Floating'. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "sound": {
+        "text": "Only sound",
+        "note": "One of four places for the video: no picture, only a bar with the controls. Also the name of the button that closes the floating video, whose sound goes on. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "soundHint": {
+        "text": "A bar at the bottom",
+        "note": "Under 'Only sound'. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "show": {
+        "text": "Show the video",
+        "note": "Accessible name and hint of the small picture in the bar of 'Only sound': brings the video back beside the text. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "size": {
+        "text": "Drag to change the size, or use the arrow keys to move it and Shift with them to size it",
+        "note": "Hint of the corner handle of the floating video. On the page of an open transcript, which shows a video's words beside the video."
+      }
+    },
+    "sides": {
+      "summary": {
+        "text": "Summary",
+        "note": "Tab beside the text: a short summary of what the video says, written by an AI. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "chat": {
+        "text": "Chat",
+        "note": "Tab beside the text: questions about the video, answered by an AI. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "open": {
+        "text": "Summary and chat",
+        "note": "Button that shows the closed panel with the tabs Summary and Chat again. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "close": {
+        "text": "Close summary and chat",
+        "note": "Button that closes the panel with the tabs Summary and Chat. On the page of an open transcript, which shows a video's words beside the video."
+      }
+    },
+    "edit": {
+      "text": "Edit",
+      "note": "Dimmed button of a feature still to come: correcting words of the text. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "fix": {
+      "text": "Fix",
+      "note": "Dimmed button of a feature still to come: an AI finds mistakes in the text. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "speakers": {
+      "text": "Speakers",
+      "note": "Dimmed button of a feature still to come: who says what. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "makeVideo": {
+      "text": "Make a video",
+      "note": "Dimmed button of a feature still to come: making a new video, with subtitles on the picture or in another language. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "inDownloads": {
+      "text": "Show in Downloads",
+      "note": "Button that goes to this video's download on the Downloads screen. On the page of an open transcript, which shows a video's words beside the video."
+    },
+    "export": {
+      "button": {
+        "text": "Export",
+        "note": "Button that opens the window where the text is saved as a file or copied. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "title": {
+        "text": "Export",
+        "note": "Title of the window. In the window that saves a transcript as a file."
+      },
+      "looks": {
+        "text": "What it will say",
+        "note": "Accessible name of the preview of the text. In the window that saves a transcript as a file."
+      },
+      "kind": {
+        "text": "What to make",
+        "note": "Accessible name of the choice between a document, subtitles and a video. In the window that saves a transcript as a file."
+      },
+      "document": {
+        "text": "Document",
+        "note": "A choice of what to save: a file to read. In the window that saves a transcript as a file."
+      },
+      "subtitles": {
+        "text": "Subtitles",
+        "note": "A choice of what to save: a subtitle file for a video player. In the window that saves a transcript as a file."
+      },
+      "video": {
+        "text": "Video",
+        "note": "A dimmed choice still to come: a new video with the words on its picture. In the window that saves a transcript as a file."
+      },
+      "format": {
+        "text": "Format",
+        "note": "Accessible name of the choice of file format, such as Text or SRT. In the window that saves a transcript as a file."
+      },
+      "times": {
+        "text": "With times",
+        "note": "Switch: each paragraph of the saved text begins with when it is said. In the window that saves a transcript as a file."
+      },
+      "words": {
+        "text": "What to save",
+        "note": "Accessible name of the choice between the words said, their translation, or both. In the window that saves a transcript as a file."
+      },
+      "original": {
+        "text": "Original",
+        "note": "A choice of which words to save, beside the name of the language they are translated into: what was said, as it was said. In the window that saves a transcript as a file.",
+        "limit": 20
+      },
+      "both": {
+        "text": "Both",
+        "note": "A choice of which words to save, beside Original and the name of the language they are translated into: what was said with its translation under each line. In the window that saves a transcript as a file.",
+        "limit": 20
+      },
+      "save": {
+        "text": "Save",
+        "note": "The main button: saves the file beside the video. In the window that saves a transcript as a file."
+      },
+      "copyOnly": {
+        "text": "Arroxy never writes into your own folders. Copy the text instead.",
+        "note": "Under a disabled Save button, for a video in a folder of the person's own, where Arroxy only reads. In the window that saves a transcript as a file."
+      }
+    },
+    "translate": {
+      "button": {
+        "text": "Translate",
+        "note": "Button over the text: opens the languages to translate it into. The translation then stands under each line. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "here": {
+        "text": "{name}, on this computer",
+        "note": "Who translates: Arroxy's own small model, whose name {name} is, such as tinytranslate. It runs on the person's computer, so nothing is sent anywhere. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "noMain": {
+        "text": "No main AI model is set yet",
+        "note": "In place of who translates: the person chose to translate with their main AI model, and has none. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "there": {
+        "text": "Translated",
+        "note": "Beside a language in the list: the text is translated into it already. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "noLanguage": {
+        "text": "No such language here.",
+        "note": "In the list of languages, when nothing matches what was typed. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "weak": {
+        "text": "{name} may be less exact in {language}",
+        "note": "A question before a translation begins, into a language the small model on this computer is weak in, or nobody has measured it in. {name} is the model, {language} a language's name. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "aiBetter": {
+        "text": "An AI model may do it better.",
+        "note": "Under the warning that the small model may be less exact in a language. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "anyway": {
+        "text": "Translate anyway",
+        "note": "Button under the warning that the small model may be less exact in a language. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "another": {
+        "text": "Another language",
+        "note": "Button under the warning that the small model may be less exact in a language: goes back to the list. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "stop": {
+        "text": "Stop",
+        "note": "Button beside how far a translation is. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "again": {
+        "text": "Try again",
+        "note": "Button beside why there is no translation, or under one line that has none. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "hide": {
+        "text": "Hide the translation",
+        "note": "Button that takes the translation from under the lines; it stays saved. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "not": {
+        "text": "Not translated",
+        "note": "Under a line that couldn't be translated, in place of its translation. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "which": {
+        "text": "Which language is this text in?",
+        "note": "Button in the bar over a text whose language nobody says: opens the languages, and the translation begins once one is picked. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "some": {
+        "text": "{count, plural, one {# line isn't translated} other {# lines aren't translated}}",
+        "note": "In the bar over a translated text: how many lines couldn't be translated; each is marked where it stands. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "other": {
+        "text": "Another model…",
+        "note": "Button beside who translates: opens the translators to pick from, Arroxy's own and the person's AI models. What is picked holds for every translation from then on. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "redo": {
+        "text": "Translate again with…",
+        "note": "Button in the bar over a translated text: opens the translators to pick from; who was picked and where the words go is then said, with a button that translates the whole text anew. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "earlier": {
+        "text": "Made from an earlier transcript",
+        "note": "Beside a translation that was made from a transcript which another has taken the place of since, such as the uploader’s captions in place of the automatic ones. Stands under a language’s name in the list of languages, and over the translation as it is read."
+      },
+      "anew": {
+        "text": "Translate again",
+        "note": "Button after “Made from an earlier transcript”: translates the transcript there is now, in place of that translation. Also the button that has another translator, just picked, translate the whole text anew."
+      }
+    },
+    "note": {
+      "save": {
+        "text": "Save to {app}",
+        "note": "Button that saves the line, or the whole transcript, in the person's notes; also the title of the window that asks where. {app} is the name of a note app, such as Obsidian. About saving to the person's own notes, such as an Obsidian vault."
+      },
+      "saved": {
+        "text": "Saved to {app}",
+        "note": "Takes the place of 'Save to Obsidian' on its button for a moment, once it is saved. {app} is the name of a note app. About saving to the person's own notes, such as an Obsidian vault."
+      },
+      "other": {
+        "text": "Another app or folder",
+        "note": "Accessible name of the small arrow beside 'Save to Obsidian', which opens a menu of other note apps and the folder. About saving to the person's own notes, such as an Obsidian vault."
+      },
+      "folder": {
+        "text": "Folder for notes",
+        "note": "Name of the folder the notes go to, before its path. About saving to the person's own notes, such as an Obsidian vault."
+      },
+      "pick": {
+        "text": "Choose a folder…",
+        "note": "Button that opens the window where the folder for notes is picked, while none is. About saving to the person's own notes, such as an Obsidian vault."
+      },
+      "change": {
+        "text": "Change the folder…",
+        "note": "Button that opens the window where another folder for notes is picked. About saving to the person's own notes, such as an Obsidian vault."
+      },
+      "how": {
+        "text": "Arroxy adds to the end of a Markdown file for each video. It can be your vault, or a folder in it. Obsidian doesn't have to be open.",
+        "note": "Explains, in the window that asks for the folder the first time, what saving does. About saving to the person's own notes, such as an Obsidian vault."
+      },
+      "whole": {
+        "text": "The whole text, each part with its time.",
+        "note": "Stands for the text in the preview of a note, when all of the transcript is saved. About saving to the person's own notes, such as an Obsidian vault."
+      },
+      "both": {
+        "text": "The whole text and its translation, each part with its time.",
+        "note": "Stands for the text in the preview of a note, when all of the transcript is saved with its translation under each part. About saving to the person's own notes, such as an Obsidian vault."
+      },
+      "ok": {
+        "text": "Save",
+        "note": "Button that saves it there, in the window that asks for the folder. About saving to the person's own notes, such as an Obsidian vault."
+      },
+      "here": {
+        "text": "Save notes here",
+        "note": "Title of the computer's window where the folder for notes is picked, and the button that takes it. About saving to the person's own notes, such as an Obsidian vault."
+      }
+    },
+    "ask": {
+      "forSummary": {
+        "text": "The whole video in ten seconds",
+        "note": "Title of the empty tab Summary, before an AI has written one. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "summaryHint": {
+        "text": "Each point leads to the moment it was said.",
+        "note": "Under the title of the empty tab Summary. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "write": {
+        "text": "Write a summary",
+        "note": "Button that has an AI sum up the video. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "forChat": {
+        "text": "Ask anything about this video",
+        "note": "Title of the empty tab Chat while no AI is set up. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "forExplain": {
+        "text": "Have a word or a line explained",
+        "note": "Title shown after Explain is pressed while no AI is set up. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "pickFirst": {
+        "text": "First pick who answers: a program you already use, such as Claude Code, a free model on your computer, or your own key. Nothing is sent before you ask.",
+        "note": "Explains what is needed before an AI can answer. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "lookAgain": {
+        "text": "Look again",
+        "note": "Button beside a line that an AI can't be reached: checks it again. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "goesTo": {
+        "text": "When you ask, what the video says goes to {name}.",
+        "note": "Small line beside where an AI is asked. {name} is the service that answers, such as Claude Code. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "goesToApp": {
+        "text": "When you ask, {name} gets what the video says.",
+        "note": "Small line beside where an AI is asked. {name} is an app on the person's computer or network that answers, such as Ollama. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "goesToOther": {
+        "text": "When you ask, what the video says goes to {name} on another computer.",
+        "note": "Small line beside where an AI is asked. {name} is an app that answers, such as Ollama, which the person has on another computer than this one. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "goesToCosts": {
+        "text": "When you ask, what the video says goes to {name}, which may charge you for it.",
+        "note": "Small line beside where an AI is asked. {name} is a paid service, such as OpenAI. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "language": {
+        "text": "Pick a language",
+        "note": "Button that opens a list of languages, for a summary or an explanation. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "whichLanguage": {
+        "text": "In which language?",
+        "note": "Question over a list of languages, before a summary or an explanation is written. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "yours": {
+        "text": "Yours",
+        "note": "Small heading over the languages the person reads, in a list of languages to pick from; the other languages follow under “All languages”."
+      },
+      "allLanguages": {
+        "text": "All languages",
+        "note": "Small heading over the other languages in that list."
+      },
+      "writtenIn": {
+        "text": "Language: {language}",
+        "note": "Name of a button that shows the language a summary is written in and opens a list of others. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "reading": {
+        "text": "{by} is reading the transcript",
+        "note": "Status while an AI hasn't begun to answer. {by} is the AI and its model, such as Opus, Claude Code. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "writing": {
+        "text": "{by} is writing",
+        "note": "Status while an AI writes its answer. {by} is the AI and its model, such as Opus, Claude Code. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "stop": {
+        "text": "Stop",
+        "note": "Button that stops an AI's answer while it is written. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "stopped": {
+        "text": "Stopped before its end.",
+        "note": "Said under an AI's answer that was stopped. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "again": {
+        "text": "Ask again",
+        "note": "Button under an AI's answer that failed or was stopped. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "anew": {
+        "text": "Write it again",
+        "note": "Button that has an AI write the summary anew. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "by": {
+        "text": "By {by}",
+        "note": "Under an answer: who wrote it. {by} is the AI and its model, such as Opus, Claude Code. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "canRead": {
+        "text": "{name} can read all of it.",
+        "note": "After the line that a video's text is too long for the AI picked. {name} is another model the person has. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "use": {
+        "text": "Use {name}",
+        "note": "Button that picks another model and asks it. {name} is the model and its service. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "trouble": {
+        "missing": {
+          "text": "{by} isn't on this computer, or it is turned off.",
+          "note": "Why an AI gave no answer. {by} is the AI and its model, such as Opus, Claude Code. On the page of an open transcript, which shows a video's words beside the video."
+        },
+        "outdated": {
+          "text": "{by} is too old for Arroxy to ask it safely. Update it first.",
+          "note": "Why an AI gave no answer. {by} is the AI and its model, such as Opus, Claude Code. On the page of an open transcript, which shows a video's words beside the video."
+        },
+        "signed_out": {
+          "text": "{by} isn't signed in, or it doesn't take its key.",
+          "note": "Why an AI gave no answer. {by} is the AI and its model, such as Opus, Claude Code. On the page of an open transcript, which shows a video's words beside the video."
+        },
+        "limit": {
+          "text": "{by} has reached its limit.",
+          "note": "Why an AI gave no answer: the person's plan or money for it is used up for now. {by} is the AI and its model, such as Opus, Claude Code. On the page of an open transcript, which shows a video's words beside the video."
+        },
+        "unreachable": {
+          "text": "{by} can't be reached.",
+          "note": "Why an AI gave no answer. {by} is the AI and its model, such as Opus, Claude Code. On the page of an open transcript, which shows a video's words beside the video."
+        },
+        "no_such_model": {
+          "text": "{by} is no longer offered. Pick another model.",
+          "note": "Why an AI gave no answer. {by} is the AI and its model, such as Opus, Claude Code. On the page of an open transcript, which shows a video's words beside the video."
+        },
+        "too_long": {
+          "text": "This video's text is longer than {by} can read.",
+          "note": "Why an AI gave no answer. {by} is the AI and its model, such as Opus, Claude Code. On the page of an open transcript, which shows a video's words beside the video."
+        },
+        "changed": {
+          "text": "{by} moved to another address meanwhile, or can cost money now, so nothing was sent.",
+          "note": "Why an AI gave no answer: who answers, or that it costs, isn't what the page said as the person asked. A button beside it asks again. {by} is the AI and its model, such as Opus, Claude Code. On the page of an open transcript, which shows a video's words beside the video."
+        },
+        "failed": {
+          "text": "{by} didn't answer.",
+          "note": "Why an AI gave no answer, for no known reason. {by} is the AI and its model, such as Opus, Claude Code. On the page of an open transcript, which shows a video's words beside the video."
+        }
+      },
+      "chatHint": {
+        "text": "Answers come from what the video says, with the time of each point.",
+        "note": "At the top of an empty chat about a video. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "ready": {
+        "text": "Ready questions",
+        "note": "Button with a spark that opens a menu of ready questions to an AI, once a chat has begun. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "ask": {
+        "text": "Ask about this video",
+        "note": "Field where a question to an AI is typed. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "send": {
+        "text": "Ask",
+        "note": "Button that sends the typed question to an AI. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "newChat": {
+        "text": "New chat",
+        "note": "Button that forgets the questions asked about a video and begins anew. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "newTitle": {
+        "text": "Begin a new chat?",
+        "note": "Title of a question before the chat about a video is deleted. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "newBody": {
+        "text": "{count, plural, one {Your question and its answer are} other {Your # questions and their answers are}} deleted for good. The summary stays.",
+        "note": "Says what a new chat deletes. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "newNo": {
+        "text": "Keep this chat",
+        "note": "Button that closes the question and deletes nothing. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "newYes": {
+        "text": "New chat",
+        "note": "Button that deletes the chat and begins a new one. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "more": {
+        "text": "Ask more about it",
+        "note": "Field under an explanation of a word: a question about it, answered in the chat. On the page of an open transcript, which shows a video's words beside the video."
+      },
+      "about": {
+        "text": "About what is said at {time}: {question}",
+        "note": "A question to an AI, made of a line's time in the video and what the person typed."
+      }
     }
   },
   "agents": {
@@ -5182,6 +6645,14 @@
         "file": {
           "text": "From your file's own subtitles",
           "note": "First part of the line above a transcript, saying where its words came from: the subtitles beside or inside a file in one of the person's own folders, which Arroxy didn't download."
+        },
+        "speech": {
+          "text": "Written from the sound",
+          "note": "Where a transcript comes from: Arroxy listened to the video and wrote down what is said, on this computer."
+        },
+        "translated": {
+          "text": "A translation",
+          "note": "Where a transcript comes from: it is another transcript of the same video, translated."
         }
       },
       "made": {
@@ -6527,6 +7998,24 @@
         "text": "Their files change to your latest choices; the old files go to the trash.",
         "note": "Explanation in the dialog about making the files of several finished downloads again: each file is replaced by a new one, and the old one is moved to the system's trash, where it can be restored."
       }
+    },
+    "forgets": {
+      "line": {
+        "text": "Deleted for good: {what}.",
+        "note": "A line in the question before files go to the trash or a file or folder is taken out, for what can't be brought back though the files can. {what} is a list such as '2 transcripts Arroxy made, 1 summary and 1 chat'."
+      },
+      "texts": {
+        "text": "{count, plural, one {# transcript Arroxy made} other {# transcripts Arroxy made}}",
+        "note": "Part of 'Deleted for good: {what}.': transcripts Arroxy wrote from the sound or translated. Plural by count."
+      },
+      "summaries": {
+        "text": "{count, plural, one {# summary} other {# summaries}}",
+        "note": "Part of 'Deleted for good: {what}.': a summary of a video that an AI wrote when the person asked for it. Plural by count."
+      },
+      "chats": {
+        "text": "{count, plural, one {# chat} other {# chats}}",
+        "note": "Part of 'Deleted for good: {what}.': a chat is the questions a person asked an AI about a video, with its answers. Plural by count."
+      }
     }
   },
   "profiles": {
@@ -6855,6 +8344,16 @@
       "explore": {
         "text": "Explore",
         "note": "Name of a Settings section in the side navigation for options of Explore, the app's built-in browser. Translate it as the Explore screen's name in the main navigation."
+      },
+      "ai": {
+        "text": "AI",
+        "note": "Name of the Settings page, in the side navigation, for what makes and translates transcripts and answers questions about videos: the AI services the person connects, the models on their computer, the language of answers and the folder for notes.",
+        "limit": 15
+      },
+      "voice": {
+        "text": "Type by voice",
+        "note": "Name of a Settings page, in the side navigation under AI, for a feature still to come: press a key, speak, and Arroxy types what you said. A small rocket stands at its end.",
+        "limit": 20
       },
       "downloads": {
         "text": "Downloads",
@@ -7677,6 +9176,10 @@
       "text": "Moved files",
       "note": "Heading of a Settings group about finding downloaded files again after the person, or another app, moved or renamed them."
     },
+    "notesGroup": {
+      "text": "Notes",
+      "note": "Heading of a Settings group on the AI page with one row: the folder where notes from videos are saved."
+    },
     "lookInHint": {
       "text": "When a file Arroxy made is moved or renamed, Arroxy looks for it in these folders and in the folders it downloads into. When you use Point at the file on a moved file, its folder is added here.",
       "note": "Line under the setting listing the folders Arroxy looks in for moved files. \"Point at the file\" is the button on a missing file that lets the person pick where it is now: write it as the app labels that button."
@@ -8125,6 +9628,14 @@
         "text": "youtube translated translation original locale",
         "note": "Never shown: words people type in Settings' search to find the setting for the language YouTube's titles are shown in when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
       },
+      "your_languages": {
+        "text": "translate translation summary summarize explain answer",
+        "note": "Never shown: words people type in Settings' search to find the setting for the list of languages they read when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces."
+      },
+      "notes_folder": {
+        "text": "obsidian vault markdown md export",
+        "note": "Never shown: words people type in Settings' search to find the setting for the folder their notes from videos are saved in when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Keep Obsidian, markdown and md as they are."
+      },
       "load_limit": {
         "text": "playlist batch",
         "note": "Never shown: words people type in Settings' search to find the setting for how many entries of a list are looked up at a time when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
@@ -8222,6 +9733,30 @@
           "text": "api",
           "note": "Never shown: words people type in Settings' search to find the field for the person's own Tumblr key when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
         }
+      },
+      "aiServices": {
+        "text": "ai chatgpt openai claude anthropic codex opencode ollama lm studio openrouter api key llm local model account sign in",
+        "note": "Never shown: words people type in Settings' search to find the list of AI services when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces."
+      },
+      "answers_model": {
+        "text": "ai llm summary summarize question chat ask effort thinking reasoning",
+        "note": "Never shown: words people type in Settings' search to find the setting for the main AI model when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces."
+      },
+      "answer_length": {
+        "text": "ai summary answer short long detailed brief length",
+        "note": "Never shown: words people type in Settings' search to find the setting for how long AI summaries and answers are when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces."
+      },
+      "ready_questions": {
+        "text": "ai chat prompt template quick question button summary chapters quiz",
+        "note": "Never shown: words people type in Settings' search to find the setting for the ready questions to an AI when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces."
+      },
+      "translator": {
+        "text": "ai translation translate language",
+        "note": "Never shown: words people type in Settings' search to find the setting for what translates transcripts when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces."
+      },
+      "play_in": {
+        "text": "player open vlc double click watch listen",
+        "note": "Never shown: words people type in Settings' search to find the choice of where a film or song in the Library plays when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
       }
     },
     "pinnedHint": {
@@ -8243,6 +9778,853 @@
     "canDoOpen": {
       "text": "Open",
       "note": "Button on that row."
+    },
+    "models": {
+      "title": {
+        "text": "Speech and translation",
+        "note": "Title of a group in Settings with the small AI models that run on this computer: one turns speech into text, one translates."
+      },
+      "hint": {
+        "text": "On this computer, free, with no account. What you need comes by itself the first time.",
+        "note": "Under the title Speech and translation. The models run on the person's own computer; Arroxy downloads what a video needs the first time it is needed."
+      },
+      "speech": {
+        "text": "Speech to text",
+        "note": "Tab: the model that writes down what is said in a video. Keep it short."
+      },
+      "translation": {
+        "text": "Translation",
+        "note": "Tab: the model that translates a video's text. Keep it short."
+      },
+      "notHere": {
+        "text": "Not on this computer yet",
+        "note": "Beside a model's name, in place of its size, while none of its files are downloaded."
+      },
+      "about": {
+        "text": "By {by}. Small, quick on any computer, and gets only the languages you use.",
+        "note": "About a model. {by} is the company that made it, such as Telegram. The model downloads a file for each language only when it is needed."
+      },
+      "knows": {
+        "text": "Good in {good, plural, one {# language} other {# languages}}{weak, plural, =0 {.} other {; the other # may be less exact.}}",
+        "note": "How many languages a model is known to do well in, and how many more it has, where it makes more mistakes or nobody has measured it. Follows the sentence about the model."
+      },
+      "add": {
+        "text": "Add a language",
+        "note": "Button with a plus sign before it: opens a list of languages to download for this model. Means: add a language."
+      },
+      "unknown": {
+        "text": "{model} doesn't know this language.",
+        "note": "In the list of languages to download, when the search finds none. {model} is the model's name, such as tinyasr."
+      },
+      "lessExact": {
+        "text": "May be less exact",
+        "note": "Under a language's name in the list: the model makes more mistakes in it, or nobody has measured how many."
+      },
+      "wrong": {
+        "text": "Less exact: about {wrong} words in 100 will be wrong",
+        "note": "Under a language's name in the list: how many mistakes the model makes in it. {wrong} is a number from 15 up."
+      },
+      "remove": {
+        "text": "Remove {languages} from this computer",
+        "note": "Accessible name and hint of the × on a language that is downloaded. {languages} is one language or several that share a file, such as English, Russian and Ukrainian."
+      },
+      "getting": {
+        "text": "Getting {languages}",
+        "note": "Above a progress bar, while a model's files for these languages download."
+      },
+      "stop": {
+        "text": "Stop",
+        "note": "Button that stops the download of a model's files. What was downloaded is kept, and the next time goes on from there."
+      },
+      "failed": {
+        "text": "Couldn't get {languages}.",
+        "note": "A model's files for these languages couldn't be downloaded. The reason follows as a sentence of its own."
+      },
+      "noServer": {
+        "text": "The server didn't send the files. Try again later.",
+        "note": "Why a model's files couldn't be downloaded: the server answered, but not with the files."
+      },
+      "again": {
+        "text": "Try again",
+        "note": "Button beside why a model's files couldn't be downloaded: downloads them again."
+      },
+      "rest": {
+        "text": "Others come by themselves when a video needs them.",
+        "note": "Under the languages a model has on this computer: other languages are downloaded automatically when needed."
+      },
+      "ownAi": {
+        "text": "Your own AI can translate too: pick it where you translate.",
+        "note": "Under the translation model, for a person who has an AI service of their own connected."
+      },
+      "noRoom": {
+        "text": "The drive with Arroxy's data needs {size} free.",
+        "note": "Why a model's files weren't downloaded: the drive is nearly full. {size} is how much must be free first, such as 540 MB."
+      },
+      "removeAll": {
+        "text": "Remove all",
+        "note": "Button that deletes every language of this model from the computer. They are downloaded again when needed."
+      },
+      "noAnswer": {
+        "text": "Nothing answered. Check the internet connection, or a VPN or proxy, and try again.",
+        "note": "Why a model's files couldn't be downloaded: no server answered, as when the computer is offline or the network blocks it."
+      },
+      "gettingMore": {
+        "text": "Getting what a video needs",
+        "note": "Above a progress bar, while a model's files download that belong to no one language."
+      },
+      "here": {
+        "text": "On this computer",
+        "note": "In the list of languages, in place of the size: this one is downloaded already. Keep it short."
+      },
+      "gettingOne": {
+        "text": "Being got",
+        "note": "In the list of languages, in place of the size: this one is downloading now. Keep it short."
+      },
+      "notSaved": {
+        "text": "Arroxy couldn't save the files. Check the drive with Arroxy's data and try again.",
+        "note": "Why a model's files weren't downloaded: the computer's drive refused to save them."
+      },
+      "voices": {
+        "text": "Voices",
+        "note": "A tab still to come, dimmed: voices that read a text out loud. Keep it short."
+      },
+      "bigger": {
+        "text": "Search bigger models",
+        "note": "A search field still to come, dimmed: a list of bigger, more exact speech models to pick from."
+      }
+    },
+    "ai": {
+      "services": {
+        "text": "AI services",
+        "note": "On Settings, AI. Heading of the list of programs, apps and companies whose AI models can answer for the person."
+      },
+      "servicesHint": {
+        "text": "They write summaries, answer questions and translate. Use as many as you like.",
+        "note": "On Settings, AI. Line under the heading AI services."
+      },
+      "checked": {
+        "text": "Checked {when}",
+        "note": "On Settings, AI. Beside the button that checks every service again: when Arroxy last looked at them. {when} is a relative time, such as 5 minutes ago."
+      },
+      "checkAll": {
+        "text": "Check all again",
+        "note": "On Settings, AI. Name of a button with two round arrows: Arroxy looks again whether each AI service can answer."
+      },
+      "add": {
+        "text": "Add a service",
+        "note": "On Settings, AI. Button, and title of the dialog it opens, where the person picks a company to use by a key, or gives an address.",
+        "limit": 22
+      },
+      "group": {
+        "agent": {
+          "text": "Your programs",
+          "note": "On Settings, AI. Small heading in the list of AI services: programs the person has already set up, such as Claude Code."
+        },
+        "computer": {
+          "text": "On this computer",
+          "note": "On Settings, AI. Small heading in the list of AI services: apps that run AI models on the computer itself, such as Ollama."
+        },
+        "key": {
+          "text": "Added by you",
+          "note": "On Settings, AI. Small heading in the list of AI services: companies the person added with a key, and servers of their own."
+        }
+      },
+      "standing": {
+        "off": {
+          "text": "Off",
+          "note": "On Settings, AI. How a service stands, under its name: the person turned it off.",
+          "limit": 26
+        },
+        "checking": {
+          "text": "Checking…",
+          "note": "On Settings, AI. How a service stands: Arroxy is looking whether it can answer.",
+          "limit": 26
+        },
+        "signingIn": {
+          "text": "Signing in…",
+          "note": "On Settings, AI. How a service stands: it waits for the person to finish signing in.",
+          "limit": 26
+        },
+        "needsKey": {
+          "text": "Needs a key",
+          "note": "On Settings, AI. How a service stands: it answers only with a key (an API key), and has none.",
+          "limit": 26
+        },
+        "ready": {
+          "text": "Ready",
+          "note": "On Settings, AI. How a service stands: it can answer.",
+          "limit": 26
+        },
+        "running": {
+          "text": "Running",
+          "note": "On Settings, AI. How an app that runs AI models on this computer stands: it is open and can answer.",
+          "limit": 26
+        },
+        "keyWorks": {
+          "text": "Key works",
+          "note": "On Settings, AI. How a company's service stands: it accepts the person's key.",
+          "limit": 26
+        },
+        "signedIn": {
+          "text": "Signed in · {plan}",
+          "note": "On Settings, AI. How a program stands: the person is signed in to it. {plan} is what they pay for, as the program names it, such as Max."
+        },
+        "signedOut": {
+          "text": "Not signed in",
+          "note": "On Settings, AI. How a program stands: nobody is signed in to it.",
+          "limit": 26
+        },
+        "keyRefused": {
+          "text": "Key refused",
+          "note": "On Settings, AI. How a service stands: it doesn't accept the person's key.",
+          "limit": 26
+        },
+        "notInstalled": {
+          "text": "Not installed",
+          "note": "On Settings, AI. How a program or app stands: it isn't on this computer.",
+          "limit": 26
+        },
+        "notRunning": {
+          "text": "Not running",
+          "note": "On Settings, AI. How an app that runs AI models on this computer stands: it isn't open.",
+          "limit": 26
+        },
+        "noAnswer": {
+          "text": "Can't be reached",
+          "note": "On Settings, AI. How a service stands: nothing answers at its address.",
+          "limit": 26
+        },
+        "limit": {
+          "text": "At its limit",
+          "note": "On Settings, AI. How a service stands: the person has used up what their plan or account gives for now.",
+          "limit": 26
+        },
+        "limitUntil": {
+          "text": "At its limit until {time}",
+          "note": "On Settings, AI. How a service stands: used up for now. {time} is a time of day, such as 18:40, with its day unless it is today."
+        },
+        "outdated": {
+          "text": "Too old",
+          "note": "On Settings, AI. How a program stands: its version is too old for Arroxy to use.",
+          "limit": 26
+        },
+        "failed": {
+          "text": "Something went wrong",
+          "note": "On Settings, AI. How a service stands: it failed in a way Arroxy has no better word for.",
+          "limit": 30
+        }
+      },
+      "standsAs": {
+        "text": "{name}: {state}",
+        "note": "On Settings, AI. In the list of a service's models, when it can't answer now. {name} is a service, such as Claude Code, Ollama or OpenAI. {state} is how it stands, such as Not running."
+      },
+      "showEmail": {
+        "text": "Show email",
+        "note": "On Settings, AI. Small button beside a program's state. The account's email is hidden until it is pressed."
+      },
+      "version": {
+        "text": "v{version}",
+        "note": "On Settings, AI. A program's version, such as v2.3.14."
+      },
+      "more": {
+        "text": "More for {name}",
+        "note": "On Settings, AI. Name of the button that opens a menu about one service. {name} is a service, such as Claude Code, Ollama or OpenAI. "
+      },
+      "addAccount": {
+        "text": "Add another account",
+        "note": "Menu item on an agent program, such as Claude Code: Arroxy then has a second account of it, signed in apart from the first."
+      },
+      "openSite": {
+        "text": "Its site",
+        "note": "On Settings, AI. Button and menu item that opens the website of a program or app in the browser."
+      },
+      "getIt": {
+        "text": "Get {name}",
+        "note": "On Settings, AI. Button that opens the website of a program or app that may not be on this computer. {name} is a service, such as Claude Code, Ollama or OpenAI. "
+      },
+      "openKeys": {
+        "text": "Its page of keys",
+        "note": "On Settings, AI. Menu item that opens the company's page where the person makes and removes keys."
+      },
+      "remove": {
+        "text": "Remove from Arroxy",
+        "note": "On Settings, AI. Menu item that takes a service off the list and deletes its key from this computer."
+      },
+      "use": {
+        "text": "Use {name}",
+        "note": "On Settings, AI. Name of the switch that turns a service on or off. {name} is a service, such as Claude Code, Ollama or OpenAI. "
+      },
+      "offHint": {
+        "text": "Turned off. Its models don't show when you pick one.",
+        "note": "On Settings, AI. Shown in place of a service's details while it is off."
+      },
+      "lookAgain": {
+        "text": "Look again",
+        "note": "On Settings, AI. Button: Arroxy checks again whether the service can answer, after the person did what the line beside it says.",
+        "limit": 20
+      },
+      "signIn": {
+        "text": "Sign in",
+        "note": "On Settings, AI. Button that has a program, such as Claude Code, open its own sign-in page in the browser.",
+        "limit": 16
+      },
+      "way": {
+        "signingIn": {
+          "text": "Waiting for you to finish in your browser",
+          "note": "On Settings, AI. A program opened its sign-in page in the browser, and Arroxy waits."
+        },
+        "signIn": {
+          "text": "Sign in to use it",
+          "note": "On Settings, AI. Title of a box: nobody is signed in to the program."
+        },
+        "signInHint": {
+          "text": "{name} opens its own page in your browser.",
+          "note": "On Settings, AI. Under Sign in to use it, beside the button Sign in. {name} is a service, such as Claude Code, Ollama or OpenAI. "
+        },
+        "signInThere": {
+          "text": "In a terminal, run “opencode auth login”, then look again.",
+          "note": "On Settings, AI. Under Sign in to use it, for OpenCode, whose sign-in Arroxy can't start. opencode auth login is a command: never translate it."
+        },
+        "keyRefused": {
+          "text": "{name} refused this key",
+          "note": "On Settings, AI. Title of a box: the service doesn't accept the key. {name} is a service, such as Claude Code, Ollama or OpenAI. "
+        },
+        "keyRefusedHint": {
+          "text": "It may be mistyped or no longer valid. Paste another one below.",
+          "note": "On Settings, AI. Under a title that says the key was refused; the field for a key is below."
+        },
+        "needsKey": {
+          "text": "{name} asks for a key",
+          "note": "On Settings, AI. Title of a box: a server at an address the person gave wants a key. {name} is a service, such as Claude Code, Ollama or OpenAI. "
+        },
+        "needsKeyHint": {
+          "text": "Add the one its owner gave you below.",
+          "note": "On Settings, AI. Under a title that says a server asks for a key; the button Add a key is below."
+        },
+        "missing": {
+          "text": "{name} isn't on this computer",
+          "note": "On Settings, AI. Title of a box. {name} is a service, such as Claude Code, Ollama or OpenAI. "
+        },
+        "missingHint": {
+          "text": "Install it from its site, then look again.",
+          "note": "On Settings, AI. Under a title that says a program isn't on this computer."
+        },
+        "missingAppHint": {
+          "text": "Install it from its site, get a model there, then look again.",
+          "note": "On Settings, AI. Under a title that says an app that runs AI models isn't on this computer."
+        },
+        "outdated": {
+          "text": "This {name} is too old",
+          "note": "On Settings, AI. Title of a box: the installed version can't be used safely. {name} is a service, such as Claude Code, Ollama or OpenAI. "
+        },
+        "outdatedHint": {
+          "text": "Update it, then look again.",
+          "note": "On Settings, AI. Under a title that says a program is too old."
+        },
+        "notRunning": {
+          "text": "{name} isn't running",
+          "note": "On Settings, AI. Title of a box: the app isn't open, or isn't installed. {name} is a service, such as Claude Code, Ollama or OpenAI. "
+        },
+        "openApp": {
+          "text": "Open it, then look again. If you don't have it, get it from its site.",
+          "note": "On Settings, AI. Under a title that says an app isn't running."
+        },
+        "startServer": {
+          "text": "Open it, go to Developer and start its server. If you don't have it, get it from its site.",
+          "note": "On Settings, AI. Under LM Studio isn't running. Developer is the name of a page in LM Studio, whose own words are in English for many languages: keep it as LM Studio writes it."
+        },
+        "noAnswer": {
+          "text": "{name} can't be reached",
+          "note": "On Settings, AI. Title of a box: nothing answers at the service's address. {name} is a service, such as Claude Code, Ollama or OpenAI. "
+        },
+        "noAnswerHint": {
+          "text": "Check your internet connection, then look again.",
+          "note": "On Settings, AI. Under a title that says a company's service can't be reached."
+        },
+        "noAnswerAddress": {
+          "text": "Check the address, and that the server is running.",
+          "note": "On Settings, AI. Under a title that says a server at the person's own address can't be reached."
+        },
+        "limit": {
+          "text": "You've used up {name} for now",
+          "note": "On Settings, AI. Title of a box: the person's plan or account gives no more answers for now. {name} is a service, such as Claude Code, Ollama or OpenAI. "
+        },
+        "limitUntil": {
+          "text": "It works again by itself at {time}. Until then, pick another model.",
+          "note": "On Settings, AI. Under a title that says a service is used up. {time} is a time of day, such as 18:40, with its day unless it is today."
+        },
+        "limitHint": {
+          "text": "Its limit is reached, or its account has no money left. Until that changes, pick another model.",
+          "note": "On Settings, AI. Under a title that says a service is used up, when it doesn't say until when."
+        },
+        "failed": {
+          "text": "{name} can't answer now",
+          "note": "On Settings, AI. Title of a box: something failed that Arroxy has no better word for. {name} is a service, such as Claude Code, Ollama or OpenAI. "
+        },
+        "failedHint": {
+          "text": "Look again in a moment.",
+          "note": "On Settings, AI. Under a title that says a service can't answer now."
+        }
+      },
+      "account": {
+        "text": "Arroxy asks with this account, inside its limits.",
+        "note": "Under Account, on a program such as Claude Code: each question counts toward the limits of the account's plan."
+      },
+      "accountCosts": {
+        "text": "Uses what you set up in {name}. Answers may cost money there.",
+        "note": "On Settings, AI. A line about a program that is set up with the person's own key, so each answer may be paid for. {name} is a service, such as Claude Code, Ollama or OpenAI. "
+      },
+      "accountName": {
+        "text": "Account",
+        "note": "Name of the row that says whose account a program, such as Claude Code, answers with."
+      },
+      "manage": {
+        "text": "Manage",
+        "note": "Button on the row Account: opens a menu with Switch account and Sign out.",
+        "limit": 16
+      },
+      "switchAccount": {
+        "text": "Switch account",
+        "note": "Menu item: the program opens its own sign-in page, for another account in place of this one."
+      },
+      "signOut": {
+        "text": "Sign out",
+        "note": "Menu item: ends the program's sign-in."
+      },
+      "advanced": {
+        "text": "Advanced",
+        "note": "Button that shows and hides what few people change of an AI program: its name and its colour.",
+        "limit": 20
+      },
+      "name": {
+        "text": "Name",
+        "note": "Name of the field for what an AI program is called in Arroxy, such as Work account."
+      },
+      "nameHint": {
+        "text": "Shown when you pick a model",
+        "note": "Under the field Name of an AI program."
+      },
+      "colour": {
+        "text": "Colour",
+        "note": "Name of the row of colours that mark an AI program's logo with a dot."
+      },
+      "colourHint": {
+        "text": "Tells two accounts apart",
+        "note": "Under Colour: with two accounts of one program, the dot on each logo says which is which."
+      },
+      "colours": {
+        "none": {
+          "text": "No colour",
+          "note": "A colour for the dot on an AI program's logo. Shown on hover and read by screen readers."
+        },
+        "blue": {
+          "text": "Blue",
+          "note": "A colour for the dot on an AI program's logo. Shown on hover and read by screen readers."
+        },
+        "green": {
+          "text": "Green",
+          "note": "A colour for the dot on an AI program's logo. Shown on hover and read by screen readers."
+        },
+        "orange": {
+          "text": "Orange",
+          "note": "A colour for the dot on an AI program's logo. Shown on hover and read by screen readers."
+        },
+        "pink": {
+          "text": "Pink",
+          "note": "A colour for the dot on an AI program's logo. Shown on hover and read by screen readers."
+        },
+        "purple": {
+          "text": "Purple",
+          "note": "A colour for the dot on an AI program's logo. Shown on hover and read by screen readers."
+        }
+      },
+      "address": {
+        "text": "Address",
+        "note": "On Settings, AI. Name of the field for the address a server answers at."
+      },
+      "addressOf": {
+        "text": "Address of {name}",
+        "note": "On Settings, AI. Name of the field for a service's address, for screen readers. {name} is a service, such as Claude Code, Ollama or OpenAI. "
+      },
+      "addressForgets": {
+        "text": "With a new address, its key is forgotten",
+        "note": "On Settings, AI. Under the name Address, for a server that has a key: changing the address deletes the key, so it never goes to another server."
+      },
+      "notAddress": {
+        "text": "Arroxy can't use this address. It should look like https://example.com/v1.",
+        "note": "On Settings, AI. Error under the field for a server's address: it isn't a web address."
+      },
+      "notAddressOrKey": {
+        "text": "Arroxy can't use this address with this key. Copy both whole. A key goes only to an address that starts with https, or to one on your own network.",
+        "note": "On Settings, AI. Error under the fields for a server's address and key, when either is wrong or the key would go out unprotected."
+      },
+      "key": {
+        "name": {
+          "text": "Key",
+          "note": "On Settings, AI. Name of the row for a service's key (an API key)."
+        },
+        "kept": {
+          "text": "Kept on this computer and never shown again",
+          "note": "On Settings, AI. Under the name Key."
+        },
+        "maybe": {
+          "text": "Only if the server asks for one",
+          "note": "On Settings, AI. Under the name Key, for a server at the person's own address that has no key."
+        },
+        "get": {
+          "text": "Get a key from {name}",
+          "note": "On Settings, AI. Link to the company's page where the person makes a key. {name} is a service, such as Claude Code, Ollama or OpenAI. "
+        },
+        "paste": {
+          "text": "Paste a key",
+          "note": "On Settings, AI. Placeholder of the field for a key.",
+          "limit": 22
+        },
+        "field": {
+          "text": "Key for {name}",
+          "note": "On Settings, AI. Name of the field for a key, for screen readers. {name} is a service, such as Claude Code, Ollama or OpenAI. "
+        },
+        "connect": {
+          "text": "Connect",
+          "note": "On Settings, AI. Button beside the field for a key: saves it and checks that the service accepts it.",
+          "limit": 16
+        },
+        "notOne": {
+          "text": "This isn't a key. Copy the whole key and nothing else, then paste it again.",
+          "note": "On Settings, AI. Error under the field for a key: what was typed has a space or another character no key has."
+        },
+        "notHere": {
+          "text": "Arroxy can't use this key here. Copy the whole key and nothing else. A key goes only to an address that starts with https, or to one on your own network.",
+          "note": "On Settings, AI. Error under the field for the key of a server at the person's own address."
+        },
+        "replace": {
+          "text": "Replace",
+          "note": "On Settings, AI. Button that opens the field for another key in place of the one Arroxy keeps.",
+          "limit": 16
+        },
+        "add": {
+          "text": "Add a key",
+          "note": "On Settings, AI. Button that opens the field for a key, for a server that has none.",
+          "limit": 18
+        },
+        "forget": {
+          "text": "Forget",
+          "note": "On Settings, AI. Button beside Replace that deletes a server's key from this computer and keeps the server.",
+          "limit": 16
+        }
+      },
+      "models": {
+        "text": "Models",
+        "note": "On Settings, AI. Heading of the list of a service's AI models, followed by how many there are."
+      },
+      "inCloud": {
+        "text": "In the cloud, may cost money",
+        "note": "On Settings, AI. Beside a model's name in the list of an app's models, such as Ollama's: this one doesn't run on the person's computer but on the servers of the app's maker, who may charge for it."
+      },
+      "modelsHint": {
+        "text": "Pick one under Which model does what.",
+        "note": "On Settings, AI. Under the heading Models: this list only shows them. Which model does what is the heading of the group of settings below: use the same words."
+      },
+      "findModel": {
+        "text": "Find a model",
+        "note": "On Settings, AI. Placeholder and name of the field that searches AI models by name.",
+        "limit": 24
+      },
+      "showAll": {
+        "text": "{count, plural, one {Show the only model} other {Show all {count, number} models}}",
+        "note": "On Settings, AI. Button under the first few models of a service."
+      },
+      "showFewer": {
+        "text": "Show fewer",
+        "note": "On Settings, AI. Button that folds a long list of models again."
+      },
+      "noMatch": {
+        "text": "No models match.",
+        "note": "On Settings, AI. Shown when a search among AI models finds none."
+      },
+      "noModels": {
+        "text": "{name} offers no models.",
+        "note": "On Settings, AI. Shown for a service that can answer but lists no model. {name} is a service, such as Claude Code, Ollama or OpenAI. "
+      },
+      "noModelsApp": {
+        "text": "{name} has no models yet. Get one there, then look again.",
+        "note": "On Settings, AI. Shown for an app that runs AI models and has none downloaded. {name} is a service, such as Claude Code, Ollama or OpenAI. "
+      },
+      "typeMore": {
+        "text": "{count, plural, one {And one more: type to find it} other {And {count, number} more: type to find them}}",
+        "note": "On Settings, AI. Last line of a long list of AI models, under a search field."
+      },
+      "addHint": {
+        "text": "A company you have a key for, or an AI server of your own.",
+        "note": "On Settings, AI. Under the title Add a service."
+      },
+      "youPay": {
+        "text": "You pay {name} for what you use.",
+        "note": "On Settings, AI. In the dialog that asks for a company's key. {name} is a service, such as Claude Code, Ollama or OpenAI. "
+      },
+      "ownAddress": {
+        "text": "Your own server",
+        "note": "On Settings, AI. Button, and title of what it opens, for a server at an address the person gives.",
+        "limit": 18
+      },
+      "ownAddressHint": {
+        "text": "Any with an OpenAI-compatible address, such as llama.cpp or vLLM.",
+        "note": "On Settings, AI. Under the title Your own server. llama.cpp and vLLM are names of programs."
+      },
+      "nameIfAny": {
+        "text": "Name (optional)",
+        "note": "On Settings, AI. Name of the field for what the person calls their own server."
+      },
+      "keyIfAny": {
+        "text": "Key (optional)",
+        "note": "On Settings, AI. Name of the field for a key of the person's own server."
+      },
+      "addIt": {
+        "text": "Add",
+        "note": "On Settings, AI. Button that adds the server the person described.",
+        "limit": 14
+      },
+      "back": {
+        "text": "Back",
+        "note": "On Settings, AI. Button that goes back to the choice of a service to add.",
+        "limit": 14
+      },
+      "which": {
+        "text": "Which model does what",
+        "note": "On Settings, AI. Heading of a group of settings: one row for each kind of AI work, with the model that does it."
+      },
+      "main": {
+        "text": "Main model",
+        "note": "On Settings, AI. Name of the setting for the AI model that writes summaries and answers questions."
+      },
+      "mainHint": {
+        "text": "Writes summaries and answers. You can also change it right where you use it.",
+        "note": "On Settings, AI. Under the setting Main model."
+      },
+      "mistakes": {
+        "text": "Finding mistakes",
+        "note": "Name of a setting that isn't there yet: which AI model looks for misheard words in a transcript. Its button shows dimmed, with a small rocket."
+      },
+      "mistakesHint": {
+        "text": "A small free model is often enough.",
+        "note": "Under the setting Finding mistakes."
+      },
+      "sameAsMain": {
+        "text": "Same as main",
+        "note": "A choice of the AI model for one kind of work: whichever the setting Main model names, also after that changes.",
+        "limit": 26
+      },
+      "noMain": {
+        "text": "No main model yet. Choose one above, or a model here.",
+        "note": "Under a setting that follows the main model, while none is picked."
+      },
+      "translating": {
+        "text": "Translating",
+        "note": "On Settings, AI. Name of the setting for what translates transcripts."
+      },
+      "translatingHint": {
+        "text": "A small translator is enough for most videos.",
+        "note": "On Settings, AI. Under the setting Translating. The small translator is the one Arroxy runs on the person’s computer."
+      },
+      "ownTranslatorHint": {
+        "text": "On this computer, small and free",
+        "note": "On Settings, AI. Under the choice of the small model that Arroxy itself runs on this computer, whose name, such as tinytranslate, stands over it."
+      },
+      "noModelYet": {
+        "text": "No model yet",
+        "note": "On Settings, AI. In place of the button that picks an AI model, while no service offers one."
+      },
+      "choose": {
+        "text": "Choose a model",
+        "note": "On Settings, AI. Button that opens the list of AI models, while none is picked.",
+        "limit": 22
+      },
+      "modelFor": {
+        "text": "{name}: {model}",
+        "note": "On Settings, AI. Name of the button that opens the list of AI models, for screen readers. {name} is the setting, such as Main model; {model} the model picked now."
+      },
+      "answeredBy": {
+        "text": "AI model: {model}",
+        "note": "On Settings, AI. Name of the small button beside a question to an AI that opens the list of models, for screen readers. {model} is the model picked now."
+      },
+      "effort": {
+        "text": "Effort",
+        "note": "At the foot of the list of AI models, before Low, Medium and High: how long the picked model thinks before it answers.",
+        "limit": 14
+      },
+      "effortHint": {
+        "text": "Higher answers hard questions better, but slower, and uses more of your limits",
+        "note": "Shown on hover over Effort."
+      },
+      "effortOf": {
+        "text": "Effort of {model}",
+        "note": "Name of the choice Low, Medium or High, for screen readers. {model} is the AI model picked."
+      },
+      "efforts": {
+        "low": {
+          "text": "Low",
+          "note": "How long the picked AI model thinks before it answers: one of Low, Medium and High, beside each other.",
+          "limit": 10
+        },
+        "medium": {
+          "text": "Medium",
+          "note": "How long the picked AI model thinks before it answers: one of Low, Medium and High, beside each other.",
+          "limit": 10
+        },
+        "high": {
+          "text": "High",
+          "note": "How long the picked AI model thinks before it answers: one of Low, Medium and High, beside each other.",
+          "limit": 10
+        }
+      },
+      "noneYet": {
+        "text": "No models yet. Set up an AI service first.",
+        "note": "On Settings, AI. Shown in an empty list of AI models."
+      },
+      "serviceGone": {
+        "text": "The AI you picked was removed. Choose another model.",
+        "note": "On Settings, AI, under a picked AI model whose service the person has taken off. Also beside an open transcript, where that AI would sum up, answer or translate."
+      },
+      "open": {
+        "text": "AI settings",
+        "note": "On Settings, AI. Name of the button that opens Settings, AI."
+      },
+      "setUp": {
+        "text": "Set up AI",
+        "note": "On Settings, AI. Small button where an AI would be asked, while there is none: it opens Settings, AI.",
+        "limit": 18
+      },
+      "whose": {
+        "agent": {
+          "text": "Through your {name}",
+          "note": "On Settings, AI. Under a model's name in a search: who answers. {name} is a program, such as Claude Code."
+        },
+        "computer": {
+          "text": "On this computer, in {name}",
+          "note": "On Settings, AI. Under a model's name in a search: where it runs. {name} is an app, such as Ollama."
+        },
+        "cloud": {
+          "text": "In the cloud, through {name}",
+          "note": "On Settings, AI. Under a model's name: where it runs. {name} is an app on the person's computer, such as Ollama, which has this one model run on its maker's servers."
+        },
+        "elsewhere": {
+          "text": "On another computer, in {name}",
+          "note": "On Settings, AI. Under a model's name in a search: where it runs. {name} is an app, such as Ollama, on another computer than this one."
+        },
+        "key": {
+          "text": "With your {name} key",
+          "note": "On Settings, AI. Under a model's name in a search: who answers. {name} is a company, such as OpenAI."
+        },
+        "address": {
+          "text": "At {name}",
+          "note": "On Settings, AI. Under a model's name in a search: where it answers. {name} is what the person calls their server, or its address."
+        },
+        "second": {
+          "text": "With {name}",
+          "note": "Under a model's name in a search: who answers. {name} is what the person calls a second account of a program, such as Claude Code 2 or Work."
+        }
+      },
+      "translatedBy": {
+        "text": "Translator: {model}",
+        "note": "Button beside where a text is translated, showing the model's name, read out to a screen reader. {model} is such as GPT-5 or tinytranslate."
+      },
+      "languages": {
+        "read": {
+          "text": "You read",
+          "note": "On Settings, AI. Label of the row that lists the languages the person reads, under the heading Your languages."
+        },
+        "none": {
+          "text": "None yet",
+          "note": "Under You read while the list of languages is empty."
+        },
+        "first": {
+          "text": "Summaries and explanations come in {language}",
+          "note": "Under You read. {language} is the first of the person’s languages, such as Ukrainian."
+        },
+        "makeFirst": {
+          "text": "Put {language} first",
+          "note": "Name of a button that is a language in that list: pressed, it becomes the first, the one summaries come in."
+        },
+        "isFirst": {
+          "text": "{language}, the first",
+          "note": "Name, for screen readers, of the first language in that list."
+        },
+        "remove": {
+          "text": "Remove {language}",
+          "note": "Name of the small cross beside a language in that list."
+        },
+        "add": {
+          "text": "Add",
+          "note": "Button that opens a list of languages to add one to the person’s own."
+        }
+      },
+      "answers": {
+        "text": "Answers",
+        "note": "On Settings, AI. Heading of a group about the AI’s summaries and answers: how long they are."
+      },
+      "length": {
+        "text": "Length",
+        "note": "On Settings, AI, under Answers. Label of three choices: Short, Normal, Detailed."
+      },
+      "lengthHint": {
+        "text": "From the next summary or answer on. An explanation is always short.",
+        "note": "Under Length. What is written already stays as it is."
+      },
+      "lengths": {
+        "short": {
+          "text": "Short",
+          "note": "A length of AI answers.",
+          "limit": 14
+        },
+        "normal": {
+          "text": "Normal",
+          "note": "A length of AI answers.",
+          "limit": 14
+        },
+        "detailed": {
+          "text": "Detailed",
+          "note": "A length of AI answers: the longest, with the smaller points.",
+          "limit": 14
+        }
+      },
+      "ready": {
+        "hint": {
+          "text": "The buttons over the question field of a chat about a video",
+          "note": "Under the heading Ready questions, whose ticked ones show as buttons."
+        },
+        "add": {
+          "text": "Add your own",
+          "note": "Button that opens two fields for a ready question of the person’s own."
+        },
+        "name": {
+          "text": "Name on the button",
+          "note": "Label of a field: what the button of the person’s own question says."
+        },
+        "nameExample": {
+          "text": "Tools",
+          "note": "Example in that field: a short name for the question in the next field’s example."
+        },
+        "ask": {
+          "text": "What to ask",
+          "note": "Label of a field: the question that button asks the AI."
+        },
+        "askExample": {
+          "text": "List every tool and its price",
+          "note": "Example in that field."
+        },
+        "save": {
+          "text": "Add",
+          "note": "Button that adds the question typed in the two fields."
+        },
+        "delete": {
+          "text": "Delete {name}",
+          "note": "Name of the button that deletes one of the person’s own ready questions. {name} is its name."
+        },
+        "deleted": {
+          "text": "Deleted “{name}”",
+          "note": "Toast after the person deleted a ready question of their own on the AI page of Settings, with an Undo button. {name} is the question's name."
+        }
+      }
     }
   },
   "sites": {
@@ -10121,6 +12503,70 @@
       "text": "Download",
       "note": "Name of the keyboard command, and the hint beside the pane's main button, that starts the download from the choices pane. Verb.",
       "limit": 12
+    },
+    "textPlay": {
+      "text": "Play or pause",
+      "note": "Name of the shortcut that plays or pauses the video. A keyboard shortcut's name in a tooltip, on the page of an open transcript beside its video."
+    },
+    "textBefore": {
+      "text": "Previous line",
+      "note": "Button and shortcut: the video goes back to the line said before this one. A keyboard shortcut's name in a tooltip, on the page of an open transcript beside its video."
+    },
+    "textAgain": {
+      "text": "Say it again",
+      "note": "Button and shortcut: the video plays the same line once more, for someone learning a language. A keyboard shortcut's name in a tooltip, on the page of an open transcript beside its video."
+    },
+    "textAfter": {
+      "text": "Next line",
+      "note": "Button and shortcut: the video goes on to the next line said. A keyboard shortcut's name in a tooltip, on the page of an open transcript beside its video."
+    },
+    "playerBack5": {
+      "text": "5 seconds back",
+      "note": "Name of a shortcut of the player."
+    },
+    "playerOn5": {
+      "text": "5 seconds forward",
+      "note": "Name of a shortcut of the player."
+    },
+    "playerBack10": {
+      "text": "10 seconds back",
+      "note": "Name of a shortcut of the player."
+    },
+    "playerOn10": {
+      "text": "10 seconds forward",
+      "note": "Name of a shortcut of the player."
+    },
+    "playerLouder": {
+      "text": "Louder",
+      "note": "Name of a shortcut of the player."
+    },
+    "playerQuieter": {
+      "text": "Quieter",
+      "note": "Name of a shortcut of the player."
+    },
+    "playerMute": {
+      "text": "Sound on or off",
+      "note": "Name of a shortcut of the player."
+    },
+    "playerFull": {
+      "text": "Full screen on or off",
+      "note": "Name of a shortcut of the player."
+    },
+    "playerSlower": {
+      "text": "Slower",
+      "note": "Name of a shortcut of the player: what plays goes slower."
+    },
+    "playerFaster": {
+      "text": "Faster",
+      "note": "Name of a shortcut of the player: what plays goes faster."
+    },
+    "playerWords": {
+      "text": "Subtitles on or off",
+      "note": "Name of a shortcut of the player."
+    },
+    "playerSmall": {
+      "text": "Back from the large video",
+      "note": "Name of a shortcut: the video that fills the page goes back into the details."
     }
   },
   "chooser": {
@@ -10516,6 +12962,54 @@
       "later": {
         "text": "Later · no date yet",
         "note": "Small muted line above a preview page's heading for a feature that is decided but has no release set. The word before the dot is the stage's own label."
+      }
+    },
+    "here": {
+      "text": "{feature}, coming soon",
+      "note": "Screen-reader name, and hint, of a control in its future place in the app for a feature that isn't built yet. {feature} is its name, such as Studio or Listen. Pressing it says what the feature will do. Say “coming soon” as the sidebar's entry of that name does."
+    },
+    "own": {
+      "edit": {
+        "name": {
+          "text": "Edit",
+          "note": "Name of a feature Arroxy does not have yet, on the Edit button of an open transcript: a person corrects a misheard word right in the open transcript. Read out to a screen reader as “Edit, coming soon”."
+        },
+        "heading": {
+          "text": "Correct a word",
+          "note": "Heading of the small window that opens on the Edit button of an open transcript, for a feature Arroxy does not have yet: a person corrects a misheard word right in the open transcript."
+        },
+        "body": {
+          "text": "Press a word and type the right one. The subtitles change too.",
+          "note": "Says what it will do, in the small window that opens on the Edit button of an open transcript, for a feature Arroxy does not have yet: a person corrects a misheard word right in the open transcript."
+        }
+      },
+      "voiceNote": {
+        "name": {
+          "text": "Voice note",
+          "note": "Name of a feature Arroxy does not have yet, on the Voice note tile of the Transcripts page: the person speaks, and Arroxy records it and writes it down. Read out to a screen reader as “Voice note, coming soon”."
+        },
+        "heading": {
+          "text": "Talk, and it is written down",
+          "note": "Heading of the small window that opens on the Voice note tile of the Transcripts page, for a feature Arroxy does not have yet: the person speaks, and Arroxy records it and writes it down."
+        },
+        "body": {
+          "text": "Arroxy records what you say and writes it down as you talk.",
+          "note": "Says what it will do, in the small window that opens on the Voice note tile of the Transcripts page, for a feature Arroxy does not have yet: the person speaks, and Arroxy records it and writes it down."
+        }
+      },
+      "watchFolder": {
+        "name": {
+          "text": "Watch a folder",
+          "note": "Name of a feature Arroxy does not have yet, on the Watch a folder tile of the Transcripts page: new recordings in a folder the person picked get a transcript by themselves. Read out to a screen reader as “Watch a folder, coming soon”."
+        },
+        "heading": {
+          "text": "A transcript for every new recording",
+          "note": "Heading of the small window that opens on the Watch a folder tile of the Transcripts page, for a feature Arroxy does not have yet: new recordings in a folder the person picked get a transcript by themselves."
+        },
+        "body": {
+          "text": "Put a recording in a folder. Its text appears beside it.",
+          "note": "Says what it will do, in the small window that opens on the Watch a folder tile of the Transcripts page, for a feature Arroxy does not have yet: new recordings in a folder the person picked get a transcript by themselves."
+        }
       }
     },
     "points": {
@@ -11078,6 +13572,443 @@
       "point2": {
         "text": "You can sign out of a drive at any time, and the files you downloaded stay",
         "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: cloud drives: signing in to an online storage service the person already uses and downloading their own files and folders from it. It is decided, with no date. Which services it will work with is not settled, so none is named. A fact the person can rely on, not a sentence of promotion."
+      }
+    },
+    "listen": {
+      "name": {
+        "text": "Listen",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: have a video read out to you, in your language. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Have a video read out to you, in your language",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: have a video read out to you, in your language. A short line that says what a person gets from it."
+      },
+      "body": {
+        "text": "Arroxy will read a transcript or its translation aloud with a voice on your computer, so you can follow a video without watching it.",
+        "note": "Text of the preview page for a feature Arroxy does not have yet: have a video read out to you, in your language. One or two plain sentences."
+      },
+      "point1": {
+        "text": "It works on the text you already have",
+        "note": "First of two short points on the preview page for a feature Arroxy does not have yet: have a video read out to you, in your language."
+      },
+      "point2": {
+        "text": "The voice runs on your computer",
+        "note": "Second of two short points on the preview page for a feature Arroxy does not have yet: have a video read out to you, in your language."
+      }
+    },
+    "speechModels": {
+      "name": {
+        "text": "Bigger speech models",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: better transcripts, and more languages. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Better transcripts, and more languages",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: better transcripts, and more languages. A short line that says what a person gets from it."
+      },
+      "body": {
+        "text": "You will be able to pick a bigger model for turning speech into text, from a list you can search. It takes more space and time, and makes fewer mistakes.",
+        "note": "Text of the preview page for a feature Arroxy does not have yet: better transcripts, and more languages. One or two plain sentences."
+      },
+      "point1": {
+        "text": "For languages the built-in model knows badly or not at all",
+        "note": "First of two short points on the preview page for a feature Arroxy does not have yet: better transcripts, and more languages."
+      },
+      "point2": {
+        "text": "You choose which one to get, and can remove it again",
+        "note": "Second of two short points on the preview page for a feature Arroxy does not have yet: better transcripts, and more languages."
+      }
+    },
+    "severalVideos": {
+      "name": {
+        "text": "Several at once",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: read and search the videos you select together. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Read and search the videos you select together",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: read and search the videos you select together. A short line that says what a person gets from it."
+      },
+      "body": {
+        "text": "Select a few downloads and open what they say on one page, as you can with a playlist.",
+        "note": "Text of the preview page for a feature Arroxy does not have yet: read and search the videos you select together. One or two plain sentences."
+      },
+      "point1": {
+        "text": "One search over all of them",
+        "note": "First of two short points on the preview page for a feature Arroxy does not have yet: read and search the videos you select together."
+      },
+      "point2": {
+        "text": "Make or translate every missing text at once",
+        "note": "Second of two short points on the preview page for a feature Arroxy does not have yet: read and search the videos you select together."
+      }
+    },
+    "speakers": {
+      "name": {
+        "text": "Who is speaking",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: see who says what. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "See who says what",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: see who says what. A short line that says what a person gets from it."
+      },
+      "body": {
+        "text": "Arroxy will mark in a transcript where another person starts to speak, and let you name them.",
+        "note": "Text of the preview page for a feature Arroxy does not have yet: see who says what. One or two plain sentences."
+      },
+      "point1": {
+        "text": "Good for interviews, podcasts and meetings",
+        "note": "First of two short points on the preview page for a feature Arroxy does not have yet: see who says what."
+      },
+      "point2": {
+        "text": "It runs on your computer",
+        "note": "Second of two short points on the preview page for a feature Arroxy does not have yet: see who says what."
+      }
+    },
+    "noteApps": {
+      "name": {
+        "text": "Anki and SiYuan",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: save words and lines where you study them. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Save words and lines where you study them",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: save words and lines where you study them. A short line that says what a person gets from it."
+      },
+      "body": {
+        "text": "Save a word, a line or an explanation from a video straight to Anki as a card, or to SiYuan as a note.",
+        "note": "Text of the preview page for a feature Arroxy does not have yet: save words and lines where you study them. One or two plain sentences."
+      },
+      "point1": {
+        "text": "Beside saving to Obsidian",
+        "note": "First of two short points on the preview page for a feature Arroxy does not have yet: save words and lines where you study them."
+      },
+      "point2": {
+        "text": "Each keeps the time in the video it came from",
+        "note": "Second of two short points on the preview page for a feature Arroxy does not have yet: save words and lines where you study them."
+      }
+    },
+    "documents": {
+      "name": {
+        "text": "Word and PDF",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: save what a video says as a document. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Save what a video says as a document",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: save what a video says as a document. A short line that says what a person gets from it."
+      },
+      "body": {
+        "text": "Save a transcript, a translation or a summary as a Word file or a PDF, ready to print or send on.",
+        "note": "Text of the preview page for a feature Arroxy does not have yet: save what a video says as a document. One or two plain sentences."
+      },
+      "point1": {
+        "text": "With its title, its link and times if you want them",
+        "note": "First of two short points on the preview page for a feature Arroxy does not have yet: save what a video says as a document."
+      },
+      "point2": {
+        "text": "Text and subtitle files stay as they are",
+        "note": "Second of two short points on the preview page for a feature Arroxy does not have yet: save what a video says as a document."
+      }
+    },
+    "playlistSummary": {
+      "name": {
+        "text": "Playlist summaries",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: know what a course or a channel says. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Know what a course or a channel says",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: know what a course or a channel says. A short line that says what a person gets from it."
+      },
+      "body": {
+        "text": "Ask about all the videos of a playlist at once, get one summary of them, and save all their texts together.",
+        "note": "Text of the preview page for a feature Arroxy does not have yet: know what a course or a channel says. One or two plain sentences."
+      },
+      "point1": {
+        "text": "Answers say which video they come from",
+        "note": "First of two short points on the preview page for a feature Arroxy does not have yet: know what a course or a channel says."
+      },
+      "point2": {
+        "text": "It uses the AI you choose",
+        "note": "Second of two short points on the preview page for a feature Arroxy does not have yet: know what a course or a channel says."
+      }
+    },
+    "dubbing": {
+      "name": {
+        "text": "Dubbing",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: hear a video in your language. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Hear a video in your language",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: hear a video in your language. A short line that says what a person gets from it."
+      },
+      "body": {
+        "text": "Arroxy will make a copy of a video with a voice in another language in place of the speech.",
+        "note": "Text of the preview page for a feature Arroxy does not have yet: hear a video in your language. One or two plain sentences."
+      },
+      "point1": {
+        "text": "The original stays as it is",
+        "note": "First of two short points on the preview page for a feature Arroxy does not have yet: hear a video in your language."
+      },
+      "point2": {
+        "text": "You can correct the translation first",
+        "note": "Second of two short points on the preview page for a feature Arroxy does not have yet: hear a video in your language."
+      }
+    },
+    "recordCalls": {
+      "name": {
+        "text": "Record a call",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: keep what was said in a call. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Keep what was said in a call",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: keep what was said in a call. A short line that says what a person gets from it."
+      },
+      "body": {
+        "text": "Record a call on your computer and get its transcript.",
+        "note": "Text of the preview page for a feature Arroxy does not have yet: keep what was said in a call. One or two plain sentences."
+      },
+      "point1": {
+        "text": "Nothing leaves your computer",
+        "note": "First of two short points on the preview page for a feature Arroxy does not have yet: keep what was said in a call."
+      },
+      "point2": {
+        "text": "You start and stop it yourself",
+        "note": "Second of two short points on the preview page for a feature Arroxy does not have yet: keep what was said in a call."
+      }
+    },
+    "typeByVoice": {
+      "name": {
+        "text": "Type by voice",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: speak instead of typing. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Speak instead of typing",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: speak instead of typing. A short line that says what a person gets from it."
+      },
+      "body": {
+        "text": "Press a key, speak, and Arroxy writes what you said into the app you are in.",
+        "note": "Text of the preview page for a feature Arroxy does not have yet: speak instead of typing. One or two plain sentences."
+      },
+      "point1": {
+        "text": "It works in any app",
+        "note": "First of two short points on the preview page for a feature Arroxy does not have yet: speak instead of typing."
+      },
+      "point2": {
+        "text": "The speech is turned into text on your computer",
+        "note": "Second of two short points on the preview page for a feature Arroxy does not have yet: speak instead of typing."
+      }
+    },
+    "findMistakes": {
+      "name": {
+        "text": "Finding mistakes",
+        "note": "Name of a feature Arroxy does not have yet: an AI looks for misheard words in a transcript and marks them; the person takes or leaves each correction. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Let AI find the mistakes",
+        "note": "Heading of the page of a feature Arroxy does not have yet: an AI looks for misheard words in a transcript and marks them; the person takes or leaves each correction. "
+      },
+      "body": {
+        "text": "AI marks the words in a transcript that were probably misheard, each with a better one beside it.",
+        "note": "Says what it does, on the page of a feature Arroxy does not have yet: an AI looks for misheard words in a transcript and marks them; the person takes or leaves each correction. "
+      },
+      "point1": {
+        "text": "You say yes or no to each",
+        "note": "A point on the page of a feature Arroxy does not have yet: an AI looks for misheard words in a transcript and marks them; the person takes or leaves each correction. "
+      },
+      "point2": {
+        "text": "You choose which AI model looks, such as a small free one",
+        "note": "A point on the page of a feature Arroxy does not have yet: an AI looks for misheard words in a transcript and marks them; the person takes or leaves each correction. "
+      }
+    },
+    "makeTranscripts": {
+      "name": {
+        "text": "Make a transcript",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: making transcripts: Arroxy writes down what is said in a video from its sound, with a speech model on the person's own computer. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Read a video that has no captions",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: making transcripts: Arroxy writes down what is said in a video from its sound, with a speech model on the person's own computer. Says what it will do for the person; never the feature's own name. The README's list of what's coming shows it after the name."
+      },
+      "body": {
+        "text": "Arroxy listens to a video or a sound file on your computer and writes down what is said.",
+        "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: making transcripts: Arroxy writes down what is said in a video from its sound, with a speech model on the person's own computer. Written to the person, saying what it will do."
+      },
+      "point1": {
+        "text": "Free, and the sound never leaves your computer",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: making transcripts: Arroxy writes down what is said in a video from its sound, with a speech model on the person's own computer. A fact the person can rely on, not a sentence of promotion."
+      },
+      "point2": {
+        "text": "Works for downloads and for your own files",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: making transcripts: Arroxy writes down what is said in a video from its sound, with a speech model on the person's own computer. A fact the person can rely on, not a sentence of promotion."
+      }
+    },
+    "translateTexts": {
+      "name": {
+        "text": "Translate a transcript",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: translating transcripts: a transcript's lines in another language, under the original's. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 24
+      },
+      "heading": {
+        "text": "Read it in your own language",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: translating transcripts: a transcript's lines in another language, under the original's. Says what it will do for the person; never the feature's own name. The README's list of what's coming shows it after the name."
+      },
+      "body": {
+        "text": "Arroxy puts a translation under each line of a transcript.",
+        "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: translating transcripts: a transcript's lines in another language, under the original's. Written to the person, saying what it will do."
+      },
+      "point1": {
+        "text": "Translated on your computer, or by an AI you choose",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: translating transcripts: a transcript's lines in another language, under the original's. A fact the person can rely on, not a sentence of promotion."
+      },
+      "point2": {
+        "text": "The original text stays beside it",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: translating transcripts: a transcript's lines in another language, under the original's. A fact the person can rely on, not a sentence of promotion."
+      }
+    },
+    "askVideo": {
+      "name": {
+        "text": "Ask about a video",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: questions to an AI about what is said in a video, answered from its transcript. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Ask what a video says",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: questions to an AI about what is said in a video, answered from its transcript. Says what it will do for the person; never the feature's own name. The README's list of what's coming shows it after the name."
+      },
+      "body": {
+        "text": "Ask a question, and an AI you choose answers from the video's transcript.",
+        "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: questions to an AI about what is said in a video, answered from its transcript. Written to the person, saying what it will do."
+      },
+      "point1": {
+        "text": "Use a model on your computer, or your own account or key",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: questions to an AI about what is said in a video, answered from its transcript. A fact the person can rely on, not a sentence of promotion."
+      },
+      "point2": {
+        "text": "Nothing is sent until you ask",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: questions to an AI about what is said in a video, answered from its transcript. A fact the person can rely on, not a sentence of promotion."
+      }
+    },
+    "openFiles": {
+      "name": {
+        "text": "Open files",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: opening a single video or sound file of the person's own, in no folder they added to Arroxy. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Open a video or sound file from your disk",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: opening a single video or sound file of the person's own, in no folder they added to Arroxy. Says what it will do for the person; never the feature's own name. The README's list of what's coming shows it after the name."
+      },
+      "body": {
+        "text": "Open one file without adding its folder, and read what is said in it.",
+        "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: opening a single video or sound file of the person's own, in no folder they added to Arroxy. Written to the person, saying what it will do."
+      },
+      "point1": {
+        "text": "The file stays where it is, unchanged",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: opening a single video or sound file of the person's own, in no folder they added to Arroxy. A fact the person can rely on, not a sentence of promotion."
+      },
+      "point2": {
+        "text": "It stays in the Library under Opened files",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: opening a single video or sound file of the person's own, in no folder they added to Arroxy. A fact the person can rely on, not a sentence of promotion."
+      }
+    },
+    "artists": {
+      "name": {
+        "text": "Artists",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: artists: a page for each artist with the person's albums and songs by them. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "A page for each artist",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: artists: a page for each artist with the person's albums and songs by them. Says what it will do for the person; never the feature's own name. The README's list of what's coming shows it after the name."
+      },
+      "body": {
+        "text": "The albums and songs you have from one artist, together.",
+        "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: artists: a page for each artist with the person's albums and songs by them. Written to the person, saying what it will do."
+      },
+      "point1": {
+        "text": "Your own music folders are in it too",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: artists: a page for each artist with the person's albums and songs by them. A fact the person can rely on, not a sentence of promotion."
+      },
+      "point2": {
+        "text": "Nothing to set up: Arroxy reads the names in the files",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: artists: a page for each artist with the person's albums and songs by them. A fact the person can rely on, not a sentence of promotion."
+      }
+    },
+    "favourites": {
+      "name": {
+        "text": "Favourites",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: favourites and collections: a person marks things in the Library and groups them under names of their own. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Favourites and your own collections",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: favourites and collections: a person marks things in the Library and groups them under names of their own. Says what it will do for the person; never the feature's own name. The README's list of what's coming shows it after the name."
+      },
+      "body": {
+        "text": "Put a heart on what you love, and gather videos, songs and courses under a name.",
+        "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: favourites and collections: a person marks things in the Library and groups them under names of their own. Written to the person, saying what it will do."
+      },
+      "point1": {
+        "text": "A thing can be in several collections",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: favourites and collections: a person marks things in the Library and groups them under names of their own. A fact the person can rely on, not a sentence of promotion."
+      },
+      "point2": {
+        "text": "Your files stay where they are",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: favourites and collections: a person marks things in the Library and groups them under names of their own. A fact the person can rely on, not a sentence of promotion."
+      }
+    },
+    "fromOtherApps": {
+      "name": {
+        "text": "From another app",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: showing in the Library what other downloader apps on this computer have saved. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Bring over from another app",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: showing in the Library what other downloader apps on this computer have saved. Says what it will do for the person; never the feature's own name. The README's list of what's coming shows it after the name."
+      },
+      "body": {
+        "text": "Arroxy finds what other downloaders on this computer have saved, and shows it in the Library.",
+        "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: showing in the Library what other downloader apps on this computer have saved. Written to the person, saying what it will do."
+      },
+      "point1": {
+        "text": "Nothing is moved or copied",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: showing in the Library what other downloader apps on this computer have saved. A fact the person can rely on, not a sentence of promotion."
+      },
+      "point2": {
+        "text": "It won't download the same things again",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: showing in the Library what other downloader apps on this computer have saved. A fact the person can rely on, not a sentence of promotion."
+      }
+    },
+    "everyFormat": {
+      "name": {
+        "text": "Play every format",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: playing in its own window video files in formats it can't play today, such as AVI and WMV, by converting them while they are watched. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Old videos play here too",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: playing in its own window video files in formats it can't play today, such as AVI and WMV, by converting them while they are watched. Says what it will do for the person; never the feature's own name. The README's list of what's coming shows it after the name."
+      },
+      "body": {
+        "text": "AVI, WMV and other formats play in Arroxy, converted while you watch.",
+        "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: playing in its own window video files in formats it can't play today, such as AVI and WMV, by converting them while they are watched. Written to the person, saying what it will do."
+      },
+      "point1": {
+        "text": "Your files stay as they are",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: playing in its own window video files in formats it can't play today, such as AVI and WMV, by converting them while they are watched. A fact the person can rely on, not a sentence of promotion."
+      },
+      "point2": {
+        "text": "Until then, they open in your own player",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: playing in its own window video files in formats it can't play today, such as AVI and WMV, by converting them while they are watched. A fact the person can rely on, not a sentence of promotion."
       }
     }
   },
@@ -11761,6 +14692,22 @@
         "text": "Can't put this file in that container in place yet: it would re-encode or drop one of its streams. Pick another container to go on.",
         "note": "Side pane of an action on a downloaded file; the main button is disabled. The chosen container can't hold the file's video, audio or cover as they are."
       }
+    },
+    "several": {
+      "text": "{count, plural, one {# file} other {# files}}",
+      "note": "Line under the title of the side pane of an action on several downloaded files at once, such as Convert: how many files it makes copies of."
+    },
+    "copiesNote": {
+      "text": "Makes a copy beside each file; the files stay as they are.",
+      "note": "Footer line of the side pane of an action on several downloaded files at once, such as Convert: each gets a new file next to it."
+    },
+    "notOfSeveral": {
+      "text": "These choices would change the file itself. Do that one file at a time, or pick another format.",
+      "note": "Footer line of the side pane of an action on several downloaded files at once, such as Convert, while its button can't be pressed: with these choices no copy would be made, the files themselves would change."
+    },
+    "makeCopies": {
+      "text": "Make copies",
+      "note": "Main button of the side pane of an action on several downloaded files at once, when it makes a new file beside each and leaves the files as they are. A verb."
     }
   },
   "askLanguage": {
@@ -12116,6 +15063,230 @@
     "unread": {
       "text": "Arroxy couldn't read which ones.",
       "note": "In the side pane of the videos a playlist's filters left out, when the list of them can't be read."
+    }
+  },
+  "playing": {
+    "play": {
+      "text": "Play",
+      "note": "Button and menu item in the Library: plays a video or a song in Arroxy, or goes on with a course or an album where the person stopped."
+    },
+    "playIt": {
+      "text": "Play {title}",
+      "note": "Accessible name of a round play button on a picture or a line in the Library. {title} is the thing's own name."
+    },
+    "show": {
+      "text": "Show its details",
+      "note": "Button. On what plays in the window while the person looks elsewhere: a floating video, or a bar along the window's foot with its name, Pause and the time. Shows the video or song in the Library, with its details."
+    },
+    "next": {
+      "text": "Next",
+      "note": "Button and keyboard shortcut. On the player of a video or song that plays from a list, such as a course: beside its details, floating over the page, or in the bar at the window's foot. Goes on to the next lesson, song or video of that list, in the list's order; the one left keeps its place."
+    },
+    "before": {
+      "text": "Previous",
+      "note": "Button and keyboard shortcut. On the player of a video or song that plays from a list, such as a course: beside its details, floating over the page, or in the bar at the window's foot. Goes back to the lesson, song or video before this one in that list."
+    },
+    "float": {
+      "text": "Show the video over the page",
+      "note": "Button in the bar where only the sound goes on. On what plays in the window while the person looks elsewhere: a floating video, or a bar along the window's foot with its name, Pause and the time."
+    },
+    "close": {
+      "text": "Stop and close",
+      "note": "Button. On what plays in the window while the person looks elsewhere: a floating video, or a bar along the window's foot with its name, Pause and the time. Stops it; where it stopped is remembered."
+    },
+    "upNext": {
+      "text": "Next: {title}",
+      "note": "Over a video that just ended, or in the bar at the window's foot: what starts by itself after a few seconds. {title} is the next video's own name."
+    },
+    "startNow": {
+      "text": "Play now",
+      "note": "Button beside “Next: …”: starts the next video without waiting."
+    },
+    "cancel": {
+      "text": "Cancel",
+      "note": "Button beside “Next: …”: the next video doesn't start."
+    },
+    "nothing": {
+      "text": "Nothing in it can be played",
+      "note": "Toast, after Play was pressed on a list in the Library that holds no video and no sound."
+    },
+    "goOn": {
+      "text": "Go on",
+      "note": "Heading of a row at the top of the Library: what the person stopped in the middle of, and the next lesson or song of what they follow."
+    },
+    "left": {
+      "text": "{time} left",
+      "note": "Under a video's name in the row “Go on”, and in a list: how much of it is still to play. {time} is a length, such as 11:14, or, for all that is left of a whole course or album, such as 1 hr 48 min."
+    },
+    "progress": {
+      "text": "{count, number} of {total, number} {how, select, played {played} other {watched}}",
+      "note": "How much of a list the person has played to the end, such as “2 of 12 watched” of a course, before how long the rest goes on; {how} is played for songs and podcasts, which are listened to, else watched. {count} and {total} are numbers of lessons, videos or songs."
+    },
+    "part": {
+      "text": "{word, select, lessons {Lesson} tracks {Track} episodes {Episode} videos {Video} other {Item}} {number, number}: {title}",
+      "note": "Under a course's or an album's name in the row “Go on”: the part that plays next, such as “Lesson 3: Skies”. {word} is what the list's things are called: lessons of a course, tracks of an album, episodes of a podcast or show, videos of a playlist or channel, else items."
+    },
+    "seen": {
+      "text": "Played to the end",
+      "note": "Name of a small tick beside a lesson or a song in a list: the person played all of it."
+    },
+    "takeOff": {
+      "text": "Take {title} off this row",
+      "note": "Accessible name of a small button on a card in the row “Go on”: the card goes until the thing is played again; nothing is deleted."
+    },
+    "heading": {
+      "text": "Playing",
+      "note": "Heading of a group on Settings' Library page, over the choice of where a double-click on a film or song plays it."
+    },
+    "mark": {
+      "text": "Mark as played",
+      "note": "Menu item and round button of a video, song or lesson in the Library: counts it as played to its end, though the person didn't play it here."
+    },
+    "unmark": {
+      "text": "Mark as not played",
+      "note": "The same button and menu item on one that was played: counts it as never played, and forgets where it was stopped."
+    },
+    "markAll": {
+      "text": "Mark all of {title} as played",
+      "note": "Name and tooltip of the round button on the heading of a section of a course or another list: counts each lesson in the section as played to its end. {title} is the section's own name."
+    },
+    "unmarkAll": {
+      "text": "Mark all of {title} as not played",
+      "note": "The same button once all of the section was played: counts each lesson in it as never played, and forgets where they were stopped. {title} is the section's own name."
+    },
+    "backBy": {
+      "text": "{count, plural, one {Back # second} other {Back # seconds}}",
+      "note": "Name and tooltip of a player button that goes back in what plays; {count} is 10."
+    },
+    "onBy": {
+      "text": "{count, plural, one {Forward # second} other {Forward # seconds}}",
+      "note": "Name and tooltip of a player button that goes forward in what plays; {count} is 10."
+    },
+    "volume": {
+      "text": "Volume",
+      "note": "Name of the slider that sets how loud a video or a song plays."
+    },
+    "volumeIs": {
+      "text": "Volume {volume}",
+      "note": "Shown on the picture for a moment after a key changed how loud it plays; {volume} is such as 45%."
+    },
+    "silent": {
+      "text": "Sound off",
+      "note": "Shown on the picture for a moment after the M key turned the sound off."
+    },
+    "more": {
+      "text": "Player settings",
+      "note": "Name and tooltip of the player button that opens a small panel: skipping silence, how subtitles look, and the controls there is no room for."
+    },
+    "skipSilence": {
+      "text": "Skip silence",
+      "note": "Switch in the player: parts where nothing is heard go by faster."
+    },
+    "skipSilenceHint": {
+      "text": "Quiet parts play at 4×",
+      "note": "Under the switch Skip silence in the player. × means times as fast."
+    },
+    "subtitles": {
+      "heading": {
+        "text": "Subtitles",
+        "note": "Heading of the subtitle settings in the player's small panel."
+      },
+      "size": {
+        "text": "Size",
+        "note": "Slider in the player: how large the subtitles on the picture are."
+      },
+      "up": {
+        "text": "Height",
+        "note": "Slider in the player: how high on the picture the subtitles stand, from the bottom to the top."
+      },
+      "ground": {
+        "text": "Dark background",
+        "note": "Switch in the player: a dark ground behind the subtitles, so they read on a bright picture."
+      },
+      "shift": {
+        "text": "Timing",
+        "note": "In the player: shows this file's subtitles earlier or later. Before a minus button, the seconds and a plus button."
+      },
+      "shiftIs": {
+        "text": "{seconds, number, ::sign-exceptzero .0} s",
+        "note": "How much later (+) or earlier (-) than the file says its subtitles show, in seconds: +0.3 s."
+      },
+      "earlier": {
+        "text": "0.1 seconds earlier",
+        "note": "Name and tooltip of a player button: the subtitles come a tenth of a second earlier."
+      },
+      "later": {
+        "text": "0.1 seconds later",
+        "note": "Name and tooltip of a player button: the subtitles come a tenth of a second later."
+      },
+      "shiftNone": {
+        "text": "Back to the file's own timing",
+        "note": "Name and tooltip of a player button that undoes the shift of the subtitles."
+      },
+      "second": {
+        "text": "Second language",
+        "note": "In the player: a language whose subtitles show under the first ones."
+      },
+      "secondNone": {
+        "text": "None",
+        "note": "Choice under Second language in the player: no second subtitles."
+      },
+      "sample": {
+        "text": "This is how subtitles look",
+        "note": "Shown on the picture where the subtitles go, while their settings are open and nothing is being said."
+      }
+    },
+    "inDetails": {
+      "text": "In its details",
+      "note": "Choice of where the video stands while it plays from the Library: in the side pane with the thing's details, as at first."
+    },
+    "sideHint": {
+      "text": "Beside the list",
+      "note": "Under the choice In its details: the picture shows in the side pane, with the Library's list beside it."
+    },
+    "largeHint": {
+      "text": "Fills the page, over the list",
+      "note": "Under the choice Large: the video takes the whole page of the Library and hides its list."
+    },
+    "bringBack": {
+      "text": "Show the video here",
+      "note": "Button in a thing's details while its video plays large, floating or as a bar: puts it back in the details."
+    },
+    "note": {
+      "text": "Note",
+      "note": "Button on a video's picture, with a pencil: it opens a small field to write the person's own note on the moment shown, such as in a lesson. A noun here."
+    },
+    "noteAt": {
+      "text": "Note at {time}",
+      "note": "Name of the field where a person writes a note on a moment of a video. {time} is the moment, such as 1:23."
+    },
+    "notePlaceholder": {
+      "text": "Write a note",
+      "note": "Shown in the empty field for a person's own note on a moment of a video."
+    },
+    "noteWithPicture": {
+      "text": "With the picture",
+      "note": "Checkbox under a note the person writes on a moment of a video: what the video shows then is saved beside the note."
+    },
+    "noteSave": {
+      "text": "Save",
+      "note": "Button that saves the note a person wrote on a moment of a video."
+    },
+    "noteFolder": {
+      "text": "Notes go to a folder of yours, such as an Obsidian vault.",
+      "note": "Shown under a person's first note, beside a button that picks the folder."
+    },
+    "notes": {
+      "text": "Your notes",
+      "note": "Heading over the person's own notes on a video, each with its moment."
+    },
+    "noteGoTo": {
+      "text": "Go to {time}",
+      "note": "What a press on a note's time does: the video goes to that moment."
+    },
+    "notesOpen": {
+      "text": "Open the note",
+      "note": "Button beside the person's notes on a video: it opens the file they are kept in, in the person's own app for notes."
     }
   }
 }

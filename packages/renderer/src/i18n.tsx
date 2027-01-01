@@ -22,6 +22,7 @@ import {
   formatAge,
   formatBytes,
   formatLeft,
+  formatHours,
   formatLength,
   formatNumber,
   formatPercent,
@@ -135,6 +136,10 @@ export function useText() {
     lists: (options?: Intl.ListFormatOptions) => lists(lang, options),
     bytes: (n: number) => formatBytes(lang, n),
     length: (ms: number) => formatLength(lang, ms),
+    /** How long something goes on, in words, such as "1 hr 48 min"; none for nothing. */
+    hours: (ms: number) => formatHours(lang, ms),
+    /** A moment in a video as its player counts it: the second it lies in, never the next. */
+    moment: (ms: number) => formatLength(lang, Math.floor(ms / 1000) * 1000),
     relative: (iso: string) => formatRelative(lang, iso, now),
     /** When something is due, such as "in 5 minutes"; "now" once it has come, never as past. */
     due: (iso: string) => formatDue(lang, iso, now),

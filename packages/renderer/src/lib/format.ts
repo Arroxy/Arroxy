@@ -8,6 +8,7 @@ export {
   formatDay,
   formatDayTime,
   formatDue,
+  formatHours,
   formatLeft,
   formatPercent,
   formatRelative,

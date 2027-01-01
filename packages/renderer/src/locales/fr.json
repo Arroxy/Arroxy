@@ -79,7 +79,6 @@
     "countTakenOut": "{count, plural, one {# enlevé de la Bibliothèque} many {# enlevés de la Bibliothèque} other {# enlevés de la Bibliothèque}}",
     "countGone": "{count, plural, one {# n'est plus sur son site} many {# ne sont plus sur leur site} other {# ne sont plus sur leur site}}",
     "when": "Date de téléchargement",
-    "hidden": "Masqué",
     "saidIn": "Dit dans {count, plural, one {# vidéo} many {# de vidéos} other {# vidéos}}",
     "inAll": "{count, number} au total",
     "selection": "Sélection dans la Bibliothèque",
@@ -112,12 +111,8 @@
       "list": "Rien dans cette liste"
     },
     "fact": {
-      "sort": "Type",
       "has": "Contient",
       "state": "État",
-      "by": "Par",
-      "from": "Source",
-      "newest": "Téléchargé le",
       "length": "Durée",
       "size": "Taille",
       "arrived": "Reçu en",
@@ -207,15 +202,9 @@
     "found": "Trouvé dans {count, plural, one {# vidéo} many {# de vidéos} other {# vidéos}}",
     "noMatch": "Aucune vidéo ne dit « {words} ».",
     "unread": "La recherche a échoué. Réessayez.",
-    "show": {
-      "with": "Avec transcription",
-      "without": "Sans transcription"
-    },
     "from": "Les sous-titres que vous téléchargez fournissent aussi une transcription.",
     "fromFolders": "Les sous-titres que vous téléchargez fournissent aussi une transcription, tout comme ceux de vos propres dossiers.",
     "getAll": "{count, plural, one {Récupérer les sous-titres de # vidéo…} many {Récupérer les sous-titres de # de vidéos…} other {Récupérer les sous-titres des # vidéos…}}",
-    "none": "Pas encore de transcriptions.",
-    "allHave": "Chaque vidéo a une transcription.",
     "places": "Passages où c'est dit",
     "morePlaces": "{count, plural, one {# autre passage} many {# d'autres passages} other {# autres passages}}",
     "description": "Dans la description"

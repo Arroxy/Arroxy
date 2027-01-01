@@ -23,7 +23,8 @@ export function Hinted({
   children,
 }: {
   hint: string;
-  keys?: Keys;
+  /** Several where each of them does a part of it, such as the volume's two arrows. */
+  keys?: Keys | ReadonlyArray<Keys>;
   side?: ComponentProps<typeof TooltipContent>["side"];
   render: ReactElement;
   /** Whether it shows, when its caller decides, such as a cut title's hint; else on hover and focus. */
@@ -31,7 +32,9 @@ export function Hinted({
   children: ReactNode;
 }) {
   const oneLine = useContext(OverPage);
-  const native = useNativeHint(boundedHint(hint) + (keys ? ` (${keysText(keys)})` : ""));
+  const each = typeof keys === "string" ? [keys] : (keys ?? []);
+  const pressed = each.map(keysText).join(" ");
+  const native = useNativeHint(boundedHint(hint) + (pressed && ` (${pressed})`));
   return (
     <Tooltip open={open}>
       <TooltipTrigger render={render} title={native}>
@@ -52,7 +55,9 @@ export function Hinted({
         <span className={cn("min-w-0", oneLine ? "truncate" : "[overflow-wrap:anywhere]")}>
           {boundedHint(hint)}
         </span>
-        {keys ? <Shortcut keys={keys} /> : null}
+        {each.map((k) => (
+          <Shortcut key={k} keys={k} />
+        ))}
       </TooltipContent>
     </Tooltip>
   );

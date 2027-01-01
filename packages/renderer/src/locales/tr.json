@@ -79,7 +79,6 @@
     "countTakenOut": "{count, plural, one {# öğe çıkarıldı} other {# öğe çıkarıldı}}",
     "countGone": "{count, plural, one {# öğe sitesinden kaldırılmış} other {# öğe sitesinden kaldırılmış}}",
     "when": "İndirilme tarihi",
-    "hidden": "Gizli",
     "saidIn": "{count, plural, one {# videoda söyleniyor} other {# videoda söyleniyor}}",
     "inAll": "Toplam {count, number}",
     "selection": "Kitaplıkta seçilenler",
@@ -112,12 +111,8 @@
       "list": "Bu listede bir şey yok"
     },
     "fact": {
-      "sort": "Tür",
       "has": "İçerik",
       "state": "Durum",
-      "by": "Kanal/sanatçı",
-      "from": "Kaynak",
-      "newest": "İndirilme tarihi",
       "length": "Süre",
       "size": "Boyut",
       "arrived": "İndirildiği biçim",
@@ -207,15 +202,9 @@
     "found": "{count, plural, one {# videoda bulundu} other {# videoda bulundu}}",
     "noMatch": "Hiçbir videoda “{words}” geçmiyor.",
     "unread": "Arama yapılamadı. Yeniden deneyin.",
-    "show": {
-      "with": "Transkripti olanlar",
-      "without": "Olmayanlar"
-    },
     "from": "Transkript, indirdiğiniz altyazılarla birlikte gelir.",
     "fromFolders": "Transkript, indirdiğiniz altyazılarla ve kendi klasörlerinizdeki altyazılarla birlikte gelir.",
     "getAll": "{count, plural, one {# video için altyazıları al…} other {# videonun tümü için altyazıları al…}}",
-    "none": "Henüz transkript yok.",
-    "allHave": "Her videonun transkripti var.",
     "places": "Geçtiği yerler",
     "morePlaces": "{count, plural, one {# yer daha} other {# yer daha}}",
     "description": "Açıklamada"

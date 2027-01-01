@@ -9,6 +9,9 @@ import type { Action as ActionDef } from "@arroxy/contract/outcomes";
 import type { PlanAnswer, PlanPayload as PlanDef } from "@arroxy/contract/plan";
 import type {
   AddRecord,
+  AiAnswerRecord,
+  AiChatRecord,
+  AiServiceRecord,
   DefaultsRecord,
   DeviceRecord,
   EntryRecord,
@@ -26,6 +29,7 @@ import type {
   ProfileRecord,
   ItemRecord,
   OwnFolderRecord,
+  TextModelRecord,
   QueueRecord,
   LyricsRecord,
   ResultRecord,
@@ -116,12 +120,41 @@ export type Comments = {
 export type Followed = Read<typeof ItemRecord>;
 /** A thing the library knows, as the Library's screen reads it: a list's completeness, which names its every entry, left out. */
 export type LibraryItem = Omit<Followed, "list" | "tasks"> & {
-  readonly list?: Pick<NonNullable<Followed["list"]>, "libraryType" | "newestFirst" | "folders">;
+  readonly list?: Pick<
+    NonNullable<Followed["list"]>,
+    "libraryType" | "group" | "newestFirst" | "folders"
+  >;
 };
+/** How far a thing was played, or a list, as the core says it at that `revision` of its record. */
+export type PlayedNow = Pick<LibraryItem, "ref" | "revision" | "played" | "progress">;
+/** A document that lies beside a lesson of the person's own, or beside a course's. */
+export type BesideFile = NonNullable<Followed["beside"]>["files"][number];
+/** The person's notes on a thing, as the note Arroxy keeps for it in their folder has them. */
+export type ItemNotes = NonNullable<Followed["notes"]>;
 /** A folder of videos and music the person added to the Library. */
 export type OwnFolder = Read<typeof OwnFolderRecord>;
+/** One of the AIs that can answer for the person. */
+export type AiService = Read<typeof AiServiceRecord>;
+/** A model of one, as it is picked. */
+export type AiModel = NonNullable<AiService["models"]>[number];
+/** What was asked of an AI about one file, and its answers. */
+export type AiChat = Read<typeof AiChatRecord>;
+export type AiAnswer = Read<typeof AiAnswerRecord>;
+/** A model that writes down speech or translates on the core's computer. */
+export type TextModel = Read<typeof TextModelRecord>;
 /** What an entry's own actions need of it. */
-export type ActedOn = Pick<LibraryItem, "ref" | "revision" | "message" | "actions">;
+export type ActedOn = Pick<
+  LibraryItem,
+  | "ref"
+  | "revision"
+  | "message"
+  | "actions"
+  | "results"
+  | "found"
+  | "list"
+  | "hasTranscript"
+  | "makingText"
+>;
 /** One entry of a list, with what its adds decided of it. */
 export type Entry = Read<typeof EntryRecord>;
 /** Which rows `pageRows` reads: a page's, or Following's (`refresh`: check the followed channels now). */
@@ -173,6 +206,9 @@ export type Playback = {
  * always safe: the core decides again.
  */
 export type Played = Playback | { readonly refused: UnsavedLines };
+
+/** A file whose text, playback or chat is meant: a download's result, or one of the person's own. */
+export type FileOwner = { readonly _tag: "result" | "found_file"; readonly id: string };
 
 /** A value for one of an action's slots, at the path the slot names (`forward`). */
 export type Fill = {
@@ -314,6 +350,16 @@ export type Explore = {
 };
 export type { Bounds, ExplorePlace, ExploreProblem, ExploreState, ExploreVerb };
 /** What a person picks on the core's computer: a folder or a file. */
+/** A file by its thing, as the page that opens its text is asked for it (view/nav.ts, `At`). */
+export type TextAt = {
+  readonly of: FileOwner;
+  readonly item: { readonly site: string; readonly id: string };
+  /** The download that shows it in Downloads. */
+  readonly task?: string;
+  /** Whether it has a text yet. */
+  readonly says: boolean;
+};
+
 export type Need = "folder" | "file";
 
 /**
@@ -487,6 +533,8 @@ export type Store = {
   getAdd: (key: string) => Promise<Add>;
   /** Reads one result as `get` does, its actions as they stand now. */
   getResult: (id: string) => Promise<Result>;
+  /** The models that run on the core's computer, as they are now (`useTextModels` follows them). */
+  textModels: () => Promise<ReadonlyArray<TextModel>>;
   /** The words of result `id`'s song, from its lyrics file as it is now; undefined where the file isn't there. */
   getLyrics: (id: string) => Promise<Lyrics | undefined>;
   /** The results whose files are there, by id, of the finished downloads these lists' tasks have under them that `narrowed`, filters of the core, leaves. */
@@ -505,7 +553,10 @@ export type Store = {
   /** The log's newest lines, the newest first; none once its file was deleted. */
   logs: () => Promise<ReadonlyArray<LogLine>>;
   /** An item's picture as the core serves it, as a URL; undefined while it has none. */
-  thumbnail: (item: { readonly site: string; readonly id: string }) => Promise<string | undefined>;
+  thumbnail: (
+    item: { readonly site: string; readonly id: string },
+    stop?: AbortSignal,
+  ) => Promise<string | undefined>;
   /**
    * What the site shows at `address` (`get` of its page). `recognize`: only whether
    * the address has a page and which kind, with no request to the site and no rows.
@@ -536,6 +587,41 @@ export type Store = {
    * `play`); rejects when the call fails.
    */
   play: (task: string) => Promise<Played>;
+  /**
+   * Asks the core to play a file from its disk to this window, which plays one
+   * at a time; `leftAt`: where it was left, in ms.  `stop` ends that, so the
+   * file is out of reach again; `left` keeps where it is now, 0 forgetting it.
+   * Rejects when the call fails.
+   */
+  playFile: (of: FileOwner) => Promise<Played & { readonly leftAt?: number }>;
+  stopFile: (of: FileOwner) => Promise<void>;
+  /**
+   * Asks the core to give this window a document beside the person's own videos to draw,
+   * one at a time: where it reads it, by byte ranges, and its size, or the core's reasons
+   * for refusing.  `hideDocument` ends that.  Rejects when the call fails.
+   */
+  showDocument: (
+    of: BesideFile["ref"],
+  ) => Promise<
+    { readonly url: string; readonly size: number } | { readonly refused: UnsavedLines }
+  >;
+  hideDocument: (of: BesideFile["ref"]) => Promise<void>;
+  /** Whose each of these files is, for the page that opens its text; one that is gone is left out. */
+  textsAt: (of: ReadonlyArray<FileOwner>) => Promise<ReadonlyArray<TextAt>>;
+  leaveFile: (of: FileOwner, at: number) => Promise<void>;
+  /** How far these things and lists were played, as the core says it now. */
+  playedNow: (
+    keys: ReadonlyArray<{ readonly site: string; readonly id: string }>,
+  ) => Promise<ReadonlyArray<PlayedNow>>;
+  /** Counts them, and all that the lists among them hold, as played to their end, or, `is` false, as never played. */
+  markPlayed: (
+    keys: ReadonlyArray<{ readonly site: string; readonly id: string }>,
+    is: boolean,
+  ) => Promise<void>;
+  /** It, or the list it is played in, is no more among what to go on with, until it is played again. */
+  leaveOff: (of: FileOwner) => Promise<void>;
+  /** Notes that the person opened its text; `is` false, that it is no more among what they read last. */
+  readText: (of: FileOwner, is: boolean) => Promise<void>;
   /** `plan`: what the core says the links, draft or edit would make, asking no site; `stop`, aborted, ends the core's work on it. */
   plan: (p: PlanPayload, stop?: AbortSignal) => Promise<Plan>;
   /**
@@ -562,7 +648,13 @@ export type Store = {
    * when they cancel. Only the desktop app's shell can; `usePick` asks a
    * window without it for the path typed.
    */
-  readonly pick?: (need: Need, title: string, at?: string) => Promise<ReadonlyArray<string>>;
+  readonly pick?: (
+    need: Need | "files",
+    title: string,
+    at?: string,
+  ) => Promise<ReadonlyArray<string>>;
+  /** Where a file dropped on the window lies; "" for one on no disk. Only the desktop app's shell knows. */
+  readonly pathOf?: (file: File) => string;
   /**
    * Opens a visible terminal on this computer, the core's, that runs the
    * command the core's queue record offers to install `tool` with,
@@ -619,6 +711,7 @@ export {
   useActedOn,
   useItems,
   useReadResult,
+  useReadSet,
   useTextSize,
   usePaste,
   usePasteComing,
@@ -631,6 +724,15 @@ export {
   useEnumMessages,
   useFollowed,
   useOwnFolders,
+  useBeside,
+  useNotesOf,
+  useAiServices,
+  useAnswer,
+  useAnswers,
+  useChat,
+  useAiModels,
+  useTextModels,
+  useOfQueue,
   useListName,
   useHeldNow,
   useSetActions,

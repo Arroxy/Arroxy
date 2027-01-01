@@ -13,11 +13,12 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { OffParts } from "@arroxy/contract/areas";
-import { FindPage, WriteReport as WriteReportDef } from "@arroxy/contract/calls";
+import { FindPage, GetAnswer, WriteReport as WriteReportDef } from "@arroxy/contract/calls";
 import { forward, read, readProjected } from "@arroxy/contract/decode";
 import { PlanAnswer } from "@arroxy/contract/plan";
 import {
   AddRecord,
+  AiServiceRecord,
   FeedbackRecord,
   GoBackRecord,
   GotProjected,
@@ -58,7 +59,14 @@ import type {
   Followed,
   ActedOn,
   LibraryItem,
+  TextAt,
   OwnFolder,
+  AiAnswer,
+  AiChat,
+  FileOwner,
+  AiService,
+  AiModel,
+  TextModel,
   FeedbackRead,
   VoteRead,
   ImportRead,
@@ -87,6 +95,8 @@ import type {
   Toast,
   TypeDefaults,
   WriteReport,
+  Played,
+  PlayedNow,
 } from "../store";
 import { toast as sonner } from "sonner";
 import { AddGone } from "./addGone";
@@ -343,7 +353,7 @@ const core = () => {
   });
   return (opened = l);
 };
-const pictures = thumbnails((ref) => core().call("get", { ref }));
+const pictures = thumbnails((ref, stop) => core().call("get", { ref }, stop));
 
 // A window that fails on every tick or every resize would send a crash a
 // frame, and each one moves the diagnostics' revision, so a report being
@@ -532,6 +542,7 @@ const shellBridge = bridge();
 const reveal = shellBridge?.reveal;
 const installTool = shellBridge?.installTool;
 const pick = shellBridge?.pick;
+const pathOf = shellBridge?.pathOf;
 const shell: Shell | undefined = shellBridge && {
   command: {
     state: shellBridge.command.state,
@@ -622,6 +633,62 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
   const votes = records<VoteRead>(s, "votes")[0];
   const call = (method: string, payload: unknown, stop?: AbortSignal) =>
     l.call(method, payload, stop);
+  // How many things one ask or one write names.
+  const AT_ONCE = 200;
+  const playedNow = async (
+    keys: ReadonlyArray<{ readonly site: string; readonly id: string }>,
+  ): Promise<ReadonlyArray<PlayedNow>> => {
+    const all: PlayedNow[] = [];
+    for (let i = 0; i < keys.length; i += AT_ONCE) {
+      const ids = keys.slice(i, i + AT_ONCE).map(({ site, id }) => ({ site, id }));
+      const r = read(
+        FindPage,
+        await call("find", {
+          of: { _tag: "item", where: { ids } },
+          // No more of each: a list's whole record counts every entry it has.
+          fields: ["played", "progress"],
+          page: { limit: AT_ONCE },
+        }),
+      );
+      if (r._tag === "projected")
+        for (const p of r.projected)
+          all.push({
+            ...readProjected(p),
+            ref: p.ref as LibraryItem["ref"],
+            revision: p.revision as LibraryItem["revision"],
+          });
+    }
+    return all;
+  };
+  // Where this window reads a path the core gave it: the core's are from its server's
+  // root, and are read beside the endpoint.
+  const urls = async () => {
+    const base = await playBase();
+    if (base === undefined) throw new Error("The core names no address to play from");
+    return (path: string) => new URL(path.replace(/^\//, ""), base).href;
+  };
+  // Plays what `ref` names to this window: where it reads it, or the core's reasons for refusing.
+  const played = async (
+    ref: object,
+  ): Promise<{ readonly played: Played; readonly leftAt?: number | undefined }> => {
+    const r = reportOf(await call("edit", { batch: [{ ref, patch: { play: true } }] }));
+    const paths = r?.results[0]?.playback;
+    if (paths === undefined) return { played: { refused: skipsOf(r?.results[0]?.skipped ?? []) } };
+    const url = await urls();
+    const played = {
+      ...(paths.manifest === undefined ? {} : { manifest: url(paths.manifest) }),
+      ...(paths.media === undefined ? {} : { media: url(paths.media) }),
+      duration: paths.duration,
+      ...(paths.live === true ? { live: true as const } : {}),
+      ...(paths.pictures === undefined ? {} : { pictures: paths.pictures }),
+      captions: paths.captions.map((c) => ({
+        language: c.language,
+        label: c.label,
+        url: url(c.path),
+      })),
+    };
+    return { played, leftAt: r?.results[0]?.leftAt };
+  };
   const adding = (payload: unknown, quiet: boolean, shows?: ReadonlyArray<string>) => {
     const p = payload as AddPayload;
     const copied = p.inputs.filter((i) => i._tag === "link" && offered.delete(i.url));
@@ -671,6 +738,7 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
     ...(explore === undefined ? {} : { explore }),
     ...(reveal === undefined ? {} : { reveal }),
     ...(pick === undefined ? {} : { pick }),
+    ...(pathOf === undefined ? {} : { pathOf }),
     ...(installTool === undefined ? {} : { installTool }),
     toasts,
     copied,
@@ -840,30 +908,83 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
       );
       return { ...(ids[0] === undefined ? {} : { task: ids[0] }), ...(said ? { said } : {}) };
     },
-    play: async (task) => {
+    playFile: async (of) => {
+      const r = await played({ ...of });
+      return { ...r.played, ...(r.leftAt === undefined ? {} : { leftAt: r.leftAt }) };
+    },
+    stopFile: async (of) => {
+      await call("edit", { batch: [{ ref: { ...of }, patch: { play: "stop" } }] });
+    },
+    showDocument: async (of) => {
       const r = reportOf(
-        await call("edit", {
-          batch: [{ ref: { _tag: "task", id: task }, patch: { play: true } }],
-        }),
+        await call("edit", { batch: [{ ref: { ...of }, patch: { show: true } }] }),
       );
-      const paths = r?.results[0]?.playback;
-      if (paths === undefined) return { refused: skipsOf(r?.results[0]?.skipped ?? []) };
-      const base = await playBase();
-      if (base === undefined) throw new Error("The core names no address to play from");
-      // The core's paths are from its server's root; they are read beside the endpoint.
-      const url = (path: string) => new URL(path.replace(/^\//, ""), base).href;
-      return {
-        ...(paths.manifest === undefined ? {} : { manifest: url(paths.manifest) }),
-        ...(paths.media === undefined ? {} : { media: url(paths.media) }),
-        duration: paths.duration,
-        ...(paths.live === true ? { live: true as const } : {}),
-        ...(paths.pictures === undefined ? {} : { pictures: paths.pictures }),
-        captions: paths.captions.map((c) => ({
-          language: c.language,
-          label: c.label,
-          url: url(c.path),
-        })),
-      };
+      const its = r?.results[0]?.document;
+      if (its === undefined) return { refused: skipsOf(r?.results[0]?.skipped ?? []) };
+      return { url: (await urls())(its.path), size: its.size };
+    },
+    hideDocument: async (of) => {
+      await call("edit", { batch: [{ ref: { ...of }, patch: { show: "stop" } }] });
+    },
+    textsAt: async (of) => {
+      const own = of.flatMap((o) => (o._tag === "found_file" ? [o.id] : []));
+      const items =
+        own.length === 0
+          ? []
+          : ((
+              (await call("find", {
+                of: { _tag: "item", where: { found: own } },
+                page: { limit: own.length },
+              })) as { readonly records?: ReadonlyArray<LibraryItem> }
+            ).records ?? []);
+      const results = await Promise.all(
+        of.map(async (o) =>
+          o._tag === "result"
+            ? (read(ResultRecord, await call("get", { ref: { ...o } })) as Result)
+            : undefined,
+        ),
+      );
+      const keyed = ({ site, id }: TextAt["item"]) => ({ site, id });
+      return of.flatMap((o, n): ReadonlyArray<TextAt> => {
+        const r = results[n];
+        if (r !== undefined)
+          return [
+            {
+              of: o,
+              item: keyed(r.item),
+              ...(r.task === undefined ? {} : { task: r.task.id }),
+              says: (r.transcripts ?? []).length > 0,
+            },
+          ];
+        for (const i of items) {
+          const f = i.found?.find((k) => k.ref.id === o.id);
+          if (f) return [{ of: o, item: keyed(i.ref), says: (f.transcripts ?? []).length > 0 }];
+        }
+        return [];
+      });
+    },
+    leaveFile: async (of, at) => {
+      await call("edit", { batch: [{ ref: { ...of }, patch: { leftAt: Math.round(at) } }] });
+    },
+    playedNow,
+    markPlayed: async (keys, is) => {
+      for (let i = 0; i < keys.length; i += AT_ONCE) {
+        const ids = keys.slice(i, i + AT_ONCE).map(({ site, id }) => ({ site, id }));
+        await call("edit", {
+          batch: [{ ref: { _tag: "item", where: { ids } }, patch: { played: is } }],
+        });
+      }
+    },
+    leaveOff: async (of) => {
+      await call("edit", { batch: [{ ref: { ...of }, patch: { goOn: false } }] });
+    },
+    readText: async (of, is) => {
+      await call("edit", { batch: [{ ref: { ...of }, patch: { read: is } }] });
+    },
+    play: async (task) => (await played({ _tag: "task", id: task })).played,
+    textModels: async () => {
+      const r = await call("find", { of: { _tag: "text_model", where: {} } });
+      return (r as { readonly records?: ReadonlyArray<TextModel> }).records ?? [];
     },
     getResult: async (id) =>
       read(ResultRecord, await call("get", { ref: { _tag: "result", id } })) as Result,
@@ -1262,7 +1383,9 @@ export function usePaged<T>(
   const l = c.core;
   const ask = of === undefined ? undefined : pageAsk(of, order, limit);
   const name = ask?.name;
-  useEffect(
+  // Before the effects of any component on the screen, so the core has the rows to answer first
+  // and the counts beside them after.
+  useLayoutEffect(
     () => (ask === undefined ? undefined : follow(l, ask)),
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `ask`
     [l, name],
@@ -1362,6 +1485,10 @@ export type Pages<T, B = never> = {
   readonly beside: ReadonlyArray<B>;
   /** How many there are in all, read or not. */
   readonly total: number;
+  /** What the core offers of the whole set, where it does. */
+  readonly actions: ReadonlyArray<Action>;
+  /** Of a set of what lists hold: the texts being made of that. */
+  readonly making: Queue["makingText"];
   /** Reads the next page, unless one is being read; absent after the last. */
   readonly more: (() => void) | undefined;
   /** The set they are of, which a new one asked for replaces only with its first page. */
@@ -1421,7 +1548,11 @@ export function usePages<T, B = never>(
         readonly records?: ReadonlyArray<R>;
         readonly next?: unknown;
         readonly total?: number;
+        readonly actions?: ReadonlyArray<Action>;
+        readonly makingText?: Queue["makingText"];
       };
+    let offered: ReadonlyArray<Action> = [];
+    let making: Queue["makingText"];
     // One read at a time, each to its end: a change during one, or the next page
     // asked for, waits for it, as one broken off at each change would never end.
     const read = async (anew: boolean) => {
@@ -1441,6 +1572,7 @@ export function usePages<T, B = never>(
             after,
           );
           if (closed) return;
+          if (after === undefined) [offered, making] = [r.actions ?? [], r.makingText];
           const its = r.records ?? [];
           let rest: unknown;
           if (beside !== undefined && its.length > 0)
@@ -1460,6 +1592,8 @@ export function usePages<T, B = never>(
           records,
           beside: along,
           total,
+          actions: offered,
+          making,
           more: next === undefined ? undefined : nextPage(),
         });
       } catch {
@@ -1518,6 +1652,10 @@ export interface Reading<T> {
   readonly whole: boolean;
   /** The set they are of, which a new one asked for replaces only with its first page. */
   readonly of?: object;
+  /** What the core offers of the whole set, where it does. */
+  readonly actions?: ReadonlyArray<Action>;
+  /** Of a set of what lists hold: the texts being made of that. */
+  readonly making?: Queue["makingText"];
 }
 
 /**
@@ -1542,16 +1680,22 @@ export function useRead<T>(of: object | undefined, changes: unknown, most?: numb
     const read = async () => {
       let all: ReadonlyArray<T> = [];
       let after: unknown;
+      let actions: ReadonlyArray<Action> = [];
+      let making: Queue["makingText"];
       do {
         const page = { limit: most ?? PAGE, ...(after === undefined ? {} : { after }) };
         const r = (await l.call("find", { of, page })) as {
           readonly records?: ReadonlyArray<T>;
           readonly next?: unknown;
+          readonly actions?: ReadonlyArray<Action>;
+          readonly makingText?: Queue["makingText"];
         };
         if (stale) return;
+        actions = r.actions ?? actions;
+        making = r.makingText ?? making;
         all = [...all, ...(r.records ?? [])];
         after = most === undefined ? r.next : undefined;
-        const next = { of, records: all, whole: after === undefined };
+        const next = { of, records: all, whole: after === undefined, actions, making };
         // The same set read again stays whole on the screen until it is.
         setGot((was) =>
           was.whole && !next.whole && was.of && refKey(was.of) === refKey(of) ? was : next,
@@ -1569,17 +1713,29 @@ export function useRead<T>(of: object | undefined, changes: unknown, most?: numb
 const unread: Reading<never> = { records: undefined, whole: false };
 
 /**
- * How many records `of` holds for each value of `by`, kept current while the
+ * How many records `of` holds for each value of `keys`, or each combination of several, kept current while the
  * calling component shows them: undefined until the core's first count, or
  * when it refuses. For a set of items or results, whose counts the core
- * sends again as they change.
+ * sends again as they change; nothing is counted while `of` is undefined.
  */
-export function useCounts(of: object, by: string): ReadonlyArray<Counted> | undefined {
+export function useCounts(
+  of: object | undefined,
+  ...keys: ReadonlyArray<string>
+): ReadonlyArray<Counted> | undefined {
   const l = useCore();
-  const name = `counts ${by} ${refKey(of)}`;
-  // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `of` and `by`
-  useEffect(() => l.follow(name, of, { groupBy: by }), [l, name]);
-  const set = useSyncExternalStore(l.subscribe, () => l.get().sets[name]);
+  const by = keys.join(" ");
+  const name = of === undefined ? undefined : `counts ${by} ${refKey(of)}`;
+  useEffect(
+    () =>
+      of === undefined || name === undefined
+        ? undefined
+        : l.follow(name, of, { groupBy: by.split(" ") }),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `of` and `by`
+    [l, name],
+  );
+  const set = useSyncExternalStore(l.subscribe, () =>
+    name === undefined ? undefined : l.get().sets[name],
+  );
   return set?.refused === undefined
     ? (set?.groups as ReadonlyArray<Counted> | undefined)
     : undefined;
@@ -1756,6 +1912,36 @@ export function useReadResult(): (id: string) => Promise<Result | undefined> {
   );
 }
 
+/** Reads the set `of` once, for a press that acts on it: what it offers, and its records, all of them unless `most` says fewer. */
+export function useReadSet(): <T>(
+  of: object,
+  most?: number,
+) => Promise<{ readonly records: ReadonlyArray<T>; readonly actions: ReadonlyArray<Action> }> {
+  const l = useCore();
+  return useCallback(
+    async <T,>(of: object, most?: number) => {
+      const records: Array<T> = [];
+      let actions: ReadonlyArray<Action> = [];
+      let after: unknown;
+      do {
+        const r = (await l.call("find", {
+          of,
+          page: { limit: most ?? PAGE, ...(after === undefined ? {} : { after }) },
+        })) as {
+          readonly records?: ReadonlyArray<T>;
+          readonly next?: unknown;
+          readonly actions?: ReadonlyArray<Action>;
+        };
+        records.push(...(r.records ?? []));
+        actions = r.actions ?? actions;
+        after = most === undefined ? r.next : undefined;
+      } while (after !== undefined);
+      return { records, actions };
+    },
+    [l],
+  );
+}
+
 /**
  * The items `keys` name, followed while the calling component shows them, so
  * a row says what became of its files and offers what the core offers now;
@@ -1801,6 +1987,9 @@ export function useActedOn(
   shown?: ReadonlyMap<string, object>,
 ): ReadonlyArray<ActedOn> | undefined {
   const l = useCore();
+  const off = useOff();
+  const texts = off?.has("transcripts") === false;
+  const making = off?.has("speech") === false;
   const [known, setKnown] = useState<ReadonlyMap<string, ActedOn | undefined>>(new Map());
   // Each asked for, with the record its row showed then.
   const asked = useRef(new Map<string, object | undefined>());
@@ -1821,7 +2010,15 @@ export function useActedOn(
       const page = async (after?: string): Promise<ReadonlyArray<ActedOn>> => {
         const r = (await l.call("find", {
           of: { _tag: "item", where: { ids: some } },
-          fields: ["message", "actions"],
+          fields: [
+            "message",
+            "actions",
+            "results",
+            "found",
+            "list",
+            ...(texts ? ["hasTranscript"] : []),
+            ...(making ? ["makingText"] : []),
+          ],
           page: { limit: NAMED, ...(after === undefined ? {} : { after }) },
         })) as { readonly next?: string };
         const answer = read(FindPage, r);
@@ -2009,6 +2206,224 @@ export function useOwnFolders(): ReadonlyArray<OwnFolder> | undefined {
         : ([...set.records.values()] as unknown as ReadonlyArray<OwnFolder>),
     [set],
   );
+}
+
+/**
+ * The documents that go with `item`, a lesson, a section or a course of the
+ * person's own; undefined until they are read, and for none.  Read by themselves,
+ * since the core looks at their whole folder, and again as a Sync ends, a drive
+ * comes or goes, or the person says what is a course, which alone change them.
+ */
+export function useBeside(item: LibraryItem["ref"]): LibraryItem["beside"] {
+  const l = useCore();
+  const folders = useOwnFolders();
+  const { site, id } = item;
+  const its = folders?.length
+    ? refKey([
+        { site, id },
+        folders.map((f) => [f.ref.id, f.state, f.synced, f.driveAway, f.notFound, f.courses]),
+      ])
+    : undefined;
+  const of = refKey({ site, id });
+  const [got, setGot] = useState<{ readonly of: string; readonly beside: LibraryItem["beside"] }>();
+  useEffect(() => {
+    if (its === undefined) return setGot(undefined);
+    let stale = false;
+    l.call("get", { ref: { _tag: "item", site, id }, fields: ["beside"] }).then(
+      (r) => {
+        if (stale) return;
+        // A thing gone meanwhile is absent, with no fields.
+        const a = read(GetAnswer, r);
+        const fields: Pick<LibraryItem, "beside"> = a._tag === "projected" ? readProjected(a) : {};
+        setGot({ of, beside: fields.beside });
+      },
+      // What was read before stays until the next change reads again.
+      () => {},
+    );
+    return () => void (stale = true);
+  }, [l, its, of, site, id]);
+  return got?.of === of ? got.beside : undefined;
+}
+
+/**
+ * The person's notes on `item`; undefined until they are read, and for none.  Read
+ * from their folder, whose changes nothing tells of: again as `version` changes, and
+ * as the person comes back to the window, maybe from the app they changed them in.
+ */
+export function useNotesOf(
+  item: { readonly site: string; readonly id: string },
+  version: unknown,
+): LibraryItem["notes"] {
+  const l = useCore();
+  const { site, id } = item;
+  const of = refKey({ site, id });
+  const [back, setBack] = useState(0);
+  useEffect(() => {
+    const on = () => setBack((n) => n + 1);
+    addEventListener("focus", on);
+    return () => removeEventListener("focus", on);
+  }, []);
+  const [got, setGot] = useState<{ readonly of: string; readonly notes: LibraryItem["notes"] }>();
+  useEffect(() => {
+    let stale = false;
+    l.call("get", { ref: { _tag: "item", site, id }, fields: ["notes"] }).then(
+      (r) => {
+        if (stale) return;
+        const a = read(GetAnswer, r);
+        const fields: Pick<LibraryItem, "notes"> = a._tag === "projected" ? readProjected(a) : {};
+        setGot({ of, notes: fields.notes });
+      },
+      () => {},
+    );
+    return () => void (stale = true);
+  }, [l, of, site, id, version, back]);
+  return got?.of === of ? got.notes : undefined;
+}
+
+/**
+ * What `read` takes from the queue's record, drawing the caller again only as that changes: for a
+ * list's rows, as the record itself changes many times a second.
+ */
+export function useOfQueue<T>(read: (queue: Queue) => T): T {
+  const l = useCore();
+  return useSyncExternalStore(l.subscribe, () => read(queueOf(l.get())));
+}
+
+/** The models that run on the core's computer, kept current as `useOwnFolders` is. */
+export function useTextModels(): ReadonlyArray<TextModel> | undefined {
+  const l = useCore();
+  const name = "textModels";
+  useEffect(() => l.follow(name, { _tag: "text_model", where: {} }), [l]);
+  const set = useSyncExternalStore(l.subscribe, () => l.get().sets[name]);
+  return useMemo(
+    () =>
+      set === undefined || set.refused !== undefined
+        ? undefined
+        : ([...set.records.values()] as unknown as ReadonlyArray<TextModel>),
+    [set],
+  );
+}
+
+/**
+ * The AIs that can answer for the person, each without its models, kept
+ * current while the calling component shows them, a program's second accounts
+ * right after it; undefined until the core's first snapshot, or when the core
+ * refuses.
+ */
+export function useAiServices(): ReadonlyArray<AiService> | undefined {
+  const l = useCore();
+  const name = "aiServices";
+  useEffect(() => l.follow(name, { _tag: "ai_service", where: {} }), [l]);
+  const set = useSyncExternalStore(l.subscribe, () => l.get().sets[name]);
+  return useMemo(() => {
+    if (set === undefined || set.refused !== undefined) return undefined;
+    const all = [...set.records.values()] as unknown as ReadonlyArray<AiService>;
+    const second = (s: AiService) => s.program !== undefined && s.program !== s.ref.id;
+    // One added while the window is open came last.
+    return all.flatMap((s) =>
+      second(s) ? [] : [s, ...all.filter((o) => second(o) && o.program === s.ref.id)],
+    );
+  }, [set]);
+}
+
+/** One record, followed while the calling component shows it: undefined until it is read, null once it is gone. */
+function useFollowedOne<T>(ref: object | undefined): T | null | undefined {
+  const l = useCore();
+  const name = ref === undefined ? undefined : `one ${refKey(ref)}`;
+  useEffect(
+    () => (name === undefined ? undefined : l.follow(name, ref!)),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `ref`
+    [l, name],
+  );
+  const set = useSyncExternalStore(l.subscribe, () =>
+    name === undefined ? undefined : l.get().sets[name],
+  );
+  return set === undefined || set.refused !== undefined
+    ? undefined
+    : (([...set.records.values()][0] as unknown as T | undefined) ?? null);
+}
+/** What was asked of an AI about a file. */
+export const useChat = (of: FileOwner) => useFollowedOne<AiChat>({ _tag: "ai_chat", of });
+/** One answer, as it is written. */
+export const useAnswer = (id: string | undefined) =>
+  useFollowedOne<AiAnswer>(id === undefined ? undefined : { _tag: "ai_answer", id });
+/** What was asked about a file, its questions or its summaries, oldest first, each as it is written; undefined until they are read. */
+export function useAnswers(
+  of: FileOwner,
+  kind: "question" | "summary",
+): ReadonlyArray<AiAnswer> | undefined {
+  const l = useCore();
+  const set = { _tag: "ai_answer", where: { of, kind: [kind] } };
+  const name = `answers ${refKey(set)}`;
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `set`
+  useEffect(() => l.follow(name, set), [l, name]);
+  const held = useSyncExternalStore(l.subscribe, () => l.get().sets[name]);
+  return useMemo(
+    () =>
+      held === undefined || held.refused !== undefined
+        ? undefined
+        : ([...held.records.values()] as unknown as ReadonlyArray<AiAnswer>).toSorted((a, b) =>
+            a.at < b.at ? -1 : a.at > b.at ? 1 : 0,
+          ),
+    [held],
+  );
+}
+
+// Every service's models the window has read, by its id, with the look they are of; one for each core.
+type HeldModels = {
+  readonly looks: Map<string, string>;
+  models: ReadonlyMap<string, ReadonlyArray<AiModel>>;
+  readonly ears: Set<() => void>;
+};
+const heldModels = new WeakMap<Live, HeldModels>();
+const modelsHeld = (l: Live): HeldModels => {
+  const had = heldModels.get(l);
+  if (had !== undefined) return had;
+  const held: HeldModels = { looks: new Map(), models: new Map(), ears: new Set() };
+  heldModels.set(l, held);
+  return held;
+};
+
+/**
+ * The models of the services `services` names that offer any, by a service's
+ * id, read once for the whole window, and again once the core has looked at one
+ * anew.  One not read yet isn't in it.
+ */
+export function useAiModels(
+  services: ReadonlyArray<AiService>,
+): ReadonlyMap<string, ReadonlyArray<AiModel>> {
+  const l = useCore();
+  const held = modelsHeld(l);
+  const models = useSyncExternalStore(
+    useCallback((ear) => (held.ears.add(ear), () => void held.ears.delete(ear)), [held]),
+    () => held.models,
+  );
+  // One being looked at has the models it had.
+  const looks = services.flatMap((s) =>
+    s.offers > 0 && (s.checked !== undefined || !held.models.has(s.ref.id))
+      ? [[s.ref.id, `${s.offers} ${s.checked ?? ""}`] as const]
+      : [],
+  );
+  const key = JSON.stringify(looks);
+  useEffect(() => {
+    for (const [id, look] of looks) {
+      if (held.looks.get(id) === look) continue;
+      held.looks.set(id, look);
+      l.call("get", { ref: { _tag: "ai_service", id } }).then(
+        (r) => {
+          if (held.looks.get(id) !== look || (r as { _tag?: unknown })._tag === "absent") return;
+          held.models = new Map(held.models).set(
+            id,
+            (read(AiServiceRecord, r) as AiService).models ?? [],
+          );
+          for (const ear of held.ears) ear();
+        },
+        () => void (held.looks.get(id) === look && held.looks.delete(id)),
+      );
+    }
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `looks`
+  }, [l, held, key]);
+  return models;
 }
 
 /**

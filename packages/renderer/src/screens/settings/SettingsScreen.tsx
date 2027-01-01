@@ -32,15 +32,18 @@ import {
   Library as LibraryIcon,
   ListVideo,
   type LucideIcon,
+  Mic,
   Monitor,
   Palette,
   Paperclip,
   Pin,
   RefreshCw,
   RotateCcw,
+  Rocket,
   ScrollText,
   Search,
   Signpost,
+  Sparkles,
   Undo2,
 } from "lucide-react";
 import { servesLinks } from "@/view/links";
@@ -97,6 +100,7 @@ import {
   type Setting,
   type PlanPayload,
   type Shell,
+  useOff,
   useStore,
 } from "@/store";
 import { useText } from "@/i18n";
@@ -121,10 +125,15 @@ import { APP_LINKS } from "@arroxy/client/appLinks";
 import { termsText } from "@arroxy/client/terms";
 import { useTermsPoints } from "@/screens/firstStart/Terms";
 import { codeKey, settingHintText } from "@arroxy/client/text";
+import { ComingHere, useComesLater } from "@/screens/coming/ComingHere";
+import { AiLater } from "./ai/AiLater";
+import { AnswerSettings } from "./ai/Answers";
+import { AiSources } from "./ai/Sources";
 import { Appearance } from "./Appearance";
 import { Defaults, DefaultsProvider, PinnedDefaults } from "./Defaults";
 import { Logs } from "./Logs";
 import { headings, landing, type Page, pageOfChoice } from "./pages";
+import { Models } from "./models/Models";
 import { Reset } from "./Reset";
 import { TitleLanguage } from "./TitleLanguage";
 import { Tools } from "./Tools";
@@ -137,6 +146,8 @@ const icons: Record<Page, LucideIcon> = {
   computer: Monitor,
   library: LibraryIcon,
   explore: Compass,
+  ai: Sparkles,
+  voice: Mic,
   downloads: Download,
   links: Signpost,
   speed: Gauge,
@@ -183,6 +194,7 @@ const placed = new Set([
   // Its page over the window asks it, and About shows its text again.
   "terms",
   "library.look_in",
+  "play_in",
   // Set by the pin beside each choice, in every choice editor (view/pins.ts).
   "pinned_choices",
   // Its page holds them (Links.tsx).
@@ -190,6 +202,13 @@ const placed = new Set([
   "podcasts_profile",
   "pictures_profile",
   "sound_profile",
+  // On AI; the two picks of an AI are made where it is used, and show there.
+  "your_languages",
+  "answer_length",
+  "ready_questions",
+  "notes_folder",
+  "translator",
+  "answers_model",
 ]);
 
 // More than any row can score, so a page that what is typed names comes before the others.
@@ -243,10 +262,19 @@ export function SettingsScreen({
   const libraryServed = s.settings.some(
     (r) => r.ref.key === "library.look_in" && r.notBuilt === undefined,
   );
+  // AI's while the core makes texts or answers, in part or whole, or a later one will.
+  const off = useOff();
+  const aiLater = useComesLater("ask");
+  const aiServed = off !== undefined && (aiLater || !(off.has("speech") && off.has("ai_sources")));
   const listed = headings.map((h) => ({
     ...h,
     pages: h.pages.filter(
-      (k) => (k !== "library" || libraryServed) && (k !== "links" || servesLinks(s)),
+      (k) =>
+        (k !== "library" || libraryServed) &&
+        (k !== "links" || servesLinks(s)) &&
+        (k !== "ai" || aiServed) &&
+        // Still to come, and then a part of what hears speech.
+        (k !== "voice" || off?.has("speech") === false),
     ),
   }));
   const pages = listed.flatMap((h) => h.pages);
@@ -559,9 +587,13 @@ function PageOf({
     case "computer":
       return <Computer />;
     case "library":
-      return <LibrarySection />;
+      return <LibrarySettings />;
     case "explore":
       return <ExploreSettings />;
+    case "ai":
+      return <Ai />;
+    case "voice":
+      return <Voice />;
     case "downloads":
       return <Downloads go={go} />;
     case "links":
@@ -625,6 +657,11 @@ function SectionRow({ k, shown, onPick }: { k: Page; shown: boolean; onPick: () 
         <Icon aria-hidden />
       </span>
       <span className="min-w-0">{x.t(`settings.section.${k}`)}</span>
+      {k === "voice" ? (
+        <span className="ms-auto flex h-[1lh] shrink-0 items-center text-muted-foreground">
+          <Rocket role="img" aria-label={x.t("nav.coming")} className="size-3.5" />
+        </span>
+      ) : null}
     </Button>
   );
 }
@@ -812,6 +849,53 @@ function ExploreSettings() {
         </Row>
       </Group>
     </>
+  );
+}
+
+/** Where the Library plays, then where it looks for moved files. */
+function LibrarySettings() {
+  const x = useText();
+  return (
+    <>
+      <Group title={x.t("playing.heading")}>
+        <SettingRow k="play_in" />
+      </Group>
+      <LibrarySection />
+    </>
+  );
+}
+
+/** What makes texts and answers: the person's AIs, then the models on this computer, then what both follow. */
+function Ai() {
+  const x = useText();
+  return (
+    <>
+      {useOff()?.has("ai_sources") === false ? <AiSources /> : null}
+      <Models />
+      <AnswerSettings />
+      <AiLater />
+      {/* A core without it has no row, and then no heading. */}
+      <div className={hideWhenEmpty}>
+        <Group title={x.t("settings.notesGroup")}>
+          <SettingRow k="notes_folder" />
+        </Group>
+      </div>
+    </>
+  );
+}
+
+/** Typing by voice, in the place it will have: locked, with what it will do and its vote. */
+function Voice() {
+  const x = useText();
+  const name = x.t("coming.typeByVoice.name");
+  return (
+    <Group title={x.t("coming.typeByVoice.heading")}>
+      <Row label={name} hint={x.t("coming.typeByVoice.body")} icon={<Mic aria-hidden />}>
+        <ComingHere id="typeByVoice">
+          <Switch checked={false} aria-label={name} />
+        </ComingHere>
+      </Row>
+    </Group>
   );
 }
 
@@ -1534,11 +1618,11 @@ export function SettingRow({
     return no;
   };
   const set = async (v: unknown) => (await save(v)) === undefined;
-  // A file picked in the app's chooser says why under the row too; a typed
+  // A path picked in the app's chooser says why under the row too; a typed
   // one, in its dialog, which stays open for another.
-  const choose = (title: string, at: string | undefined) => {
+  const choose = (need: "file" | "folder", title: string, at: string | undefined) => {
     setWhy(undefined);
-    void pick("file", title, {
+    void pick(need, title, {
       ...(at === undefined ? {} : { at }),
       use: async (file) => {
         const no = await write(file, { latest: true });
@@ -1700,8 +1784,11 @@ const counts = new Set([
   "connections",
   "incoming_port",
 ]);
-// Paths to a file on the core's computer: typed, or chosen in the app's dialog.
-const files = new Set(["cookies_file"]);
+// Paths to a file or a folder on the core's computer: typed, or chosen in the app's dialog.
+const paths: { readonly [k: string]: "file" | "folder" } = {
+  cookies_file: "file",
+  notes_folder: "folder",
+};
 
 function SwitchControl({
   on,
@@ -1742,8 +1829,8 @@ function Control({
   set: (v: unknown) => void;
   /** Saves the person's own choice, over whatever the record holds by then; settles with why the core didn't. */
   press: (v: unknown) => Promise<Unsaved | undefined>;
-  /** Asks for a file on the core's computer, titled `title`, starting at `at`, and sets it. */
-  choose: (title: string, at: string | undefined) => void;
+  /** Asks for a file or a folder on the core's computer, titled `title`, starting at `at`, and sets it. */
+  choose: (need: "file" | "folder", title: string, at: string | undefined) => void;
   /** The id of the line saying why the core didn't save the last change, while it shows. */
   unsaved?: string | undefined;
 }) {
@@ -1759,15 +1846,16 @@ function Control({
     r.unset === undefined
       ? undefined
       : x.t(codeKey("value", `UnsetMeaning.${r.unset}`), { defaultValue: r.unset });
-  if (k === "give_up_after") {
-    const word = (v: unknown) => x.t(`code.choice.give_up_after.${String(v)}`);
+  const oneOf = k === "give_up_after" || k === "play_in" ? options[k] : undefined;
+  if (oneOf !== undefined) {
+    const word = (v: unknown) => x.t(codeKey("choice", `${k}.${String(v)}`));
     return (
       <Select value={String(value)} onValueChange={(v) => v !== null && set(v)} disabled={disabled}>
         <SelectTrigger size="sm" aria-label={name} className="min-w-44">
           <SelectValue>{word(value)}</SelectValue>
         </SelectTrigger>
         <SelectContent align="end" alignItemWithTrigger={false}>
-          {["hour", "day", "week", "never"].map((v) => (
+          {oneOf.map((v) => (
             <SelectItem key={v} value={v}>
               {word(v)}
             </SelectItem>
@@ -1863,7 +1951,8 @@ function Control({
         ) : null}
       </span>
     );
-  if (placedHere && files.has(k))
+  const need = paths[k];
+  if (need !== undefined)
     return (
       <span className="flex flex-wrap items-center gap-2">
         <SavedInput
@@ -1878,7 +1967,7 @@ function Control({
           placeholder={unsetWords}
           save={(typed) => set(typed === "" ? undefined : typed)}
         />
-        {/* A file on the core's computer, which the core checks once it is set. */}
+        {/* A path on the core's computer, which the core checks once it is set. */}
         <Button
           size="sm"
           variant="outline"
@@ -1886,6 +1975,7 @@ function Control({
           aria-label={x.t("settings.chooseFileName", { name })}
           onClick={() =>
             choose(
+              need,
               x.t("settings.chooseFileName", { name }),
               typeof own === "string" && own !== "" ? own : undefined,
             )
@@ -1902,6 +1992,12 @@ function Control({
     </span>
   );
 }
+
+/** The settings of a few values, each picked from a list. */
+const options = {
+  give_up_after: ["hour", "day", "week", "never"],
+  play_in: ["arroxy", "player"],
+} as const;
 
 type Route = { readonly _tag: string; readonly url?: string };
 const thisComputer: Route = { _tag: "system" };

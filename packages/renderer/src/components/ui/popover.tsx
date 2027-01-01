@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
-import { usePopupRoom } from "@/components/portal-container";
+import { usePopupRoom, usePortalContainer } from "@/components/portal-container";
 import { cn } from "@/lib/utils";
 import { useCoverable } from "@/components/cover";
 import {
@@ -57,6 +57,7 @@ function PopoverContent({
   }) {
   const focus = useCoverable(undefined, finalFocus).finalFocus;
   const room = usePopupRoom();
+  const container = usePortalContainer();
   const look =
     "z-50 flex w-72 flex-col gap-4 rounded-lg bg-popover p-4 text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/5 dark:ring-foreground/20";
   if (useDrawn())
@@ -69,7 +70,7 @@ function PopoverContent({
       </DrawnContent>
     );
   return (
-    <PopoverPrimitive.Portal>
+    <PopoverPrimitive.Portal container={container}>
       <PopoverPrimitive.Positioner
         {...room}
         anchor={anchor}

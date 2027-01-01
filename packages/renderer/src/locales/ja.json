@@ -79,7 +79,6 @@
     "countTakenOut": "{count, plural, other {外した項目 # 件}}",
     "countGone": "{count, plural, other {# 件はサイトからなくなっています}}",
     "when": "ダウンロード日",
-    "hidden": "非表示",
     "saidIn": "{count, plural, other {# 本の動画}}で話されています",
     "inAll": "全 {count, number} 件",
     "selection": "ライブラリで選択した項目",
@@ -112,12 +111,8 @@
       "list": "このリストには何もありません"
     },
     "fact": {
-      "sort": "種類",
       "has": "入手済み",
       "state": "状態",
-      "by": "作成者",
-      "from": "ダウンロード元",
-      "newest": "ダウンロード日",
       "length": "長さ",
       "size": "サイズ",
       "arrived": "入手時の品質・形式",
@@ -207,15 +202,9 @@
     "found": "{count, plural, other {# 本の動画}}で見つかりました",
     "noMatch": "「{words}」が出てくる動画はありません。",
     "unread": "検索できませんでした。もう一度お試しください。",
-    "show": {
-      "with": "文字起こしあり",
-      "without": "文字起こしなし"
-    },
     "from": "字幕をダウンロードすると、文字起こしも追加されます。",
     "fromFolders": "字幕をダウンロードすると、文字起こしも追加されます。自分のフォルダーにある字幕も文字起こしになります。",
     "getAll": "{count, plural, =1 {# 本の動画の字幕を取得…} other {全 # 本の動画の字幕を取得…}}",
-    "none": "文字起こしはまだありません。",
-    "allHave": "すべての動画に文字起こしがあります。",
     "places": "話されている箇所",
     "morePlaces": "{count, plural, other {ほか # か所}}",
     "description": "説明内"

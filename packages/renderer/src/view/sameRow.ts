@@ -27,3 +27,12 @@ export const sameRow = (a: object, b: object) =>
     // A row holds its lists of records, and a trouble its own.
     return (typeof x === "function" && typeof y === "function") || alike(x, y, 3);
   });
+/**
+ * `sameRow` for a row of a list that is read again whole, not watched, so every record of it is a
+ * new object: whether they say the same all the way down.  For rows in sight alone.
+ */
+export const sameRead = (a: object, b: object) =>
+  Object.keys({ ...a, ...b }).every((k) => {
+    const [x, y] = [(a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]];
+    return (typeof x === "function" && typeof y === "function") || alike(x, y, 12);
+  });

@@ -1,10 +1,11 @@
 // A list's page in the Library, such as a course's or an album's: its own
 // order, each thing with its file or why it has none and what gets it, and
-// one button for all that is missing.  Its rows are the list's entries; how
-// each stands is its item's record's, read for those near the view.
+// one button for all that is missing.  Its rows are the list's entries, those of
+// a list it holds under a heading that folds them; how each stands is its item's
+// record's, read for those near the view.
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Download, FolderOpen, MoreHorizontal } from "lucide-react";
+import { ChevronDown, Download, FolderOpen, MoreHorizontal } from "lucide-react";
 import { Chips } from "@/components/filter-bar";
 import { FindBox } from "@/components/find-box";
 import { Hinted } from "@/components/hint";
@@ -43,13 +44,23 @@ import {
   isAway,
   isList,
   makerOf,
+  nameOfEntry,
+  playable,
   sortOf,
   type Standing,
   standingOf,
   wordOf,
+  resultOf,
 } from "@/view/libraryEntries";
-import { type At, useGo, useItemPane } from "@/view/nav";
+import { GoOn } from "@/screens/playing/GoOn";
+import { HowFar, Mark, PlayedBar, PlayLine, useHowFar } from "@/screens/playing/PlayOn";
+import { listChoice } from "@/view/listChoices";
+import { entriesOf, numbered, type Section, type Sectioned, sectioned } from "@/view/listSections";
+import { type At, pageShown, useGo, useItemPane } from "@/view/nav";
+import { useLibrarySite } from "@/view/ownFolders";
+import { usePlayedTo } from "@/view/played";
 import { statusOf } from "@/view/task";
+import { BesideFiles } from "./BesideFiles";
 import { Picture, useItemWords } from "./bits";
 import { ItemMenu } from "./ItemMenu";
 import { enter, useFileKeys, useFocusBack } from "./keys";
@@ -57,6 +68,12 @@ import { useTyped } from "./LibraryScreen";
 import { PickedBar, PickedMenu } from "./PickedBar";
 import { type ItemActs, useItemActs } from "./useItemActs";
 import { type Picks, usePicks } from "./usePicks";
+
+// The sections of each list the person folded, kept on this device.
+const folded = listChoice(
+  "arroxy.library.folded",
+  (v): v is ReadonlyArray<string> => Array.isArray(v) && v.every((k) => typeof k === "string"),
+);
 
 /** How many entries' records are read together, near the view: a scroll then asks for more only at times. */
 const BLOCK = 60;
@@ -70,25 +87,58 @@ export function ListPage({ list }: { list: NonNullable<At["list"]> }) {
   const [text, setText] = useState("");
   const [typed, setTyped] = useTyped(text, setText);
   const back = { name: x.t("nav.library"), go: () => go("library") };
-  const of = {
-    _tag: "entry",
-    where: {
-      list: [list],
-      decision: ["kept"],
-      ...(text === "" ? {} : { text }),
-      ...(only === "all" ? {} : { result: ["none", "being_made"], gone: false }),
-    },
-  };
-  const page = usePaged<Entry>(of, "number");
-  const entries = useMemo(() => inOrder(page?.records ?? [], keyOf(list)), [page, list]);
+  const narrowed = text !== "" || only === "missing";
+  // Read whatever narrows the page, since it has the sections' names and every number.
+  const whole = usePaged<Entry>(entriesOf(list), "number");
+  const some = usePaged<Entry>(
+    narrowed
+      ? entriesOf(list, {
+          ...(text === "" ? {} : { text }),
+          ...(only === "all" ? {} : { result: ["none", "being_made"], gone: false }),
+        })
+      : undefined,
+    "number",
+  );
+  const page = narrowed ? some : whole;
+  const all = useMemo(() => sectioned(whole?.records ?? [], list), [whole, list]);
+  const shownIn = useMemo(
+    () => (narrowed ? sectioned(some?.records ?? [], list, whole?.records) : all),
+    [narrowed, some, whole, all, list],
+  );
+  const { entries } = shownIn;
+  const inSections = all.sections.length > 0;
+  const numbers = useMemo(() => numbered(all), [all]);
   const more = page?.refused ? undefined : page?.more;
+  // A thing's number in a list in sections counts those before it.
+  const rest = narrowed && inSections && some && !whole?.refused ? whole?.more : undefined;
+  useEffect(() => rest?.(), [rest]);
   const rows = useMemo(
     () => entries.map((e) => ({ key: keyOf(e.leadsTo), ids: [keyOf(e.leadsTo)] })),
     [entries],
   );
   const shown = useMemo(() => new Map(entries.map((e) => [keyOf(e.leadsTo), e])), [entries]);
-  const picks = usePicks(rows, { complete: page !== undefined && more === undefined, more });
-  const { acts, dialog } = useItemActs(picks.drop);
+  useEffect(() => {
+    const on = { list, has: (key: string) => numbers.has(key) || shown.has(key) };
+    pageShown.set(on);
+    return () => {
+      if (pageShown.get() === on) pageShown.set(undefined);
+    };
+  }, [list, numbers, shown]);
+  const set = `${only} ${text}`;
+  const total = page?.total;
+  // How many rows there will be: of what is read, its own entry, a list in it and one listed
+  // twice stand on none.
+  const count =
+    page === undefined || total === undefined
+      ? undefined
+      : total - page.records.length + rows.length;
+  const picks = usePicks(rows, {
+    of: set,
+    complete: page !== undefined && more === undefined,
+    more,
+    total: count,
+  });
+  const { acts, dialog } = useItemActs(picks.drop, item?.ref);
   // Read, and nothing of it in the Library, as after its trash: there is no page to show.
   const gone = read && item?.library === undefined;
   const get = item && (item.actions as ReadonlyArray<Action>).find((a) => a.code === "get_missing");
@@ -106,6 +156,7 @@ export function ListPage({ list }: { list: NonNullable<At["list"]> }) {
               className="ms-auto max-w-80 min-w-32 flex-1"
               cover="@max-lg/bar:inset-x-2 @max-lg/bar:inset-y-1.5 @max-lg/bar:ms-(--clear-start) @max-lg/bar:me-(--clear-end)"
             />
+            <GoOn list={item} inBar />
             {item.list?.folders[0] ? (
               <Hinted
                 hint={x.name.homeShort(item.list.folders[0].folder)}
@@ -126,6 +177,7 @@ export function ListPage({ list }: { list: NonNullable<At["list"]> }) {
             {get ? (
               <WorkingButton
                 size="sm"
+                variant="outline"
                 className="h-8 shrink-0 @max-lg/bar:size-8 @max-lg/bar:px-0 @lg/bar:not-aria-busy:[&>svg]:hidden"
                 icon={<Download aria-hidden />}
                 press={() => acts.getMissing(item)}
@@ -168,21 +220,28 @@ export function ListPage({ list }: { list: NonNullable<At["list"]> }) {
         ) : item ? (
           <>
             <ListHead item={item} only={only} onOnly={setOnly} text={text} />
+            <div className={cn("pb-3 empty:hidden", column)}>
+              <BesideFiles key={keyOf(item.ref)} item={item} />
+            </div>
             {picks.bulk ? <Several picks={picks} acts={acts} shown={shown} /> : null}
             {entries.length > 0 ? (
               <EntryRows
                 // Another set starts from its top.
-                key={`${only} ${text}`}
+                key={set}
                 list={item}
-                entries={entries}
+                of={shownIn}
+                narrowed={narrowed}
+                numbers={numbers}
                 shown={shown}
-                rows={rows}
                 acts={acts}
                 picks={picks}
                 onBack={back.go}
                 more={more}
-                total={page?.total}
+                count={more === undefined ? rows.length : count}
               />
+            ) : more ? (
+              // So far the lists it holds alone: what they hold comes after them.
+              <OnSight onSight={more} />
             ) : page ? (
               <p className="py-16 text-center text-sm text-muted-foreground">
                 {text !== ""
@@ -200,23 +259,6 @@ export function ListPage({ list }: { list: NonNullable<At["list"]> }) {
   );
 }
 
-/** The page's records in the list's order: list by list as the core gave them, each by its entries' numbers. Its own entry, which leads to the list itself, stands on no row. */
-const inOrder = (read: ReadonlyArray<Entry>, own: string): ReadonlyArray<Entry> => {
-  const lists = new Map<string, Entry[]>([[own, []]]);
-  for (const e of read) {
-    if (e.isList || keyOf(e.leadsTo) === keyOf(e.list)) continue;
-    const key = keyOf(e.list);
-    lists.set(key, [...(lists.get(key) ?? []), e]);
-  }
-  const seen = new Set<string>();
-  return [...lists.values()].flatMap((es) =>
-    es
-      .sort((a, b) => (a.numbers.place ?? 0) - (b.numbers.place ?? 0))
-      // A thing listed twice, as in two of a channel's playlists, stands where it comes first.
-      .filter((e) => !seen.has(keyOf(e.leadsTo)) && seen.add(keyOf(e.leadsTo))),
-  );
-};
-
 /** The list's own line: its picture, what it has of all, how long and large that is, and what it is. */
 function ListHead({
   item,
@@ -231,6 +273,7 @@ function ListHead({
 }) {
   const x = useText();
   const { away, count } = useItemWords();
+  const siteOf = useLibrarySite();
   const { have, all } = arrivedOf(item);
   const l = item.library;
   const word = wordOf(item);
@@ -243,11 +286,16 @@ function ListHead({
     ...(l?.length === undefined ? [] : [x.length(l.length)]),
     ...(l?.size ? [x.bytes(l.size)] : []),
   ];
+  const { progress } = usePlayedTo(item);
+  const far = useHowFar();
+  const played = progress && far(item, progress);
   const by = makerOf(item);
   const about = [
+    // Under how far it was played, without what that says already.
+    ...(played ? (have < all ? facts : facts.slice(1)) : []),
     x.t(`library.sort.${sortOf(item)}`),
     ...(by ? [by] : []),
-    x.name.site(item.ref.site),
+    siteOf(item.ref.site),
     ...(l?.takenOut ? [x.t("library.countTakenOut", { count: l.takenOut })] : []),
     ...(l?.gone ? [x.t("library.countGone", { count: l.gone })] : []),
   ];
@@ -255,11 +303,19 @@ function ListHead({
     <div className={cn("flex flex-wrap items-center gap-3 pt-3 pb-3", column)}>
       <Picture item={item.ref} chip={l?.chip} className="h-14 w-25" />
       <div className="min-w-0 flex-1 basis-56">
-        <p className="truncate text-sm font-medium tabular-nums">{facts.join(" · ")}</p>
-        <p className="truncate text-xs text-muted-foreground">
+        <p className="truncate text-sm font-medium tabular-nums">
+          {(played ? [played.count, ...(played.left ? [played.left] : [])] : facts).join(" · ")}
+        </p>
+        <p
+          className={cn(
+            "text-xs text-muted-foreground tabular-nums",
+            played ? "line-clamp-2" : "truncate",
+          )}
+        >
           {wrong ? <span className="font-medium text-foreground">{wrong.text} · </span> : null}
           <bdi>{about.join(" · ")}</bdi>
         </p>
+        {played ? <PlayedBar of={progress} className="mt-1.5 max-w-80" /> : null}
       </div>
       {lacks > 0 || only === "missing" ? (
         <Chips
@@ -289,15 +345,15 @@ function ListHead({
 
 /** The bar for several picked, whose records are read for what each offers. */
 function Several({ picks, acts, shown }: { picks: Picks; acts: ItemActs; shown: Shown }) {
-  const { of, hidden } = shownOf(picks, shown);
-  const items = useActedOn(of, shown);
+  const read = useActedOn(picks.items, shown);
+  const items = picks.coming ? undefined : read;
   return (
     <div className={cn("pb-2", column)}>
       <PickedBar
         items={items ?? []}
         busy={items === undefined}
-        count={picks.sel.picked.size}
-        hidden={hidden}
+        count={picks.count}
+        hidden={picks.hidden}
         acts={acts}
         onDrop={picks.drop}
       />
@@ -315,50 +371,83 @@ function SeveralMenu({
   shown: Shown;
   place: object;
 }) {
-  const items = useActedOn(shownOf(picks, shown).of, shown);
-  return <PickedMenu items={items ?? []} acts={acts} place={place} />;
+  const items = useActedOn(picks.items, shown);
+  return picks.coming ? null : <PickedMenu items={items ?? []} acts={acts} place={place} />;
 }
 /** The entries on rows, by their things' keys. */
 type Shown = ReadonlyMap<string, Entry>;
-/** Those picked that a row shows, which alone are acted on, and how many none does, such as after a search. */
-const shownOf = (picks: Picks, shown: Shown) => {
-  const of = picks.items.filter((i) => shown.has(keyOf(i)));
-  return { of, hidden: picks.items.length - of.length };
+/** A row: a thing of the list, or the heading of a section. */
+type Line =
+  | { readonly key: string; readonly entry: Entry; readonly section?: undefined }
+  | {
+      readonly key: string;
+      readonly entry?: undefined;
+      readonly section: Section;
+      readonly folded: boolean;
+    };
+/** The rows that show: a folded section's heading stands for it and the sections in it. */
+const linesOf = ({ own, sections }: Sectioned, shut: ReadonlySet<string>): ReadonlyArray<Line> => {
+  const line = (entry: Entry): Line => ({ key: keyOf(entry.leadsTo), entry });
+  return [
+    ...own.map(line),
+    ...sections.flatMap((section) => {
+      if (section.within.some((k) => shut.has(k))) return [];
+      const is = shut.has(section.key);
+      return [{ key: section.key, section, folded: is }, ...(is ? [] : section.entries.map(line))];
+    }),
+  ];
 };
 
 function EntryRows({
   list,
-  entries,
+  of,
+  narrowed,
+  numbers,
   shown,
-  rows,
   acts,
   picks,
   onBack,
   more,
-  total,
+  count,
 }: {
   list: LibraryItem;
-  entries: ReadonlyArray<Entry>;
+  of: Sectioned;
+  /** A search or a filter took some out: every section then opens with what it has of the rest, and folds for now alone. */
+  narrowed: boolean;
+  /** What number each thing read has, by its key. */
+  numbers: ReadonlyMap<string, number>;
   shown: Shown;
-  rows: ReadonlyArray<{ readonly key: string; readonly ids: ReadonlyArray<string> }>;
   acts: ItemActs;
   picks: Picks;
   /** Escape with nothing picked steps back to the Library. */
   onBack: () => void;
   more: (() => void) | undefined;
-  total: number | undefined;
+  /** How many rows there are, drawn or not. */
+  count: number | undefined;
 }) {
   const x = useText();
   const pane = useItemPane();
   const grid = useRef<HTMLDivElement | null>(null);
   const [focusAt, setFocusAt] = useState<string>();
   const onFocusRow = useCallback((k: string | undefined) => setFocusAt(k), []);
+  const kept = folded.use(list.ref);
+  const [now, setNow] = useState<ReadonlyArray<string>>([]);
+  const shut = useMemo(() => new Set(narrowed ? now : kept), [narrowed, now, kept]);
+  const lines = useMemo(() => linesOf(of, shut), [of, shut]);
+  const rows = useMemo(() => lines.map(({ key }) => ({ key, ids: [key] })), [lines]);
   const at = useMemo(() => new Map(rows.map((r, i) => [r.key, i])), [rows]);
+  const fold = (key: string) => {
+    const to = shut.has(key) ? [...shut].filter((k) => k !== key) : [...shut, key];
+    if (narrowed) setNow(to);
+    else folded.keep(list.ref, to.length === 0 ? undefined : to);
+  };
+  const isHeading = (key: string) => lines[at.get(key) ?? -1]?.section !== undefined;
   const focused = at.get(focusAt ?? "") ?? -1;
   const v = useVirtualizer({
-    count: entries.length,
+    count: lines.length,
     getScrollElement: () => grid.current,
-    estimateSize: () => 56,
+    getItemKey: (i) => lines[i]!.key,
+    estimateSize: (i) => (lines[i]!.section ? HEADING : 56),
     paddingEnd: 8,
     initialRect: { width: 0, height: window.innerHeight },
     overscan: 6,
@@ -379,15 +468,29 @@ function EntryRows({
       rowOf(grid.current, rows[0]!.key)?.focus({ preventScroll: true });
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- once, as the rows first show
   }, []);
+  // A part that starts, as Play opened this page, comes into sight.
+  // In a folded section, its heading does.
+  const shownOn = useMemo(() => {
+    if (pane.shown === undefined || at.has(pane.shown)) return pane.shown;
+    const its = of.sections.find((s) => s.entries.some((e) => keyOf(e.leadsTo) === pane.shown));
+    return its && [...its.within, its.key].find((k) => shut.has(k));
+  }, [pane.shown, at, of, shut]);
+  const shownAt = shownOn === undefined ? undefined : at.get(shownOn);
+  useEffect(() => {
+    if (shownAt !== undefined) v.scrollToIndex(shownAt, { align: "auto" });
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- as it is another, or is read
+  }, [shownAt]);
   const drawn = v.getVirtualItems();
   // The blocks the view is in, read whole, so a scroll within one asks nothing.
   const inView = drawn.map((d) => d.index).filter((i) => i !== focused);
   const from = Math.floor((inView[0] ?? 0) / BLOCK) * BLOCK;
   const to = (Math.floor((inView.at(-1) ?? 0) / BLOCK) + 1) * BLOCK;
-  const near = entries.slice(from, to);
-  const { items } = useItems(near.map((e) => e.leadsTo));
+  const near = lines.slice(from, to);
+  const { items } = useItems(near.map((l) => (l.section?.entry ?? l.entry!).leadsTo));
   const itemOf = new Map(items.map((i) => [keyOf(i.ref), i]));
-  const standing = new Map(near.map((e) => [e, standingOf(e, itemOf.get(keyOf(e.leadsTo)))]));
+  const standing = new Map(
+    near.flatMap((l) => (l.section ? [] : [[l.entry, standingOf(l.entry, itemOf.get(l.key))]])),
+  );
   // Why one didn't arrive, and what gets it, is its download's to say.
   const asked = [...standing.values()].flatMap((s) =>
     s._tag === "missing" && s.task !== undefined ? [s.task] : [],
@@ -397,12 +500,29 @@ function EntryRows({
   const [menu, setMenu] = useState<{ x: number; y: number; key: string; open: boolean }>();
   const menuOf = menu && itemOf.get(menu.key);
   useFileKeys(grid, (key) => itemOf.get(key), acts);
-  // Its own entry, a list in it and one listed twice stand on no row: read whole, the rows count.
-  const count = more === undefined ? rows.length : total;
   const double = useDoubleClick((mod, el) => {
-    const i = itemOf.get(rowKeyOf(el) ?? "");
-    if (i) (mod ? acts.reveal : acts.open)(i);
+    const key = rowKeyOf(el) ?? "";
+    const i = itemOf.get(key);
+    // A heading's two clicks fold and unfold it.
+    if (i && !isHeading(key)) (mod ? acts.reveal : acts.start)(i);
   });
+  const entryRow = (e: Entry, key: string, place: number) => {
+    const s = standing.get(e) ?? standingOf(e, itemOf.get(key));
+    return (
+      <EntryRow
+        e={e}
+        number={numbers.get(key) ?? (of.sections.length === 0 ? e.numbers.place : undefined)}
+        item={itemOf.get(key)}
+        standing={s}
+        task={s._tag === "missing" ? taskOf.get(s.task ?? "") : undefined}
+        acts={acts}
+        picked={picks.picked(key)}
+        on={pane.shown === key}
+        picks={picks}
+        place={place}
+      />
+    );
+  };
   return (
     <div
       className="flex min-h-0 flex-1 flex-col"
@@ -421,27 +541,35 @@ function EntryRows({
         label={list.message}
         elementRef={grid}
         rows={rows}
-        rowCount={count ?? rows.length}
+        rowCount={
+          more === undefined ? rows.length : (count ?? of.entries.length) + of.sections.length
+        }
         className={cn(
           "min-h-0 flex-1 overflow-y-auto border-t border-transparent pb-4 transition-colors data-scrolled:border-border",
           columnOfRows,
         )}
-        onPick={picks.pick}
+        onPick={(key, how, from) => {
+          // A range goes past a heading, which is no thing to pick.
+          if (!isHeading(key)) picks.pick(key, how, from && isHeading(from) ? key : from);
+          else if (how === "toggle") fold(key);
+        }}
         onAll={picks.selectAll}
         onClear={picks.clear ?? onBack}
         onOpen={(key) => {
+          if (isHeading(key)) return fold(key);
           const i = itemOf.get(key);
           if (i) enter(i, acts, picks);
         }}
-        textOf={(key) => entries[at.get(key) ?? -1]?.message}
+        textOf={(key) => {
+          const l = lines[at.get(key) ?? -1];
+          return l && nameOfEntry(l.section?.entry ?? l.entry!, itemOf.get(key));
+        }}
         onFocusRow={onFocusRow}
         reveal={(key) => v.scrollToIndex(at.get(key) ?? 0)}
       >
         <div role="presentation" className="relative" style={{ height: v.getTotalSize() }}>
           {drawn.map((d) => {
-            const e = entries[d.index]!;
-            const key = keyOf(e.leadsTo);
-            const s = standing.get(e) ?? standingOf(e, itemOf.get(key));
+            const l = lines[d.index]!;
             return (
               <div
                 key={d.key}
@@ -451,17 +579,18 @@ function EntryRows({
                 className="absolute inset-x-0"
                 style={{ top: d.start }}
               >
-                <EntryRow
-                  e={e}
-                  item={itemOf.get(key)}
-                  standing={s}
-                  task={s._tag === "missing" ? taskOf.get(s.task ?? "") : undefined}
-                  acts={acts}
-                  picked={picks.picked(key)}
-                  on={pane.shown === key}
-                  picks={picks}
-                  place={d.index + 1}
-                />
+                {l.section ? (
+                  <SectionRow
+                    section={l.section}
+                    folded={l.folded}
+                    onFold={() => fold(l.key)}
+                    item={itemOf.get(l.key)}
+                    on={shownOn === l.key}
+                    place={d.index + 1}
+                  />
+                ) : (
+                  entryRow(l.entry, l.key, d.index + 1)
+                )}
               </div>
             );
           })}
@@ -513,8 +642,101 @@ const wayOf = (e: Entry, t: Task | undefined): Action | undefined => {
   );
 };
 
+/** The least height of a section's heading, in px. */
+const HEADING = 44;
+/** The heading of a list this one holds: its name, which folds it, how much of it was played, and the tick for all of it. */
+function SectionRow({
+  section,
+  folded: is,
+  onFold,
+  item,
+  on,
+  place,
+}: {
+  section: Section;
+  folded: boolean;
+  onFold: () => void;
+  item: LibraryItem | undefined;
+  /** What plays is in it, out of sight. */
+  on: boolean;
+  place: number;
+}) {
+  const title = item?.message ?? nameOfEntry(section.entry, item);
+  return (
+    <div
+      {...useListRow(section.key, false)}
+      aria-rowindex={place}
+      aria-current={on || undefined}
+      className={cn(
+        "group flex cursor-default items-center gap-3 rounded-md px-2 pt-2 pb-1 text-sm select-none hover:bg-muted/60 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring",
+        on && "bg-primary/15 ring-1 ring-primary/40 ring-inset",
+      )}
+      style={{ minHeight: HEADING, paddingInlineStart: `${0.5 + section.within.length}rem` }}
+      onClick={(ev) => {
+        if (!(ev.target as HTMLElement).closest("button, [role=menuitem]")) onFold();
+      }}
+    >
+      <span role="gridcell" className="flex min-w-0 flex-1">
+        <Button
+          size="block"
+          variant="ghost"
+          // The heading is the row's own stop, whose Enter and Space do the same.
+          tabIndex={-1}
+          aria-expanded={!is}
+          title={title}
+          className="min-w-0 items-center gap-3 rounded-sm p-0 font-semibold whitespace-nowrap hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent"
+          onClick={onFold}
+        >
+          <span className="flex w-7 shrink-0 justify-end">
+            <ChevronDown
+              aria-hidden
+              className={cn(
+                "size-4 transition-transform motion-reduce:transition-none",
+                is && "-rotate-90 rtl:rotate-90",
+              )}
+            />
+          </span>
+          <span className="min-w-0 truncate">
+            <bdi>{title}</bdi>
+          </span>
+        </Button>
+      </span>
+      <span role="gridcell" className="flex shrink-0 items-center gap-2">
+        {item === undefined ? null : <SectionFar item={item} />}
+      </span>
+    </div>
+  );
+}
+function SectionFar({ item }: { item: LibraryItem }) {
+  const x = useText();
+  const far = useHowFar();
+  const { progress } = usePlayedTo(item);
+  const count = item.library?.things ?? 0;
+  // Of documents or pictures, nothing is played.
+  if (progress === undefined && !playable(item))
+    return (
+      <span className="text-xs text-muted-foreground tabular-nums">
+        {x.t("library.things", { count, word: wordOf(item) })}
+      </span>
+    );
+  const its = progress ?? { played: 0, of: count, left: 0 };
+  const { count: said, left } = far(item, its);
+  const whole = [said, ...(left ? [left] : [])].join(" · ");
+  return (
+    <>
+      <Mark item={item} />
+      <PlayedBar of={its} className="w-14 @max-sm/list:hidden" />
+      <span title={whole} className="min-w-10 text-end text-xs text-muted-foreground tabular-nums">
+        <span aria-hidden>{x.t("library.sectionCount", { count: its.played, total: its.of })}</span>
+        <span className="sr-only">{whole}</span>
+      </span>
+    </>
+  );
+}
+
 function EntryRow({
   e,
+  number,
   item,
   standing,
   task,
@@ -525,6 +747,8 @@ function EntryRow({
   place,
 }: {
   e: Entry;
+  /** What number it has on the page; none for one not known, or that has none. */
+  number: number | undefined;
   item: LibraryItem | undefined;
   standing: Standing;
   task: Task | undefined;
@@ -539,6 +763,7 @@ function EntryRow({
   const statusText = useStatusText();
   const { away } = useItemWords();
   const key = keyOf(e.leadsTo);
+  const title = nameOfEntry(e, item);
   const touched = useRef(false);
   const long = useRef(false);
   const longPress = useLongPress(() => {
@@ -593,7 +818,7 @@ function EntryRow({
         role="gridcell"
         className="w-7 shrink-0 text-end text-xs text-muted-foreground tabular-nums"
       >
-        {e.numbers.place === undefined ? null : x.number(e.numbers.place)}
+        {number === undefined ? null : x.number(number)}
       </span>
       <span role="gridcell" className="flex min-w-0 flex-1 items-center gap-3">
         <span className="relative shrink-0">
@@ -601,7 +826,7 @@ function EntryRow({
           <Checkbox
             tabIndex={-1}
             checked={picked}
-            aria-label={x.t("queue.selectOne", { title: e.message })}
+            aria-label={x.t("queue.selectOne", { title })}
             onClick={(ev) => {
               ev.preventDefault();
               ev.stopPropagation();
@@ -620,9 +845,9 @@ function EntryRow({
               "min-w-0 truncate font-medium @2xl/list:flex-1",
               dim && "text-muted-foreground",
             )}
-            title={e.message}
+            title={title}
           >
-            <bdi>{e.message}</bdi>
+            <bdi>{title}</bdi>
           </span>
           {why ? (
             <span
@@ -636,12 +861,19 @@ function EntryRow({
             >
               {why}
             </span>
-          ) : null}
+          ) : length === undefined ? null : (
+            // Beside the name it would leave that no room here.
+            <span className="text-xs text-muted-foreground tabular-nums @sm/list:hidden">
+              <HowFar item={item!} bare />
+            </span>
+          )}
         </span>
       </span>
       <span role="gridcell" className="flex shrink-0 items-center gap-2">
         {length === undefined || why ? null : (
-          <span className="text-xs text-muted-foreground tabular-nums">{x.length(length)}</span>
+          <span className="text-xs text-muted-foreground tabular-nums @max-sm/list:hidden">
+            <HowFar item={item!} bare />
+          </span>
         )}
         {picks.bulk
           ? null
@@ -649,13 +881,15 @@ function EntryRow({
             ? button(label(back), () => acts.putBack([item]))
             : way
               ? button(label(way), () => acts.run(way))
-              : item && wrong && item.library?.notFound
+              : item && wrong && item.library?.notFound && resultOf(item) !== undefined
                 ? button(x.action({ code: "find_it", message: "Find it" } as never), () =>
                     acts.find(item),
                   )
                 : null}
         {item?.library && !picks.bulk ? (
           <>
+            <Mark item={item} />
+            <PlayLine item={item} onPlay={() => acts.play(item)} className="ms-0" />
             {wrong || isList(item) ? null : (
               <Hinted
                 hint={x.t("action.reveal")}
@@ -680,7 +914,7 @@ function EntryRow({
                     size="icon-xs"
                     variant="ghost"
                     className="text-muted-foreground"
-                    aria-label={x.t("queue.moreFor", { title: e.message })}
+                    aria-label={x.t("queue.moreFor", { title })}
                   />
                 }
               >

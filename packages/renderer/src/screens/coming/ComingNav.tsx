@@ -21,8 +21,8 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { useText } from "@/i18n";
-import { COMING, STAGES } from "@/view/coming";
-import { useLibraryOn } from "@/view/libraryEntries";
+import { useOff } from "@/store";
+import { STAGES, stillComing } from "@/view/coming";
 import type { At, Screen } from "@/view/nav";
 import { useAsks } from "@/view/asking";
 import { useVote, useVotes, useVoting, voteKey } from "@/view/votes";
@@ -119,10 +119,9 @@ export function ComingNav({
   go: (s: Screen, at?: At) => void;
 }) {
   const x = useText();
-  const here = screen === "coming" ? at.coming : undefined;
-  // One that has come, in a core that turned it on, is on its own line above.
-  const library = useLibraryOn();
-  const coming = COMING.filter((c) => !(library && c.id === "library"));
+  const coming = stillComing(useOff());
+  // One with a place of its own on the sidebar is lit there.
+  const here = screen === "coming" ? coming.find((c) => c.id === at.coming)?.id : undefined;
   const stages = STAGES.filter((stage) => coming.some((c) => c.stage === stage));
   return (
     <SidebarGroup className="py-0">

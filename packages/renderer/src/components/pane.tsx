@@ -196,7 +196,7 @@ export function Pane({
       {/* The screen bar's height, so the two borders meet in one line. */}
       <header
         className={cn(
-          "flex min-h-12 shrink-0 items-center gap-2 border-b px-(--row-pad) py-1.5 [--row-pad:0.75rem]",
+          "@container/head flex min-h-12 shrink-0 items-center gap-2 border-b px-(--row-pad) py-1.5 [--row-pad:0.75rem]",
           top,
         )}
       >

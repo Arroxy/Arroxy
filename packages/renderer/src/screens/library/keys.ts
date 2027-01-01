@@ -39,7 +39,7 @@ export function useFileKeys(
     const i = focused();
     return i !== undefined && (resultOf(i) ?? foundOf(i)) !== undefined;
   };
-  useCommand("row.open", () => acts.open(focused()!), { area, enabled: hasFile });
+  useCommand("row.open", () => acts.start(focused()!), { area, enabled: hasFile });
   useCommand("row.reveal", () => acts.reveal(focused()!), {
     area,
     enabled: () => hasFile() || focused()?.list?.folders[0] !== undefined,

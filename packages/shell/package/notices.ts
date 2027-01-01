@@ -108,12 +108,15 @@ const copiedNotices = (file: string): ReadonlyArray<string> => {
 /**
  * The text of THIRD_PARTY_NOTICES.txt for the packages `files` belong to
  * (`readFiles`), one entry each, by name: its name, version and licence,
- * where its source is, then each licence or notice file it ships, or a
- * line saying it ships none; then the notices of code copied into the
- * repo's own among `files`.
+ * where its source is, then each licence or notice file it ships at its
+ * root or beside one of `files`, as fonts have their own, or a line saying
+ * it ships none; then the notices of code copied into the repo's own among
+ * `files`.
  */
 export const thirdPartyNotices = (files: Iterable<string>): string => {
   const roots = new Map<string, string>();
+  // Of each, the folders in it that hold one of `files`.
+  const folders = new Map<string, Set<string>>();
   const own = new Set<string>();
   for (const f of files) {
     const file = f.replace(/^\0/, "").replace(/\?.*$/, "");
@@ -123,7 +126,10 @@ export const thirdPartyNotices = (files: Iterable<string>): string => {
       continue;
     }
     const { name, version } = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-    roots.set(`${name}@${version}`, root);
+    const id = `${name}@${version}`;
+    roots.set(id, root);
+    const within = path.relative(root, path.dirname(file));
+    folders.set(id, (folders.get(id) ?? new Set([""])).add(within));
   }
   const entries = [...roots].toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   const rule = "=".repeat(78);
@@ -147,10 +153,16 @@ export const thirdPartyNotices = (files: Iterable<string>): string => {
       typeof manifest.license === "string"
         ? manifest.license
         : (manifest.licenses?.map((l) => String(l.type)).join(" OR ") ?? "not stated");
-    const texts = fs
-      .readdirSync(root)
-      .filter((f) => NOTICE_FILE.test(f) && fs.statSync(path.join(root, f)).isFile())
+    const texts = [...folders.get(id)!]
       .toSorted()
+      .flatMap((folder) =>
+        fs
+          .readdirSync(path.join(root, folder))
+          .filter((f) => NOTICE_FILE.test(f))
+          .toSorted()
+          .map((f) => path.join(folder, f)),
+      )
+      .filter((f) => fs.statSync(path.join(root, f)).isFile())
       .map((f) => `--- ${f} ---\n${fs.readFileSync(path.join(root, f), "utf8").trimEnd()}\n`);
     return [
       `${id}`,

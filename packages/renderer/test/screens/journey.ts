@@ -464,8 +464,8 @@ export type Hold = {
 export async function routeCore(
   page: Page,
   latency?: { readonly pongMs: number },
-  /** Changes each frame the core sends the window, as a core that answered otherwise would; a frame a hold keeps goes out as the core sent it. */
-  rewrite?: (frame: string) => string,
+  /** Changes each frame the core sends the window, as a core that answered otherwise would, by the payload of the request it answers; a frame a hold keeps goes out as the core sent it. */
+  rewrite?: (frame: string, asked: string | undefined) => string,
 ) {
   type Held = {
     asks?: (payload: string) => boolean;
@@ -579,7 +579,12 @@ export async function routeCore(
         else answer();
       } else {
         const out = keepRecords(m);
-        if (out !== undefined) ws.send(rewrite === undefined ? out : rewrite(String(out)));
+        if (out !== undefined)
+          ws.send(
+            rewrite === undefined
+              ? out
+              : rewrite(String(out), id === undefined ? undefined : sent.get(id)),
+          );
       }
     });
   });

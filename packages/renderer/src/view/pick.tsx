@@ -78,6 +78,25 @@ export function usePick(): Pick {
   };
 }
 
+/** `usePick` for any number of files: the app's own chooser hands over all of them at once, a typed path is one. */
+export function usePickFiles(): <T>(
+  title: string,
+  use: (paths: ReadonlyArray<string>) => Promise<Used<T>>,
+) => Promise<Used<T> | undefined> {
+  const now = useStoreNow();
+  const x = useText();
+  const one = usePick();
+  return async (title, use) => {
+    const { pick, toast } = now();
+    if (pick === undefined) return one("file", title, { use: (path) => use([path]) });
+    const paths = await pick("files", title).catch((e: unknown) => {
+      toast({ key: "pick.failed", values: { reason: x.failure(e) } });
+      return [];
+    });
+    return paths.length === 0 ? undefined : use(paths);
+  };
+}
+
 /** Where a window without the desktop app's chooser asks for a typed path. */
 export function PickProvider({ children }: { children: ReactNode }) {
   const [asking, setAsking] = useState<Asking>();

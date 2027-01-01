@@ -79,7 +79,6 @@
     "countTakenOut": "{count, plural, one {wyjęte: #} few {wyjęte: #} many {wyjęte: #} other {wyjęte: #}}",
     "countGone": "{count, plural, one {usunięte z witryny: #} few {usunięte z witryny: #} many {usunięte z witryny: #} other {usunięte z witryny: #}}",
     "when": "Pobrano",
-    "hidden": "Ukryte",
     "saidIn": "Te słowa padają w {count, plural, one {# filmie} few {# filmach} many {# filmach} other {# filmu}}",
     "inAll": "Łącznie {count, number}",
     "selection": "Zaznaczone w Bibliotece",
@@ -112,12 +111,8 @@
       "list": "Na tej liście nic nie ma"
     },
     "fact": {
-      "sort": "Rodzaj",
       "has": "Zawiera",
       "state": "Stan",
-      "by": "Twórca",
-      "from": "Źródło",
-      "newest": "Pobrano",
       "length": "Długość",
       "size": "Rozmiar",
       "arrived": "Pobrano jako",
@@ -207,15 +202,9 @@
     "found": "Znaleziono w {count, plural, one {# filmie} few {# filmach} many {# filmach} other {# filmu}}",
     "noMatch": "W żadnym filmie nie pada „{words}”.",
     "unread": "Nie udało się wyszukać. Spróbuj ponownie.",
-    "show": {
-      "with": "Z transkrypcją",
-      "without": "Bez transkrypcji"
-    },
     "from": "Transkrypcję dostajesz razem z napisami, które pobierasz.",
     "fromFolders": "Transkrypcję dostajesz razem z napisami, które pobierasz, oraz z tymi z Twoich folderów.",
     "getAll": "{count, plural, one {Pobierz napisy do # filmu…} few {Pobierz napisy do wszystkich # filmów…} many {Pobierz napisy do wszystkich # filmów…} other {Pobierz napisy do wszystkich # filmu…}}",
-    "none": "Nie ma jeszcze transkrypcji.",
-    "allHave": "Każdy film ma transkrypcję.",
     "places": "Miejsca, w których to pada",
     "morePlaces": "{count, plural, one {Jeszcze # miejsce} few {Jeszcze # miejsca} many {Jeszcze # miejsc} other {Jeszcze # miejsca}}",
     "description": "W opisie"

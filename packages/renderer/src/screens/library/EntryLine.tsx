@@ -13,6 +13,7 @@ import { keyOf } from "@/view/itemKey";
 import { isAway, isList, makerOf, resultOf } from "@/view/libraryEntries";
 import { useLibrarySite } from "@/view/ownFolders";
 import { ListMark, Picture, SaidLine, useItemWords } from "./bits";
+import { PlayLine } from "@/screens/playing/PlayOn";
 import { ItemMenu } from "./ItemMenu";
 import type { TileProps } from "./Tile";
 import { useEntryPress } from "./useEntryPress";
@@ -103,6 +104,13 @@ export const EntryLine = memo(function EntryLine({
           {isList(item) ? <ListMark /> : null}
           <bdi>{item.message}</bdi>
         </span>
+        {bulk ? null : (
+          <PlayLine
+            item={item}
+            onPlay={() => acts.play(item)}
+            className="ms-0 size-6 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+          />
+        )}
       </div>
       <TableCells
         cells={cells}

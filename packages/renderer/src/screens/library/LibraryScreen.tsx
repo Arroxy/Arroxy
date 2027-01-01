@@ -1,16 +1,19 @@
 // The Library: every thing downloaded, once, a list as one entry with what
 // it has and lacks, as pictures, newest first, or as a table; and a list's own
-// page.  The search stands in the top row, the chips, the filters and the
-// switch between the two over the entries.
-import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { Folders, LayoutGrid, ScrollText, Table2 } from "lucide-react";
+// page.  The search stands in the top row, the filters in a column beside the
+// entries, or behind a button where there is no room for one, and over the
+// entries what is picked, the order and the switch between the two.
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
-  type ChipOption,
-  Chips,
-  type FilterGroup,
-  FilterMenu,
-  PickedChip,
-} from "@/components/filter-bar";
+  ArrowDownUp,
+  LayoutGrid,
+  ListFilter,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ScrollText,
+  Table2,
+} from "lucide-react";
+import { FilterColumn } from "@/components/filter-column";
 import { ColumnHeads, useColumns } from "@/components/downloads-table";
 import { FindBox } from "@/components/find-box";
 import { Hinted } from "@/components/hint";
@@ -18,31 +21,31 @@ import { Mascot } from "@/components/mascot";
 import { ScreenBar } from "@/components/page";
 import { useWidth } from "@/components/split";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useText } from "@/i18n";
-import {
-  type LibraryItem,
-  useCounts,
-  useCountsOnce,
-  useOff,
-  useOwnFolders,
-  usePaged,
-  useTextSize,
-} from "@/store";
+import { cn } from "@/lib/utils";
+import { type LibraryItem, useCounts, useOff, useOwnFolders, usePaged, useTextSize } from "@/store";
 import { keyOf } from "@/view/itemKey";
 import {
-  type Chip,
-  chipCounts,
   everything,
   filtered,
   inOrder,
   itemOrder,
-  kinds,
+  narrowedBy,
   pick,
   type Picked,
   setLook,
   shownBy,
-  sortBy,
+  treeCounts,
+  type TreeCounts,
   underChips,
   useLook,
   usePicked,
@@ -50,10 +53,11 @@ import {
 } from "@/view/libraryEntries";
 import { type At, FOLDERS, useGo, useItemPane } from "@/view/nav";
 import { useFolderActs, useLibrarySite, useOwnFoldersOn } from "@/view/ownFolders";
-import { type Span, spans } from "@/view/span";
-import { libraryTable } from "@/view/tableColumns";
+import { type LibrarySort, libraryTable } from "@/view/tableColumns";
 import { keepSearch, spoken } from "@/view/transcriptSearch";
+import { GoOnRow } from "@/screens/playing/GoOn";
 import { EntryGrid } from "./EntryGrid";
+import { TakenOutLine, useColumnLines, usePickedName, useTotal } from "./LibraryColumn";
 import { ListPage } from "./ListPage";
 import { PickedBar, PickedMenu } from "./PickedBar";
 import { useItemActs } from "./useItemActs";
@@ -61,11 +65,15 @@ import { usePicks } from "./usePicks";
 
 /** The least room, in rem, the table shows in: in less, the pictures. */
 const TABLE_ROOM = 45;
+/** What the column of filters takes, in rem. */
+const COLUMN = 13.5;
+/** The least room, in rem, the column stands in beside two pictures across: in less, as on a phone, its button opens it over them. */
+const COLUMN_ROOM = COLUMN + 17;
 
 export function LibraryScreen({ list }: { list: At["list"] }) {
   const picked = usePicked();
   // Followed on a list's page too, so what was read by then is there on the way back.
-  const read = usePaged<LibraryItem>(shownBy(picked), itemOrder[sortBy(useLook())]);
+  const read = usePaged<LibraryItem>(shownBy(picked), itemOrder[useLook().sort]);
   return list ? (
     <ListPage key={keyOf(list)} list={list} />
   ) : (
@@ -110,15 +118,29 @@ function Entries({
     );
     return () => clearTimeout(later);
   }, [picked]);
-  const groups = useCounts(underChips(picked), "chip");
-  const counts = useMemo(() => (groups ? chipCounts(picked, groups) : undefined), [groups, picked]);
+  const byChip = useCounts(underChips(picked), "chip");
+  const byList = useCounts(underChips(picked), "chip", "listGroup");
+  const counts = useMemo(
+    () => (byChip && byList ? treeCounts(picked, byChip, byList) : undefined),
+    [byChip, byList, picked],
+  );
   const look = useLook();
-  const sort = sortBy(look);
-  const [ref, width] = useWidth();
+  const { sort } = look;
+  const nameOf = useLibrarySite();
+  const settled = useRef<Picked>(undefined);
+  if (read !== undefined) settled.current = picked;
+  const lines = useColumnLines(picked, counts, nameOf, settled.current);
+  const [area, wide] = useWidth();
   // Larger text needs more room for the same columns.
-  const room = width / (useTextSize() / 14);
-  const roomy = width === 0 || room >= TABLE_ROOM;
+  const text = useTextSize() / 14;
+  const whole = wide / text;
+  const roomy = wide === 0 || whole >= TABLE_ROOM;
   const table = look.table && roomy;
+  // Only the person closes the column: a pane that opens beside takes room of the entries, never the column.
+  const folds = wide > 0 && whole < COLUMN_ROOM;
+  const beside = !folds && look.filters;
+  const [ref, width] = useWidth();
+  const room = width / text;
   const columns = useColumns(libraryTable, room);
   const items = useMemo(() => (read ? inOrder(read.records, read.ahead, sort) : []), [read, sort]);
   const rows = useMemo(
@@ -126,32 +148,23 @@ function Entries({
     [items],
   );
   const more = read?.refused ? undefined : read?.more;
-  const picks = usePicks(rows, { complete: read !== undefined && more === undefined, more });
-  const { acts, dialog } = useItemActs(picks.drop);
-  const chosen = picks.bulk ? items.filter((i) => picks.picked(keyOf(i.ref))) : [];
-  const total = counts?.[picked.chip];
-  // The chips that hold something, and the one picked.
-  const options = ([...kinds] as Chip[]).filter((c) => counts?.[c] || c === picked.chip);
-  const chip = (key: Chip): ChipOption<Chip> => ({
-    key,
-    label: x.t(`library.chip.${key}`),
-    count: counts === undefined ? undefined : (counts[key] ?? 0),
-    unit: x.t("library.unit", { count: counts?.[key] ?? 0 }),
+  const ofChip = counts?.[picked.chip];
+  const total = picked.part === undefined ? ofChip?.all : ofChip?.parts[picked.part];
+  const picks = usePicks(rows, {
+    of: JSON.stringify(picked),
+    complete: read !== undefined && more === undefined,
+    more,
+    total,
   });
-  const media = [chip("media"), ...options.map(chip)];
-  const files = counts?.files || picked.chip === "files" ? [chip("files")] : [];
-  const chips = (options: ReadonlyArray<ChipOption<Chip>>, label: string) => (
-    <Chips
-      label={label}
-      options={options}
-      short={false}
-      wrap
-      picked={picked.chip}
-      onPick={(to) => pick({ chip: to })}
-    />
+  const { acts, dialog } = useItemActs(picks.drop);
+  const speaks = picked.text !== "" && off?.has("transcripts") === false;
+  const counted = useTotal(speaks ? spoken(picked.text) : undefined);
+  const spokenIn = counted ?? 0;
+  // None while the rest of all is read: the count says all at once, and what they offer comes after.
+  const chosen = picks.bulk && !picks.coming ? items.filter((i) => picks.picked(keyOf(i.ref))) : [];
+  const column = (className: string) => (
+    <FilterColumn groups={lines} foot={<TakenOutLine picked={picked} />} className={className} />
   );
-  // Called by the filter menu, once it is open.
-  const useGroups = () => useFilterGroups(picked);
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <ScreenBar title={x.t("nav.library")}>
@@ -163,97 +176,226 @@ function Entries({
           className="min-w-32 flex-1"
           cover="@max-lg/bar:inset-x-2 @max-lg/bar:inset-y-1.5 @max-lg/bar:ms-(--clear-start) @max-lg/bar:me-(--clear-end)"
         />
-        <FoldersButton />
       </ScreenBar>
-      <div
-        ref={ref}
-        data-ground="stage"
-        data-column="list"
-        data-table={table || undefined}
-        className="flex min-h-0 flex-1 flex-col"
-      >
-        <div className="@container/bar relative flex min-h-9 items-start gap-2 px-4 pt-2 pb-3">
-          {picks.bulk ? (
-            <PickedBar
-              items={chosen}
-              count={picks.sel.picked.size}
-              hidden={picks.sel.picked.size - chosen.length}
+      <div ref={area} data-ground="stage" className="flex min-h-0 min-w-0 flex-1">
+        {beside && lines.length > 0 ? column("w-54 shrink-0 border-e") : null}
+        <div
+          ref={ref}
+          data-column="list"
+          data-table={table || undefined}
+          className="flex min-h-0 min-w-0 flex-1 flex-col"
+        >
+          <div className="@container/bar relative flex min-h-9 items-start gap-2 px-4 pt-2 pb-3">
+            {picks.bulk ? (
+              <PickedBar
+                items={chosen}
+                count={picks.count}
+                hidden={picks.hidden}
+                acts={acts}
+                onDrop={picks.drop}
+              />
+            ) : (
+              <>
+                <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                  {lines.length === 0 ? null : folds ? (
+                    <FoldedFilters on={narrowedBy(picked)}>{column("max-h-full")}</FoldedFilters>
+                  ) : (
+                    <FiltersSwitch on={narrowedBy(picked)} open={look.filters} />
+                  )}
+                  <Picks picked={picked} total={total} nameOf={nameOf} />
+                </div>
+                <div className="ms-auto flex items-center gap-2">
+                  <OrderMenu sort={sort} />
+                  {roomy ? <ViewSwitch table={table} /> : null}
+                </div>
+              </>
+            )}
+          </div>
+          {narrowedBy(picked) === 0 && picked.text === "" && !picks.bulk && items.length > 0 ? (
+            <GoOnRow />
+          ) : null}
+          {spokenIn > 0 && items.length > 0 ? (
+            <SaidIn words={picked.text} count={spokenIn} className="px-2 pb-2" />
+          ) : null}
+          {items.length > 0 ? (
+            <EntryGrid
+              // Another pick or order is another list, read from its top.
+              key={JSON.stringify([picked, sort])}
+              table={
+                table
+                  ? {
+                      columns,
+                      heads: (
+                        <ColumnHeads
+                          columns={columns}
+                          sort={sort}
+                          onSort={(to) => setLook({ sort: to })}
+                        />
+                      ),
+                    }
+                  : undefined
+              }
+              items={items}
+              rows={rows}
               acts={acts}
-              onDrop={picks.drop}
+              picks={picks}
+              label={x.t("nav.library")}
+              total={total}
+              more={more}
+              foot={total === undefined ? null : x.t("library.inAll", { count: total })}
+              saysOut={!picked.takenOut}
+              bulkMenu={(at) =>
+                picks.coming ? null : <PickedMenu items={chosen} acts={acts} place={at} />
+              }
             />
-          ) : (
-            <>
-              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-                {chips(media, x.t("queue.show"))}
-                {files.length > 0 ? chips(files, x.t("library.chip.files")) : null}
-              </div>
-              <div className="ms-auto flex items-center gap-2">
-                <FilterMenu on={filtered(picked)} useGroups={useGroups} />
-                {roomy ? <ViewSwitch table={table} /> : null}
-              </div>
-            </>
+          ) : read === undefined ||
+            counts === undefined ||
+            (speaks && counted === undefined) ? null : (
+            <Nothing picked={picked} counts={counts} spokenIn={spokenIn} />
           )}
         </div>
-        <PickedLine picked={picked} />
-        {picked.text !== "" && off?.has("transcripts") === false ? (
-          <SaidIn words={picked.text} />
-        ) : null}
-        {items.length > 0 ? (
-          <EntryGrid
-            // Another pick or order is another list, read from its top.
-            key={JSON.stringify([picked, sort])}
-            table={
-              table
-                ? {
-                    columns,
-                    heads: (
-                      <ColumnHeads
-                        columns={columns}
-                        sort={sort}
-                        onSort={(to) => setLook({ sort: to })}
-                      />
-                    ),
-                  }
-                : undefined
-            }
-            items={items}
-            rows={rows}
-            acts={acts}
-            picks={picks}
-            label={x.t("nav.library")}
-            total={total}
-            more={more}
-            foot={total === undefined ? null : x.t("library.inAll", { count: total })}
-            saysOut={!picked.takenOut}
-            bulkMenu={(at) => <PickedMenu items={chosen} acts={acts} place={at} />}
-          />
-        ) : read === undefined || counts === undefined ? null : (
-          <Nothing picked={picked} counts={counts} />
-        )}
       </div>
       {dialog}
     </div>
   );
 }
 
-/** Opens and closes the person's own folders in the side pane; an icon where the bar has little room. */
-function FoldersButton() {
+/** Shows and hides the column of filters; while it is hidden it says how many narrow the entries. */
+function FiltersSwitch({ on, open }: { on: number; open: boolean }) {
   const x = useText();
-  const on = useOwnFoldersOn();
-  const pane = useItemPane();
-  if (!on) return null;
-  const open = pane.shown === FOLDERS;
+  const name = x.t(open ? "library.column.hide" : "library.column.show");
   return (
-    <Button
-      size="sm"
-      variant="outline"
-      aria-label={x.t("library.folders.open")}
-      aria-pressed={open}
-      onClick={() => pane.show(open ? undefined : FOLDERS)}
+    <Hinted
+      hint={name}
+      render={
+        <Button
+          size="sm"
+          variant="outline"
+          aria-expanded={open}
+          aria-label={!open && on > 0 ? x.t("library.column.on", { count: on }) : name}
+          className={cn(
+            "aria-expanded:bg-transparent",
+            open && "size-8 px-0",
+            !open && on > 0 && "border-primary text-primary",
+          )}
+          onClick={() => setLook({ filters: !open })}
+        />
+      }
     >
-      <Folders aria-hidden />
-      <span className="@max-lg/bar:hidden">{x.t("library.folders.open")}</span>
-    </Button>
+      {open ? (
+        <PanelLeftClose aria-hidden className="rtl:-scale-x-100" />
+      ) : (
+        <>
+          <PanelLeftOpen aria-hidden className="rtl:-scale-x-100" />
+          {x.t("queue.filters")}
+          {on > 0 ? <span className="tabular-nums">{x.number(on)}</span> : null}
+        </>
+      )}
+    </Hinted>
+  );
+}
+
+/** The column behind a button, which says how many of its groups narrow the list. */
+function FoldedFilters({ on, children }: { on: number; children: ReactNode }) {
+  const x = useText();
+  return (
+    <Popover>
+      <PopoverTrigger
+        render={
+          <Button
+            size="sm"
+            variant="outline"
+            aria-label={on > 0 ? x.t("library.column.on", { count: on }) : undefined}
+            className={on > 0 ? "border-primary text-primary" : undefined}
+          />
+        }
+      >
+        <ListFilter aria-hidden />
+        {x.t("queue.filters")}
+        {on > 0 ? <span className="tabular-nums">{x.number(on)}</span> : null}
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        capped
+        aria-label={x.t("queue.filters")}
+        className="w-64 max-w-[calc(100vw-1rem)] gap-0 overflow-hidden p-0"
+      >
+        {children}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** What is picked and how many things that leaves, and the way back to everything. */
+function Picks({
+  picked,
+  total,
+  nameOf,
+}: {
+  picked: Picked;
+  total: number | undefined;
+  nameOf: (site: string) => string;
+}) {
+  const x = useText();
+  const name = usePickedName(nameOf)(picked);
+  return (
+    <>
+      <span className="min-w-0 [overflow-wrap:anywhere]" aria-live="polite">
+        <span className="font-semibold">{name}</span>
+        {total === undefined ? null : (
+          <span className="ms-2 text-xs text-muted-foreground tabular-nums">{x.number(total)}</span>
+        )}
+      </span>
+      {narrowedBy(picked) > 0 ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-primary"
+          onClick={() => pick({ ...everything, text: picked.text })}
+        >
+          {x.t("library.column.clear")}
+        </Button>
+      ) : null}
+      {picked.folder ? <WhileThere id={picked.folder.id} /> : null}
+      {picked.takenOut ? (
+        <span className="text-xs text-muted-foreground">{x.t("library.takenOutHint")}</span>
+      ) : null}
+    </>
+  );
+}
+
+const orders: ReadonlyArray<LibrarySort> = ["newest", "oldest", "name", "largest"];
+/** What the entries go by, pictures and table alike; the table's headings pick two more, which show here while on. */
+function OrderMenu({ sort }: { sort: LibrarySort }) {
+  const x = useText();
+  const shown = orders.includes(sort) ? orders : [...orders, sort];
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            size="sm"
+            variant="outline"
+            aria-label={`${x.t("library.column.order")}: ${x.t(`library.order.${sort}`)}`}
+          />
+        }
+      >
+        <ArrowDownUp aria-hidden />
+        <span className="@max-lg/bar:hidden">{x.t(`library.order.${sort}`)}</span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto min-w-40">
+        <DropdownMenuRadioGroup
+          value={sort}
+          onValueChange={(to) => setLook({ sort: to as LibrarySort })}
+        >
+          {shown.map((o) => (
+            <DropdownMenuRadioItem key={o} value={o}>
+              {x.t(`library.order.${o}`)}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -283,41 +425,6 @@ function ViewSwitch({ table }: { table: boolean }) {
   );
 }
 
-function useFilterGroups(picked: Picked): ReadonlyArray<FilterGroup> {
-  const x = useText();
-  const nameOf = useLibrarySite();
-  const sites = useCountsOnce(shownBy({ ...picked, sites: [] }), "site");
-  const counts = new Map(sites?.map((g) => [g.key["site"]!, g.count]));
-  return [
-    {
-      key: "site",
-      label: x.t("queue.filterSite"),
-      options: [...new Set([...picked.sites, ...counts.keys()])]
-        .map((key) => ({ key, label: nameOf(key), count: counts.get(key) }))
-        .sort((a, b) => (b.count ?? 0) - (a.count ?? 0) || a.label.localeCompare(b.label)),
-      many: true,
-      picked: picked.sites,
-      onPick: (to) => pick({ sites: to }),
-    },
-    {
-      key: "when",
-      label: x.t("library.when"),
-      options: spans.map((v) => ({ key: v, label: x.t(`done.span.${v}`) })),
-      picked: picked.span,
-      onPick: (v) => pick(withSpan(picked, v as Span, new Date())),
-    },
-    {
-      key: "shown",
-      label: x.t("library.hidden"),
-      options: [{ key: "taken_out", label: x.t("library.takenOut") }],
-      many: true,
-      picked: picked.takenOut ? ["taken_out"] : [],
-      onPick: (to) => pick({ takenOut: to.length > 0 }),
-    },
-  ];
-}
-
-/** The filters picked, each a chip its ✕ takes off; under Taken out, what being there means. */
 /** Takes the pick of a folder off once the folder is out of the Library, whoever took it out. */
 function WhileThere({ id }: { id: string }) {
   const folders = useOwnFolders();
@@ -328,60 +435,17 @@ function WhileThere({ id }: { id: string }) {
   return null;
 }
 
-function PickedLine({ picked }: { picked: Picked }) {
-  const x = useText();
-  const nameOf = useLibrarySite();
-  if (!filtered(picked)) return null;
-  const taken: ReadonlyArray<{
-    readonly key: string;
-    readonly name: string;
-    readonly without: Partial<Picked>;
-  }> = [
-    ...(picked.folder
-      ? [{ key: "folder", name: picked.folder.name, without: { folder: undefined } }]
-      : []),
-    ...picked.sites.map((site) => ({
-      key: `site ${site}`,
-      name: nameOf(site),
-      without: { sites: picked.sites.filter((k) => k !== site) },
-    })),
-    ...(picked.span === "any"
-      ? []
-      : [
-          {
-            key: "span",
-            name: x.t(`done.span.${picked.span}`),
-            without: { span: "any", after: undefined } as const,
-          },
-        ]),
-    ...(picked.takenOut
-      ? [{ key: "taken out", name: x.t("library.takenOut"), without: { takenOut: false } }]
-      : []),
-  ];
-  return (
-    <div className="flex flex-wrap items-center gap-2 px-4 pb-3 text-xs text-muted-foreground">
-      {taken.map((t) => (
-        <PickedChip key={t.key} name={t.name} onOff={() => pick({ ...t.without })} />
-      ))}
-      {picked.folder ? <WhileThere id={picked.folder.id} /> : null}
-      {picked.takenOut ? <span>{x.t("library.takenOutHint")}</span> : null}
-    </div>
-  );
-}
-
-/** In how many videos the words searched here are spoken, which leads to them on the Transcripts screen; nothing for none. */
-function SaidIn({ words }: { words: string }) {
+/** In how many videos the words searched here are spoken, which leads to them on the Transcripts screen. */
+function SaidIn({ words, count, className }: { words: string; count: number; className?: string }) {
   const x = useText();
   const go = useGo();
-  const count = (useCounts(spoken(words), "isList") ?? []).reduce((n, g) => n + g.count, 0);
-  if (count === 0) return null;
   const show = () => {
-    keepSearch({ words, show: undefined });
+    keepSearch(words);
     go("transcripts");
   };
   return (
-    <div className="px-2 pb-2">
-      <Button variant="ghost" size="sm" onClick={show}>
+    <div className={className}>
+      <Button variant={className === undefined ? "outline" : "ghost"} size="sm" onClick={show}>
         <ScrollText aria-hidden />
         {x.t("library.saidIn", { count })}
       </Button>
@@ -415,45 +479,63 @@ function OwnFirst() {
 function Nothing({
   picked,
   counts,
+  spokenIn,
 }: {
   picked: Picked;
-  counts: Readonly<Partial<Record<Chip, number>>>;
+  counts: TreeCounts;
+  /** In how many videos the words searched are spoken. */
+  spokenIn: number;
 }) {
   const x = useText();
   const own = useOwnFoldersOn();
   const searched = picked.text !== "";
   // Plain files alone: the first view is empty, and what there is stands under Files.
-  const files = picked.chip === "media" && !filtered(picked) && !searched ? (counts.files ?? 0) : 0;
+  const files =
+    picked.chip === "media" && picked.part === undefined && !filtered(picked) && !searched
+      ? (counts.files?.all ?? 0)
+      : 0;
+  // Said in some, though in no name of what is searched here: one answer, which leads there.
   const said: { readonly text: string; readonly body?: string; readonly button?: ReactNode } =
-    searched || picked.sites.length > 0 || picked.span !== "any" || picked.folder !== undefined
+    searched && spokenIn > 0
       ? {
-          text: searched
-            ? x.t("library.empty.search", { text: picked.text })
-            : x.t("library.empty.filter"),
-          button: (
-            <Button variant="outline" size="sm" onClick={() => pick(everything)}>
-              {x.t("queue.showAll")}
-            </Button>
-          ),
+          text: x.t("library.empty.notNamed", { text: picked.text }),
+          button: <SaidIn words={picked.text} count={spokenIn} />,
         }
-      : picked.takenOut
-        ? { text: x.t("library.empty.takenOut"), body: x.t("library.empty.takenOutBody") }
-        : files > 0
-          ? {
-              text: x.t("library.empty.media"),
-              button: (
-                <Button variant="outline" size="sm" onClick={() => pick({ chip: "files" })}>
-                  {x.t("library.empty.toFiles", { count: files })}
-                </Button>
-              ),
-            }
-          : picked.chip === "media"
+      : searched ||
+          picked.sites.length > 0 ||
+          picked.span !== "any" ||
+          picked.folder !== undefined ||
+          picked.by !== undefined ||
+          picked.said !== undefined ||
+          picked.part !== undefined
+        ? {
+            text: searched
+              ? x.t("library.empty.search", { text: picked.text })
+              : x.t("library.empty.filter"),
+            button: (
+              <Button variant="outline" size="sm" onClick={() => pick(everything)}>
+                {x.t("queue.showAll")}
+              </Button>
+            ),
+          }
+        : picked.takenOut
+          ? { text: x.t("library.empty.takenOut"), body: x.t("library.empty.takenOutBody") }
+          : files > 0
             ? {
-                text: x.t("library.empty.all"),
-                body: x.t("library.empty.allBody"),
-                ...(own ? { button: <OwnFirst /> } : {}),
+                text: x.t("library.empty.media"),
+                button: (
+                  <Button variant="outline" size="sm" onClick={() => pick({ chip: "files" })}>
+                    {x.t("library.empty.toFiles", { count: files })}
+                  </Button>
+                ),
               }
-            : { text: x.t("library.empty.chip") };
+            : picked.chip === "media"
+              ? {
+                  text: x.t("library.empty.all"),
+                  body: x.t("library.empty.allBody"),
+                  ...(own ? { button: <OwnFirst /> } : {}),
+                }
+              : { text: x.t("library.empty.chip") };
   return (
     <div className="flex flex-col items-center gap-3 px-4 py-20 text-center text-sm text-muted-foreground">
       {searched || filtered(picked) ? null : <Mascot pose="hi" className="h-24" />}

@@ -1,13 +1,20 @@
-// What the Library shows: the chip, the sites, the time and the words picked,
-// and the sets of the core each part of the screen reads for them, so the
-// pictures, the chips' counts and the empty states never disagree on what a
+// What the Library shows: the kind and the part of it, the folder, the sites,
+// the time, the transcript and the words picked, and the sets of the core each
+// part of the screen reads for them, so the pictures, the column's counts and the empty states never disagree on what a
 // pick means; and what an entry's tile says of it, from its record.
 //
-// The first view is Media: everything but plain files, which stand under
+// The first view is Everything, the chip `media`: all but plain files, which stand under
 // Files, apart.  A search looks through all the Library knows, inside lists
 // and among what was taken out too, and a hit says when it was taken out.
 import { compareNames } from "@arroxy/contract/order";
-import { type Action, type Entry, type LibraryItem, type PageOrder, useOff } from "@/store";
+import {
+  type Action,
+  type Entry,
+  type LibraryItem,
+  type PageOrder,
+  type Result,
+  useOff,
+} from "@/store";
 import { shared } from "@/lib/shared";
 import { type Span, startOf } from "./span.ts";
 import {
@@ -34,8 +41,25 @@ export const kinds = [
 ] as const;
 export type Chip = "media" | (typeof kinds)[number] | "files";
 
+/** The kinds of list, as the core tells them apart. */
+export const listGroups = ["playlist", "album", "channel"] as const;
+/** A part of a kind: things by themselves, lists, or one kind of list. */
+export type Part = "single" | "lists" | (typeof listGroups)[number];
+export type Said = "kept" | "none";
+
+/** Who made a thing, by the catalog field that says so at its site. */
+export type Maker = {
+  readonly field: "artist" | "albumArtist" | "uploader";
+  readonly name: string;
+  readonly site: string;
+};
+
 export type Picked = {
   readonly chip: Chip;
+  /** Of the chip, this part alone; none is all of it. */
+  readonly part?: Part | undefined;
+  /** With a transcript, or without one, a list by what it holds. */
+  readonly said?: Said | undefined;
   /** Site keys; none picked is every site. */
   readonly sites: ReadonlyArray<string>;
   readonly span: Span;
@@ -43,13 +67,20 @@ export type Picked = {
   readonly after?: string | undefined;
   /** What the person took out, in place of the rest. */
   readonly takenOut: boolean;
+  /** Only what this one made, as the site names them. */
+  readonly by?: Maker | undefined;
   /** Only what lies in this folder of the person's own. */
   readonly folder?: { readonly id: string; readonly name: string } | undefined;
   readonly text: string;
 };
-/** Nothing narrowed: what the Library opens on, and what Show all goes back to. */
-export const everything: Picked = {
+/** Nothing narrowed: what the Library opens on, and what Show all goes back to, so it names every field. */
+export const everything: { readonly [K in keyof Required<Picked>]: Picked[K] } = {
   chip: "media",
+  part: undefined,
+  said: undefined,
+  after: undefined,
+  by: undefined,
+  folder: undefined,
   sites: [],
   span: "any",
   takenOut: false,
@@ -62,7 +93,23 @@ export const withSpan = (p: Picked, span: Span, now: Date): Picked => ({
 });
 /** Whether a filter, not a chip or the search, narrows it. */
 export const filtered = (p: Picked) =>
-  p.sites.length > 0 || p.span !== "any" || p.takenOut || p.folder !== undefined;
+  p.sites.length > 0 ||
+  p.span !== "any" ||
+  p.takenOut ||
+  p.by !== undefined ||
+  p.folder !== undefined ||
+  p.said !== undefined;
+/** How many of the column's groups narrow it, what is picked in the tree as one, and who made it. */
+export const narrowedBy = (p: Picked) =>
+  [
+    p.chip !== "media" || p.part !== undefined,
+    p.sites.length > 0,
+    p.span !== "any",
+    p.takenOut,
+    p.folder !== undefined,
+    p.by !== undefined,
+    p.said !== undefined,
+  ].filter(Boolean).length;
 
 // What is picked, how far the pictures were scrolled and the list whose page
 // was opened last, kept for the window's life: that page or another screen,
@@ -81,13 +128,14 @@ export const usePicked = narrowed.use;
 const look = shared(readLibraryLook());
 export const useLook = look.use;
 export const setLook = (to: Partial<LibraryLook>) => {
-  place.top = 0;
-  place.opened = undefined;
+  // The filters beside the entries leave them as they are; any other look starts at their top.
+  if (to.filters === undefined) {
+    place.top = 0;
+    place.opened = undefined;
+  }
   look.set({ ...look.get(), ...to });
   keepLibraryLook(look.get());
 };
-/** The order shown: the pictures' is always the newest first. */
-export const sortBy = (l: LibraryLook): LibrarySort => (l.table ? l.sort : "newest");
 /** How `find` gives each order. */
 export const itemOrder: Readonly<Record<LibrarySort, PageOrder>> = {
   newest: "newest",
@@ -99,7 +147,7 @@ export const itemOrder: Readonly<Record<LibrarySort, PageOrder>> = {
 };
 
 const items = (where: object) => ({ _tag: "item" as const, where });
-/** What the picks leave, whatever the chip: the set the chips count by. */
+/** What the picks leave, whatever the chip and its part: the set the tree counts by. */
 export const underChips = (p: Picked) =>
   items({
     shown: p.takenOut
@@ -107,9 +155,14 @@ export const underChips = (p: Picked) =>
       : p.text === ""
         ? ["entry"]
         : ["entry", "inside", "taken_out", "inside_taken_out"],
-    ...(p.sites.length === 0 ? {} : { site: [...p.sites] }),
+    ...(p.by === undefined
+      ? p.sites.length === 0
+        ? {}
+        : { site: [...p.sites] }
+      : { site: [p.by.site], catalog: { [p.by.field]: p.by.name } }),
     ...(p.folder === undefined ? {} : { inFolder: [p.folder.id] }),
     ...(p.after === undefined ? {} : { newest: { after: p.after } }),
+    ...(p.said === undefined ? {} : { transcriptWithin: [p.said] }),
     ...(p.text === "" ? {} : { text: p.text }),
   });
 /** The chips whose things Media shows: all but plain files, which a search finds there too. */
@@ -117,21 +170,49 @@ const underMedia = (p: Picked) => (p.text === "" ? kinds : ([...kinds, "files"] 
 /** What shows now. */
 export const shownBy = (p: Picked) => {
   const { where } = underChips(p);
-  return items({ ...where, chip: p.chip === "media" ? [...underMedia(p)] : [p.chip] });
+  return items({
+    ...where,
+    chip: p.chip === "media" ? [...underMedia(p)] : [p.chip],
+    ...(p.part === undefined
+      ? {}
+      : p.part === "single" || p.part === "lists"
+        ? { isList: p.part === "lists" }
+        : { listGroup: [p.part] }),
+  });
 };
 
-/** How many each chip shows under `p`, from the core's counts by chip. */
-export const chipCounts = (
+type Group = { readonly key: Readonly<Record<string, string>>; readonly count: number };
+/** How many each chip, and each part of it, shows. */
+export type TreeCounts = Readonly<
+  Partial<Record<Chip, { readonly all: number; readonly parts: Readonly<Record<Part, number>> }>>
+>;
+/** That under `p`, from the core's counts by chip, and of the lists by chip and kind. */
+export const treeCounts = (
   p: Picked,
-  groups: ReadonlyArray<{ readonly key: Readonly<Record<string, string>>; readonly count: number }>,
-): Readonly<Partial<Record<Chip, number>>> => {
-  const out: Partial<Record<string, number>> = { media: 0, files: 0 };
+  byChip: ReadonlyArray<Group>,
+  byList: ReadonlyArray<Group>,
+): TreeCounts => {
+  const none = () => ({
+    all: 0,
+    parts: { single: 0, lists: 0, playlist: 0, album: 0, channel: 0 },
+  });
+  const out: Partial<Record<Chip, ReturnType<typeof none>>> = { media: none(), files: none() };
   const media: ReadonlyArray<string> = underMedia(p);
-  for (const g of groups) {
-    const chip = g.key["chip"] ?? "";
-    out[chip] = g.count;
-    if (media.includes(chip)) out["media"]! += g.count;
-  }
+  const into = (chip: string) => [
+    (out[chip as Chip] ??= none()),
+    ...(media.includes(chip) ? [out.media!] : []),
+  ];
+  for (const { key, count } of byChip)
+    for (const c of into(key["chip"] ?? "")) {
+      c.all += count;
+      c.parts.single += count;
+    }
+  for (const { key, count } of byList)
+    for (const c of into(key["chip"] ?? "")) {
+      c.parts.single -= count;
+      c.parts.lists += count;
+      c.parts[key["listGroup"] as (typeof listGroups)[number]] += count;
+    }
   return out;
 };
 
@@ -175,7 +256,7 @@ export const inOrder = (
 };
 
 /** Whether it holds things of its own page, as a playlist, an album or a course does. */
-export const isList = (i: LibraryItem) => i.list !== undefined;
+export const isList = (i: Pick<LibraryItem, "list">) => i.list !== undefined;
 
 /** What a list calls the things in it, for a count's words. */
 export type Word = "lessons" | "tracks" | "episodes" | "videos" | "items";
@@ -198,14 +279,18 @@ export const wordOf = (i: LibraryItem): Word => {
       return "items";
   }
 };
+/** Whether a list is listened to, as an album or a podcast is, where others are watched. */
+export const isHeard = (i: LibraryItem): boolean =>
+  i.list?.libraryType === "podcasts" || wordOf(i) === "tracks" || i.library?.chip === "podcasts";
 /** What an entry is, by the word its line says: a list by its library type, else by what it holds. */
 export const sortOf = (i: LibraryItem): string => {
   if (!isList(i)) return i.library?.chip ?? "videos";
   switch (i.list?.libraryType) {
     case "courses":
       return "course";
+    // A playlist of songs is none; a core older than the kinds says none of them.
     case "music":
-      return "album";
+      return i.list.group === undefined ? "album" : i.list.group;
     case "podcasts":
       return "podcast";
     case "shows":
@@ -217,11 +302,17 @@ export const sortOf = (i: LibraryItem): string => {
   }
 };
 
+/** Who made it, and where that is said. */
+export const madeBy = (i: LibraryItem): Maker | undefined => {
+  const fields =
+    i.library?.chip === "music"
+      ? (["artist", "albumArtist", "uploader"] as const)
+      : (["uploader", "artist"] as const);
+  const field = fields.find((f) => i.catalog[f] !== undefined);
+  return field && { field, name: i.catalog[field]!, site: i.ref.site };
+};
 /** Who made it, as its line names them. */
-export const makerOf = (i: LibraryItem): string | undefined =>
-  i.library?.chip === "music"
-    ? (i.catalog.artist ?? i.catalog.albumArtist ?? i.catalog.uploader)
-    : (i.catalog.uploader ?? i.catalog.artist);
+export const makerOf = (i: LibraryItem): string | undefined => madeBy(i)?.name;
 
 /** Of a list, how many things arrived and how many it has: those taken out aside, and those gone at their site before they could be got. */
 export const arrivedOf = (i: LibraryItem) => {
@@ -236,10 +327,66 @@ export const isAway = (i: LibraryItem) => {
   return things > 0 && (l?.notFound ?? 0) + (l?.offline ?? 0) >= things;
 };
 
-/** The result its Open and Show in folder act on: its newest that is there, else its newest, else one of a part of it, as a clip. */
+/** Whether it has a video or a sound, there or away, whose words can be written down; a list's things are its page's. */
+export const speaks = (i: Pick<LibraryItem, "results" | "found">) =>
+  [...i.results, ...(i.found ?? [])].some(
+    (f) => f.state !== "deleted" && (f.kind === "video" || f.kind === "audio"),
+  );
+/** How many files of the person's own it has, there or on a drive that is away. */
+export const ownFiles = (i: Pick<LibraryItem, "found">) =>
+  (i.found ?? []).filter((f) => f.state === "present" || f.state === "offline").length;
+/** Whether a video of it was downloaded and is there, whose sound can be taken out and whose picture converted. */
+export const hasVideo = (i: Pick<LibraryItem, "results">) =>
+  i.results.some((r) => r.state === "present" && r.kind === "video");
+/**
+ * What a downloaded file is made into, each a copy beside it, as the details and the menus list them: a
+ * part of it, its sound alone, and another format.
+ */
+export const makeCodes = ["trim", "extract_audio", "convert"] as const;
+export type MakeCode = (typeof makeCodes)[number];
+/** Of a thing's downloads, the one that stands for it: there, whole, as it came, a video before its sound, the newest. */
+export const firstFile = (results: ReadonlyArray<Result>): Result | undefined => {
+  const rank = (r: Result) => [
+    Number(r.state !== "present"),
+    Number(r.from !== undefined || r.partCopy),
+    Number(r.kind !== "video"),
+    -Date.parse(r.made),
+  ];
+  return results.toSorted((a, b) => {
+    const [x, y] = [rank(a), rank(b)];
+    const n = x.findIndex((v, i) => v !== y[i]);
+    return n < 0 ? 0 : x[n]! - y[n]!;
+  })[0];
+};
+
+/** One of a thing's files, by what the core knows it by. */
+export type Which = { readonly result: string } | { readonly own: string };
+/** The one played first: a download's, unless the person's own alone is there. */
+export const firstFileOf = (
+  item: LibraryItem,
+  results: ReadonlyArray<Result>,
+): Which | undefined => {
+  const best = firstFile(results);
+  const own = foundOf(item);
+  if (own && (best === undefined || (best.state !== "present" && own.state === "present")))
+    return { own: own.ref.id };
+  const id = best?.ref.id ?? resultOf(item);
+  return id === undefined ? undefined : { result: id };
+};
+/** Whether Play is offered on it: a video or a sound that is there, or a list of them. */
+export const playable = (i: LibraryItem): boolean =>
+  !isAway(i) &&
+  i.library !== undefined &&
+  i.library.chip !== "documents" &&
+  i.library.chip !== "files" &&
+  (isList(i) || i.library.length !== undefined);
+
+/** The result its Open and Show in folder act on: its newest that is there, else its newest not removed, else one of a part of it, as a clip. */
 export const resultOf = (i: LibraryItem): string | undefined =>
-  (i.results.find((r) => r.state === "present") ?? i.results[0])?.results[0]?.id ??
-  (i.parts?.find((p) => p.state === "present") ?? i.parts?.[0])?.result.id;
+  (
+    i.results.find((r) => r.state === "present") ??
+    i.results.find((r) => r.state !== "deleted" && r.results.length > 0)
+  )?.results[0]?.id ?? (i.parts?.find((p) => p.state === "present") ?? i.parts?.[0])?.result.id;
 
 /**
  * Its file in a folder of the person's own that Open and Show in folder act
@@ -258,6 +405,12 @@ export const foundActions = (i: LibraryItem): ReadonlyArray<Action> | undefined 
     : (f.actions as ReadonlyArray<Action>);
 };
 
+/** What an entry is called: as its list names it, or, where that gives it no name, as its thing is, once that is read. */
+export const nameOfEntry = (
+  e: Pick<Entry, "message" | "leadsTo">,
+  item: Pick<LibraryItem, "message"> | undefined,
+): string => (e.message === e.leadsTo.id ? (item?.message ?? "") : e.message);
+
 /** How an entry of a list stands on the list's page. */
 export type Standing =
   | { readonly _tag: "here" }
@@ -275,6 +428,8 @@ const stands = (state: string) => ["present", "offline", "not_found"].includes(s
 export const standingOf = (e: Entry, item: LibraryItem | undefined): Standing => {
   const kept = e.decisions.flatMap(({ decision: d }) => (d._tag === "kept" ? [d] : []));
   if (item?.library?.shown === "taken_out") return { _tag: "taken_out" };
+  // Of a folder of the person's own, which holds what it holds: nothing of it was to arrive.
+  if (e.decisions.length === 0) return { _tag: "here" };
   const files = [
     ...(item?.results.filter((r) => stands(r.state)) ?? []),
     ...(item?.found?.filter((f) => stands(f.state)) ?? []),

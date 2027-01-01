@@ -79,7 +79,6 @@
     "countTakenOut": "{count, plural, one {# tirado da Biblioteca} many {# tirados da Biblioteca} other {# tirados da Biblioteca}}",
     "countGone": "{count, plural, one {# não está mais no site} many {# não estão mais no site} other {# não estão mais no site}}",
     "when": "Data do download",
-    "hidden": "Oculto",
     "saidIn": "Dito em {count, plural, one {# vídeo} many {# de vídeos} other {# vídeos}}",
     "inAll": "{count, number} no total",
     "selection": "Seleção na Biblioteca",
@@ -112,12 +111,8 @@
       "list": "Nada nesta lista"
     },
     "fact": {
-      "sort": "Tipo",
       "has": "Contém",
       "state": "Status",
-      "by": "Por",
-      "from": "Origem",
-      "newest": "Baixado em",
       "length": "Duração",
       "size": "Tamanho",
       "arrived": "Como veio do site",
@@ -207,15 +202,9 @@
     "found": "Encontrado em {count, plural, one {# vídeo} many {# de vídeos} other {# vídeos}}",
     "noMatch": "Nenhum vídeo diz “{words}”.",
     "unread": "Não foi possível pesquisar. Tente novamente.",
-    "show": {
-      "with": "Com transcrição",
-      "without": "Sem transcrição"
-    },
     "from": "As legendas que você baixa também geram uma transcrição.",
     "fromFolders": "As legendas que você baixa também geram uma transcrição, assim como as que estão nas suas próprias pastas.",
     "getAll": "{count, plural, =1 {Obter legendas para # vídeo…} one {Obter legendas para # vídeos…} many {Obter legendas para # de vídeos…} other {Obter legendas para todos os # vídeos…}}",
-    "none": "Ainda não há transcrições.",
-    "allHave": "Todos os vídeos têm transcrição.",
     "places": "Momentos em que isso é dito",
     "morePlaces": "{count, plural, one {Mais # momento} many {Mais # de momentos} other {Mais # momentos}}",
     "description": "Na descrição"

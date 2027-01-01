@@ -16,6 +16,7 @@ import { folderStanding } from "@arroxy/client/ownFolder";
 import { ActionIcon } from "@/components/action-icon";
 import { Pane, PaneForm } from "@/components/pane";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,11 +24,19 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { type OwnFolder, useCounts, useOwnFolders } from "@/store";
 import { useReveal } from "@/view/action";
+import {
+  type Forgets,
+  ForgetsLine,
+  forgetsAny,
+  nothingForgotten,
+  useAsksForgets,
+} from "@/view/forgets";
 import { pick, usePicked } from "@/view/libraryEntries";
 import { folderTitle, offers, syncable, useFolderActs } from "@/view/ownFolders";
 import { SaidLine } from "./bits";
@@ -36,8 +45,32 @@ export function FoldersPane({ onClose }: { onClose: () => void }) {
   const x = useText();
   const folders = useOwnFolders();
   const acts = useFolderActs();
-  // Whose Take out is being asked about.
-  const [asking, setAsking] = useState<string>();
+  const asksForgets = useAsksForgets();
+  // The folder a question stands for, and what a yes does: Take out, or forgetting the files not
+  // found, which asks only where texts go with them.
+  const [asking, setAsking] = useState<Asking>();
+  const latest = useRef(asking);
+  latest.current = asking;
+  const forgetsOf = async (f: OwnFolder, code: Asking["code"]) => {
+    const a = offers(f, code);
+    return a === undefined ? nothingForgotten : asksForgets(a);
+  };
+  const takeOut = async (f: OwnFolder) => {
+    const mine: Asking = { id: f.ref.id, code: "remove_folder" };
+    setAsking(mine);
+    const forgets = await forgetsOf(f, mine.code);
+    if (latest.current !== mine) return;
+    if (forgets === undefined) answered(mine.id);
+    else setAsking({ ...mine, forgets });
+  };
+  const forget = async (f: OwnFolder) => {
+    const forgets = await forgetsOf(f, "forget_not_found");
+    if (forgets === undefined) return;
+    if (!forgetsAny(forgets)) return acts.press(f, "forget_not_found");
+    // Another question opened meanwhile stays: this one is a press away.
+    if (latest.current === undefined)
+      setAsking({ id: f.ref.id, code: "forget_not_found", forgets });
+  };
   const list = useRef<HTMLUListElement>(null);
   // Where the focus goes once the question that held it is gone: the row it
   // asked about, else the one that takes its place.
@@ -70,7 +103,7 @@ export function FoldersPane({ onClose }: { onClose: () => void }) {
       context={x.t("library.folders.promise")}
       closeLabel={x.t("library.folders.close")}
       onClose={onClose}
-      onEscape={() => (asking === undefined ? onClose() : answered(asking))}
+      onEscape={() => (asking === undefined ? onClose() : answered(asking.id))}
       actions={
         some ? (
           <>
@@ -90,13 +123,14 @@ export function FoldersPane({ onClose }: { onClose: () => void }) {
       <ul ref={list} tabIndex={-1} className="flex flex-col p-2 outline-none">
         <Downloads />
         {folders?.map((f) =>
-          asking === f.ref.id ? (
-            <TakeOut
+          asking?.id === f.ref.id ? (
+            <Asks
               key={f.ref.id}
               folder={f}
+              asking={asking}
               onYes={() => {
                 answered(f.ref.id);
-                void acts.press(f, "remove_folder");
+                void acts.press(f, asking.code);
               }}
               onNo={() => answered(f.ref.id)}
             />
@@ -105,7 +139,8 @@ export function FoldersPane({ onClose }: { onClose: () => void }) {
               key={f.ref.id}
               folder={f}
               acts={acts}
-              onTakeOut={() => setAsking(f.ref.id)}
+              onTakeOut={() => void takeOut(f)}
+              onForget={() => void forget(f)}
               onClose={onClose}
             />
           ),
@@ -160,11 +195,13 @@ function Row({
   folder: f,
   acts,
   onTakeOut,
+  onForget,
   onClose,
 }: {
   folder: OwnFolder;
   acts: ReturnType<typeof useFolderActs>;
   onTakeOut: () => void;
+  onForget: () => void;
   onClose: () => void;
 }) {
   const x = useText();
@@ -178,9 +215,14 @@ function Row({
     if (page && !only) onClose();
   };
   const goes = f.state === "looking" || f.state === "reading";
-  const item = (code: string, icon: ReactNode, label: string) =>
+  const item = (
+    code: string,
+    icon: ReactNode,
+    label: string,
+    press: () => void = () => void acts.press(f, code),
+  ) =>
     offers(f, code) ? (
-      <DropdownMenuItem onClick={() => void acts.press(f, code)}>
+      <DropdownMenuItem onClick={press}>
         {icon}
         {label}
       </DropdownMenuItem>
@@ -189,7 +231,7 @@ function Row({
     <li
       data-folder={f.ref.id}
       className={cn(
-        "flex items-start gap-1 rounded-md pe-1 hover:bg-muted/50",
+        "flex flex-wrap items-start gap-1 rounded-md pe-1 hover:bg-muted/50",
         only && "bg-accent hover:bg-accent",
       )}
     >
@@ -265,6 +307,7 @@ function Row({
             "forget_not_found",
             <X aria-hidden />,
             x.t("library.folders.forget", { count: f.notFound }),
+            onForget,
           )}
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={onTakeOut}>
@@ -273,17 +316,66 @@ function Row({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <Courses folder={f} onSay={(path, is) => void acts.course(f, path, is)} />
     </li>
   );
 }
 
-/** The question before a folder is taken out, in its row's place. */
-function TakeOut({
+const FEW = 8;
+/** The folders in it that Arroxy took for courses, each ticked, and those the person said are none: a tick is how they say so. */
+function Courses({
+  folder: f,
+  onSay,
+}: {
+  folder: OwnFolder;
+  onSay: (path: string, is: boolean) => void;
+}) {
+  const x = useText();
+  const [all, setAll] = useState(false);
+  const courses = f.courses ?? [];
+  if (courses.length === 0) return null;
+  const shown = all || courses.length <= FEW + 1 ? courses : courses.slice(0, FEW);
+  return (
+    <fieldset className="flex w-full min-w-0 flex-col gap-0.5 ps-9 pe-2 pb-2.5">
+      <legend className="pb-1 text-xs text-muted-foreground">
+        {x.t("library.folders.courses")}
+      </legend>
+      {shown.map((c) => (
+        <Label row key={c.path} className="flex min-w-0 items-center gap-2 py-1 text-sm">
+          <Checkbox
+            checked={c.item !== undefined}
+            onCheckedChange={(is) => onSay(c.path, is === true)}
+          />
+          <bdi className="truncate" title={c.path}>
+            {c.path === "" ? folderTitle(f) : c.path}
+          </bdi>
+        </Label>
+      ))}
+      {shown.length < courses.length ? (
+        <Button size="sm" variant="ghost" className="self-start" onClick={() => setAll(true)}>
+          {x.t("library.folders.moreCourses", { count: courses.length - shown.length })}
+        </Button>
+      ) : null}
+    </fieldset>
+  );
+}
+
+type Asking = {
+  readonly id: string;
+  readonly code: "remove_folder" | "forget_not_found";
+  /** What goes for good; none until the core said. */
+  readonly forgets?: Forgets;
+};
+
+/** The question before a folder is taken out, or its files not found are forgotten, in its row's place. */
+function Asks({
   folder,
+  asking: { code, forgets },
   onYes,
   onNo,
 }: {
   folder: OwnFolder;
+  asking: Asking;
   onYes: () => void;
   onNo: () => void;
 }) {
@@ -294,18 +386,24 @@ function TakeOut({
     const later = requestAnimationFrame(() => no.current?.focus());
     return () => cancelAnimationFrame(later);
   }, []);
-  const label = x.t("library.folders.takeOutAsk", { name: folderTitle(folder) });
+  const out = code === "remove_folder";
+  const label = out
+    ? x.t("library.folders.takeOutAsk", { name: folderTitle(folder) })
+    : x.t("library.folders.forgetAsk", { count: folder.notFound });
   return (
     <li>
       <div role="group" aria-label={label} className="my-1 rounded-md border p-3 text-sm">
         <p className="font-medium [overflow-wrap:anywhere]">{label}</p>
-        <p className="mt-0.5 text-muted-foreground">{x.t("library.folders.takeOutSays")}</p>
+        <p className="mt-0.5 text-muted-foreground">
+          {out ? x.t("library.folders.takeOutSays") : null}
+          {forgets === undefined ? null : <ForgetsLine of={forgets} />}
+        </p>
         <div className="mt-3 flex justify-end gap-2">
           <Button ref={no} size="sm" variant="outline" onClick={onNo}>
             {x.t("common.cancel")}
           </Button>
-          <Button size="sm" onClick={onYes}>
-            {x.t("library.folders.takeOutYes")}
+          <Button size="sm" disabled={forgets === undefined} onClick={onYes}>
+            {x.t(out ? "library.folders.takeOutYes" : "library.folders.forgetYes")}
           </Button>
         </div>
       </div>

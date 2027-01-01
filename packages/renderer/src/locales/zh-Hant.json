@@ -79,7 +79,6 @@
     "countTakenOut": "{count, plural, other {# 個已移出}}",
     "countGone": "{count, plural, other {# 個已不在原網站上}}",
     "when": "下載時間",
-    "hidden": "已隱藏",
     "saidIn": "{count, plural, other {有 # 部影片說到}}",
     "inAll": "共 {count, number} 項",
     "selection": "在媒體櫃中選取的內容",
@@ -112,12 +111,8 @@
       "list": "這份清單中沒有內容"
     },
     "fact": {
-      "sort": "類型",
       "has": "包含",
       "state": "狀態",
-      "by": "創作者",
-      "from": "來源",
-      "newest": "下載日期",
       "length": "長度",
       "size": "大小",
       "arrived": "原始格式",
@@ -207,15 +202,9 @@
     "found": "在 {count, plural, other {# 部影片}}中找到",
     "noMatch": "找不到含有「{words}」的影片。",
     "unread": "無法搜尋。請再試一次。",
-    "show": {
-      "with": "有轉錄稿",
-      "without": "沒有轉錄稿"
-    },
     "from": "轉錄稿來自您下載的字幕。",
     "fromFolders": "轉錄稿來自您下載的字幕，以及您自己資料夾中的字幕。",
     "getAll": "{count, plural, =1 {為 # 部影片取得字幕…} other {為全部 # 部影片取得字幕…}}",
-    "none": "還沒有轉錄稿。",
-    "allHave": "每部影片都有轉錄稿。",
     "places": "說到這些字詞的地方",
     "morePlaces": "{count, plural, other {還有 # 處}}",
     "description": "說明中"

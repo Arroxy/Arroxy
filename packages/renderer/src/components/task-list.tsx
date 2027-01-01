@@ -73,6 +73,7 @@ import {
   type Task,
   useListName,
   useNamedTasks,
+  useOff,
   useCountsOnce,
   useWhole,
   useHeldNow,
@@ -134,7 +135,8 @@ import { CodedText, folderOf, OneLine, PathEnd, StatusLine, TaskTitle } from "@/
 import { siteLinkOf } from "@/view/link";
 import { linkStoppedOf } from "@/view/linkStopped";
 import { routeFixOf } from "@/view/routeFix";
-import { useActionPane, useGo } from "@/view/nav";
+import { type At, useActionPane, useGo } from "@/view/nav";
+import { placeOf } from "@/view/openText";
 import { ActionIcon, actionIcons } from "@/components/action-icon";
 import { fileActions } from "@/view/fileActions";
 import { unsavedIn } from "@/view/refused";
@@ -1491,8 +1493,8 @@ function RowFrame({
 }
 
 /**
- * How a row's one button beside its ⋯ shows: on a card always, on a line of the table under the
- * pointer, while the row has the keyboard's focus or the button is at work, and never on a touch screen, where ⋯ holds it.
+ * How a row's own buttons beside its ⋯ show: on a card always, on a line of the table under the
+ * pointer, while the row has the keyboard's focus or one is at work, and never on a touch screen, where ⋯ holds it.
  */
 const rowButton = (table: boolean) =>
   table
@@ -2318,6 +2320,10 @@ function TaskRow({
       {asks}
     </Button>
   );
+  const toText =
+    p.bulk || !result?.hasTranscript ? null : (
+      <ToText t={t} className={rowButton(columns !== undefined)} />
+    );
   const end = p.bulk ? null : (
     <RowMenu
       rowKey={p.row.key}
@@ -2472,6 +2478,7 @@ function TaskRow({
       })}
       end={
         <>
+          {toText}
           {quickButton}
           {end}
         </>
@@ -2575,6 +2582,7 @@ function TaskRow({
         <StatusBar s={s} className="mt-1 pe-8" />
       </span>
       {/* While several are selected, the selection's bar holds the actions. */}
+      {toText}
       {main ?? quickButton}
       {end}
     </RowFrame>
@@ -2899,6 +2907,43 @@ function MenuName({ children }: { children: string }) {
   );
 }
 
+/** Where the text of a finished download's file opens, where this core makes and reads texts on a page of their own. */
+function useTextAt(): (t: Task | undefined) => At | undefined {
+  const speech = useOff()?.has("reading") === false;
+  return (t) =>
+    speech && t?.item && t.result
+      ? placeOf({
+          of: { _tag: "result", id: t.result.ref.id },
+          item: { site: t.item.site, id: t.item.id },
+          task: t.ref.id,
+        })
+      : undefined;
+}
+
+/** From a finished download's row into its text, in one press; in little room ⋯ holds it. */
+function ToText({ t, className }: { t: Task; className: string }) {
+  const x = useText();
+  const go = useGo();
+  const at = useTextAt()(t);
+  return at === undefined ? null : (
+    <Hinted
+      hint={x.t("transcripts.read")}
+      render={
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          tabIndex={-1}
+          className={cn(className, "@max-lg/list:hidden")}
+          aria-label={x.t("transcripts.read")}
+          onClick={() => go("transcripts", at)}
+        />
+      }
+    >
+      <ActionIcon code="get_transcript" />
+    </Hinted>
+  );
+}
+
 /** A wait's fix in a row's menu, done as the row's own button does it, for its download. */
 function FixItem({ t, fix }: { t: Task; fix: Action }) {
   const text = useActionText();
@@ -3017,9 +3062,17 @@ function RowMenu({
     if (files) go("queue", { task: files.ref.id, tab: "transcript" });
   };
   const its = record?.ref.id === result ? record : undefined;
-  const getIt = its?.actions.find((a) => a.code === "get_transcript");
+  const textAt = useTextAt()(files);
+  const getIt =
+    its?.actions.find((a) => a.code === "make_text") ??
+    its?.actions.find((a) => a.code === "get_transcript");
   const transcript =
-    its && ((its.transcripts ?? []).length > 0 || its.transcriptGetting) ? (
+    textAt && (its?.transcripts ?? []).length > 0 ? (
+      <DropdownMenuItem onClick={() => go("transcripts", textAt)}>
+        <ActionIcon code="get_transcript" />
+        {x.t("transcripts.read")}
+      </DropdownMenuItem>
+    ) : its && ((its.transcripts ?? []).length > 0 || its.transcriptGetting || its.makingText) ? (
       <DropdownMenuItem onClick={toTranscript}>
         <ActionIcon code="get_transcript" />
         {x.t("queue.showTranscript")}

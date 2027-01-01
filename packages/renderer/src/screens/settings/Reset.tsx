@@ -29,7 +29,7 @@ import { useReadable } from "@/lib/readable";
 import { cn } from "@/lib/utils";
 import { type ResetRead, useStore } from "@/store";
 import { questions, setAsks } from "@/view/asking";
-import { skipsOf, unsavedBy, unsavedToast } from "@/view/refused";
+import { signInStaysToast, skipsOf, unsavedBy, unsavedToast } from "@/view/refused";
 
 const HOUR = 3_600_000;
 // This window keeps its own "Don't ask again" answers, which go with the settings.
@@ -110,6 +110,8 @@ export function Reset() {
       if (done.includes("settings")) askAgain();
       if (done.length > 0)
         s.toast({ key: "code.reset.done", values: { what: resetNames(x.t, x.lang, done) } });
+      const stays = signInStaysToast(report);
+      if (stays) s.toast(stays);
       const skipped = result?.skipped ?? [];
       const failed = skipped.filter((k) => k.code !== "reset_unconfirmed");
       if (failed.length > 0) s.toast(unsavedToast({ lines: skipsOf(failed as never) }));

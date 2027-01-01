@@ -84,6 +84,9 @@ export const actionIcons: Readonly<Record<string, LucideIcon>> = {
   get_transcript: ScrollText,
   get_subtitles: Captions,
   stop_text: Square,
+  make_text: AudioLines,
+  text_from_sound: AudioLines,
+  stop_making_text: Square,
 };
 
 /** The icon of the verb `code`, decorative beside its words; none for a verb without one. */

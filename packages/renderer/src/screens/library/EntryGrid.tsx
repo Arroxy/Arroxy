@@ -197,7 +197,7 @@ export function EntryGrid({
   const itemAt = (el: Element) => items[at.get(rowKeyOf(el) ?? "") ?? -1];
   const double = useDoubleClick((mod, el) => {
     const i = itemAt(el);
-    if (i) (mod ? acts.reveal : acts.open)(i);
+    if (i) (mod ? acts.reveal : acts.start)(i);
   });
   // The same until a column shows, hides or moves, as every line reads it.
   const { cells, visible } = table?.columns ?? {};

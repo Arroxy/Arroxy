@@ -4,7 +4,7 @@
 // `Planned.also`).  Hand-written actions, shaped as the core lists them on a
 // result's record.
 import { expect, it } from "vitest";
-import type { Action } from "../src/store.ts";
+import type { Action, Store } from "../src/store.ts";
 import i18next from "i18next";
 import ICU from "i18next-icu";
 import { nothingOff } from "@arroxy/contract/areas";
@@ -16,6 +16,7 @@ import {
   actionNow,
   type Also,
   alsoShown,
+  sendCopies,
   fileActions,
 } from "../src/view/fileActions.ts";
 import type { Result } from "../src/store.ts";
@@ -173,4 +174,32 @@ it("an open pane's action, read again from its result as it is now: at the resul
   const trashed = record([], "deleted");
   expect(actionNow(code, read, trashed)).toEqual({ ...read, result: trashed, why: "deleted" });
   expect(actionNow(code, read, null)).toEqual({ ...read, why: "removed" });
+});
+
+// The core sorts each file by itself: with the same choices one is copied, and
+// one that needs no new picture is changed in place, its old file sent to the
+// trash, unless the add says it must not delete (contract, `noDelete`).
+it("the same copy made of several files never changes one of them in place, and tells how many it left alone", async () => {
+  const changedInPlace: Array<string> = [];
+  const send = (async (a: Action) => {
+    const { inputs, noDelete } = a.call as unknown as {
+      inputs: ReadonlyArray<{ id: string }>;
+      noDelete?: true;
+    };
+    const id = inputs[0]!.id;
+    if (id === "r_copied") return { added: ["t_1"] };
+    if (noDelete)
+      return { added: [], said: { lines: [{ kind: "problem", code: "would_delete" }] } };
+    changedInPlace.push(id);
+    return { added: ["t_2"] };
+  }) as unknown as Store["send"];
+  const convert = {
+    code: "convert",
+    call: { _tag: "add", inputs: [{ _tag: "result", id: "r_copied" }] },
+  } as unknown as Action;
+
+  const told = await sendCopies(send, convert, ["r_copied", "r_same_codec"], []);
+
+  expect(changedInPlace).toEqual([]);
+  expect(told).toEqual({ count: 1, kept: 1, lines: [], unknown: false });
 });

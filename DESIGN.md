@@ -598,6 +598,7 @@ In Downloads the rows, the line of filters over them and the add panel share one
 Beside an open pane the column takes the room that is left, up to the same width.
 Why: across a big screen a title stood at one end of its row and its buttons at the other, under an add panel half as wide, and nothing told the eye they belonged together.
 Ruled out: the details always open beside the list, nearly empty for a download that is just running, and a card's facts spread across the window, which still left a title far from its status; the table, whose headings say what each column is, takes the width instead.
+Transcripts alone sets cards side by side, since each is prose to read.
 
 **Downloads is one list, what needs the person and what runs on top.**
 Needs you, Downloading, In line and Paused come first, then what finished or was cancelled, by the day it ended, newest first; there is no screen for finished downloads.
@@ -620,7 +621,7 @@ Ruled out: empty rows for those to come, since a playlist of 300 is one row and 
 
 **Cards or a table, as the person picks on each device.**
 Cards come first for everyone; where there is room for every column, one line offers the table until it is tried or closed.
-The table is the same rows, picks, keys and menus, one line each across the screen's width: a name, then the columns the person keeps, whose order and widths are theirs; a row's main action sits in its status, its button beside ⋯ shows under the pointer or with the keyboard's focus, and the rest is under ⋯.
+The table is the same rows, picks, keys and menus, one line each across the screen's width: a name, then the columns the person keeps, whose order and widths are theirs; a row's main action sits in its status, its buttons beside ⋯ show under the pointer or with the keyboard's focus, and the rest is under ⋯.
 A running row's status says the percent (how much so far, of a size nobody says), the speed and the time left, each whole or not at all: where the room is short the time left goes first, then the speed, and one that has a column of its own isn't said twice. The numbers keep the room they usually need, so little beside them moves as they change.
 Under 45 rem, an open pane counted and larger text needing more, cards show and the pick is kept; a phone has cards alone.
 On glass too the table takes the whole width, past the column that cards keep to.
@@ -628,8 +629,77 @@ A heading sorts only by what the core can order, and looks like one that sorts o
 By Status, rows that stand alike stand together, those that lack something or whose file is gone first among what finished, then those on a drive that isn't connected: one drive left at home would otherwise bury the few files that are gone.
 Progress has a column of its own only once picked, since the status says the percent. Its order is taken as the heading is pressed and stays until the next press, and a download that begins meanwhile goes last: ordered by the second, rows would change places under the pointer.
 Each column's edge is at its start, since the name takes what the others leave: the edge then follows the pointer.
-The Library has the same table in place of cards, with columns of its own beside its pictures: the pictures always go newest first, and the table by name, size or when added.
+The Library has the same table in place of cards, with columns of its own beside its pictures; both go by the one order picked over them, which a table's heading picks too.
 Why: cards read best for a few downloads, and with thousands a person compares sizes, channels and dates.
+
+**The Library's filters stand in a column beside what they narrow,** in sight until the person hides it with the button at the head of the entries, which stays as they left it.
+First one tree of kinds, an icon on every line: Everything, then each kind with things in it, and under Everything, Videos and Music their parts, such as single videos, playlists and channels, whose numbers add up to their kind's. One line is picked at a time.
+Under it, the person's own folders with Sync and the way to add one, whether there is a transcript, the site, and when it was downloaded: one of each at most, and they narrow what the tree has picked. What was taken out is the last line.
+Each line says how many things it would leave; a line that would leave none goes, unless it is the one picked, and so does a group with nothing to choose between.
+Over the entries stand the names of what is picked, how many that leaves, and Clear.
+Nothing else closes it: details that open beside take room from the entries, never the column.
+Hidden, its button says how many groups are on; on a phone, with less than 30.5 rem for both, it opens the same lines over the entries.
+Why: a menu behind one icon hid them, and one that tells single things from lists was missing.
+Ruled out: a column that folds by itself as details open; chips over the entries with a menu beside them; kinds and single things or lists as two groups, which overlap.
+
+**Playing takes one press in the Library, and looking takes one too.** A play button stands in the corner of a picture under the pointer, before each line of a list, and in the ⋯ menu: it plays the thing with its details beside it, or goes on with a course or an album at the part the person stopped in, on the list's own page, with all it holds on one side and the part that plays on the other.
+A list's picture has a second button beside Play that opens that page and plays nothing.
+A press anywhere else opens the details alone.
+A double-click plays a single thing as the button does, or in the person's own player where Settings says so, and opens a list's page.
+At the top, while nothing narrows the Library, a row Go on holds what was left midway and the next part of each list, the latest first; each card goes off it by its ✕ until it is played again.
+A list's details and its page have one main button, Go on with lesson 3, or Play where nothing of it was played. A line of it shows how much is left, or a tick once all of it was played.
+The tick is a button, for who saw it elsewhere or wants it back; several picked things and the ⋯ menu have it too. A mark says how far the person is, so Go on passes over what is marked and never goes back to it.
+Ruled out: the play button in the middle of a picture, which took the press that opens the details; a list whose plain press opens its page in place of its details, which hid all they offer.
+
+**What plays goes on while the person looks elsewhere,** on any page: a video floats over it, or its sound goes on in a bar at the foot, as they last chose.
+✕ stops it, and its picture leads back to its details.
+While it does, another thing's details show that one's picture with Play on it, which puts it in the other's place.
+The next part of a list starts by itself: a song at once, a video after five seconds in which Cancel stops it.
+While it plays from a list, Previous and Next stand beside Pause in every player, and on Cmd/Ctrl+← and Cmd/Ctrl+→ from anywhere but a field.
+They go by the list's order, over what can't be played but never over what was: what starts by itself and Go on pass over that.
+Neither marks the part left as played, which Next once did: a count of watched lessons would then grow with every look ahead.
+At the list's ends the button rests in its place and keeps the focus, so Pause never moves under the pointer.
+The speed picked while a list plays is kept for that list on this device, and so is skipping silence, as an album's rests are music; a thing played by itself starts at 1×.
+What is played from its details on a list's page plays in that list, as from its line.
+Opening a text ends what plays, as a text has its own video beside it.
+Where there is a transcript, its lines are subtitles on the picture, here and in the details, off until the person turns them on and then kept so on this device.
+
+**The player is the same everywhere:** in a thing's details, on a list's page, floating, in the bar and beside an open text, with the same controls in the same order.
+What is used all the time stands on the picture: the place in the file, the 10-second jumps, the volume, the speed, subtitles and full screen; how subtitles look and skipping silence wait in one small panel.
+In little room the less used ones give way into that panel, by measured width and in one order for every place (`useFits`), so none is cut off or lost; the place in the file, Play, the panel and full screen always stay.
+Full screen lasts from one part of a list to the next. A note being written is kept until it is saved or left: its video waits and goes along, floating, when the person looks elsewhere, such as at the lesson's PDF, and nothing starts after it by itself.
+A new control takes its rank there, never a breakpoint of its own.
+The panel opens beside the picture, not over it, and a sample line stands on the picture while nothing is said, so each change of the subtitles is seen as it is made; there is no Save.
+Its keys work wherever the focus is, except where the focused thing uses the key itself: a button's Space, a list's arrows and letters, a menu, a field.
+So a press on Play gives the player in the details the focus, as the row it was pressed on would take every letter; what starts by itself leaves the focus where the person is.
+Beside an open text the arrows go by lines, and elsewhere by 5 seconds, with the lines on , R and . there.
+Where the video stands is picked from the same drawings in both places, and kept for each apart: the details, over the whole page, floating, or its sound alone.
+In the Library it leaves the details only once it plays, so looking through a list never covers the list, and its place there offers it back.
+Silence is heard from the sound itself as it plays: gaps between a transcript's lines hold music and work shown without words.
+
+**A course is studied on its list's page,** as an album or a channel is gone through: the parts on one side, the one that plays large on the other.
+Once something of it was played, the page's first line says how many were watched, or played for songs and podcasts, and how long the rest goes on, over a thin bar; what didn't arrive, the whole length and the size go to the line under it.
+The bar goes by the parts played to their end, never by minutes, so it agrees with the number beside it, here, on the list's picture and on its card under Go on.
+Each list it holds is a section: a heading with its own count and bar, which folds on a press anywhere on it, and a tick that marks all of it.
+Only the heading folds and unfolds: a part that starts in a folded one lights the heading and opens nothing, and what is folded is kept for each list on this device.
+Find and Missing open every section, as a match in a folded one would be missed.
+Numbers count on through the sections, each of which starts at 1 by itself; so on a page in sections Go on names no number.
+The arrow keys stop on a heading, where Enter or Space folds it and ← → reach its tick; a range and Select all go past headings and take what a folded one holds.
+A place played to moves no record, so whatever shows a tick, a count or a bar reads it through `view/played.ts`: one that reads the record alone stays as it was after a press.
+Ruled out: a player's screen for courses beside this page, which would show the same lessons twice.
+
+**A thing in the Library opens with its player,** in the side pane, on from where the person stopped, and doesn't start until asked to. It is the same player as an open text's; one that can't show the file says so and offers the person's own.
+This pane has no footer: Open in your player and the folder stand in its header, the rest under ⋯, and the body goes from what the thing is for to what it is tied to.
+Under the picture stand two short rows of buttons, what it can be read and what it can be made into, then lines that lead on: the download, everything else by the same maker in the Library, its page, getting it again; the lists it is part of; what it was made from and what was made from it. A press on another of its files plays that one there.
+What a later release brings stands in its row, locked; what fits only videos isn't shown for a song or a document.
+A small mark on a picture says that there is a transcript, in a list of anything it holds.
+A list's details, such as a course's, go the same way: what it can be read, where it comes from, the first five of what it holds with the way to all, then its transcripts. A list has no player, so its picture stands there, with its main button under it.
+Several picked at once are translated too, which asks into which language first. A button says how many its press takes, and no number where things and lists are picked together, as one may be in the other.
+Why: the Library is where a person picks what to work on, and a page of facts with Open at its foot led nowhere.
+
+**A PDF beside a lesson is read in the place of its details,** filling the pane, and Back or Escape returns to them, so the list stays and a lesson that plays goes on in its floating picture.
+Its tools stand in one row over the pages. Pages stay white in the dark theme, as paper does and as their pictures need; what is round them follows the theme.
+Where it can't be shown, words in the pages' place say why, with what to do next, and the system's own app is always among it.
 
 **In line shows the same downloads by the site they wait at.**
 It is Downloads' third view, beside cards and the table, on a phone too. Cards stay what everyone starts with, and a tip tells of it once downloads wait, marking its button on the switch.
@@ -656,11 +726,50 @@ Why: they hold a slot and use up a site's limit, so with nothing shown a waiting
 Ruled out: a row each, which two hundred at once would bury the downloads under and each of which would then have to be cleared away.
 
 **What videos say has a page of its own, Transcripts.**
-One box searches what every downloaded video says, its name and its description; under each video found stand the first places that say it, each with its time, and a press opens the transcript beside the list, at that place.
-With nothing typed it lists the videos with a transcript, and apart from them those without, with one button that gets subtitles for all of them.
-It has no switch of its own: a transcript comes with the subtitles a download takes, and the page says so.
+One box searches what every video says, its name and its description; on each card found stand the first places that say it, each with its time.
+With nothing typed it says what to start with, Choose from the Library first, then Open files, and under them Read last: the few texts opened last, each with where its video was stopped.
+It has no list of its own: the Library is the one list of what a person has, so All in the Library and that first card open it with With a transcript picked.
+Why: two lists of the same videos with filters of their own answered the same question in two ways, and a person couldn't tell which one to open.
+It has no switch of its own: a transcript comes with the subtitles a download takes, or is made there.
+What a search finds and Read last are cards side by side, up to three, the one place in Arroxy that does so, each with the first three lines of what the video says.
+Why: here a person looks for a video by its words, and prose reads in a narrow column; a card a window wide would be one long line of it.
+
+**An open text has the whole screen, its video beside it.**
+Reading, watching and asking are one job, so nothing of it is in the side pane: the words stand at one side, and the video at the other over what is made of them.
+The video is beside, large, floating or a sound bar at the foot, as the person last left it on this device; in a narrow window it stands over the words. It never starts by itself, and goes on where it was left, which a line says with the way back to the start.
+A row is a sentence with its time, not the paragraph the core reads by: a sentence is what a person hears again, copies or has explained. A site's automatic captions have no full stops, so they stay paragraphs.
+A press on a word opens what can be done with it, and with its whole line. The line keys (← R →) work wherever the focus is in the text, so a hand on the keyboard learns without the mouse; the text is one Tab stop, its lines a step of ↑ and ↓ each.
+Until Arroxy makes texts, a transcript opens in the side pane, as other details do.
 The search box says what the page is for, as its name alone doesn't.
+In an open transcript a translation stands under each line, smaller and quieter than the words said.
+One bar over the text, which stays as it scrolls, says the language, who translates (always, since an AI is sent the words) and how far it is, with Stop.
+A line without a translation says so in its place, with Try again: a gap would read as silence.
+No button there sends the text to another translator than the bar names: the bar first says who it would be and where the words go, with a yes of its own, and a translator picked there is kept only with that yes.
+
 Why: what someone remembers of a video is often a sentence, not its title, and Downloads' Find, which looks for a download, has no room to show where it was said.
+
+**Making transcripts is one line, on Transcripts:** how many are done, the one being made and how far it is, and one Stop, whichever screen or client asked for them.
+It counts one kind at a time, the kind being made: a translation that is done is no transcript.
+Where its Stop ends more than one, the button says how many.
+On a playlist's page, and in its details in Downloads, the line is that playlist's alone: it counts, names, tries again and stops its own videos, and says that they wait their turn while another's is being made.
+Under it, each on a line of its own and only while it is so, stand what Arroxy asks (which language is spoken), what waits for Resume, and those that ended without one, with Try again and Dismiss.
+Meanwhile the sidebar shows a spinner beside Transcripts, or, while Arroxy asks, the question's icon in the warning's colour.
+A video's own state is where its transcript would stand: in its details, on its open page and on its card.
+The first press on a computer, and one for many hours, asks first and says what it takes.
+Why: the work goes on for hours beside downloads, and a row of each in Downloads would bury them.
+A Stop on a course's page that ended everything would throw away hours of hearing that nobody there can see.
+
+**A transcript made from the sound in the wrong language is made again beside where its language stands:** "Not French?" opens the languages, and the text stays until the new one is there.
+Why: a person who picked the wrong one sees it only once they read the text, long after the question is gone.
+
+**A finished download that has a transcript leads to it from its row,** by a button beside Show in folder; where the row is narrow, ⋯ holds it.
+
+**A playlist's texts are a page of their own in Transcripts,** reached from its details in Downloads and the Library: its downloaded videos in its own order, one button that makes the transcripts that are missing, one that translates those that are there, and one search through all of them.
+A video opened from it lies over it, leads back to it, and has the one before and the one after beside its name.
+Why: a course is read in its order, and its lessons lie far apart among all videos.
+
+**Saving to notes asks once where to,** shows what the note will hold, and from then on a press saves; the button says so for a moment, and nothing in the text marks what was saved.
+Why: the note is the person's list of what they kept, and a second one here would drift from it.
 
 **A filter never hides trouble.**
 While a filter hides a download or a notice that needs the person, one line says how many, with Show all, which takes every filter off.
@@ -687,6 +796,11 @@ A language Arroxy has no words for gets the same vote as a small outline button,
 First start offers it once, as a line of its own, "Want Arroxy in {language}?", with Dismiss, while its Language row says the rest.
 Either way: the same first question and "Don't ask again", "Noted" for a few seconds in its place, then "Asked", with no count.
 Why: products that promise nothing look dead, and the entry is shown to excite users, so it stays below what works and never competes with it.
+
+A coming feature may also stand where it will be, once what is around it is there (`ComingHere`): its control as it will look, dimmed, with Coming soon's rocket on its corner. Pressed, it shows the entry's words and "I want this".
+A control that is only a part of an entry says what it will do itself; one that no entry stands for does too, and takes no vote.
+Studio is such a line under Transcripts, which leads to its page, and leaves the menu.
+Why: someone who looks for it there learns that it is coming, and a plain disabled control would read as broken.
 
 **What Arroxy can do is where a person looks for what they don't know to ask for.**
 Its entry, a light bulb, stands at the sidebar's foot over the line that sets off Settings and what comes and goes beside it (a figure, an offer, an update), so its place never moves.
@@ -766,7 +880,7 @@ Every pane is built the same, so it is learned once:
 
 - a header that names what it is about: its title, one line of context, and close at its end, at the height of the screen's own bar, so the two borders meet in one line;
 - one body that scrolls;
-- a footer pinned to the bottom: the main action at its end, the pane's other actions on that button's arrow, and at its start only what the pane says nowhere else.
+- a footer pinned to the bottom, but for the Library's details: the main action at its end, the pane's other actions on that button's arrow, and at its start only what the pane says nowhere else.
   For a question that is what its Download makes ("1080p VP9, 1 sound track (Opus) · 57 kB"), with a problem or a verdict on a line under it.
   For a list it is what each of its videos comes to ("Each video: up to 1080p, MP4"), on one line that gives way to the buttons.
   With neither, it is when the question was asked.
@@ -784,6 +898,7 @@ Why: a fix in the footer sits where a task's Download does and in its colour, so
 **One width for every pane**: 576 px where there is room, never under 320 px, while the main area keeps 400 px beside it, decided by the room the area has, not the window's width.
 The queue gives up its usual room so the pane's content, a playlist's list above all, gets it.
 Its border drags, moves with the arrow keys when focused, and resets on a double-click; the width is remembered.
+Beside a list's own page in the Library the pane holds the main thing, a large video: there it takes all but 440 px, where that is more than 320, and has a remembered width of its own.
 What the pane holds fits its width: a grid shrinks its cells before it scrolls.
 
 **In less room a pane is a page with Back**, over the main area, as a split view collapses into a navigation stack on a phone: Back sits before the title where close was, and Back or Escape leads one level up and returns focus to the row the page opened from.
@@ -983,7 +1098,7 @@ Nothing is reachable only by hover or drag: a row's actions take focus, a border
   a list of titles, such as the chooser's, moves to the first row whose title starts with what is typed;
   Enter opens it, as a click does (a list's row opens its list's details;
   its entries show from its chevron, reached with the right arrow).
-  A finished download's file opens on a double-click and Cmd/Ctrl+O, and shows in its folder on Cmd/Ctrl+double-click and Cmd/Ctrl+Enter, as in Finder, Spotlight and Everything; a file's row in its details takes the same double-clicks, and a phone's double-tap does nothing more than its taps.
+  A finished download's file opens on a double-click and Cmd/Ctrl+O, and shows in its folder on Cmd/Ctrl+double-click and Cmd/Ctrl+Enter, as in Finder, Spotlight and Everything (in the Library they play it in Arroxy, unless Settings names the person's own player); a file's row in its details takes the same double-clicks, and a phone's double-tap does nothing more than its taps.
   Both clicks count for the row the first was on, even if the details that open have moved something else under the pointer.
   A right click on a row, or the keyboard's menu key, opens the row's ⋯ menu at the pointer; on a row of a selection it opens what the bulk bar can do (a trouble's row picked alone keeps its own), and any other row it picks alone first, opening no details and no bulk bar, so what is picked is always what the menu acts on.
   Delete (⌫ on a Mac) runs the Remove of what is picked, as its menu or the bulk bar does, but asks first even for one download, until the user turns that question off, since a key takes one stray press and nothing brings the row back: Enter goes ahead, and Escape keeps the pick. It does nothing on a row that only has the focus, in a text field, or while a menu or dialog is open.

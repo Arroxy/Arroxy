@@ -19,20 +19,21 @@ import { type LibraryItem, useStoreNow } from "@/store";
 import { useGoing } from "@/view/libraryTrash";
 import { arrivedOf, isAway, isList, makerOf, sortOf, wordOf } from "@/view/libraryEntries";
 
-/** The picture the core serves for an item, once it has one; one shown is kept while its owner is. */
+/**
+ * The picture the core serves for an item, once it has one; one shown is kept while its owner is.
+ * One scrolled away stops waiting, since the core may have to make it from a file.
+ */
 function usePicture(item: { readonly site: string; readonly id: string }): string | undefined {
   const { thumbnail } = useStoreNow()();
   const key = `${item.site} ${item.id}`;
   const [url, setUrl] = useState<{ readonly of: string; readonly url: string }>();
   useEffect(() => {
-    let live = true;
+    const gone = new AbortController();
     // By its key alone: a record's ref has a tag of its own.
-    void thumbnail({ site: item.site, id: item.id }).then((u) => {
-      if (live && u) setUrl({ of: key, url: u });
+    void thumbnail({ site: item.site, id: item.id }, gone.signal).then((u) => {
+      if (!gone.signal.aborted && u) setUrl({ of: key, url: u });
     });
-    return () => {
-      live = false;
-    };
+    return () => gone.abort();
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `item`
   }, [key, thumbnail]);
   return url?.of === key ? url.url : undefined;
@@ -51,18 +52,21 @@ export const isPlain = (i: LibraryItem) => plain[i.library?.chip ?? ""] !== unde
 /**
  * An item's picture, over a tint from its id until the core has one, a
  * document's or a file's a quiet tile with its icon. `corner`: what its
- * bottom end corner says. Decoration: the words beside it name the item.
+ * bottom end corner says, which gives way to buttons there under the pointer
+ * with `cornerYields`. Decoration: the words beside it name the item.
  */
 export function Picture({
   item,
   chip,
   corner,
+  cornerYields = false,
   dim = false,
   className,
 }: {
   item: { readonly site: string; readonly id: string };
   chip: string | undefined;
   corner?: string | undefined;
+  cornerYields?: boolean;
   /** Its files aren't there to open. */
   dim?: boolean;
   className?: string;
@@ -104,7 +108,12 @@ export function Picture({
       {/* Paler, never see-through: the page's ground over it, as the words beside it say why. */}
       {dim ? <span className="absolute inset-0 bg-background/55" /> : null}
       {corner ? (
-        <span className="absolute end-1 bottom-1 rounded-sm bg-black/70 px-1 text-xs text-white tabular-nums">
+        <span
+          className={cn(
+            "absolute end-1 bottom-1 rounded-sm bg-black/70 px-1 text-xs text-white tabular-nums",
+            cornerYields && "group-hover:opacity-0 group-focus-visible:opacity-0",
+          )}
+        >
           {corner}
         </span>
       ) : null}

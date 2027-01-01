@@ -13,6 +13,8 @@ export type Page =
   | "computer"
   | "library"
   | "explore"
+  | "ai"
+  | "voice"
   | "downloads"
   | "links"
   | "speed"
@@ -33,7 +35,7 @@ export const headings: ReadonlyArray<{
   readonly id: "app" | "downloading" | "defaults" | "arroxy";
   readonly pages: ReadonlyArray<Page>;
 }> = [
-  { id: "app", pages: ["appearance", "computer", "library", "explore"] },
+  { id: "app", pages: ["appearance", "computer", "library", "explore", "ai", "voice"] },
   { id: "downloading", pages: ["downloads", "links", "speed", "limits", "converting", "network"] },
   { id: "defaults", pages: ["pinned", "video", "subtitles", "lists", "extras"] },
   { id: "arroxy", pages: ["updates", "logs", "about"] },
@@ -164,7 +166,7 @@ export const landing = (
   readonly site?: string;
 } => {
   if (at === undefined) return { page: "appearance" };
-  if (at === "about" || at === "updates" || at === "links" || at === "appearance")
+  if (at === "about" || at === "updates" || at === "links" || at === "ai" || at === "appearance")
     return { page: at };
   if (at === "limits") return { page: at };
   if (at.startsWith("limits.")) return { page: "limits", site: at.slice("limits.".length) };

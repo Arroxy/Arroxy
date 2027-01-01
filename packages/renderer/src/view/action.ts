@@ -3,6 +3,7 @@
 import type { Feature } from "@arroxy/contract/features";
 import {
   type Action,
+  type FileOwner,
   type Fill,
   type Task,
   type WriteReport,
@@ -15,13 +16,16 @@ import { oncePressed } from "@/live/onePress";
 import { useText } from "@/i18n";
 import { unmarked } from "@/lib/direction";
 import { useActionPane, useFeedbackPane, useGo, useImportPane, useNotesPane } from "./nav";
+import { useOpenText } from "./openText";
 import { usePick } from "./pick";
+import { sendAsked, startedToast } from "@/screens/transcripts/make/askFirst";
 import { inDownloadsToast } from "./again";
 import { remakeToast } from "./remake";
 import {
   notFoundToast,
   otherFileToast,
   routeThroughToast,
+  signInStaysToast,
   skipsOf,
   type Unsaved,
   unsavedBesideSize,
@@ -241,6 +245,7 @@ export function useAct(task?: string) {
   const actionPane = useActionPane();
   const word = useSuggestionText();
   const reveal = useReveal();
+  const openText = useOpenText();
   const pick = usePick();
   const label = useActionText();
   const x = useText();
@@ -278,8 +283,9 @@ export function useAct(task?: string) {
   };
   // A write that retried more than one task says how many, as nothing
   // else on screen does until each row moves, and a Remove that left some in
-  // the list how many, and one that changed the route for every site which
-  // proxy it goes through; a refused one's toast says why instead.
+  // the list how many, one that changed the route for every site which
+  // proxy it goes through, and a Remove that couldn't sign an account out
+  // that it stays signed in; a refused one's toast says why instead.
   const counted = (a: Action, r: WriteReport | undefined, picked?: string) => {
     if (r === undefined || unsavedIn(r)) return r;
     const s = now();
@@ -302,8 +308,13 @@ export function useAct(task?: string) {
     if (n > 1) s.toast({ key: "toast.retrying", values: { count: n } });
     const left = leftBy(a, r);
     if (left > 0) s.toast({ key: "toast.stayed", values: { count: left } });
+    const started = startedToast(a, r, () => go("transcripts"));
+    // Once, where one press sends several writes, as for things and lists picked together.
+    if (started && !s.toasts.some((t) => t.key === started.key)) s.toast(started);
     const through = routeThroughToast(r);
     if (through) s.toast(through);
+    const stays = signInStaysToast(r);
+    if (stays) s.toast(stays);
     return r;
   };
   return async (
@@ -322,6 +333,10 @@ export function useAct(task?: string) {
     }
     // The import's question, which the side pane shows with what to tick.
     if (a.code === "preview_import") return void importPane.show();
+    // A file's text, with its video beside it: the page plays it, once it is there.
+    const file = (a.call as { readonly batch?: ReadonlyArray<{ readonly ref?: FileOwner }> })
+      ?.batch?.[0]?.ref;
+    if (a.code === "play_file" && file !== undefined) return void (await openText(file));
     // A folder only the person's own computer can show, so it has no call.
     const path = (a.params as { readonly path?: unknown } | undefined)?.path;
     if (a.code === "show_folder" && typeof path === "string") return void (await reveal(path));
@@ -475,7 +490,7 @@ export function useAct(task?: string) {
     // the core refuses its dialog says why, a picked one a toast.
     const open = openPicks(a, fills);
     const slot = open[0];
-    if (slot === undefined) return counted(a, await said(s.send(a, standing), tell));
+    if (slot === undefined) return counted(a, await said(sendAsked(s, a, standing), tell));
     if (open.length > 1)
       return void s.toast({ key: "action.cantHere", values: { action: x.action(a) } });
     const held = slotValue(a, slot);

@@ -79,7 +79,6 @@
     "countTakenOut": "{count, plural, one {# tolto dalla Libreria} many {# tolti dalla Libreria} other {# tolti dalla Libreria}}",
     "countGone": "{count, plural, one {# non più disponibile sul sito} many {# non più disponibili sul sito} other {# non più disponibili sul sito}}",
     "when": "Scaricato",
-    "hidden": "Nascosto",
     "saidIn": "Detto in {count, plural, one {# video} many {# di video} other {# video}}",
     "inAll": "{count, number} in totale",
     "selection": "Contenuti scelti nella Libreria",
@@ -112,12 +111,8 @@
       "list": "Non c'è nulla in questo elenco"
     },
     "fact": {
-      "sort": "Tipo",
       "has": "Contiene",
       "state": "Stato",
-      "by": "Autore",
-      "from": "Origine",
-      "newest": "Scaricato",
       "length": "Durata",
       "size": "Dimensione",
       "arrived": "Ricevuto come",
@@ -207,15 +202,9 @@
     "found": "Trovato in {count, plural, one {# video} many {# di video} other {# video}}",
     "noMatch": "Nessun video dice “{words}”.",
     "unread": "Ricerca non riuscita. Riprova.",
-    "show": {
-      "with": "Con trascrizione",
-      "without": "Senza trascrizione"
-    },
     "from": "Le trascrizioni arrivano con i sottotitoli che scarichi.",
     "fromFolders": "Le trascrizioni arrivano con i sottotitoli che scarichi e con quelli nelle tue cartelle.",
     "getAll": "{count, plural, one {Ottieni sottotitoli per # video…} many {Ottieni sottotitoli per tutti i video (#)…} other {Ottieni sottotitoli per tutti i video (#)…}}",
-    "none": "Ancora nessuna trascrizione.",
-    "allHave": "Tutti i video hanno una trascrizione.",
     "places": "Dove lo dice",
     "morePlaces": "{count, plural, one {# altro punto} many {# di altri punti} other {# altri punti}}",
     "description": "Nella descrizione"

@@ -10,12 +10,14 @@ const iso6391 =
 /** One language a picker lists: its tag and its name in the window's language. */
 export type LanguageOption = { readonly tag: string; readonly name: string };
 
-const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+/** `s` as a search compares it: accents and case aside. */
+export const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 const primary = (tag: string) => tag.split("-")[0]!.toLowerCase();
 
 /**
- * The picker's list for a search: the person's own language, then the link's
+ * The picker's list for a search: the languages the person reads (`yours`),
+ * then the window's own, then the link's
  * (`site`, in the order its tracks have them), then the languages already
  * picked that aren't among those, then every other language by name. `name`
  * gives a language's name, undefined where the window has none (a browser's
@@ -29,6 +31,8 @@ const primary = (tag: string) => tag.split("-")[0]!.toLowerCase();
 export const languageOptions = (
   name: (tag: string) => string | undefined,
   o: {
+    /** The languages the person reads, before all others. */
+    readonly yours?: ReadonlyArray<string>;
     /** The window's language, which names and orders them. */
     readonly own: string;
     readonly site: ReadonlyArray<string>;
@@ -38,7 +42,7 @@ export const languageOptions = (
     readonly unnamed: (tag: string) => string;
   },
 ): ReadonlyArray<LanguageOption> => {
-  const first = [primary(o.own), ...o.site, ...o.picked];
+  const first = [...(o.yours ?? []), primary(o.own), ...o.site, ...o.picked];
   const rest = iso6391.flatMap((tag) => {
     const n = name(tag);
     return n === undefined ? [] : [{ tag, name: n }];

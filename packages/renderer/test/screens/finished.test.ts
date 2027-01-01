@@ -131,15 +131,17 @@ const trashWhereNone = async (page: Page) => {
   core.answer(
     (payload) => payload.includes(`"method":"remove"`) && payload.includes(`"_tag":"result"`),
     (payload) => {
-      const [{ ref, ...more }] = JSON.parse(payload).payload.batch;
-      sent.push({ ref, ...more });
+      const { batch, dryRun = false } = JSON.parse(payload).payload;
+      const [{ ref, ...more }] = batch;
+      // The question asks first what would go for good, which moves nothing.
+      if (!dryRun) sent.push({ ref, ...more });
       const report = { ref, changed: [], notices: [], reach: { tasks: none, adds: none } };
       const params = { path: file, why: "no_trash" };
       const skip = { code: "goes_for_good", message: file, params, count: 1, of: ref };
       const call = { _tag: "remove", batch: [{ ref, forGood: [file] }] };
       const yes = { code: "delete_for_good", message: "Delete for good", call };
       return {
-        dryRun: false,
+        dryRun,
         notices: [],
         results: more.forGood
           ? [{ ...report, outcome: "removed", skipped: [] }]
@@ -152,7 +154,7 @@ const trashWhereNone = async (page: Page) => {
   await expect(trash).toBeVisible();
   await page.clock.pauseAt(new Date(Date.now() + 1_000));
   await trash.click();
-  // One download's files ask first too: until its yes, nothing is sent.
+  // One download's files ask first too: until its yes, nothing is moved.
   const first = page.getByRole("dialog", { name: "Move this download's files to the trash?" });
   await expect(first).toBeVisible();
   expect(sent).toHaveLength(0);

@@ -101,6 +101,19 @@ export const routeThroughToast = (r: WriteReport): Omit<Toast, "id"> | undefined
 };
 
 /**
+ * What a Remove or a Reset Arroxy reports of each second account of an AI
+ * program that couldn't be signed out, which no screen shows anymore;
+ * undefined where there is none.
+ */
+export const signInStaysToast = (r: WriteReport): Omit<Toast, "id"> | undefined => {
+  const [first, ...more] = r.results
+    .flatMap((k) => k.notices)
+    .filter((n) => n.code === "sign_in_stays")
+    .map(({ code, params, message }) => ({ kind: "notice", code, params, message }) as const);
+  return first && { key: "code.notice.sign_in_stays", heading: first, lines: more };
+};
+
+/**
  * Find it's answer that left a file not found, as a toast: why, and the ways on
  * the core offers, a file of the same name among them; undefined for any other
  * answer.  What it did find is recorded all the same, so beside that it never

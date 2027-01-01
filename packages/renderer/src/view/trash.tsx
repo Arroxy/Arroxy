@@ -20,6 +20,7 @@ import { useText } from "@/i18n";
 import { useReadable } from "@/lib/readable";
 import { type Action, type Task, useStore, type WriteReport } from "@/store";
 import { leavesFinished } from "./downloads";
+import { type Forgets, ForgetsLine, useAsksForgets } from "./forgets";
 import { skipsOf, unsavedBy, unsavedToast } from "./refused";
 
 /** Whether `t` is a finished list, whose one row stands for the files its downloads made. */
@@ -69,9 +70,17 @@ export function FilesForGood({ files }: { files: ForGood["files"] }) {
   );
 }
 
+const batchOf = (results: ReadonlyArray<string>) =>
+  results.map((id) => ({ ref: { _tag: "result", id } }));
+
 type Asking =
-  // `results`: none while a list's are still read, as a long one's take a moment.
-  | { readonly _tag: "several"; readonly results: ReadonlyArray<string> | undefined }
+  // `results`: none while a list's are still read, as a long one's take a moment; `forgets`: none
+  // until the core said what goes for good with them.
+  | {
+      readonly _tag: "several";
+      readonly results: ReadonlyArray<string> | undefined;
+      readonly forgets?: Forgets;
+    }
   | { readonly _tag: "for_good"; readonly report: WriteReport; readonly asked: ForGood };
 
 /**
@@ -90,6 +99,7 @@ export function useTrash(
 } {
   const x = useText();
   const s = useStore();
+  const asksForgets = useAsksForgets();
   const [asking, setAsking] = useState<Asking>();
   // What it asked last, which the dialog keeps saying while it closes.
   const last = useRef<Asking>(undefined);
@@ -124,7 +134,7 @@ export function useTrash(
   };
   const go = (results: ReadonlyArray<string>) => {
     after();
-    return sent(results.map((id) => ({ ref: { _tag: "result", id } })));
+    return sent(batchOf(results));
   };
   const found = async (tasks: ReadonlyArray<Task>) => {
     const some = withFiles(tasks, within);
@@ -148,8 +158,11 @@ export function useTrash(
     const results = [...new Set([...own, ...under])];
     if (results.length === 0) {
       setAsking(undefined);
-      s.toast({ key: "toast.noFiles" });
-    } else setAsking({ _tag: "several", results });
+      return s.toast({ key: "toast.noFiles" });
+    }
+    setAsking({ _tag: "several", results });
+    const forgets = await asksForgets(removal(batchOf(results)));
+    if (counting.current === mine) setAsking(forgets && { _tag: "several", results, forgets });
   };
   const trash = (tasks: ReadonlyArray<Task>) => void found(tasks);
   const close = () => {
@@ -158,6 +171,7 @@ export function useTrash(
     if (asking?._tag === "for_good") tell(asking.report);
   };
   const yes = () => {
+    counting.current = undefined;
     setAsking(undefined);
     if (asking?._tag === "several") void go(asking.results ?? []);
     else if (asking) void sent(asking.asked.payload.batch, asking.report);
@@ -165,6 +179,7 @@ export function useTrash(
   const files = said?._tag === "for_good" ? said.asked.files : [];
   const readable = useReadable(asking?._tag === "for_good" ? asking : undefined);
   const uncounted = said?._tag === "several" && said.results === undefined;
+  const untold = said?._tag === "several" && said.forgets === undefined;
   // Said of several until it is known.
   const count = said?._tag === "several" ? (said.results?.length ?? 2) : files.length;
   const moved =
@@ -172,19 +187,21 @@ export function useTrash(
       ? said.report.results.filter((r) => r.outcome === "removed").length
       : 0;
   const words = said?._tag === "for_good" ? "forGood" : "trash";
+  const goes = said?._tag === "for_good" ? said.asked.forgets : said?.forgets;
   const dialog = (
     <Dialog open={asking !== undefined} onOpenChange={(o) => !o && close()}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {uncounted ? x.t("confirm.trash.counting") : x.t(`confirm.${words}.title`, { count })}
-            {uncounted ? <Spinner className="shrink-0 text-muted-foreground" /> : null}
+            {untold ? <Spinner className="shrink-0 text-muted-foreground" /> : null}
           </DialogTitle>
           <DialogDescription>
             {moved > 0 ? (
               <span className="block">{x.t("confirm.forGood.moved", { count: moved })}</span>
             ) : null}
             {x.t(`confirm.${words}.body`, { count })}
+            {goes ? <ForgetsLine of={goes} /> : null}
           </DialogDescription>
         </DialogHeader>
         <FilesForGood files={files} />
@@ -192,7 +209,7 @@ export function useTrash(
           <Button variant="outline" onClick={close}>
             {x.t("confirm.keep", { count })}
           </Button>
-          <Button variant="destructive" disabled={uncounted || !readable} onClick={yes}>
+          <Button variant="destructive" disabled={untold || !readable} onClick={yes}>
             {x.action(
               said?._tag === "for_good"
                 ? ({ code: "delete_for_good", message: "Delete for good" } as Action)

@@ -1,5 +1,6 @@
 // The window on a core that turns off what a release turns off (areas.ts),
-// the `released` scenario: none of those areas shows, in a window with a
+// the `released` scenario: what a later release brings stands locked and the
+// rest of them doesn't show, in a window with a
 // stand-in for the desktop app's shell (`shell.ts`).
 // Shows: explore, queue, settings.
 import type { Browser } from "playwright";
@@ -14,7 +15,7 @@ beforeAll(async () => {
 });
 afterAll(() => browser?.close());
 
-test("on a core that turns off what a release does, Explore shows a video's own page, which Download adds, with no Arroxy view to switch to and Home offers no Following, the box where links go says words are no link and offers no search for them or for a list of names, and Settings has no Library section and no Show related videos", async () => {
+test("on a core that turns off what a release does, Explore shows a video's own page, which Download adds, with no Arroxy view to switch to and Home offers no Following, the box where links go says words are no link and offers no search for them or for a list of names, and Settings has no Show related videos, and on its AI page what comes later is locked, says so as it is pressed and is found by no search", async () => {
   const { page: p } = await journey(browser, "released", { shell: true });
   await p.getByRole("button", { name: "Explore" }).first().click();
   const address = p.getByRole("textbox", { name: "Address" });
@@ -55,5 +56,12 @@ test("on a core that turns off what a release does, Explore shows a video's own 
   await sections.getByRole("option", { name: "Explore" }).click();
   await expect(p.getByRole("combobox", { name: "Search engine" })).toBeVisible();
   await expect(p.getByRole("switch", { name: "Show related videos" })).toHaveCount(0);
-  await expect(sections.getByRole("option", { name: "Library" })).toHaveCount(0);
+  await sections.getByRole("option", { name: "AI" }).click();
+  await p.getByRole("button", { name: "Translate a transcript, coming soon" }).click();
+  await expect(p.getByRole("dialog")).toContainText("in one of the next releases");
+  await p.keyboard.press("Escape");
+  await p.getByRole("searchbox").fill("speech to text");
+  // The search is done once what it was asked beside is hidden.
+  await expect(p.getByText("Folder for notes")).toBeHidden();
+  await expect(p.locator("main [data-coming-here]")).toHaveCount(0);
 });

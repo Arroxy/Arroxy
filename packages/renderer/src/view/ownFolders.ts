@@ -3,6 +3,7 @@
 import { useText } from "@/i18n";
 import { type Action, type OwnFolder, useOff, useStoreNow } from "@/store";
 import { useAct } from "./action";
+import { FOLDERS, useItemPane } from "./nav";
 import { usePick } from "./pick";
 import { unsavedIn, unsavedToast } from "./refused";
 
@@ -15,10 +16,11 @@ export const folderTitle = (f: OwnFolder) => f.message;
 export const offers = (f: OwnFolder, code: string): Action | undefined =>
   (f.actions as ReadonlyArray<Action>).find((a) => a.code === code);
 /** A site as the Library names it: files of the person's own that name none are of their folders. */
-export const useLibrarySite = () => {
-  const x = useText();
-  return (key: string) => (key === "folder" ? x.t("library.folders.yours") : x.name.site(key));
-};
+export const librarySite =
+  (x: Pick<ReturnType<typeof useText>, "t" | "name">) =>
+  (key: string): string =>
+    key === "folder" ? x.t("library.folders.yours") : x.name.site(key);
+export const useLibrarySite = () => librarySite(useText());
 /** Those Sync looks through: one whose drive is away is left alone. */
 export const syncable = (folders: ReadonlyArray<OwnFolder>) =>
   folders.filter((f) => !f.driveAway && offers(f, "sync_folder") !== undefined);
@@ -28,6 +30,7 @@ export function useFolderActs() {
   const act = useAct();
   const pick = usePick();
   const x = useText();
+  const pane = useItemPane();
   const press = async (f: OwnFolder, code: string) => {
     const a = offers(f, code);
     return a === undefined ? undefined : act(a);
@@ -49,7 +52,16 @@ export function useFolderActs() {
         },
       });
       if (r && "unsaved" in r) now().toast(unsavedToast(r.unsaved));
+      // Folders says how the reading goes and which courses it found, to be corrected there.
+      else if (r) pane.show(FOLDERS);
     },
+    /** Says whether the folder at `path` in `f` is a course. */
+    course: (f: OwnFolder, path: string, is: boolean) =>
+      act({
+        code: is ? "make_course" : "not_a_course",
+        message: "",
+        call: { _tag: "edit", batch: [{ ref: f.ref, patch: { course: { path, is } } }] },
+      } as unknown as Action),
     /** Looks through these for new, changed and gone files. */
     sync: (folders: ReadonlyArray<OwnFolder>) => {
       const batch = syncable(folders).map((f) => ({ ref: f.ref, patch: { sync: true } }));
