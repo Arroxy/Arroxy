@@ -22,6 +22,18 @@ export const devToolsCache = (): string => {
 };
 
 /**
+ * Whether tests go without `name`: the list in `cache`, by default the dev
+ * tools cache, names no version of it and says one was taken back, as the list
+ * a release is tested with says of each tool its users aren't given
+ * (scripts/tools/update.ts, `told`).  One that only lacks it is a broken cache.
+ */
+export const goesWithout = (name: ToolName, cache: string = devToolsCache()): boolean => {
+  const list = JSON.parse(fs.readFileSync(path.join(cache, "manifest.json"), "utf8")) as Obj;
+  const withdrawn = (list["withdrawn"] ?? []) as ReadonlyArray<string>;
+  return list["tools"][name] === undefined && withdrawn.some((w) => w.startsWith(`${name}@`));
+};
+
+/**
  * The newest version of `name` for this machine (else its first platform,
  * for a tool that is the same everywhere) in `cache`, by default the dev
  * tools cache, unpacked into `dir`.

@@ -12,6 +12,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
+import { goesWithout } from "@arroxy/dev/tools";
 import * as fixture from "@arroxy/fixture-site/site";
 import {
   call,
@@ -54,7 +55,7 @@ describe("real tools", () => {
         (q["tools"] as ReadonlyArray<Obj>).every((t) => t["state"] === "ready"),
       );
       expect((queue["tools"] as ReadonlyArray<Obj>).map((t) => t["tool"]).sort()).toEqual([
-        "aria2-next",
+        ...(goesWithout("aria2-next") ? [] : ["aria2-next"]),
         "bgutils",
         "ffmpeg",
         "gallery-dl",

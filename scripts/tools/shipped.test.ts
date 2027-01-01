@@ -85,7 +85,7 @@ it("keeps a release from carrying a list that expires within a week or lets one 
   }
 });
 
-it("keeps a release from carrying a list that gives it, on any platform, another tool than the pinned one or a later yt-dlp, one gated for that release counted", () => {
+it("keeps a release from carrying a list that gives it, on any platform, another tool than the pinned one or a later yt-dlp, one gated for that release counted, but for one that left the list as it was taken back", () => {
   const now = Date.parse("2026-11-18T00:00:00Z");
   const pins = JSON.parse(
     fs.readFileSync(path.join(import.meta.dirname, "pins.json"), "utf8"),
@@ -105,9 +105,9 @@ it("keeps a release from carrying a list that gives it, on any platform, another
       { versions: [at(pin.version, pin.platforms && Object.keys(pin.platforms))] },
     ]),
   );
-  const problems = (changed: Manifest["tools"], release?: string) =>
+  const problems = (changed: Manifest["tools"], release?: string, more?: Partial<Manifest>) =>
     carriedProblems(
-      { ...list(1, [], "2026-12-18T00:00:00Z"), tools: { ...tools, ...changed } },
+      { ...list(1, [], "2026-12-18T00:00:00Z"), tools: { ...tools, ...changed }, ...more },
       now,
       release,
     );
@@ -128,6 +128,10 @@ it("keeps a release from carrying a list that gives it, on any platform, another
   };
   expect(problems(gated, "1.0.1")).toEqual([]);
   expect(problems(gated, "1.0.0")).toHaveLength(every);
+  const { "aria2-next": _, ...others } = tools;
+  const withdrawn = [`aria2-next@${pins["aria2-next"]!.version}`];
+  expect(problems({}, "1.4.1", { tools: others, withdrawn })).toEqual([]);
+  expect(problems({}, "1.4.1", { tools: others })).toHaveLength(every);
   // A build that is no release's carries whatever list is live.
   expect(problems({ "yt-dlp": { versions: [old] } })).toEqual([]);
 });

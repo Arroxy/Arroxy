@@ -276,6 +276,36 @@ it("takes a version back with no build, for every core, keeps it out of the list
   expect(versionsOn(hosts[1])).toEqual([NEXT, "2026.11.23"]);
 });
 
+it("publishes a tool only newer releases have, and takes its only version back, which leaves them without it", async () => {
+  const hosts = await served();
+  const [tool, version] = ["aria2-next", "3.1.5"];
+  const gated = [{ ...at(tool, version), if: { core: "1.4.0" } }];
+  const was = on(hosts[0]);
+  const list = { ...was, sequence: 2, tools: { ...was.tools, [tool]: { versions: [], gated } } };
+  const change = { _tag: "tool", builds: { [tool]: version }, again: true } as const;
+  await put(hosts, list, [`${tool}@${version}`], { change });
+  const names = (core: string) => Object.keys(forCore(on(hosts[1]), core).tools).sort();
+  expect([names("1.3.3"), names("1.4.0")]).toEqual([
+    ["ffmpeg", "yt-dlp"],
+    [tool, "ffmpeg", "yt-dlp"],
+  ]);
+  const what = [`${tool}@${version}`];
+  await revise({ ...signing(hosts), change: (l) => withdrawn(l, what) });
+  expect(names("1.4.0")).toEqual(["ffmpeg", "yt-dlp"]);
+  for (const h of hosts) {
+    expect(on(h).withdrawn).toEqual(what);
+    expect(h.files.has(name(tool, version))).toBe(false);
+  }
+  // Its takedown goes on, with what a host that was down then still serves.
+  hosts[1].files.set(name(tool, version), archive(version, tool));
+  await takeDown(signing(hosts), [tool, "ffmpeg"]);
+  for (const h of hosts)
+    expect([h.files.has(name(tool, version)), h.files.has(name("ffmpeg", "9"))]).toEqual([
+      false,
+      false,
+    ]);
+});
+
 it("takes a version back on the host that answers when the other is down, says so, and the next list reaches both", async () => {
   const hosts = await served();
   await put(hosts, next(), [`yt-dlp@${NEXT}`]);
@@ -311,7 +341,7 @@ it("keeps a version no list names yet out of the lists to come", async () => {
   expect(versionsOn(hosts[0])).toEqual(["2026.11.23"]);
 });
 
-it("refuses to take back a tool's only version or one the list doesn't name, to block one it does, and to restore one that isn't withdrawn", async () => {
+it("refuses to take back the only version every Arroxy has of a tool or one the list doesn't name, to block one it does, and to restore one that isn't withdrawn", async () => {
   const hosts = await served();
   for (const change of [
     (l: Manifest) => withdrawn(l, ["yt-dlp@2026.11.23"]),

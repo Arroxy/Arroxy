@@ -103,6 +103,7 @@ const MARGIN_MS = 7 * 24 * 60 * 60 * 1000;
  * before the order changed doesn't carry it, or it gives Arroxy `release`,
  * when one is named, a tool other than the pinned one its tests ran on or a
  * later one: a release starts, offline too, on the tools it was tested with.
+ * It may lack a tool whose pinned version was taken back and left the list.
  * None means it may be carried.
  */
 export const carriedProblems = (
@@ -133,7 +134,9 @@ export const carriedProblems = (
   };
   if (release !== undefined) {
     const forRelease = forCore(list, release);
-    for (const [tool, { version, platforms: pinned }] of Object.entries(pins))
+    for (const [tool, { version, platforms: pinned }] of Object.entries(pins)) {
+      if (list.tools[tool] === undefined && list.withdrawn?.includes(`${tool}@${version}`) === true)
+        continue;
       // A script of Arroxy's own names no platform: one build serves them all.
       for (const platform of pinned === undefined
         ? platforms
@@ -144,6 +147,7 @@ export const carriedProblems = (
             `the tools list ${list.sequence} gives Arroxy ${release} ${tool} ${listed ?? "at no version"} on ${platform}, and pins.json pins ${version}: run the tools workflow`,
           );
       }
+    }
   }
   return problems;
 };

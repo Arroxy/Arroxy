@@ -151,7 +151,7 @@ export const isHeld = (hold: string | undefined, nowMs: number): boolean => {
  * new when the list doesn't name it, since main pins what it means.
  */
 export const isNew = (list: Manifest, tool: string, version: string): boolean =>
-  everyVersion(list.tools[tool]!).every((v) =>
+  everyVersion(list.tools[tool] ?? { versions: [] }).every((v) =>
     UPDATED[tool] === undefined ? v.version !== version : compareVersions(version, v.version) > 0,
   );
 
@@ -232,17 +232,19 @@ export const proposed = (before: Manifest, built: Manifest, tool: string): Manif
 
 /**
  * `list` without the versions of `tool` that `gone` names, whose files no host
- * has any more; without the tool, when it leaves none that every core may run.
+ * has any more; without the tool, when it leaves none that every core may run,
+ * or none at all of one only newer cores have.
  */
 export const without = (list: Manifest, tool: string, gone: ReadonlyArray<string>): Manifest => {
   const { [tool]: was, ...others } = list.tools;
   if (was === undefined || gone.length === 0) return list;
   const { gated = [], ...rest } = was;
   const versions = was.versions.filter((v) => !gone.includes(v.version));
-  if (versions.length === 0) return { ...list, tools: others };
   const left = gated
     .filter((g) => !gone.includes(g.version))
     .map(({ after, ...g }) => (after === undefined || gone.includes(after) ? g : { ...g, after }));
+  if (versions.length === 0 && (was.versions.length > 0 || left.length === 0))
+    return { ...list, tools: others };
   return {
     ...list,
     tools: {
@@ -274,7 +276,9 @@ export type Verdicts = ReadonlyMap<string, boolean>;
  * `next`, a list `proposed` made on `before`, as the tests of each release
  * allow it, `verdicts` by release: as it is when all pass.  A tool's new version
  * that fails with an older release, when it is all that `next` changes, is gated to the first release on which it and every later one passes,
- * and `versions` stays as `before` has it.  Answers undefined when no one may be given `next`:
+ * and `versions` stays as `before` has it: empty for a tool `before` doesn't name,
+ * as an older release shows each tool it is given and never sets up one it
+ * doesn't know.  Answers undefined when no one may be given `next`:
  * the newest release fails, or an older one does and something other than
  * that one new version may be why.
  */
@@ -291,9 +295,11 @@ export const placed = (
   const [tool, ...others] = Object.keys(next.tools).filter(
     (t) => !isDeepStrictEqual(before.tools[t], next.tools[t]),
   );
-  const was = tool === undefined ? undefined : before.tools[tool];
-  if (tool === undefined || others.length > 0 || was === undefined) return undefined;
-  const { versions, gated: held = [] } = next.tools[tool]!;
+  if (tool === undefined || others.length > 0) return undefined;
+  const is = next.tools[tool];
+  if (is === undefined) return undefined;
+  const was = before.tools[tool] ?? { ...is, versions: [] };
+  const { versions, gated: held = [] } = is;
   const already = held.find((v) => isNew(before, tool, v.version));
   const version = already ?? versions[0]!;
   const rest = (l: Manifest) => ({
@@ -480,6 +486,40 @@ const builtList = (folder: string): Manifest => {
 };
 
 /**
+ * `list`, as some release is given it, for that release's tests: each tool
+ * `pins` names that it isn't given stands among the versions taken back, by
+ * which the tests go without the tool (`goesWithout`, packages/dev), as the
+ * release does.  Otherwise a tool taken back, or held for a later release,
+ * would fail every other tool's new version.
+ */
+export const told = (
+  list: Manifest,
+  pins: { readonly [tool: string]: { readonly version: string } },
+): Manifest => {
+  const lacks = Object.entries(pins).flatMap(([tool, { version }]) =>
+    list.tools[tool] === undefined ? [`${tool}@${version}`] : [],
+  );
+  // An older withdrawal of one it is given would excuse a missing build.
+  const was = (list.withdrawn ?? []).filter((w) => list.tools[w.split("@")[0]!] === undefined);
+  return { ...list, withdrawn: [...new Set([...was, ...lacks])] };
+};
+
+/**
+ * Those of `builds` that `list` gives none of `releases` first, which is what
+ * their tests run (`cache`): passing says nothing of such a build.
+ */
+export const untested = (
+  list: Manifest,
+  releases: ReadonlyArray<string>,
+  builds: Builds,
+): ReadonlyArray<string> =>
+  Object.entries(builds).flatMap(([tool, version]) =>
+    releases.some((r) => forCore(list, r).tools[tool]?.versions[0]?.version === version)
+      ? []
+      : [`${tool} ${version}`],
+  );
+
+/**
  * Writes into `out` what `ARROXY_DEV_TOOLS` names: the version of each tool
  * the built list gives Arroxy `release` on `platform`, from `folder` or the
  * hosts, each byte the one that will be published, listed where the tests'
@@ -494,7 +534,7 @@ const cache = async (
   platform: Platform,
   builds: Builds,
 ) => {
-  const list = forCore(builtList(folder), release);
+  const list = told(forCore(builtList(folder), release), json<Pins>(here("pins.json")));
   fs.mkdirSync(out, { recursive: true });
   const tools: Record<string, Tool> = {};
   for (const [tool, { versions }] of Object.entries(list.tools)) {
@@ -517,11 +557,14 @@ const cache = async (
   fs.writeFileSync(path.join(out, KEY), keys.publicKey);
 
   for (const [tool, built] of Object.entries(builds)) {
-    const { version, platforms } = tools[tool]!.versions[0]!;
-    if (version !== built) {
-      console.error(`Arroxy ${release} gets ${tool} ${version}, not the ${built} built`);
+    const gets = tools[tool]?.versions[0];
+    if (gets?.version !== built) {
+      console.error(
+        `Arroxy ${release} gets ${tool} ${gets?.version ?? "not at all"}, not the ${built} built`,
+      );
       continue;
     }
+    const { version, platforms } = gets;
     const says = UPDATED[tool]?.says;
     const b = platforms[platform];
     if (says === undefined || b === undefined) continue;
@@ -561,8 +604,8 @@ export const unpackWindows = async (list: Manifest, folder: string, out: string)
 /**
  * Throws unless the list reader of the release checked out at `release` takes
  * `after` as newer than `before` and finds in it a version of every tool, for
- * every platform, that it found one of in `before`: no published Arroxy may
- * stumble over a list made after it.
+ * every platform, that it found one of in `before`, gated versions aside: no
+ * published Arroxy may stumble over a list made after it.
  */
 export const readBy = async (release: string, before: Uint8Array, after: Uint8Array) => {
   const reader = (await import(
@@ -726,9 +769,9 @@ const onMainsTip = async () => {
 const versionOf = async (list: Manifest, tool: string, pins: Pins): Promise<string> => {
   const pinned = pins[tool]?.version;
   if (pinned === undefined) throw new Error(`pins.json pins no ${tool}`);
-  if (list.tools[tool] === undefined) return pinned;
   const updates = UPDATED[tool];
-  if (updates !== undefined) return target(list, tool, await updates.newestStable(), pinned);
+  if (updates !== undefined && list.tools[tool] !== undefined)
+    return target(list, tool, await updates.newestStable(), pinned);
   if (list.withdrawn?.includes(`${tool}@${pinned}`) === true)
     throw new Error(`${tool} ${pinned}, which pins.json pins, was withdrawn`);
   return pinned;
@@ -969,6 +1012,12 @@ const commands: Readonly<Record<string, (args: Record<string, string>) => Promis
         verdicts.set(release, (verdicts.get(release) ?? true) && verdict === "success");
       }
     const builds = buildsAsked();
+    const names = asked.map((a) => a.release);
+    const unseen = untested(builtList(folder), names, builds);
+    if (unseen.length > 0)
+      throw new Error(
+        `no release tested is given ${unseen.join(" and ")}: name the one it is for as the candidate`,
+      );
     const allowed = flagged ? undefined : placed(list, builtList(folder), verdicts);
     // What an older release would keep may be gone, as after a takedown.
     const gone = await lacking(
@@ -998,6 +1047,12 @@ const commands: Readonly<Record<string, (args: Record<string, string>) => Promis
         console.log(
           `::warning::${tool} ${version} goes only to Arroxy with ${JSON.stringify(only)}: an older release's tests fail with it`,
         );
+    }
+    for (const release of names) {
+      const [had, has] = [list, next].map((l) => forCore(l, release).tools);
+      for (const tool of Object.keys(had!))
+        if (has![tool] === undefined)
+          console.log(`::warning::Arroxy ${release} goes on without ${tool}, which it had`);
     }
     const after = encodeList(next);
     for (const { release } of asked) await readBy(path.join(releases, release), bytes, after);

@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from "@effect/vitest";
 import { Effect, Fiber, Layer, Stream, SubscriptionRef } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { tempFolder } from "@arroxy/dev/temp";
-import { unpackDevTool } from "@arroxy/dev/tools";
+import { goesWithout, unpackDevTool } from "@arroxy/dev/tools";
 import { overSeveral } from "@arroxy/engine-aria2/aria2";
 import type { Downloader, StraightFiles } from "@arroxy/engine/downloader";
 import type { Live, Route, Run, ToolRef } from "@arroxy/engine/values";
@@ -45,6 +45,8 @@ interface Served {
 }
 let site: http.Server;
 let tool: ToolRef;
+// Whether this run tests a release that isn't given aria2-next.
+const without = goesWithout("aria2-next");
 const links = new Map<
   string,
   Served & { open: number; peak: number; sent: number; asked: number; direct: number }
@@ -271,7 +273,7 @@ const setup = (
   };
 };
 
-describe("a large file by aria2-next", () => {
+describe.skipIf(without)("a large file by aria2-next", () => {
   it.live("comes over four connections, and whole", () =>
     Effect.gen(function* () {
       const t = setup();

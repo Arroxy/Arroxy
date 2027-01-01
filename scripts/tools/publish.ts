@@ -202,7 +202,8 @@ export type Change =
  * for the same cores, and only the place of a gated one (`after`) may change.
  * With `again` it is any version `before` doesn't list; or a listed one, whose
  * builds and source alone then change, in its place, for the same cores, though
- * others may go; or of a tool `before` doesn't name.  Of a move, each file keeps its name and hash.
+ * others may go; or the one version, for every core or gated, of a tool
+ * `before` doesn't name.  Of a move, each file keeps its name and hash.
  */
 export const changesOnly = (before: Manifest, after: Manifest, change: Change) => {
   const plain = (l: Manifest) => ({ ...l, sequence: 0, expires: "" });
@@ -245,10 +246,15 @@ const versionOnly = (
   was: Tool | undefined,
   is: Tool | undefined,
 ) => {
-  if (is === undefined || is.versions.length === 0 || (was === undefined && !again))
+  const named = is === undefined ? [] : everyVersion(is);
+  if (
+    is === undefined ||
+    named.length === 0 ||
+    (was === undefined ? !again : is.versions.length === 0 && was.versions.length > 0)
+  )
     throw new Error(`the new list names no ${tool}`);
   if (was === undefined) {
-    if (is.versions.length > 1 || is.gated !== undefined || is.versions[0]!.version !== version)
+    if (named.length > 1 || named[0]!.version !== version)
       throw new Error(`the new list names more of ${tool} than ${version}`);
     return;
   }
@@ -396,8 +402,11 @@ export const publish = async (
 /**
  * `list` without the versions `what` names (`<tool>@<version>`), which no later
  * list names until `restored`: each tool goes on at its next version listed.
- * Throws on a tool's only version, which leaves nothing to run, and on one the
- * list doesn't name, so a mistyped version doesn't pass for the one meant.
+ * Throws on the only version of a tool that every core has, which leaves nothing
+ * to run, and on one the list doesn't name, so a mistyped version doesn't pass
+ * for the one meant.  A tool only newer cores have, all its versions gated,
+ * leaves the list with its last one, and those cores go on without it as the
+ * older ones do.
  */
 export const withdrawn = (list: Manifest, what: ReadonlyArray<string>): Manifest => {
   const named = Object.entries(list.tools).flatMap(([tool, t]) =>
@@ -407,11 +416,11 @@ export const withdrawn = (list: Manifest, what: ReadonlyArray<string>): Manifest
   if (missing.length > 0)
     throw new Error(`the list names no ${missing.join(", ")}, but ${named.join(", ")}`);
   const tools = Object.fromEntries(
-    Object.entries(list.tools).map(([tool, t]) => {
+    Object.entries(list.tools).flatMap(([tool, t]) => {
       const stays = (v: { readonly version: string }) => !what.includes(`${tool}@${v.version}`);
       const { gated = [], ...rest } = t;
       const versions = t.versions.filter(stays);
-      if (versions.length === 0)
+      if (versions.length === 0 && t.versions.length > 0)
         throw new Error(`${tool} has no other version listed that every Arroxy may go back to`);
       // One that came after a version taken back leads now.
       const left = gated
@@ -419,7 +428,8 @@ export const withdrawn = (list: Manifest, what: ReadonlyArray<string>): Manifest
         .map(({ after, ...g }) =>
           versions.some((v) => v.version === after) && after !== undefined ? { ...g, after } : g,
         );
-      return [tool, { ...rest, versions, ...(left.length === 0 ? {} : { gated: left }) }];
+      if (versions.length === 0 && left.length === 0) return [];
+      return [[tool, { ...rest, versions, ...(left.length === 0 ? {} : { gated: left }) }]];
     }),
   );
   return keptOut({ ...list, tools }, what);
@@ -493,17 +503,27 @@ export const revise = async (
 /**
  * Deletes from every host the files of each tool `tools` names, which the
  * served list must name and goes on naming, so installed copies keep running.
+ * The files of its versions taken back go too, as a host that was down then may
+ * still serve them; a tool that left the list with its last one has no others.
  */
 export const takeDown = async (o: Signing, tools: ReadonlyArray<string>) => {
   const before = (await ready(o)).served?.list;
   for (const tool of tools)
-    if (before?.tools[tool] === undefined)
+    if (
+      before?.tools[tool] === undefined &&
+      before?.withdrawn?.some((w) => w.startsWith(`${tool}@`)) !== true
+    )
       throw new Error(`${tool} is taken down, but no served list names it`);
   if (before === undefined) return;
+  const listed = filesOf(before);
+  const back = (before.withdrawn ?? []).filter((w) => tools.includes(w.split("@")[0]!));
+  const isTheirs = (name: string) =>
+    tools.includes(listed.get(name)?.tool ?? "") ||
+    back.some((w) => name.startsWith(`${w.replace("@", "-")}-`));
   for (const host of o.hosts) {
     const held = await host.files();
-    for (const [name, f] of filesOf(before))
-      if (tools.includes(f.tool) && held.has(name)) {
+    for (const name of held.keys())
+      if (isTheirs(name)) {
         o.log?.(`${host.url}: deleting ${name}, taken down`);
         await host.remove(name);
       }

@@ -8,6 +8,7 @@ import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { encodeList, forCore, type Manifest } from "../../packages/manifest/src/manifest.ts";
 import { packEntries } from "../../packages/manifest/src/tar.ts";
+import { goesWithout } from "../../packages/dev/src/tools.ts";
 import { withdrawn } from "./publish.ts";
 import {
   flaggedIn,
@@ -19,6 +20,8 @@ import {
   renewal,
   target,
   testedReleases,
+  told,
+  untested,
   unpackWindows,
   withSettings,
   without,
@@ -229,6 +232,26 @@ describe("who is given a new version", () => {
     expect(again?.tools["ffmpeg"]).toEqual(made(WAS, 2).tools["ffmpeg"]);
   });
 
+  it("gives a tool no release had before only to the releases it works with, its next version too, and to no one when the newest fails", () => {
+    const tools = (version: string) => ({
+      ...list([OLD]).tools,
+      "aria2-next": { versions: [at(version)], licence: "GPL-2.0-or-later" },
+    });
+    const fails = said({ "1.0.0": false, "1.3.3": false, "1.4.0": true });
+    const gets = (l: Manifest, core: string) =>
+      forCore(l, core).tools["aria2-next"]?.versions.map((v) => v.version);
+    const first = place(list([OLD]), list([], { tools: tools("3.1.5") }), fails, "aria2-next")!;
+    expect([gets(first, "1.3.3"), gets(first, "1.4.0")]).toEqual([undefined, ["3.1.5"]]);
+    expect(first.tools["aria2-next"]?.licence).toBe("GPL-2.0-or-later");
+    expect(seen(first, "1.3.3")).toEqual([OLD]);
+    const next = place(first, list([], { tools: tools("3.1.6") }), fails, "aria2-next")!;
+    expect([gets(next, "1.3.3"), gets(next, "1.4.0")]).toEqual([undefined, ["3.1.6", "3.1.5"]]);
+    const none = said({ "1.3.3": true, "1.4.0": false });
+    expect(
+      place(list([OLD]), list([], { tools: tools("3.1.5") }), none, "aria2-next"),
+    ).toBeUndefined();
+  });
+
   it("lists a tool whose files are gone from the hosts with what was built for it alone, as a lifted takedown needs", () => {
     const gated = [{ ...at(NEXT), if: { core: "1.0.1" } }];
     const before = list([], { tools: { "yt-dlp": { versions: [at(OLD)], gated } } });
@@ -239,6 +262,37 @@ describe("who is given a new version", () => {
     };
     expect(versions([OLD, NEXT], NEWER)).toEqual([[NEWER], [NEWER]]);
     expect(versions([NEXT], OLD)).toEqual([[OLD], [OLD]]);
+    // One only newer releases have stays theirs.
+    const later = gated.concat({ ...at(OLD), if: { core: "1.0.1" } });
+    const theirs = list([], { tools: { "yt-dlp": { versions: [], gated: later } } });
+    const l = proposed(without(theirs, "yt-dlp", [OLD]), list([NEXT]), "yt-dlp");
+    expect([seen(l, "1.0.0"), seen(l, "1.0.1")]).toEqual([undefined, [NEXT]]);
+  });
+
+  it("tells a release's tests to go without a tool it isn't given, and no other", () => {
+    const pins = { "yt-dlp": { version: OLD }, "aria2-next": { version: "3.1.5" } };
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "told-"));
+    const without = (l: Manifest) => {
+      fs.writeFileSync(path.join(folder, "manifest.json"), encodeList(l));
+      return [goesWithout("aria2-next", folder), goesWithout("yt-dlp", folder)];
+    };
+    const gated = [{ ...at("3.1.5"), if: { core: "1.4.1" } }];
+    const held = { ...list([OLD]).tools, "aria2-next": { versions: [], gated } };
+    const given = (l: Manifest, core: string) => without(told(forCore(l, core), pins));
+    expect(given(list([], { tools: held }), "1.4.0")).toEqual([true, false]);
+    expect(given(list([], { tools: held }), "1.4.1")).toEqual([false, false]);
+    // Taken back, or let in again and not published yet.
+    expect(given(list([OLD]), "1.4.1")).toEqual([true, false]);
+    // Given, but with no build for the computer, whatever was taken back before.
+    const listed = list([], { tools: held, withdrawn: ["aria2-next@3.1.4"] });
+    const { "aria2-next": _, ...others } = held;
+    expect(without({ ...told(forCore(listed, "1.4.1"), pins), tools: others })).toEqual([
+      false,
+      false,
+    ]);
+    // A dev cache that lacks it by mistake tells nothing.
+    expect(without(list([OLD]))).toEqual([false, false]);
+    fs.rmSync(folder, { recursive: true });
   });
 
   it("gives a changed build of a gated version to those it is for, and no more, whatever its tests say", () => {
@@ -257,6 +311,11 @@ describe("who is given a new version", () => {
     const some = place(before, build(2), said({ "1.0.0": true, "1.1.0": false, "1.2.0": true }))!;
     const next = place(some, build(3), said({ "1.0.0": true, "1.1.0": true, "1.2.0": true }));
     expect([seen(next, "1.0.1"), seen(next, "1.2.0")?.[0]]).toEqual([[NEXT, OLD], `${NEXT}-3`]);
+    // No verdict counts for a build no release tested was given.
+    const made = proposed(before, build(2), "yt-dlp");
+    const builds = { "yt-dlp": `${NEXT}-2` };
+    expect(untested(made, ["1.0.0"], builds)).toEqual([`yt-dlp ${NEXT}-2`]);
+    expect(untested(made, ["1.0.0", "1.0.1"], builds)).toEqual([]);
     const none = place(some, build(3), said({ "1.0.0": false, "1.1.0": true, "1.2.0": true }));
     expect(seen(none, "1.1.0")).toEqual([NEXT, OLD]);
   });

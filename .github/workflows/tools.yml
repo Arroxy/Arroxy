@@ -34,9 +34,11 @@
 # back until `restore`, or a newer version comes; `block` does the same for a
 # version no list names yet.  Both go out while a host is down, and the run then
 # ends red: before another, see that the list served names the first in
-# `withdrawn`.  A version given only to newer releases, which a
-# run says with a warning, isn't tested again with the older ones: `withdraw`,
-# then `restore` it, and the next look does.  A release gate can hold the
+# `withdrawn`.  A tool every release has keeps its last version; one only newer
+# releases have leaves the list with it, and they go on without the tool.
+# A version given only to newer releases, which a run says with a warning, isn't
+# tested again with the older ones: `withdraw`, then `restore` it, and the next
+# look does, or for a tool no look updates, a run of `tool`.  A release gate can hold the
 # automatic publishing with the repository variable TOOLS_HOLD, the time it
 # ends (`2026-12-24T18:00:00Z`, two days away at most); a withdrawal is never
 # held.

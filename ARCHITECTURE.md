@@ -1985,6 +1985,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: Windows holds a session's end only for an app that gives it a reason through a window it made, which neither Electron nor Node can.
 - Host sets up every tool and model from one signed manifest, which also names the sites Arroxy refuses (`tools.ts`, "Host's tools: one signed manifest").
 - **A tool's version that breaks an older Arroxy goes only to the newer ones:** the manifest names it among the tool's `gated` versions, with the conditions a core must meet, and a core takes it only when it knows and meets each one (`manifest.ts`, `Gated`), going on with the newest of the tool's `versions` otherwise.
+  A tool no release had before has only gated versions, since an older core shows every tool it is given and never sets up one it doesn't know; with its last version taken back it leaves the manifest, and the cores that had it go on without it.
   A core puts the ones it takes in their place among `versions` as it reads the manifest (`forCore`), so nothing past that knows of them.
   Why: one manifest serves every release still installed, and holding a version back from all of them until the last one updates would hold back each site it fixes.
   Ruled out: a manifest of its own for each release, which is one more to sign, renew and withdraw from each time.
