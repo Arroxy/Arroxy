@@ -22980,6 +22980,49 @@ const addLink = (h: Effect.Success<typeof setup>, url: string, folder: string, c
     choices: { folder, "embed.cover": false, ...choices },
   });
 
+// Bug: of two downloads that each waited for another of the same video, one
+// waited on for good once its own was done, as long as the other's was paused.
+it.effect(
+  "a download that waits for another to make the same file goes on once that one is done, though another of the same video waits for one that is paused",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const add = (link: string, kind: string, choices: Rec = {}) =>
+        Effect.gen(function* () {
+          const { id } = yield* addLink(h, `https://fake.test/${link}`, path.join(h.dir, "out"), {
+            kind,
+            ...choices,
+          });
+          yield* probeAs(h, "one", { ...separate, thumbnails: [{ id: "still", ext: "jpg" }] });
+          return id;
+        });
+      const sound = yield* add("a", "audio", { "embed.cover": true });
+      const both = [yield* Queue.take(h.fetches), yield* Queue.take(h.fetches)];
+      // With a file of its own there, it stays the one that makes them, paused.
+      yield* h.fetched(both.find((c) => c.picks.some((x) => "thumbnail" in x))!);
+      yield* h.until(sound, (r) =>
+        r.steps.some((s: Rec) => s.id.endsWith(".thumbnail") && s.state === "done"),
+      );
+      yield* h.write(sound, { want: "paused" });
+      const picture = yield* add("b", "video");
+      const fetch = yield* Queue.take(h.fetches);
+      const waits = (id: string, other: string) =>
+        h.until(
+          id,
+          (r) =>
+            r["state"]["wait"]?.["hold"]?.["code"] === "same_parts" &&
+            r["state"]["wait"]["hold"]["params"]["task"] === other,
+        );
+      const behindPaused = yield* add("c", "audio");
+      yield* waits(behindPaused, sound);
+      const behindDone = yield* add("d", "video");
+      yield* waits(behindDone, picture);
+      yield* h.fetched(fetch);
+      yield* h.until(behindDone, (r) => r["state"]["_tag"] === "done");
+      expect((yield* h.record(behindPaused))["state"]["_tag"]).toBe("queued");
+    }),
+);
+
 // Bug: a link whose look-up began with no hold to lift could read "In line" in
 // Downloads until it had been looked up: nothing told its watchers it had begun.
 it.effect("a download in line is told to its watchers as its look-up begins", () =>

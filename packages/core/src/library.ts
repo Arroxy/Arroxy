@@ -1060,6 +1060,13 @@ const skippedBy = (duplicates: Duplicates): ReadonlyArray<ResultState> =>
 
 // The key a `same_parts` hold waits on: the item whose parts are being made.
 export const makingKey = (site: string, id: string) => `making:${site}/${id}`;
+// The keys of a hold that waits for `task` to make them.  The second is never
+// woken: it tells those who wait for one task from those who wait for another,
+// else the first of them held again would stand for them all (dispatcher.ts).
+const madeBy = (item: { readonly site: string; readonly id: string }, task: string) => [
+  makingKey(item.site, item.id),
+  `${makingKey(item.site, item.id)} by ${task}`,
+];
 // The key a `replace_unfinished` hold waits on: the result whose journaled
 // replace is still there, woken once it is gone or revoked.
 export const replacingKey = (result: string) => `replacing:${result}`;
@@ -7995,7 +8002,11 @@ export const makeLibrary = (
             code: "earlier_delivery",
             params: {},
             since: at,
-            keys: [makingKey(m.item.site, m.item.id)],
+            // Nor does one that waits for its own stand for those who wait for it.
+            keys: [
+              makingKey(m.item.site, m.item.id),
+              `${makingKey(m.item.site, m.item.id)} own ${m.task}`,
+            ],
             startNow: false,
             tryNow: false,
           },
@@ -8087,7 +8098,7 @@ export const makeLibrary = (
                 code: "same_parts",
                 params: { task: o.task },
                 since: at,
-                keys: [makingKey(m.item.site, m.item.id)],
+                keys: madeBy(m.item, o.task),
                 startNow: false,
                 tryNow: false,
               },

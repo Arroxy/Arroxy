@@ -1,0 +1,1 @@
+A download that waits for another one of the same video goes on once that one is done, though a third one of it is paused.

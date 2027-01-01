@@ -519,7 +519,8 @@ it.effect("begin updates its own making record when the plan changed", () =>
     // Bug: a pass that narrowed what t1 makes woke no task held on it.
     keys.length = 0;
     yield* library.narrow("t1", "picture", ["picture"]);
-    expect(keys).toEqual(held.hold.keys);
+    // One of the keys it waits on wakes it.
+    expect(held.hold.keys.filter((k) => keys.includes(k))).not.toEqual([]);
     expect(
       yield* library.begin(making("t3", { kind: "audio", parts: ["sound:en"] }), 1),
     ).toMatchObject({ _tag: "started" });
