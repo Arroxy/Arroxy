@@ -15,7 +15,10 @@ import { refKey } from "./live.ts";
 export type ItemKey = { readonly site: string; readonly id: string };
 
 export type Thumbnails = {
-  /** The item's picture, or undefined while the core has none to give. */
+  /**
+   * The item's picture, or undefined while the core has none to give.  Asked for by the
+   * site and the id alone, so a record's ref, which has a tag of its own, does too.
+   */
   readonly url: (item: ItemKey) => Promise<string | undefined>;
 };
 
@@ -43,7 +46,8 @@ export const thumbnails = (get: (ref: object) => Promise<unknown>, keep = 500): 
     return url;
   };
   return {
-    url: (item) => {
+    url: ({ site, id }) => {
+      const item = { site, id };
       const k = refKey(item);
       const has = kept.get(k);
       if (has) return Promise.resolve(has);

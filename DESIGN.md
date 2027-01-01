@@ -636,6 +636,7 @@ It is Downloads' third view, beside cards and the table, on a phone too. Cards s
 Each site is one box: whether it lets Arroxy in, who goes next and what holds that one, and under it, once unfolded, those after it and the site's limits. The download slots all sites share stand beside the sites, or over them as a strip where there is little room.
 A place in line shows only where the core says it; without it the oldest come first and nothing is called next.
 A site that asked Arroxy to slow down has an amber edge and words, and one that blocked it red ones: the first lets it in again by itself, the second refused outright. A site that is open has no colour. Whose time a closed site keeps, the site's or Arroxy's guess, is said in words.
+Why a site or a download waits is never cut: where it doesn't fit beside the name it goes under it, and wraps there, so only a row with longer words grows.
 What needs the person isn't here: a button says how many and leads to Needs you.
 A row opens the download's details on their own In line tab, which shows how far it has come and what holds it.
 Under the site's limits there stands what the site answered lately, the newest first: when, what it said, what Arroxy asked for and as whom, for which download, and when the next try was due. Only a refusal by the site has a colour, its door's. A page shows at a time, as a site may have a thousand.

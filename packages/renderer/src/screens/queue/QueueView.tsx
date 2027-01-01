@@ -80,7 +80,9 @@ const quiet = "text-xs font-medium text-muted-foreground";
 function StatusWords({ id }: { id: string }) {
   const t = useTaskNow(id);
   const say = useStatusText();
-  return t === undefined ? null : <span className="truncate">{say(statusOf(t))}</span>;
+  return t === undefined ? null : (
+    <span className="min-w-0 wrap-break-word">{say(statusOf(t))}</span>
+  );
 }
 
 /** A running download's bar, the one part of its row that its progress draws again. */
@@ -242,18 +244,18 @@ const Site = memo(
     // Whether there is more of it than its box shows.
     const unfolds = s.gate !== undefined || s.waiting.length > 1;
     const head = (
-      <span className="flex min-w-0 flex-1 items-center justify-between gap-2 @xl/list:block">
-        <bdi className="block truncate font-medium">{title}</bdi>
+      <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-2 @xl/list:block">
+        <bdi className="block max-w-full truncate font-medium">{title}</bdi>
         {here ? null : (
           <span
             className={cn(
-              "flex min-w-0 items-center gap-1 text-xs",
+              "flex min-w-0 items-start gap-1 text-xs",
               doorText[doorTone(shown)],
               shown.is !== "open" && "font-medium",
             )}
           >
-            <DoorIcon className="size-3.5 shrink-0" aria-hidden />
-            <span className="truncate">
+            <DoorIcon className="mt-px size-3.5 shrink-0" aria-hidden />
+            <span className="min-w-0 wrap-break-word">
               {silent
                 ? t("queue.line.door.noAnswer")
                 : out?.is === "open" || out === undefined
@@ -304,13 +306,18 @@ const Site = memo(
           )}
           {next === undefined && s.paused.length === 0 ? null : (
             <div className="flex min-w-0 flex-col">
-              <span className={cn(quiet, "flex min-w-0 items-center gap-1.5 px-2")}>
+              <span
+                className={cn(
+                  quiet,
+                  "flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-1 px-2",
+                )}
+              >
                 {next === undefined ? null : (
                   <>
                     <span className="shrink-0">
                       {t(isNext ? "queue.line.next" : "queue.line.waiting")}
                     </span>
-                    <span className="flex min-w-0 items-center gap-1 text-foreground">
+                    <span className="flex min-w-0 flex-[1_1_8rem] items-start gap-1 text-foreground">
                       <span className="text-muted-foreground" aria-hidden>
                         ·
                       </span>
@@ -319,13 +326,18 @@ const Site = memo(
                       ) : (
                         <>
                           <HoldIcon
-                            className="size-3.5 shrink-0 text-muted-foreground"
+                            className="mt-px size-3.5 shrink-0 text-muted-foreground"
                             aria-hidden
                           />
-                          <span className="truncate">{t(`queue.line.holds.${by}`)}</span>
-                          {holds?.until === undefined ? null : (
-                            <Countdown until={holds.until} className="text-primary" />
-                          )}
+                          <span className="min-w-0 wrap-break-word">
+                            {t(`queue.line.holds.${by}`)}
+                            {holds?.until === undefined ? null : (
+                              <>
+                                {" "}
+                                <Countdown until={holds.until} className="text-primary" />
+                              </>
+                            )}
+                          </span>
                         </>
                       )}
                     </span>

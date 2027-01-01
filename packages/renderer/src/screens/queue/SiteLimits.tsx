@@ -154,27 +154,35 @@ function Tile({
       className={cn(
         "relative flex min-h-12 min-w-0 overflow-hidden rounded-lg border px-2.5",
         aside === undefined
-          ? "items-center justify-between gap-2 py-1 @md/limits:flex-col @md/limits:items-stretch @md/limits:gap-0 @md/limits:py-1.5"
+          ? "flex-wrap items-center justify-between gap-x-2 py-1 @md/limits:flex-col @md/limits:flex-nowrap @md/limits:items-stretch @md/limits:justify-start @md/limits:gap-0 @md/limits:py-1.5"
           : "flex-col py-1.5",
         tone && doorEdge[tone],
       )}
     >
       <span
         className={cn(
-          "flex min-w-0 items-center gap-1.5 text-xs",
+          "flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs",
           tone ? cn("font-medium", doorText[tone]) : "text-muted-foreground",
         )}
       >
-        <Icon className="size-3.5 shrink-0" aria-hidden />
-        <span className="truncate">{label}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <Icon className="size-3.5 shrink-0" aria-hidden />
+          <span className="min-w-0 wrap-break-word">{label}</span>
+        </span>
         {aside === undefined ? null : (
-          <span className="ms-auto shrink-0 font-normal text-muted-foreground">{aside}</span>
+          <span className="ms-auto font-normal text-muted-foreground">{aside}</span>
         )}
       </span>
-      <span className="flex min-h-7 min-w-0 items-center gap-1.5 text-sm">
+      <span
+        className={cn(
+          "flex min-h-7 min-w-0 items-center gap-x-1.5 text-sm",
+          // Its words are long: what acts on them goes under them in little room.
+          aside !== undefined && "flex-wrap",
+        )}
+      >
         <span
           className={cn(
-            "min-w-0 truncate font-medium tabular-nums",
+            "min-w-0 font-medium wrap-break-word tabular-nums",
             pushed && "text-warning",
             tone && tone !== "moves" && doorText[tone],
           )}
