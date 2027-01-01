@@ -683,6 +683,14 @@
         "text": "Site limits, a new page in Settings, sets how many downloads run at once, the pause between links and how many links an hour. It replaces Go easy on sites, so if you had changed that, set your limits there.",
         "note": "A highlight in Arroxy 1.4.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. 'Site limits' is the page's name (settings.section.limits). 'Go easy on sites' was a setting of earlier versions."
       },
+      "large-files_lead": {
+        "text": "Large files come faster.",
+        "note": "The lead-in of a highlight in Arroxy 1.4.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "large-files": {
+        "text": "A large file straight behind a link, such as a disk image or an archive, now downloads over up to 4 connections at once where its site allows it, which can be several times faster. If that doesn't work at a site, Arroxy downloads the file as before.",
+        "note": "A highlight in Arroxy 1.4.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. A file 'straight behind a link' is one the link itself leads to, not a page that shows it."
+      },
       "transcripts-page_lead": {
         "text": "Search what your videos say.",
         "note": "The lead-in of a highlight in Arroxy 1.4.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."

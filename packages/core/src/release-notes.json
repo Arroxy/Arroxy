@@ -15,6 +15,10 @@
         "kind": "highlight"
       },
       {
+        "slug": "large-files",
+        "kind": "highlight"
+      },
+      {
         "slug": "transcripts-page",
         "kind": "highlight"
       },

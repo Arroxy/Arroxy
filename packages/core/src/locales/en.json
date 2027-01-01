@@ -188,6 +188,8 @@
       "new-queue": "Downloads that wait for the same thing at a site now give the same reason. In line, a new view beside Cards and Table in Downloads, shows who goes next at each site and why it waits. When a site turns Arroxy away, one download tries it again for all of them, so the others no longer make the wait longer.",
       "site-limits_lead": "Set how fast Arroxy goes at each site.",
       "site-limits": "Site limits, a new page in Settings, sets how many downloads run at once, the pause between links and how many links an hour. It replaces Go easy on sites, so if you had changed that, set your limits there.",
+      "large-files_lead": "Large files come faster.",
+      "large-files": "A large file straight behind a link, such as a disk image or an archive, now downloads over up to 4 connections at once where its site allows it, which can be several times faster. If that doesn't work at a site, Arroxy downloads the file as before.",
       "transcripts-page_lead": "Search what your videos say.",
       "transcripts-page": "The new Transcripts page finds a word or a sentence in every video you have downloaded that has a transcript, and shows each place with its time: a click opens the text there. Under Without one, a button gets subtitles for all such videos still in Downloads.",
       "get-subtitles_lead": "Subtitles for videos you already have.",
