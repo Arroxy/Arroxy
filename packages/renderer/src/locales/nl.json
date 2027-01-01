@@ -32,6 +32,7 @@
     "searchThese": "Deze {word, select, lessons {lessen} tracks {nummers} episodes {afleveringen} videos {video's} other {items}} doorzoeken",
     "unit": "{count, plural, one {item} other {items}}",
     "chip": {
+      "media": "Alles",
       "videos": "Video's",
       "music": "Muziek",
       "podcasts": "Podcasts",
@@ -62,6 +63,7 @@
       "files": "Bestand"
     },
     "things": "{count, plural, one {# {word, select, lessons {les} tracks {nummer} episodes {aflevering} videos {video} other {item}}} other {# {word, select, lessons {lessen} tracks {nummers} episodes {afleveringen} videos {video's} other {items}}}}",
+    "sectionCount": "{count, number} van {total, number}",
     "thingsOf": "{count} van {total, plural, one {# {word, select, lessons {les} tracks {nummer} episodes {aflevering} videos {video} other {item}}} other {# {word, select, lessons {lessen} tracks {nummers} episodes {afleveringen} videos {video's} other {items}}}}",
     "ofAll": "{count} van {total}",
     "missing": "{count, plural, one {# niet gedownload} other {# niet gedownload}}",
@@ -107,7 +109,8 @@
       "takenOut": "Niets eruitgehaald",
       "takenOutBody": "Wat je uit de bibliotheek haalt, blijft hier met de bestanden staan tot je het terugzet.",
       "missing": "Er ontbreekt niets",
-      "list": "Deze lijst is leeg"
+      "list": "Deze lijst is leeg",
+      "notNamed": "Geen enkele naam hier bevat “{text}”."
     },
     "fact": {
       "has": "Aanwezig",
@@ -135,6 +138,7 @@
       "staying": "{count, plural, one {# blijft} other {# blijven}}",
       "stays": "{title}: {why}",
       "more": "{count, plural, one {en nog #} other {en nog #}}",
+      "yours": "{count, plural, one {Een bestand van jezelf blijft waar het is.} other {# bestanden van jezelf blijven waar ze zijn.}}",
       "unknown": "{count, plural, =0 {Ook oudere verplaatsen} one {Ook # ouder item verplaatsen} other {Ook # oudere items verplaatsen}}",
       "unknownWhy": "{count, plural, one {Dit was er al voordat Arroxy bijhield wat je zelf had toegevoegd, dus het blijft, tenzij je anders aangeeft.} other {Deze waren er al voordat Arroxy bijhield wat je zelf had toegevoegd, dus ze blijven, tenzij je anders aangeeft.}}",
       "why": {
@@ -156,7 +160,15 @@
     },
     "toast": {
       "takenOut": "{count, plural, one {“{title}” is uit de bibliotheek gehaald. De bestanden blijven staan.} other {# uit de bibliotheek gehaald. De bestanden blijven staan.}}",
-      "getting": "{count, plural, one {Het ontbrekende item wordt gedownload} other {De # ontbrekende items worden gedownload}}"
+      "getting": "{count, plural, one {Het ontbrekende item wordt gedownload} other {De # ontbrekende items worden gedownload}}",
+      "allSaid": "Ze hebben al een transcript, of er is niets om er een van te maken.",
+      "allTranslated": "{count, plural, one {Niets te vertalen: dit is al in het {language}.} other {Niets te vertalen: ze zijn al in het {language}.}}",
+      "translating": "{count, plural, one {Dit wordt al vertaald naar het {language}.} other {# transcripten worden al vertaald naar het {language}.}}",
+      "noneToMake": "Geen van deze items heeft nu een video op deze computer.",
+      "copies": "{count, plural, one {# bestand wordt gemaakt. Het verschijnt bij de video zodra het klaar is.} other {# bestanden worden gemaakt. Elk bestand verschijnt zodra het klaar is, bij de video waarvan het is gemaakt.}}",
+      "copiesSome": "{count, plural, one {# bestand wordt gemaakt.} other {# bestanden worden gemaakt.}} {kept, plural, one {# blijft zoals het is, omdat deze keuzes het bestand zelf zouden wijzigen. Doe dat via de details ervan.} other {# blijven zoals ze zijn, omdat deze keuzes de bestanden zelf zouden wijzigen. Doe dat via de details van elk item.}}",
+      "copiesNone": "Geen kopieën gemaakt: deze keuzes zouden de bestanden zelf wijzigen. Doe dat via de details van elk item.",
+      "copiesUnknown": "Arroxy reageerde niet meer na {count} van {all}. Kijk in Downloads voordat je de rest maakt."
     },
     "viewAs": {
       "pictures": "Afbeeldingen"
@@ -177,10 +189,18 @@
       "more": "Meer opties voor {name}",
       "only": "Alleen deze map weergeven",
       "syncOne": "Deze map synchroniseren",
+      "makeCourse": "Er een cursus van maken",
+      "openCourse": "Openen",
+      "openCourseName": "{name} openen",
+      "courses": "Cursussen hierin",
+      "moreCourses": "{count, plural, one {Nog # weergeven} other {Nog # weergeven}}",
       "forget": "{count, plural, one {Het niet gevonden bestand vergeten} other {De # niet gevonden bestanden vergeten}}",
+      "forgetAsk": "{count, plural, one {Het niet gevonden bestand vergeten?} other {De # niet gevonden bestanden vergeten?}}",
+      "forgetYes": "Vergeten",
       "readAgain": "{count, plural, one {# bestand opnieuw proberen te lezen} other {# bestanden opnieuw proberen te lezen}}",
       "takeOut": "Uit de bibliotheek halen…",
       "takeOutAsk": "“{name}” uit de bibliotheek halen?",
+      "takeOutSays": "Je bestanden blijven ongewijzigd waar ze zijn, en je notities ook. Arroxy vergeet wat je daar hebt afgespeeld en welke mappen cursussen zijn.",
       "takeOutYes": "Eruithalen",
       "empty": "Kies een map met video's of muziek die je al hebt, dan verschijnen ze hier naast je downloads.",
       "in": "In je map",
@@ -190,7 +210,97 @@
         "offline": "Schijf niet aangesloten"
       },
       "broken": "Kon niet worden gelezen",
-      "dated": "Bestand van"
+      "dated": "Bestand van",
+      "manage": "Je mappen beheren"
+    },
+    "column": {
+      "what": "Soort",
+      "single": "Losse items",
+      "lists": "Lijsten",
+      "videos": "Losse video's",
+      "songs": "Nummers",
+      "playlist": "Afspeellijsten",
+      "album": "Albums",
+      "channel": "Kanalen",
+      "said": "Wat er wordt gezegd",
+      "kept": "Met transcript",
+      "none": "Zonder transcript",
+      "noneLong": "Zonder transcript",
+      "allSites": "Alle {count, number} sites",
+      "clear": "Wissen",
+      "order": "Volgorde",
+      "on": "Filters, {count, number} actief",
+      "collections": "Collecties",
+      "hide": "Filters verbergen",
+      "show": "Filters weergeven"
+    },
+    "order": {
+      "newest": "Nieuwste eerst",
+      "oldest": "Oudste eerst",
+      "name": "Op naam",
+      "name_back": "Op naam, van Z tot A",
+      "largest": "Grootste eerst",
+      "smallest": "Kleinste eerst"
+    },
+    "makeTexts": "Transcripten maken",
+    "details": {
+      "read": "Lezen",
+      "make": "Maken",
+      "watchRead": "Kijken en lezen",
+      "listenRead": "Luisteren en lezen",
+      "ask": "Vragen",
+      "searchIn": "Hierin zoeken",
+      "beside": "Bestanden die erbij horen",
+      "besideMore": "{count, plural, one {Nog # bestand} other {Nog # bestanden}}",
+      "besideRest": "{count, plural, one {Nog # bestand in dezelfde map} other {Nog # bestanden in dezelfde map}}",
+      "comesFrom": "Waar het vandaan komt",
+      "holds": "Wat erin zit",
+      "downloaded": "Gedownload: {day}",
+      "madeOn": "Gemaakt in Arroxy: {day}",
+      "theirs": "{count, plural, one {# item} other {# items}} van deze maker in je bibliotheek · {site}",
+      "allInFolder": "Alles hierin weergeven",
+      "again": "Opnieuw downloaden",
+      "againHint": "In een andere kwaliteit, met ondertiteling of met een ander profiel",
+      "madeFrom": "Gemaakt van",
+      "madeOfIt": "Hiervan gemaakt",
+      "transcripts": "{count, plural, one {Transcript} other {Transcripten}}",
+      "transcriptsToo": "Transcripten en vertalingen",
+      "others": "Andere bestanden hiervan",
+      "hasTranscript": "Heeft een transcript",
+      "goOnWith": "Verdergaan met {word, select, lessons {les} tracks {nummer} episodes {aflevering} videos {video} other {item}} {number, number}",
+      "goOn": "Verdergaan"
+    },
+    "translate": {
+      "title": "Naar welke taal vertalen?",
+      "what": "Alles hier met een transcript wordt vertaald. De vertaling komt regel voor regel onder de oorspronkelijke tekst te staan."
+    },
+    "pdf": {
+      "read": "Hier lezen",
+      "close": "Document sluiten",
+      "details": "Details",
+      "tools": "Bediening van het document",
+      "page": "Pagina",
+      "ofPages": "van {count, number}",
+      "pageName": "Pagina {page, number}",
+      "smaller": "Uitzoomen",
+      "larger": "Inzoomen",
+      "fit": "Aanpassen aan breedte",
+      "find": "Zoeken in het document",
+      "closeFind": "Zoeken sluiten",
+      "found": "{at, number} van {count, number}",
+      "looking": "Zoeken…",
+      "notFound": "Niet gevonden",
+      "before": "Vorig resultaat",
+      "next": "Volgend resultaat",
+      "elsewhere": "Openen in een andere app",
+      "opening": "Openen…",
+      "broken": "Dit bestand is beschadigd of is geen PDF, dus het kan hier niet worden weergegeven.",
+      "failed": "Het document kon niet worden gelezen.",
+      "again": "Opnieuw proberen",
+      "locked": "Dit document is beveiligd met een wachtwoord.",
+      "password": "Wachtwoord",
+      "wrongPassword": "Dat is niet het juiste wachtwoord.",
+      "unlock": "Openen"
     }
   },
   "transcripts": {
@@ -205,7 +315,317 @@
     "getAll": "{count, plural, one {Ondertiteling voor # video ophalen…} other {Ondertiteling voor alle # video's ophalen…}}",
     "places": "Waar het wordt gezegd",
     "morePlaces": "{count, plural, one {Nog # plek} other {Nog # plekken}}",
-    "description": "In de beschrijving"
+    "description": "In de beschrijving",
+    "about": "Lees wat er in je video's wordt gezegd, begrijp het en bewaar in je notities wat je hebt geleerd",
+    "start": {
+      "library": {
+        "name": "Kiezen uit de bibliotheek",
+        "hint": "{count, plural, one {# met transcript} other {# met transcript}}",
+        "none": "Nog niets heeft een transcript"
+      },
+      "openFiles": {
+        "name": "Bestanden openen",
+        "hint": "Video of audio"
+      },
+      "record": {
+        "name": "Belgesprek opnemen",
+        "hint": "Jij en je gesprekspartner"
+      },
+      "memo": {
+        "name": "Spraaknotitie",
+        "hint": "Wat je zegt, wordt opgeschreven"
+      },
+      "watch": {
+        "name": "Map in de gaten houden",
+        "hint": "Nieuwe opnamen automatisch toegevoegd"
+      }
+    },
+    "open": "Video- of audiobestanden openen",
+    "opening": "{count, plural, one {# bestand openen…} other {# bestanden openen…}}",
+    "opened": "{count, plural, one {# bestand geopend} other {# bestanden geopend}}",
+    "dropHint": "Je kunt ook overal op deze pagina bestanden neerzetten.",
+    "dropInApp": "Een browser kan Arroxy niet laten weten waar een neergezet bestand staat. Gebruik “Bestanden openen”.",
+    "away": {
+      "not_found": "Verplaatst of verwijderd",
+      "offline": "De schijf is niet aangesloten"
+    },
+    "takeOff": {
+      "title": "Uit je bestandenlijst halen?",
+      "body": "Het bestand zelf blijft waar het is.",
+      "yes": "Uit de lijst halen"
+    },
+    "read": "Openen in Transcripten",
+    "set": {
+      "have": "{count} van {total} met transcript",
+      "search": "Zoeken in {count, plural, one {# {word, select, lessons {les} tracks {nummer} episodes {aflevering} videos {video} other {item}}} other {alle # {word, select, lessons {lessen} tracks {nummers} episodes {afleveringen} videos {video's} other {items}}}}",
+      "allHave": "{count, plural, one {Het enige item heeft een transcript} other {Alle # hebben een transcript}}",
+      "noneYet": "Nog geen transcript",
+      "none": "Hiervan is nog niets gedownload.",
+      "export": "Alles exporteren",
+      "ask": "Samenvatting en chat",
+      "steps": "Andere in deze lijst",
+      "before": "Vorige in de lijst",
+      "after": "Volgende in de lijst",
+      "place": "{place} van {total}",
+      "translate": "{count, plural, one {Vertalen} other {Alle # vertalen}}",
+      "translateThose": "{count, plural, one {Het enige transcript vertalen} other {De # met transcript vertalen}}"
+    },
+    "last": {
+      "name": "Laatst gelezen",
+      "all": "Alles in de bibliotheek",
+      "stopped": "Gestopt bij {at} van {length}",
+      "remove": "Uit “Laatst gelezen” verwijderen"
+    }
+  },
+  "making": {
+    "none": "Deze video heeft nog geen transcript.",
+    "how": "De ondertiteling van de site, als die er is. Is die er niet, dan luistert Arroxy op deze computer naar de audio en schrijft op wat er wordt gezegd. Dat is gratis.",
+    "howSound": "Arroxy luistert op deze computer naar de audio en schrijft op wat er wordt gezegd. Dat is gratis.",
+    "takes": "De eerste keer wordt {model} opgehaald, ongeveer {size}. Daarna is er geen internet meer nodig.",
+    "once": "Dit hoeft maar één keer per taal.",
+    "one": "Transcript wordt gemaakt",
+    "oneTranslation": "Transcript wordt vertaald",
+    "many": "Transcripten maken: {done} van {total}",
+    "rest": "De rest wacht",
+    "stopAll": "{count, plural, one {Stoppen} other {Alle # stoppen}}",
+    "work": "Transcripten maken",
+    "held": "{count, plural, one {# wacht} other {# wachten}} tot je downloads hervat, om ondertiteling op te vragen bij de site.",
+    "ended": "{count, plural, one {Bij # is het gevraagde transcript of de gevraagde vertaling niet gelukt} other {Bij # is het gevraagde transcript of de gevraagde vertaling niet gelukt}}",
+    "again": "Opnieuw proberen",
+    "dismiss": "Sluiten",
+    "all": "{count, plural, one {Transcript maken} other {Transcripten maken voor alle #}}",
+    "list": "{count, plural, one {# voltooide download heeft nog geen transcript.} other {# voltooide downloads hebben nog geen transcript.}}",
+    "listNone": "Alle voltooide downloads hier hebben een transcript.",
+    "started": "Transcripten worden gemaakt. Je kunt Arroxy gewoon blijven gebruiken.",
+    "startedTranslating": "Transcripten worden vertaald. Je kunt Arroxy gewoon blijven gebruiken.",
+    "state": {
+      "waiting": "Wacht op zijn beurt",
+      "paused": "Wacht tot je downloads hervat",
+      "asking_site": "Ondertiteling opvragen bij de site",
+      "getting_model": "Spraakmodel ophalen",
+      "language_needed": "Welke taal wordt er gesproken?",
+      "writing": "Aan het luisteren",
+      "writingDone": "Aan het luisteren · {percent}",
+      "translating": "Vertalen naar het {language}"
+    },
+    "why": {
+      "stopped": "Gestopt. Er is geen transcript gemaakt.",
+      "restarted": "Arroxy werd afgesloten voordat het klaar was.",
+      "site": "De site heeft niet geantwoord op het verzoek om ondertiteling.",
+      "no_sound": "Dit bestand heeft geen audio.",
+      "no_speech": "Er wordt niets in gezegd.",
+      "no_text": "Er is geen transcript om te vertalen.",
+      "no_model": "Geen enkel model op deze computer kent het {language} goed genoeg.",
+      "model_failed": "Het spraakmodel kon niet worden opgehaald.",
+      "away": "Het bestand staat niet meer waar het stond, of de schijf is niet aangesloten.",
+      "ai": "De AI gaf geen antwoord.",
+      "failed": "Er is iets misgegaan."
+    },
+    "language": {
+      "ask": "Welke taal wordt er gesproken?",
+      "askGuess": "Wordt hier {language} gesproken?",
+      "guess": "De site vermeldt het niet. Dit is een gok van Arroxy.",
+      "noGuess": "De site vermeldt het niet, en Arroxy kan het niet bepalen.",
+      "why": "{count, plural, one {De site vermeldt het niet voor # video.} other {De sites vermelden het niet voor # video's.}}",
+      "many": "{count, plural, one {# video wacht} other {# video's wachten}} tot je aangeeft welke taal er wordt gesproken.",
+      "yes": "Ja, {language}",
+      "another": "Andere taal",
+      "wrong": "Geen {language}?",
+      "pick": "Taal kiezen",
+      "gets": "{size} te downloaden",
+      "none": "Geen enkel model hier kent deze taal goed genoeg",
+      "noMatch": "Geen taal met deze naam.",
+      "for": {
+        "each": "Elk een eigen taal",
+        "all": "Eén voor alle"
+      },
+      "yours": "Jouw keuze",
+      "guessed": "Gok van Arroxy",
+      "cantTell": "Arroxy kan het niet bepalen",
+      "allSpeak": "{count, plural, one {Gesproken taal:} other {Gesproken taal van alle #:}}",
+      "left": "{count, plural, one {# wacht tot je er een taal voor kiest.} other {# wachten tot je er een taal voor kiest.}}"
+    },
+    "ask": {
+      "who": "Vraag stellen aan {name}?",
+      "whoNow": "Er is nog niets verstuurd. Deze AI zou nu antwoorden{costs, select, true {, en dat kan je geld kosten} other {}}.",
+      "model": "Een spraakmodel ophalen?",
+      "many": "{count, plural, one {Een transcript maken?} other {# transcripten maken?}}",
+      "again": "{count, plural, one {Opnieuw proberen om # tekst te maken?} other {Opnieuw proberen om # teksten te maken?}}",
+      "captions": "De ondertiteling van de site gaat voor. Is die er niet, dan luistert Arroxy op deze computer naar de audio.",
+      "sound": "Arroxy luistert op deze computer naar de audio en schrijft op wat er wordt gezegd.",
+      "length": "Audio",
+      "hours": "{count, plural, =0 {Minder dan een uur} one {# uur} other {# uur}}",
+      "unknown": "{count, plural, one {# van onbekende lengte} other {# van onbekende lengte}}",
+      "goOn": "Minder als de site ondertiteling heeft. Je kunt de computer gewoon blijven gebruiken.",
+      "first": "Komt eerst",
+      "size": "{model}, ongeveer {size}",
+      "once": "Eén keer per taal. Daarna is er geen internet meer nodig.",
+      "stop": "Je kunt op elk moment stoppen. Wat klaar is, blijft bewaard.",
+      "yes": "{count, plural, one {Transcript maken} other {Transcripten maken}}",
+      "goOnSound": "Je kunt de computer gewoon blijven gebruiken.",
+      "translate": "{count, plural, one {# transcript vertalen?} other {# transcripten vertalen?}}",
+      "byAi": "{some, select, true {Een AI vertaalt er {count}} other {{count, plural, one {Een AI vertaalt het} other {Een AI vertaalt ze}}}}{costs, select, true {, wat geld kan kosten} other {}}.",
+      "ai": "AI-model",
+      "long": "Lengte"
+    },
+    "manyTranslations": "Transcripten vertalen: {done} van {total}"
+  },
+  "text": {
+    "words": "Wat er wordt gezegd",
+    "search": "Zoeken",
+    "found": "{count, plural, one {Gevonden in # zin} other {Gevonden in # zinnen}}",
+    "reading": "De tekst wordt gelezen…",
+    "none": "Dit bestand heeft nog geen transcript.",
+    "wentOn": "Gaat verder vanaf {time}",
+    "fromStart": "Vanaf het begin",
+    "playFrom": "Afspelen vanaf {time}",
+    "toNow": "Naar de regel die nu wordt gezegd",
+    "menu": "Dit woord of deze regel",
+    "what": "Het woord of de hele regel",
+    "wholeLine": "Hele regel",
+    "wordBefore": "Vorig woord",
+    "wordAfter": "Volgend woord",
+    "playAgain": "Opnieuw afspelen",
+    "explain": "Uitleggen",
+    "copy": "Kopiëren",
+    "copied": "Gekopieerd",
+    "byLine": "Regel voor regel",
+    "place": "Positie in de video",
+    "speed": "Snelheid: {speed}",
+    "soundOn": "Geluid aanzetten",
+    "soundOff": "Geluid uitzetten",
+    "wordsOn": "De tekst op de video weergeven",
+    "wordsOff": "De tekst op de video verbergen",
+    "cant": "Arroxy kan deze video niet weergeven",
+    "playHere": "Hier afspelen",
+    "offline": "De schijf is niet aangesloten",
+    "gone": "Het bestand staat niet meer waar het stond",
+    "cantHint": "Je kunt de tekst nog steeds lezen en doorzoeken.",
+    "unheard": "Dit venster kan de audio van deze video niet afspelen.",
+    "openElsewhere": "Openen in je speler",
+    "video": {
+      "where": "Grootte van de video",
+      "side": "Naast de tekst",
+      "sideHint": "De tekst neemt de meeste ruimte in",
+      "large": "Groot",
+      "largeHint": "Om te kijken, met de tekst ernaast",
+      "float": "Zwevend",
+      "floatHint": "Een klein venster dat je overal kunt neerzetten",
+      "sound": "Alleen audio",
+      "soundHint": "Een balk onderaan",
+      "show": "Video weergeven",
+      "size": "Sleep om de grootte te wijzigen. Met een pijltoets verplaats je de video, met Shift erbij wijzig je de grootte."
+    },
+    "sides": {
+      "summary": "Samenvatting",
+      "chat": "Chat",
+      "open": "Samenvatting en chat",
+      "close": "Samenvatting en chat sluiten"
+    },
+    "edit": "Bewerken",
+    "fix": "Verbeteren",
+    "speakers": "Sprekers",
+    "makeVideo": "Video maken",
+    "inDownloads": "Weergeven in Downloads",
+    "export": {
+      "button": "Exporteren",
+      "title": "Exporteren",
+      "looks": "Wat erin komt te staan",
+      "kind": "Wat je wilt maken",
+      "document": "Document",
+      "subtitles": "Ondertiteling",
+      "video": "Video",
+      "format": "Formaat",
+      "times": "Met tijdcodes",
+      "words": "Wat je wilt opslaan",
+      "original": "Origineel",
+      "both": "Beide",
+      "save": "Opslaan",
+      "copyOnly": "Arroxy kan niets naast dit bestand opslaan: het staat in een map van jezelf of is nu niet te vinden. Kopieer de tekst in plaats daarvan."
+    },
+    "translate": {
+      "button": "Vertalen",
+      "here": "{name}, op deze computer",
+      "noMain": "Er is nog geen AI-hoofdmodel ingesteld",
+      "there": "Vertaald",
+      "noLanguage": "Die taal staat hier niet.",
+      "weak": "{name} is misschien minder nauwkeurig in het {language}",
+      "aiBetter": "Een AI-model doet het misschien beter.",
+      "anyway": "Toch vertalen",
+      "another": "Andere taal",
+      "stop": "Stoppen",
+      "again": "Opnieuw proberen",
+      "hide": "Vertaling verbergen",
+      "not": "Niet vertaald",
+      "which": "In welke taal is deze tekst?",
+      "some": "{count, plural, one {# regel is niet vertaald} other {# regels zijn niet vertaald}}",
+      "other": "Ander model…",
+      "redo": "Opnieuw vertalen met…",
+      "earlier": "Gemaakt van een eerder transcript",
+      "anew": "Opnieuw vertalen"
+    },
+    "note": {
+      "save": "Opslaan in {app}",
+      "saved": "Opgeslagen in {app}",
+      "other": "Andere app of map",
+      "folder": "Map voor notities",
+      "pick": "Map kiezen…",
+      "change": "Map wijzigen…",
+      "how": "Elke video krijgt één Markdown-notitie in deze map, en Arroxy zet nieuwe tekst onderaan die notitie. De map kan je Obsidian-kluis zijn, of een map daarin. Obsidian hoeft niet open te zijn.",
+      "whole": "De hele tekst, elk deel met de tijd erbij.",
+      "both": "De hele tekst en de vertaling, elk deel met de tijd erbij.",
+      "ok": "Opslaan",
+      "here": "Notities hier opslaan"
+    },
+    "ask": {
+      "forSummary": "De hele video in tien seconden",
+      "summaryHint": "Elk punt brengt je naar het moment waarop het werd gezegd.",
+      "write": "Samenvatting schrijven",
+      "forChat": "Vraag wat je wilt over deze video",
+      "forExplain": "Laat een woord of een regel uitleggen",
+      "pickFirst": "Kies eerst wie er antwoordt: een programma dat je al gebruikt, zoals Claude Code, een gratis model op je computer, of je eigen sleutel. Er wordt niets verstuurd voordat je iets vraagt.",
+      "lookAgain": "Opnieuw controleren",
+      "goesTo": "Als je iets vraagt, gaat wat er in de video wordt gezegd naar {name}.",
+      "goesToApp": "Als je iets vraagt, krijgt {name} wat er in de video wordt gezegd.",
+      "goesToOther": "Als je iets vraagt, gaat wat er in de video wordt gezegd naar {name} op een andere computer.",
+      "goesToCosts": "Als je iets vraagt, gaat wat er in de video wordt gezegd naar {name}, en dat kan je geld kosten.",
+      "language": "Taal kiezen",
+      "whichLanguage": "In welke taal?",
+      "yours": "Jouw talen",
+      "allLanguages": "Alle talen",
+      "writtenIn": "Taal: {language}",
+      "reading": "{by} leest het transcript",
+      "writing": "{by} schrijft",
+      "stop": "Stoppen",
+      "stopped": "Gestopt voordat het af was.",
+      "again": "Opnieuw vragen",
+      "anew": "Opnieuw schrijven",
+      "by": "Door {by}",
+      "canRead": "{name} kan alles lezen.",
+      "use": "{name} gebruiken",
+      "trouble": {
+        "missing": "{by} staat niet op deze computer of is uitgeschakeld.",
+        "outdated": "{by} is te oud om veilig met Arroxy te gebruiken. Werk het eerst bij.",
+        "signed_out": "{by} is niet aangemeld of accepteert de sleutel niet.",
+        "limit": "{by} heeft de limiet bereikt.",
+        "unreachable": "{by} is niet bereikbaar.",
+        "no_such_model": "{by} wordt niet meer aangeboden. Kies een ander model.",
+        "too_long": "De tekst van deze video is langer dan {by} kan lezen.",
+        "changed": "{by} is intussen naar een ander adres verhuisd of kan nu geld kosten, dus er is niets verstuurd.",
+        "failed": "{by} gaf geen antwoord."
+      },
+      "chatHint": "Antwoorden komen uit wat er in de video wordt gezegd, met bij elk punt de tijd.",
+      "ready": "Kant-en-klare vragen",
+      "ask": "Vraag iets over deze video",
+      "send": "Vraag stellen",
+      "newChat": "Nieuwe chat",
+      "newTitle": "Nieuwe chat beginnen?",
+      "newBody": "{count, plural, one {Je vraag en het antwoord erop worden} other {Je # vragen en de antwoorden erop worden}} definitief verwijderd. De samenvatting blijft.",
+      "newNo": "Deze chat behouden",
+      "newYes": "Nieuwe chat",
+      "more": "Vraag er meer over",
+      "about": "Over wat er op {time} wordt gezegd: {question}"
+    }
   },
   "agents": {
     "title": "MCP-server",
@@ -1448,7 +1868,9 @@
       "source": {
         "uploaded": "Uit de ondertiteling van de uploader",
         "automatic": "Uit de automatische ondertiteling van de site",
-        "file": "Uit de eigen ondertiteling van je bestand"
+        "file": "Uit de eigen ondertiteling van je bestand",
+        "speech": "Geschreven op basis van de audio",
+        "translated": "Een vertaling"
       },
       "made": "gemaakt op {when}",
       "find": "Zoeken in het transcript",
@@ -1824,6 +2246,12 @@
     "rework": {
       "title": "{count, plural, one {# download opnieuw maken?} other {# downloads opnieuw maken?}}",
       "body": "De bestanden worden aangepast aan je laatste keuzes; de oude bestanden gaan naar de prullenbak."
+    },
+    "forgets": {
+      "line": "Definitief verwijderd: {what}.",
+      "texts": "{count, plural, one {# door Arroxy gemaakt transcript} other {# door Arroxy gemaakte transcripten}}",
+      "summaries": "{count, plural, one {# samenvatting} other {# samenvattingen}}",
+      "chats": "{count, plural, one {# chat} other {# chats}}"
     }
   },
   "profiles": {
@@ -1918,6 +2346,8 @@
       "computer": "Deze computer",
       "library": "Bibliotheek",
       "explore": "Verkennen",
+      "ai": "AI",
+      "voice": "Typen met je stem",
       "downloads": "Downloads",
       "speed": "Snelheid",
       "limits": "Sitelimieten",
@@ -2141,6 +2571,7 @@
     },
     "other": "Overig",
     "movedFiles": "Verplaatste bestanden",
+    "notesGroup": "Notities",
     "lookInHint": "Als een bestand dat Arroxy heeft gemaakt wordt verplaatst of hernoemd, zoekt Arroxy het in deze mappen en in de mappen waarin het downloadt. Als je ‘Bestand aanwijzen’ gebruikt voor een verplaatst bestand, wordt de bijbehorende map hier toegevoegd.",
     "lookInAdd": "Map toevoegen…",
     "lookInAddTitle": "Map toevoegen om in te zoeken",
@@ -2253,6 +2684,8 @@
       "reset": "fabrieksinstellingen wissen leegmaken herstellen opnieuw beginnen",
       "encoders": "crf cq bitrate encoder",
       "title_language": "youtube vertaald vertaalde vertaling origineel originele videotitel titeltaal",
+      "your_languages": "vertalen vertaling samenvatting samenvatten uitleggen uitleg antwoord",
+      "notes_folder": "obsidian kluis vault markdown md exporteren export",
       "load_limit": "afspeellijst batch aantal",
       "speed_limit": "bandbreedte beperken begrenzen langzamer mbps mbit",
       "route": "vpn proxy socks http tor internet",
@@ -2281,13 +2714,239 @@
       },
       "site_key": {
         "tumblr": "api sleutel key"
-      }
+      },
+      "aiServices": "ai chatgpt openai claude anthropic codex opencode ollama lm studio openrouter api sleutel key llm taalmodel lokaal model account inloggen",
+      "answers_model": "ai llm taalmodel samenvatting samenvatten vraag vragen chat denkinspanning effort nadenken redeneren",
+      "answer_length": "ai samenvatting antwoord kort lang uitgebreid beknopt lengte",
+      "ready_questions": "ai chat prompt sjabloon template snelle vraag knop samenvatting hoofdstukken quiz overhoren",
+      "translator": "ai vertaling vertalen vertaler taal",
+      "play_in": "speler player openen vlc dubbelklikken dubbelklik kijken luisteren afspelen"
     },
     "pinnedHint": "Met de punaise naast een keuze blijft die op deze pagina staan, in “Voor deze keer” en bovenaan elk profiel en elke download.",
     "pinnedNone": "Er is niets vastgezet.",
     "tips": "Tips",
     "canDoHint": "Wat je misschien nog niet kent, steeds met een korte animatie.",
-    "canDoOpen": "Openen"
+    "canDoOpen": "Openen",
+    "models": {
+      "title": "Spraak en vertaling",
+      "hint": "Op deze computer, gratis en zonder account. Wat je nodig hebt, wordt de eerste keer vanzelf opgehaald.",
+      "speech": "Spraak naar tekst",
+      "translation": "Vertaling",
+      "notHere": "Nog niet op deze computer",
+      "about": "Van {by}. Klein, snel op elke computer, en haalt alleen de talen op die je gebruikt.",
+      "knows": "Goed in {good, plural, one {# taal} other {# talen}}{weak, plural, =0 {.} one {; # andere is misschien minder nauwkeurig.} other {; # andere zijn misschien minder nauwkeurig.}}",
+      "add": "Taal toevoegen",
+      "unknown": "{model} kent deze taal niet.",
+      "lessExact": "Misschien minder nauwkeurig",
+      "wrong": "Minder nauwkeurig: ongeveer {wrong} van de 100 woorden zijn fout",
+      "remove": "{languages} van deze computer verwijderen",
+      "getting": "{languages} ophalen",
+      "stop": "Stoppen",
+      "failed": "Ophalen mislukt: {languages}.",
+      "noServer": "De server heeft de bestanden niet verstuurd. Probeer het later opnieuw.",
+      "again": "Opnieuw proberen",
+      "rest": "Andere talen komen vanzelf als een video ze nodig heeft.",
+      "ownAi": "Je eigen AI kan ook vertalen: kies die op de plek waar je vertaalt.",
+      "noRoom": "Op de schijf met de gegevens van Arroxy moet {size} vrij zijn.",
+      "removeAll": "Alles verwijderen",
+      "noAnswer": "Geen antwoord. Controleer je internetverbinding en een eventuele VPN of proxy, en probeer het opnieuw.",
+      "gettingMore": "Ophalen wat een video nodig heeft",
+      "here": "Op deze computer",
+      "gettingOne": "Wordt opgehaald",
+      "notSaved": "Arroxy kon de bestanden niet opslaan. Controleer de schijf met de gegevens van Arroxy en probeer het opnieuw.",
+      "voices": "Stemmen",
+      "bigger": "Grotere modellen zoeken"
+    },
+    "ai": {
+      "services": "AI-diensten",
+      "servicesHint": "Ze schrijven samenvattingen, beantwoorden vragen en vertalen. Gebruik er zoveel als je wilt.",
+      "checked": "Gecontroleerd: {when}",
+      "checkAll": "Alles opnieuw controleren",
+      "add": "Dienst toevoegen",
+      "group": {
+        "agent": "Je programma's",
+        "computer": "Op deze computer",
+        "key": "Door jou toegevoegd"
+      },
+      "standing": {
+        "off": "Uit",
+        "checking": "Controleren…",
+        "signingIn": "Aanmelden…",
+        "needsKey": "Heeft een sleutel nodig",
+        "ready": "Gereed",
+        "running": "Draait",
+        "keyWorks": "Sleutel werkt",
+        "signedIn": "Aangemeld · {plan}",
+        "signedOut": "Niet aangemeld",
+        "keyRefused": "Sleutel geweigerd",
+        "notInstalled": "Niet geïnstalleerd",
+        "notRunning": "Draait niet",
+        "noAnswer": "Niet bereikbaar",
+        "limit": "Limiet bereikt",
+        "limitUntil": "Limiet bereikt tot {time}",
+        "outdated": "Te oud",
+        "failed": "Er is iets misgegaan"
+      },
+      "standsAs": "{name}: {state}",
+      "showEmail": "E-mailadres weergeven",
+      "version": "v{version}",
+      "more": "Meer opties voor {name}",
+      "addAccount": "Nog een account toevoegen",
+      "openSite": "Website",
+      "getIt": "{name} downloaden",
+      "openKeys": "Pagina met je sleutels",
+      "remove": "Uit Arroxy verwijderen",
+      "use": "{name} gebruiken",
+      "offHint": "Uitgeschakeld. De modellen hiervan verschijnen niet als je een model kiest.",
+      "lookAgain": "Opnieuw controleren",
+      "signIn": "Aanmelden",
+      "way": {
+        "signingIn": "Wacht tot je klaar bent met aanmelden in je browser",
+        "signIn": "Meld je aan om dit te gebruiken",
+        "signInHint": "{name} opent een eigen pagina in je browser.",
+        "signInThere": "Voer in een terminal “opencode auth login” uit en controleer daarna opnieuw.",
+        "keyRefused": "{name} heeft deze sleutel geweigerd",
+        "keyRefusedHint": "Misschien bevat de sleutel een typefout of is hij niet meer geldig. Plak hieronder een andere.",
+        "needsKey": "{name} vraagt om een sleutel",
+        "needsKeyHint": "Voeg hieronder de sleutel toe die je van de eigenaar hebt gekregen.",
+        "missing": "{name} staat niet op deze computer",
+        "missingHint": "Installeer het vanaf de website en controleer daarna opnieuw.",
+        "missingAppHint": "Installeer de app vanaf de website, download daarin een model en controleer daarna opnieuw.",
+        "outdated": "Deze versie van {name} is te oud",
+        "outdatedHint": "Werk het bij en controleer daarna opnieuw.",
+        "notRunning": "{name} draait niet",
+        "openApp": "Open de app en controleer daarna opnieuw. Heb je de app niet, download die dan vanaf de website.",
+        "startServer": "Open de app, ga naar Developer en start de server. Heb je de app niet, download die dan vanaf de website.",
+        "noAnswer": "{name} is niet bereikbaar",
+        "noAnswerHint": "Kijk of je internetverbinding werkt en controleer daarna opnieuw.",
+        "noAnswerAddress": "Controleer het adres en kijk of de server draait.",
+        "limit": "Je limiet voor {name} is voorlopig bereikt",
+        "limitUntil": "Vanaf {time} werkt het vanzelf weer. Kies tot die tijd een ander model.",
+        "limitHint": "De limiet is bereikt of er staat geen geld meer op het account. Kies een ander model tot dat verandert.",
+        "failed": "{name} kan nu niet antwoorden",
+        "failedHint": "Controleer het zo meteen opnieuw."
+      },
+      "account": "Arroxy stelt vragen met dit account, binnen de limieten ervan.",
+      "accountCosts": "Gebruikt wat je in {name} hebt ingesteld. Antwoorden kunnen daar geld kosten.",
+      "accountName": "Account",
+      "manage": "Beheren",
+      "switchAccount": "Van account wisselen",
+      "signOut": "Afmelden",
+      "advanced": "Geavanceerd",
+      "name": "Naam",
+      "nameHint": "Zie je als je een model kiest",
+      "colour": "Kleur",
+      "colourHint": "Houdt twee accounts uit elkaar",
+      "colours": {
+        "none": "Geen kleur",
+        "blue": "Blauw",
+        "green": "Groen",
+        "orange": "Oranje",
+        "pink": "Roze",
+        "purple": "Paars"
+      },
+      "address": "Adres",
+      "addressOf": "Adres van {name}",
+      "addressForgets": "Bij een nieuw adres wordt de sleutel vergeten",
+      "notAddress": "Arroxy kan dit adres niet gebruiken. Het moet eruitzien als https://example.com/v1.",
+      "notAddressOrKey": "Arroxy kan dit adres niet met deze sleutel gebruiken. Kopieer ze allebei volledig. Een sleutel gaat alleen naar een adres dat met https begint, of naar een adres in je eigen netwerk.",
+      "key": {
+        "name": "Sleutel",
+        "kept": "Wordt op deze computer bewaard en nooit meer getoond",
+        "maybe": "Alleen als de server erom vraagt",
+        "get": "Een sleutel aanvragen bij {name}",
+        "paste": "Plak een sleutel",
+        "field": "Sleutel voor {name}",
+        "connect": "Verbinden",
+        "notOne": "Dit is geen sleutel. Kopieer de hele sleutel en niets anders, en plak die opnieuw.",
+        "notHere": "Arroxy kan deze sleutel hier niet gebruiken. Kopieer de hele sleutel en niets anders. Een sleutel gaat alleen naar een adres dat met https begint, of naar een adres in je eigen netwerk.",
+        "replace": "Vervangen",
+        "add": "Sleutel toevoegen",
+        "forget": "Vergeten"
+      },
+      "models": "Modellen",
+      "inCloud": "In de cloud, kan geld kosten",
+      "modelsHint": "Kies er een onder “Welk model wat doet”.",
+      "findModel": "Model zoeken",
+      "showAll": "{count, plural, one {Het enige model weergeven} other {Alle {count, number} modellen weergeven}}",
+      "showFewer": "Minder weergeven",
+      "noMatch": "Geen modellen gevonden.",
+      "noModels": "{name} biedt geen modellen aan.",
+      "noModelsApp": "{name} heeft nog geen modellen. Download daar een model en controleer daarna opnieuw.",
+      "typeMore": "{count, plural, one {En nog één: typ om het te vinden} other {En nog {count, number}: typ om ze te vinden}}",
+      "addHint": "Een bedrijf waarvan je een sleutel hebt, of een eigen AI-server.",
+      "youPay": "Je betaalt {name} voor wat je gebruikt.",
+      "ownAddress": "Je eigen server",
+      "ownAddressHint": "Elke server met een OpenAI-compatibel adres, zoals llama.cpp of vLLM.",
+      "nameIfAny": "Naam (optioneel)",
+      "keyIfAny": "Sleutel (optioneel)",
+      "addIt": "Toevoegen",
+      "back": "Terug",
+      "which": "Welk model wat doet",
+      "main": "Hoofdmodel",
+      "mainHint": "Schrijft samenvattingen en antwoorden. Je kunt het ook wijzigen op de plek waar je het gebruikt.",
+      "mistakes": "Fouten opsporen",
+      "mistakesHint": "Een klein gratis model is vaak genoeg.",
+      "sameAsMain": "Zelfde als hoofdmodel",
+      "noMain": "Nog geen hoofdmodel. Kies er hierboven een, of kies hier een model.",
+      "translating": "Vertalen",
+      "translatingHint": "Een kleine vertaler is genoeg voor de meeste video's.",
+      "ownTranslatorHint": "Op deze computer, klein en gratis",
+      "noModelYet": "Nog geen model",
+      "choose": "Model kiezen",
+      "modelFor": "{name}: {model}",
+      "answeredBy": "AI-model: {model}",
+      "effort": "Denkinspanning",
+      "effortHint": "Een hogere stand beantwoordt moeilijke vragen beter, maar langzamer, en verbruikt meer van je limieten",
+      "effortOf": "Denkinspanning van {model}",
+      "efforts": {
+        "low": "Laag",
+        "medium": "Gemiddeld",
+        "high": "Hoog"
+      },
+      "noneYet": "Nog geen modellen. Stel eerst een AI-dienst in.",
+      "serviceGone": "De AI die je had gekozen, is verwijderd. Kies een ander model.",
+      "open": "AI-instellingen",
+      "setUp": "AI instellen",
+      "whose": {
+        "agent": "Via je {name}",
+        "computer": "Op deze computer, in {name}",
+        "cloud": "In de cloud, via {name}",
+        "elsewhere": "Op een andere computer, in {name}",
+        "key": "Met je sleutel van {name}",
+        "address": "Op {name}",
+        "second": "Met {name}"
+      },
+      "translatedBy": "Vertaler: {model}",
+      "languages": {
+        "read": "Je leest",
+        "none": "Nog geen",
+        "first": "Samenvattingen en uitleg krijg je in het {language}",
+        "makeFirst": "{language} als eerste zetten",
+        "isFirst": "{language}, de eerste",
+        "remove": "{language} verwijderen",
+        "add": "Toevoegen"
+      },
+      "answers": "Antwoorden",
+      "length": "Lengte",
+      "lengthHint": "Vanaf de volgende samenvatting of het volgende antwoord. Uitleg is altijd kort.",
+      "lengths": {
+        "short": "Kort",
+        "normal": "Normaal",
+        "detailed": "Uitgebreid"
+      },
+      "ready": {
+        "hint": "De knoppen boven het vraagveld van een chat over een video",
+        "add": "Eigen vraag toevoegen",
+        "name": "Naam op de knop",
+        "nameExample": "Gereedschap",
+        "ask": "Wat er wordt gevraagd",
+        "askExample": "Noem al het gereedschap met de prijs erbij",
+        "save": "Toevoegen",
+        "delete": "{name} verwijderen",
+        "deleted": "“{name}” verwijderd"
+      }
+    }
   },
   "sites": {
     "forgetAll": "{count, plural, one {De regel voor # site verwijderen} other {Alle # verwijderen}}",
@@ -2386,6 +3045,7 @@
     "noSiteMatches": "Geen sites gevonden.",
     "empty": "Geen site heeft een eigen aanmelding of profiel",
     "emptyHint": "Meld je aan waar een video een account vereist. Geef een site een eigen profiel om daar anders te downloaden.",
+    "default": "Standaard ({value})",
     "cookiesFile": {
       "how": "Hoe kom ik aan een cookies.txt-bestand?",
       "title": "Zo kom je aan een cookies.txt-bestand",
@@ -2821,7 +3481,23 @@
     "find": "Zoeken",
     "toggleSidebar": "Zijbalk tonen of verbergen",
     "closePane": "Zijpaneel sluiten",
-    "paneDownload": "Downloaden"
+    "paneDownload": "Downloaden",
+    "textPlay": "Afspelen of pauzeren",
+    "textBefore": "Vorige regel",
+    "textAgain": "Regel herhalen",
+    "textAfter": "Volgende regel",
+    "playerBack5": "5 seconden terug",
+    "playerOn5": "5 seconden vooruit",
+    "playerBack10": "10 seconden terug",
+    "playerOn10": "10 seconden vooruit",
+    "playerLouder": "Harder",
+    "playerQuieter": "Zachter",
+    "playerMute": "Geluid aan of uit",
+    "playerFull": "Volledig scherm aan of uit",
+    "playerSlower": "Langzamer",
+    "playerFaster": "Sneller",
+    "playerWords": "Ondertiteling aan of uit",
+    "playerSmall": "Video terugzetten in de details"
   },
   "chooser": {
     "paneOfList": "Kiezen uit {kind, select, playlist {de afspeellijst} album {het album} mix {de Mix} uploads {het kanaal} liked {de gelikete video's} watch_later {de lijst met video's om later te bekijken} channel {het kanaal} tab {het kanaal} search {de zoekresultaten} show {de show} feed {de feed} gallery {de galerij} post {de post} other {de afspeellijst}}",
@@ -2925,6 +3601,14 @@
       "planned": "Gepland · in een latere release",
       "later": "Later · nog geen datum"
     },
+    "here": "{feature}, op komst",
+    "own": {
+      "edit": {
+        "name": "Bewerken",
+        "heading": "Een woord verbeteren",
+        "body": "Klik op een woord en typ het juiste. De ondertiteling verandert mee."
+      }
+    },
     "points": "In het kort",
     "also": {
       "soon": "Ook binnenkort:",
@@ -2978,7 +3662,7 @@
       "name": "Zelf hosten",
       "heading": "Draai Arroxy op een NAS of een thuisserver",
       "body": "Zet Arroxy op een NAS of een thuisserver, zodat het blijft downloaden terwijl je computer slaapt, en gebruik het vanaf al je apparaten.",
-      "point1": "Stel je profielen en abonnementen in vanuit een bestand, en Arroxy zorgt ervoor dat ze blijven overeenkomen met dat bestand",
+      "point1": "Het volledige venster van Arroxy opent in je browser, op een eigen adres",
       "point2": "Het draait zonder de desktop-app, dus de server heeft geen scherm nodig"
     },
     "browserExtension": {
@@ -2988,12 +3672,26 @@
       "point1": "De extensie communiceert alleen met Arroxy op deze computer",
       "point2": "De download gebruikt je profielen, dus het bestand wordt zoals jij het wilt"
     },
+    "textSearch": {
+      "name": "Sites doorzoeken",
+      "heading": "Doorzoek YouTube, YouTube Music en meer",
+      "body": "Typ in plaats van een link wat je zoekt. Arroxy toont een lijst met wat het vindt op de sites die je inschakelt, klaar om te downloaden.",
+      "point1": "Jij kiest welke sites Arroxy doorzoekt; zolang je niets kiest, doorzoekt het er geen",
+      "point2": "Met filters verfijn je de resultaten, net als in de bibliotheek"
+    },
+    "musicServices": {
+      "name": "Muzieklijsten",
+      "heading": "Download een hele lijst met nummers in één keer",
+      "body": "Plak de titels van nummers, één per regel, of open een afspeellijst die als bestand is opgeslagen. Arroxy zoekt elk nummer op de muzieksites die je inschakelt.",
+      "point1": "Exportify, een gratis website, slaat een Spotify-afspeellijst op als zo'n bestand",
+      "point2": "Bij elk nummer zie je welk resultaat is gekozen, zodat je een verkeerde keuze kunt herstellen"
+    },
     "studio": {
       "name": "Studio",
-      "heading": "Gifs maken, beeld bijsnijden en ondertiteling inbranden",
-      "body": "Via het menu “…” van een voltooide download kun je die nu al bijknippen of converteren, of de audio eruit halen. Met Studio komen daar gifs, bijsnijden, snelheid aanpassen en ingebrande ondertiteling bij, en het gaat ook werken met bestanden die Arroxy niet heeft gedownload.",
-      "point1": "Jij kiest wat er moet gebeuren en Arroxy doet het; je hoeft geen opdrachten te schrijven",
-      "point2": "Het werkt vanuit de app, de CLI en je AI-agent"
+      "heading": "Maak een nieuwe video van een video die je al hebt",
+      "body": "Studio wordt een pagina om aan een video te werken: zet ondertiteling vast in het beeld, verbeter de woorden ervan, knip zinnen weg die je niet nodig hebt en scheid een stem van de muziek. Gifs, bijsnijden en snelheid aanpassen komen later.",
+      "point1": "Het maakt een kopie, van een download of een eigen bestand, en laat het origineel zoals het is",
+      "point2": "Bijknippen, Audio extraheren en Converteren staan al in het menu “…” van een voltooide download"
     },
     "automations": {
       "name": "Automatiseringen",
@@ -3005,8 +3703,9 @@
     "plugins": {
       "name": "Plug-ins",
       "heading": "Geef Arroxy meer mogelijkheden",
+      "body": "Plug-ins voegen nieuwe sites toe, nieuwe manieren om downloads te verwerken, acties na een download en eigen schermen. De makers van Arroxy controleren elke plug-in op de lijst van Arroxy. Andere kun je pas installeren nadat je dat hebt aangezet, en elke plug-in kan alles doen wat een programma op je computer kan.",
       "point1": "De opties ervan verschijnen in de app, de CLI en je AI-agent",
-      "point2": "Alleen te installeren vanaf deze computer"
+      "point2": "Je installeert ze op deze computer, nooit vanaf een ander apparaat"
     },
     "vocalSeparation": {
       "name": "Stemscheiding",
@@ -3059,9 +3758,9 @@
     },
     "telegram": {
       "heading": "Bedien Arroxy vanuit Telegram",
-      "body": "Je zou Arroxy in Telegram een link kunnen sturen, zien hoe het met je downloads gaat en een bericht krijgen als er een klaar is. Er is nog niets besloten: jouw stem helpt.",
-      "point1": "Het zou via je eigen Telegram-bot werken",
-      "point2": "Alleen jij zou je Arroxy via die bot kunnen bereiken"
+      "body": "Stuur Arroxy een link in Telegram, zie hoe het met je downloads gaat en krijg een bericht als er een klaar is.",
+      "point1": "Het werkt via je eigen Telegram-bot",
+      "point2": "Alleen jij kunt je Arroxy via die bot bereiken"
     },
     "fileHosts": {
       "name": "Filehosters",
@@ -3089,6 +3788,153 @@
       "body": "Meld je aan bij een cloudopslagdienst die je gebruikt, kies bestanden of hele mappen, en Arroxy downloadt ze naar je computer.",
       "point1": "Alleen van je cloudopslag naar je computer; Arroxy verandert niets in je cloudopslag",
       "point2": "Je kunt je op elk moment afmelden bij een cloudopslagdienst, en de bestanden die je hebt gedownload, blijven bewaard"
+    },
+    "listen": {
+      "name": "Luisteren",
+      "heading": "Laat een video in jouw taal aan je voorlezen",
+      "body": "Arroxy leest een transcript of de vertaling ervan voor met een stem op je computer, zodat je een video kunt volgen zonder te kijken.",
+      "point1": "Het werkt met de tekst die je al hebt",
+      "point2": "De stem draait op je computer"
+    },
+    "speechModels": {
+      "name": "Grotere modellen",
+      "heading": "Betere transcripten en meer talen",
+      "body": "Je kunt dan een groter model kiezen om spraak in tekst om te zetten, uit een lijst die je kunt doorzoeken. Zo'n model kost meer ruimte en tijd, en maakt minder fouten.",
+      "point1": "Voor talen die het ingebouwde model slecht of helemaal niet kent",
+      "point2": "Je kiest zelf welk model je ophaalt, en je kunt het ook weer verwijderen"
+    },
+    "severalVideos": {
+      "name": "Meerdere tegelijk",
+      "heading": "Lees en doorzoek geselecteerde video's op één plek",
+      "body": "Selecteer een paar downloads en open wat erin wordt gezegd op één pagina, zoals dat ook met een afspeellijst kan.",
+      "point1": "Eén zoekopdracht voor allemaal",
+      "point2": "Maak of vertaal alle ontbrekende teksten in één keer"
+    },
+    "speakers": {
+      "name": "Wie er spreekt",
+      "heading": "Zie wie wat zegt",
+      "body": "Arroxy geeft in een transcript aan waar iemand anders begint te spreken, en je kunt de sprekers een naam geven.",
+      "point1": "Handig voor interviews, podcasts en vergaderingen",
+      "point2": "Het draait op je computer"
+    },
+    "noteApps": {
+      "name": "Anki en SiYuan",
+      "heading": "Bewaar woorden en regels op de plek waar je ze leert",
+      "body": "Sla een woord, een regel of een uitleg uit een video direct op in Anki als kaart, of in SiYuan als notitie.",
+      "point1": "Naast opslaan in Obsidian",
+      "point2": "Bij alles blijft de bijbehorende tijd in de video staan"
+    },
+    "documents": {
+      "name": "Word en PDF",
+      "heading": "Bewaar wat er in een video wordt gezegd als document",
+      "body": "Sla een transcript, een vertaling of een samenvatting op als Word-bestand of PDF, klaar om af te drukken of door te sturen.",
+      "point1": "Met de titel, en met de link en de tijden als je die wilt",
+      "point2": "Tekst- en ondertitelingsbestanden blijven zoals ze zijn"
+    },
+    "playlistSummary": {
+      "name": "Lijstsamenvattingen",
+      "heading": "Ontdek wat er in een cursus of kanaal wordt gezegd",
+      "body": "Stel vragen over alle video's van een afspeellijst tegelijk, krijg er één samenvatting van en sla alle teksten samen op.",
+      "point1": "Antwoorden vermelden uit welke video ze komen",
+      "point2": "Het gebruikt de AI die je kiest"
+    },
+    "dubbing": {
+      "name": "Nasynchronisatie",
+      "heading": "Hoor een video in jouw taal",
+      "body": "Arroxy maakt een kopie van een video waarin een stem in een andere taal de spraak vervangt.",
+      "point1": "Het origineel blijft zoals het is",
+      "point2": "Je kunt de vertaling eerst verbeteren"
+    },
+    "recordCalls": {
+      "name": "Belgesprek opnemen",
+      "heading": "Bewaar wat er in een belgesprek is gezegd",
+      "body": "Neem een belgesprek op je computer op en krijg het transcript ervan.",
+      "point1": "Niets verlaat je computer",
+      "point2": "Je start en stopt het zelf"
+    },
+    "voiceNote": {
+      "name": "Spraaknotitie",
+      "heading": "Wat je zegt, wordt opgeschreven",
+      "body": "Arroxy neemt op wat je zegt en schrijft het op terwijl je praat.",
+      "point1": "Je start en stopt het zelf",
+      "point2": "De spraak wordt op je computer omgezet in tekst"
+    },
+    "watchFolder": {
+      "name": "Map in de gaten houden",
+      "heading": "Een transcript voor elke nieuwe opname",
+      "body": "Zet een opname in een map. De tekst verschijnt ernaast.",
+      "point1": "Je bestanden blijven zoals ze zijn",
+      "point2": "Gratis, en de audio verlaat je computer nooit"
+    },
+    "typeByVoice": {
+      "name": "Typen met je stem",
+      "heading": "Praten in plaats van typen",
+      "body": "Druk op een toets en praat. Arroxy zet wat je zegt als tekst in de app die je gebruikt.",
+      "point1": "Het werkt in elke app",
+      "point2": "De spraak wordt op je computer omgezet in tekst"
+    },
+    "findMistakes": {
+      "name": "Fouten opsporen",
+      "heading": "Laat AI de fouten opsporen",
+      "body": "AI markeert de woorden in een transcript die waarschijnlijk verkeerd zijn verstaan, elk met een beter woord ernaast.",
+      "point1": "Je zegt bij elk woord ja of nee",
+      "point2": "Je kiest welk AI-model de fouten opspoort, bijvoorbeeld een klein gratis model"
+    },
+    "makeTranscripts": {
+      "name": "Transcript maken",
+      "heading": "Lees wat er in een video zonder ondertiteling wordt gezegd",
+      "body": "Arroxy luistert op je computer naar een video of een audiobestand en schrijft op wat er wordt gezegd.",
+      "point1": "Gratis, en de audio verlaat je computer nooit",
+      "point2": "Werkt voor downloads en voor je eigen bestanden"
+    },
+    "translateTexts": {
+      "name": "Transcript vertalen",
+      "heading": "Lees het in je eigen taal",
+      "body": "Arroxy zet een vertaling onder elke regel van een transcript.",
+      "point1": "Vertaald op je computer, of door een AI die je kiest",
+      "point2": "De oorspronkelijke tekst blijft erbij staan"
+    },
+    "askVideo": {
+      "name": "Vraag over een video",
+      "heading": "Vraag wat er in een video wordt gezegd",
+      "body": "Stel een vraag, en een AI die je kiest, antwoordt op basis van het transcript van de video.",
+      "point1": "Gebruik een model op je computer, of je eigen account of sleutel",
+      "point2": "Er wordt niets verstuurd totdat je iets vraagt"
+    },
+    "openFiles": {
+      "name": "Bestanden openen",
+      "heading": "Open een video- of audiobestand vanaf je schijf",
+      "body": "Open één bestand zonder de map toe te voegen, en lees wat erin wordt gezegd.",
+      "point1": "Het bestand blijft ongewijzigd waar het is",
+      "point2": "Het blijft in de bibliotheek staan onder “Geopende bestanden”"
+    },
+    "artists": {
+      "name": "Artiesten",
+      "heading": "Een pagina voor elke artiest",
+      "body": "De albums en nummers die je van één artiest hebt, bij elkaar.",
+      "point1": "Je eigen muziekmappen horen er ook bij",
+      "point2": "Je hoeft niets in te stellen: Arroxy leest de namen in de bestanden"
+    },
+    "favourites": {
+      "name": "Favorieten",
+      "heading": "Favorieten en je eigen collecties",
+      "body": "Geef een hartje aan wat je geweldig vindt, en verzamel video's, nummers en cursussen onder een naam die je zelf kiest.",
+      "point1": "Een item kan in meerdere collecties zitten",
+      "point2": "Je bestanden blijven waar ze zijn"
+    },
+    "fromOtherApps": {
+      "name": "Uit een andere app",
+      "heading": "Neem over wat een andere app heeft opgeslagen",
+      "body": "Arroxy vindt wat andere downloaders op deze computer hebben opgeslagen, en toont het in de bibliotheek.",
+      "point1": "Er wordt niets verplaatst of gekopieerd",
+      "point2": "Arroxy downloadt dezelfde dingen niet nog een keer"
+    },
+    "everyFormat": {
+      "name": "Elk formaat afspelen",
+      "heading": "Ook oude video's speel je hier af",
+      "body": "AVI, WMV en andere formaten speel je af in Arroxy, geconverteerd terwijl je kijkt.",
+      "point1": "Je bestanden blijven zoals ze zijn",
+      "point2": "Tot die tijd gaan ze open in je eigen speler"
     }
   },
   "canDo": {
@@ -3140,11 +3986,28 @@
       "name": "Een bestand bijknippen of converteren",
       "what": "Open het menu ⋯ van een voltooide video: “Bijknippen”, “Audio extraheren” of “Converteren”. Je krijgt een kopie, en de video blijft bewaard."
     },
+    "own_folder": {
+      "name": "Video's die je al hebt",
+      "what": "Klik in de bibliotheek op “Map toevoegen…”. Je eigen video's en muziek verschijnen naast je downloads, en Arroxy wijzigt de bestanden nooit."
+    },
+    "course": {
+      "name": "Een cursus volgen",
+      "what": "Voeg een map met lessen toe aan de bibliotheek en klik daarna op “Er een cursus van maken”. De lessen worden na elkaar afgespeeld, en Arroxy onthoudt waar je was gestopt. Zijn de bestanden genummerd, dan wordt de map vanzelf een cursus."
+    },
+    "note": {
+      "name": "Notities terwijl je kijkt",
+      "what": "Druk op N of klik op het potlood in de speler, en typ. De notitie bewaart de tijd en het beeld, in een map die je kiest."
+    },
+    "said": {
+      "name": "Terugvinden waar het werd gezegd",
+      "what": "Zoek in Transcripten naar een woord. Arroxy toont de video's waarin het wordt gezegd, en opent ze precies op die plek."
+    },
     "group": {
       "ways": "Manieren om te downloaden",
       "just": "Precies wat je wilt",
       "meanwhile": "Terwijl je iets anders doet",
-      "after": "Na het downloaden"
+      "after": "Na het downloaden",
+      "library": "In je bibliotheek"
     },
     "more": "En meer",
     "go": {
@@ -3156,6 +4019,9 @@
       "profile": "“Alleen audio” weergeven",
       "more": "Weergeven in Downloads",
       "lastVideo": "Je laatste video openen",
+      "library": "De bibliotheek openen",
+      "folders": "Mappen openen",
+      "transcripts": "Transcripten openen",
       "inApp": "Dit vind je in de Arroxy-app op je computer."
     },
     "smaller": {
@@ -3188,7 +4054,13 @@
       "line2": "Neem 500 gram bloem en een beetje zout.",
       "line3": "Nu het water, niet te koud.",
       "line4": "Nog wat bloem op tafel, zodat het niet plakt.",
-      "line5": "Laat het een uur rusten."
+      "line5": "Laat het een uur rusten.",
+      "folder": "Familievideo's",
+      "course": "Gitaar voor beginners",
+      "lesson1": "Zo houd je de gitaar vast",
+      "lesson2": "Je eerste akkoorden",
+      "lesson3": "Een heel liedje",
+      "noteText": "Duim achter de hals"
     },
     "used": "Dit gebruik je al"
   },
@@ -3258,6 +4130,22 @@
       "lead": "Je hebt ruimte voor de tabel.",
       "text": "Die toont meer downloads tegelijk, met grootte, snelheid en map.",
       "try": "De tabel uitproberen"
+    },
+    "own_folder": {
+      "lead": "Heb je al video's op je computer?",
+      "text": "Voeg de map met die video's toe aan de bibliotheek: ze verschijnen naast je downloads."
+    },
+    "course": {
+      "lead": "Leer je met video's?",
+      "text": "Voeg in de bibliotheek een map met lessen toe en maak er een cursus van: ze worden op volgorde afgespeeld, en Arroxy onthoudt waar je was gestopt."
+    },
+    "note": {
+      "lead": "Wil je een moment onthouden?",
+      "text": "Druk op N terwijl je een video afspeelt in de bibliotheek, en typ een notitie. Die bewaart de tijd en het beeld."
+    },
+    "said": {
+      "lead": "Zoek je iets wat in een video is gezegd?",
+      "text": "Zoek ernaar in Transcripten: Arroxy toont in welke video's het wordt gezegd, en waar."
     }
   },
   "crash": {
@@ -3318,7 +4206,11 @@
       "embed_chapters": "Hoofdstukken kunnen nog niet aan het bestand zelf worden toegevoegd. Zet hoofdstukken uit om door te gaan.",
       "unsquare_cover": "Het bestand zelf kan nog niet worden gewijzigd om de vierkante hoes de oorspronkelijke vorm terug te geven. Behoud de vierkante hoes om door te gaan.",
       "repack": "Dit bestand kan nog niet rechtstreeks in die container worden gezet: een van de streams zou dan opnieuw worden gecodeerd of wegvallen. Kies een andere container om door te gaan."
-    }
+    },
+    "several": "{count, plural, one {# bestand} other {# bestanden}}",
+    "copiesNote": "Maakt een kopie naast elk bestand; de bestanden blijven zoals ze zijn.",
+    "notOfSeveral": "Deze keuzes zouden het bestand zelf wijzigen. Doe dat bestand voor bestand, of kies een ander formaat.",
+    "makeCopies": "Kopieën maken"
   },
   "askLanguage": {
     "ask": "De makers van Arroxy laten weten dat je het in het {language} wilt? Dit verstuurt de code van die taal, je Arroxy-versie, je systeem en de taal waarin je Arroxy gebruikt, en verder niets.",
@@ -3418,5 +4310,64 @@
     "anyway": "Toch downloaden",
     "added": "Toegevoegd",
     "unread": "Arroxy kon niet achterhalen welke het zijn."
+  },
+  "playing": {
+    "play": "Afspelen",
+    "playIt": "{title} afspelen",
+    "show": "Details weergeven",
+    "next": "Volgende",
+    "before": "Vorige",
+    "float": "De video over de pagina heen weergeven",
+    "close": "Stoppen en sluiten",
+    "upNext": "Volgende: {title}",
+    "startNow": "Nu afspelen",
+    "cancel": "Annuleren",
+    "nothing": "Hierin staat niets om af te spelen",
+    "goOn": "Verdergaan",
+    "left": "Nog {time}",
+    "progress": "{count, number} van {total, number} {how, select, played {afgespeeld} other {bekeken}}",
+    "part": "{word, select, lessons {Les} tracks {Nummer} episodes {Aflevering} videos {Video} other {Item}} {number, number}: {title}",
+    "seen": "Helemaal afgespeeld",
+    "takeOff": "{title} uit deze rij halen",
+    "heading": "Afspelen",
+    "mark": "Markeren als afgespeeld",
+    "unmark": "Markeren als niet afgespeeld",
+    "markAll": "Alles in {title} markeren als afgespeeld",
+    "unmarkAll": "Alles in {title} markeren als niet afgespeeld",
+    "backBy": "{count, plural, one {# seconde terug} other {# seconden terug}}",
+    "onBy": "{count, plural, one {# seconde vooruit} other {# seconden vooruit}}",
+    "volume": "Volume",
+    "volumeIs": "Volume {volume}",
+    "silent": "Geluid uit",
+    "more": "Spelerinstellingen",
+    "skipSilence": "Stilte overslaan",
+    "skipSilenceHint": "Stille delen worden 4× zo snel afgespeeld",
+    "subtitles": {
+      "heading": "Ondertiteling",
+      "size": "Grootte",
+      "up": "Hoogte",
+      "ground": "Donkere achtergrond",
+      "shift": "Timing",
+      "shiftIs": "{seconds, number, ::sign-except-zero .0} s",
+      "earlier": "0,1 seconde eerder",
+      "later": "0,1 seconde later",
+      "shiftNone": "Terug naar de timing van het bestand zelf",
+      "second": "Tweede taal",
+      "secondNone": "Geen",
+      "sample": "Zo ziet de ondertiteling eruit"
+    },
+    "inDetails": "In de details",
+    "sideHint": "Naast de lijst",
+    "largeHint": "Vult de pagina, over de lijst heen",
+    "bringBack": "De video hier weergeven",
+    "note": "Notitie",
+    "noteAt": "Notitie bij {time}",
+    "notePlaceholder": "Schrijf een notitie",
+    "noteWithPicture": "Met het beeld erbij",
+    "noteSave": "Opslaan",
+    "noteFolder": "Notities gaan naar een map van jezelf, zoals een Obsidian-kluis.",
+    "notes": "Je notities",
+    "noteGoTo": "Naar {time} gaan",
+    "notesOpen": "De notitie openen"
   }
 }

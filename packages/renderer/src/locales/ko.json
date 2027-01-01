@@ -32,6 +32,7 @@
     "searchThese": "이 {word, select, lessons {강의} tracks {트랙} episodes {에피소드} videos {동영상} other {항목}} 중에서 검색",
     "unit": "{count, plural, other {개}}",
     "chip": {
+      "media": "전체",
       "videos": "동영상",
       "music": "음악",
       "podcasts": "팟캐스트",
@@ -62,6 +63,7 @@
       "files": "파일"
     },
     "things": "{count, plural, other {{word, select, lessons {강의} tracks {트랙} episodes {에피소드} videos {동영상} other {항목}} #개}}",
+    "sectionCount": "{total, number}개 중 {count, number}개",
     "thingsOf": "{total, plural, other {{word, select, lessons {강의} tracks {트랙} episodes {에피소드} videos {동영상} other {항목}} #개}} 중 {count}개",
     "ofAll": "{total}개 중 {count}개",
     "missing": "{count, plural, other {#개 받지 못함}}",
@@ -107,7 +109,8 @@
       "takenOut": "뺀 항목이 없습니다",
       "takenOutBody": "라이브러리에서 뺀 항목은 다시 넣을 때까지 여기에 남아 있습니다. 파일도 그대로 유지됩니다.",
       "missing": "누락된 항목이 없습니다",
-      "list": "이 목록에 항목이 없습니다"
+      "list": "이 목록에 항목이 없습니다",
+      "notNamed": "이름에 “{text}”이(가) 포함된 항목이 없습니다."
     },
     "fact": {
       "has": "보유",
@@ -135,6 +138,7 @@
       "staying": "{count, plural, other {#개가 남습니다}}",
       "stays": "{title}: {why}",
       "more": "{count, plural, other {외 #개}}",
+      "yours": "{count, plural, other {내 폴더에 있는 파일 #개는 원래 위치에 그대로 남습니다.}}",
       "unknown": "{count, plural, =0 {이전부터 있던 항목도 이동} other {이전부터 있던 항목 #개도 이동}}",
       "unknownWhy": "{count, plural, other {직접 추가한 것인지 Arroxy가 기록하기 전부터 있던 항목이므로, 선택하지 않으면 그대로 남습니다.}}",
       "why": {
@@ -156,7 +160,15 @@
     },
     "toast": {
       "takenOut": "{count, plural, =1 {라이브러리에서 뺐습니다: “{title}”. 파일은 그대로 있습니다.} other {라이브러리에서 #개를 뺐습니다. 파일은 그대로 있습니다.}}",
-      "getting": "{count, plural, other {누락된 #개를 다운로드하는 중}}"
+      "getting": "{count, plural, other {누락된 #개를 다운로드하는 중}}",
+      "allSaid": "이미 스크립트가 있거나, 스크립트를 만들 내용이 없습니다.",
+      "allTranslated": "{count, plural, other {번역할 내용이 없습니다. 이미 {language} 스크립트나 번역이 있습니다.}}",
+      "translating": "{count, plural, =1 {이미 {language}(으)로 번역하는 중입니다.} other {이미 #개를 {language}(으)로 번역하는 중입니다.}}",
+      "noneToMake": "선택한 항목 중 지금 이 컴퓨터에 동영상이 있는 항목이 없습니다.",
+      "copies": "{count, plural, other {파일 #개를 만드는 중입니다. 완료되면 각 파일이 원본 동영상과 함께 표시됩니다.}}",
+      "copiesSome": "{count, plural, other {파일 #개를 만드는 중입니다.}} {kept, plural, other {#개는 선택한 옵션을 적용하면 파일 자체가 바뀌므로 그대로 두었습니다. 바꾸려면 각 항목의 세부 정보에서 하세요.}}",
+      "copiesNone": "사본을 만들지 않았습니다. 선택한 옵션을 적용하면 파일 자체가 바뀝니다. 바꾸려면 각 항목의 세부 정보에서 하세요.",
+      "copiesUnknown": "{all}개 중 {count}개를 시작한 뒤 Arroxy의 응답이 끊겼습니다. 나머지를 만들기 전에 “다운로드”를 확인하세요."
     },
     "viewAs": {
       "pictures": "이미지"
@@ -177,10 +189,18 @@
       "more": "{name} 추가 작업",
       "only": "이 폴더만 표시",
       "syncOne": "이 폴더 동기화",
+      "makeCourse": "강좌로 만들기",
+      "openCourse": "열기",
+      "openCourseName": "{name} 열기",
+      "courses": "안에 있는 강좌",
+      "moreCourses": "{count, plural, other {#개 더 보기}}",
       "forget": "{count, plural, other {찾을 수 없는 파일 #개의 기록 지우기}}",
+      "forgetAsk": "{count, plural, =1 {찾을 수 없는 파일의 기록을 지우시겠습니까?} other {찾을 수 없는 파일 #개의 기록을 지우시겠습니까?}}",
+      "forgetYes": "기록 지우기",
       "readAgain": "{count, plural, other {파일 #개 다시 읽기}}",
       "takeOut": "라이브러리에서 빼기…",
       "takeOutAsk": "“{name}” 폴더를 라이브러리에서 빼시겠습니까?",
+      "takeOutSays": "파일은 변경되지 않고 원래 위치에 그대로 남으며, 메모도 그대로 남습니다. 이 폴더의 재생 기록과 어떤 폴더가 강좌인지에 대한 정보는 지워집니다.",
       "takeOutYes": "빼기",
       "empty": "이미 가지고 있는 동영상이나 음악 폴더를 선택하면 다운로드한 항목과 함께 여기에 표시됩니다.",
       "in": "내 폴더",
@@ -190,7 +210,97 @@
         "offline": "드라이브 연결 안 됨"
       },
       "broken": "읽지 못함",
-      "dated": "파일 날짜"
+      "dated": "파일 날짜",
+      "manage": "내 폴더 관리"
+    },
+    "column": {
+      "what": "종류",
+      "single": "개별 항목",
+      "lists": "목록",
+      "videos": "개별 동영상",
+      "songs": "노래",
+      "playlist": "재생목록",
+      "album": "앨범",
+      "channel": "채널",
+      "said": "말한 내용",
+      "kept": "스크립트 있음",
+      "none": "스크립트 없음",
+      "noneLong": "스크립트 없음",
+      "allSites": "사이트 {count, number}개 모두 보기",
+      "clear": "지우기",
+      "order": "순서",
+      "on": "필터 {count, number}개 적용 중",
+      "collections": "컬렉션",
+      "hide": "필터 숨기기",
+      "show": "필터 표시"
+    },
+    "order": {
+      "newest": "최신순",
+      "oldest": "오래된 순",
+      "name": "이름순",
+      "name_back": "이름 역순",
+      "largest": "용량 큰 순",
+      "smallest": "용량 작은 순"
+    },
+    "makeTexts": "스크립트 만들기",
+    "details": {
+      "read": "읽기",
+      "make": "만들기",
+      "watchRead": "보면서 읽기",
+      "listenRead": "들으면서 읽기",
+      "ask": "묻기",
+      "searchIn": "말한 내용 검색",
+      "beside": "딸린 파일",
+      "besideMore": "{count, plural, other {파일 #개 더 보기}}",
+      "besideRest": "{count, plural, other {폴더에 #개 더 있음}}",
+      "comesFrom": "출처",
+      "holds": "포함된 항목",
+      "downloaded": "다운로드한 날짜: {day}",
+      "madeOn": "Arroxy에서 만든 날짜: {day}",
+      "theirs": "{count, plural, other {라이브러리에 있는 이 제작자의 항목 #개}} · {site}",
+      "allInFolder": "폴더 항목 모두 보기",
+      "again": "다시 다운로드",
+      "againHint": "다른 품질로, 자막과 함께, 또는 다른 프로필로",
+      "madeFrom": "원본 파일",
+      "madeOfIt": "이 항목으로 만든 것",
+      "transcripts": "{count, plural, other {스크립트}}",
+      "transcriptsToo": "스크립트 및 번역",
+      "others": "다른 파일",
+      "hasTranscript": "스크립트 있음",
+      "goOnWith": "이어서 재생: {word, select, lessons {강의} tracks {트랙} episodes {에피소드} videos {동영상} other {항목}} {number, number}",
+      "goOn": "이어서 재생"
+    },
+    "translate": {
+      "title": "어떤 언어로 번역하시겠습니까?",
+      "what": "여기서 스크립트가 있는 항목만 번역합니다. 번역은 원래 줄 바로 아래에 표시됩니다."
+    },
+    "pdf": {
+      "read": "여기서 읽기",
+      "close": "문서 닫기",
+      "details": "세부 정보",
+      "tools": "문서 도구",
+      "page": "페이지",
+      "ofPages": "/ {count, number}쪽",
+      "pageName": "{page, number}페이지",
+      "smaller": "축소",
+      "larger": "확대",
+      "fit": "너비에 맞추기",
+      "find": "문서에서 찾기",
+      "closeFind": "검색 닫기",
+      "found": "{count, number}개 중 {at, number}",
+      "looking": "검색 중…",
+      "notFound": "찾을 수 없음",
+      "before": "이전 검색 결과",
+      "next": "다음 검색 결과",
+      "elsewhere": "다른 앱에서 열기",
+      "opening": "여는 중…",
+      "broken": "파일이 손상되었거나 PDF가 아니어서 여기에 표시할 수 없습니다.",
+      "failed": "문서를 읽지 못했습니다.",
+      "again": "다시 시도",
+      "locked": "이 문서에는 비밀번호가 설정되어 있습니다.",
+      "password": "비밀번호",
+      "wrongPassword": "이 문서의 비밀번호가 아닙니다.",
+      "unlock": "열기"
     }
   },
   "transcripts": {
@@ -205,7 +315,317 @@
     "getAll": "{count, plural, =1 {동영상 #개의 자막 가져오기…} other {전체 동영상 #개의 자막 가져오기…}}",
     "places": "말한 부분",
     "morePlaces": "{count, plural, other {#곳 더 보기}}",
-    "description": "설명에서 찾음"
+    "description": "설명에서 찾음",
+    "about": "동영상을 글로 읽고, 이해하고, 배운 내용을 메모에 남기세요",
+    "start": {
+      "library": {
+        "name": "라이브러리에서 선택",
+        "hint": "{count, plural, other {스크립트가 있는 항목 #개}}",
+        "none": "아직 스크립트가 있는 항목이 없습니다"
+      },
+      "openFiles": {
+        "name": "파일 열기",
+        "hint": "동영상 또는 오디오"
+      },
+      "record": {
+        "name": "통화 녹음",
+        "hint": "나와 상대방의 목소리"
+      },
+      "memo": {
+        "name": "음성 메모",
+        "hint": "말하면 글로 적어 줍니다"
+      },
+      "watch": {
+        "name": "폴더 감시",
+        "hint": "새 녹음·녹화 파일 자동 처리"
+      }
+    },
+    "open": "동영상 또는 오디오 파일 열기",
+    "opening": "{count, plural, other {파일 #개 여는 중…}}",
+    "opened": "{count, plural, other {파일 #개를 열었습니다}}",
+    "dropHint": "이 페이지 아무 곳에나 파일을 끌어다 놓아도 됩니다.",
+    "dropInApp": "브라우저에서는 끌어다 놓은 파일의 위치를 Arroxy가 알 수 없습니다. “파일 열기”를 사용하세요.",
+    "away": {
+      "not_found": "이동되었거나 삭제됨",
+      "offline": "드라이브 연결 안 됨"
+    },
+    "takeOff": {
+      "title": "열었던 파일 목록에서 제거하시겠습니까?",
+      "body": "파일 자체는 원래 위치에 그대로 있습니다.",
+      "yes": "제거"
+    },
+    "read": "“스크립트”에서 열기",
+    "set": {
+      "have": "{total}개 중 {count}개에 스크립트 있음",
+      "search": "{count, plural, other {{word, select, lessons {강의} tracks {트랙} episodes {에피소드} videos {동영상} other {항목}} #개에서 검색}}",
+      "allHave": "{count, plural, =1 {스크립트가 있습니다} other {#개 모두 스크립트가 있습니다}}",
+      "noneYet": "아직 스크립트 없음",
+      "none": "아직 다운로드한 항목이 없습니다.",
+      "export": "모두 내보내기",
+      "ask": "요약 및 채팅",
+      "steps": "이 목록의 다른 항목",
+      "before": "목록의 이전 항목",
+      "after": "목록의 다음 항목",
+      "place": "{total}개 중 {place}번째",
+      "translate": "{count, plural, =1 {번역} other {#개 모두 번역}}",
+      "translateThose": "{count, plural, other {스크립트가 있는 #개 번역}}"
+    },
+    "last": {
+      "name": "최근에 읽은 항목",
+      "all": "라이브러리에서 모두 보기",
+      "stopped": "{length} 중 {at}에서 멈춤",
+      "remove": "“최근에 읽은 항목”에서 제거"
+    }
+  },
+  "making": {
+    "none": "이 동영상에는 아직 스크립트가 없습니다.",
+    "how": "사이트에 자막이 있으면 그 자막을 사용합니다. 없으면 Arroxy가 이 컴퓨터에서 무료로 오디오를 듣고 말한 내용을 받아씁니다.",
+    "howSound": "Arroxy가 이 컴퓨터에서 무료로 오디오를 듣고 말한 내용을 받아씁니다.",
+    "takes": "처음 한 번은 {model} 모델(약 {size})을 다운로드합니다. 그 후에는 인터넷이 필요 없습니다.",
+    "once": "언어마다 한 번만 다운로드합니다.",
+    "one": "스크립트 만드는 중",
+    "oneTranslation": "스크립트 번역 중",
+    "many": "스크립트 만드는 중: {total}개 중 {done}개",
+    "rest": "나머지는 대기 중입니다",
+    "stopAll": "{count, plural, =1 {중지} other {#개 모두 중지}}",
+    "work": "스크립트 만드는 중",
+    "held": "{count, plural, other {#개는 사이트에 자막을 요청해야 하므로 다운로드를 재개할 때까지 기다립니다.}}",
+    "ended": "{count, plural, other {요청한 스크립트나 번역을 만들지 못한 항목 #개}}",
+    "again": "다시 시도",
+    "dismiss": "닫기",
+    "all": "{count, plural, =1 {스크립트 만들기} other {#개 모두 스크립트 만들기}}",
+    "list": "{count, plural, other {완료된 다운로드 #개에 아직 스크립트가 없습니다.}}",
+    "listNone": "완료된 다운로드 중 스크립트가 없는 것은 없습니다.",
+    "started": "스크립트를 만드는 중입니다. Arroxy는 계속 사용할 수 있습니다.",
+    "startedTranslating": "스크립트를 번역하는 중입니다. Arroxy는 계속 사용할 수 있습니다.",
+    "state": {
+      "waiting": "차례를 기다리는 중",
+      "paused": "다운로드를 재개할 때까지 대기 중",
+      "asking_site": "사이트에 자막을 요청하는 중",
+      "getting_model": "음성 인식 모델 다운로드 중",
+      "language_needed": "말하는 언어가 무엇입니까?",
+      "writing": "듣는 중",
+      "writingDone": "듣는 중 · {percent}",
+      "translating": "{language}(으)로 번역 중"
+    },
+    "why": {
+      "stopped": "중지되었습니다. 스크립트를 만들지 않았습니다.",
+      "restarted": "끝나기 전에 Arroxy가 종료되었습니다.",
+      "site": "사이트에서 자막 요청에 대한 응답이 없었습니다.",
+      "no_sound": "이 파일에는 오디오가 없습니다.",
+      "no_speech": "말한 내용이 없습니다.",
+      "no_text": "번역할 스크립트가 없습니다.",
+      "no_model": "이 컴퓨터에는 {language} 음성을 충분히 잘 처리하는 모델이 없습니다.",
+      "model_failed": "음성 인식 모델을 다운로드하지 못했습니다.",
+      "away": "파일이 원래 위치에 없거나 드라이브가 연결되어 있지 않습니다.",
+      "ai": "AI가 답변하지 않았습니다.",
+      "failed": "문제가 발생했습니다."
+    },
+    "language": {
+      "ask": "말하는 언어가 무엇입니까?",
+      "askGuess": "여기서 말하는 언어가 {language}입니까?",
+      "guess": "사이트에 언어 정보가 없어 Arroxy가 추정했습니다.",
+      "noGuess": "사이트에 언어 정보가 없고, Arroxy도 알 수 없습니다.",
+      "why": "{count, plural, other {동영상 #개는 사이트에 언어 정보가 없습니다.}}",
+      "many": "{count, plural, other {동영상 #개에서 말하는 언어를 지정해야 합니다.}}",
+      "yes": "예, {language}입니다",
+      "another": "다른 언어",
+      "wrong": "{language} 말고 다른 언어입니까?",
+      "pick": "언어 선택",
+      "gets": "{size} 다운로드 필요",
+      "none": "충분히 잘 처리하는 모델이 없음",
+      "noMatch": "이 이름의 언어가 없습니다.",
+      "for": {
+        "each": "각각 따로",
+        "all": "모두 같게"
+      },
+      "yours": "직접 선택함",
+      "guessed": "Arroxy의 추정",
+      "cantTell": "Arroxy가 알 수 없음",
+      "allSpeak": "{count, plural, =1 {말하는 언어:} other {#개 모두에서 말하는 언어:}}",
+      "left": "{count, plural, other {#개는 언어를 선택할 때까지 기다립니다.}}"
+    },
+    "ask": {
+      "who": "{name}에 질문하시겠습니까?",
+      "whoNow": "아직 아무것도 보내지 않았습니다. 지금은 이 AI가 답변하게 됩니다{costs, select, true {. 요금이 청구될 수 있습니다} other {}}.",
+      "model": "음성 인식 모델을 다운로드하시겠습니까?",
+      "many": "{count, plural, =1 {스크립트를 만드시겠습니까?} other {스크립트 #개를 만드시겠습니까?}}",
+      "again": "{count, plural, other {텍스트 #개를 다시 만드시겠습니까?}}",
+      "captions": "사이트의 자막을 먼저 사용합니다. 자막이 없으면 Arroxy가 이 컴퓨터에서 오디오를 듣습니다.",
+      "sound": "Arroxy가 이 컴퓨터에서 오디오를 듣고 말한 내용을 받아씁니다.",
+      "length": "오디오",
+      "hours": "{count, plural, =0 {1시간 미만} other {#시간}}",
+      "unknown": "{count, plural, other {길이를 알 수 없는 파일 #개}}",
+      "goOn": "사이트에 자막이 있으면 들어야 할 오디오가 줄어듭니다. 컴퓨터는 계속 사용할 수 있습니다.",
+      "first": "먼저 다운로드",
+      "size": "{model}, 약 {size}",
+      "once": "언어마다 한 번만 다운로드합니다. 그 후에는 인터넷이 필요 없습니다.",
+      "stop": "언제든지 중지할 수 있습니다. 이미 완성된 것은 그대로 남습니다.",
+      "yes": "{count, plural, other {스크립트 만들기}}",
+      "goOnSound": "컴퓨터는 계속 사용할 수 있습니다.",
+      "translate": "{count, plural, other {스크립트 #개를 번역하시겠습니까?}}",
+      "byAi": "{some, select, true {그중 {count}개는 AI가 번역합니다} other {{count, plural, other {AI가 번역합니다}}}}{costs, select, true {. 비용이 발생할 수 있습니다} other {}}.",
+      "ai": "AI 모델",
+      "long": "길이"
+    },
+    "manyTranslations": "스크립트 번역 중: {total}개 중 {done}개"
+  },
+  "text": {
+    "words": "말한 내용",
+    "search": "검색",
+    "found": "{count, plural, other {검색어가 포함된 문장 #개}}",
+    "reading": "텍스트를 읽는 중…",
+    "none": "이 파일에는 아직 스크립트가 없습니다.",
+    "wentOn": "{time}부터 이어집니다",
+    "fromStart": "처음부터",
+    "playFrom": "{time}부터 재생",
+    "toNow": "지금 말하는 줄 보기",
+    "menu": "이 단어 또는 줄",
+    "what": "단어 또는 줄 전체",
+    "wholeLine": "줄 전체",
+    "wordBefore": "이전 단어",
+    "wordAfter": "다음 단어",
+    "playAgain": "다시 재생",
+    "explain": "뜻 설명",
+    "copy": "복사",
+    "copied": "복사됨",
+    "byLine": "한 줄씩",
+    "place": "동영상 위치",
+    "speed": "속도: {speed}",
+    "soundOn": "음소거 해제",
+    "soundOff": "음소거",
+    "wordsOn": "동영상 위에 자막 표시",
+    "wordsOff": "동영상 위의 자막 숨기기",
+    "cant": "Arroxy에서 이 동영상을 표시할 수 없습니다",
+    "playHere": "여기서 재생",
+    "offline": "드라이브 연결 안 됨",
+    "gone": "파일이 원래 위치에 없습니다",
+    "cantHint": "텍스트는 계속 읽고 검색할 수 있습니다.",
+    "unheard": "이 창에서는 이 동영상의 오디오를 재생할 수 없습니다.",
+    "openElsewhere": "내 플레이어에서 열기",
+    "video": {
+      "where": "동영상 크기",
+      "side": "텍스트 옆",
+      "sideHint": "동영상보다 텍스트를 넓게 표시",
+      "large": "크게",
+      "largeHint": "동영상을 중심으로, 텍스트는 옆에 표시",
+      "float": "플로팅 창",
+      "floatHint": "원하는 곳에 둘 수 있는 작은 창",
+      "sound": "오디오만",
+      "soundHint": "아래쪽에 막대로 표시",
+      "show": "동영상 표시",
+      "size": "끌어서 크기를 조절하세요. 화살표 키를 누르면 동영상이 이동하고, Shift와 함께 누르면 크기가 바뀝니다."
+    },
+    "sides": {
+      "summary": "요약",
+      "chat": "채팅",
+      "open": "요약 및 채팅",
+      "close": "요약 및 채팅 닫기"
+    },
+    "edit": "편집",
+    "fix": "오류 수정",
+    "speakers": "화자",
+    "makeVideo": "동영상 만들기",
+    "inDownloads": "“다운로드”에서 보기",
+    "export": {
+      "button": "내보내기",
+      "title": "내보내기",
+      "looks": "저장될 내용 미리보기",
+      "kind": "만들 파일 종류",
+      "document": "문서",
+      "subtitles": "자막",
+      "video": "동영상",
+      "format": "형식",
+      "times": "시간 포함",
+      "words": "저장할 내용",
+      "original": "원본",
+      "both": "둘 다",
+      "save": "저장",
+      "copyOnly": "이 파일은 내 폴더에 있거나 지금 찾을 수 없어 Arroxy가 그 옆에 저장할 수 없습니다. 대신 텍스트를 복사하세요."
+    },
+    "translate": {
+      "button": "번역",
+      "here": "{name}, 이 컴퓨터에서",
+      "noMain": "아직 기본 AI 모델이 설정되지 않았습니다",
+      "there": "번역됨",
+      "noLanguage": "해당하는 언어가 없습니다.",
+      "weak": "{name} 모델은 {language} 번역의 정확도가 낮을 수 있습니다",
+      "aiBetter": "AI 모델이 더 잘 번역할 수도 있습니다.",
+      "anyway": "그래도 번역",
+      "another": "다른 언어",
+      "stop": "중지",
+      "again": "다시 시도",
+      "hide": "번역 숨기기",
+      "not": "번역되지 않음",
+      "which": "이 텍스트는 어떤 언어입니까?",
+      "some": "{count, plural, other {번역되지 않은 줄 #개}}",
+      "other": "다른 모델…",
+      "redo": "모델을 골라 다시 번역…",
+      "earlier": "이전 스크립트를 번역한 것",
+      "anew": "다시 번역"
+    },
+    "note": {
+      "save": "{app}에 저장",
+      "saved": "{app}에 저장됨",
+      "other": "다른 앱 또는 폴더",
+      "folder": "메모 폴더",
+      "pick": "폴더 선택…",
+      "change": "폴더 변경…",
+      "how": "동영상마다 이 폴더에 Markdown 메모가 하나씩 생기고, Arroxy는 그 끝에 내용을 추가합니다. Obsidian 보관함이나 그 안의 폴더를 선택해도 됩니다. Obsidian이 열려 있지 않아도 됩니다.",
+      "whole": "전체 텍스트가 부분마다 시간과 함께 들어갑니다.",
+      "both": "전체 텍스트와 번역이 부분마다 시간과 함께 들어갑니다.",
+      "ok": "저장",
+      "here": "여기에 메모 저장"
+    },
+    "ask": {
+      "forSummary": "10초 만에 훑어보는 동영상 전체",
+      "summaryHint": "각 요점에서 그 말을 한 순간으로 이동할 수 있습니다.",
+      "write": "요약 작성",
+      "forChat": "이 동영상에 대해 무엇이든 물어보세요",
+      "forExplain": "단어나 줄의 뜻을 물어보세요",
+      "pickFirst": "먼저 누가 답변할지 선택하세요. Claude Code처럼 이미 사용하는 프로그램, 내 컴퓨터의 무료 모델, 본인의 키 중에서 고를 수 있습니다. 질문하기 전에는 아무것도 전송되지 않습니다.",
+      "lookAgain": "다시 확인",
+      "goesTo": "질문하면 동영상에서 말한 내용이 {name}에 전송됩니다.",
+      "goesToApp": "질문하면 동영상에서 말한 내용이 {name} 앱에 전달됩니다.",
+      "goesToOther": "질문하면 동영상에서 말한 내용이 다른 컴퓨터의 {name}에 전송됩니다.",
+      "goesToCosts": "질문하면 동영상에서 말한 내용이 {name}에 전송되며, 요금이 청구될 수 있습니다.",
+      "language": "언어 선택",
+      "whichLanguage": "어떤 언어로 받으시겠습니까?",
+      "yours": "내 언어",
+      "allLanguages": "모든 언어",
+      "writtenIn": "언어: {language}",
+      "reading": "스크립트를 읽는 중 · {by}",
+      "writing": "작성 중 · {by}",
+      "stop": "중지",
+      "stopped": "끝나기 전에 중지되었습니다.",
+      "again": "다시 질문",
+      "anew": "다시 작성",
+      "by": "작성: {by}",
+      "canRead": "{name} 모델은 텍스트를 모두 읽을 수 있습니다.",
+      "use": "{name} 사용",
+      "trouble": {
+        "missing": "{by}이(가) 이 컴퓨터에 없거나 꺼져 있습니다.",
+        "outdated": "{by} 버전이 너무 오래되어 Arroxy가 안전하게 질문할 수 없습니다. 먼저 업데이트하세요.",
+        "signed_out": "{by}에 로그인되어 있지 않거나 키가 거부되었습니다.",
+        "limit": "{by}의 사용량 제한에 도달했습니다.",
+        "unreachable": "{by}에 연결할 수 없습니다.",
+        "no_such_model": "{by} 모델은 더 이상 제공되지 않습니다. 다른 모델을 선택하세요.",
+        "too_long": "이 동영상의 텍스트가 너무 길어 {by} 모델로는 모두 읽을 수 없습니다.",
+        "changed": "그사이 {by}의 주소가 바뀌었거나, 이제 비용이 발생할 수 있어 아무것도 보내지 않았습니다.",
+        "failed": "{by}에서 답변을 받지 못했습니다."
+      },
+      "chatHint": "동영상에서 말한 내용을 바탕으로 답변하고, 요점마다 시간을 표시합니다.",
+      "ready": "준비된 질문",
+      "ask": "이 동영상에 대해 질문하기",
+      "send": "묻기",
+      "newChat": "새 채팅",
+      "newTitle": "새 채팅을 시작하시겠습니까?",
+      "newBody": "{count, plural, =1 {질문과 답변이 영구적으로 삭제됩니다.} other {질문 #개와 답변이 영구적으로 삭제됩니다.}} 요약은 그대로 남습니다.",
+      "newNo": "이 채팅 유지",
+      "newYes": "새 채팅",
+      "more": "더 자세히 질문하기",
+      "about": "{time}에 말한 내용에 대해: {question}"
+    }
   },
   "agents": {
     "title": "MCP 서버",
@@ -1448,7 +1868,9 @@
       "source": {
         "uploaded": "출처: 업로더의 자막",
         "automatic": "출처: 사이트의 자동 생성 자막",
-        "file": "출처: 파일 자체의 자막"
+        "file": "출처: 파일 자체의 자막",
+        "speech": "출처: 오디오 받아쓰기",
+        "translated": "출처: 다른 스크립트의 번역"
       },
       "made": "{when} 작성",
       "find": "스크립트에서 찾기",
@@ -1824,6 +2246,12 @@
     "rework": {
       "title": "{count, plural, other {다운로드 #개의 파일을 다시 만드시겠습니까?}}",
       "body": "파일이 최근에 선택한 옵션대로 바뀌고, 이전 파일은 휴지통으로 이동합니다."
+    },
+    "forgets": {
+      "line": "영구적으로 삭제되는 항목: {what}.",
+      "texts": "{count, plural, other {Arroxy가 만든 스크립트 #개}}",
+      "summaries": "{count, plural, other {요약 #개}}",
+      "chats": "{count, plural, other {채팅 #개}}"
     }
   },
   "profiles": {
@@ -1918,6 +2346,8 @@
       "computer": "이 컴퓨터",
       "library": "라이브러리",
       "explore": "탐색",
+      "ai": "AI 기능",
+      "voice": "음성으로 입력",
       "downloads": "다운로드",
       "speed": "속도",
       "limits": "사이트별 제한",
@@ -2141,6 +2571,7 @@
     },
     "other": "기타",
     "movedFiles": "이동된 파일",
+    "notesGroup": "메모",
     "lookInHint": "Arroxy가 만든 파일이 이동되거나 이름이 바뀌면 Arroxy는 이 폴더들과 다운로드 대상 폴더에서 해당 파일을 찾습니다. 이동된 파일에 '파일 지정'을 사용하면 그 파일의 폴더가 여기에 추가됩니다.",
     "lookInAdd": "폴더 추가…",
     "lookInAddTitle": "파일을 찾아볼 폴더 추가",
@@ -2253,6 +2684,8 @@
       "reset": "초기화 리셋 공장초기화 지우기 삭제 처음부터",
       "encoders": "crf cq 비트레이트 비트전송률 인코더 인코딩",
       "title_language": "유튜브 youtube 번역 자동번역 원제 원제목 원래제목 한글제목 영어제목",
+      "your_languages": "번역 요약 설명 답변 언어 모국어 한국어",
+      "notes_folder": "obsidian 옵시디언 볼트 보관함 markdown 마크다운 md 노트 필기 내보내기",
       "load_limit": "재생목록 플레이리스트 한꺼번에 불러오기 개수",
       "speed_limit": "대역폭 속도제한 느리게 줄이기 mbps",
       "route": "vpn 프록시 proxy socks http tor 인터넷 우회",
@@ -2281,13 +2714,239 @@
       },
       "site_key": {
         "tumblr": "api api키 텀블러"
-      }
+      },
+      "aiServices": "ai 인공지능 chatgpt 챗gpt 챗지피티 openai claude 클로드 anthropic codex opencode ollama 올라마 lm studio openrouter api api키 llm 로컬 모델 계정 로그인",
+      "answers_model": "ai 인공지능 llm 요약 질문 채팅 대화 묻기 추론 생각 사고 effort",
+      "answer_length": "ai 요약 답변 짧게 길게 자세히 간단히 길이 분량",
+      "ready_questions": "ai 채팅 프롬프트 템플릿 빠른 질문 버튼 요약 챕터 퀴즈",
+      "translator": "ai 번역 번역기 번역하기 언어",
+      "play_in": "플레이어 재생기 열기 vlc 더블클릭 보기 시청 듣기"
     },
     "pinnedHint": "옵션 옆의 핀을 누르면 이 페이지와 “이번만”, 그리고 모든 프로필 및 다운로드의 맨 위에 고정됩니다.",
     "pinnedNone": "고정된 옵션이 없습니다.",
     "tips": "팁",
     "canDoHint": "아직 모르고 있을 수 있는 기능을 각각 짧은 애니메이션으로 보여 줍니다.",
-    "canDoOpen": "열기"
+    "canDoOpen": "열기",
+    "models": {
+      "title": "음성 인식 및 번역",
+      "hint": "이 컴퓨터에서 무료로, 계정 없이 사용합니다. 필요한 것은 처음 사용할 때 자동으로 다운로드됩니다.",
+      "speech": "음성 인식",
+      "translation": "번역",
+      "notHere": "아직 이 컴퓨터에 없음",
+      "about": "{by}에서 만든 작은 모델입니다. 어떤 컴퓨터에서든 빠르고, 사용하는 언어만 다운로드합니다.",
+      "knows": "{good, plural, other {#개 언어를 잘 처리합니다}}{weak, plural, =0 {.} other {. 나머지 #개 언어는 정확도가 낮을 수 있습니다.}}",
+      "add": "언어 추가",
+      "unknown": "{model} 모델이 지원하지 않는 언어입니다.",
+      "lessExact": "정확도가 낮을 수 있음",
+      "wrong": "정확도 낮음: 단어 100개 중 약 {wrong}개가 틀림",
+      "remove": "이 컴퓨터에서 {languages} 제거",
+      "getting": "{languages} 다운로드 중",
+      "stop": "중지",
+      "failed": "{languages} 파일을 다운로드하지 못했습니다.",
+      "noServer": "서버에서 파일을 보내지 않았습니다. 나중에 다시 시도하세요.",
+      "again": "다시 시도",
+      "rest": "다른 언어는 동영상에 필요할 때 자동으로 다운로드됩니다.",
+      "ownAi": "내 AI로도 번역할 수 있습니다. 번역하는 곳에서 선택하세요.",
+      "noRoom": "Arroxy 데이터가 있는 드라이브에 {size}의 여유 공간이 필요합니다.",
+      "removeAll": "모두 제거",
+      "noAnswer": "응답이 없습니다. 인터넷 연결이나 VPN, 프록시를 확인한 다음 다시 시도하세요.",
+      "gettingMore": "동영상에 필요한 파일 다운로드 중",
+      "here": "이 컴퓨터에 있음",
+      "gettingOne": "다운로드 중",
+      "notSaved": "Arroxy가 파일을 저장하지 못했습니다. Arroxy 데이터가 있는 드라이브를 확인한 다음 다시 시도하세요.",
+      "voices": "목소리",
+      "bigger": "더 큰 모델 검색"
+    },
+    "ai": {
+      "services": "AI 서비스",
+      "servicesHint": "요약을 작성하고, 질문에 답변하고, 번역합니다. 원하는 만큼 여러 개를 사용할 수 있습니다.",
+      "checked": "{when} 확인함",
+      "checkAll": "모두 다시 확인",
+      "add": "서비스 추가",
+      "group": {
+        "agent": "내 프로그램",
+        "computer": "이 컴퓨터에서 실행",
+        "key": "직접 추가한 서비스"
+      },
+      "standing": {
+        "off": "끔",
+        "checking": "확인 중…",
+        "signingIn": "로그인 중…",
+        "needsKey": "키 필요",
+        "ready": "준비됨",
+        "running": "실행 중",
+        "keyWorks": "키 사용 가능",
+        "signedIn": "로그인됨 · {plan}",
+        "signedOut": "로그인되지 않음",
+        "keyRefused": "키 거부됨",
+        "notInstalled": "설치되지 않음",
+        "notRunning": "실행되지 않음",
+        "noAnswer": "연결할 수 없음",
+        "limit": "사용량 제한에 도달함",
+        "limitUntil": "사용량 제한에 도달함({time}까지)",
+        "outdated": "버전이 너무 오래됨",
+        "failed": "문제가 발생했습니다"
+      },
+      "standsAs": "{name}: {state}",
+      "showEmail": "이메일 표시",
+      "version": "v{version}",
+      "more": "{name} 추가 작업",
+      "addAccount": "다른 계정 추가",
+      "openSite": "웹사이트 열기",
+      "getIt": "{name} 받기",
+      "openKeys": "키 관리 페이지 열기",
+      "remove": "Arroxy에서 제거",
+      "use": "{name} 사용",
+      "offHint": "꺼져 있습니다. 모델을 선택할 때 이 서비스의 모델은 표시되지 않습니다.",
+      "lookAgain": "다시 확인",
+      "signIn": "로그인",
+      "way": {
+        "signingIn": "브라우저에서 로그인을 마치기를 기다리는 중",
+        "signIn": "사용하려면 로그인하세요",
+        "signInHint": "브라우저에서 {name} 자체 페이지가 열립니다.",
+        "signInThere": "터미널에서 “opencode auth login”을 실행한 다음 “다시 확인”을 누르세요.",
+        "keyRefused": "{name}에서 이 키를 거부했습니다",
+        "keyRefusedHint": "잘못 입력했거나 더 이상 유효하지 않은 키일 수 있습니다. 아래에 다른 키를 붙여넣으세요.",
+        "needsKey": "{name}에서 키를 요구합니다",
+        "needsKeyHint": "서버 소유자에게 받은 키를 아래에서 추가하세요.",
+        "missing": "이 컴퓨터에 {name}이(가) 없습니다",
+        "missingHint": "웹사이트에서 설치한 다음 “다시 확인”을 누르세요.",
+        "missingAppHint": "웹사이트에서 앱을 설치하고 앱 안에서 모델을 받은 다음 “다시 확인”을 누르세요.",
+        "outdated": "이 {name} 버전은 너무 오래되었습니다",
+        "outdatedHint": "업데이트한 다음 “다시 확인”을 누르세요.",
+        "notRunning": "{name}이(가) 실행되고 있지 않습니다",
+        "openApp": "앱을 연 다음 “다시 확인”을 누르세요. 앱이 없으면 웹사이트에서 받으세요.",
+        "startServer": "앱을 열고 Developer에서 서버를 시작하세요. 앱이 없으면 웹사이트에서 받으세요.",
+        "noAnswer": "{name}에 연결할 수 없습니다",
+        "noAnswerHint": "인터넷 연결을 점검한 다음 “다시 확인”을 누르세요.",
+        "noAnswerAddress": "주소가 맞는지, 서버가 실행 중인지 확인하세요.",
+        "limit": "지금 쓸 수 있는 {name} 사용량을 모두 썼습니다",
+        "limitUntil": "{time}에 자동으로 다시 사용할 수 있게 됩니다. 그때까지는 다른 모델을 선택하세요.",
+        "limitHint": "사용량 제한에 도달했거나 계정에 남은 금액이 없습니다. 이 상태가 바뀔 때까지는 다른 모델을 선택하세요.",
+        "failed": "지금은 {name}에서 답변할 수 없습니다",
+        "failedHint": "잠시 후 “다시 확인”을 누르세요."
+      },
+      "account": "Arroxy는 이 계정으로, 계정의 사용량 제한 안에서 질문합니다.",
+      "accountCosts": "{name}에 설정해 둔 내용을 사용합니다. 답변을 받으면 그곳에서 비용이 발생할 수 있습니다.",
+      "accountName": "계정",
+      "manage": "관리",
+      "switchAccount": "계정 전환",
+      "signOut": "로그아웃",
+      "advanced": "고급",
+      "name": "이름",
+      "nameHint": "모델을 선택할 때 표시됩니다",
+      "colour": "색상",
+      "colourHint": "두 계정을 구분해 줍니다",
+      "colours": {
+        "none": "색상 없음",
+        "blue": "파란색",
+        "green": "초록색",
+        "orange": "주황색",
+        "pink": "분홍색",
+        "purple": "보라색"
+      },
+      "address": "주소",
+      "addressOf": "{name} 주소",
+      "addressForgets": "주소를 바꾸면 키가 지워집니다",
+      "notAddress": "Arroxy에서 사용할 수 없는 주소입니다. https://example.com/v1과 같은 형식이어야 합니다.",
+      "notAddressOrKey": "Arroxy에서 이 주소와 키를 함께 사용할 수 없습니다. 둘 다 빠짐없이 복사하세요. 키는 https로 시작하는 주소나 내 네트워크에 있는 주소로만 전송됩니다.",
+      "key": {
+        "name": "키",
+        "kept": "이 컴퓨터에 보관되며 다시 표시되지 않습니다",
+        "maybe": "서버에서 키를 요구할 때만 필요합니다",
+        "get": "{name}에서 키 받기",
+        "paste": "키 붙여넣기",
+        "field": "{name} 키",
+        "connect": "연결",
+        "notOne": "키가 아닙니다. 다른 내용 없이 키만 빠짐없이 복사한 다음 다시 붙여넣으세요.",
+        "notHere": "Arroxy에서 이 키를 여기에 사용할 수 없습니다. 다른 내용 없이 키만 빠짐없이 복사하세요. 키는 https로 시작하는 주소나 내 네트워크에 있는 주소로만 전송됩니다.",
+        "replace": "바꾸기",
+        "add": "키 추가",
+        "forget": "키 지우기"
+      },
+      "models": "모델",
+      "inCloud": "클라우드, 비용이 발생할 수 있음",
+      "modelsHint": "“용도별 모델”에서 선택하세요.",
+      "findModel": "모델 찾기",
+      "showAll": "{count, plural, =1 {하나뿐인 모델 보기} other {모델 {count, number}개 모두 보기}}",
+      "showFewer": "간략히 보기",
+      "noMatch": "일치하는 모델이 없습니다.",
+      "noModels": "{name}에서 제공하는 모델이 없습니다.",
+      "noModelsApp": "{name}에 아직 모델이 없습니다. 앱에서 모델을 받은 다음 “다시 확인”을 누르세요.",
+      "typeMore": "{count, plural, other {그 외 {count, number}개: 찾으려면 이름을 입력하세요}}",
+      "addHint": "키를 가지고 있는 회사 서비스 또는 내 AI 서버입니다.",
+      "youPay": "사용한 만큼 {name}에 요금을 냅니다.",
+      "ownAddress": "내 서버",
+      "ownAddressHint": "llama.cpp, vLLM처럼 OpenAI 호환 주소를 제공하는 서버라면 무엇이든 됩니다.",
+      "nameIfAny": "이름(선택 사항)",
+      "keyIfAny": "키(선택 사항)",
+      "addIt": "추가",
+      "back": "뒤로",
+      "which": "용도별 모델",
+      "main": "기본 모델",
+      "mainHint": "요약과 답변을 작성합니다. 사용하는 곳에서 바로 바꿀 수도 있습니다.",
+      "mistakes": "오류 찾기",
+      "mistakesHint": "작은 무료 모델로도 충분할 때가 많습니다.",
+      "sameAsMain": "기본 모델과 동일",
+      "noMain": "아직 기본 모델이 없습니다. 위에서 기본 모델을 선택하거나 여기서 모델을 선택하세요.",
+      "translating": "번역",
+      "translatingHint": "대부분의 동영상에는 작은 번역 모델로 충분합니다.",
+      "ownTranslatorHint": "이 컴퓨터에서 실행되는 작은 무료 모델",
+      "noModelYet": "아직 모델 없음",
+      "choose": "모델 선택",
+      "modelFor": "{name}: {model}",
+      "answeredBy": "AI 모델: {model}",
+      "effort": "추론 강도",
+      "effortHint": "높을수록 어려운 질문에 더 잘 답변하지만, 더 느리고 사용량도 더 많이 씁니다",
+      "effortOf": "{model} 추론 강도",
+      "efforts": {
+        "low": "낮음",
+        "medium": "중간",
+        "high": "높음"
+      },
+      "noneYet": "아직 모델이 없습니다. 먼저 AI 서비스를 설정하세요.",
+      "serviceGone": "선택한 AI가 제거되었습니다. 다른 모델을 선택하세요.",
+      "open": "AI 설정",
+      "setUp": "AI 설정하기",
+      "whose": {
+        "agent": "내 {name} 사용",
+        "computer": "이 컴퓨터의 {name}에서 실행",
+        "cloud": "{name} 앱을 통해 클라우드에서 실행",
+        "elsewhere": "다른 컴퓨터의 {name}에서 실행",
+        "key": "내 {name} 키 사용",
+        "address": "서버: {name}",
+        "second": "계정: {name}"
+      },
+      "translatedBy": "번역 모델: {model}",
+      "languages": {
+        "read": "읽을 수 있는 언어",
+        "none": "아직 없음",
+        "first": "요약과 뜻 설명은 {language}(으)로 작성됩니다",
+        "makeFirst": "맨 앞으로 옮기기: {language}",
+        "isFirst": "{language}, 첫 번째 언어",
+        "remove": "{language} 제거",
+        "add": "추가"
+      },
+      "answers": "답변",
+      "length": "길이",
+      "lengthHint": "다음 요약이나 답변부터 적용됩니다. 뜻 설명은 항상 짧습니다.",
+      "lengths": {
+        "short": "짧게",
+        "normal": "보통",
+        "detailed": "자세히"
+      },
+      "ready": {
+        "hint": "동영상 채팅의 질문 입력란 위에 표시되는 버튼입니다",
+        "add": "내 질문 추가",
+        "name": "버튼 이름",
+        "nameExample": "도구",
+        "ask": "질문 내용",
+        "askExample": "나오는 도구와 가격을 모두 목록으로 정리해 주세요",
+        "save": "추가",
+        "delete": "{name} 삭제",
+        "deleted": "삭제했습니다: “{name}”"
+      }
+    }
   },
   "sites": {
     "forgetAll": "{count, plural, =1 {사이트 #개의 줄 제거} other {사이트 #개의 줄 모두 제거}}",
@@ -2386,6 +3045,7 @@
     "noSiteMatches": "일치하는 사이트가 없습니다.",
     "empty": "전용 로그인이나 프로필이 있는 사이트가 없습니다",
     "emptyHint": "동영상 다운로드에 계정이 필요하면 해당 사이트에 로그인하세요. 다르게 다운로드하려면 사이트에 전용 프로필을 지정하세요.",
+    "default": "기본값({value})",
     "cookiesFile": {
       "how": "cookies.txt 파일을 얻는 방법",
       "title": "cookies.txt 파일 얻기",
@@ -2821,7 +3481,23 @@
     "find": "찾기",
     "toggleSidebar": "사이드바 표시/숨기기",
     "closePane": "측면 창 닫기",
-    "paneDownload": "다운로드"
+    "paneDownload": "다운로드",
+    "textPlay": "재생 또는 일시 중지",
+    "textBefore": "이전 줄",
+    "textAgain": "다시 듣기",
+    "textAfter": "다음 줄",
+    "playerBack5": "5초 뒤로",
+    "playerOn5": "5초 앞으로",
+    "playerBack10": "10초 뒤로",
+    "playerOn10": "10초 앞으로",
+    "playerLouder": "볼륨 높이기",
+    "playerQuieter": "볼륨 낮추기",
+    "playerMute": "음소거 켜기/끄기",
+    "playerFull": "전체 화면 켜기/끄기",
+    "playerSlower": "느리게",
+    "playerFaster": "빠르게",
+    "playerWords": "자막 켜기/끄기",
+    "playerSmall": "큰 동영상 화면에서 돌아가기"
   },
   "chooser": {
     "paneOfList": "{kind, select, playlist {재생목록} album {앨범} mix {믹스} uploads {채널} liked {좋아요 표시한 동영상} watch_later {나중에 볼 동영상} channel {채널} tab {채널} search {검색 결과} show {프로그램} feed {피드} gallery {갤러리} post {게시물} other {재생목록}}에서 선택",
@@ -2925,6 +3601,14 @@
       "planned": "계획됨 · 이후 릴리스에서 제공",
       "later": "나중에 · 날짜 미정"
     },
+    "here": "{feature}, 출시 예정",
+    "own": {
+      "edit": {
+        "name": "편집",
+        "heading": "단어 고치기",
+        "body": "단어를 누르고 올바른 단어를 입력하세요. 자막도 함께 바뀝니다."
+      }
+    },
     "points": "요약",
     "also": {
       "soon": "곧 제공될 다른 기능:",
@@ -2978,7 +3662,7 @@
       "name": "셀프 호스팅",
       "heading": "NAS나 홈 서버에서 Arroxy 실행",
       "body": "Arroxy를 NAS나 홈 서버에 두면 컴퓨터가 절전 모드일 때도 다운로드를 계속하고, 어떤 기기에서든 사용할 수 있습니다.",
-      "point1": "프로필과 구독을 파일로 설정하면 Arroxy가 파일 내용대로 유지합니다",
+      "point1": "브라우저에서 전용 주소를 열면 Arroxy 창 전체가 그대로 표시됩니다",
       "point2": "데스크톱 앱 없이 실행되므로 서버에 화면이 필요 없습니다"
     },
     "browserExtension": {
@@ -2988,12 +3672,26 @@
       "point1": "이 컴퓨터의 Arroxy와만 통신합니다",
       "point2": "다운로드에 프로필이 적용되므로 원하는 방식대로 파일을 받습니다"
     },
+    "textSearch": {
+      "name": "사이트에서 검색",
+      "heading": "YouTube, YouTube Music 등에서 동영상과 음악 찾기",
+      "body": "링크 대신 찾으려는 내용을 입력하세요. 켜 둔 사이트에서 찾은 항목을 Arroxy가 목록으로 보여 주며, 바로 다운로드할 수 있습니다.",
+      "point1": "검색할 사이트는 직접 선택하며, 선택하기 전에는 어떤 사이트도 검색하지 않습니다",
+      "point2": "라이브러리에서처럼 필터로 결과를 좁힐 수 있습니다"
+    },
+    "musicServices": {
+      "name": "노래 목록",
+      "heading": "목록에 있는 노래를 한꺼번에 받기",
+      "body": "노래 제목을 한 줄에 하나씩 붙여넣거나 파일로 저장한 재생목록을 여세요. 켜 둔 음악 사이트에서 Arroxy가 각 노래를 찾습니다.",
+      "point1": "무료 웹사이트인 Exportify에서 Spotify 재생목록을 이런 파일로 저장할 수 있습니다",
+      "point2": "노래마다 찾은 결과가 표시되므로, 잘못 찾은 경우 바로잡을 수 있습니다"
+    },
     "studio": {
       "name": "스튜디오",
-      "heading": "GIF 만들기, 화면 자르기, 영상에 자막 입히기",
-      "body": "완료된 다운로드의 “…” 메뉴에서 지금도 구간 자르기, 변환, 오디오 추출을 할 수 있습니다. 스튜디오에서는 여기에 더해 GIF 만들기, 화면 자르기, 속도 변경, 영상에 자막 입히기를 할 수 있게 되며, Arroxy로 다운로드하지 않은 파일도 편집할 수 있습니다.",
-      "point1": "할 작업을 고르면 Arroxy가 처리하므로 명령을 작성할 필요가 없습니다",
-      "point2": "앱, CLI, AI 에이전트에서 사용할 수 있습니다"
+      "heading": "가지고 있는 동영상으로 새 동영상 만들기",
+      "body": "스튜디오는 동영상을 편집하는 페이지가 될 예정입니다. 영상에 자막을 입히고, 자막 문구를 고치고, 필요 없는 대사를 잘라 내고, 목소리와 음악을 분리할 수 있습니다. GIF 만들기, 화면 자르기, 속도 변경은 그 이후에 추가됩니다.",
+      "point1": "다운로드한 항목이나 가지고 있는 파일로 사본을 만들고, 원본은 그대로 둡니다",
+      "point2": "“구간 자르기”, “오디오 추출”, “변환”은 지금도 완료된 다운로드의 “…” 메뉴에서 사용할 수 있습니다"
     },
     "automations": {
       "name": "자동화",
@@ -3005,8 +3703,9 @@
     "plugins": {
       "name": "플러그인",
       "heading": "Arroxy의 기능 확장",
+      "body": "플러그인으로 새 사이트, 새 처리 방식, 다운로드 후 작업, 자체 화면을 추가할 수 있습니다. Arroxy 목록에 있는 플러그인은 Arroxy 제작진이 하나하나 확인합니다. 그 밖의 플러그인은 설치를 허용하는 설정을 켠 후에만 설치되며, 어떤 플러그인이든 컴퓨터의 일반 프로그램이 할 수 있는 일은 모두 할 수 있습니다.",
       "point1": "플러그인의 옵션이 앱, CLI, AI 에이전트에 표시됩니다",
-      "point2": "이 컴퓨터에서만 설치할 수 있습니다"
+      "point2": "이 컴퓨터에서 직접 설치하며, 다른 기기에서는 설치할 수 없습니다"
     },
     "vocalSeparation": {
       "name": "보컬 분리",
@@ -3059,9 +3758,9 @@
     },
     "telegram": {
       "heading": "Telegram에서 Arroxy 제어",
-      "body": "Telegram에서 Arroxy로 링크를 보내고, 다운로드 진행 상황을 확인하고, 완료되면 메시지를 받는 기능을 검토하고 있습니다. 아직 만들기로 결정된 것은 아니며, 투표해 주시면 도움이 됩니다.",
-      "point1": "이 기능이 생긴다면 사용자 본인의 Telegram 봇을 사용합니다",
-      "point2": "이 방식이라면 봇을 통해 Arroxy에 접근할 수 있는 사람은 본인뿐입니다"
+      "body": "Telegram에서 Arroxy로 링크를 보내고, 다운로드 진행 상황을 확인하고, 완료되면 메시지를 받을 수 있습니다.",
+      "point1": "사용자 본인의 Telegram 봇을 사용합니다",
+      "point2": "이 봇을 통해 Arroxy에 접근할 수 있는 사람은 본인뿐입니다"
     },
     "fileHosts": {
       "name": "파일 호스팅 사이트",
@@ -3089,6 +3788,153 @@
       "body": "사용 중인 클라우드 드라이브에 로그인해 파일이나 폴더 전체를 선택하면 Arroxy가 컴퓨터로 다운로드합니다.",
       "point1": "드라이브에서 컴퓨터로 다운로드만 하며, 드라이브의 내용은 전혀 변경하지 않습니다",
       "point2": "언제든지 드라이브에서 로그아웃할 수 있으며, 다운로드한 파일은 그대로 남습니다"
+    },
+    "listen": {
+      "name": "듣기",
+      "heading": "동영상 내용을 내 언어로 소리 내어 읽어 주기",
+      "body": "Arroxy가 컴퓨터에서 만든 목소리로 스크립트나 번역을 소리 내어 읽어 주므로, 동영상을 보지 않고도 내용을 따라갈 수 있습니다.",
+      "point1": "이미 가지고 있는 텍스트를 사용합니다",
+      "point2": "목소리는 컴퓨터에서 만들어집니다"
+    },
+    "speechModels": {
+      "name": "더 큰 음성 인식 모델",
+      "heading": "더 정확한 스크립트, 더 많은 언어",
+      "body": "검색할 수 있는 목록에서 음성을 텍스트로 바꾸는 더 큰 모델을 고를 수 있게 됩니다. 공간과 시간이 더 들지만 오류가 줄어듭니다.",
+      "point1": "기본 제공 모델이 잘 처리하지 못하거나 전혀 지원하지 않는 언어에 유용합니다",
+      "point2": "어떤 모델을 다운로드할지 직접 고르고, 나중에 다시 제거할 수 있습니다"
+    },
+    "severalVideos": {
+      "name": "여러 개 한 번에",
+      "heading": "선택한 동영상을 함께 읽고 검색하기",
+      "body": "다운로드를 몇 개 선택하면 재생목록처럼 말한 내용을 한 페이지에서 볼 수 있습니다.",
+      "point1": "전체를 한 번에 검색합니다",
+      "point2": "없는 텍스트를 한 번에 모두 만들거나 번역합니다"
+    },
+    "speakers": {
+      "name": "화자 구분",
+      "heading": "누가 무슨 말을 하는지 보기",
+      "body": "Arroxy가 스크립트에서 말하는 사람이 바뀌는 곳을 표시하고, 각 사람에게 이름을 붙일 수 있게 해 줍니다.",
+      "point1": "인터뷰, 팟캐스트, 회의에 유용합니다",
+      "point2": "컴퓨터에서 실행됩니다"
+    },
+    "noteApps": {
+      "name": "Anki 및 SiYuan",
+      "heading": "공부에 쓰는 앱에 단어와 줄 저장하기",
+      "body": "동영상에 나온 단어, 줄, 뜻 설명을 Anki에 카드로, 또는 SiYuan에 메모로 바로 저장합니다.",
+      "point1": "Obsidian에 저장하는 기능과 함께 제공됩니다",
+      "point2": "저장한 항목마다 동영상에서 나온 시간도 함께 저장됩니다"
+    },
+    "documents": {
+      "name": "Word 및 PDF",
+      "heading": "동영상에서 말한 내용을 문서로 저장",
+      "body": "스크립트, 번역, 요약을 바로 인쇄하거나 보낼 수 있는 Word 파일이나 PDF로 저장합니다.",
+      "point1": "제목과 링크가 들어가며, 원하면 시간도 넣을 수 있습니다",
+      "point2": "텍스트와 자막 파일은 지금처럼 저장할 수 있습니다"
+    },
+    "playlistSummary": {
+      "name": "재생목록 요약",
+      "heading": "강좌나 채널의 내용 파악하기",
+      "body": "재생목록의 모든 동영상에 대해 한 번에 질문하고, 하나의 요약으로 받아 보고, 텍스트를 모두 함께 저장할 수 있습니다.",
+      "point1": "답변에 어떤 동영상에서 나온 내용인지 표시됩니다",
+      "point2": "선택한 AI를 사용합니다"
+    },
+    "dubbing": {
+      "name": "더빙",
+      "heading": "내 언어로 동영상 듣기",
+      "body": "Arroxy가 원래 말소리 대신 다른 언어의 목소리를 넣은 동영상 사본을 만듭니다.",
+      "point1": "원본은 그대로 유지됩니다",
+      "point2": "먼저 번역을 고칠 수 있습니다"
+    },
+    "recordCalls": {
+      "name": "통화 녹음",
+      "heading": "통화에서 말한 내용 남기기",
+      "body": "컴퓨터에서 통화를 녹음하고 스크립트를 받을 수 있습니다.",
+      "point1": "아무것도 컴퓨터 밖으로 나가지 않습니다",
+      "point2": "시작과 중지는 직접 합니다"
+    },
+    "voiceNote": {
+      "name": "음성 메모",
+      "heading": "말하면 글로 적어 줍니다",
+      "body": "말하는 동안 Arroxy가 녹음하면서 내용을 받아씁니다.",
+      "point1": "시작과 중지는 직접 합니다",
+      "point2": "음성은 컴퓨터에서 텍스트로 변환됩니다"
+    },
+    "watchFolder": {
+      "name": "폴더 감시",
+      "heading": "새 녹음·녹화 파일마다 스크립트 만들기",
+      "body": "폴더에 녹음이나 녹화 파일을 넣으면 그 옆에 텍스트가 생깁니다.",
+      "point1": "파일은 그대로 유지됩니다",
+      "point2": "무료이며, 오디오는 컴퓨터 밖으로 절대 나가지 않습니다"
+    },
+    "typeByVoice": {
+      "name": "음성으로 입력",
+      "heading": "타이핑 대신 말로 입력하기",
+      "body": "키를 누르고 말하면 Arroxy가 지금 사용 중인 앱에 말한 내용을 입력합니다.",
+      "point1": "어떤 앱에서든 작동합니다",
+      "point2": "음성은 컴퓨터에서 텍스트로 변환됩니다"
+    },
+    "findMistakes": {
+      "name": "오류 찾기",
+      "heading": "AI로 스크립트 오류 찾기",
+      "body": "AI가 스크립트에서 잘못 들은 것으로 보이는 단어를 표시하고, 그 옆에 더 알맞은 단어를 보여 줍니다.",
+      "point1": "하나씩 직접 수락하거나 거절합니다",
+      "point2": "작은 무료 모델 등 오류를 찾을 AI 모델을 직접 선택합니다"
+    },
+    "makeTranscripts": {
+      "name": "스크립트 만들기",
+      "heading": "자막이 없는 동영상을 글로 읽기",
+      "body": "Arroxy가 사용자의 컴퓨터에서 동영상이나 오디오 파일을 듣고 말한 내용을 받아씁니다.",
+      "point1": "무료이며, 오디오는 컴퓨터 밖으로 절대 나가지 않습니다",
+      "point2": "다운로드한 파일과 내 파일 모두에 사용할 수 있습니다"
+    },
+    "translateTexts": {
+      "name": "스크립트 번역",
+      "heading": "내 언어로 읽기",
+      "body": "Arroxy가 스크립트의 각 줄 아래에 번역을 넣습니다.",
+      "point1": "컴퓨터에서 번역하거나, 선택한 AI로 번역합니다",
+      "point2": "원본 텍스트도 나란히 남아 있습니다"
+    },
+    "askVideo": {
+      "name": "동영상에 대해 묻기",
+      "heading": "동영상에서 말한 내용 물어보기",
+      "body": "질문하면 선택한 AI가 동영상 스크립트를 바탕으로 답변합니다.",
+      "point1": "컴퓨터에 있는 모델이나 본인의 계정 또는 키를 사용합니다",
+      "point2": "질문하기 전에는 아무것도 전송되지 않습니다"
+    },
+    "openFiles": {
+      "name": "파일 열기",
+      "heading": "디스크에 있는 동영상이나 오디오 파일 열기",
+      "body": "폴더를 추가하지 않고 파일 하나만 열어 말한 내용을 읽을 수 있습니다.",
+      "point1": "파일은 변경되지 않고 원래 위치에 그대로 있습니다",
+      "point2": "라이브러리의 “열었던 파일”에 남아 있습니다"
+    },
+    "artists": {
+      "name": "아티스트",
+      "heading": "아티스트마다 페이지 하나씩",
+      "body": "내가 가진 앨범과 노래를 아티스트별로 한곳에서 볼 수 있습니다.",
+      "point1": "내 음악 폴더도 포함됩니다",
+      "point2": "설정할 것이 없습니다. Arroxy가 파일에 있는 이름을 읽습니다"
+    },
+    "favourites": {
+      "name": "즐겨찾기",
+      "heading": "즐겨찾기와 나만의 컬렉션",
+      "body": "마음에 드는 항목에 하트를 누르고, 동영상, 노래, 강좌를 원하는 이름으로 묶을 수 있습니다.",
+      "point1": "한 항목을 여러 컬렉션에 넣을 수 있습니다",
+      "point2": "파일은 원래 위치에 그대로 있습니다"
+    },
+    "fromOtherApps": {
+      "name": "다른 앱에서 가져오기",
+      "heading": "다른 앱에서 저장한 파일을 라이브러리로",
+      "body": "이 컴퓨터의 다른 다운로더로 저장한 파일을 Arroxy가 찾아 라이브러리에 표시합니다.",
+      "point1": "아무것도 이동하거나 복사하지 않습니다",
+      "point2": "Arroxy가 같은 항목을 다시 다운로드하지 않습니다"
+    },
+    "everyFormat": {
+      "name": "모든 형식 재생",
+      "heading": "오래된 동영상도 여기서 재생",
+      "body": "AVI, WMV 등 다른 형식도 시청하는 동안 변환하여 Arroxy에서 재생합니다.",
+      "point1": "파일은 그대로 유지됩니다",
+      "point2": "그때까지는 내 플레이어에서 열립니다"
     }
   },
   "canDo": {
@@ -3140,11 +3986,28 @@
       "name": "파일 자르기 또는 변환",
       "what": "완료된 동영상의 ⋯ 메뉴를 열고 “구간 자르기”, “오디오 추출” 또는 “변환”을 선택하세요. 사본이 만들어지고 원래 동영상은 그대로 남습니다."
     },
+    "own_folder": {
+      "name": "이미 가지고 있는 동영상",
+      "what": "“라이브러리”에서 “폴더 추가…”를 누르세요. 가지고 있던 동영상과 음악이 다운로드한 항목과 함께 표시되며, Arroxy는 파일을 절대 변경하지 않습니다."
+    },
+    "course": {
+      "name": "강좌 듣기",
+      "what": "강의가 든 폴더를 “라이브러리”에 추가한 다음 “강좌로 만들기”를 누르세요. 강의가 차례로 재생되고, 멈춘 곳은 Arroxy가 기억합니다. 파일에 번호가 붙어 있으면 자동으로 강좌가 됩니다."
+    },
+    "note": {
+      "name": "보면서 메모하기",
+      "what": "플레이어에서 N 키나 연필을 누르고 입력하세요. 메모는 시간, 화면 이미지와 함께 직접 선택한 폴더에 저장됩니다."
+    },
+    "said": {
+      "name": "어디서 한 말인지 찾기",
+      "what": "“스크립트”에서 단어를 검색하세요. 그 단어가 나오는 동영상이 표시되고, 동영상을 열면 바로 그 부분으로 이동합니다."
+    },
     "group": {
       "ways": "다운로드하는 방법",
       "just": "원하는 것만 다운로드",
       "meanwhile": "다른 일을 하는 동안",
-      "after": "다운로드한 후"
+      "after": "다운로드한 후",
+      "library": "라이브러리에서"
     },
     "more": "그 밖의 기능",
     "go": {
@@ -3156,6 +4019,9 @@
       "profile": "“오디오만” 보기",
       "more": "“다운로드”에서 보기",
       "lastVideo": "마지막으로 완료된 동영상 열기",
+      "library": "“라이브러리” 열기",
+      "folders": "“폴더” 열기",
+      "transcripts": "“스크립트” 열기",
       "inApp": "컴퓨터의 Arroxy 앱에 있는 기능입니다."
     },
     "smaller": {
@@ -3188,7 +4054,13 @@
       "line2": "밀가루 500그램과 소금 조금을 준비합니다.",
       "line3": "이제 물을 넣는데, 너무 차갑지 않아야 합니다.",
       "line4": "달라붙지 않게 작업대에도 밀가루를 뿌립니다.",
-      "line5": "이대로 한 시간 동안 둡니다."
+      "line5": "이대로 한 시간 동안 둡니다.",
+      "folder": "가족 동영상",
+      "course": "왕초보 기타 교실",
+      "lesson1": "기타 잡는 법",
+      "lesson2": "처음 배우는 코드",
+      "lesson3": "한 곡 완주하기",
+      "noteText": "엄지는 넥 뒤쪽에"
     },
     "used": "사용해 본 기능"
   },
@@ -3258,6 +4130,22 @@
       "lead": "표로 볼 수 있을 만큼 창이 넓습니다.",
       "text": "크기, 속도, 폴더와 함께 더 많은 다운로드를 한눈에 볼 수 있습니다.",
       "try": "표로 보기"
+    },
+    "own_folder": {
+      "lead": "컴퓨터에 이미 동영상이 있다면,",
+      "text": "“라이브러리”에서 그 폴더를 추가하세요. 다운로드한 항목과 함께 표시됩니다."
+    },
+    "course": {
+      "lead": "동영상으로 공부한다면,",
+      "text": "“라이브러리”에서 강의가 든 폴더를 추가하고 강좌로 만드세요. 강의가 순서대로 재생되고, 멈춘 곳은 Arroxy가 기억합니다."
+    },
+    "note": {
+      "lead": "기억해 두고 싶은 순간이 있다면,",
+      "text": "“라이브러리”에서 동영상이 재생되는 동안 N 키를 누르고 메모를 입력하세요. 시간과 화면 이미지도 함께 저장됩니다."
+    },
+    "said": {
+      "lead": "동영상에서 들은 말을 찾고 있다면,",
+      "text": "“스크립트”에서 검색하세요. 그 말이 나오는 동영상과 위치가 표시됩니다."
     }
   },
   "crash": {
@@ -3318,7 +4206,11 @@
       "embed_chapters": "아직 이 파일 자체에 챕터를 추가할 수 없습니다. 계속하려면 챕터를 끄세요.",
       "unsquare_cover": "아직 이 파일 자체에서 정사각형 표지를 원래 모양으로 되돌릴 수 없습니다. 계속하려면 정사각형 표지를 유지하세요.",
       "repack": "아직 이 파일 자체를 해당 컨테이너에 다시 담을 수 없습니다. 스트림 중 하나를 다시 인코딩하거나 제외해야 합니다. 계속하려면 다른 컨테이너를 선택하세요."
-    }
+    },
+    "several": "{count, plural, other {파일 #개}}",
+    "copiesNote": "각 파일 옆에 사본을 만듭니다. 기존 파일은 그대로 유지됩니다.",
+    "notOfSeveral": "선택한 옵션을 적용하면 파일 자체가 바뀝니다. 파일을 하나씩 처리하거나 다른 형식을 선택하세요.",
+    "makeCopies": "사본 만들기"
   },
   "askLanguage": {
     "ask": "Arroxy 제작진에게 {language} 버전 Arroxy를 원한다고 알리시겠습니까? 해당 언어의 코드, Arroxy 버전, 시스템, Arroxy에서 사용하는 언어만 전송됩니다.",
@@ -3418,5 +4310,64 @@
     "anyway": "그래도 다운로드",
     "added": "추가됨",
     "unread": "어떤 항목이 제외되었는지 읽지 못했습니다."
+  },
+  "playing": {
+    "play": "재생",
+    "playIt": "{title} 재생",
+    "show": "세부 정보 보기",
+    "next": "다음",
+    "before": "이전",
+    "float": "페이지 위에 동영상 표시",
+    "close": "중지하고 닫기",
+    "upNext": "다음: {title}",
+    "startNow": "지금 재생",
+    "cancel": "취소",
+    "nothing": "재생할 수 있는 항목이 없습니다",
+    "goOn": "이어서 재생",
+    "left": "{time} 남음",
+    "progress": "{total, number}개 중 {count, number}개 {how, select, played {재생함} other {시청함}}",
+    "part": "{word, select, lessons {강의} tracks {트랙} episodes {에피소드} videos {동영상} other {항목}} {number, number}: {title}",
+    "seen": "끝까지 재생함",
+    "takeOff": "“이어서 재생”에서 {title} 제거",
+    "heading": "재생",
+    "mark": "재생함으로 표시",
+    "unmark": "재생 안 함으로 표시",
+    "markAll": "{title} 전체를 재생함으로 표시",
+    "unmarkAll": "{title} 전체를 재생 안 함으로 표시",
+    "backBy": "{count, plural, other {#초 뒤로}}",
+    "onBy": "{count, plural, other {#초 앞으로}}",
+    "volume": "볼륨",
+    "volumeIs": "볼륨 {volume}",
+    "silent": "음소거됨",
+    "more": "플레이어 설정",
+    "skipSilence": "무음 건너뛰기",
+    "skipSilenceHint": "조용한 부분은 4배속으로 재생합니다",
+    "subtitles": {
+      "heading": "자막",
+      "size": "크기",
+      "up": "높이",
+      "ground": "어두운 배경",
+      "shift": "싱크",
+      "shiftIs": "{seconds, number, ::sign-except-zero .0}초",
+      "earlier": "0.1초 앞당기기",
+      "later": "0.1초 늦추기",
+      "shiftNone": "파일의 원래 싱크로 되돌리기",
+      "second": "두 번째 언어",
+      "secondNone": "없음",
+      "sample": "자막이 이렇게 표시됩니다"
+    },
+    "inDetails": "세부 정보 안",
+    "sideHint": "목록 옆에 표시",
+    "largeHint": "목록을 덮고 페이지 전체에 표시",
+    "bringBack": "여기에 동영상 표시",
+    "note": "메모",
+    "noteAt": "{time} 메모",
+    "notePlaceholder": "메모 작성",
+    "noteWithPicture": "화면 이미지도 함께",
+    "noteSave": "저장",
+    "noteFolder": "메모는 Obsidian 보관함 등 직접 선택한 폴더에 저장됩니다.",
+    "notes": "내 메모",
+    "noteGoTo": "{time} 지점으로 이동",
+    "notesOpen": "메모 열기"
   }
 }

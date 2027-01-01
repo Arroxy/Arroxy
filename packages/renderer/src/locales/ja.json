@@ -32,6 +32,7 @@
     "searchThese": "この中の{word, select, lessons {レッスン} tracks {トラック} episodes {エピソード} videos {動画} other {アイテム}}を検索",
     "unit": "{count, plural, other {件}}",
     "chip": {
+      "media": "すべて",
       "videos": "動画",
       "music": "音楽",
       "podcasts": "ポッドキャスト",
@@ -62,6 +63,7 @@
       "files": "ファイル"
     },
     "things": "{count, plural, other {# {word, select, lessons {レッスン} tracks {トラック} episodes {エピソード} videos {本の動画} other {個のアイテム}}}}",
+    "sectionCount": "{count, number}/{total, number} 件",
     "thingsOf": "{total, plural, other {{word, select, lessons {レッスン} tracks {トラック} episodes {エピソード} videos {動画} other {アイテム}} # 件}}中 {count} 件",
     "ofAll": "{total}件中{count}件",
     "missing": "{count, plural, other {# 件が未入手}}",
@@ -107,7 +109,8 @@
       "takenOut": "外した項目はありません",
       "takenOutBody": "ライブラリから外したものは、戻すまでここに残ります。ファイルもそのままです。",
       "missing": "未入手のものはありません",
-      "list": "このリストには何もありません"
+      "list": "このリストには何もありません",
+      "notNamed": "名前に「{text}」を含むものはありません。"
     },
     "fact": {
       "has": "入手済み",
@@ -135,6 +138,7 @@
       "staying": "{count, plural, other {# 件が残ります}}",
       "stays": "{title}：{why}",
       "more": "{count, plural, other {ほか # 件}}",
+      "yours": "{count, plural, other {自分のファイル # 個は、元の場所に残ります。}}",
       "unknown": "{count, plural, =0 {以前からあるものも移動} other {以前からある # 件も移動}}",
       "unknownWhy": "{count, plural, other {自分で追加したものかどうかを Arroxy が記録し始める前からあるため、チェックを入れない限り残ります。}}",
       "why": {
@@ -156,7 +160,15 @@
     },
     "toast": {
       "takenOut": "{count, plural, =1 {「{title}」をライブラリから外しました。ファイルは残っています。} other {# 件をライブラリから外しました。ファイルは残っています。}}",
-      "getting": "{count, plural, other {未入手の # 件をダウンロードしています}}"
+      "getting": "{count, plural, other {未入手の # 件をダウンロードしています}}",
+      "allSaid": "すでに文字起こしがあるか、文字起こしを作成できるものがありません。",
+      "allTranslated": "{count, plural, =1 {すでに{language}になっているため、翻訳するものはありません。} other {すべてすでに{language}になっているため、翻訳するものはありません。}}",
+      "translating": "{count, plural, =1 {すでに{language}に翻訳中です。} other {# 件はすでに{language}に翻訳中です。}}",
+      "noneToMake": "選択した項目の動画は、現在このコンピューターにありません。",
+      "copies": "{count, plural, other {# 個のファイルを作成しています。完了すると、元の動画の詳細に表示されます。}}",
+      "copiesSome": "{count, plural, other {# 個のファイルを作成しています。}}{kept, plural, other {# 個は、この設定ではファイル自体が変更されるため、そのままにしました。変更するには、それぞれの詳細から行ってください。}}",
+      "copiesNone": "この設定ではファイル自体が変更されるため、コピーは作成していません。変更するには、それぞれの詳細から行ってください。",
+      "copiesUnknown": "{all} 件中 {count} 件の作成を開始したあと、Arroxy が応答しなくなりました。残りを作成する前に「ダウンロード」を確認してください。"
     },
     "viewAs": {
       "pictures": "画像表示"
@@ -177,10 +189,18 @@
       "more": "{name} のその他の操作",
       "only": "このフォルダーのみ表示",
       "syncOne": "このフォルダーを同期",
+      "makeCourse": "講座にする",
+      "openCourse": "開く",
+      "openCourseName": "{name} を開く",
+      "courses": "中にある講座",
+      "moreCourses": "{count, plural, other {ほか # 件を表示}}",
       "forget": "{count, plural, other {見つからない # 個のファイルの記録を消去}}",
+      "forgetAsk": "{count, plural, other {見つからない # 個のファイルの記録を消去しますか？}}",
+      "forgetYes": "記録を消去",
       "readAgain": "{count, plural, other {# 個のファイルの読み込みを再試行}}",
       "takeOut": "ライブラリから外す…",
       "takeOutAsk": "「{name}」をライブラリから外しますか？",
+      "takeOutSays": "ファイルは変更されず、元の場所に残ります。メモも保存先に残ります。Arroxy からは、このフォルダー内のファイルの再生履歴と、どのフォルダーを講座にしたかの記録が消去されます。",
       "takeOutYes": "外す",
       "empty": "手持ちの動画や音楽のフォルダーを選ぶと、ダウンロードしたものと一緒にここに表示されます。",
       "in": "自分のフォルダー",
@@ -190,7 +210,97 @@
         "offline": "ドライブ未接続"
       },
       "broken": "読み取れませんでした",
-      "dated": "ファイルの日付"
+      "dated": "ファイルの日付",
+      "manage": "自分のフォルダーを管理"
+    },
+    "column": {
+      "what": "種類",
+      "single": "単体",
+      "lists": "リスト",
+      "videos": "単体の動画",
+      "songs": "曲",
+      "playlist": "再生リスト",
+      "album": "アルバム",
+      "channel": "チャンネル",
+      "said": "話されている内容",
+      "kept": "文字起こしあり",
+      "none": "文字起こしなし",
+      "noneLong": "文字起こしなし",
+      "allSites": "全 {count, number} サイトを表示",
+      "clear": "クリア",
+      "order": "並べ替え",
+      "on": "フィルター（{count, number} 件オン）",
+      "collections": "コレクション",
+      "hide": "フィルターを非表示",
+      "show": "フィルターを表示"
+    },
+    "order": {
+      "newest": "新しい順",
+      "oldest": "古い順",
+      "name": "名前順",
+      "name_back": "名前順（降順）",
+      "largest": "サイズの大きい順",
+      "smallest": "サイズの小さい順"
+    },
+    "makeTexts": "文字起こしを作成",
+    "details": {
+      "read": "読む",
+      "make": "作る",
+      "watchRead": "見ながら読む",
+      "listenRead": "聞きながら読む",
+      "ask": "質問する",
+      "searchIn": "この中を検索",
+      "beside": "付属ファイル",
+      "besideMore": "{count, plural, other {ほか # 個のファイル}}",
+      "besideRest": "{count, plural, other {ほかに # 個のファイルがフォルダーにあります}}",
+      "comesFrom": "入手元",
+      "holds": "収録内容",
+      "downloaded": "ダウンロード日：{day}",
+      "madeOn": "Arroxy での作成日：{day}",
+      "theirs": "{count, plural, other {ライブラリに # 件}} · {site}",
+      "allInFolder": "中身をすべて表示",
+      "again": "もう一度ダウンロード",
+      "againHint": "別の品質で、字幕付きで、または別のプロファイルで",
+      "madeFrom": "作成元",
+      "madeOfIt": "この項目から作成したもの",
+      "transcripts": "{count, plural, other {文字起こし}}",
+      "transcriptsToo": "文字起こしと翻訳",
+      "others": "その他のファイル",
+      "hasTranscript": "文字起こしあり",
+      "goOnWith": "{word, select, lessons {レッスン} tracks {トラック} episodes {エピソード} videos {動画} other {アイテム}} {number, number} から続ける",
+      "goOn": "続ける"
+    },
+    "translate": {
+      "title": "どの言語に翻訳しますか？",
+      "what": "この中で文字起こしがあるものを翻訳します。翻訳は、元の各行の下に表示されます。"
+    },
+    "pdf": {
+      "read": "ここで読む",
+      "close": "ドキュメントを閉じる",
+      "details": "詳細",
+      "tools": "ドキュメントのツール",
+      "page": "ページ",
+      "ofPages": "/ {count, number} ページ",
+      "pageName": "{page, number} ページ",
+      "smaller": "縮小",
+      "larger": "拡大",
+      "fit": "幅に合わせる",
+      "find": "ドキュメント内を検索",
+      "closeFind": "検索を閉じる",
+      "found": "{at, number}/{count, number} 件",
+      "looking": "検索中…",
+      "notFound": "見つかりません",
+      "before": "前の一致箇所",
+      "next": "次の一致箇所",
+      "elsewhere": "別のアプリで開く",
+      "opening": "開いています…",
+      "broken": "このファイルは破損しているか、PDF ではないため、ここに表示できません。",
+      "failed": "ドキュメントを読み込めませんでした。",
+      "again": "再試行",
+      "locked": "このドキュメントにはパスワードが設定されています。",
+      "password": "パスワード",
+      "wrongPassword": "パスワードが正しくありません。",
+      "unlock": "開く"
     }
   },
   "transcripts": {
@@ -205,7 +315,317 @@
     "getAll": "{count, plural, =1 {# 本の動画の字幕を取得…} other {全 # 本の動画の字幕を取得…}}",
     "places": "話されている箇所",
     "morePlaces": "{count, plural, other {ほか # か所}}",
-    "description": "説明内"
+    "description": "説明内",
+    "about": "動画の内容を読んで理解し、学んだことをメモに残せます",
+    "start": {
+      "library": {
+        "name": "ライブラリから選択",
+        "hint": "{count, plural, other {文字起こしあり：# 件}}",
+        "none": "文字起こしがあるものはまだありません"
+      },
+      "openFiles": {
+        "name": "ファイルを開く",
+        "hint": "動画または音声"
+      },
+      "record": {
+        "name": "通話を録音",
+        "hint": "自分と相手の声"
+      },
+      "memo": {
+        "name": "ボイスメモ",
+        "hint": "話した内容が文字になります"
+      },
+      "watch": {
+        "name": "フォルダーを監視",
+        "hint": "新しい録音を自動で文字起こし"
+      }
+    },
+    "open": "動画または音声ファイルを開く",
+    "opening": "{count, plural, other {# 個のファイルを開いています…}}",
+    "opened": "{count, plural, other {# 個のファイルを開きました}}",
+    "dropHint": "このページのどこにファイルをドロップしても開けます。",
+    "dropInApp": "ブラウザーからは、ドロップしたファイルの場所が Arroxy に伝わりません。「ファイルを開く」を使ってください。",
+    "away": {
+      "not_found": "移動または削除済み",
+      "offline": "ドライブが接続されていません"
+    },
+    "takeOff": {
+      "title": "開いたファイルの一覧から外しますか？",
+      "body": "ファイル自体は元の場所に残ります。",
+      "yes": "一覧から外す"
+    },
+    "read": "「文字起こし」で開く",
+    "set": {
+      "have": "{total} 件中 {count} 件に文字起こしあり",
+      "search": "{count, plural, =1 {{word, select, lessons {レッスン} tracks {トラック} episodes {エピソード} videos {動画} other {アイテム}} # 件の中を検索} other {{word, select, lessons {レッスン} tracks {トラック} episodes {エピソード} videos {動画} other {アイテム}}全 # 件の中を検索}}",
+      "allHave": "{count, plural, =1 {文字起こしがあります} other {# 件すべてに文字起こしがあります}}",
+      "noneYet": "文字起こしはまだありません",
+      "none": "このリストのものは、まだ何もダウンロードされていません。",
+      "export": "すべてエクスポート",
+      "ask": "要約とチャット",
+      "steps": "このリストのほかの項目",
+      "before": "リスト内の前の項目",
+      "after": "リスト内の次の項目",
+      "place": "{total} 件中 {place} 件目",
+      "translate": "{count, plural, =1 {翻訳} other {# 件すべてを翻訳}}",
+      "translateThose": "{count, plural, other {文字起こしがある # 件を翻訳}}"
+    },
+    "last": {
+      "name": "最近読んだもの",
+      "all": "すべてをライブラリで表示",
+      "stopped": "{at} / {length} で停止",
+      "remove": "「最近読んだもの」から外す"
+    }
+  },
+  "making": {
+    "none": "この動画には文字起こしがまだありません。",
+    "how": "サイトに字幕があれば、それを使います。なければ、Arroxy がこのコンピューター上で音声を聞き取り、話されている内容を文字にします。無料です。",
+    "howSound": "Arroxy がこのコンピューター上で音声を聞き取り、話されている内容を文字にします。無料です。",
+    "takes": "初回は {model}（約 {size}）をダウンロードします。その後、インターネット接続は不要です。",
+    "once": "ダウンロードは言語ごとに 1 回だけです。",
+    "one": "文字起こしを作成中",
+    "oneTranslation": "文字起こしを翻訳中",
+    "many": "文字起こしを作成中：{total} 件中 {done} 件",
+    "rest": "残りは待機中",
+    "stopAll": "{count, plural, =1 {停止} other {# 件すべてを停止}}",
+    "work": "文字起こしを作成中",
+    "held": "{count, plural, other {# 件は、サイトに字幕を問い合わせるため、ダウンロードを再開するまで待機します。}}",
+    "ended": "{count, plural, other {# 件で、依頼した文字起こしまたは翻訳を作成できませんでした}}",
+    "again": "再試行",
+    "dismiss": "閉じる",
+    "all": "{count, plural, =1 {文字起こしを作成} other {# 件すべての文字起こしを作成}}",
+    "list": "{count, plural, other {完了したダウンロード # 件には、文字起こしがまだありません。}}",
+    "listNone": "ここにある完了したダウンロードで、文字起こしがないものはありません。",
+    "started": "文字起こしを作成しています。Arroxy は引き続き使えます。",
+    "startedTranslating": "文字起こしを翻訳しています。Arroxy は引き続き使えます。",
+    "state": {
+      "waiting": "順番待ち",
+      "paused": "ダウンロードを再開するまで待機",
+      "asking_site": "サイトに字幕を問い合わせ中",
+      "getting_model": "音声認識モデルをダウンロード中",
+      "language_needed": "話されている言語は何ですか？",
+      "writing": "聞き取り中",
+      "writingDone": "聞き取り中 · {percent}",
+      "translating": "{language}に翻訳中"
+    },
+    "why": {
+      "stopped": "停止しました。文字起こしは作成されていません。",
+      "restarted": "完了する前に Arroxy が終了しました。",
+      "site": "字幕を問い合わせましたが、サイトから応答がありませんでした。",
+      "no_sound": "このファイルには音声がありません。",
+      "no_speech": "話し声がありません。",
+      "no_text": "翻訳する文字起こしがありません。",
+      "no_model": "{language}に十分対応したモデルが、このコンピューターにありません。",
+      "model_failed": "音声認識モデルをダウンロードできませんでした。",
+      "away": "ファイルが元の場所にないか、ドライブが接続されていません。",
+      "ai": "AI から応答がありませんでした。",
+      "failed": "問題が発生しました。"
+    },
+    "language": {
+      "ask": "話されている言語は何ですか？",
+      "askGuess": "話されている言語は{language}ですか？",
+      "guess": "サイトに情報がないため、Arroxy が推測しました。",
+      "noGuess": "サイトに情報がなく、Arroxy にも判別できません。",
+      "why": "{count, plural, other {# 本の動画について、サイトに言語の情報がありません。}}",
+      "many": "{count, plural, other {# 本の動画が、話されている言語の指定を待っています。}}",
+      "yes": "はい、{language}です",
+      "another": "別の言語",
+      "wrong": "{language}以外の言語ですか？",
+      "pick": "言語を選択",
+      "gets": "ダウンロード：{size}",
+      "none": "十分に対応したモデルがありません",
+      "noMatch": "この名前の言語はありません。",
+      "for": {
+        "each": "動画ごとに選択",
+        "all": "すべて同じ言語"
+      },
+      "yours": "自分で選択",
+      "guessed": "Arroxy の推測",
+      "cantTell": "Arroxy では判別できません",
+      "allSpeak": "{count, plural, =1 {話されている言語：} other {# 本すべての言語：}}",
+      "left": "{count, plural, other {# 本は、言語を選択するまで待機します。}}"
+    },
+    "ask": {
+      "who": "{name} に質問しますか？",
+      "whoNow": "まだ何も送信していません。今回はこの AI が回答します{costs, select, true {。料金がかかる場合があります} other {}}。",
+      "model": "音声認識モデルをダウンロードしますか？",
+      "many": "{count, plural, =1 {文字起こしを作成しますか？} other {# 件の文字起こしを作成しますか？}}",
+      "again": "{count, plural, other {# 件のテキストの作成を再試行しますか？}}",
+      "captions": "まずサイトの字幕を使います。字幕がない場合は、Arroxy がこのコンピューター上で音声を聞き取ります。",
+      "sound": "Arroxy がこのコンピューター上で音声を聞き取り、話されている内容を文字にします。",
+      "length": "音声",
+      "hours": "{count, plural, =0 {1 時間未満} other {# 時間}}",
+      "unknown": "{count, plural, other {ほかに長さ不明のもの # 件}}",
+      "goOn": "サイトに字幕があれば、その分短くなります。作成中もコンピューターを使えます。",
+      "first": "最初にダウンロード",
+      "size": "{model}（約 {size}）",
+      "once": "言語ごとに 1 回だけです。その後、インターネット接続は不要です。",
+      "stop": "いつでも停止できます。できあがったものは残ります。",
+      "yes": "{count, plural, other {文字起こしを作成}}",
+      "goOnSound": "作成中もコンピューターを使えます。",
+      "translate": "{count, plural, other {# 件の文字起こしを翻訳しますか？}}",
+      "byAi": "{some, select, true {このうち {count} 件は AI が翻訳します} other {{count, plural, other {AI が翻訳します}}}}{costs, select, true {。料金がかかる場合があります} other {}}。",
+      "ai": "AI モデル",
+      "long": "長さ"
+    },
+    "manyTranslations": "文字起こしを翻訳中：{total} 件中 {done} 件"
+  },
+  "text": {
+    "words": "話されている内容",
+    "search": "検索",
+    "found": "{count, plural, other {該当する文が # 個見つかりました}}",
+    "reading": "テキストを読み込み中…",
+    "none": "このファイルには文字起こしがまだありません。",
+    "wentOn": "{time} からの続きです",
+    "fromStart": "最初から",
+    "playFrom": "{time} から再生",
+    "toNow": "今話されている行を表示",
+    "menu": "この単語または行",
+    "what": "単語または行全体",
+    "wholeLine": "行全体",
+    "wordBefore": "前の単語",
+    "wordAfter": "次の単語",
+    "playAgain": "もう一度再生",
+    "explain": "解説",
+    "copy": "コピー",
+    "copied": "コピーしました",
+    "byLine": "1 行ずつ",
+    "place": "動画の再生位置",
+    "speed": "速度：{speed}",
+    "soundOn": "音声をオンにする",
+    "soundOff": "音声をオフにする",
+    "wordsOn": "話されている言葉を動画に表示",
+    "wordsOff": "動画上の言葉を非表示",
+    "cant": "この動画は Arroxy で表示できません",
+    "playHere": "ここで再生",
+    "offline": "ドライブが接続されていません",
+    "gone": "ファイルが元の場所にありません",
+    "cantHint": "テキストを読んだり検索したりすることはできます。",
+    "unheard": "このウィンドウでは、この動画の音声を再生できません。",
+    "openElsewhere": "お使いのプレーヤーで開く",
+    "video": {
+      "where": "動画のサイズ",
+      "side": "テキストの横",
+      "sideHint": "画面の大部分をテキストに使用",
+      "large": "大きく表示",
+      "largeHint": "動画が中心で、横にテキストを表示",
+      "float": "フローティング",
+      "floatHint": "好きな場所に置ける小さなウィンドウ",
+      "sound": "音声のみ",
+      "soundHint": "画面下のバーだけを表示",
+      "show": "動画を表示",
+      "size": "ドラッグでサイズを変更します。矢印キーで動画を移動、Shift + 矢印キーでサイズを変更できます。"
+    },
+    "sides": {
+      "summary": "要約",
+      "chat": "チャット",
+      "open": "要約とチャット",
+      "close": "要約とチャットを閉じる"
+    },
+    "edit": "編集",
+    "fix": "修正",
+    "speakers": "話者",
+    "makeVideo": "動画を作成",
+    "inDownloads": "「ダウンロード」で表示",
+    "export": {
+      "button": "エクスポート",
+      "title": "エクスポート",
+      "looks": "エクスポートされる内容",
+      "kind": "作成するもの",
+      "document": "ドキュメント",
+      "subtitles": "字幕",
+      "video": "動画",
+      "format": "フォーマット",
+      "times": "時刻付き",
+      "words": "保存する内容",
+      "original": "オリジナル",
+      "both": "両方",
+      "save": "保存",
+      "copyOnly": "このファイルは自分のフォルダーにあるか、現在見つからないため、Arroxy は同じ場所に保存できません。代わりにテキストをコピーしてください。"
+    },
+    "translate": {
+      "button": "翻訳",
+      "here": "{name}（このコンピューター上）",
+      "noMain": "メインの AI モデルがまだ設定されていません",
+      "there": "翻訳済み",
+      "noLanguage": "該当する言語はありません。",
+      "weak": "{name} による{language}への翻訳は、精度が低い場合があります",
+      "aiBetter": "AI モデルのほうが、うまく翻訳できるかもしれません。",
+      "anyway": "このまま翻訳",
+      "another": "別の言語",
+      "stop": "停止",
+      "again": "再試行",
+      "hide": "翻訳を非表示",
+      "not": "未翻訳",
+      "which": "このテキストは何語ですか？",
+      "some": "{count, plural, other {# 行が未翻訳です}}",
+      "other": "別のモデル…",
+      "redo": "モデルを選んで再翻訳…",
+      "earlier": "以前の文字起こしから作成",
+      "anew": "再翻訳"
+    },
+    "note": {
+      "save": "{app} に保存",
+      "saved": "{app} に保存しました",
+      "other": "別のアプリまたはフォルダー",
+      "folder": "メモの保存先フォルダー",
+      "pick": "フォルダーを選択…",
+      "change": "フォルダーを変更…",
+      "how": "このフォルダーに、動画ごとに 1 つの Markdown のメモが作成され、Arroxy はその末尾に追記します。Obsidian の保管庫や、その中のフォルダーも指定できます。Obsidian を開いておく必要はありません。",
+      "whole": "テキスト全体。各部分に時刻が付きます。",
+      "both": "テキスト全体とその翻訳。各部分に時刻が付きます。",
+      "ok": "保存",
+      "here": "ここにメモを保存"
+    },
+    "ask": {
+      "forSummary": "10 秒で動画全体を把握",
+      "summaryHint": "各要点から、それが話された場面に移動できます。",
+      "write": "要約を作成",
+      "forChat": "この動画について何でも質問",
+      "forExplain": "単語や行の解説",
+      "pickFirst": "まず、回答する AI を選んでください。Claude Code などすでに使っているプログラム、コンピューター上の無料のモデル、自分のキーのいずれかを使えます。質問するまで、何も送信されません。",
+      "lookAgain": "再確認",
+      "goesTo": "質問すると、動画で話されている内容が {name} に送信されます。",
+      "goesToApp": "質問すると、動画で話されている内容が {name} に渡されます。",
+      "goesToOther": "質問すると、動画で話されている内容が、別のコンピューターの {name} に送信されます。",
+      "goesToCosts": "質問すると、動画で話されている内容が {name} に送信されます。{name} から料金を請求される場合があります。",
+      "language": "言語を選択",
+      "whichLanguage": "どの言語にしますか？",
+      "yours": "自分の言語",
+      "allLanguages": "すべての言語",
+      "writtenIn": "言語：{language}",
+      "reading": "{by} が文字起こしを読んでいます",
+      "writing": "{by} が書いています",
+      "stop": "停止",
+      "stopped": "途中で停止しました。",
+      "again": "もう一度質問",
+      "anew": "もう一度作成",
+      "by": "作成：{by}",
+      "canRead": "{name} なら全体を読み取れます。",
+      "use": "{name} を使う",
+      "trouble": {
+        "missing": "{by} がこのコンピューターにないか、オフになっています。",
+        "outdated": "{by} はバージョンが古すぎるため、Arroxy から安全に質問できません。先にアップデートしてください。",
+        "signed_out": "{by} にログインしていないか、キーが受け付けられません。",
+        "limit": "{by} は上限に達しています。",
+        "unreachable": "{by} に接続できません。",
+        "no_such_model": "{by} は提供されなくなりました。別のモデルを選んでください。",
+        "too_long": "この動画のテキストは長すぎて、{by} では読み取れません。",
+        "changed": "途中で {by} のアドレスが変わったか、料金がかかる可能性が出てきたため、何も送信していません。",
+        "failed": "{by} から応答がありませんでした。"
+      },
+      "chatHint": "動画で話されている内容をもとに回答し、要点ごとに時刻を示します。",
+      "ready": "定型の質問",
+      "ask": "この動画について質問",
+      "send": "質問する",
+      "newChat": "新しいチャット",
+      "newTitle": "新しいチャットを始めますか？",
+      "newBody": "{count, plural, =1 {質問とその回答は完全に削除されます。} other {# 件の質問とその回答は完全に削除されます。}}要約は残ります。",
+      "newNo": "このチャットを残す",
+      "newYes": "新しいチャット",
+      "more": "さらに質問",
+      "about": "{time} に話されている内容について：{question}"
+    }
   },
   "agents": {
     "title": "MCPサーバー",
@@ -1448,7 +1868,9 @@
       "source": {
         "uploaded": "アップロード者の字幕から",
         "automatic": "サイトの自動生成字幕から",
-        "file": "手持ちのファイルの字幕から"
+        "file": "手持ちのファイルの字幕から",
+        "speech": "音声から作成",
+        "translated": "翻訳"
       },
       "made": "{when}に作成",
       "find": "文字起こし内を検索",
@@ -1824,6 +2246,12 @@
     "rework": {
       "title": "{count, plural, other {# 件のダウンロードのファイルを再作成しますか？}}",
       "body": "最新の設定内容がファイルに反映されます。古いファイルはゴミ箱に移動します。"
+    },
+    "forgets": {
+      "line": "完全に削除されるもの：{what}",
+      "texts": "{count, plural, other {Arroxy が作成した文字起こし # 件}}",
+      "summaries": "{count, plural, other {要約 # 件}}",
+      "chats": "{count, plural, other {チャット # 件}}"
     }
   },
   "profiles": {
@@ -1918,6 +2346,8 @@
       "computer": "このコンピューター",
       "library": "ライブラリ",
       "explore": "探索",
+      "ai": "AI 機能",
+      "voice": "音声入力",
       "downloads": "ダウンロード",
       "speed": "速度",
       "limits": "サイトごとの上限",
@@ -2141,6 +2571,7 @@
     },
     "other": "その他",
     "movedFiles": "移動されたファイル",
+    "notesGroup": "メモ",
     "lookInHint": "Arroxy が作成したファイルを移動したり名前を変更したりした場合、Arroxy はこれらのフォルダーとダウンロード先のフォルダーでそのファイルを探します。移動したファイルで「ファイルを指定」を使うと、そのファイルのフォルダーがここに追加されます。",
     "lookInAdd": "フォルダーを追加…",
     "lookInAddTitle": "探すフォルダーを追加",
@@ -2253,6 +2684,8 @@
       "reset": "初期化 工場出荷 消去 削除 クリア 最初から やり直す",
       "encoders": "crf cq ビットレート エンコード エンコーダ",
       "title_language": "youtube タイトル 翻訳 自動翻訳 原題 元のタイトル 日本語 英語",
+      "your_languages": "翻訳 要約 まとめ 解説 説明 回答 母国語 日本語 英語",
+      "notes_folder": "obsidian 保管庫 vault markdown md マークダウン ノート エクスポート 書き出し 保存先",
       "load_limit": "プレイリスト 読み込み 件数 まとめて 一括",
       "speed_limit": "帯域 帯域制限 通信量 速度制限 遅くする mbps",
       "route": "vpn プロキシ proxy socks http tor インターネット ネット",
@@ -2281,13 +2714,239 @@
       },
       "site_key": {
         "tumblr": "api apiキー"
-      }
+      },
+      "aiServices": "ai 人工知能 chatgpt チャットgpt openai claude anthropic codex opencode ollama lm studio openrouter api apiキー キー llm ローカル モデル アカウント ログイン サインイン",
+      "answers_model": "ai llm 要約 まとめ 質問 回答 チャット 思考 推論 effort reasoning",
+      "answer_length": "ai 要約 回答 長さ 短い 短く 長い 長く 詳しい 詳しく 簡潔",
+      "ready_questions": "ai チャット プロンプト テンプレート 定型文 質問 ボタン 要約 要点 チャプター クイズ",
+      "translator": "ai 翻訳 自動翻訳 訳 言語 日本語訳",
+      "play_in": "プレーヤー プレイヤー 再生 開く vlc ダブルクリック 見る 視聴 聞く 聴く"
     },
     "pinnedHint": "設定項目の横にあるピンを押すと、その項目がこのページと「今回だけ」に表示され、各プロファイルと各ダウンロードでは一番上に表示されます。",
     "pinnedNone": "ピン留めされた設定項目はありません。",
     "tips": "ヒント",
     "canDoHint": "まだ知らないかもしれない機能を、それぞれ短いアニメーションで紹介します。",
-    "canDoOpen": "開く"
+    "canDoOpen": "開く",
+    "models": {
+      "title": "音声認識と翻訳",
+      "hint": "このコンピューター上で動作し、無料で、アカウントも不要です。必要なものは、初めて使うときに自動でダウンロードされます。",
+      "speech": "音声認識",
+      "translation": "翻訳",
+      "notHere": "まだこのコンピューターにありません",
+      "about": "提供元：{by}。小型で、どのコンピューターでも高速に動作し、使う言語だけをダウンロードします。",
+      "knows": "{good, plural, other {# 言語で高い精度が得られます。}}{weak, plural, =0 {} other {ほかの # 言語では、精度が低い場合があります。}}",
+      "add": "言語を追加",
+      "unknown": "{model} はこの言語に対応していません。",
+      "lessExact": "精度が低い場合があります",
+      "wrong": "精度は低め：100 語中約 {wrong} 語に誤りが出ます",
+      "remove": "{languages}をこのコンピューターから削除",
+      "getting": "{languages}をダウンロード中",
+      "stop": "停止",
+      "failed": "{languages}をダウンロードできませんでした。",
+      "noServer": "サーバーからファイルが送られてきませんでした。後でもう一度お試しください。",
+      "again": "再試行",
+      "rest": "ほかの言語は、動画で必要になったときに自動でダウンロードされます。",
+      "ownAi": "お使いの AI で翻訳することもできます。翻訳するときに選んでください。",
+      "noRoom": "Arroxy のデータがあるドライブに、{size} の空き容量が必要です。",
+      "removeAll": "すべて削除",
+      "noAnswer": "応答がありませんでした。インターネット接続、VPN、プロキシを確認して、もう一度お試しください。",
+      "gettingMore": "動画に必要なものをダウンロード中",
+      "here": "ダウンロード済み",
+      "gettingOne": "ダウンロード中",
+      "notSaved": "Arroxy はファイルを保存できませんでした。Arroxy のデータがあるドライブを確認して、もう一度お試しください。",
+      "voices": "読み上げ音声",
+      "bigger": "より大きいモデルを検索"
+    },
+    "ai": {
+      "services": "AI サービス",
+      "servicesHint": "要約の作成、質問への回答、翻訳に使います。いくつでも使えます。",
+      "checked": "{when}に確認",
+      "checkAll": "すべて再確認",
+      "add": "サービスを追加",
+      "group": {
+        "agent": "お使いのプログラム",
+        "computer": "このコンピューター上",
+        "key": "自分で追加したもの"
+      },
+      "standing": {
+        "off": "オフ",
+        "checking": "確認中…",
+        "signingIn": "ログイン中…",
+        "needsKey": "キーが必要",
+        "ready": "使用可能",
+        "running": "動作中",
+        "keyWorks": "キーは有効",
+        "signedIn": "ログイン済み · {plan}",
+        "signedOut": "未ログイン",
+        "keyRefused": "キーが拒否されました",
+        "notInstalled": "未インストール",
+        "notRunning": "起動していません",
+        "noAnswer": "接続できません",
+        "limit": "上限に達しています",
+        "limitUntil": "上限に達しています（{time} まで）",
+        "outdated": "バージョンが古すぎます",
+        "failed": "問題が発生しました"
+      },
+      "standsAs": "{name}：{state}",
+      "showEmail": "メールアドレスを表示",
+      "version": "v{version}",
+      "more": "{name} のその他の操作",
+      "addAccount": "別のアカウントを追加",
+      "openSite": "公式サイト",
+      "getIt": "{name} を入手",
+      "openKeys": "キーの管理ページ",
+      "remove": "Arroxy から削除",
+      "use": "{name} を使う",
+      "offHint": "オフになっています。モデルの選択時に、このサービスのモデルは表示されません。",
+      "lookAgain": "再確認",
+      "signIn": "ログイン",
+      "way": {
+        "signingIn": "ブラウザーでのログイン完了を待っています",
+        "signIn": "使うにはログインしてください",
+        "signInHint": "{name} のログインページがブラウザーで開きます。",
+        "signInThere": "ターミナルで「opencode auth login」を実行してから、再確認してください。",
+        "keyRefused": "{name} がこのキーを拒否しました",
+        "keyRefusedHint": "入力ミスがあるか、キーが無効になっている可能性があります。下に別のキーを貼り付けてください。",
+        "needsKey": "{name} にはキーが必要です",
+        "needsKeyHint": "サーバーの所有者から受け取ったキーを、下で追加してください。",
+        "missing": "{name} がこのコンピューターにありません",
+        "missingHint": "公式サイトからインストールしてから、再確認してください。",
+        "missingAppHint": "公式サイトからインストールし、そのアプリでモデルを入手してから、再確認してください。",
+        "outdated": "{name} のバージョンが古すぎます",
+        "outdatedHint": "アップデートしてから、再確認してください。",
+        "notRunning": "{name} が起動していません",
+        "openApp": "起動してから、再確認してください。お持ちでない場合は、公式サイトから入手できます。",
+        "startServer": "起動し、「Developer」を開いてサーバーを開始してください。お持ちでない場合は、公式サイトから入手できます。",
+        "noAnswer": "{name} に接続できません",
+        "noAnswerHint": "インターネット接続を確認してから、再確認してください。",
+        "noAnswerAddress": "アドレスが正しいか、サーバーが動作しているかを確認してください。",
+        "limit": "{name} の現在の利用枠を使い切りました",
+        "limitUntil": "{time} に自動で使えるようになります。それまでは、別のモデルを選んでください。",
+        "limitHint": "上限に達したか、アカウントの残高がありません。解消されるまでは、別のモデルを選んでください。",
+        "failed": "{name} は現在応答できません",
+        "failedHint": "しばらくしてから、再確認してください。"
+      },
+      "account": "Arroxy からの質問には、このアカウントの利用枠が使われます。",
+      "accountCosts": "{name} の設定を使います。回答ごとに、{name} 側で料金がかかる場合があります。",
+      "accountName": "アカウント",
+      "manage": "管理",
+      "switchAccount": "アカウントを切り替え",
+      "signOut": "ログアウト",
+      "advanced": "詳細設定",
+      "name": "名前",
+      "nameHint": "モデルの選択時に表示されます",
+      "colour": "色",
+      "colourHint": "2 つのアカウントを見分けるための色です",
+      "colours": {
+        "none": "色なし",
+        "blue": "ブルー",
+        "green": "グリーン",
+        "orange": "オレンジ",
+        "pink": "ピンク",
+        "purple": "パープル"
+      },
+      "address": "アドレス",
+      "addressOf": "{name} のアドレス",
+      "addressForgets": "アドレスを変更すると、キーは削除されます",
+      "notAddress": "Arroxy ではこのアドレスを使えません。https://example.com/v1 のような形式で入力してください。",
+      "notAddressOrKey": "Arroxy では、このアドレスとキーの組み合わせを使えません。どちらも全体をコピーしてください。キーの送信先は、https で始まるアドレスか、自分のネットワーク内のアドレスに限られます。",
+      "key": {
+        "name": "キー",
+        "kept": "このコンピューターに保存され、再び表示されることはありません",
+        "maybe": "サーバーから求められる場合のみ",
+        "get": "{name} でキーを取得",
+        "paste": "キーを貼り付け",
+        "field": "{name} のキー",
+        "connect": "接続",
+        "notOne": "これはキーではありません。余分な文字を含めずにキー全体をコピーして、もう一度貼り付けてください。",
+        "notHere": "Arroxy では、このキーをここで使えません。余分な文字を含めずにキー全体をコピーしてください。キーの送信先は、https で始まるアドレスか、自分のネットワーク内のアドレスに限られます。",
+        "replace": "置き換え",
+        "add": "キーを追加",
+        "forget": "キーを削除"
+      },
+      "models": "モデル",
+      "inCloud": "クラウド、料金がかかる場合あり",
+      "modelsHint": "「モデルの使い分け」で選択してください。",
+      "findModel": "モデルを検索",
+      "showAll": "{count, plural, =1 {モデルを表示} other {{count, number} 個のモデルをすべて表示}}",
+      "showFewer": "折りたたむ",
+      "noMatch": "一致するモデルはありません。",
+      "noModels": "{name} で使えるモデルはありません。",
+      "noModelsApp": "{name} にはまだモデルがありません。{name} でモデルを入手してから、再確認してください。",
+      "typeMore": "{count, plural, other {ほか {count, number} 個：入力して検索}}",
+      "addHint": "キーを持っている会社のサービスか、自分の AI サーバーを追加します。",
+      "youPay": "使った分の料金は {name} に支払います。",
+      "ownAddress": "自分のサーバー",
+      "ownAddressHint": "llama.cpp や vLLM など、OpenAI 互換のアドレスがあるものなら何でも使えます。",
+      "nameIfAny": "名前（任意）",
+      "keyIfAny": "キー（任意）",
+      "addIt": "追加",
+      "back": "戻る",
+      "which": "モデルの使い分け",
+      "main": "メインのモデル",
+      "mainHint": "要約と回答を作成します。使うときにその場で変更することもできます。",
+      "mistakes": "誤りの検出",
+      "mistakesHint": "多くの場合、小型の無料モデルで十分です。",
+      "sameAsMain": "メインと同じ",
+      "noMain": "メインのモデルがまだありません。上で選ぶか、ここでモデルを選んでください。",
+      "translating": "翻訳",
+      "translatingHint": "ほとんどの動画では、小型の翻訳モデルで十分です。",
+      "ownTranslatorHint": "このコンピューター上で動作する小型の無料モデル",
+      "noModelYet": "モデルはまだありません",
+      "choose": "モデルを選択",
+      "modelFor": "{name}：{model}",
+      "answeredBy": "AI モデル：{model}",
+      "effort": "思考の深さ",
+      "effortHint": "深くすると、難しい質問への回答の質が上がりますが、時間がかかり、利用枠の消費も増えます",
+      "effortOf": "{model} の思考の深さ",
+      "efforts": {
+        "low": "低",
+        "medium": "中",
+        "high": "高"
+      },
+      "noneYet": "モデルはまだありません。先に AI サービスを設定してください。",
+      "serviceGone": "選択していた AI は削除されました。別のモデルを選んでください。",
+      "open": "AI の設定",
+      "setUp": "AI を設定",
+      "whose": {
+        "agent": "お使いの {name} を使用",
+        "computer": "このコンピューター上の {name}",
+        "cloud": "クラウド（{name} 経由）",
+        "elsewhere": "別のコンピューター上の {name}",
+        "key": "自分の {name} キーを使用",
+        "address": "接続先：{name}",
+        "second": "{name} を使用"
+      },
+      "translatedBy": "翻訳に使うモデル：{model}",
+      "languages": {
+        "read": "読める言語",
+        "none": "まだありません",
+        "first": "要約と解説は{language}で作成されます",
+        "makeFirst": "{language}を先頭にする",
+        "isFirst": "{language}（先頭）",
+        "remove": "{language}を削除",
+        "add": "追加"
+      },
+      "answers": "回答",
+      "length": "長さ",
+      "lengthHint": "次に作成する要約や回答から適用されます。解説は常に短めです。",
+      "lengths": {
+        "short": "短い",
+        "normal": "標準",
+        "detailed": "詳しい"
+      },
+      "ready": {
+        "hint": "動画についてのチャットで、質問欄の上に表示されるボタンです",
+        "add": "自分の質問を追加",
+        "name": "ボタンの名前",
+        "nameExample": "道具",
+        "ask": "質問の内容",
+        "askExample": "出てくる道具とその値段をすべて挙げて",
+        "save": "追加",
+        "delete": "{name} を削除",
+        "deleted": "「{name}」を削除しました"
+      }
+    }
   },
   "sites": {
     "forgetAll": "{count, plural, =1 {サイト # 件の行を削除} other {サイト # 件の行をすべて削除}}",
@@ -2386,6 +3045,7 @@
     "noSiteMatches": "一致するサイトはありません。",
     "empty": "専用のログインやプロファイルがあるサイトはありません",
     "emptyHint": "アカウントが必要な動画をダウンロードするには、そのサイトにログインしてください。サイトに専用のプロファイルを設定すると、別の方法でダウンロードできます。",
+    "default": "既定（{value}）",
     "cookiesFile": {
       "how": "cookies.txt ファイルの入手方法",
       "title": "cookies.txt ファイルを入手",
@@ -2821,7 +3481,23 @@
     "find": "検索",
     "toggleSidebar": "サイドバーの表示を切り替え",
     "closePane": "サイドペインを閉じる",
-    "paneDownload": "ダウンロード"
+    "paneDownload": "ダウンロード",
+    "textPlay": "再生または一時停止",
+    "textBefore": "前の行",
+    "textAgain": "もう一度聞く",
+    "textAfter": "次の行",
+    "playerBack5": "5 秒戻る",
+    "playerOn5": "5 秒進む",
+    "playerBack10": "10 秒戻る",
+    "playerOn10": "10 秒進む",
+    "playerLouder": "音量を上げる",
+    "playerQuieter": "音量を下げる",
+    "playerMute": "音声のオンとオフを切り替え",
+    "playerFull": "全画面表示のオンとオフを切り替え",
+    "playerSlower": "再生速度を下げる",
+    "playerFaster": "再生速度を上げる",
+    "playerWords": "字幕のオンとオフを切り替え",
+    "playerSmall": "大きい表示から詳細に戻る"
   },
   "chooser": {
     "paneOfList": "{kind, select, playlist {再生リスト} album {アルバム} mix {ミックスリスト} uploads {チャンネル} liked {高く評価した動画} watch_later {後で見る動画のリスト} channel {チャンネル} tab {チャンネル} search {検索結果} show {番組} feed {フィード} gallery {ギャラリー} post {投稿} other {再生リスト}}から選択",
@@ -2925,6 +3601,14 @@
       "planned": "予定 · 次回より後のリリースで",
       "later": "時期未定 · 公開日はまだ決まっていません"
     },
+    "here": "{feature}、今後の機能",
+    "own": {
+      "edit": {
+        "name": "編集",
+        "heading": "単語を修正",
+        "body": "単語を押して、正しい単語を入力します。字幕にも反映されます。"
+      }
+    },
     "points": "要点",
     "also": {
       "soon": "こちらも近日公開：",
@@ -2978,7 +3662,7 @@
       "name": "セルフホスティング",
       "heading": "NASやホームサーバーでArroxyを実行",
       "body": "ArroxyをNASやホームサーバーに置けば、コンピューターのスリープ中もダウンロードを続け、どのデバイスからでも使えます。",
-      "point1": "プロファイルと購読をファイルで設定すると、Arroxyはファイルの内容どおりに維持します",
+      "point1": "専用のアドレスをブラウザーで開くと、Arroxyのウィンドウ全体がそのまま表示されます",
       "point2": "デスクトップアプリなしで動作するため、サーバーに画面は不要です"
     },
     "browserExtension": {
@@ -2988,12 +3672,26 @@
       "point1": "通信先はこのコンピューター上のArroxyだけです",
       "point2": "ダウンロードにはプロファイルが使われるため、ファイルはいつもの設定どおりに保存されます"
     },
+    "textSearch": {
+      "name": "サイト横断検索",
+      "heading": "YouTube、YouTube Musicなどから動画や音楽を探す",
+      "body": "リンクの代わりに探したいものを入力すると、オンにしたサイトで見つかったものをArroxyが一覧表示し、そこからダウンロードできます。",
+      "point1": "検索するサイトは自分で選べます。選ぶまでは、どのサイトも検索しません",
+      "point2": "ライブラリと同じように、フィルターで検索結果を絞り込めます"
+    },
+    "musicServices": {
+      "name": "曲のリスト",
+      "heading": "リストにある曲をまとめて入手",
+      "body": "曲名を1行に1つずつ貼り付けるか、ファイルとして保存した再生リストを開くと、オンにした音楽サイトでArroxyが1曲ずつ探します。",
+      "point1": "無料のウェブサイトExportifyを使うと、Spotifyの再生リストをこのようなファイルとして保存できます",
+      "point2": "曲ごとにどの検索結果と一致したかが表示されるので、間違っていれば修正できます"
+    },
     "studio": {
       "name": "スタジオ",
-      "heading": "GIFの作成、画面のクロップ、字幕の焼き付け",
-      "body": "トリミング、変換、音声の抽出は、完了したダウンロードの「…」メニューからすでに行えます。スタジオではさらに、GIFの作成、画面のクロップ、速度の変更、字幕の焼き付けができるようになり、Arroxyでダウンロードしたものではないファイルも扱えます。",
-      "point1": "やりたいことを選ぶだけでArroxyが処理します。コマンドを書く必要はありません",
-      "point2": "アプリ、CLI、AIエージェントから使えます"
+      "heading": "手持ちの動画から新しい動画を作成",
+      "body": "スタジオは、動画を編集するためのページになります。映像への字幕の焼き付け、字幕の文言の修正、不要なセリフのカット、声と音楽の分離ができます。GIFの作成、画面のクロップ、速度の変更は、その後に追加されます。",
+      "point1": "ダウンロードしたものや手持ちのファイルからコピーを作成し、元のファイルはそのまま残します",
+      "point2": "「トリミング」「音声を抽出」「変換」は、完了したダウンロードの「…」メニューですでに使えます"
     },
     "automations": {
       "name": "自動化",
@@ -3005,8 +3703,9 @@
     "plugins": {
       "name": "プラグイン",
       "heading": "Arroxyにできることを増やす",
+      "body": "プラグインは、新しいサイト、新しい処理、ダウンロード後のアクション、独自の画面を追加します。Arroxy のリストにあるプラグインは、1 つずつ Arroxy の開発者が確認しています。それ以外のプラグインは、許可する設定をオンにした場合にのみインストールできます。どのプラグインも、コンピューター上のプログラムにできることなら何でもできます。",
       "point1": "プラグインのオプションは、アプリ、CLI、AIエージェントに表示されます",
-      "point2": "インストールはこのコンピューターからのみ"
+      "point2": "インストールはこのコンピューターで行い、別のデバイスからは行えません"
     },
     "vocalSeparation": {
       "name": "ボーカル分離",
@@ -3059,9 +3758,9 @@
     },
     "telegram": {
       "heading": "TelegramからArroxyを操作",
-      "body": "TelegramでArroxyにリンクを送り、ダウンロードの進み具合を確認したり、完了時にメッセージを受け取ったりできるようにする案です。実現するかどうかはまだ決まっていません。投票していただけると参考になります。",
-      "point1": "自分で用意したTelegramボットを使う想定です",
-      "point2": "そのボットから自分のArroxyにアクセスできるのは、自分だけになる想定です"
+      "body": "TelegramでArroxyにリンクを送ったり、ダウンロードの進み具合を確認したり、完了時にメッセージを受け取ったりできます。",
+      "point1": "自分で用意したTelegramボットを使います",
+      "point2": "そのボットから自分のArroxyにアクセスできるのは、自分だけです"
     },
     "fileHosts": {
       "name": "ファイル共有サイト",
@@ -3089,6 +3788,153 @@
       "body": "利用中のクラウドストレージにログインし、ファイルを選ぶかフォルダーごと選ぶと、Arroxyがコンピューターにダウンロードします。",
       "point1": "クラウドストレージからコンピューターへのダウンロードだけを行い、クラウドストレージの中身は一切変更しません",
       "point2": "クラウドストレージからはいつでもログアウトでき、ダウンロードしたファイルはそのまま残ります"
+    },
+    "listen": {
+      "name": "聞く",
+      "heading": "動画で話されている内容を自分の言語で読み上げ",
+      "body": "Arroxy が、文字起こしやその翻訳をコンピューター上の音声で読み上げます。画面を見なくても、動画の内容を追えます。",
+      "point1": "すでにあるテキストを使います",
+      "point2": "読み上げはお使いのコンピューター上で行われます"
+    },
+    "speechModels": {
+      "name": "より大きい音声認識モデル",
+      "heading": "文字起こしの精度を上げ、対応言語を増やす",
+      "body": "音声を文字にするモデルとして、より大きいものを検索できるリストから選べるようになります。容量と時間は多く必要になりますが、誤りは少なくなります。",
+      "point1": "内蔵のモデルでは精度が低い言語や、対応していない言語に",
+      "point2": "ダウンロードするモデルは自分で選べ、後から削除できます"
+    },
+    "severalVideos": {
+      "name": "複数をまとめて",
+      "heading": "選択した動画をまとめて読み、検索",
+      "body": "いくつかのダウンロードを選択して、話されている内容を 1 つのページで開けます。再生リストと同じように使えます。",
+      "point1": "1 回の検索ですべてが対象に",
+      "point2": "足りないテキストの作成や翻訳を一度に"
+    },
+    "speakers": {
+      "name": "話者の識別",
+      "heading": "誰が何を話しているかがわかる",
+      "body": "文字起こしの中で話者が変わる箇所に、Arroxy が印を付けます。話者には名前を付けられます。",
+      "point1": "インタビュー、ポッドキャスト、会議に便利です",
+      "point2": "お使いのコンピューター上で動作します"
+    },
+    "noteApps": {
+      "name": "Anki と SiYuan",
+      "heading": "単語や行を、学習に使うアプリに保存",
+      "body": "動画の単語、行、解説を、Anki にはカードとして、SiYuan にはメモとして直接保存できます。",
+      "point1": "Obsidian への保存に加えて使えます",
+      "point2": "それぞれに、元の動画の時刻が残ります"
+    },
+    "documents": {
+      "name": "Word と PDF",
+      "heading": "動画で話されている内容をドキュメントとして保存",
+      "body": "文字起こし、翻訳、要約を、そのまま印刷したり送ったりできる Word ファイルや PDF として保存できます。",
+      "point1": "タイトル付きで、必要ならリンクと時刻も入れられます",
+      "point2": "テキストファイルと字幕ファイルは今までどおりです"
+    },
+    "playlistSummary": {
+      "name": "再生リストの要約",
+      "heading": "講座やチャンネルの内容がわかる",
+      "body": "再生リストのすべての動画についてまとめて質問したり、全体の要約を 1 つ作成したり、すべてのテキストを一括で保存したりできます。",
+      "point1": "回答には、どの動画に基づくかが示されます",
+      "point2": "自分で選んだ AI を使います"
+    },
+    "dubbing": {
+      "name": "吹き替え",
+      "heading": "動画を自分の言語で聞く",
+      "body": "Arroxy が、話し声を別の言語の音声に置き換えた動画のコピーを作成します。",
+      "point1": "元の動画はそのまま残ります",
+      "point2": "先に翻訳を修正できます"
+    },
+    "recordCalls": {
+      "name": "通話を録音",
+      "heading": "通話で話した内容を残す",
+      "body": "コンピューターでの通話を録音し、文字起こしを作成できます。",
+      "point1": "コンピューターの外には何も送信されません",
+      "point2": "録音の開始と停止は自分で行います"
+    },
+    "voiceNote": {
+      "name": "ボイスメモ",
+      "heading": "話した内容が文字になります",
+      "body": "Arroxy が声を録音し、話した内容をその場で文字にします。",
+      "point1": "録音の開始と停止は自分で行います",
+      "point2": "声を文字にする処理は、お使いのコンピューター上で行われます"
+    },
+    "watchFolder": {
+      "name": "フォルダーを監視",
+      "heading": "新しい録音をすべて文字起こし",
+      "body": "録音ファイルをフォルダーに入れると、同じ場所に文字起こしが作成されます。",
+      "point1": "ファイルはそのまま残ります",
+      "point2": "無料で、音声がコンピューターの外に出ることはありません"
+    },
+    "typeByVoice": {
+      "name": "音声入力",
+      "heading": "キー入力の代わりに声で入力",
+      "body": "キーを押して話すと、使用中のアプリに Arroxy が話した内容を入力します。",
+      "point1": "どのアプリでも使えます",
+      "point2": "声を文字にする処理は、お使いのコンピューター上で行われます"
+    },
+    "findMistakes": {
+      "name": "誤りの検出",
+      "heading": "AI で誤りを見つける",
+      "body": "文字起こしの中で聞き間違いと思われる単語に AI が印を付け、それぞれの横に修正候補を表示します。",
+      "point1": "修正するかどうかは、1 つずつ自分で決められます",
+      "point2": "小型の無料モデルなど、使う AI モデルを選べます"
+    },
+    "makeTranscripts": {
+      "name": "文字起こしを作成",
+      "heading": "字幕のない動画の内容も読める",
+      "body": "Arroxy がお使いのコンピューター上で動画や音声ファイルを聞き取り、話されている内容を文字にします。",
+      "point1": "無料で、音声がコンピューターの外に出ることはありません",
+      "point2": "ダウンロードしたものにも、手持ちのファイルにも使えます"
+    },
+    "translateTexts": {
+      "name": "文字起こしを翻訳",
+      "heading": "自分の言語で読める",
+      "body": "Arroxy が文字起こしの各行の下に翻訳を表示します。",
+      "point1": "お使いのコンピューター上か、自分で選んだ AI で翻訳します",
+      "point2": "元のテキストも一緒に残ります"
+    },
+    "askVideo": {
+      "name": "動画について質問",
+      "heading": "動画で話されている内容について質問できる",
+      "body": "質問すると、自分で選んだ AI が動画の文字起こしをもとに回答します。",
+      "point1": "コンピューター上のモデルも、自分のアカウントやキーも使えます",
+      "point2": "質問するまで、何も送信されません"
+    },
+    "openFiles": {
+      "name": "ファイルを開く",
+      "heading": "ディスクにある動画や音声ファイルを開ける",
+      "body": "フォルダーを追加せずにファイルを 1 つだけ開いて、話されている内容を読めます。",
+      "point1": "ファイルは変更されず、元の場所に残ります",
+      "point2": "ライブラリの「開いたファイル」に残ります"
+    },
+    "artists": {
+      "name": "アーティスト",
+      "heading": "アーティストごとのページ",
+      "body": "手元にある同じアーティストのアルバムと曲を、まとめて表示します。",
+      "point1": "自分の音楽フォルダーの曲も含まれます",
+      "point2": "設定は不要です。Arroxy がファイル内のアーティスト名を読み取ります"
+    },
+    "favourites": {
+      "name": "お気に入り",
+      "heading": "お気に入りと自分だけのコレクション",
+      "body": "気に入ったものにハートを付けたり、動画や曲、講座をまとめて、コレクションに名前を付けたりできます。",
+      "point1": "1 つのものを複数のコレクションに入れられます",
+      "point2": "ファイルは元の場所に残ります"
+    },
+    "fromOtherApps": {
+      "name": "別のアプリから",
+      "heading": "別のアプリで保存したものを取り込む",
+      "body": "このコンピューターにあるほかのダウンローダーで保存したものを Arroxy が見つけて、ライブラリに表示します。",
+      "point1": "移動もコピーも行いません",
+      "point2": "Arroxy が同じものをもう一度ダウンロードすることはありません"
+    },
+    "everyFormat": {
+      "name": "あらゆるフォーマットを再生",
+      "heading": "古い動画もここで再生できる",
+      "body": "AVI や WMV などのフォーマットも、視聴中に変換しながら Arroxy で再生します。",
+      "point1": "ファイルはそのまま残ります",
+      "point2": "それまでは、お使いのプレーヤーで開きます"
     }
   },
   "canDo": {
@@ -3140,11 +3986,28 @@
       "name": "ファイルのカットや変換",
       "what": "完了した動画の ⋯ メニューを開き、「トリミング」「音声を抽出」「変換」のいずれかを選びます。コピーが作成され、元の動画は残ります。"
     },
+    "own_folder": {
+      "name": "手持ちの動画も一緒に",
+      "what": "「ライブラリ」で「フォルダーを追加…」を押します。手持ちの動画や音楽が、ダウンロードしたものと一緒に表示されます。Arroxy がファイルを変更することはありません。"
+    },
+    "course": {
+      "name": "講座で学ぶ",
+      "what": "レッスンが入ったフォルダーをライブラリに追加して、「講座にする」を押します。レッスンが順番に再生され、止めたところを Arroxy が覚えています。ファイルに番号が付いていれば、自動で講座になります。"
+    },
+    "note": {
+      "name": "見ながらメモ",
+      "what": "N キーかプレーヤーの鉛筆アイコンを押して入力します。メモは、再生位置とその場面の画像付きで、選んだフォルダーに保存されます。"
+    },
+    "said": {
+      "name": "話されている箇所を探す",
+      "what": "「文字起こし」で言葉を検索します。その言葉が出てくる動画が表示され、話されている箇所から開けます。"
+    },
     "group": {
       "ways": "ダウンロードの方法",
       "just": "欲しいものだけダウンロード",
       "meanwhile": "ほかのことをしている間に",
-      "after": "ダウンロードの後に"
+      "after": "ダウンロードの後に",
+      "library": "「ライブラリ」でできること"
     },
     "more": "ほかにも",
     "go": {
@@ -3156,6 +4019,9 @@
       "profile": "「音声のみ」を表示",
       "more": "「ダウンロード」で表示",
       "lastVideo": "最後に完了した動画を開く",
+      "library": "「ライブラリ」を開く",
+      "folders": "「フォルダー」を開く",
+      "transcripts": "「文字起こし」を開く",
       "inApp": "これは、コンピューターの Arroxy アプリで使える機能です。"
     },
     "smaller": {
@@ -3188,7 +4054,13 @@
       "line2": "小麦粉 500 グラムと、塩を少し用意します。",
       "line3": "次は水です。冷たすぎないものを使います。",
       "line4": "くっつかないように、台にも小麦粉をふります。",
-      "line5": "このまま 1 時間おきます。"
+      "line5": "このまま 1 時間おきます。",
+      "folder": "家族の動画",
+      "course": "はじめてのギター",
+      "lesson1": "ギターの構え方",
+      "lesson2": "最初のコード",
+      "lesson3": "1 曲通して弾く",
+      "noteText": "親指はネックの裏"
     },
     "used": "使ったことがあります"
   },
@@ -3258,6 +4130,22 @@
       "lead": "テーブル表示に十分な広さがあります。",
       "text": "一度により多くのダウンロードを表示でき、サイズ、速度、フォルダーも確認できます。",
       "try": "テーブルを試す"
+    },
+    "own_folder": {
+      "lead": "コンピューターにすでに動画がありますか？",
+      "text": "「ライブラリ」でそのフォルダーを追加すると、ダウンロードしたものと一緒に表示されます。"
+    },
+    "course": {
+      "lead": "動画で学んでいますか？",
+      "text": "「ライブラリ」でレッスンが入ったフォルダーを追加し、講座にしてみましょう。レッスンが順番に再生され、止めたところを Arroxy が覚えています。"
+    },
+    "note": {
+      "lead": "覚えておきたい場面がありますか？",
+      "text": "「ライブラリ」で動画の再生中に N キーを押すと、メモを書けます。再生位置とその場面の画像も一緒に残ります。"
+    },
+    "said": {
+      "lead": "動画で話されていたことを探していますか？",
+      "text": "「文字起こし」で検索すると、その言葉が出てくる動画と、話されている箇所が表示されます。"
     }
   },
   "crash": {
@@ -3318,7 +4206,11 @@
       "embed_chapters": "このファイルにチャプターを直接追加することはまだできません。続けるにはチャプターをオフにしてください。",
       "unsquare_cover": "このファイルの正方形のカバー画像を直接元の形に戻すことはまだできません。続けるには正方形のカバー画像のままにしてください。",
       "repack": "このファイルをそのコンテナーに直接入れ直すことはまだできません。いずれかのストリームが再エンコードされるか、失われるためです。続けるには別のコンテナーを選んでください。"
-    }
+    },
+    "several": "{count, plural, other {# 個のファイル}}",
+    "copiesNote": "各ファイルと同じ場所にコピーを作成します。元のファイルはそのまま残ります。",
+    "notOfSeveral": "この設定ではファイル自体が変更されます。1 つずつ行うか、別のフォーマットを選んでください。",
+    "makeCopies": "コピーを作成"
   },
   "askLanguage": {
     "ask": "{language}版を希望していることをArroxyの開発者に伝えますか？送信されるのはその言語のコード、Arroxyのバージョン、システム、使用中の表示言語だけです。",
@@ -3418,5 +4310,64 @@
     "anyway": "それでもダウンロード",
     "added": "追加済み",
     "unread": "どれが対象外になったかを読み込めませんでした。"
+  },
+  "playing": {
+    "play": "再生",
+    "playIt": "{title} を再生",
+    "show": "詳細を表示",
+    "next": "次へ",
+    "before": "前へ",
+    "float": "動画をページに重ねて表示",
+    "close": "停止して閉じる",
+    "upNext": "次：{title}",
+    "startNow": "今すぐ再生",
+    "cancel": "キャンセル",
+    "nothing": "この中に再生できるものはありません",
+    "goOn": "続きから",
+    "left": "残り {time}",
+    "progress": "{total, number} 件中 {count, number} 件{how, select, played {再生済み} other {視聴済み}}",
+    "part": "{word, select, lessons {レッスン} tracks {トラック} episodes {エピソード} videos {動画} other {アイテム}} {number, number}：{title}",
+    "seen": "最後まで再生済み",
+    "takeOff": "{title} を「続きから」の一覧から外す",
+    "heading": "再生",
+    "mark": "再生済みにする",
+    "unmark": "未再生にする",
+    "markAll": "{title} をすべて再生済みにする",
+    "unmarkAll": "{title} をすべて未再生にする",
+    "backBy": "{count, plural, other {# 秒戻る}}",
+    "onBy": "{count, plural, other {# 秒進む}}",
+    "volume": "音量",
+    "volumeIs": "音量 {volume}",
+    "silent": "音声オフ",
+    "more": "プレーヤーの設定",
+    "skipSilence": "無音部分をスキップ",
+    "skipSilenceHint": "静かな部分は 4 倍速で再生",
+    "subtitles": {
+      "heading": "字幕",
+      "size": "サイズ",
+      "up": "上下の位置",
+      "ground": "暗い背景",
+      "shift": "タイミング",
+      "shiftIs": "{seconds, number, ::sign-except-zero .0} 秒",
+      "earlier": "0.1 秒早くする",
+      "later": "0.1 秒遅くする",
+      "shiftNone": "ファイル本来のタイミングに戻す",
+      "second": "2 つ目の言語",
+      "secondNone": "なし",
+      "sample": "字幕はこのように表示されます"
+    },
+    "inDetails": "詳細に表示",
+    "sideHint": "リストの横に表示",
+    "largeHint": "リストを覆い、ページ全体に表示",
+    "bringBack": "動画をここに表示",
+    "note": "メモ",
+    "noteAt": "{time} のメモ",
+    "notePlaceholder": "メモを書く",
+    "noteWithPicture": "この場面の画像も保存",
+    "noteSave": "保存",
+    "noteFolder": "メモは、Obsidian の保管庫など、自分のフォルダーに保存されます。",
+    "notes": "自分のメモ",
+    "noteGoTo": "{time} に移動",
+    "notesOpen": "メモを開く"
   }
 }

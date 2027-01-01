@@ -228,7 +228,12 @@
     "started_over": "{why, select, cannot_continue {Von vorn begonnen: Die Website kann einen unterbrochenen Download nicht fortsetzen} file_changed {Von vorn begonnen: Die Datei wurde auf der Website geändert} other {Von vorn begonnen}}",
     "profile_removed_lines": "{count, plural, one {# Zeile von „Profile für Links“ hat dieses Profil verwendet und ist jetzt ausgeschaltet} other {# Zeilen von „Profile für Links“ haben dieses Profil verwendet und sind jetzt ausgeschaltet}}",
     "link_profiles": "Neu: Arroxy kann das Profil selbst auswählen",
-    "started_over_drive": "Von vorn begonnen: Auf dem Laufwerk ging beim Speichern ein Teil der Datei verloren"
+    "started_over_drive": "Von vorn begonnen: Auf dem Laufwerk ging beim Speichern ein Teil der Datei verloren",
+    "signs_out_everywhere": "{name} wird überall auf diesem Computer abgemeldet, auch in Ihrem Terminal",
+    "switches_everywhere": "{name} verwendet das neue Konto dann überall auf diesem Computer, auch in Ihrem Terminal",
+    "sign_in_stays": "{name} konnte nicht abgemeldet werden, daher ist die Anmeldung noch auf diesem Computer. Sobald das Programm wieder funktioniert, starten Sie Arroxy neu, dann wird das Konto abgemeldet",
+    "in_own_folder": "Bereits als {file} in Ihrem Ordner vorhanden: nicht heruntergeladen",
+    "note_saved": "In Ihren Notizen gespeichert: {path}"
   },
   "hold": {
     "slot": "Wartet auf einen freien Platz für {resource, select, network {Downloads} probe {Abfragen} cpu {Arbeit auf der CPU} gpu {Arbeit auf der GPU} upload {Uploads} other {{resource}}}",
@@ -413,6 +418,8 @@
     "unfollow_channel": "Dem Kanal nicht mehr folgen",
     "take_out": "Aus der Bibliothek herausnehmen",
     "put_back": "Zurücklegen",
+    "make_course": "Ordner als Kurs anzeigen",
+    "not_a_course": "Kein Kurs: Dateien einzeln anzeigen",
     "get_missing": "Alles Fehlende herunterladen",
     "move_to_trash": "In den Papierkorb verschieben",
     "trash_listed": "In den Papierkorb verschieben",
@@ -577,7 +584,22 @@
     "pick_tracks_again": "Untertitel erneut auswählen",
     "use_track_languages": "Stattdessen die Untertitel auf {languages} verwenden",
     "use_own_key": "Eigenen Schlüssel für {site} verwenden",
-    "turn_on_link_profiles": "Ausprobieren"
+    "turn_on_link_profiles": "Ausprobieren",
+    "check_service": "Diese KI erneut prüfen",
+    "sign_in_service": "Anmelden",
+    "stop_signing_in": "Anmeldung abbrechen",
+    "switch_account": "Konto wechseln",
+    "sign_out_service": "Abmelden",
+    "add_account": "Weiteres Konto hinzufügen",
+    "remove_service": "Diese KI samt Schlüssel oder Anmeldung entfernen",
+    "sync_folder": "Abgleichen",
+    "stop_sync": "Abbrechen",
+    "forget_not_found": "Nicht gefundene Dateien vergessen",
+    "read_again": "Erneut versuchen",
+    "remove_folder": "Aus der Bibliothek herausnehmen; die Dateien bleiben, wo sie sind",
+    "save_note": "In Ihren Notizen speichern",
+    "open_note": "Ihre Notizen öffnen",
+    "play_file": "In Arroxy abspielen"
   },
   "action_on": {
     "add": {
@@ -676,6 +698,7 @@
     "cleared_here": "Bei {site} in Arroxy abgemeldet: Erkunden löscht die Cookies dieser Website",
     "token_sign_in_not_supported_yet": "Die Anmeldung bei {site} wird in dieser Version nicht unterstützt: Die Website akzeptiert nicht die Cookies, mit denen Arroxy sich anmeldet",
     "not_located": "{path} wurde nicht gefunden: {why, select, not_found {keiner der Ordner, in denen Arroxy sucht, enthält die Datei} folder_gone {ihr Ordner ist nicht vorhanden. Wenn Sie ihn gelöscht haben, entfernen Sie stattdessen den Download aus der Liste} offline {ihr Laufwerk ist nicht verbunden} folder_offline {beim Zugriff auf einen der Suchordner kam keine Antwort} unreadable {{file} konnte nicht gelesen werden} missing {unter {file} gibt es keine Datei} taken {{file} gehört zu einem anderen Download oder zu einem anderen Teil dieses Downloads} other {{why}}}",
+    "not_opened": "Nicht geöffnet: {why, select, not_here {nur ein Client auf dem Computer, auf dem Arroxy läuft, kann eine Datei öffnen} not_done {der Download ist noch nicht abgeschlossen} no_file {die Datei ist nicht vorhanden} offline {das Laufwerk ist nicht verbunden} refused {dieser Computer öffnet diesen Pfad nicht} shown {stattdessen wurde der Ordner angezeigt} no_app {keine App auf diesem Computer öffnet diese Art von Datei, daher wurde der Ordner angezeigt} no_display {der Computer, auf dem Arroxy läuft, hat keinen Bildschirm, auf dem die Datei geöffnet werden könnte} no_chooser {dieser Computer konnte kein Fenster zur Auswahl einer App anzeigen} not_shown {Arroxy kann diese Art von Datei nicht anzeigen} failed {das Öffnen konnte auf dem Computer nicht gestartet werden} other {{why}}}",
     "not_saved": "Nicht gespeichert: {why, select, no_transcript {dieser Download hat kein solches Transkript} offline {das Laufwerk ist nicht verbunden} path_too_long {der Dateiname wäre zu lang für diesen Ordner} failed {in den Ordner konnte nicht geschrieben werden} other {{why}}}",
     "sleep_unavailable": "{why, select, server {„Standby nach Abschluss“ ist nicht möglich: Arroxy läuft auf einem Server und versetzt Server nie in den Standby} no_app {Öffnen Sie die Arroxy-App auf dem Computer, der die Downloads ausführt, dann ist „Standby nach Abschluss“ möglich} other {„Standby nach Abschluss“ ist nicht möglich: {why}}}",
     "not_sleeping": "Nicht in den Standby versetzt: {why, select, off {„Standby nach Abschluss“ ist deaktiviert} not_done {Die Downloads sind noch nicht abgeschlossen} too_soon {Der Countdown ist noch nicht abgelaufen} too_late {Der Countdown ist schon vor einer Weile abgelaufen} other {{why}}}",
@@ -686,7 +709,16 @@
     "not_a_tool_file": "{path} ist keine Datei, die Arroxy ausführen kann: {why, select, missing {dort ist nichts} not_a_file {es ist keine Datei} not_executable {sie ist nicht ausführbar} relative {es ist kein vollständiger Pfad} no_ffprobe {daneben liegt kein ffprobe} other {{why}}}",
     "part_past_end": "Der Teil reicht über das Ende hinaus",
     "no_part_format": "Hier lässt sich nichts nur zum Teil abrufen: {reason, select, no_index {Die Datei hat keinen Index, über den sich die Byteposition eines Zeitpunkts finden lässt} unsupported {Das Protokoll oder der Downloader unterstützt keinen Teilabruf} other {{reason}}}",
-    "no_sound_track": "Ein Download mit Audio braucht mindestens eine Audiosprache"
+    "no_sound_track": "Ein Download mit Audio braucht mindestens eine Audiosprache",
+    "persons_files": "Dateien in Ihrem eigenen Ordner, die Arroxy nie in den Papierkorb verschiebt",
+    "folder_listed": "{path} ist bereits in der Bibliothek",
+    "folder_inside": "Dieser Ordner liegt im Ordner {path}, der bereits in der Bibliothek ist",
+    "folder_holds": "Dieser Ordner enthält den Unterordner {path}, der bereits in der Bibliothek ist: Nehmen Sie zuerst den Unterordner heraus",
+    "folder_unreadable": "Arroxy kann den Ordner {path} nicht lesen",
+    "folder_absent": "Der Ordner {path} existiert nicht",
+    "folder_of_arroxys": "{path} ist einer von Arroxys eigenen Ordnern",
+    "note_not_saved": "Nicht in Ihren Notizen gespeichert: {why, select, no_folder {wählen Sie zuerst den Ordner für Notizen aus} folder_gone {der Ordner für Notizen ist nicht vorhanden} nothing {was gespeichert werden sollte, ist nicht mehr vorhanden} failed {in den Ordner für Notizen konnte nicht geschrieben werden} other {{why}}}",
+    "person_only": "Das kann nur ein Mensch tun, direkt in Arroxy"
   },
   "problem": {
     "unsupported": "Kein Name, den dieser Kern kennt",
@@ -694,6 +726,7 @@
     "missing": "Erforderlich",
     "conflict": "Nicht miteinander kombinierbar",
     "not_built": "Diesem Kern bekannt, aber noch nicht umgesetzt",
+    "comes_later": "Kommt in einer späteren Version von Arroxy",
     "file_not_built": "Arroxy kann noch keine Datei von Ihrem Computer übernehmen; geben Sie einen Link an",
     "hotkey_os_keys": "Diese Tasten darf das Tastenkürzel dieses Computers nicht verwenden: {why, select, typing {zum Tippen werden Tasten mit Umschalt oder ohne Zusatztaste benötigt} primaryAlone {andere Apps verwenden Cmd oder Strg mit einer Taste für eigene Befehle} altAlone {Alt oder Option ohne Cmd oder Strg tippt Zeichen oder öffnet Menüs} redo {andere Apps wiederholen mit Cmd oder Strg, Umschalt und Z} screenshot {macOS erstellt Screenshots mit Cmd, Umschalt und 3, 4 oder 5} reopenTab {Browser öffnen einen geschlossenen Tab mit Cmd oder Strg, Umschalt und T erneut} plainPaste {andere Apps fügen mit Cmd oder Strg, Umschalt und V als reinen Text ein} altGr {Strg und Alt zusammen tippen unter Windows Zeichen, wie AltGr} other {{why}}}",
     "route_address": "Keine Proxy-Adresse, die Arroxy verwenden kann ({why, select, socks4 {SOCKS4 wird nicht unterstützt} kind {keine Proxy-Art, die Arroxy verwendet} unreadable {keine Adresse} other {{why}}}); geben Sie eine Adresse wie http://host:8080, socks5://host:1080 oder host:8080 ein",
@@ -730,7 +763,9 @@
     "template_no_field": "{part}: kein Feld {field}",
     "template_empty_folder": "Ein leerer Ordner oder ein Ordner, der nur aus Punkten besteht",
     "template_no_title_or_id": "Der Dateiname enthält weder „'{title}'“ noch „'{id}'“",
-    "trash_the_list": "Verschieben Sie die Liste selbst in den Papierkorb: Dabei bleibt erhalten, was Sie auch einzeln heruntergeladen haben"
+    "trash_the_list": "Verschieben Sie die Liste selbst in den Papierkorb: Dabei bleibt erhalten, was Sie auch einzeln heruntergeladen haben",
+    "texts_never_atomic": "Das Abspielen einer Datei, das Markieren eines Elements als abgespielt, das Speichern in Ihren Notizen, das Öffnen der Notizen, das Erstellen eines Transkripts und Fragen an eine KI können nicht Teil einer Alles-oder-nichts-Änderung (atomar) sein",
+    "folder_never_atomic": "Ihre eigenen Ordner können nicht Teil einer Alles-oder-nichts-Änderung (atomar) sein"
   },
   "ignored": {
     "not_media": "Keine Seite, von der Arroxy herunterlädt",
@@ -753,11 +788,13 @@
     "part": {
       "settings": "Einstellungen und Standardwerte",
       "profiles": "Meine eigenen Profile ({count, number})",
+      "sign_ins": "Anmeldungen ({count, plural, one {# Website} other {# Websites}}{services, plural, =0 {} one { und # KI-Dienst} other { und # KI-Dienste}})",
       "downloads": "Download-Liste ({count, number})"
     },
     "hint": {
       "settings": "Zurück zu den Standardwerten von Arroxy, auch bei den integrierten Profilen. Ihre Ordner, der Proxy, „Immer ein Profil“, Ihre Entscheidung zu Nutzungsberichten und „Arroxy bei der Anmeldung öffnen“ bleiben unverändert. Lässt sich nicht rückgängig machen.",
       "profiles": "Die Profile, die Sie erstellt haben. Jedes davon können Sie später wiederherstellen.",
+      "sign_ins": "{sites, plural, =0 {{settings, plural, =0 {} one {Ihre Anmeldeeinstellungen und Website-Schlüssel werden entfernt.} other {Ihre Anmeldeeinstellungen und Website-Schlüssel werden entfernt.}}} one {Arroxy meldet sich bei der Website ab und vergisst sie.{settings, plural, =0 {} one { Auch Ihre Anmeldeeinstellungen und Website-Schlüssel werden entfernt.} other { Auch Ihre Anmeldeeinstellungen und Website-Schlüssel werden entfernt.}}} other {Arroxy meldet sich bei allen Websites ab und vergisst sie.{settings, plural, =0 {} one { Auch Ihre Anmeldeeinstellungen und Website-Schlüssel werden entfernt.} other { Auch Ihre Anmeldeeinstellungen und Website-Schlüssel werden entfernt.}}}}{services, plural, =0 {} one { Der von Ihnen eingerichtete KI-Dienst wird samt Schlüssel entfernt.} other { Die von Ihnen eingerichteten KI-Dienste werden samt ihren Schlüsseln entfernt.}} Lässt sich nicht rückgängig machen.",
       "downloads": "Alle Zeilen werden aus der Liste entfernt.{running, plural, =0 {} one { # laufender Download wird gestoppt.} other { # laufende Downloads werden gestoppt.}}{unfinished, plural, =0 {} one { # unvollständige Datei wird gelöscht.} other { # unvollständige Dateien werden gelöscht.}} Lässt sich nicht rückgängig machen.",
       "none": "Hier gibt es nichts zurückzusetzen."
     },
@@ -775,6 +812,34 @@
     "done": "Zurückgesetzt: {what}.",
     "stayed": "Nicht zurückgesetzt, da sich inzwischen etwas geändert hat: {what}.",
     "cut": "Arroxy wurde während des Zurücksetzens beendet. Falls das Zurücksetzen bereits begonnen hatte, wird es automatisch fortgesetzt, sobald Arroxy wieder läuft, und ein Hinweis zeigt, was zurückgesetzt wurde."
+  },
+  "ai_key": {
+    "unencrypted": "Diese Adresse beginnt nicht mit https, daher werden Ihr Schlüssel und das Transkript eines Videos unverschlüsselt übertragen. In einem anderen Netzwerk, etwa in einem Café, gehen sie an jedes Gerät, das dort unter dieser Adresse antwortet. Eine https-Adresse verhindert beides.",
+    "if_unencrypted": "Wenn dies ein anderer Computer in Ihrem Netzwerk ist und seine Adresse nicht mit https beginnt, werden Ihr Schlüssel und das Transkript eines Videos unverschlüsselt übertragen. In einem anderen Netzwerk, etwa in einem Café, gehen sie an jedes Gerät, das dort unter dieser Adresse antwortet. Eine https-Adresse verhindert beides."
+  },
+  "ready_question": {
+    "summary": {
+      "name": "Zusammenfassung",
+      "ask": "Fasse dieses Video zusammen"
+    },
+    "points": {
+      "name": "Kernpunkte",
+      "ask": "Liste die Kernpunkte auf"
+    },
+    "chapters": {
+      "name": "Kapitel",
+      "ask": "Teile es in Kapitel ein, jeweils mit der Zeit, zu der das Kapitel beginnt"
+    },
+    "quiz": {
+      "name": "Quiz",
+      "ask": "Stelle mir fünf Fragen dazu und gib die Antworten am Ende"
+    }
+  },
+  "forgets": {
+    "line": "Endgültig gelöscht: {what}.",
+    "texts": "{count, plural, one {# von Arroxy erstelltes Transkript} other {# von Arroxy erstellte Transkripte}}",
+    "summaries": "{count, plural, one {# Zusammenfassung} other {# Zusammenfassungen}}",
+    "chats": "{count, plural, one {# Chat} other {# Chats}}"
   },
   "terms": {
     "title": "Bevor Sie anfangen",
@@ -924,6 +989,7 @@
     "drives": "{count, plural, one {# weiteres Laufwerk darin ausgelassen} other {# weitere Laufwerke darin ausgelassen}}",
     "synced": "Abgeglichen: {when}",
     "new": "{count, plural, one {# neu} other {# neu}}",
+    "changed": "{count, plural, one {# geändert} other {# geändert}}",
     "nothingNew": "nichts Neues",
     "notFound": "{count, plural, one {# nicht gefunden} other {# nicht gefunden}}",
     "unreadable": "{count, plural, one {# konnte nicht gelesen werden} other {# konnten nicht gelesen werden}}"
@@ -1217,12 +1283,21 @@
     "ffmpeg": {
       "about": "Führt Video und Audio zusammen, konvertiert und schneidet sie"
     },
+    "aria2-next": {
+      "about": "Lädt große Dateien über mehrere Verbindungen herunter"
+    },
     "bgutils": {
       "about": "Erstellt die Website-Nachweise, die YouTube verlangt"
     },
     "js-runtime": {
       "name": "JavaScript-Laufzeitumgebung",
       "about": "Führt die Skripte aus, die der Player und die Website-Nachweise von YouTube benötigen"
+    },
+    "tinyasr": {
+      "about": "Erstellt Transkripte aus dem Audio, direkt auf diesem Computer"
+    },
+    "tinytranslate": {
+      "about": "Übersetzt Transkripte direkt auf diesem Computer"
     },
     "vibe-server": {
       "about": "Erstellt Transkripte aus Sprache"
@@ -1525,6 +1600,7 @@
       "arroxys": "Arroxys eigene",
       "shared": "Gemeinsamer Schlüssel",
       "arroxys_language": "Wie Arroxy",
+      "until_picked": "Noch nicht ausgewählt",
       "none": "Keine",
       "unanswered": "Noch nicht beantwortet"
     },
@@ -1644,6 +1720,60 @@
       "sign_ins": "Anmeldungen",
       "profiles": "eigene Profile",
       "settings": "Einstellungen"
+    },
+    "TextState": {
+      "waiting": "Ist noch nicht an der Reihe",
+      "paused": "Wartet, bis die Downloads fortgesetzt werden",
+      "asking_site": "Untertitel werden bei der Website angefragt",
+      "getting_model": "Benötigtes Modell wird heruntergeladen",
+      "language_needed": "Wartet auf Ihre Angabe, welche Sprache gesprochen wird",
+      "writing": "Wird geschrieben",
+      "unwritten": "Ohne Text beendet"
+    },
+    "TextUnwritten": {
+      "stopped": "Wurde abgebrochen",
+      "restarted": "Arroxy wurde zwischendurch beendet, und ein neuer Versuch kann Geld kosten",
+      "ai_changed": "Die KI hat inzwischen eine andere Adresse oder kann jetzt Geld kosten",
+      "site": "Die Website hat nicht geantwortet; der Text lässt sich aus dem Audio erstellen",
+      "no_sound": "Die Datei hat kein Audio",
+      "no_speech": "Es wird nichts gesagt",
+      "no_text": "Es gibt kein Transkript zum Übersetzen",
+      "no_model": "Kein Modell auf diesem Computer beherrscht die Sprache gut genug",
+      "model_failed": "Das Modell konnte nicht heruntergeladen werden",
+      "away": "Die Datei ist nicht mehr am selben Ort, oder ihr Laufwerk ist nicht verbunden",
+      "ai": "Die KI hat nicht geantwortet",
+      "failed": "Etwas ist schiefgelaufen"
+    },
+    "AiState": {
+      "off": "Aus",
+      "unset": "Benötigt einen Schlüssel oder eine Adresse",
+      "checking": "Wird geprüft…",
+      "signing_in": "Wartet, bis Sie die Anmeldung in Ihrem Browser abgeschlossen haben",
+      "ready": "Bereit",
+      "trouble": "Kann gerade nicht antworten"
+    },
+    "AiTrouble": {
+      "missing": "Nicht auf diesem Computer",
+      "outdated": "Zu alt für eine sichere Nutzung durch Arroxy",
+      "signed_out": "Nicht angemeldet, oder der Schlüssel wird nicht akzeptiert",
+      "limit": "Limit erreicht",
+      "unreachable": "Nicht erreichbar",
+      "no_such_model": "Bietet dieses Modell nicht mehr an",
+      "too_long": "Der Text ist länger, als dieses Modell lesen kann",
+      "changed": "Hat inzwischen eine andere Adresse oder kann jetzt Geld kosten",
+      "failed": "Fehlgeschlagen"
+    },
+    "AiColour": {
+      "blue": "Blau",
+      "green": "Grün",
+      "orange": "Orange",
+      "pink": "Pink",
+      "purple": "Lila"
+    },
+    "AiEffort": {
+      "low": "Niedrig",
+      "medium": "Mittel",
+      "high": "Hoch"
     }
   },
   "choice": {
@@ -1844,6 +1974,10 @@
       "auto": "Automatisch",
       "cpu": "Nie: nur der Prozessor"
     },
+    "play_in": {
+      "arroxy": "In Arroxy",
+      "player": "In Ihrem eigenen Player"
+    },
     "range": {
       "any": {
         "min": "Mindestens {min}",
@@ -1998,8 +2132,14 @@
     "show_tipsHint": "Höchstens einer pro Tag, über Ihren Downloads. Nach einem Update ein Tipp zu einer Neuerung.",
     "related_videos": "Ähnliche Videos anzeigen",
     "related_videosHint": "Schalten Sie diese Option aus, wenn Sie neben dem Video keine weiteren Inhalte sehen möchten.",
+    "play_in": "Wiedergabe aus der Bibliothek",
+    "play_inHint": "Was ein Doppelklick auf ein Video oder einen Song in der Bibliothek bewirkt. In Arroxy geht die Wiedergabe dort weiter, wo Sie aufgehört haben.",
     "title_language": "Titelsprache",
     "title_languageHint": "Zeigt YouTube-Titel in dieser Sprache an, wenn der Uploader sie übersetzt hat. Auch Titelfilter verwenden diese Titel. Dateien behalten den Originaltitel.",
+    "your_languages": "Ihre Sprachen",
+    "your_languagesHint": "Werden zuerst angeboten, wenn Arroxy übersetzt, zusammenfasst oder erklärt. Was Sie dort auswählen, wird hier hinzugefügt.",
+    "notes_folder": "Ordner für Notizen",
+    "notes_folderHint": "Für jedes Video, zu dem Sie Notizen speichern, entsteht hier eine Markdown-Datei. Der Ordner kann Ihr Obsidian-Vault sein oder ein Ordner darin.",
     "usage_reports": "Anonyme Nutzungsberichte senden",
     "usage_reportsHint": "Arroxy sendet seine Version, Ihr System und Ihre Sprache und meldet, wie und wann Arroxy installiert wurde, wie oft Downloads auf den einzelnen Websites funktioniert haben, warum einige fehlgeschlagen sind, ob Sie dort angemeldet waren, ob YouTube einen Anti-Bot-Code verlangt und auch bekommen hat und wie die Einrichtung seiner Tools verlaufen ist. Außerdem meldet Arroxy, wie Sie es nutzen, und nennt dabei nur die Namen: welche Funktionen und Schaltflächen Sie verwendet haben (auch Befehlszeile und KI-Agenten-Apps), ob Sie Videos, Audio, Bilder oder andere Dateien heruntergeladen haben (bei anderen Dateien auch den Dateityp, etwa ZIP oder PDF, jedoch nie Dateinamen), welche Einstellungen Sie geändert haben und ob Bitten von Arroxy angezeigt wurden, etwa um einen Stern auf GitHub oder um Feedback, und ob Sie Ja dazu gesagt haben. Unser Server zählt außerdem Ihr Land mit. Die Nutzungsberichte enthalten niemals Ihre Links, Dateien, Anmeldedaten oder die Werte von Einstellungen.",
     "usage_reportsUnanswered": "Noch nicht beantwortet, daher wird nichts gesendet. Wenn Sie zustimmen, sendet Arroxy seine Version, Ihr System und Ihre Sprache und meldet, wie und wann Arroxy installiert wurde, wie oft Downloads auf den einzelnen Websites funktioniert haben, warum einige fehlgeschlagen sind, ob Sie dort angemeldet waren, ob YouTube einen Anti-Bot-Code verlangt und auch bekommen hat und wie die Einrichtung seiner Tools verlaufen ist. Außerdem meldet Arroxy, wie Sie es nutzen, und nennt dabei nur die Namen: welche Funktionen und Schaltflächen Sie verwendet haben (auch Befehlszeile und KI-Agenten-Apps), ob Sie Videos, Audio, Bilder oder andere Dateien heruntergeladen haben (bei anderen Dateien auch den Dateityp, etwa ZIP oder PDF, jedoch nie Dateinamen), welche Einstellungen Sie geändert haben und ob Bitten von Arroxy angezeigt wurden, etwa um einen Stern auf GitHub oder um Feedback, und ob Sie Ja dazu gesagt haben. Unser Server zählt außerdem Ihr Land mit. Die Nutzungsberichte enthalten niemals Ihre Links, Dateien, Anmeldedaten oder die Werte von Einstellungen.",
@@ -2026,7 +2166,11 @@
     "music_profile": "Musik",
     "podcasts_profile": "Podcasts",
     "pictures_profile": "Nur Bilder",
-    "sound_profile": "Nur Audio"
+    "sound_profile": "Nur Audio",
+    "answers_model": "Haupt-KI-Modell",
+    "answer_length": "Länge der Antworten",
+    "ready_questions": "Vorgefertigte Fragen",
+    "translator": "Womit übersetzt wird"
   },
   "cli": {
     "tree": {
@@ -2069,10 +2213,25 @@
       "noMatch": "Keine passenden Elemente vom Typ {words}",
       "itemFolder": "in {folder}",
       "itemHas": "{have, number} von {kept, number} ausgewählten vorhanden",
+      "itemMaking": "{kind}: kommt noch mit einem Download",
       "itemPart": "{kind} (nur ein Teil): {state}",
       "foundFile": "{kind} in Ihrem Ordner: {path}{state, select, not_found { (nicht gefunden)} offline { (das Laufwerk ist nicht verbunden)} unreadable { (konnte nicht gelesen werden)} other {}}",
+      "besideFile": "Gehört dazu: {path}",
+      "besideMore": "{count, plural, one {# weitere Datei gehört} other {# weitere Dateien gehören}} dazu, im zugehörigen Ordner",
+      "notesIn": "Ihre Notizen: {path}",
       "nothingToOpen": "Davon ist hier keine Datei zum Öffnen vorhanden",
+      "nothingToNote": "Hat keine eigene Datei, zu der sich eine Notiz schreiben lässt",
+      "noPictureToNote": "Hat kein Video, daher gibt es kein Bild zum Speichern. Lassen Sie {flag} weg.",
       "libraryEmpty": "Noch nichts vorhanden: Was Sie herunterladen, erscheint hier",
+      "goOnNone": "Nichts zum Weitermachen: Hier erscheint, was Sie in Arroxy nicht zu Ende abgespielt haben, und der nächste Teil begonnener Kurse, Alben und Playlists",
+      "goesOnPart": "{word, select, lessons {Lektion} tracks {Titel} episodes {Folge} videos {Video} other {Element}} {number, number} von „{list}“",
+      "goesOnIn": "in „{list}“",
+      "goesOnFrom": "ab {at}",
+      "goOnOff": "Steht nicht mehr unter „Weitermachen“, bis Sie es oder einen Teil der zugehörigen Liste wieder abspielen.",
+      "markedPlayed": "Als abgespielt markiert",
+      "markedNotPlayed": "Als nicht abgespielt markiert",
+      "markUnchanged": "Nichts zu ändern",
+      "goOnNotThere": "Steht nicht unter „Weitermachen“. Diese Liste anzeigen: arroxy library list --go-on",
       "gatesIdle": "Zurzeit wird keine Website genutzt, und keine hat Arroxy abgewiesen. Limits aller Websites anzeigen: {command}",
       "gateOpen": "Offen: Die Website lässt Arroxy herein",
       "gateClosed": "{only, select, yes {Für Link-Abfragen durch {by} {to, select, in {mit Ihrem Konto} other {ohne Anmeldung}} geschlossen} other {{to, select, all {Für Arroxy geschlossen} in {Für Ihr Konto geschlossen} out {Für Downloads ohne Anmeldung geschlossen} other {Für Untertitel und Bilder geschlossen}}}}{trying, select, yes {} other { bis {time}}}{proxy, select, proxy { bei Verbindung über einen Proxy, den Sie zurzeit nicht verwenden} direct { bei Verbindung ohne Ihren Proxy} other {}}: {why, select, blocked {Die Website hat dieses Netzwerk abgelehnt} bot_check {Die Website hat gefragt, ob Arroxy ein Bot ist} unclear {Die Website hat mehrere Downloads in Folge abgelehnt, ohne einen Grund zu nennen} other {Die Website hat Arroxy gebeten, langsamer vorzugehen}}{trying, select, yes {. Eine Anfrage versucht es jetzt für alle Wartenden} other {{named, select, yes {. Die Zeit hat die Website genannt} other {. Die Zeit ist eine Schätzung von Arroxy}}}}",
@@ -2089,6 +2248,7 @@
       "folderFiles": "{count, plural, one {# Datei} other {# Dateien}}",
       "folderUnread": "{folder} konnte nicht gelesen werden",
       "folderDrive": "{folder} ausgelassen: Das ist ein eigenes Laufwerk; fügen Sie es separat hinzu",
+      "folderCourse": "ein Kurs: {folder}: {command}",
       "libraryHolds": "{count, plural, one {# darin} other {# darin}}",
       "libraryTakenOut": "{count, plural, one {# herausgenommen} other {# herausgenommen}}",
       "trashGoes": "{count, plural, =0 {Davon würde nichts in den Papierkorb verschoben} one {# Datei würde in den Papierkorb verschoben} other {# Dateien würden in den Papierkorb verschoben}}",
@@ -2152,9 +2312,15 @@
       "encodersOrder": "Encoder, wie --set sie benennt, in der obigen Reihenfolge: {encoders}",
       "nameItemAs": "Geben Sie das Element als {form} oder per Link an",
       "nameListAs": "Geben Sie die Liste als {form} oder per Link an",
+      "findItsName": "Über den Titel suchen: {command}",
       "coreNamesNo": "Der Kern findet für {word} nichts vom Typ {want}{why, select, none {} other {: {why}}}",
       "needsApp": "{label} erfordert die Arroxy-App: Das lässt sich nur dort manuell erledigen",
       "doneForNow": "vorerst fertig: nichts läuft, und innerhalb der nächsten Stunde startet nichts automatisch",
+      "makingTexts": "Transkripte und Übersetzungen: {done} von {asked} fertig",
+      "makingTextNow": "jetzt: {title}{share, select, none {} other {, {share}}}",
+      "textsPaused": "warten, bis die Downloads fortgesetzt werden",
+      "textsNeedLanguage": "brauchen Ihre Angabe, welche Sprache gesprochen wird",
+      "textsUnwritten": "ohne Text beendet",
       "updateChecked": "Zuletzt geprüft: {time}",
       "sleepsAt": "Standby: {at}; arroxy queue dont-sleep hält den Computer wach",
       "doesntApplySet": "{verb} ist für diese Gruppe derzeit nicht anwendbar.",
@@ -2184,7 +2350,11 @@
       "newLinkNeeds": "„{label}“ benötigt den neuen Link: {command}",
       "severalFolders": "Mehrere Ihrer Ordner heißen {name}. Geben Sie einen über seinen Pfad an:",
       "pauseNotTime": "--pause erwartet eine Zeitangabe wie 10s oder 1m30s oder 0 für keine Pause, nicht {value}",
-      "limitsNone": "Geben Sie mindestens ein Limit an, das gesetzt werden soll: --at-once, --pause oder --hour, zum Beispiel: {command}"
+      "limitsNone": "Geben Sie mindestens ein Limit an, das gesetzt werden soll: --at-once, --pause oder --hour, zum Beispiel: {command}",
+      "modelNone": "noch keine Sprache vorhanden: jede wird heruntergeladen, sobald sie zum ersten Mal gebraucht wird",
+      "modelHere": "vorhanden: {languages}",
+      "modelGood": "verfügbar: {languages}",
+      "modelWeak": "beherrscht weniger gut: {languages}"
     },
     "core": {
       "startDevDaemon": "Starten Sie den Dev-Daemon dieses Checkouts: {command}",
@@ -2296,6 +2466,7 @@
       "noFlag": "{command} hat kein Flag {flag}.",
       "didYouMean": "Meinten Sie {names}?",
       "everythingItTakes": "Alles, was der Befehl annimmt: {command}",
+      "comesLater": "{name} kommt in einer späteren Version von Arroxy",
       "schemaUnreadable": "{message}, obwohl die Vertragsversion mit der dieser CLI übereinstimmt: ein Fehler im Kern, daher kann daraus kein Befehl erstellt werden"
     },
     "agents": {
@@ -2380,11 +2551,30 @@
       "notDone": "{download} hat noch keine fertige Datei, daher lässt sich nicht lesen, was darin gesagt wird",
       "none": "noch kein Transkript",
       "getIt": "von der Website abrufen: {command}",
+      "hearIt": "aus dem Audio erstellen: {command}",
       "asking": "Untertitel werden bei der Website angefragt…",
       "badTime": "{flag} erwartet eine Zeit in der Datei, etwa 1:30, 1:02:05 oder 90, nicht {given}",
       "noLanguage": "kein Transkript in {given}; vorhanden: {languages}",
       "noMatch": "diese Wörter kommen im Gesprochenen nicht vor",
-      "nothing": "dort wird nichts gesagt"
+      "nothing": "dort wird nichts gesagt",
+      "making": "{does, select, translation {wird übersetzt…} other {wird aus dem Audio erstellt, das dauert einige Minuten…}}",
+      "notMade": "{does, select, translation {keine Übersetzung} other {kein Transkript}}: {why}",
+      "chooseAi": "Die zum Übersetzen ausgewählte KI ist nicht eingerichtet, oder es ist keine ausgewählt. Mit {list} sehen Sie Ihre KIs, mit {command} wählen Sie eine aus",
+      "sayLanguage": "Geben Sie an, welche Sprache darin gesprochen wird, zum Beispiel mit: {command}",
+      "spokenAlone": "--spoken gehört zu --from-sound oder --translate",
+      "noteAlone": "--note lässt sich nicht mit --save oder --find verwenden; mit --from und --to wählen Sie den gewünschten Teil aus",
+      "notBesideYours": "Arroxy legt neben Ihren eigenen Dateien keine Dateien ab; --note fügt das Transkript stattdessen Ihren Notizen hinzu",
+      "untranslated": "{count, plural, one {# Zeile hat keine Übersetzung} other {# Zeilen haben keine Übersetzung}}: Derselbe Befehl versucht es erneut",
+      "translatedBy": "übersetzt von {by}",
+      "earlier": "aus einem früheren Transkript erstellt; das jetzige übersetzen: {command}",
+      "againAlone": "--again gehört zu --translate, das die Sprache angibt",
+      "bothAlone": "--both gehört zu --translate und --save oder zu --translate und --note ohne --from und --to: Damit steht die Übersetzung unter dem Gesagten",
+      "bothGone": "das Transkript, aus dem die Übersetzung erstellt wurde, ist nicht mehr da, daher steht sie allein",
+      "readIt": "lesen, was gesagt wird: {command}",
+      "ofList": "{download} ist eine Liste. Geben Sie eines der Videos darin an: {command}",
+      "makeAll": "Transkripte aller Videos darin erstellen: {command}",
+      "translateAll": "vorhandene Transkripte übersetzen: {command}",
+      "whichFile": "Es gibt mehrere Dateien oder weder Video noch Audio. Geben Sie eine der Dateien an, die dieser Befehl auflistet: {command}"
     },
     "import": {
       "noQuestion": "Es gibt keine Frage zu Ihrer früheren Arroxy-Installation: Sie wurde bereits beantwortet oder es wurde keine frühere Installation gefunden.",
@@ -2457,8 +2647,18 @@
       "readAgain": "erneut lesen: {command}",
       "addAnyway": "um sie trotzdem pausiert hinzuzufügen, führen Sie den Befehl erneut mit --yes aus",
       "startAnyway": "um sie trotzdem zu starten, führen Sie den Befehl erneut mit --yes aus",
+      "textsSize": "{ai, select, all {{count, plural, one {# Transkript geht} other {# Transkripte gehen}} zum Übersetzen an {name}} some {Es {count, plural, one {wird # Text} other {werden # Texte}} erstellt, und {translated, plural, one {# Transkript geht} other {# Transkripte gehen}} zum Übersetzen an {name}} other {Es {count, plural, one {wird ein Transkript von # Video} other {werden Transkripte von # Videos}} erstellt}}{costs, select, true {, was Geld kosten kann} other {}}: {hours, plural, =0 {weniger als eine Stunde} one {etwa # Stunde} other {etwa # Stunden}} Audio{unknown, plural, =0 {} one {, # mit unbekannter Länge, als eine Stunde gerechnet} other {, # mit unbekannter Länge, jeweils als eine Stunde gerechnet}}",
+      "textsAsk": "{size}. Fortfahren?",
+      "askingToTranslate": "Übersetzung wird bei {by} angefragt{costs, select, true {, was Geld kosten kann} other {}}…",
+      "textsAnyway": "um fortzufahren, führen Sie den Befehl noch einmal mit --yes aus",
+      "inLanguage": "{count, plural, one {bereits in dieser Sprache, daher nichts zu übersetzen} other {# bereits in dieser Sprache, daher für diese nichts zu übersetzen}}",
+      "underWay": "{count, plural, one {wird bereits erstellt} other {# werden bereits erstellt}}",
+      "pickNotes": "auswählen mit: {command}",
       "actionRun": "{action}: {command}",
       "now": "jetzt: {now}",
+      "folderAdded": "Zur Bibliothek hinzugefügt: {name}",
+      "folderGoesOn": "Arroxy durchsucht gerade {name}",
+      "folderFollow": "Aktuellen Stand anzeigen: {command}",
       "actionInApp": "{action}: in der Arroxy-App",
       "runInTerminal": "Führen Sie dies in einem Terminal auf dem Computer aus, auf dem Arroxy läuft:\n  {command}",
       "signInInWindow": "{label}: Öffnen Sie in der Seitenleiste des Fensters „Websites“ und klicken Sie dann in der Zeile der Website auf „Anmelden“.",
@@ -2475,7 +2675,7 @@
       "updateDownload": "{intro, select, no {} other {Version {version} ist erschienen. }}Laden Sie es zum Aktualisieren von {link} herunter",
       "updateOther": "{intro, select, no {} other {Version {version} ist erschienen. }}{how}",
       "updatePortable": "{state, select, downloading {Version {version} wird heruntergeladen.} ready {Das Installationsprogramm für Version {version} ist heruntergeladen. Um sie zu installieren, starten Sie Arroxy in seinem eigenen Fenster neu.} saved {Arroxy {version} liegt im Downloads-Ordner des Computers, auf dem Arroxy läuft. Öffnen Sie dort die neue Datei und löschen Sie dann die alte.} other {{intro, select, no {} other {Version {version} ist verfügbar. }}Die portable Version aktualisiert sich nicht selbst. Wechseln Sie zur installierten Version oder laden Sie die neue Datei herunter.}}",
-      "folderFilesStay": "Die Bibliothek zeigt den Ordner nicht mehr an; seine Dateien bleiben, wo sie sind"
+      "folderFilesStay": "Die Bibliothek zeigt den Ordner nicht mehr an; seine Dateien und Ihre Notizen bleiben, wo sie sind. Arroxy hat vergessen, was dort abgespielt wurde"
     },
     "follow": {
       "leftByList": "{titled, select, true {„{title}“ wurde} other {Der Eintrag wurde}} beim Download der zugehörigen Liste ausgelassen{known, select, true {: {why}} other {}}",
@@ -2658,6 +2858,34 @@
       "restStays": "Diese Zeile ist immer eingeschaltet. Um ihr ein anderes Profil zuzuweisen: {command}",
       "staysOff": "Nur die Zeile einer Website kann entfernt werden; schalten Sie diese hier aus: {command}",
       "noLine": "{line} hat keine eigene Zeile. Um eine anzulegen: {command}"
+    },
+    "ask": {
+      "oneOf": "geben Sie eines davon an: eine Frage in Anführungszeichen, --ready, --summary, --explain mit einer Zeit, --history oder --new",
+      "languageOfSummary": "--language gilt für --summary und --explain: Eine Frage wird in der Sprache beantwortet, in der Sie sie stellen",
+      "noReady": "keine vorgefertigte Frage heißt {given}. Es gibt: {names}",
+      "asking": "{by} wird gefragt{costs, select, true {, was Geld kosten kann} other {}}…",
+      "unconfirmed": "Jetzt würde {name} antworten{costs, select, true {, was Geld kosten kann} other {}}. Diese KI fragen?",
+      "gone": "die Antwort ist nicht mehr da: Datei oder Chat wurde inzwischen entfernt",
+      "notWhole": "{state, select, stopped {Diese Antwort wurde vor dem Ende abgebrochen.} other {{trouble, select, missing {{by} ist nicht auf diesem Computer.} outdated {{by} ist zu alt für eine sichere Nutzung durch Arroxy: Führen Sie zuerst ein Update durch.} signed_out {{by} ist nicht angemeldet oder akzeptiert den Schlüssel nicht.} limit {{by} hat das Limit erreicht.} unreachable {{by} ist nicht erreichbar.} no_such_model {{by} wird nicht mehr angeboten.} too_long {Der Text ist länger, als {by} lesen kann.} changed {{by} hat inzwischen eine andere Adresse oder kann jetzt Geld kosten, daher wurde nichts gesendet. Fragen Sie erneut.} other {{by} hat nicht geantwortet.}}}}",
+      "instead": "{name} kann den ganzen Text lesen. Wählen Sie dieses Modell mit {command} aus und fragen Sie dann erneut.",
+      "nothingYet": "dazu wurde noch nichts gefragt",
+      "summaryBy": "Zusammenfassung von {by}",
+      "questionBy": "> {question} ({by})",
+      "newAsk": "{count, plural, one {# Frage und die Antwort darauf vergessen?} other {# Fragen und die Antworten darauf vergessen?}} Das lässt sich nicht rückgängig machen.",
+      "newNeedsYes": "um einen neuen Chat zu beginnen, bestätigen Sie, dass der bisherige vergessen wird, oder fügen Sie --yes hinzu",
+      "newBegun": "ein neuer Chat: was vorher gefragt wurde, ist vergessen",
+      "noAi": "Es ist keine KI ausgewählt, daher wurde nichts gefragt.",
+      "setUp": "Mit arroxy ai list sehen Sie, welche Sie haben. Wählen Sie dann mit arroxy ai use eine aus.",
+      "sayLanguage": "Fügen Sie --language hinzu, zum Beispiel --language de. Die erste Sprache, die Sie auswählen, wird von da an verwendet."
+    },
+    "ai": {
+      "none": "Keine KI namens {ai}. Verfügbare KIs anzeigen: arroxy ai list",
+      "noModel": "{ai} hat kein Modell namens {model}. Vorhandene Modelle anzeigen: {command}",
+      "noEffort": "Bei {model} lässt sich kein Denkaufwand einstellen: Lassen Sie --effort weg",
+      "whichModel": "Geben Sie auch eines der Modelle an. Modelle anzeigen: {command}",
+      "second": "Weiteres Konto für {ai}",
+      "elsewhere": "{address}, auf einem anderen Computer",
+      "cloud": "{model}, in der Cloud: kann Geld kosten"
     }
   },
   "refusal": {
@@ -2715,7 +2943,8 @@
     "at_most_screenshots": "höchstens {max} Screenshots",
     "at_most_one_of": "höchstens eines von {names}",
     "field_or_part": "eines von {fields} oder ein Teil davon über einen Pfad mit Punkten, etwa {example}",
-    "exactly_one_of": "genau eines von {names}"
+    "exactly_one_of": "genau eines von {names}",
+    "note_at_most_characters": "eine Notiz mit höchstens {max} Zeichen"
   },
   "profileFrom": {
     "download": "{profile}, für diesen Download gewählt",

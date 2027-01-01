@@ -32,6 +32,7 @@
     "searchThese": "Bu {word, select, lessons {derslerde} tracks {şarkılarda} episodes {bölümlerde} videos {videolarda} other {öğelerde}} ara",
     "unit": "{count, plural, one {öğe} other {öğe}}",
     "chip": {
+      "media": "Her şey",
       "videos": "Videolar",
       "music": "Müzik",
       "podcasts": "Podcastler",
@@ -62,6 +63,7 @@
       "files": "Dosya"
     },
     "things": "{count, plural, one {# {word, select, lessons {ders} tracks {şarkı} episodes {bölüm} videos {video} other {öğe}}} other {# {word, select, lessons {ders} tracks {şarkı} episodes {bölüm} videos {video} other {öğe}}}}",
+    "sectionCount": "{count, number} / {total, number}",
     "thingsOf": "{total, plural, one {# {word, select, lessons {dersten} tracks {şarkıdan} episodes {bölümden} videos {videodan} other {öğeden}}} other {# {word, select, lessons {dersten} tracks {şarkıdan} episodes {bölümden} videos {videodan} other {öğeden}}}} {count} tanesi",
     "ofAll": "{count} / {total}",
     "missing": "{count, plural, one {# öğe indirilmedi} other {# öğe indirilmedi}}",
@@ -107,7 +109,8 @@
       "takenOut": "Çıkarılan bir şey yok",
       "takenOutBody": "Kitaplıktan çıkardıklarınız, siz geri koyana kadar dosyalarıyla birlikte burada bekler.",
       "missing": "Eksik bir şey yok",
-      "list": "Bu listede bir şey yok"
+      "list": "Bu listede bir şey yok",
+      "notNamed": "Buradaki adların hiçbirinde “{text}” geçmiyor."
     },
     "fact": {
       "has": "İçerik",
@@ -135,6 +138,7 @@
       "staying": "{count, plural, one {# öğe kalıyor} other {# öğe kalıyor}}",
       "stays": "{title}: {why}",
       "more": "{count, plural, one {ve # tane daha} other {ve # tane daha}}",
+      "yours": "{count, plural, one {Kendi dosyalarınızdan biri olduğu yerde kalır.} other {Kendi dosyalarınızdan # tanesi olduğu yerde kalır.}}",
       "unknown": "{count, plural, =0 {Eski öğeleri de taşı} one {Eski # öğeyi de taşı} other {Eski # öğeyi de taşı}}",
       "unknownWhy": "{count, plural, one {Bu öğe, Arroxy'de kendi eklediklerinizin takibi başlamadan önce de buradaydı; bu yüzden siz aksini belirtmedikçe kalır.} other {Bu öğeler, Arroxy'de kendi eklediklerinizin takibi başlamadan önce de buradaydı; bu yüzden siz aksini belirtmedikçe kalır.}}",
       "why": {
@@ -156,7 +160,15 @@
     },
     "toast": {
       "takenOut": "{count, plural, one {“{title}” Kitaplıktan çıkarıldı. Dosyaları yerinde duruyor.} other {# öğe Kitaplıktan çıkarıldı. Dosyaları yerinde duruyor.}}",
-      "getting": "{count, plural, one {Eksik öğe indiriliyor} other {Eksik # öğe indiriliyor}}"
+      "getting": "{count, plural, one {Eksik öğe indiriliyor} other {Eksik # öğe indiriliyor}}",
+      "allSaid": "Transkriptleri zaten var ya da transkript oluşturulacak bir şey yok.",
+      "allTranslated": "{count, plural, one {Çevrilecek bir şey yok: zaten {language} dilinde.} other {Çevrilecek bir şey yok: hepsi zaten {language} dilinde.}}",
+      "translating": "{count, plural, one {Zaten {language} diline çevriliyor.} other {# tanesi zaten {language} diline çevriliyor.}}",
+      "noneToMake": "Hiçbirinin şu anda bu bilgisayarda videosu yok.",
+      "copies": "{count, plural, one {# dosya oluşturuluyor. Bitince videosuyla birlikte görünür.} other {# dosya oluşturuluyor. Her biri bitince kendi videosuyla birlikte görünür.}}",
+      "copiesSome": "{count, plural, one {# dosya oluşturuluyor.} other {# dosya oluşturuluyor.}} {kept, plural, one {# öğe olduğu gibi kalıyor, çünkü bu seçenekler dosyanın kendisini değiştirir. Bunu öğenin kendi ayrıntılarından yapın.} other {# öğe olduğu gibi kalıyor, çünkü bu seçenekler dosyaların kendisini değiştirir. Bunu her öğenin kendi ayrıntılarından yapın.}}",
+      "copiesNone": "Kopya oluşturulmadı: bu seçenekler dosyaların kendisini değiştirir. Bunu her öğenin kendi ayrıntılarından yapın.",
+      "copiesUnknown": "Arroxy, {all} dosyanın {count} tanesinden sonra yanıt vermemeye başladı. Kalanları oluşturmadan önce İndirmeler ekranına bakın."
     },
     "viewAs": {
       "pictures": "Küçük resimler"
@@ -177,10 +189,18 @@
       "more": "{name} için diğer işlemler",
       "only": "Yalnızca bu klasörü göster",
       "syncOne": "Bu klasörü senkronize et",
+      "makeCourse": "Kurs yap",
+      "openCourse": "Aç",
+      "openCourseName": "Aç: {name}",
+      "courses": "İçindeki kurslar",
+      "moreCourses": "{count, plural, one {# tane daha göster} other {# tane daha göster}}",
       "forget": "{count, plural, one {Bulunamayan dosyayı unut} other {Bulunamayan # dosyayı unut}}",
+      "forgetAsk": "{count, plural, one {Bulunamayan dosya unutulsun mu?} other {Bulunamayan # dosya unutulsun mu?}}",
+      "forgetYes": "Unut",
       "readAgain": "{count, plural, one {# dosyayı okumayı yeniden dene} other {# dosyayı okumayı yeniden dene}}",
       "takeOut": "Kitaplıktan çıkar…",
       "takeOutAsk": "“{name}” Kitaplıktan çıkarılsın mı?",
+      "takeOutSays": "Dosyalarınız ve notlarınız olduğu yerde kalır, onlara dokunulmaz. Arroxy orada oynattıklarınızı ve hangi klasörlerin kurs olduğunu unutur.",
       "takeOutYes": "Çıkar",
       "empty": "Elinizdeki videoların veya müziklerin bulunduğu bir klasör seçin; burada indirmelerinizin yanında görünsünler.",
       "in": "Klasörünüzde",
@@ -190,7 +210,97 @@
         "offline": "Sürücü bağlı değil"
       },
       "broken": "Okunamadı",
-      "dated": "Dosya tarihi"
+      "dated": "Dosya tarihi",
+      "manage": "Klasörleri yönet"
+    },
+    "column": {
+      "what": "Tür",
+      "single": "Tek öğeler",
+      "lists": "Listeler",
+      "videos": "Tek videolar",
+      "songs": "Şarkılar",
+      "playlist": "Oynatma listeleri",
+      "album": "Albümler",
+      "channel": "Kanallar",
+      "said": "Söylenenler",
+      "kept": "Transkripti olanlar",
+      "none": "Olmayanlar",
+      "noneLong": "Transkripti olmayanlar",
+      "allSites": "{count, number} sitenin tümü",
+      "clear": "Temizle",
+      "order": "Sıralama",
+      "on": "Filtreler ({count, number} etkin)",
+      "collections": "Koleksiyonlar",
+      "hide": "Filtreleri gizle",
+      "show": "Filtreleri göster"
+    },
+    "order": {
+      "newest": "Önce en yeni",
+      "oldest": "Önce en eski",
+      "name": "Ada göre",
+      "name_back": "Ada göre, Z–A",
+      "largest": "Önce en büyük",
+      "smallest": "Önce en küçük"
+    },
+    "makeTexts": "Transkript oluştur",
+    "details": {
+      "read": "Oku",
+      "make": "Oluştur",
+      "watchRead": "İzle ve oku",
+      "listenRead": "Dinle ve oku",
+      "ask": "Sor",
+      "searchIn": "İçinde ara",
+      "beside": "Yanındaki dosyalar",
+      "besideMore": "{count, plural, one {# dosya daha} other {# dosya daha}}",
+      "besideRest": "{count, plural, one {Klasöründe # dosya daha var} other {Klasöründe # dosya daha var}}",
+      "comesFrom": "Nereden geldiği",
+      "holds": "İçindekiler",
+      "downloaded": "İndirilme tarihi: {day}",
+      "madeOn": "Arroxy'de oluşturulma tarihi: {day}",
+      "theirs": "{count, plural, one {Kitaplığınızda ona ait # öğe} other {Kitaplığınızda ona ait # öğe}} · {site}",
+      "allInFolder": "İçindekilerin tümünü göster",
+      "again": "Yeniden indir",
+      "againHint": "Başka bir kalitede, altyazılı veya başka bir profille",
+      "madeFrom": "Kaynak dosya",
+      "madeOfIt": "Bundan oluşturulanlar",
+      "transcripts": "{count, plural, one {Transkript} other {Transkriptler}}",
+      "transcriptsToo": "Transkriptler ve çeviriler",
+      "others": "Diğer dosyaları",
+      "hasTranscript": "Transkripti var",
+      "goOnWith": "{number, number}. {word, select, lessons {dersten} tracks {şarkıdan} episodes {bölümden} videos {videodan} other {öğeden}} devam et",
+      "goOn": "Devam et"
+    },
+    "translate": {
+      "title": "Hangi dile çevrilsin?",
+      "what": "Buradakilerden transkripti olanlar çevrilir. Her satırın çevirisi o satırın altında gösterilir."
+    },
+    "pdf": {
+      "read": "Burada oku",
+      "close": "Belgeyi kapat",
+      "details": "Ayrıntılar",
+      "tools": "Belge araçları",
+      "page": "Sayfa",
+      "ofPages": "/ {count, number}",
+      "pageName": "Sayfa {page, number}",
+      "smaller": "Uzaklaştır",
+      "larger": "Yakınlaştır",
+      "fit": "Genişliğe sığdır",
+      "find": "Belgede bul",
+      "closeFind": "Aramayı kapat",
+      "found": "{at, number} / {count, number}",
+      "looking": "Aranıyor…",
+      "notFound": "Bulunamadı",
+      "before": "Önceki eşleşme",
+      "next": "Sonraki eşleşme",
+      "elsewhere": "Başka bir uygulamada aç",
+      "opening": "Açılıyor…",
+      "broken": "Bu dosya bozuk ya da PDF değil, bu yüzden burada gösterilemiyor.",
+      "failed": "Belge okunamadı.",
+      "again": "Yeniden dene",
+      "locked": "Bu belge parola korumalı.",
+      "password": "Parola",
+      "wrongPassword": "Belgenin parolası bu değil.",
+      "unlock": "Aç"
     }
   },
   "transcripts": {
@@ -205,7 +315,317 @@
     "getAll": "{count, plural, one {# video için altyazıları al…} other {# videonun tümü için altyazıları al…}}",
     "places": "Geçtiği yerler",
     "morePlaces": "{count, plural, one {# yer daha} other {# yer daha}}",
-    "description": "Açıklamada"
+    "description": "Açıklamada",
+    "about": "Videolarınızda söylenenleri okuyup anlayın, öğrendiklerinizi notlarınızda saklayın",
+    "start": {
+      "library": {
+        "name": "Kitaplıktan seç",
+        "hint": "{count, plural, one {# öğenin transkripti var} other {# öğenin transkripti var}}",
+        "none": "Henüz hiçbir öğenin transkripti yok"
+      },
+      "openFiles": {
+        "name": "Dosya aç",
+        "hint": "Video veya ses"
+      },
+      "record": {
+        "name": "Görüşme kaydet",
+        "hint": "Siz ve karşı taraf"
+      },
+      "memo": {
+        "name": "Sesli not",
+        "hint": "Siz konuşun, yazıya dökülsün"
+      },
+      "watch": {
+        "name": "Klasör izle",
+        "hint": "Yeni kayıtlar, kendiliğinden"
+      }
+    },
+    "open": "Video veya ses dosyası aç",
+    "opening": "{count, plural, one {# dosya açılıyor…} other {# dosya açılıyor…}}",
+    "opened": "{count, plural, one {# dosya açıldı} other {# dosya açıldı}}",
+    "dropHint": "Dosyaları bu sayfada herhangi bir yere de bırakabilirsiniz.",
+    "dropInApp": "Tarayıcı, bırakılan bir dosyanın nerede olduğunu Arroxy'ye bildiremez. “Dosya aç” düğmesini kullanın.",
+    "away": {
+      "not_found": "Taşınmış veya silinmiş",
+      "offline": "Sürücüsü bağlı değil"
+    },
+    "takeOff": {
+      "title": "Dosya Transkriptler ekranından kaldırılsın mı?",
+      "body": "Dosyanın kendisi olduğu yerde kalır.",
+      "yes": "Kaldır"
+    },
+    "read": "Transkriptler ekranında aç",
+    "set": {
+      "have": "Transkripti olanlar: {count} / {total}",
+      "search": "{count, plural, one {# {word, select, lessons {derste} tracks {şarkıda} episodes {bölümde} videos {videoda} other {öğede}}} other {# {word, select, lessons {dersin} tracks {şarkının} episodes {bölümün} videos {videonun} other {öğenin}} tümünde}} ara",
+      "allHave": "{count, plural, one {İçindeki tek öğenin transkripti var} other {# öğenin tümünün transkripti var}}",
+      "noneYet": "Henüz transkript yok",
+      "none": "Henüz hiçbir öğesi indirilmedi.",
+      "export": "Tümünü dışa aktar",
+      "ask": "Özet ve sohbet",
+      "steps": "Bu listedeki diğerleri",
+      "before": "Listede bir önceki",
+      "after": "Listede bir sonraki",
+      "place": "{place} / {total}",
+      "translate": "{count, plural, one {Çevir} other {# transkriptin tümünü çevir}}",
+      "translateThose": "{count, plural, one {Transkripti olan öğeyi çevir} other {Transkripti olan # öğeyi çevir}}"
+    },
+    "last": {
+      "name": "Son okunanlar",
+      "all": "Tümünü Kitaplıkta gör",
+      "stopped": "Kaldığınız yer: {at} / {length}",
+      "remove": "“Son okunanlar” listesinden kaldır"
+    }
+  },
+  "making": {
+    "none": "Bu videonun henüz transkripti yok.",
+    "how": "Varsa sitenin altyazıları kullanılır. Yoksa Arroxy sesi dinler ve söylenenleri bu bilgisayarda, ücretsiz olarak yazıya döker.",
+    "howSound": "Arroxy sesi dinler ve söylenenleri bu bilgisayarda, ücretsiz olarak yazıya döker.",
+    "takes": "İlk seferde yaklaşık {size} boyutundaki {model} indirilir. Sonrasında internet gerekmez.",
+    "once": "Her dil için yalnızca bir kez.",
+    "one": "Transkript oluşturuluyor",
+    "oneTranslation": "Transkript çevriliyor",
+    "many": "Transkriptler oluşturuluyor: {done} / {total}",
+    "rest": "Kalanlar bekliyor",
+    "stopAll": "{count, plural, one {Durdur} other {Tümünü durdur (#)}}",
+    "work": "Transkriptler oluşturuluyor",
+    "held": "{count, plural, one {# video, siteden altyazı istenebilmesi için} other {# video, sitelerinden altyazı istenebilmesi için}} indirmeleri devam ettirmenizi bekliyor.",
+    "ended": "{count, plural, one {# öğe için istenen transkript veya çeviri oluşturulamadı} other {# öğe için istenen transkript veya çeviri oluşturulamadı}}",
+    "again": "Yeniden dene",
+    "dismiss": "Kapat",
+    "all": "{count, plural, one {Transkript oluştur} other {# videonun tümü için transkript oluştur}}",
+    "list": "{count, plural, one {Tamamlanan # indirmenin henüz transkripti yok.} other {Tamamlanan # indirmenin henüz transkripti yok.}}",
+    "listNone": "Burada transkripti olmayan tamamlanmış indirme yok.",
+    "started": "Transkriptler oluşturuluyor. Arroxy'yi kullanmaya devam edebilirsiniz.",
+    "startedTranslating": "Transkriptler çevriliyor. Arroxy'yi kullanmaya devam edebilirsiniz.",
+    "state": {
+      "waiting": "Sırasını bekliyor",
+      "paused": "İndirmeleri devam ettirmenizi bekliyor",
+      "asking_site": "Siteden altyazılar isteniyor",
+      "getting_model": "Konuşma modeli indiriliyor",
+      "language_needed": "Hangi dil konuşuluyor?",
+      "writing": "Ses dinleniyor",
+      "writingDone": "Ses dinleniyor · {percent}",
+      "translating": "{language} diline çevriliyor"
+    },
+    "why": {
+      "stopped": "Durduruldu. Transkript oluşturulmadı.",
+      "restarted": "Arroxy işlem bitmeden kapandı.",
+      "site": "Site altyazılarla ilgili yanıt vermedi.",
+      "no_sound": "Bu dosyada ses yok.",
+      "no_speech": "İçinde konuşma yok.",
+      "no_text": "Çevrilecek transkript yok.",
+      "no_model": "Bu bilgisayardaki hiçbir model {language} dilini yeterince iyi bilmiyor.",
+      "model_failed": "Konuşma modeli indirilemedi.",
+      "away": "Dosya eski yerinde değil ya da sürücüsü bağlı değil.",
+      "ai": "Yapay zekâ yanıt vermedi.",
+      "failed": "Bir sorun oluştu."
+    },
+    "language": {
+      "ask": "Hangi dil konuşuluyor?",
+      "askGuess": "Burada {language} dilinde mi konuşuluyor?",
+      "guess": "Site belirtmiyor. Bu, Arroxy'nin tahmini.",
+      "noGuess": "Site belirtmiyor, Arroxy de anlayamıyor.",
+      "why": "{count, plural, one {Site # video için bunu belirtmiyor.} other {Siteler # video için bunu belirtmiyor.}}",
+      "many": "{count, plural, one {# video, hangi dilin konuşulduğunu belirtmenizi bekliyor.} other {# video, hangi dilin konuşulduğunu belirtmenizi bekliyor.}}",
+      "yes": "Evet, {language}",
+      "another": "Başka bir dil",
+      "wrong": "{language} yanlış mı?",
+      "pick": "Dili seç",
+      "gets": "{size} indirilecek",
+      "none": "Buradaki hiçbir model bu dili yeterince iyi bilmiyor",
+      "noMatch": "Bu adda bir dil yok.",
+      "for": {
+        "each": "Her biri için ayrı",
+        "all": "Hepsi için tek"
+      },
+      "yours": "Sizin seçiminiz",
+      "guessed": "Arroxy'nin tahmini",
+      "cantTell": "Arroxy anlayamıyor",
+      "allSpeak": "{count, plural, one {Konuşulan dil:} other {# videonun tümünde konuşulan dil:}}",
+      "left": "{count, plural, one {# video, siz dilini seçene kadar bekliyor.} other {# video, siz dillerini seçene kadar bekliyor.}}"
+    },
+    "ask": {
+      "who": "{name} yanıtlasın mı?",
+      "whoNow": "Henüz hiçbir şey gönderilmedi. Şimdi bu yapay zekâ yanıtlayacak{costs, select, true { ve bunun için sizden ücret alabilir} other {}}.",
+      "model": "Konuşma modeli indirilsin mi?",
+      "many": "{count, plural, one {Transkript oluşturulsun mu?} other {# transkript oluşturulsun mu?}}",
+      "again": "{count, plural, one {# metin yeniden denensin mi?} other {# metin yeniden denensin mi?}}",
+      "captions": "Önce sitenin altyazılarına bakılır. Altyazı yoksa Arroxy sesi bu bilgisayarda dinler.",
+      "sound": "Arroxy sesi dinler ve söylenenleri bu bilgisayarda yazıya döker.",
+      "length": "Ses",
+      "hours": "{count, plural, =0 {Bir saatten az} one {# saat} other {# saat}}",
+      "unknown": "{count, plural, one {# dosyanın süresi bilinmiyor} other {# dosyanın süresi bilinmiyor}}",
+      "goOn": "Sitede altyazı varsa daha az sürer. Bilgisayarı kullanmaya devam edebilirsiniz.",
+      "first": "Önce indirilecek",
+      "size": "{model}, yaklaşık {size}",
+      "once": "Her dil için bir kez. Sonrasında internet gerekmez.",
+      "stop": "İstediğiniz zaman durdurabilirsiniz. Hazır olanlar kalır.",
+      "yes": "{count, plural, one {Transkript oluştur} other {Transkriptleri oluştur}}",
+      "goOnSound": "Bilgisayarı kullanmaya devam edebilirsiniz.",
+      "translate": "{count, plural, one {# transkript çevrilsin mi?} other {# transkript çevrilsin mi?}}",
+      "byAi": "{some, select, true {Bunların {count} tanesini bir yapay zekâ çevirir} other {{count, plural, one {Bunu bir yapay zekâ çevirir} other {Bunları bir yapay zekâ çevirir}}}}.{costs, select, true { Bu ücretli olabilir.} other {}}",
+      "ai": "Yapay zekâ modeli",
+      "long": "Süre"
+    },
+    "manyTranslations": "Transkriptler çevriliyor: {done} / {total}"
+  },
+  "text": {
+    "words": "Söylenenler",
+    "search": "Ara",
+    "found": "{count, plural, one {# cümlede geçiyor} other {# cümlede geçiyor}}",
+    "reading": "Metin okunuyor…",
+    "none": "Bu dosyanın henüz transkripti yok.",
+    "wentOn": "{time} noktasından devam ediyor",
+    "fromStart": "Baştan başlat",
+    "playFrom": "{time} noktasından oynat",
+    "toNow": "Söylenmekte olan satırı göster",
+    "menu": "Bu sözcük veya satır",
+    "what": "Sözcük veya satırın tamamı",
+    "wholeLine": "Satırın tamamı",
+    "wordBefore": "Önceki sözcük",
+    "wordAfter": "Sonraki sözcük",
+    "playAgain": "Yeniden oynat",
+    "explain": "Açıkla",
+    "copy": "Kopyala",
+    "copied": "Kopyalandı",
+    "byLine": "Satır satır",
+    "place": "Videodaki konum",
+    "speed": "Hız: {speed}",
+    "soundOn": "Sesi aç",
+    "soundOff": "Sesi kapat",
+    "wordsOn": "Söylenenleri videonun üzerinde göster",
+    "wordsOff": "Videonun üzerindeki yazıyı gizle",
+    "cant": "Arroxy bu videoyu gösteremiyor",
+    "playHere": "Burada oynat",
+    "offline": "Sürücüsü bağlı değil",
+    "gone": "Dosya eski yerinde değil",
+    "cantHint": "Yine de metni okuyabilir ve içinde arama yapabilirsiniz.",
+    "unheard": "Bu pencere videonun sesini çalamıyor.",
+    "openElsewhere": "Oynatıcınızda aç",
+    "video": {
+      "where": "Video boyutu",
+      "side": "Metnin yanında",
+      "sideHint": "Alanın çoğu metne kalır",
+      "large": "Büyük",
+      "largeHint": "Video büyük görünür, metin yanında kalır",
+      "float": "Kayan pencere",
+      "floatHint": "İstediğiniz yere koyabileceğiniz küçük bir pencere",
+      "sound": "Yalnızca ses",
+      "soundHint": "Altta bir çubuk",
+      "show": "Videoyu göster",
+      "size": "Boyutu değiştirmek için sürükleyin. Ok tuşlarıyla videoyu taşıyın. Boyutunu değiştirmek için Shift tuşunu basılı tutup bir ok tuşuna basın."
+    },
+    "sides": {
+      "summary": "Özet",
+      "chat": "Sohbet",
+      "open": "Özet ve sohbet",
+      "close": "Özet ve sohbeti kapat"
+    },
+    "edit": "Düzenle",
+    "fix": "Düzelt",
+    "speakers": "Konuşmacılar",
+    "makeVideo": "Video oluştur",
+    "inDownloads": "İndirmeler ekranında göster",
+    "export": {
+      "button": "Dışa aktar",
+      "title": "Dışa aktar",
+      "looks": "Metnin önizlemesi",
+      "kind": "Oluşturulacak dosya türü",
+      "document": "Belge",
+      "subtitles": "Altyazı",
+      "video": "Video",
+      "format": "Biçim",
+      "times": "Zamanlarıyla birlikte",
+      "words": "Kaydedilecek metin",
+      "original": "Özgün",
+      "both": "Her ikisi",
+      "save": "Kaydet",
+      "copyOnly": "Arroxy bu dosyanın yanına kaydedemiyor: dosya kendi klasörlerinizden birinde ya da şu anda bulunamıyor. Bunun yerine metni kopyalayın."
+    },
+    "translate": {
+      "button": "Çevir",
+      "here": "{name}, bu bilgisayarda",
+      "noMain": "Henüz ana yapay zekâ modeli ayarlanmadı",
+      "there": "Çevrildi",
+      "noLanguage": "Burada böyle bir dil yok.",
+      "weak": "{name}, {language} dilinde daha az doğru olabilir",
+      "aiBetter": "Bir yapay zekâ modeli bunu daha iyi yapabilir.",
+      "anyway": "Yine de çevir",
+      "another": "Başka bir dil",
+      "stop": "Durdur",
+      "again": "Yeniden dene",
+      "hide": "Çeviriyi gizle",
+      "not": "Çevrilmedi",
+      "which": "Bu metin hangi dilde?",
+      "some": "{count, plural, one {# satır çevrilmedi} other {# satır çevrilmedi}}",
+      "other": "Başka bir model…",
+      "redo": "Başka bir modelle yeniden çevir…",
+      "earlier": "Önceki bir transkriptten yapıldı",
+      "anew": "Yeniden çevir"
+    },
+    "note": {
+      "save": "{app} uygulamasına kaydet",
+      "saved": "{app} uygulamasına kaydedildi",
+      "other": "Başka bir uygulama veya klasör",
+      "folder": "Not klasörü",
+      "pick": "Klasör seç…",
+      "change": "Klasörü değiştir…",
+      "how": "Bu klasörde her video için bir Markdown notu oluşturulur. Arroxy yeni içerikleri bu notun sonuna ekler. Klasör, Obsidian kasanız veya kasanızın içindeki bir klasör olabilir. Obsidian'ın açık olması gerekmez.",
+      "whole": "Metnin tamamı, her kısmı zamanıyla birlikte.",
+      "both": "Metnin tamamı ve çevirisi, her kısmı zamanıyla birlikte.",
+      "ok": "Kaydet",
+      "here": "Notları buraya kaydet"
+    },
+    "ask": {
+      "forSummary": "On saniyede videonun tamamı",
+      "summaryHint": "Her madde sizi söylendiği ana götürür.",
+      "write": "Özet yaz",
+      "forChat": "Bu video hakkında istediğinizi sorun",
+      "forExplain": "Bir sözcüğün veya satırın açıklamasını isteyin",
+      "pickFirst": "Önce kimin yanıtlayacağını seçin: Claude Code gibi zaten kullandığınız bir program, bilgisayarınızda ücretsiz bir model veya kendi anahtarınız. Siz sormadan hiçbir şey gönderilmez.",
+      "lookAgain": "Yeniden kontrol et",
+      "goesTo": "Sorduğunuzda videoda söylenenler {name} hizmetine gider.",
+      "goesToApp": "Sorduğunuzda {name}, videoda söylenenleri alır.",
+      "goesToOther": "Sorduğunuzda videoda söylenenler başka bir bilgisayardaki {name} uygulamasına gider.",
+      "goesToCosts": "Sorduğunuzda videoda söylenenler {name} hizmetine gider; hizmet bunun için sizden ücret alabilir.",
+      "language": "Dil seç",
+      "whichLanguage": "Hangi dilde?",
+      "yours": "Dilleriniz",
+      "allLanguages": "Tüm diller",
+      "writtenIn": "Dil: {language}",
+      "reading": "{by} transkripti okuyor",
+      "writing": "{by} yazıyor",
+      "stop": "Durdur",
+      "stopped": "Tamamlanmadan durduruldu.",
+      "again": "Yeniden sor",
+      "anew": "Yeniden yaz",
+      "by": "Yazan: {by}",
+      "canRead": "{name} tamamını okuyabilir.",
+      "use": "{name} kullan",
+      "trouble": {
+        "missing": "{by} bu bilgisayarda yok ya da kapalı.",
+        "outdated": "{by}, Arroxy'nin güvenle soru sorabilmesi için çok eski. Önce güncelleyin.",
+        "signed_out": "{by} için oturum açık değil ya da anahtarı kabul edilmiyor.",
+        "limit": "{by} sınırına ulaştı.",
+        "unreachable": "{by} ile bağlantı kurulamıyor.",
+        "no_such_model": "{by} artık sunulmuyor. Başka bir model seçin.",
+        "too_long": "Bu videonun metni çok uzun: {by} bu kadarını okuyamıyor.",
+        "changed": "{by} bu sırada başka bir adrese taşındı ya da artık ücretli olabilir; bu yüzden hiçbir şey gönderilmedi.",
+        "failed": "{by} yanıt vermedi."
+      },
+      "chatHint": "Yanıtlar videoda söylenenlere dayanır ve her noktanın zamanını gösterir.",
+      "ready": "Hazır sorular",
+      "ask": "Bu videoyla ilgili sorunuzu yazın",
+      "send": "Sor",
+      "newChat": "Yeni sohbet",
+      "newTitle": "Yeni bir sohbet başlatılsın mı?",
+      "newBody": "{count, plural, one {Sorunuz ve yanıtı} other {# sorunuz ve yanıtları}} kalıcı olarak silinir. Özet kalır.",
+      "newNo": "Bu sohbeti koru",
+      "newYes": "Yeni sohbet",
+      "more": "Bununla ilgili daha fazlasını sorun",
+      "about": "{time} noktasında söylenenler hakkında: {question}"
+    }
   },
   "agents": {
     "title": "MCP sunucusu",
@@ -1448,7 +1868,9 @@
       "source": {
         "uploaded": "Yükleyenin altyazılarından",
         "automatic": "Sitenin otomatik altyazılarından",
-        "file": "Dosyanızın kendi altyazılarından"
+        "file": "Dosyanızın kendi altyazılarından",
+        "speech": "Sesten oluşturuldu",
+        "translated": "Çeviri"
       },
       "made": "oluşturulma tarihi: {when}",
       "find": "Transkriptte bul",
@@ -1824,6 +2246,12 @@
     "rework": {
       "title": "{count, plural, one {# indirmenin dosyası yeniden oluşturulsun mu?} other {# indirmenin dosyaları yeniden oluşturulsun mu?}}",
       "body": "Dosyalar son seçtiğiniz seçeneklere göre değişir; eski dosyalar çöp kutusuna taşınır."
+    },
+    "forgets": {
+      "line": "Kalıcı olarak silinir: {what}.",
+      "texts": "{count, plural, one {Arroxy'nin oluşturduğu # transkript} other {Arroxy'nin oluşturduğu # transkript}}",
+      "summaries": "{count, plural, one {# özet} other {# özet}}",
+      "chats": "{count, plural, one {# sohbet} other {# sohbet}}"
     }
   },
   "profiles": {
@@ -1918,6 +2346,8 @@
       "computer": "Bu bilgisayar",
       "library": "Kitaplık",
       "explore": "Keşfet",
+      "ai": "Yapay zekâ",
+      "voice": "Sesle yazma",
       "downloads": "İndirmeler",
       "speed": "Hız",
       "limits": "Site sınırları",
@@ -2141,6 +2571,7 @@
     },
     "other": "Diğer",
     "movedFiles": "Taşınmış dosyalar",
+    "notesGroup": "Notlar",
     "lookInHint": "Arroxy'nin oluşturduğu bir dosya taşındığında veya yeniden adlandırıldığında Arroxy onu bu klasörlerde ve indirme yaptığı klasörlerde arar. Taşınmış bir dosyada \"Dosyanın yerini göster\" seçeneğini kullandığınızda dosyanın klasörü buraya eklenir.",
     "lookInAdd": "Klasör ekle…",
     "lookInAddTitle": "Arama yapılacak bir klasör ekle",
@@ -2253,6 +2684,8 @@
       "reset": "fabrika ayarları temizle sil baştan başla",
       "encoders": "crf cq bitrate encoder kodlayıcı",
       "title_language": "youtube çeviri çevrilmiş tercüme orijinal özgün video adı isim",
+      "your_languages": "çeviri çevir tercüme özet özetle açıkla açıklama yanıt cevap",
+      "notes_folder": "obsidian kasa vault markdown md not notlar dışa aktar",
       "load_limit": "oynatma listesi playlist toplu adet",
       "speed_limit": "bant genişliği limit yavaşlat kısıtla mbps",
       "route": "vpn proxy vekil sunucu socks http tor internet",
@@ -2281,13 +2714,239 @@
       },
       "site_key": {
         "tumblr": "api anahtarı key"
-      }
+      },
+      "aiServices": "yapay zeka ai chatgpt openai claude anthropic codex opencode ollama lm studio openrouter api anahtarı key llm yerel model hesap oturum aç giriş yap",
+      "answers_model": "yapay zeka ai llm özet özetle soru sohbet sor çaba efor düşünme akıl yürütme",
+      "answer_length": "yapay zeka ai özet yanıt cevap kısa uzun ayrıntılı detaylı uzunluk",
+      "ready_questions": "yapay zeka ai sohbet prompt istem şablon hızlı soru düğme buton özet bölümler test quiz",
+      "translator": "yapay zeka ai çeviri çevir tercüme çevirmen dil",
+      "play_in": "oynatıcı player aç vlc çift tıklama tıkla izle dinle"
     },
     "pinnedHint": "Bir seçeneğin yanındaki raptiye, onu bu sayfada, “Bu seferlik” bölümünde ve her profilin ve her indirmenin en üstünde tutar.",
     "pinnedNone": "Sabitlenmiş bir şey yok.",
     "tips": "İpuçları",
     "canDoHint": "Henüz bilmiyor olabileceğiniz özellikler, her biri kısa bir animasyonla.",
-    "canDoOpen": "Aç"
+    "canDoOpen": "Aç",
+    "models": {
+      "title": "Konuşma ve çeviri",
+      "hint": "Bu bilgisayarda, ücretsiz ve hesapsız çalışır. Gerekenler ilk seferde kendiliğinden indirilir.",
+      "speech": "Konuşmadan metne",
+      "translation": "Çeviri",
+      "notHere": "Henüz bu bilgisayarda değil",
+      "about": "Geliştiren: {by}. Küçük bir modeldir ve her bilgisayarda hızlı çalışır. Yalnızca kullandığınız dilleri indirir.",
+      "knows": "{good, plural, one {# dilde iyi} other {# dilde iyi}}{weak, plural, =0 {.} one {; diğer # dilde daha az doğru olabilir.} other {; diğer # dilde daha az doğru olabilir.}}",
+      "add": "Dil ekle",
+      "unknown": "{model} bu dili bilmiyor.",
+      "lessExact": "Daha az doğru olabilir",
+      "wrong": "Daha az doğru: her 100 sözcükten yaklaşık {wrong} tanesi yanlış olur",
+      "remove": "Bu bilgisayardan kaldır: {languages}",
+      "getting": "İndiriliyor: {languages}",
+      "stop": "Durdur",
+      "failed": "İndirilemedi: {languages}.",
+      "noServer": "Sunucu dosyaları göndermedi. Daha sonra yeniden deneyin.",
+      "again": "Yeniden dene",
+      "rest": "Diğer diller, bir video için gerektiğinde kendiliğinden indirilir.",
+      "ownAi": "Kendi yapay zekânız da çevirebilir: onu çeviri yaptığınız yerde seçin.",
+      "noRoom": "Arroxy'nin verilerinin bulunduğu sürücüde {size} boş yer olmalı.",
+      "removeAll": "Tümünü kaldır",
+      "noAnswer": "Hiçbir sunucu yanıt vermedi. İnternet bağlantınızı, VPN'i veya proxy'yi kontrol edip yeniden deneyin.",
+      "gettingMore": "Bir video için gerekenler indiriliyor",
+      "here": "Bu bilgisayarda",
+      "gettingOne": "İndiriliyor",
+      "notSaved": "Arroxy dosyaları kaydedemedi. Arroxy'nin verilerinin bulunduğu sürücüyü kontrol edip yeniden deneyin.",
+      "voices": "Sesler",
+      "bigger": "Daha büyük modellerde ara"
+    },
+    "ai": {
+      "services": "Yapay zekâ hizmetleri",
+      "servicesHint": "Özet yazar, soruları yanıtlar ve çeviri yaparlar. İstediğiniz kadarını kullanın.",
+      "checked": "{when} kontrol edildi",
+      "checkAll": "Tümünü yeniden kontrol et",
+      "add": "Hizmet ekle",
+      "group": {
+        "agent": "Programlarınız",
+        "computer": "Bu bilgisayarda",
+        "key": "Sizin ekledikleriniz"
+      },
+      "standing": {
+        "off": "Kapalı",
+        "checking": "Kontrol ediliyor…",
+        "signingIn": "Oturum açılıyor…",
+        "needsKey": "Anahtar gerekiyor",
+        "ready": "Hazır",
+        "running": "Çalışıyor",
+        "keyWorks": "Anahtar geçerli",
+        "signedIn": "Oturum açık · {plan}",
+        "signedOut": "Oturum açık değil",
+        "keyRefused": "Anahtar reddedildi",
+        "notInstalled": "Yüklü değil",
+        "notRunning": "Çalışmıyor",
+        "noAnswer": "Ulaşılamıyor",
+        "limit": "Sınırına ulaştı",
+        "limitUntil": "Sınırına ulaştı, yeniden kullanılabileceği zaman: {time}",
+        "outdated": "Çok eski",
+        "failed": "Bir sorun oluştu"
+      },
+      "standsAs": "{name}: {state}",
+      "showEmail": "E-postayı göster",
+      "version": "v{version}",
+      "more": "{name} için diğer işlemler",
+      "addAccount": "Başka bir hesap ekle",
+      "openSite": "Web sitesi",
+      "getIt": "{name} edin",
+      "openKeys": "Anahtar sayfası",
+      "remove": "Arroxy'den kaldır",
+      "use": "{name} kullan",
+      "offHint": "Kapalı. Model seçerken bu hizmetin modelleri görünmez.",
+      "lookAgain": "Yeniden kontrol et",
+      "signIn": "Oturum aç",
+      "way": {
+        "signingIn": "Tarayıcınızda tamamlamanız bekleniyor",
+        "signIn": "Kullanmak için oturum açın",
+        "signInHint": "{name}, tarayıcınızda kendi sayfasını açar.",
+        "signInThere": "Bir terminalde “opencode auth login” komutunu çalıştırın, ardından yeniden kontrol edin.",
+        "keyRefused": "{name} bu anahtarı reddetti",
+        "keyRefusedHint": "Yanlış yazılmış ya da artık geçersiz olabilir. Aşağıya başka bir anahtar yapıştırın.",
+        "needsKey": "{name} bir anahtar istiyor",
+        "needsKeyHint": "Sahibinin size verdiği anahtarı aşağıdan ekleyin.",
+        "missing": "{name} bu bilgisayarda yok",
+        "missingHint": "Web sitesinden yükleyin, ardından yeniden kontrol edin.",
+        "missingAppHint": "Web sitesinden yükleyin, uygulamada bir model indirin, ardından yeniden kontrol edin.",
+        "outdated": "Bu {name} sürümü çok eski",
+        "outdatedHint": "Güncelleyin, ardından yeniden kontrol edin.",
+        "notRunning": "{name} çalışmıyor",
+        "openApp": "Uygulamayı açın, ardından yeniden kontrol edin. Sizde yoksa web sitesinden indirin.",
+        "startServer": "Uygulamayı açın, Developer sayfasına gidin ve sunucusunu başlatın. Sizde yoksa web sitesinden indirin.",
+        "noAnswer": "{name} hizmetine ulaşılamıyor",
+        "noAnswerHint": "İnternet bağlantınızı kontrol edin, ardından “Yeniden kontrol et” düğmesine basın.",
+        "noAnswerAddress": "Adresin doğru olduğunu ve sunucunun çalıştığını kontrol edin.",
+        "limit": "{name} kotanız şimdilik doldu",
+        "limitUntil": "Kendiliğinden yeniden çalışacağı zaman: {time}. O zamana kadar başka bir model seçin.",
+        "limitHint": "Sınırına ulaşıldı ya da hesabında para kalmadı. Bu değişene kadar başka bir model seçin.",
+        "failed": "{name} şu anda yanıt veremiyor",
+        "failedHint": "Birazdan yeniden kontrol edin."
+      },
+      "account": "Arroxy, soruları bu hesapla ve hesabın sınırları içinde sorar.",
+      "accountCosts": "{name} içinde ayarladıklarınızı kullanır. Yanıtlar orada ücretli olabilir.",
+      "accountName": "Hesap",
+      "manage": "Yönet",
+      "switchAccount": "Hesap değiştir",
+      "signOut": "Oturumu kapat",
+      "advanced": "Gelişmiş",
+      "name": "Ad",
+      "nameHint": "Model seçerken gösterilir",
+      "colour": "Renk",
+      "colourHint": "İki hesabı birbirinden ayırır",
+      "colours": {
+        "none": "Renk yok",
+        "blue": "Mavi",
+        "green": "Yeşil",
+        "orange": "Turuncu",
+        "pink": "Pembe",
+        "purple": "Mor"
+      },
+      "address": "Adres",
+      "addressOf": "{name} adresi",
+      "addressForgets": "Yeni bir adres girerseniz kayıtlı anahtar silinir",
+      "notAddress": "Arroxy bu adresi kullanamıyor. Adres şuna benzemeli: https://example.com/v1.",
+      "notAddressOrKey": "Arroxy bu adresi bu anahtarla kullanamıyor. İkisini de eksiksiz kopyalayın. Anahtar yalnızca https ile başlayan bir adrese veya kendi ağınızdaki bir adrese gönderilir.",
+      "key": {
+        "name": "Anahtar",
+        "kept": "Bu bilgisayarda saklanır ve bir daha gösterilmez",
+        "maybe": "Yalnızca sunucu isterse",
+        "get": "{name} sitesinden anahtar al",
+        "paste": "Anahtar yapıştırın",
+        "field": "{name} için anahtar",
+        "connect": "Bağlan",
+        "notOne": "Bu bir anahtar değil. Yalnızca anahtarın tamamını kopyalayıp yeniden yapıştırın.",
+        "notHere": "Arroxy bu anahtarı burada kullanamıyor. Yalnızca anahtarın tamamını kopyalayın. Anahtar yalnızca https ile başlayan bir adrese veya kendi ağınızdaki bir adrese gönderilir.",
+        "replace": "Değiştir",
+        "add": "Anahtar ekle",
+        "forget": "Unut"
+      },
+      "models": "Modeller",
+      "inCloud": "Bulutta, ücretli olabilir",
+      "modelsHint": "“Hangi modelin ne yaptığı” altında birini seçin.",
+      "findModel": "Model bul",
+      "showAll": "{count, plural, one {Tek modeli göster} other {{count, number} modelin tümünü göster}}",
+      "showFewer": "Daha az göster",
+      "noMatch": "Eşleşen model yok.",
+      "noModels": "{name} hiçbir model sunmuyor.",
+      "noModelsApp": "{name} içinde henüz model yok. Orada bir model indirin, ardından yeniden kontrol edin.",
+      "typeMore": "{count, plural, one {Bir tane daha var: bulmak için yazın} other {{count, number} tane daha var: bulmak için yazın}}",
+      "addHint": "Anahtarınız olan bir şirket veya kendi yapay zekâ sunucunuz.",
+      "youPay": "{name} şirketine kullanımınıza göre ödeme yaparsınız.",
+      "ownAddress": "Kendi sunucunuz",
+      "ownAddressHint": "llama.cpp veya vLLM gibi, OpenAI ile uyumlu adresi olan herhangi bir sunucu.",
+      "nameIfAny": "Ad (isteğe bağlı)",
+      "keyIfAny": "Anahtar (isteğe bağlı)",
+      "addIt": "Ekle",
+      "back": "Geri",
+      "which": "Hangi modelin ne yaptığı",
+      "main": "Ana model",
+      "mainHint": "Özetleri ve yanıtları yazar. Modeli, kullandığınız yerde de değiştirebilirsiniz.",
+      "mistakes": "Hata bulma",
+      "mistakesHint": "Küçük, ücretsiz bir model çoğu zaman yeterlidir.",
+      "sameAsMain": "Ana modelle aynı",
+      "noMain": "Henüz ana model yok. Yukarıdan ana modeli ya da buradan bir model seçin.",
+      "translating": "Çeviri",
+      "translatingHint": "Çoğu video için küçük bir çeviri modeli yeterlidir.",
+      "ownTranslatorHint": "Bu bilgisayarda, küçük ve ücretsiz",
+      "noModelYet": "Henüz model yok",
+      "choose": "Model seç",
+      "modelFor": "{name}: {model}",
+      "answeredBy": "Yapay zekâ modeli: {model}",
+      "effort": "Çaba düzeyi",
+      "effortHint": "Daha yüksek düzeyde model zor soruları daha iyi ama daha yavaş yanıtlar ve kullanım sınırlarınızı daha çabuk doldurur",
+      "effortOf": "{model} için çaba düzeyi",
+      "efforts": {
+        "low": "Düşük",
+        "medium": "Orta",
+        "high": "Yüksek"
+      },
+      "noneYet": "Henüz model yok. Önce bir yapay zekâ hizmeti ayarlayın.",
+      "serviceGone": "Seçtiğiniz yapay zekâ kaldırıldı. Başka bir model seçin.",
+      "open": "Yapay zekâ ayarları",
+      "setUp": "Yapay zekâ ayarla",
+      "whose": {
+        "agent": "Sizin {name} programınızla",
+        "computer": "Bu bilgisayarda, {name} içinde",
+        "cloud": "Bulutta, {name} üzerinden",
+        "elsewhere": "Başka bir bilgisayarda, {name} içinde",
+        "key": "{name} anahtarınızla",
+        "address": "Sunucu: {name}",
+        "second": "{name} ile"
+      },
+      "translatedBy": "Çeviren: {model}",
+      "languages": {
+        "read": "Okuduğunuz diller",
+        "none": "Henüz yok",
+        "first": "Özetler ve açıklamalar {language} dilinde yazılır",
+        "makeFirst": "{language} dilini ilk sıraya koy",
+        "isFirst": "{language}, ilk sırada",
+        "remove": "{language} dilini kaldır",
+        "add": "Ekle"
+      },
+      "answers": "Yanıtlar",
+      "length": "Uzunluk",
+      "lengthHint": "Bir sonraki özet veya yanıttan itibaren geçerlidir. Açıklamalar her zaman kısadır.",
+      "lengths": {
+        "short": "Kısa",
+        "normal": "Normal",
+        "detailed": "Ayrıntılı"
+      },
+      "ready": {
+        "hint": "Bir videoyla ilgili sohbette, soru alanının üstündeki düğmeler",
+        "add": "Kendi sorunuzu ekle",
+        "name": "Düğmedeki ad",
+        "nameExample": "Araçlar",
+        "ask": "Sorulacak soru",
+        "askExample": "Tüm araçları fiyatlarıyla listele",
+        "save": "Ekle",
+        "delete": "{name} sorusunu sil",
+        "deleted": "“{name}” silindi"
+      }
+    }
   },
   "sites": {
     "forgetAll": "{count, plural, one {# sitenin satırını kaldır} other {# satırın tümünü kaldır}}",
@@ -2386,6 +3045,7 @@
     "noSiteMatches": "Eşleşen site yok.",
     "empty": "Hiçbir sitenin kendine ait oturumu veya profili yok",
     "emptyHint": "Bir video hesap gerektiriyorsa oturum açın. Bir siteden farklı şekilde indirmek için siteye özel bir profil atayın.",
+    "default": "Varsayılan ({value})",
     "cookiesFile": {
       "how": "cookies.txt dosyası nasıl alınır?",
       "title": "cookies.txt dosyası alma",
@@ -2821,7 +3481,23 @@
     "find": "Bul",
     "toggleSidebar": "Kenar çubuğunu göster veya gizle",
     "closePane": "Yan bölmeyi kapat",
-    "paneDownload": "İndir"
+    "paneDownload": "İndir",
+    "textPlay": "Oynat veya duraklat",
+    "textBefore": "Önceki satır",
+    "textAgain": "Satırı yinele",
+    "textAfter": "Sonraki satır",
+    "playerBack5": "5 saniye geri",
+    "playerOn5": "5 saniye ileri",
+    "playerBack10": "10 saniye geri",
+    "playerOn10": "10 saniye ileri",
+    "playerLouder": "Sesi artır",
+    "playerQuieter": "Sesi azalt",
+    "playerMute": "Sesi aç veya kapat",
+    "playerFull": "Tam ekranı aç veya kapat",
+    "playerSlower": "Yavaşlat",
+    "playerFaster": "Hızlandır",
+    "playerWords": "Altyazıları aç veya kapat",
+    "playerSmall": "Büyük videodan geri dön"
   },
   "chooser": {
     "paneOfList": "{kind, select, playlist {Oynatma listesinden} album {Albümden} mix {Mix'ten} uploads {Kanaldan} liked {Beğenilen videolardan} watch_later {Daha sonra izlenecek videolardan} channel {Kanaldan} tab {Kanaldan} search {Arama sonuçlarından} show {Programdan} feed {Akıştan} gallery {Galeriden} post {Gönderiden} other {Oynatma listesinden}} seçin",
@@ -2925,6 +3601,14 @@
       "planned": "Planlandı · sonraki bir sürümde",
       "later": "Daha sonra · henüz tarih yok"
     },
+    "here": "{feature}, yakında",
+    "own": {
+      "edit": {
+        "name": "Düzenle",
+        "heading": "Bir sözcüğü düzeltin",
+        "body": "Bir sözcüğe basıp doğrusunu yazın. Altyazılar da değişir."
+      }
+    },
     "points": "Kısaca",
     "also": {
       "soon": "Yakında gelecek diğerleri:",
@@ -2978,7 +3662,7 @@
       "name": "Kendi sunucunuzda",
       "heading": "Arroxy'yi bir NAS'ta veya ev sunucusunda çalıştırın",
       "body": "Arroxy'yi bir NAS'a veya ev sunucusuna kurun; bilgisayarınız uyurken indirmeye devam etsin ve onu tüm cihazlarınızdan kullanın.",
-      "point1": "Profillerinizi ve aboneliklerinizi bir dosyadan ayarlayın; Arroxy onları dosyada yazdığı gibi tutar",
+      "point1": "Arroxy penceresinin tamamı tarayıcınızda, kendine ait bir adreste açılır",
       "point2": "Masaüstü uygulaması olmadan çalışır, bu yüzden sunucunun ekrana ihtiyacı yoktur"
     },
     "browserExtension": {
@@ -2988,12 +3672,26 @@
       "point1": "Yalnızca bu bilgisayardaki Arroxy ile iletişim kurar",
       "point2": "İndirme profillerinizi kullanır, böylece dosya istediğiniz şekilde gelir"
     },
+    "textSearch": {
+      "name": "Sitelerde arama",
+      "heading": "YouTube, YouTube Music ve diğer sitelerde arama yapın",
+      "body": "Bağlantı yapıştırmak yerine aradığınızı yazın; Arroxy, etkinleştirdiğiniz sitelerde bulduklarını indirmeye hazır şekilde listeler.",
+      "point1": "Hangi sitelerde arama yapılacağını siz seçersiniz; siz seçmeden hiçbir sitede arama yapılmaz",
+      "point2": "Filtreler, Kitaplıkta olduğu gibi sonuçları daraltır"
+    },
+    "musicServices": {
+      "name": "Şarkı listeleri",
+      "heading": "Bir şarkı listesinin tamamını tek seferde indirin",
+      "body": "Şarkı adlarını her satıra bir tane gelecek şekilde yapıştırın veya dosya olarak kaydedilmiş bir oynatma listesini açın; Arroxy her şarkıyı etkinleştirdiğiniz müzik sitelerinde arar.",
+      "point1": "Ücretsiz bir web sitesi olan Exportify, Spotify oynatma listelerini böyle bir dosya olarak kaydeder",
+      "point2": "Her şarkının neyle eşleştirildiği görünür; yanlış eşleşmeyi düzeltebilirsiniz"
+    },
     "studio": {
       "name": "Stüdyo",
-      "heading": "GIF yapın, kenarları kırpın, altyazıları görüntüye işleyin",
-      "body": "Tamamlanmış bir indirmeyi “…” menüsünden zaten kırpabilir veya dönüştürebilir, sesini de ayıklayabilirsiniz. Stüdyo; GIF yapma, kenarları kırpma, hız değiştirme ve altyazıları görüntüye işleme özelliklerini ekleyecek, Arroxy'nin indirmediği dosyalarla da çalışacak.",
-      "point1": "Ne yapılacağını siz seçersiniz, Arroxy yapar; yazılacak komut yoktur",
-      "point2": "Uygulama, CLI ve yapay zekâ ajanınız üzerinden kullanılabilir"
+      "heading": "Elinizdeki bir videodan yeni bir video yapın",
+      "body": "Stüdyo, bir video üzerinde çalışabileceğiniz bir sayfa olacak: altyazıları görüntüye işleyin, sözcüklerini düzeltin, gereksiz cümleleri videodan kesip çıkarın ve vokali müzikten ayırın. GIF yapma, kenarları kırpma ve hız değiştirme daha sonra gelecek.",
+      "point1": "Bir indirmenin veya kendi dosyanızın kopyasını oluşturur, orijinali olduğu gibi bırakır",
+      "point2": "“Kırp”, “Sesi ayıkla” ve “Dönüştür”, tamamlanmış bir indirmenin “…” menüsünde zaten var"
     },
     "automations": {
       "name": "Otomasyonlar",
@@ -3005,8 +3703,9 @@
     "plugins": {
       "name": "Eklentiler",
       "heading": "Arroxy'nin yapabileceklerini genişletin",
+      "body": "Eklentiler yeni siteler, yeni işlemler, indirme sonrası eylemler ve kendi ekranlarını getirir. Arroxy'nin listesindeki her eklentiyi Arroxy'nin geliştiricileri denetler. Diğerleri ancak siz buna izin veren ayarı açtıktan sonra yüklenir ve her eklenti, bilgisayarınızdaki bir programın yapabildiği her şeyi yapabilir.",
       "point1": "Seçenekleri uygulamada, CLI'da ve yapay zekâ ajanınızda görünür",
-      "point2": "Yalnızca bu bilgisayardan yüklenir"
+      "point2": "Eklentileri bu bilgisayarda siz yüklersiniz; başka bir cihazdan asla yüklenemezler"
     },
     "vocalSeparation": {
       "name": "Vokal ayırma",
@@ -3059,9 +3758,9 @@
     },
     "telegram": {
       "heading": "Arroxy'yi Telegram'dan yönetin",
-      "body": "Bu özellik eklenirse Telegram'dan Arroxy'ye bağlantı gönderebilir, indirmelerinizin durumunu görebilir ve biri bitince mesaj alabilirsiniz. Henüz karar verilmedi: oyunuz karar vermemize yardımcı olur.",
-      "point1": "Eklenirse kendi Telegram botunuzla çalışır",
-      "point2": "Eklenirse bu bot üzerinden Arroxy'nize yalnızca siz erişebilirsiniz"
+      "body": "Telegram'dan Arroxy'ye bağlantı gönderin, indirmelerinizin durumunu görün ve biri bitince mesaj alın.",
+      "point1": "Kendi Telegram botunuzla çalışır",
+      "point2": "Bu bot üzerinden Arroxy'nize yalnızca siz erişebilirsiniz"
     },
     "fileHosts": {
       "name": "Dosya siteleri",
@@ -3089,6 +3788,153 @@
       "body": "Kullandığınız bir bulut depolama hizmetinde oturum açın, istediğiniz dosyaları ya da klasörleri bütünüyle seçin; Arroxy bunları bilgisayarınıza indirir.",
       "point1": "Yalnızca buluttan bilgisayarınıza; Arroxy bulutta hiçbir şeyi değiştirmez",
       "point2": "Bulut hesabınızın oturumunu istediğiniz zaman kapatabilirsiniz; indirdiğiniz dosyalar bilgisayarınızda kalır"
+    },
+    "listen": {
+      "name": "Dinle",
+      "heading": "Videonun metni size kendi dilinizde okunsun",
+      "body": "Arroxy, bir transkripti veya çevirisini bilgisayarınızdaki bir sesle size okuyacak; böylece bir videoyu izlemeden takip edebileceksiniz.",
+      "point1": "Zaten elinizde olan metinle çalışır",
+      "point2": "Seslendirme bilgisayarınızda yapılır"
+    },
+    "speechModels": {
+      "name": "Büyük konuşma modeli",
+      "heading": "Daha iyi transkriptler ve daha çok dil",
+      "body": "Konuşmayı metne dönüştürmek için, içinde arama yapabildiğiniz bir listeden daha büyük bir model seçebileceksiniz. Daha çok yer ve zaman ister, daha az hata yapar.",
+      "point1": "Yerleşik modelin iyi bilmediği veya hiç bilmediği diller için",
+      "point2": "Hangisini indireceğinizi siz seçersiniz, sonra kaldırabilirsiniz"
+    },
+    "severalVideos": {
+      "name": "Birkaçı bir arada",
+      "heading": "Seçtiğiniz videoların metinlerini birlikte okuyun ve hepsinde arama yapın",
+      "body": "Birkaç indirme seçin ve içlerinde söylenenleri, oynatma listelerinde olduğu gibi tek bir sayfada açın.",
+      "point1": "Hepsinde tek bir arama",
+      "point2": "Eksik metinlerin tümünü tek seferde oluşturun veya çevirin"
+    },
+    "speakers": {
+      "name": "Kim konuşuyor",
+      "heading": "Kimin ne söylediğini görün",
+      "body": "Arroxy, bir transkriptte başka birinin konuşmaya başladığı yerleri işaretleyecek ve konuşanlara ad vermenizi sağlayacak.",
+      "point1": "Röportajlar, podcastler ve toplantılar için uygundur",
+      "point2": "Bilgisayarınızda çalışır"
+    },
+    "noteApps": {
+      "name": "Anki ve SiYuan",
+      "heading": "Sözcükleri ve satırları çalıştığınız yere kaydedin",
+      "body": "Bir videodaki sözcüğü, satırı veya açıklamayı doğrudan Anki'ye kart olarak ya da SiYuan'a not olarak kaydedin.",
+      "point1": "Obsidian'a kaydetmenin yanı sıra",
+      "point2": "Her biri, videoda geçtiği zamanı saklar"
+    },
+    "documents": {
+      "name": "Word ve PDF",
+      "heading": "Videoda söylenenleri belge olarak kaydedin",
+      "body": "Bir transkripti, çeviriyi veya özeti yazdırmaya ya da başkasına göndermeye hazır bir Word dosyası veya PDF olarak kaydedin.",
+      "point1": "Başlık ve bağlantı eklenir. İsterseniz zaman bilgileri de eklenir",
+      "point2": "Metin ve altyazı dosyaları olduğu gibi kalır"
+    },
+    "playlistSummary": {
+      "name": "Liste özetleri",
+      "heading": "Bir kursun veya kanalın ne anlattığını öğrenin",
+      "body": "Bir oynatma listesindeki tüm videolar hakkında tek seferde soru sorun, hepsinin tek bir özetini alın ve tüm metinlerini birlikte kaydedin.",
+      "point1": "Her yanıt, hangi videoya dayandığını belirtir",
+      "point2": "Seçtiğiniz yapay zekâyı kullanır"
+    },
+    "dubbing": {
+      "name": "Dublaj",
+      "heading": "Bir videoyu kendi dilinizde dinleyin",
+      "body": "Arroxy videonun bir kopyasını oluşturacak. Bu kopyada konuşmalar başka bir dilde seslendirilecek.",
+      "point1": "Özgün video olduğu gibi kalır",
+      "point2": "Önce çeviriyi düzeltebilirsiniz"
+    },
+    "recordCalls": {
+      "name": "Görüşme kaydet",
+      "heading": "Bir görüşmede söylenenleri saklayın",
+      "body": "Bilgisayarınızda bir görüşmeyi kaydedin ve transkriptini alın.",
+      "point1": "Bilgisayarınızdan hiçbir şey çıkmaz",
+      "point2": "Kaydı siz başlatır, siz durdurursunuz"
+    },
+    "voiceNote": {
+      "name": "Sesli not",
+      "heading": "Siz konuşun, yazıya dökülsün",
+      "body": "Arroxy söylediklerinizi kaydeder ve siz konuşurken yazıya döker.",
+      "point1": "Kaydı siz başlatır, siz durdurursunuz",
+      "point2": "Konuşma, bilgisayarınızda metne dönüştürülür"
+    },
+    "watchFolder": {
+      "name": "Klasör izle",
+      "heading": "Her yeni kayıt için bir transkript",
+      "body": "Bir klasöre kayıt koyun. Metni yanında belirir.",
+      "point1": "Dosyalarınız olduğu gibi kalır",
+      "point2": "Ücretsizdir ve ses bilgisayarınızdan hiç çıkmaz"
+    },
+    "typeByVoice": {
+      "name": "Sesle yazma",
+      "heading": "Yazmak yerine konuşun",
+      "body": "Bir tuşa basın ve konuşun; Arroxy söylediklerinizi o anda kullandığınız uygulamaya yazar.",
+      "point1": "Her uygulamada çalışır",
+      "point2": "Konuşma, bilgisayarınızda metne dönüştürülür"
+    },
+    "findMistakes": {
+      "name": "Hata bulma",
+      "heading": "Hataları yapay zekâ bulsun",
+      "body": "Yapay zekâ, bir transkriptte büyük olasılıkla yanlış duyulmuş sözcükleri işaretler ve her birinin yanında daha uygun olanı gösterir.",
+      "point1": "Her birine evet veya hayır dersiniz",
+      "point2": "Kontrol edecek yapay zekâ modelini siz seçersiniz; küçük ve ücretsiz bir model de olabilir"
+    },
+    "makeTranscripts": {
+      "name": "Transkript oluştur",
+      "heading": "Altyazısı olmayan videolarda söylenenleri okuyun",
+      "body": "Arroxy, bir videoyu veya ses dosyasını bilgisayarınızda dinler ve söylenenleri yazıya döker.",
+      "point1": "Ücretsizdir ve ses bilgisayarınızdan hiç çıkmaz",
+      "point2": "İndirmelerde ve kendi dosyalarınızda çalışır"
+    },
+    "translateTexts": {
+      "name": "Transkript çevir",
+      "heading": "Kendi dilinizde okuyun",
+      "body": "Arroxy, bir transkriptin her satırının altına çevirisini koyar.",
+      "point1": "Bilgisayarınızda veya seçtiğiniz bir yapay zekâ ile çevrilir",
+      "point2": "Özgün metin yanında kalır"
+    },
+    "askVideo": {
+      "name": "Video hakkında sor",
+      "heading": "Bir videoda ne söylendiğini sorun",
+      "body": "Bir soru sorun; seçtiğiniz yapay zekâ, videonun transkriptine bakarak yanıtlar.",
+      "point1": "Bilgisayarınızdaki bir modeli ya da kendi hesabınızı veya anahtarınızı kullanın",
+      "point2": "Siz sorana kadar hiçbir şey gönderilmez"
+    },
+    "openFiles": {
+      "name": "Dosya aç",
+      "heading": "Diskinizden bir video veya ses dosyası açın",
+      "body": "Klasörünü eklemeden tek bir dosyayı açın ve içinde söylenenleri okuyun.",
+      "point1": "Dosya olduğu yerde, değişmeden kalır",
+      "point2": "Kitaplıkta “Açılan dosyalar” altında kalır"
+    },
+    "artists": {
+      "name": "Sanatçılar",
+      "heading": "Her sanatçı için bir sayfa",
+      "body": "Bir sanatçıdan elinizde olan albümler ve şarkılar bir arada.",
+      "point1": "Kendi müzik klasörleriniz de dahildir",
+      "point2": "Ayarlanacak bir şey yok: Arroxy adları dosyalardan okur"
+    },
+    "favourites": {
+      "name": "Favoriler",
+      "heading": "Favoriler ve kendi koleksiyonlarınız",
+      "body": "Sevdiklerinizi kalple işaretleyin; videoları, şarkıları ve kursları bir ad altında toplayın.",
+      "point1": "Bir öğe birden çok koleksiyonda olabilir",
+      "point2": "Dosyalarınız olduğu yerde kalır"
+    },
+    "fromOtherApps": {
+      "name": "Başka uygulamadan",
+      "heading": "Başka bir uygulamanın kaydettiklerini buraya getirin",
+      "body": "Arroxy, bu bilgisayardaki diğer indiricilerin kaydettiklerini bulur ve Kitaplıkta gösterir.",
+      "point1": "Hiçbir şey taşınmaz veya kopyalanmaz",
+      "point2": "Arroxy aynı şeyleri yeniden indirmez"
+    },
+    "everyFormat": {
+      "name": "Her biçimi oynat",
+      "heading": "Eski videolar da burada oynatılır",
+      "body": "AVI, WMV ve diğer biçimlerdeki videolar, siz izlerken dönüştürülerek Arroxy'de oynatılır.",
+      "point1": "Dosyalarınız olduğu gibi kalır",
+      "point2": "O zamana kadar kendi oynatıcınızda açılırlar"
     }
   },
   "canDo": {
@@ -3140,11 +3986,28 @@
       "name": "Dosyayı kırpın veya dönüştürün",
       "what": "Tamamlanan bir videonun ⋯ menüsünü açın: “Kırp”, “Sesi ayıkla” veya “Dönüştür”. Size bir kopya oluşturulur, video olduğu gibi kalır."
     },
+    "own_folder": {
+      "name": "Zaten elinizde olan videolar",
+      "what": "Kitaplıkta “Klasör ekle…” düğmesine basın. Kendi videolarınız ve müzikleriniz indirmelerinizin yanında görünür; Arroxy dosyaları asla değiştirmez."
+    },
+    "course": {
+      "name": "Kurs izleyin",
+      "what": "Kitaplığa derslerin bulunduğu bir klasör ekleyin, ardından “Kurs yap” düğmesine basın. Dersler art arda oynatılır ve Arroxy nerede kaldığınızı hatırlar. Dosyalar numaralıysa klasör kendiliğinden kursa dönüşür."
+    },
+    "note": {
+      "name": "İzlerken not alın",
+      "what": "N tuşuna veya oynatıcıdaki kalem simgesine basıp yazın. Not, zaman bilgisi ve görüntüyle birlikte seçtiğiniz bir klasörde saklanır."
+    },
+    "said": {
+      "name": "Nerede söylendiğini bulun",
+      "what": "Transkriptler ekranında bir sözcük arayın. Arroxy, sözcüğün geçtiği videoları gösterir ve istediğinizi tam o noktada açar."
+    },
     "group": {
       "ways": "İndirme yolları",
       "just": "Yalnızca istediğinizi alın",
       "meanwhile": "Siz başka bir şey yaparken",
-      "after": "İndirdikten sonra"
+      "after": "İndirdikten sonra",
+      "library": "Kitaplığınızda"
     },
     "more": "Ve daha fazlası",
     "go": {
@@ -3156,6 +4019,9 @@
       "profile": "“Yalnızca ses” profilini göster",
       "more": "İndirmeler ekranında göster",
       "lastVideo": "Son videoyu aç",
+      "library": "Kitaplığı aç",
+      "folders": "“Klasörler” panelini aç",
+      "transcripts": "Transkriptler ekranını aç",
       "inApp": "Bu özellik, bilgisayarınızdaki Arroxy uygulamasındadır."
     },
     "smaller": {
@@ -3188,7 +4054,13 @@
       "line2": "500 gram un ve biraz tuz alıyoruz.",
       "line3": "Şimdi su, çok soğuk olmasın.",
       "line4": "Yapışmasın diye tezgâha biraz daha un.",
-      "line5": "Bir saat dinlenmeye bırakıyoruz."
+      "line5": "Bir saat dinlenmeye bırakıyoruz.",
+      "folder": "Aile videoları",
+      "course": "Yeni başlayanlar için gitar",
+      "lesson1": "Gitarı tutma",
+      "lesson2": "İlk akorlar",
+      "lesson3": "Baştan sona bir şarkı",
+      "noteText": "Başparmak sapın arkasında"
     },
     "used": "Bunu kullanıyorsunuz"
   },
@@ -3258,6 +4130,22 @@
       "lead": "Tablo için yeriniz var.",
       "text": "Aynı anda daha çok indirmeyi boyutu, hızı ve klasörüyle gösterir.",
       "try": "Tabloyu dene"
+    },
+    "own_folder": {
+      "lead": "Bilgisayarınızda zaten videolar mı var?",
+      "text": "Kitaplığa bu videoların klasörünü ekleyin: indirmelerinizin yanında görünürler."
+    },
+    "course": {
+      "lead": "Videolardan mı öğreniyorsunuz?",
+      "text": "Kitaplığa derslerin bulunduğu bir klasör ekleyip onu kurs yapın: dersler sırayla oynatılır ve Arroxy nerede kaldığınızı hatırlar."
+    },
+    "note": {
+      "lead": "Videonun belli bir anını hatırlamak mı istiyorsunuz?",
+      "text": "Kitaplıkta bir video oynarken N tuşuna basıp not yazın. Not, zaman bilgisi ve görüntüyle birlikte saklanır."
+    },
+    "said": {
+      "lead": "Bir videoda söylenen bir şeyi mi arıyorsunuz?",
+      "text": "Transkriptler ekranında arayın: Arroxy, hangi videolarda ve nerede geçtiğini gösterir."
     }
   },
   "crash": {
@@ -3318,7 +4206,11 @@
       "embed_chapters": "Henüz dosyanın kendisine bölüm eklenemiyor. Devam etmek için bölümleri kapatın.",
       "unsquare_cover": "Kare kapak henüz dosyanın kendisinde ilk şekline döndürülemiyor. Devam etmek için kare kapağı koruyun.",
       "repack": "Bu dosya henüz yerinde o kapsayıcıya konamıyor: akışlarından biri yeniden kodlanır ya da atılır. Devam etmek için başka bir kapsayıcı seçin."
-    }
+    },
+    "several": "{count, plural, one {# dosya} other {# dosya}}",
+    "copiesNote": "Her dosyanın yanında bir kopya oluşturur; dosyalar olduğu gibi kalır.",
+    "notOfSeveral": "Bu seçenekler dosyanın kendisini değiştirir. Bunu her seferinde tek bir dosya için yapın veya başka bir biçim seçin.",
+    "makeCopies": "Kopyaları oluştur"
   },
   "askLanguage": {
     "ask": "Uygulamayı {language} dilinde istediğinizi Arroxy'nin geliştiricilerine bildirelim mi? Bu, o dilin kodunu, Arroxy sürümünüzü, sisteminizi ve Arroxy'yi kullandığınız dili gönderir; başka hiçbir şey göndermez.",
@@ -3418,5 +4310,64 @@
     "anyway": "Yine de indir",
     "added": "Eklendi",
     "unread": "Arroxy atlanan öğelerin hangileri olduğunu okuyamadı."
+  },
+  "playing": {
+    "play": "Oynat",
+    "playIt": "Oynat: {title}",
+    "show": "Ayrıntılarını göster",
+    "next": "Sonraki",
+    "before": "Önceki",
+    "float": "Videoyu sayfanın üzerinde göster",
+    "close": "Durdur ve kapat",
+    "upNext": "Sıradaki: {title}",
+    "startNow": "Şimdi oynat",
+    "cancel": "İptal",
+    "nothing": "İçinde oynatılabilecek bir şey yok",
+    "goOn": "Devam et",
+    "left": "{time} kaldı",
+    "progress": "{count, number} / {total, number} {how, select, played {oynatıldı} other {izlendi}}",
+    "part": "{number, number}. {word, select, lessons {ders} tracks {şarkı} episodes {bölüm} videos {video} other {öğe}}: {title}",
+    "seen": "Sonuna kadar oynatıldı",
+    "takeOff": "Bu satırdan kaldır: {title}",
+    "heading": "Oynatma",
+    "mark": "Oynatıldı olarak işaretle",
+    "unmark": "Oynatılmadı olarak işaretle",
+    "markAll": "{title} içindekilerin tümünü oynatıldı olarak işaretle",
+    "unmarkAll": "{title} içindekilerin tümünü oynatılmadı olarak işaretle",
+    "backBy": "{count, plural, one {# saniye geri} other {# saniye geri}}",
+    "onBy": "{count, plural, one {# saniye ileri} other {# saniye ileri}}",
+    "volume": "Ses seviyesi",
+    "volumeIs": "Ses seviyesi: {volume}",
+    "silent": "Ses kapalı",
+    "more": "Oynatıcı ayarları",
+    "skipSilence": "Sessizliği atla",
+    "skipSilenceHint": "Sessiz kısımlar 4× hızda oynatılır",
+    "subtitles": {
+      "heading": "Altyazılar",
+      "size": "Boyut",
+      "up": "Yükseklik",
+      "ground": "Koyu arka plan",
+      "shift": "Zamanlama",
+      "shiftIs": "{seconds, number, ::sign-except-zero .0} sn",
+      "earlier": "0,1 saniye erken",
+      "later": "0,1 saniye geç",
+      "shiftNone": "Dosyanın kendi zamanlamasına dön",
+      "second": "İkinci dil",
+      "secondNone": "Yok",
+      "sample": "Altyazılar böyle görünür"
+    },
+    "inDetails": "Ayrıntılarında",
+    "sideHint": "Listenin yanında",
+    "largeHint": "Listenin üzerinde, sayfayı kaplar",
+    "bringBack": "Videoyu burada göster",
+    "note": "Not",
+    "noteAt": "{time} noktasındaki not",
+    "notePlaceholder": "Not yazın",
+    "noteWithPicture": "Görüntüyle birlikte",
+    "noteSave": "Kaydet",
+    "noteFolder": "Notlar, Obsidian kasası gibi size ait bir klasöre kaydedilir.",
+    "notes": "Notlarınız",
+    "noteGoTo": "{time} noktasına git",
+    "notesOpen": "Notu aç"
   }
 }

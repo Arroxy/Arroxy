@@ -32,6 +32,7 @@
     "searchThese": "Diese {word, select, lessons {Lektionen} tracks {Titel} episodes {Folgen} videos {Videos} other {Elemente}} durchsuchen",
     "unit": "{count, plural, one {Element} other {Elemente}}",
     "chip": {
+      "media": "Alles",
       "videos": "Videos",
       "music": "Musik",
       "podcasts": "Podcasts",
@@ -62,6 +63,7 @@
       "files": "Datei"
     },
     "things": "{count, plural, one {# {word, select, lessons {Lektion} tracks {Titel} episodes {Folge} videos {Video} other {Element}}} other {# {word, select, lessons {Lektionen} tracks {Titel} episodes {Folgen} videos {Videos} other {Elemente}}}}",
+    "sectionCount": "{count, number} von {total, number}",
     "thingsOf": "{count} von {total, plural, one {# {word, select, lessons {Lektion} tracks {Titel} episodes {Folge} videos {Video} other {Element}}} other {# {word, select, lessons {Lektionen} tracks {Titeln} episodes {Folgen} videos {Videos} other {Elementen}}}}",
     "ofAll": "{count} von {total}",
     "missing": "{count, plural, one {# nicht heruntergeladen} other {# nicht heruntergeladen}}",
@@ -107,7 +109,8 @@
       "takenOut": "Nichts herausgenommen",
       "takenOutBody": "Was Sie aus der Bibliothek herausnehmen, wartet hier mitsamt seinen Dateien, bis Sie es zurücklegen.",
       "missing": "Es fehlt nichts",
-      "list": "Diese Liste ist leer"
+      "list": "Diese Liste ist leer",
+      "notNamed": "„{text}“ kommt hier in keinem Namen vor."
     },
     "fact": {
       "has": "Vorhanden",
@@ -135,6 +138,7 @@
       "staying": "{count, plural, one {# bleibt} other {# bleiben}}",
       "stays": "{title}: {why}",
       "more": "{count, plural, one {und # weiteres} other {und # weitere}}",
+      "yours": "{count, plural, one {Eine Ihrer eigenen Dateien bleibt, wo sie ist.} other {# Ihrer eigenen Dateien bleiben, wo sie sind.}}",
       "unknown": "{count, plural, =0 {Auch ältere verschieben} one {Auch # älteres Element verschieben} other {Auch # ältere Elemente verschieben}}",
       "unknownWhy": "{count, plural, one {Dieses Element war schon da, bevor Arroxy festhielt, was Sie selbst hinzugefügt haben, und bleibt daher, sofern Sie nichts anderes angeben.} other {Diese Elemente waren schon da, bevor Arroxy festhielt, was Sie selbst hinzugefügt haben, und bleiben daher, sofern Sie nichts anderes angeben.}}",
       "why": {
@@ -156,7 +160,15 @@
     },
     "toast": {
       "takenOut": "{count, plural, one {„{title}“ wurde aus der Bibliothek herausgenommen. Die Dateien bleiben erhalten.} other {# aus der Bibliothek herausgenommen. Die Dateien bleiben erhalten.}}",
-      "getting": "{count, plural, one {Fehlendes Element wird heruntergeladen} other {# fehlende Elemente werden heruntergeladen}}"
+      "getting": "{count, plural, one {Fehlendes Element wird heruntergeladen} other {# fehlende Elemente werden heruntergeladen}}",
+      "allSaid": "Die Transkripte sind schon vorhanden, oder es gibt nichts, woraus sich eines erstellen lässt.",
+      "allTranslated": "{count, plural, one {Nichts zu übersetzen: Der Text ist bereits auf {language} vorhanden.} other {Nichts zu übersetzen: Die Texte sind bereits auf {language} vorhanden.}}",
+      "translating": "{count, plural, one {Die Übersetzung läuft bereits ({language}).} other {# Übersetzungen laufen bereits ({language}).}}",
+      "noneToMake": "Von dieser Auswahl ist derzeit kein Video auf diesem Computer.",
+      "copies": "{count, plural, one {# Datei wird erstellt. Sobald sie fertig ist, erscheint sie bei ihrem Video.} other {# Dateien werden erstellt. Jede erscheint bei ihrem Video, sobald sie fertig ist.}}",
+      "copiesSome": "{count, plural, one {# Datei wird erstellt.} other {# Dateien werden erstellt.}} {kept, plural, one {# bleibt unverändert, da diese Optionen die Datei selbst ändern würden. Das geht in den Details der Datei.} other {# bleiben unverändert, da diese Optionen die Dateien selbst ändern würden. Das geht in den Details der jeweiligen Datei.}}",
+      "copiesNone": "Keine Kopien erstellt: Diese Optionen würden die Dateien selbst ändern. Das geht in den Details der jeweiligen Datei.",
+      "copiesUnknown": "Arroxy hat nach {count} von {all} nicht mehr geantwortet. Sehen Sie unter „Downloads“ nach, bevor Sie den Rest erstellen."
     },
     "viewAs": {
       "pictures": "Bilder"
@@ -177,10 +189,18 @@
       "more": "Weitere Aktionen für {name}",
       "only": "Nur diesen Ordner anzeigen",
       "syncOne": "Diesen Ordner abgleichen",
+      "makeCourse": "Als Kurs anzeigen",
+      "openCourse": "Öffnen",
+      "openCourseName": "„{name}“ öffnen",
+      "courses": "Kurse in diesem Ordner",
+      "moreCourses": "{count, plural, one {# weiteren anzeigen} other {# weitere anzeigen}}",
       "forget": "{count, plural, one {Nicht gefundene Datei vergessen} other {# nicht gefundene Dateien vergessen}}",
+      "forgetAsk": "{count, plural, one {Nicht gefundene Datei vergessen?} other {# nicht gefundene Dateien vergessen?}}",
+      "forgetYes": "Vergessen",
       "readAgain": "{count, plural, one {Erneut versuchen, # Datei zu lesen} other {Erneut versuchen, # Dateien zu lesen}}",
       "takeOut": "Aus der Bibliothek herausnehmen…",
       "takeOutAsk": "„{name}“ aus der Bibliothek herausnehmen?",
+      "takeOutSays": "Ihre Dateien bleiben unverändert dort, wo sie sind, und Ihre Notizen ebenso. Arroxy vergisst, was Sie dort abgespielt haben und welche Ordner Kurse sind.",
       "takeOutYes": "Herausnehmen",
       "empty": "Wählen Sie einen Ordner mit Videos oder Musik aus, die Sie bereits haben, und sie erscheinen hier neben Ihren Downloads.",
       "in": "In Ihrem Ordner",
@@ -190,7 +210,97 @@
         "offline": "Laufwerk nicht verbunden"
       },
       "broken": "Konnte nicht gelesen werden",
-      "dated": "Datei vom"
+      "dated": "Datei vom",
+      "manage": "Ihre Ordner verwalten"
+    },
+    "column": {
+      "what": "Art",
+      "single": "Einzelne Elemente",
+      "lists": "Listen",
+      "videos": "Einzelne Videos",
+      "songs": "Songs",
+      "playlist": "Playlists",
+      "album": "Alben",
+      "channel": "Kanäle",
+      "said": "Was gesagt wird",
+      "kept": "Mit Transkript",
+      "none": "Ohne Transkript",
+      "noneLong": "Ohne Transkript",
+      "allSites": "Alle {count, number} Websites",
+      "clear": "Zurücksetzen",
+      "order": "Reihenfolge",
+      "on": "Filter, {count, number} aktiv",
+      "collections": "Sammlungen",
+      "hide": "Filter ausblenden",
+      "show": "Filter einblenden"
+    },
+    "order": {
+      "newest": "Neueste zuerst",
+      "oldest": "Älteste zuerst",
+      "name": "Nach Namen",
+      "name_back": "Nach Namen, von Z bis A",
+      "largest": "Größte zuerst",
+      "smallest": "Kleinste zuerst"
+    },
+    "makeTexts": "Transkripte erstellen",
+    "details": {
+      "read": "Lesen",
+      "make": "Erstellen",
+      "watchRead": "Ansehen und mitlesen",
+      "listenRead": "Anhören und mitlesen",
+      "ask": "Fragen",
+      "searchIn": "Darin suchen",
+      "beside": "Zugehörige Dateien",
+      "besideMore": "{count, plural, one {# weitere Datei} other {# weitere Dateien}}",
+      "besideRest": "{count, plural, one {# weitere liegt} other {# weitere liegen}} im zugehörigen Ordner",
+      "comesFrom": "Herkunft",
+      "holds": "Inhalt",
+      "downloaded": "Heruntergeladen: {day}",
+      "madeOn": "In Arroxy erstellt: {day}",
+      "theirs": "In Ihrer Bibliothek: {count, plural, one {# Element} other {# Elemente}} von diesem Kanal oder Interpreten · {site}",
+      "allInFolder": "Alles darin anzeigen",
+      "again": "Erneut herunterladen",
+      "againHint": "In anderer Qualität, mit Untertiteln oder mit einem anderen Profil",
+      "madeFrom": "Erstellt aus",
+      "madeOfIt": "Daraus erstellt",
+      "transcripts": "{count, plural, one {Transkript} other {Transkripte}}",
+      "transcriptsToo": "Transkripte und Übersetzungen",
+      "others": "Weitere Dateien zum selben Inhalt",
+      "hasTranscript": "Hat ein Transkript",
+      "goOnWith": "Weiter mit {word, select, lessons {Lektion} tracks {Titel} episodes {Folge} videos {Video} other {Element}} {number, number}",
+      "goOn": "Weitermachen"
+    },
+    "translate": {
+      "title": "In welche Sprache übersetzen?",
+      "what": "Übersetzt wird alles, was hier ein Transkript hat. Die Übersetzung steht jeweils unter den Originalzeilen."
+    },
+    "pdf": {
+      "read": "Hier lesen",
+      "close": "Dokument schließen",
+      "details": "Details",
+      "tools": "Steuerelemente für das Dokument",
+      "page": "Seite",
+      "ofPages": "von {count, number}",
+      "pageName": "Seite {page, number}",
+      "smaller": "Verkleinern",
+      "larger": "Vergrößern",
+      "fit": "An Breite anpassen",
+      "find": "Im Dokument suchen",
+      "closeFind": "Suche schließen",
+      "found": "{at, number} von {count, number}",
+      "looking": "Suche läuft…",
+      "notFound": "Nicht gefunden",
+      "before": "Vorheriger Treffer",
+      "next": "Nächster Treffer",
+      "elsewhere": "In anderer App öffnen",
+      "opening": "Wird geöffnet…",
+      "broken": "Diese Datei ist beschädigt oder keine PDF-Datei, daher kann sie hier nicht angezeigt werden.",
+      "failed": "Das Dokument konnte nicht gelesen werden.",
+      "again": "Erneut versuchen",
+      "locked": "Dieses Dokument ist mit einem Passwort geschützt.",
+      "password": "Passwort",
+      "wrongPassword": "Das ist nicht das Passwort dieses Dokuments.",
+      "unlock": "Öffnen"
     }
   },
   "transcripts": {
@@ -205,7 +315,317 @@
     "getAll": "{count, plural, one {Untertitel für # Video abrufen…} other {Untertitel für alle # Videos abrufen…}}",
     "places": "Fundstellen im Video",
     "morePlaces": "{count, plural, one {# weitere Stelle} other {# weitere Stellen}}",
-    "description": "In der Beschreibung"
+    "description": "In der Beschreibung",
+    "about": "Lesen Sie nach, was in Ihren Videos gesagt wird, verstehen Sie es und halten Sie das Gelernte in Ihren Notizen fest",
+    "start": {
+      "library": {
+        "name": "Aus der Bibliothek auswählen",
+        "hint": "{count, plural, one {# mit Transkript} other {# mit Transkript}}",
+        "none": "Noch nichts mit Transkript"
+      },
+      "openFiles": {
+        "name": "Dateien öffnen",
+        "hint": "Video oder Audio"
+      },
+      "record": {
+        "name": "Anruf aufzeichnen",
+        "hint": "Sie und Ihr Gegenüber"
+      },
+      "memo": {
+        "name": "Sprachnotiz",
+        "hint": "Sie sprechen, Arroxy schreibt mit"
+      },
+      "watch": {
+        "name": "Ordner überwachen",
+        "hint": "Übernimmt neue Aufnahmen automatisch"
+      }
+    },
+    "open": "Video- oder Audiodateien öffnen",
+    "opening": "{count, plural, one {# Datei wird geöffnet…} other {# Dateien werden geöffnet…}}",
+    "opened": "{count, plural, one {# Datei geöffnet} other {# Dateien geöffnet}}",
+    "dropHint": "Sie können Dateien auch an eine beliebige Stelle dieser Seite ziehen.",
+    "dropInApp": "Ein Browser kann Arroxy nicht mitteilen, wo eine hierher gezogene Datei liegt. Verwenden Sie „Dateien öffnen“.",
+    "away": {
+      "not_found": "Verschoben oder gelöscht",
+      "offline": "Laufwerk nicht verbunden"
+    },
+    "takeOff": {
+      "title": "Datei aus der Liste entfernen?",
+      "body": "Die Datei selbst bleibt, wo sie ist.",
+      "yes": "Entfernen"
+    },
+    "read": "In „Transkripte“ öffnen",
+    "set": {
+      "have": "{count} von {total} mit Transkript",
+      "search": "{count, plural, one {In # {word, select, lessons {Lektion} tracks {Titel} episodes {Folge} videos {Video} other {Element}} suchen} other {In allen # {word, select, lessons {Lektionen} tracks {Titeln} episodes {Folgen} videos {Videos} other {Elementen}} suchen}}",
+      "allHave": "{count, plural, one {Der einzige Eintrag darin hat ein Transkript} other {Alle # haben ein Transkript}}",
+      "noneYet": "Noch kein Transkript",
+      "none": "Davon ist noch nichts heruntergeladen.",
+      "export": "Alle exportieren",
+      "ask": "Zusammenfassung und Chat",
+      "steps": "Weitere in dieser Liste",
+      "before": "Vorheriges in der Liste",
+      "after": "Nächstes in der Liste",
+      "place": "{place} von {total}",
+      "translate": "{count, plural, one {Übersetzen} other {Alle # übersetzen}}",
+      "translateThose": "{count, plural, one {Das eine mit Transkript übersetzen} other {Die # mit Transkript übersetzen}}"
+    },
+    "last": {
+      "name": "Zuletzt gelesen",
+      "all": "Alle in der Bibliothek",
+      "stopped": "Angehalten bei {at} von {length}",
+      "remove": "Aus „Zuletzt gelesen“ entfernen"
+    }
+  },
+  "making": {
+    "none": "Dieses Video hat noch kein Transkript.",
+    "how": "Arroxy verwendet die Untertitel der Website, sofern vorhanden. Gibt es keine, hört sich Arroxy das Audio auf diesem Computer an und schreibt kostenlos auf, was gesagt wird.",
+    "howSound": "Arroxy hört sich das Audio auf diesem Computer an und schreibt kostenlos auf, was gesagt wird.",
+    "takes": "Beim ersten Mal wird {model} heruntergeladen, etwa {size}. Danach ist kein Internet nötig.",
+    "once": "Nur dieses eine Mal pro Sprache.",
+    "one": "Transkript wird erstellt",
+    "oneTranslation": "Transkript wird übersetzt",
+    "many": "Transkripte werden erstellt: {done} von {total}",
+    "rest": "Der Rest wartet",
+    "stopAll": "{count, plural, one {Abbrechen} other {Alle # abbrechen}}",
+    "work": "Transkripte werden erstellt",
+    "held": "{count, plural, one {# wartet} other {# warten}}, bis Sie die Downloads fortsetzen: Erst dann werden bei der Website Untertitel angefragt.",
+    "ended": "{count, plural, one {# ohne das gewünschte Transkript oder die gewünschte Übersetzung} other {# ohne das gewünschte Transkript oder die gewünschte Übersetzung}}",
+    "again": "Erneut versuchen",
+    "dismiss": "Schließen",
+    "all": "{count, plural, one {Transkript erstellen} other {Transkripte für alle # erstellen}}",
+    "list": "{count, plural, one {# fertiger Download hat noch kein Transkript.} other {# fertige Downloads haben noch kein Transkript.}}",
+    "listNone": "Hier gibt es keinen fertigen Download ohne Transkript.",
+    "started": "Transkripte werden erstellt. Sie können Arroxy weiter verwenden.",
+    "startedTranslating": "Transkripte werden übersetzt. Sie können Arroxy weiter verwenden.",
+    "state": {
+      "waiting": "Ist noch nicht an der Reihe",
+      "paused": "Wartet, bis Sie die Downloads fortsetzen",
+      "asking_site": "Untertitel werden bei der Website angefragt",
+      "getting_model": "Spracherkennungsmodell wird heruntergeladen",
+      "language_needed": "Welche Sprache wird gesprochen?",
+      "writing": "Hört zu",
+      "writingDone": "Hört zu · {percent}",
+      "translating": "Wird übersetzt: {language}"
+    },
+    "why": {
+      "stopped": "Abgebrochen. Es wurde kein Transkript erstellt.",
+      "restarted": "Arroxy wurde vor der Fertigstellung beendet.",
+      "site": "Die Website hat auf die Anfrage nach Untertiteln nicht geantwortet.",
+      "no_sound": "Diese Datei hat kein Audio.",
+      "no_speech": "Es wird nichts gesagt.",
+      "no_text": "Es gibt kein Transkript zum Übersetzen.",
+      "no_model": "Kein Modell auf diesem Computer beherrscht {language} gut genug.",
+      "model_failed": "Das Spracherkennungsmodell konnte nicht heruntergeladen werden.",
+      "away": "Die Datei ist nicht mehr am selben Ort, oder ihr Laufwerk ist nicht verbunden.",
+      "ai": "Die KI hat nicht geantwortet.",
+      "failed": "Etwas ist schiefgelaufen."
+    },
+    "language": {
+      "ask": "Welche Sprache wird gesprochen?",
+      "askGuess": "Wird hier {language} gesprochen?",
+      "guess": "Die Website gibt es nicht an. Das ist eine Vermutung von Arroxy.",
+      "noGuess": "Die Website gibt es nicht an, und Arroxy kann es nicht feststellen.",
+      "why": "{count, plural, one {Bei # Video gibt die Website die Sprache nicht an.} other {Bei # Videos geben die Websites die Sprache nicht an.}}",
+      "many": "{count, plural, one {# Video wartet} other {# Videos warten}} auf Ihre Angabe, welche Sprache gesprochen wird.",
+      "yes": "Ja, {language}",
+      "another": "Andere Sprache",
+      "wrong": "Nicht {language}?",
+      "pick": "Sprache auswählen",
+      "gets": "Download: {size}",
+      "none": "Kein Modell hier beherrscht sie gut genug",
+      "noMatch": "Keine Sprache mit diesem Namen.",
+      "for": {
+        "each": "Eine pro Video",
+        "all": "Eine für alle"
+      },
+      "yours": "Ihre Auswahl",
+      "guessed": "Vermutung von Arroxy",
+      "cantTell": "Arroxy kann es nicht feststellen",
+      "allSpeak": "{count, plural, one {Gesprochene Sprache:} other {Gesprochene Sprache in allen # Videos:}}",
+      "left": "{count, plural, one {# wartet} other {# warten}}, bis Sie eine Sprache dafür auswählen."
+    },
+    "ask": {
+      "who": "{name} fragen?",
+      "whoNow": "Es wurde noch nichts gesendet. Jetzt würde diese KI antworten{costs, select, true {, und das kann Sie Geld kosten} other {}}.",
+      "model": "Spracherkennungsmodell herunterladen?",
+      "many": "{count, plural, one {Transkript erstellen?} other {# Transkripte erstellen?}}",
+      "again": "{count, plural, one {Es bei # Text erneut versuchen?} other {Es bei # Texten erneut versuchen?}}",
+      "captions": "Arroxy verwendet zuerst die Untertitel der Website. Gibt es keine, hört sich Arroxy das Audio auf diesem Computer an.",
+      "sound": "Arroxy hört sich das Audio auf diesem Computer an und schreibt auf, was gesagt wird.",
+      "length": "Audio",
+      "hours": "{count, plural, =0 {Weniger als eine Stunde} one {# Stunde} other {# Stunden}}",
+      "unknown": "{count, plural, one {# mit unbekannter Länge} other {# mit unbekannter Länge}}",
+      "goOn": "Wenn die Website Untertitel hat, ist es weniger. Sie können den Computer weiter verwenden.",
+      "first": "Kommt zuerst",
+      "size": "{model}, etwa {size}",
+      "once": "Einmal pro Sprache. Danach ist kein Internet nötig.",
+      "stop": "Sie können jederzeit abbrechen. Was fertig ist, bleibt erhalten.",
+      "yes": "{count, plural, one {Transkript erstellen} other {Transkripte erstellen}}",
+      "goOnSound": "Sie können den Computer weiter verwenden.",
+      "translate": "{count, plural, one {# Transkript übersetzen?} other {# Transkripte übersetzen?}}",
+      "byAi": "{some, select, true {Eine KI übersetzt {count} davon} other {{count, plural, one {Eine KI übersetzt es} other {Eine KI übersetzt sie}}}}{costs, select, true {, was Geld kosten kann} other {}}.",
+      "ai": "KI-Modell",
+      "long": "Länge"
+    },
+    "manyTranslations": "Transkripte werden übersetzt: {done} von {total}"
+  },
+  "text": {
+    "words": "Was gesagt wird",
+    "search": "Suchen",
+    "found": "{count, plural, one {In # Satz gefunden} other {In # Sätzen gefunden}}",
+    "reading": "Text wird gelesen…",
+    "none": "Diese Datei hat noch kein Transkript.",
+    "wentOn": "Weiter ab {time}",
+    "fromStart": "Von Anfang an",
+    "playFrom": "Ab {time} abspielen",
+    "toNow": "Aktuelle Zeile anzeigen",
+    "menu": "Dieses Wort oder diese Zeile",
+    "what": "Das Wort oder die ganze Zeile",
+    "wholeLine": "Ganze Zeile",
+    "wordBefore": "Vorheriges Wort",
+    "wordAfter": "Nächstes Wort",
+    "playAgain": "Noch einmal abspielen",
+    "explain": "Erklären",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "byLine": "Zeile für Zeile",
+    "place": "Position im Video",
+    "speed": "Geschwindigkeit: {speed}",
+    "soundOn": "Stummschaltung aufheben",
+    "soundOff": "Stummschalten",
+    "wordsOn": "Text auf dem Video einblenden",
+    "wordsOff": "Text auf dem Video ausblenden",
+    "cant": "Arroxy kann dieses Video nicht anzeigen",
+    "playHere": "Hier abspielen",
+    "offline": "Laufwerk nicht verbunden",
+    "gone": "Die Datei ist nicht mehr am selben Ort",
+    "cantHint": "Sie können den Text trotzdem lesen und durchsuchen.",
+    "unheard": "Dieses Fenster kann das Audio des Videos nicht wiedergeben.",
+    "openElsewhere": "In Ihrem Player öffnen",
+    "video": {
+      "where": "Videogröße",
+      "side": "Neben dem Text",
+      "sideHint": "Der Text behält den meisten Platz",
+      "large": "Groß",
+      "largeHint": "Zum Ansehen, mit dem Text daneben",
+      "float": "Schwebend",
+      "floatHint": "Ein kleines Fenster, das Sie beliebig platzieren",
+      "sound": "Nur Audio",
+      "soundHint": "Eine Leiste am unteren Rand",
+      "show": "Video anzeigen",
+      "size": "Ziehen Sie, um die Größe zu ändern. Mit den Pfeiltasten verschieben Sie das Video. Halten Sie dabei die Umschalttaste gedrückt, um die Größe zu ändern."
+    },
+    "sides": {
+      "summary": "Zusammenfassung",
+      "chat": "Chat",
+      "open": "Zusammenfassung und Chat",
+      "close": "Zusammenfassung und Chat schließen"
+    },
+    "edit": "Bearbeiten",
+    "fix": "Korrigieren",
+    "speakers": "Sprecher",
+    "makeVideo": "Video erstellen",
+    "inDownloads": "In „Downloads“ anzeigen",
+    "export": {
+      "button": "Exportieren",
+      "title": "Exportieren",
+      "looks": "Vorschau des Textes",
+      "kind": "Was erstellt werden soll",
+      "document": "Dokument",
+      "subtitles": "Untertitel",
+      "video": "Video",
+      "format": "Format",
+      "times": "Mit Zeitangaben",
+      "words": "Was gespeichert werden soll",
+      "original": "Original",
+      "both": "Beides",
+      "save": "Speichern",
+      "copyOnly": "Arroxy kann neben dieser Datei nichts speichern: Die Datei liegt in einem Ihrer eigenen Ordner oder ist gerade nicht auffindbar. Kopieren Sie stattdessen den Text."
+    },
+    "translate": {
+      "button": "Übersetzen",
+      "here": "{name}, auf diesem Computer",
+      "noMain": "Noch kein Haupt-KI-Modell festgelegt",
+      "there": "Übersetzt",
+      "noLanguage": "Diese Sprache gibt es hier nicht.",
+      "weak": "{name} übersetzt {language} möglicherweise weniger genau",
+      "aiBetter": "Ein KI-Modell kann es vielleicht besser.",
+      "anyway": "Trotzdem übersetzen",
+      "another": "Andere Sprache",
+      "stop": "Abbrechen",
+      "again": "Erneut versuchen",
+      "hide": "Übersetzung ausblenden",
+      "not": "Nicht übersetzt",
+      "which": "In welcher Sprache ist dieser Text?",
+      "some": "{count, plural, one {# Zeile ist nicht übersetzt} other {# Zeilen sind nicht übersetzt}}",
+      "other": "Anderes Modell…",
+      "redo": "Erneut übersetzen mit…",
+      "earlier": "Aus einem früheren Transkript erstellt",
+      "anew": "Erneut übersetzen"
+    },
+    "note": {
+      "save": "In {app} speichern",
+      "saved": "In {app} gespeichert",
+      "other": "Andere App oder anderer Ordner",
+      "folder": "Ordner für Notizen",
+      "pick": "Ordner auswählen…",
+      "change": "Ordner ändern…",
+      "how": "Jedes Video erhält in diesem Ordner eine Markdown-Notiz, an deren Ende Arroxy Neues anfügt. Der Ordner kann Ihr Obsidian-Vault sein oder ein Ordner darin. Obsidian muss nicht geöffnet sein.",
+      "whole": "Der ganze Text, jeder Abschnitt mit seiner Zeit.",
+      "both": "Der ganze Text und seine Übersetzung, jeder Abschnitt mit seiner Zeit.",
+      "ok": "Speichern",
+      "here": "Notizen hier speichern"
+    },
+    "ask": {
+      "forSummary": "Das ganze Video in zehn Sekunden",
+      "summaryHint": "Jeder Punkt führt zur entsprechenden Stelle im Video.",
+      "write": "Zusammenfassung schreiben",
+      "forChat": "Stellen Sie beliebige Fragen zu diesem Video",
+      "forExplain": "Ein Wort oder eine Zeile erklären lassen",
+      "pickFirst": "Wählen Sie zuerst aus, wer antwortet: ein Programm, das Sie schon nutzen, etwa Claude Code, ein kostenloses Modell auf Ihrem Computer oder ein Dienst mit Ihrem eigenen Schlüssel. Nichts wird gesendet, bevor Sie fragen.",
+      "lookAgain": "Erneut prüfen",
+      "goesTo": "Wenn Sie eine Frage stellen, wird das Transkript an {name} gesendet.",
+      "goesToApp": "Wenn Sie eine Frage stellen, erhält {name} das Transkript.",
+      "goesToOther": "Wenn Sie eine Frage stellen, wird das Transkript an {name} auf einem anderen Computer gesendet.",
+      "goesToCosts": "Wenn Sie eine Frage stellen, wird das Transkript an {name} gesendet, was Sie Geld kosten kann.",
+      "language": "Sprache auswählen",
+      "whichLanguage": "In welcher Sprache?",
+      "yours": "Ihre Sprachen",
+      "allLanguages": "Alle Sprachen",
+      "writtenIn": "Sprache: {language}",
+      "reading": "{by} liest das Transkript",
+      "writing": "{by} schreibt",
+      "stop": "Abbrechen",
+      "stopped": "Vor dem Ende abgebrochen.",
+      "again": "Erneut fragen",
+      "anew": "Neu schreiben",
+      "by": "Von {by}",
+      "canRead": "{name} kann den ganzen Text lesen.",
+      "use": "{name} verwenden",
+      "trouble": {
+        "missing": "{by} ist nicht auf diesem Computer oder ist ausgeschaltet.",
+        "outdated": "{by} ist zu alt für eine sichere Nutzung durch Arroxy. Führen Sie zuerst ein Update durch.",
+        "signed_out": "{by} ist nicht angemeldet oder akzeptiert den Schlüssel nicht.",
+        "limit": "{by} hat das Limit erreicht.",
+        "unreachable": "{by} ist nicht erreichbar.",
+        "no_such_model": "{by} wird nicht mehr angeboten. Wählen Sie ein anderes Modell aus.",
+        "too_long": "Der Text dieses Videos ist länger, als {by} lesen kann.",
+        "changed": "{by} hat inzwischen eine andere Adresse oder kann jetzt Geld kosten, daher wurde nichts gesendet.",
+        "failed": "{by} hat nicht geantwortet."
+      },
+      "chatHint": "Die Antworten stützen sich auf das, was im Video gesagt wird, und nennen zu jedem Punkt die Zeit im Video.",
+      "ready": "Vorgefertigte Fragen",
+      "ask": "Frage zu diesem Video stellen",
+      "send": "Fragen",
+      "newChat": "Neuer Chat",
+      "newTitle": "Neuen Chat beginnen?",
+      "newBody": "{count, plural, one {Ihre Frage und die Antwort darauf werden} other {Ihre # Fragen und die Antworten darauf werden}} endgültig gelöscht. Die Zusammenfassung bleibt erhalten.",
+      "newNo": "Diesen Chat behalten",
+      "newYes": "Neuer Chat",
+      "more": "Mehr dazu fragen",
+      "about": "Zu dem, was bei {time} gesagt wird: {question}"
+    }
   },
   "agents": {
     "title": "MCP-Server",
@@ -1448,7 +1868,9 @@
       "source": {
         "uploaded": "Aus den Untertiteln des Uploaders",
         "automatic": "Aus den automatischen Untertiteln der Website",
-        "file": "Aus den eigenen Untertiteln Ihrer Datei"
+        "file": "Aus den eigenen Untertiteln Ihrer Datei",
+        "speech": "Aus dem Audio erstellt",
+        "translated": "Eine Übersetzung"
       },
       "made": "erstellt am {when}",
       "find": "Im Transkript suchen",
@@ -1824,6 +2246,12 @@
     "rework": {
       "title": "{count, plural, one {# Download erneut erstellen?} other {# Downloads erneut erstellen?}}",
       "body": "Die Dateien werden an Ihre zuletzt gewählten Optionen angepasst; die alten Dateien werden in den Papierkorb verschoben."
+    },
+    "forgets": {
+      "line": "Endgültig gelöscht: {what}.",
+      "texts": "{count, plural, one {# von Arroxy erstelltes Transkript} other {# von Arroxy erstellte Transkripte}}",
+      "summaries": "{count, plural, one {# Zusammenfassung} other {# Zusammenfassungen}}",
+      "chats": "{count, plural, one {# Chat} other {# Chats}}"
     }
   },
   "profiles": {
@@ -1918,6 +2346,8 @@
       "computer": "Dieser Computer",
       "library": "Bibliothek",
       "explore": "Erkunden",
+      "ai": "KI",
+      "voice": "Spracheingabe",
       "downloads": "Downloads",
       "speed": "Geschwindigkeit",
       "limits": "Website-Limits",
@@ -2141,6 +2571,7 @@
     },
     "other": "Sonstiges",
     "movedFiles": "Verschobene Dateien",
+    "notesGroup": "Notizen",
     "lookInHint": "Wenn eine von Arroxy erstellte Datei verschoben oder umbenannt wird, sucht Arroxy sie in diesen Ordnern und in seinen Downloadordnern. Wenn Sie „Datei angeben“ für eine verschobene Datei verwenden, wird ihr Ordner hier hinzugefügt.",
     "lookInAdd": "Ordner hinzufügen…",
     "lookInAddTitle": "Ordner zum Durchsuchen hinzufügen",
@@ -2253,6 +2684,8 @@
       "reset": "werkseinstellungen löschen leeren alles neu anfangen",
       "encoders": "crf cq bitrate encoder",
       "title_language": "youtube übersetzt übersetzung original originaltitel videotitel",
+      "your_languages": "übersetzen übersetzung zusammenfassung zusammenfassen erklären erklärung antwort sprache",
+      "notes_folder": "obsidian vault markdown md notiz notizen notizordner export exportieren",
       "load_limit": "playlist stapel batch anzahl",
       "speed_limit": "bandbreite drosseln begrenzen langsamer mbit mbps",
       "route": "vpn proxy socks http tor internet",
@@ -2281,13 +2714,239 @@
       },
       "site_key": {
         "tumblr": "api schlüssel key"
-      }
+      },
+      "aiServices": "ki ai chatgpt openai claude anthropic codex opencode ollama lm studio openrouter api key schlüssel llm lokales modell konto anmelden",
+      "answers_model": "ki ai llm zusammenfassung zusammenfassen frage fragen chat denkaufwand effort thinking reasoning nachdenken",
+      "answer_length": "ki ai zusammenfassung antwort kurz lang ausführlich knapp länge",
+      "ready_questions": "ki ai chat prompt vorlage schnellfrage frage schaltfläche button zusammenfassung kapitel quiz",
+      "translator": "ki ai übersetzung übersetzen übersetzer sprache",
+      "play_in": "player öffnen vlc doppelklick ansehen anschauen anhören abspielen wiedergabe"
     },
     "pinnedHint": "Die Stecknadel neben einer Option hält diese Option auf dieser Seite, unter „Nur diesmal“ und ganz oben in jedem Profil und Download.",
     "pinnedNone": "Nichts ist angepinnt.",
     "tips": "Tipps",
     "canDoHint": "Was Sie vielleicht noch nicht kennen, jeweils mit einer kurzen Animation.",
-    "canDoOpen": "Öffnen"
+    "canDoOpen": "Öffnen",
+    "models": {
+      "title": "Spracherkennung und Übersetzung",
+      "hint": "Auf diesem Computer, kostenlos und ohne Konto. Was Sie brauchen, wird beim ersten Mal automatisch heruntergeladen.",
+      "speech": "Spracherkennung",
+      "translation": "Übersetzung",
+      "notHere": "Noch nicht auf diesem Computer",
+      "about": "Von {by}. Das Modell ist klein, läuft auf jedem Computer schnell und lädt nur die Sprachen herunter, die Sie verwenden.",
+      "knows": "Gut in {good, plural, one {# Sprache} other {# Sprachen}}{weak, plural, =0 {.} one {; in # weiterer möglicherweise weniger genau.} other {; in # weiteren möglicherweise weniger genau.}}",
+      "add": "Sprache hinzufügen",
+      "unknown": "{model} kennt diese Sprache nicht.",
+      "lessExact": "Möglicherweise weniger genau",
+      "wrong": "Weniger genau: etwa {wrong} von 100 Wörtern sind falsch",
+      "remove": "{languages} von diesem Computer entfernen",
+      "getting": "Wird heruntergeladen: {languages}",
+      "stop": "Abbrechen",
+      "failed": "Konnte nicht heruntergeladen werden: {languages}.",
+      "noServer": "Der Server hat die Dateien nicht gesendet. Versuchen Sie es später erneut.",
+      "again": "Erneut versuchen",
+      "rest": "Weitere werden automatisch heruntergeladen, wenn ein Video sie braucht.",
+      "ownAi": "Auch Ihre eigene KI kann übersetzen: Wählen Sie sie dort aus, wo Sie übersetzen.",
+      "noRoom": "Auf dem Laufwerk mit den Daten von Arroxy müssen {size} frei sein.",
+      "removeAll": "Alle entfernen",
+      "noAnswer": "Keine Antwort erhalten. Prüfen Sie die Internetverbindung oder Ihr VPN bzw. Ihren Proxy und versuchen Sie es erneut.",
+      "gettingMore": "Was ein Video braucht, wird heruntergeladen",
+      "here": "Auf diesem Computer",
+      "gettingOne": "Wird geladen",
+      "notSaved": "Arroxy konnte die Dateien nicht speichern. Prüfen Sie das Laufwerk mit den Daten von Arroxy und versuchen Sie es erneut.",
+      "voices": "Stimmen",
+      "bigger": "Größere Modelle suchen"
+    },
+    "ai": {
+      "services": "KI-Dienste",
+      "servicesHint": "Schreiben Zusammenfassungen, beantworten Fragen und übersetzen. Verwenden Sie so viele, wie Sie möchten.",
+      "checked": "Geprüft: {when}",
+      "checkAll": "Alle erneut prüfen",
+      "add": "Dienst hinzufügen",
+      "group": {
+        "agent": "Ihre Programme",
+        "computer": "Auf diesem Computer",
+        "key": "Von Ihnen hinzugefügt"
+      },
+      "standing": {
+        "off": "Aus",
+        "checking": "Wird geprüft…",
+        "signingIn": "Anmeldung läuft…",
+        "needsKey": "Benötigt einen Schlüssel",
+        "ready": "Bereit",
+        "running": "Läuft",
+        "keyWorks": "Schlüssel funktioniert",
+        "signedIn": "Angemeldet · {plan}",
+        "signedOut": "Nicht angemeldet",
+        "keyRefused": "Schlüssel abgelehnt",
+        "notInstalled": "Nicht installiert",
+        "notRunning": "Läuft nicht",
+        "noAnswer": "Nicht erreichbar",
+        "limit": "Limit erreicht",
+        "limitUntil": "Am Limit bis {time}",
+        "outdated": "Zu alt",
+        "failed": "Etwas ist schiefgelaufen"
+      },
+      "standsAs": "{name}: {state}",
+      "showEmail": "E-Mail-Adresse anzeigen",
+      "version": "v{version}",
+      "more": "Weitere Aktionen für {name}",
+      "addAccount": "Weiteres Konto hinzufügen",
+      "openSite": "Zur Website",
+      "getIt": "{name} holen",
+      "openKeys": "Schlüssel beim Anbieter verwalten",
+      "remove": "Aus Arroxy entfernen",
+      "use": "{name} verwenden",
+      "offHint": "Ausgeschaltet. Die Modelle dieses Dienstes erscheinen nicht, wenn Sie ein Modell auswählen.",
+      "lookAgain": "Erneut prüfen",
+      "signIn": "Anmelden",
+      "way": {
+        "signingIn": "Wartet, bis Sie die Anmeldung in Ihrem Browser abgeschlossen haben",
+        "signIn": "Zum Verwenden anmelden",
+        "signInHint": "{name} öffnet die eigene Anmeldeseite in Ihrem Browser.",
+        "signInThere": "Führen Sie in einem Terminal „opencode auth login“ aus und klicken Sie dann auf „Erneut prüfen“.",
+        "keyRefused": "{name} hat diesen Schlüssel abgelehnt",
+        "keyRefusedHint": "Vielleicht enthält er einen Tippfehler oder ist nicht mehr gültig. Fügen Sie unten einen anderen ein.",
+        "needsKey": "{name} verlangt einen Schlüssel",
+        "needsKeyHint": "Geben Sie unten den Schlüssel ein, den Sie vom Betreiber erhalten haben.",
+        "missing": "{name} ist nicht auf diesem Computer",
+        "missingHint": "Installieren Sie das Programm von seiner Website und klicken Sie dann auf „Erneut prüfen“.",
+        "missingAppHint": "Installieren Sie die App von ihrer Website, laden Sie dort ein Modell herunter und klicken Sie dann auf „Erneut prüfen“.",
+        "outdated": "Diese Version von {name} ist zu alt",
+        "outdatedHint": "Aktualisieren Sie das Programm und klicken Sie dann auf „Erneut prüfen“.",
+        "notRunning": "{name} läuft nicht",
+        "openApp": "Öffnen Sie die App und klicken Sie dann auf „Erneut prüfen“. Falls Sie die App nicht haben, bekommen Sie sie auf ihrer Website.",
+        "startServer": "Öffnen Sie die App, gehen Sie zu „Developer“ und starten Sie dort den Server. Falls Sie die App nicht haben, bekommen Sie sie auf ihrer Website.",
+        "noAnswer": "{name} ist nicht erreichbar",
+        "noAnswerHint": "Prüfen Sie Ihre Internetverbindung und klicken Sie dann auf „Erneut prüfen“.",
+        "noAnswerAddress": "Prüfen Sie die Adresse und ob der Server läuft.",
+        "limit": "Ihr Kontingent bei {name} ist vorerst aufgebraucht",
+        "limitUntil": "Ab {time} funktioniert der Dienst von selbst wieder. Wählen Sie bis dahin ein anderes Modell aus.",
+        "limitHint": "Das Limit ist erreicht, oder das Konto hat kein Guthaben mehr. Wählen Sie ein anderes Modell aus, bis sich das ändert.",
+        "failed": "{name} kann gerade nicht antworten",
+        "failedHint": "Prüfen Sie es in Kürze erneut."
+      },
+      "account": "Arroxy nutzt für Fragen dieses Konto, innerhalb seiner Limits.",
+      "accountCosts": "Verwendet, was Sie in {name} eingerichtet haben. Antworten können dort Geld kosten.",
+      "accountName": "Konto",
+      "manage": "Verwalten",
+      "switchAccount": "Konto wechseln",
+      "signOut": "Abmelden",
+      "advanced": "Erweitert",
+      "name": "Name",
+      "nameHint": "Erscheint, wenn Sie ein Modell auswählen",
+      "colour": "Farbe",
+      "colourHint": "Hilft, zwei Konten auseinanderzuhalten",
+      "colours": {
+        "none": "Keine Farbe",
+        "blue": "Blau",
+        "green": "Grün",
+        "orange": "Orange",
+        "pink": "Pink",
+        "purple": "Lila"
+      },
+      "address": "Adresse",
+      "addressOf": "Adresse von {name}",
+      "addressForgets": "Wenn Sie die Adresse ändern, wird der bisherige Schlüssel gelöscht",
+      "notAddress": "Arroxy kann diese Adresse nicht verwenden. Beispiel für eine gültige Adresse: https://example.com/v1.",
+      "notAddressOrKey": "Arroxy kann diese Adresse nicht mit diesem Schlüssel verwenden. Kopieren Sie beides vollständig. Ein Schlüssel wird nur an eine Adresse gesendet, die mit https beginnt oder in Ihrem eigenen Netzwerk liegt.",
+      "key": {
+        "name": "Schlüssel",
+        "kept": "Wird auf diesem Computer aufbewahrt und nie wieder angezeigt",
+        "maybe": "Nur, wenn der Server einen verlangt",
+        "get": "Schlüssel bei {name} holen",
+        "paste": "Schlüssel einfügen",
+        "field": "Schlüssel für {name}",
+        "connect": "Verbinden",
+        "notOne": "Das ist kein Schlüssel. Kopieren Sie den ganzen Schlüssel und sonst nichts und fügen Sie ihn dann erneut ein.",
+        "notHere": "Arroxy kann diesen Schlüssel hier nicht verwenden. Kopieren Sie den ganzen Schlüssel und sonst nichts. Ein Schlüssel wird nur an eine Adresse gesendet, die mit https beginnt oder in Ihrem eigenen Netzwerk liegt.",
+        "replace": "Ersetzen",
+        "add": "Schlüssel eingeben",
+        "forget": "Vergessen"
+      },
+      "models": "Modelle",
+      "inCloud": "In der Cloud, kann Geld kosten",
+      "modelsHint": "Wählen Sie ein Modell unter „Welches Modell was macht“ aus.",
+      "findModel": "Modell suchen",
+      "showAll": "{count, plural, one {Das einzige Modell anzeigen} other {Alle {count, number} Modelle anzeigen}}",
+      "showFewer": "Weniger anzeigen",
+      "noMatch": "Keine passenden Modelle.",
+      "noModels": "{name} bietet keine Modelle an.",
+      "noModelsApp": "{name} hat noch keine Modelle. Laden Sie dort eines herunter und klicken Sie dann auf „Erneut prüfen“.",
+      "typeMore": "{count, plural, one {Und ein weiteres: Geben Sie etwas ein, um es zu finden} other {Und {count, number} weitere: Geben Sie etwas ein, um sie zu finden}}",
+      "addHint": "Ein Unternehmen, für das Sie einen Schlüssel haben, oder ein eigener KI-Server.",
+      "youPay": "Sie bezahlen {name} für Ihre Nutzung.",
+      "ownAddress": "Eigener Server",
+      "ownAddressHint": "Jeder Server mit einer OpenAI-kompatiblen Adresse, etwa llama.cpp oder vLLM.",
+      "nameIfAny": "Name (optional)",
+      "keyIfAny": "Schlüssel (optional)",
+      "addIt": "Hinzufügen",
+      "back": "Zurück",
+      "which": "Welches Modell was macht",
+      "main": "Hauptmodell",
+      "mainHint": "Schreibt Zusammenfassungen und Antworten. Sie können es auch direkt dort ändern, wo Sie es verwenden.",
+      "mistakes": "Fehler finden",
+      "mistakesHint": "Oft reicht ein kleines kostenloses Modell.",
+      "sameAsMain": "Wie Hauptmodell",
+      "noMain": "Noch kein Hauptmodell. Wählen Sie oben eines aus oder hier ein Modell.",
+      "translating": "Übersetzen",
+      "translatingHint": "Für die meisten Videos reicht ein kleines Übersetzungsmodell.",
+      "ownTranslatorHint": "Auf diesem Computer, klein und kostenlos",
+      "noModelYet": "Noch kein Modell",
+      "choose": "Modell auswählen",
+      "modelFor": "{name}: {model}",
+      "answeredBy": "KI-Modell: {model}",
+      "effort": "Denkaufwand",
+      "effortHint": "Mehr Denkaufwand bringt bessere Antworten auf schwierige Fragen, dauert aber länger und verbraucht mehr von Ihren Limits",
+      "effortOf": "Denkaufwand von {model}",
+      "efforts": {
+        "low": "Niedrig",
+        "medium": "Mittel",
+        "high": "Hoch"
+      },
+      "noneYet": "Noch keine Modelle. Richten Sie zuerst einen KI-Dienst ein.",
+      "serviceGone": "Die von Ihnen ausgewählte KI wurde entfernt. Wählen Sie ein anderes Modell aus.",
+      "open": "KI-Einstellungen",
+      "setUp": "KI einrichten",
+      "whose": {
+        "agent": "Über Ihr Programm {name}",
+        "computer": "Auf diesem Computer, in {name}",
+        "cloud": "In der Cloud, über {name}",
+        "elsewhere": "Auf einem anderen Computer, in {name}",
+        "key": "Mit Ihrem {name}-Schlüssel",
+        "address": "Bei {name}",
+        "second": "Mit {name}"
+      },
+      "translatedBy": "Übersetzer: {model}",
+      "languages": {
+        "read": "Sie lesen",
+        "none": "Noch keine",
+        "first": "Zusammenfassungen und Erklärungen erhalten Sie auf {language}",
+        "makeFirst": "{language} an die erste Stelle setzen",
+        "isFirst": "{language}, an erster Stelle",
+        "remove": "{language} entfernen",
+        "add": "Hinzufügen"
+      },
+      "answers": "Antworten",
+      "length": "Länge",
+      "lengthHint": "Gilt ab der nächsten Zusammenfassung oder Antwort. Eine Erklärung ist immer kurz.",
+      "lengths": {
+        "short": "Kurz",
+        "normal": "Normal",
+        "detailed": "Ausführlich"
+      },
+      "ready": {
+        "hint": "Die Schaltflächen über dem Fragefeld im Chat zu einem Video",
+        "add": "Eigene Frage hinzufügen",
+        "name": "Name auf der Schaltfläche",
+        "nameExample": "Tools",
+        "ask": "Was gefragt werden soll",
+        "askExample": "Liste alle Tools mit ihrem Preis auf",
+        "save": "Hinzufügen",
+        "delete": "„{name}“ löschen",
+        "deleted": "„{name}“ gelöscht"
+      }
+    }
   },
   "sites": {
     "forgetAll": "{count, plural, one {Zeile für # Website entfernen} other {Alle # entfernen}}",
@@ -2386,6 +3045,7 @@
     "noSiteMatches": "Keine passende Website.",
     "empty": "Keine Website hat eine eigene Anmeldung oder ein eigenes Profil",
     "emptyHint": "Melden Sie sich an, wo ein Video ein Konto erfordert. Geben Sie einer Website ein eigenes Profil, um Inhalte von dort anders herunterzuladen.",
+    "default": "Standard ({value})",
     "cookiesFile": {
       "how": "Wie bekomme ich eine cookies.txt-Datei?",
       "title": "So bekommen Sie eine cookies.txt-Datei",
@@ -2821,7 +3481,23 @@
     "find": "Suchen",
     "toggleSidebar": "Seitenleiste ein- oder ausblenden",
     "closePane": "Seitenbereich schließen",
-    "paneDownload": "Downloaden"
+    "paneDownload": "Downloaden",
+    "textPlay": "Abspielen oder pausieren",
+    "textBefore": "Vorherige Zeile",
+    "textAgain": "Zeile wiederholen",
+    "textAfter": "Nächste Zeile",
+    "playerBack5": "5 Sekunden zurück",
+    "playerOn5": "5 Sekunden vor",
+    "playerBack10": "10 Sekunden zurück",
+    "playerOn10": "10 Sekunden vor",
+    "playerLouder": "Lauter",
+    "playerQuieter": "Leiser",
+    "playerMute": "Stummschaltung ein oder aus",
+    "playerFull": "Vollbild ein oder aus",
+    "playerSlower": "Langsamer",
+    "playerFaster": "Schneller",
+    "playerWords": "Untertitel ein oder aus",
+    "playerSmall": "Video wieder in den Details anzeigen"
   },
   "chooser": {
     "paneOfList": "Aus {kind, select, playlist {der Playlist} album {dem Album} mix {dem Mix} uploads {dem Kanal} liked {den „Mag ich“-Videos} watch_later {der Liste „Später ansehen“} channel {dem Kanal} tab {dem Kanal} search {den Suchergebnissen} show {der Sendung} feed {dem Feed} gallery {der Galerie} post {dem Beitrag} other {der Playlist}} auswählen",
@@ -2925,6 +3601,14 @@
       "planned": "Geplant · in einer späteren Version",
       "later": "Später · noch ohne Termin"
     },
+    "here": "{feature}, im Ausblick",
+    "own": {
+      "edit": {
+        "name": "Bearbeiten",
+        "heading": "Ein Wort korrigieren",
+        "body": "Klicken Sie auf ein Wort und geben Sie das richtige ein. Die Untertitel ändern sich mit."
+      }
+    },
     "points": "Kurz gesagt",
     "also": {
       "soon": "Ebenfalls bald:",
@@ -2978,7 +3662,7 @@
       "name": "Self-Hosting",
       "heading": "Arroxy auf einem NAS oder Heimserver betreiben",
       "body": "Installieren Sie Arroxy auf einem NAS oder Heimserver, damit es weiter herunterlädt, während Ihr Computer im Ruhezustand ist, und nutzen Sie es von jedem Ihrer Geräte aus.",
-      "point1": "Richten Sie Ihre Profile und Abonnements in einer Datei ein, und Arroxy hält sie mit der Datei synchron",
+      "point1": "Das ganze Arroxy-Fenster öffnet sich in Ihrem Browser, unter einer eigenen Adresse",
       "point2": "Läuft ohne die Desktop-App, sodass der Server keinen Bildschirm braucht"
     },
     "browserExtension": {
@@ -2988,12 +3672,26 @@
       "point1": "Kommuniziert nur mit Arroxy auf diesem Computer",
       "point2": "Der Download nutzt Ihre Profile, sodass die Datei so ankommt, wie Sie es möchten"
     },
+    "textSearch": {
+      "name": "Websites durchsuchen",
+      "heading": "YouTube, YouTube Music und weitere Websites durchsuchen",
+      "body": "Geben Sie statt eines Links ein, wonach Sie suchen, und Arroxy zeigt Ihnen, was es auf den von Ihnen aktivierten Websites findet, bereit zum Herunterladen.",
+      "point1": "Sie wählen, welche Websites Arroxy durchsucht, und bis dahin durchsucht es keine",
+      "point2": "Mit Filtern grenzen Sie die Ergebnisse ein, wie in der Bibliothek"
+    },
+    "musicServices": {
+      "name": "Songlisten",
+      "heading": "Eine ganze Liste von Songs auf einmal herunterladen",
+      "body": "Fügen Sie Songtitel ein, einen pro Zeile, oder öffnen Sie eine als Datei gespeicherte Playlist, und Arroxy sucht jeden Song auf den Musik-Websites, die Sie aktivieren.",
+      "point1": "Exportify, eine kostenlose Website, speichert eine Spotify-Playlist als eine solche Datei",
+      "point2": "Bei jedem Song sehen Sie, welcher Treffer ihm zugeordnet wurde, und können eine falsche Zuordnung korrigieren"
+    },
     "studio": {
       "name": "Studio",
-      "heading": "GIFs erstellen, das Bild zuschneiden und Untertitel einbrennen",
-      "body": "Einen fertigen Download können Sie schon jetzt über sein Menü „…“ kürzen oder konvertieren, oder Sie extrahieren das Audio daraus. Mit Studio kommen GIFs, das Zuschneiden des Bildes, Geschwindigkeitsänderungen und eingebrannte Untertitel hinzu, und es wird auch mit Dateien funktionieren, die Arroxy nicht heruntergeladen hat.",
-      "point1": "Sie wählen, was geschehen soll, und Arroxy erledigt es; Sie müssen keine Befehle schreiben",
-      "point2": "Funktioniert in der App, in der CLI und mit Ihrem KI-Agenten"
+      "heading": "Aus einem vorhandenen Video ein neues machen",
+      "body": "Studio wird eine Seite, auf der Sie ein Video bearbeiten: Untertitel ins Bild einbrennen, ihren Text korrigieren, nicht benötigte Zeilen aus dem Video herausschneiden und Stimme und Musik trennen. GIFs, das Zuschneiden des Bildes und Geschwindigkeitsänderungen kommen später.",
+      "point1": "Erstellt eine Kopie, aus einem Download oder einer eigenen Datei, und lässt das Original, wie es ist",
+      "point2": "„Kürzen“, „Audio extrahieren“ und „Konvertieren“ finden Sie schon jetzt im Menü „…“ eines fertigen Downloads"
     },
     "automations": {
       "name": "Automatisierungen",
@@ -3005,8 +3703,9 @@
     "plugins": {
       "name": "Plugins",
       "heading": "Arroxy um neue Fähigkeiten erweitern",
+      "body": "Plugins bringen neue Websites, neue Verarbeitungsschritte, Aktionen nach einem Download und eigene Ansichten. Die Macher von Arroxy prüfen jedes Plugin auf der Liste von Arroxy. Andere lassen sich erst installieren, nachdem Sie das eingeschaltet haben, und jedes Plugin kann alles tun, was ein Programm auf Ihrem Computer tun kann.",
       "point1": "Die Optionen eines Plugins erscheinen in der App, in der CLI und bei Ihrem KI-Agenten",
-      "point2": "Wird nur von diesem Computer aus installiert"
+      "point2": "Sie installieren sie auf diesem Computer, nie von einem anderen Gerät aus"
     },
     "vocalSeparation": {
       "name": "Gesangstrennung",
@@ -3059,9 +3758,9 @@
     },
     "telegram": {
       "heading": "Arroxy über Telegram steuern",
-      "body": "Sie könnten Arroxy in Telegram einen Link schicken, den Stand Ihrer Downloads abfragen und eine Nachricht erhalten, sobald einer fertig ist. Noch ist nichts entschieden: Ihre Stimme hilft bei der Entscheidung.",
-      "point1": "Es würde über Ihren eigenen Telegram-Bot laufen",
-      "point2": "Nur Sie könnten Ihr Arroxy darüber erreichen"
+      "body": "Schicken Sie Arroxy in Telegram einen Link, sehen Sie nach, wie weit Ihre Downloads sind, und erhalten Sie eine Nachricht, sobald einer fertig ist.",
+      "point1": "Läuft über Ihren eigenen Telegram-Bot",
+      "point2": "Nur Sie können Ihr Arroxy darüber erreichen"
     },
     "fileHosts": {
       "name": "Filehoster",
@@ -3089,6 +3788,153 @@
       "body": "Melden Sie sich bei einem Cloud-Speicher an, den Sie nutzen, wählen Sie Dateien oder ganze Ordner aus, und Arroxy lädt sie auf Ihren Computer herunter.",
       "point1": "Nur vom Cloud-Speicher auf Ihren Computer; Arroxy ändert im Cloud-Speicher nichts",
       "point2": "Sie können sich jederzeit von einem Cloud-Speicher abmelden, und die heruntergeladenen Dateien bleiben erhalten"
+    },
+    "listen": {
+      "name": "Anhören",
+      "heading": "Ein Video in Ihrer Sprache vorlesen lassen",
+      "body": "Arroxy wird ein Transkript oder seine Übersetzung mit einer Stimme auf Ihrem Computer vorlesen, sodass Sie einem Video folgen können, ohne es anzusehen.",
+      "point1": "Funktioniert mit dem Text, den Sie schon haben",
+      "point2": "Die Stimme wird auf Ihrem Computer erzeugt"
+    },
+    "speechModels": {
+      "name": "Größere Audiomodelle",
+      "heading": "Bessere Transkripte und mehr Sprachen",
+      "body": "Sie werden für die Spracherkennung ein größeres Modell aus einer durchsuchbaren Liste auswählen können. Es braucht mehr Platz und Zeit und macht weniger Fehler.",
+      "point1": "Für Sprachen, die das integrierte Modell schlecht oder gar nicht beherrscht",
+      "point2": "Sie entscheiden, welches heruntergeladen wird, und können es wieder entfernen"
+    },
+    "severalVideos": {
+      "name": "Mehrere auf einmal",
+      "heading": "Texte ausgewählter Videos gemeinsam lesen und durchsuchen",
+      "body": "Wählen Sie einige Downloads aus und öffnen Sie auf einer Seite, was darin gesagt wird, wie es schon bei einer Playlist geht.",
+      "point1": "Eine einzige Suche über alle Videos",
+      "point2": "Alle fehlenden Texte auf einmal erstellen oder übersetzen"
+    },
+    "speakers": {
+      "name": "Wer spricht",
+      "heading": "Sehen, wer was sagt",
+      "body": "Arroxy wird in einem Transkript markieren, wo eine andere Person zu sprechen beginnt, und Sie können den Personen Namen geben.",
+      "point1": "Gut für Interviews, Podcasts und Besprechungen",
+      "point2": "Läuft auf Ihrem Computer"
+    },
+    "noteApps": {
+      "name": "Anki und SiYuan",
+      "heading": "Wörter und Zeilen dort speichern, wo Sie sie lernen",
+      "body": "Speichern Sie ein Wort, eine Zeile oder eine Erklärung aus einem Video direkt als Karte in Anki oder als Notiz in SiYuan.",
+      "point1": "Zusätzlich zum Speichern in Obsidian",
+      "point2": "Jeder Eintrag enthält die zugehörige Zeit im Video"
+    },
+    "documents": {
+      "name": "Word und PDF",
+      "heading": "Was in einem Video gesagt wird, als Dokument speichern",
+      "body": "Speichern Sie ein Transkript, eine Übersetzung oder eine Zusammenfassung als Word-Datei oder PDF, bereit zum Drucken oder Weiterleiten.",
+      "point1": "Mit Titel, Link und auf Wunsch Zeitangaben",
+      "point2": "Text- und Untertiteldateien bleiben, wie sie sind"
+    },
+    "playlistSummary": {
+      "name": "Playlist-Kurzfassung",
+      "heading": "Wissen, was in einem Kurs oder Kanal gesagt wird",
+      "body": "Stellen Sie Fragen zu allen Videos einer Playlist auf einmal, erhalten Sie eine gemeinsame Zusammenfassung und speichern Sie alle Texte zusammen.",
+      "point1": "Antworten geben an, aus welchem Video sie stammen",
+      "point2": "Verwendet die KI Ihrer Wahl"
+    },
+    "dubbing": {
+      "name": "Synchronisation",
+      "heading": "Ein Video in Ihrer Sprache hören",
+      "body": "Arroxy wird eine Kopie eines Videos erstellen, in der eine Stimme in einer anderen Sprache das Gesprochene ersetzt.",
+      "point1": "Das Original bleibt, wie es ist",
+      "point2": "Sie können die Übersetzung vorher korrigieren"
+    },
+    "recordCalls": {
+      "name": "Anruf aufzeichnen",
+      "heading": "Festhalten, was in einem Anruf gesagt wurde",
+      "body": "Zeichnen Sie einen Anruf auf Ihrem Computer auf und erhalten Sie das Transkript dazu.",
+      "point1": "Nichts verlässt Ihren Computer",
+      "point2": "Sie starten und beenden die Aufnahme selbst"
+    },
+    "voiceNote": {
+      "name": "Sprachnotiz",
+      "heading": "Sie sprechen, Arroxy schreibt mit",
+      "body": "Arroxy nimmt auf, was Sie sagen, und schreibt es mit, während Sie sprechen.",
+      "point1": "Sie starten und beenden die Aufnahme selbst",
+      "point2": "Das Gesprochene wird auf Ihrem Computer in Text umgewandelt"
+    },
+    "watchFolder": {
+      "name": "Ordner überwachen",
+      "heading": "Ein Transkript für jede neue Aufnahme",
+      "body": "Legen Sie eine Aufnahme in einen Ordner. Der Text dazu erscheint daneben.",
+      "point1": "Ihre Dateien bleiben, wie sie sind",
+      "point2": "Kostenlos, und das Audio verlässt nie Ihren Computer"
+    },
+    "typeByVoice": {
+      "name": "Spracheingabe",
+      "heading": "Sprechen statt tippen",
+      "body": "Drücken Sie eine Taste und sprechen Sie. Arroxy schreibt das Gesagte in die App, in der Sie gerade sind.",
+      "point1": "Funktioniert in jeder App",
+      "point2": "Das Gesprochene wird auf Ihrem Computer in Text umgewandelt"
+    },
+    "findMistakes": {
+      "name": "Fehler finden",
+      "heading": "Lassen Sie eine KI die Fehler finden",
+      "body": "Eine KI markiert in einem Transkript die Wörter, die wahrscheinlich falsch erkannt wurden, und schlägt jeweils ein besseres vor.",
+      "point1": "Sie sagen zu jedem Vorschlag Ja oder Nein",
+      "point2": "Sie entscheiden, welches KI-Modell sucht, etwa ein kleines kostenloses"
+    },
+    "makeTranscripts": {
+      "name": "Transkript erstellen",
+      "heading": "Nachlesen, was in einem Video ohne Untertitel gesagt wird",
+      "body": "Arroxy hört sich auf Ihrem Computer ein Video oder eine Audiodatei an und schreibt auf, was gesagt wird.",
+      "point1": "Kostenlos, und das Audio verlässt nie Ihren Computer",
+      "point2": "Funktioniert mit Downloads und mit Ihren eigenen Dateien"
+    },
+    "translateTexts": {
+      "name": "Transkript übersetzen",
+      "heading": "In Ihrer eigenen Sprache lesen",
+      "body": "Arroxy setzt unter jede Zeile eines Transkripts eine Übersetzung.",
+      "point1": "Übersetzt auf Ihrem Computer oder von einer KI Ihrer Wahl",
+      "point2": "Der Originaltext bleibt daneben stehen"
+    },
+    "askVideo": {
+      "name": "Fragen zum Video",
+      "heading": "Fragen, was in einem Video gesagt wird",
+      "body": "Stellen Sie eine Frage, und eine KI Ihrer Wahl antwortet anhand des Transkripts des Videos.",
+      "point1": "Nutzen Sie ein Modell auf Ihrem Computer, Ihr eigenes Konto oder Ihren eigenen Schlüssel",
+      "point2": "Nichts wird gesendet, bevor Sie fragen"
+    },
+    "openFiles": {
+      "name": "Dateien öffnen",
+      "heading": "Eine Video- oder Audiodatei von Ihrer Festplatte öffnen",
+      "body": "Öffnen Sie eine einzelne Datei, ohne ihren Ordner hinzuzufügen, und lesen Sie, was darin gesagt wird.",
+      "point1": "Die Datei bleibt unverändert, wo sie ist",
+      "point2": "Sie bleibt in der Bibliothek unter „Geöffnete Dateien“"
+    },
+    "artists": {
+      "name": "Interpreten",
+      "heading": "Eine Seite für jeden Interpreten",
+      "body": "Die Alben und Songs, die Sie von einem Interpreten haben, an einem Ort.",
+      "point1": "Ihre eigenen Musikordner sind auch dabei",
+      "point2": "Nichts einzurichten: Arroxy liest die Namen in den Dateien"
+    },
+    "favourites": {
+      "name": "Favoriten",
+      "heading": "Favoriten und Ihre eigenen Sammlungen",
+      "body": "Markieren Sie Ihre Favoriten mit einem Herz und gruppieren Sie Videos, Songs und Kurse in benannten Sammlungen.",
+      "point1": "Ein Element kann in mehreren Sammlungen sein",
+      "point2": "Ihre Dateien bleiben, wo sie sind"
+    },
+    "fromOtherApps": {
+      "name": "Aus anderen Apps",
+      "heading": "Übernehmen, was eine andere App gespeichert hat",
+      "body": "Arroxy findet, was andere Downloader auf diesem Computer gespeichert haben, und zeigt es in der Bibliothek an.",
+      "point1": "Nichts wird verschoben oder kopiert",
+      "point2": "Arroxy lädt dieselben Inhalte nicht noch einmal herunter"
+    },
+    "everyFormat": {
+      "name": "Alle Formate spielen",
+      "heading": "Alte Videos laufen auch hier",
+      "body": "AVI, WMV und andere Formate laufen in Arroxy und werden während der Wiedergabe konvertiert.",
+      "point1": "Ihre Dateien bleiben, wie sie sind",
+      "point2": "Bis dahin werden sie in Ihrem eigenen Player geöffnet"
     }
   },
   "canDo": {
@@ -3140,11 +3986,28 @@
       "name": "Datei kürzen oder konvertieren",
       "what": "Öffnen Sie das Menü ⋯ eines fertigen Videos: „Kürzen“, „Audio extrahieren“ oder „Konvertieren“. Sie erhalten eine Kopie, und das Video bleibt erhalten."
     },
+    "own_folder": {
+      "name": "Videos, die Sie schon haben",
+      "what": "Klicken Sie in der Bibliothek auf „Ordner hinzufügen…“. Ihre eigenen Videos und Ihre Musik erscheinen neben Ihren Downloads, und Arroxy ändert die Dateien nie."
+    },
+    "course": {
+      "name": "Einen Kurs machen",
+      "what": "Fügen Sie der Bibliothek einen Ordner mit Lektionen hinzu und klicken Sie dann auf „Als Kurs anzeigen“. Die Lektionen werden nacheinander abgespielt, und Arroxy merkt sich, wo Sie aufgehört haben. Sind die Dateien nummeriert, wird der Ordner von selbst zum Kurs."
+    },
+    "note": {
+      "name": "Notizen beim Ansehen",
+      "what": "Drücken Sie N oder klicken Sie im Player auf den Stift, und schreiben Sie los. Die Notiz wird mit Zeit und Bild in einem Ordner Ihrer Wahl gespeichert."
+    },
+    "said": {
+      "name": "Finden, wo etwas gesagt wurde",
+      "what": "Suchen Sie in „Transkripte“ nach einem Wort. Arroxy zeigt die Videos, in denen es gesagt wird, und öffnet ein Video direkt an dieser Stelle."
+    },
     "group": {
       "ways": "Wege zum Download",
       "just": "Nur das, was Sie möchten",
       "meanwhile": "Während Sie etwas anderes tun",
-      "after": "Nach dem Download"
+      "after": "Nach dem Download",
+      "library": "In Ihrer Bibliothek"
     },
     "more": "Und noch mehr",
     "go": {
@@ -3156,6 +4019,9 @@
       "profile": "„Nur Audio“ anzeigen",
       "more": "In „Downloads“ anzeigen",
       "lastVideo": "Letztes Video öffnen",
+      "library": "Bibliothek öffnen",
+      "folders": "„Ordner“ öffnen",
+      "transcripts": "„Transkripte“ öffnen",
       "inApp": "Das finden Sie in der Arroxy-App auf Ihrem Computer."
     },
     "smaller": {
@@ -3188,7 +4054,13 @@
       "line2": "Wir nehmen 500 Gramm Mehl und etwas Salz.",
       "line3": "Jetzt das Wasser, nicht zu kalt.",
       "line4": "Noch etwas Mehl auf den Tisch, damit nichts klebt.",
-      "line5": "Jetzt eine Stunde ruhen lassen."
+      "line5": "Jetzt eine Stunde ruhen lassen.",
+      "folder": "Familienvideos",
+      "course": "Gitarre für Anfänger",
+      "lesson1": "Die Gitarre richtig halten",
+      "lesson2": "Die ersten Akkorde",
+      "lesson3": "Ein ganzes Lied",
+      "noteText": "Daumen hinter den Hals"
     },
     "used": "Nutzen Sie bereits"
   },
@@ -3258,6 +4130,22 @@
       "lead": "Auf Ihrem Bildschirm ist Platz für die Tabelle.",
       "text": "Darin sehen Sie mehr Downloads auf einmal, mit Größe, Geschwindigkeit und Ordner.",
       "try": "Tabelle ausprobieren"
+    },
+    "own_folder": {
+      "lead": "Sie haben schon Videos auf Ihrem Computer?",
+      "text": "Fügen Sie den Ordner in der Bibliothek hinzu: Die Videos erscheinen dann neben Ihren Downloads."
+    },
+    "course": {
+      "lead": "Sie lernen mit Videos?",
+      "text": "Fügen Sie in der Bibliothek einen Ordner mit Lektionen hinzu und lassen Sie ihn als Kurs anzeigen: Die Lektionen werden der Reihe nach abgespielt, und Arroxy merkt sich, wo Sie aufgehört haben."
+    },
+    "note": {
+      "lead": "Sie möchten sich einen Moment merken?",
+      "text": "Drücken Sie N, während in der Bibliothek ein Video läuft, und schreiben Sie eine Notiz. Zeit und Bild werden mitgespeichert."
+    },
+    "said": {
+      "lead": "Sie suchen etwas, das in einem Video gesagt wurde?",
+      "text": "Suchen Sie in „Transkripte“ danach: Arroxy zeigt die Videos, in denen es gesagt wird, und die Stellen."
     }
   },
   "crash": {
@@ -3318,7 +4206,11 @@
       "embed_chapters": "Kapitel können dieser Datei noch nicht direkt hinzugefügt werden. Deaktivieren Sie die Kapitel, um fortzufahren.",
       "unsquare_cover": "In der Datei selbst kann das quadratische Cover noch nicht auf seine ursprüngliche Form zurückgesetzt werden. Behalten Sie das quadratische Cover, um fortzufahren.",
       "repack": "Diese Datei kann noch nicht direkt in dieses Containerformat umgepackt werden: Einer ihrer Streams würde neu kodiert oder entfernt. Wählen Sie ein anderes Containerformat, um fortzufahren."
-    }
+    },
+    "several": "{count, plural, one {# Datei} other {# Dateien}}",
+    "copiesNote": "Erstellt neben jeder Datei eine Kopie; die Dateien selbst bleiben, wie sie sind.",
+    "notOfSeveral": "Diese Optionen würden die Datei selbst ändern. Bearbeiten Sie die Dateien einzeln oder wählen Sie ein anderes Format.",
+    "makeCopies": "Kopien erstellen"
   },
   "askLanguage": {
     "ask": "Den Machern von Arroxy mitteilen, dass Sie Arroxy auf {language} möchten? Gesendet werden der Code dieser Sprache, Ihre Arroxy-Version, Ihr System und die Sprache, in der Sie Arroxy verwenden, sonst nichts.",
@@ -3418,5 +4310,64 @@
     "anyway": "Trotzdem herunterladen",
     "added": "Hinzugefügt",
     "unread": "Arroxy konnte nicht ermitteln, welche es sind."
+  },
+  "playing": {
+    "play": "Abspielen",
+    "playIt": "„{title}“ abspielen",
+    "show": "Details anzeigen",
+    "next": "Nächstes",
+    "before": "Vorheriges",
+    "float": "Video über der Seite anzeigen",
+    "close": "Stoppen und schließen",
+    "upNext": "Als Nächstes: {title}",
+    "startNow": "Jetzt abspielen",
+    "cancel": "Abbrechen",
+    "nothing": "Nichts darin lässt sich abspielen",
+    "goOn": "Weitermachen",
+    "left": "noch {time}",
+    "progress": "{count, number} von {total, number} {how, select, played {abgespielt} other {angesehen}}",
+    "part": "{word, select, lessons {Lektion} tracks {Titel} episodes {Folge} videos {Video} other {Element}} {number, number}: {title}",
+    "seen": "Bis zum Ende abgespielt",
+    "takeOff": "„{title}“ aus dieser Reihe entfernen",
+    "heading": "Wiedergabe",
+    "mark": "Als abgespielt markieren",
+    "unmark": "Als nicht abgespielt markieren",
+    "markAll": "Alles in „{title}“ als abgespielt markieren",
+    "unmarkAll": "Alles in „{title}“ als nicht abgespielt markieren",
+    "backBy": "{count, plural, one {# Sekunde zurück} other {# Sekunden zurück}}",
+    "onBy": "{count, plural, one {# Sekunde vor} other {# Sekunden vor}}",
+    "volume": "Lautstärke",
+    "volumeIs": "Lautstärke {volume}",
+    "silent": "Stumm",
+    "more": "Player-Einstellungen",
+    "skipSilence": "Stille überspringen",
+    "skipSilenceHint": "Stille Stellen laufen mit 4×",
+    "subtitles": {
+      "heading": "Untertitel",
+      "size": "Größe",
+      "up": "Höhe",
+      "ground": "Dunkler Hintergrund",
+      "shift": "Zeitversatz",
+      "shiftIs": "{seconds, number, ::sign-except-zero .0} s",
+      "earlier": "0,1 Sekunden früher",
+      "later": "0,1 Sekunden später",
+      "shiftNone": "Ursprüngliche Untertitelzeiten wiederherstellen",
+      "second": "Zweite Sprache",
+      "secondNone": "Keine",
+      "sample": "So sehen Untertitel aus"
+    },
+    "inDetails": "In den Details",
+    "sideHint": "Neben der Liste",
+    "largeHint": "Füllt die Seite und verdeckt die Liste",
+    "bringBack": "Video hier anzeigen",
+    "note": "Notiz",
+    "noteAt": "Notiz bei {time}",
+    "notePlaceholder": "Notiz schreiben",
+    "noteWithPicture": "Mit dem Bild",
+    "noteSave": "Speichern",
+    "noteFolder": "Arroxy speichert Notizen in einem Ordner Ihrer Wahl, etwa in einem Obsidian-Vault.",
+    "notes": "Ihre Notizen",
+    "noteGoTo": "Zu {time} springen",
+    "notesOpen": "Notiz öffnen"
   }
 }

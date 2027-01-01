@@ -32,6 +32,7 @@
     "searchThese": "搜索这些{word, select, lessons {课} tracks {曲目} episodes {单集} videos {视频} other {项目}}",
     "unit": "{count, plural, other {项}}",
     "chip": {
+      "media": "全部",
       "videos": "视频",
       "music": "音乐",
       "podcasts": "播客",
@@ -62,6 +63,7 @@
       "files": "文件"
     },
     "things": "{count, plural, other {# {word, select, lessons {节课} tracks {首曲目} episodes {集} videos {个视频} other {个项目}}}}",
+    "sectionCount": "{count, number}，共 {total, number}",
     "thingsOf": "{count}/{total, plural, other {# {word, select, lessons {节课} tracks {首曲目} episodes {集} videos {个视频} other {个项目}}}}",
     "ofAll": "{count}，共 {total}",
     "missing": "{count, plural, other {# 个未下载成功}}",
@@ -107,7 +109,8 @@
       "takenOut": "没有已移出的内容",
       "takenOutBody": "移出媒体库的内容会一直留在这里，直到你将它移回；文件仍在原处。",
       "missing": "没有缺少的内容",
-      "list": "此列表中没有内容"
+      "list": "此列表中没有内容",
+      "notNamed": "这里没有名称包含“{text}”的内容。"
     },
     "fact": {
       "has": "包含",
@@ -135,6 +138,7 @@
       "staying": "{count, plural, other {# 个会保留}}",
       "stays": "{title}：{why}",
       "more": "{count, plural, other {还有 # 个}}",
+      "yours": "{count, plural, =1 {你自己的一个文件会留在原处。} other {你自己的 # 个文件会留在原处。}}",
       "unknown": "{count, plural, =0 {将较早的内容也移到回收站} other {将较早的 # 个也移到回收站}}",
       "unknownWhy": "{count, plural, =1 {在 Arroxy 开始记录你自己添加了哪些内容之前，它就已在这里，因此会保留，除非你选择移动。} other {在 Arroxy 开始记录你自己添加了哪些内容之前，它们就已在这里，因此会保留，除非你选择移动。}}",
       "why": {
@@ -156,7 +160,15 @@
     },
     "toast": {
       "takenOut": "{count, plural, =1 {已将“{title}”移出媒体库。文件会保留。} other {已将 # 项移出媒体库。文件会保留。}}",
-      "getting": "{count, plural, other {正在下载缺少的 # 个}}"
+      "getting": "{count, plural, other {正在下载缺少的 # 个}}",
+      "allSaid": "它们已有转写文稿，或者没有可用来生成转写文稿的内容。",
+      "allTranslated": "{count, plural, =1 {无需翻译：它已有{language}文本。} other {无需翻译：它们都已有{language}文本。}}",
+      "translating": "{count, plural, =1 {已经开始将它翻译成{language}。} other {已有 # 个正在翻译成{language}。}}",
+      "noneToMake": "它们目前在这台电脑上都没有视频。",
+      "copies": "{count, plural, =1 {正在生成 # 个文件。完成后，它会和对应的视频一起显示。} other {正在生成 # 个文件。完成后，每个文件都会和对应的视频一起显示。}}",
+      "copiesSome": "{count, plural, other {正在生成 # 个文件。}}{kept, plural, =1 {有 # 个保持不变，因为这些选项会更改文件本身。请在它的详情中进行更改。} other {有 # 个保持不变，因为这些选项会更改文件本身。请在各自的详情中进行更改。}}",
+      "copiesNone": "未生成副本：这些选项会更改文件本身。请在各自的详情中进行更改。",
+      "copiesUnknown": "处理到 {count}/{all} 时，Arroxy 停止了响应。生成其余文件之前，请先在“下载”中查看。"
     },
     "viewAs": {
       "pictures": "图片"
@@ -177,10 +189,18 @@
       "more": "{name} 的更多操作",
       "only": "仅显示此文件夹",
       "syncOne": "同步此文件夹",
+      "makeCourse": "设为课程",
+      "openCourse": "打开",
+      "openCourseName": "打开“{name}”",
+      "courses": "其中的课程",
+      "moreCourses": "{count, plural, other {再显示 # 个}}",
       "forget": "{count, plural, other {清除 # 个未找到文件的记录}}",
+      "forgetAsk": "{count, plural, other {清除 # 个未找到文件的记录？}}",
+      "forgetYes": "清除",
       "readAgain": "{count, plural, other {再次尝试读取 # 个文件}}",
       "takeOut": "移出媒体库…",
       "takeOutAsk": "将“{name}”移出媒体库？",
+      "takeOutSays": "你的文件仍在原处，不会有任何改动，你的笔记也一样。Arroxy 会清除你在其中的播放记录，也不再记得哪些文件夹是课程。",
       "takeOutYes": "移出",
       "empty": "选择一个你已有的视频或音乐文件夹，其中的内容就会和你的下载一起显示在这里。",
       "in": "位于你的文件夹",
@@ -190,7 +210,97 @@
         "offline": "驱动器未连接"
       },
       "broken": "无法读取",
-      "dated": "文件日期"
+      "dated": "文件日期",
+      "manage": "管理你的文件夹"
+    },
+    "column": {
+      "what": "类型",
+      "single": "单项",
+      "lists": "列表",
+      "videos": "单个视频",
+      "songs": "歌曲",
+      "playlist": "播放列表",
+      "album": "专辑",
+      "channel": "频道",
+      "said": "说话内容",
+      "kept": "有转写文稿",
+      "none": "没有转写文稿",
+      "noneLong": "没有转写文稿",
+      "allSites": "全部 {count, number} 个网站",
+      "clear": "清除",
+      "order": "排序",
+      "on": "筛选条件，已启用 {count, number} 个",
+      "collections": "合集",
+      "hide": "隐藏筛选条件",
+      "show": "显示筛选条件"
+    },
+    "order": {
+      "newest": "最新的在前",
+      "oldest": "最早的在前",
+      "name": "按名称",
+      "name_back": "按名称倒序",
+      "largest": "最大的在前",
+      "smallest": "最小的在前"
+    },
+    "makeTexts": "生成转写文稿",
+    "details": {
+      "read": "阅读",
+      "make": "制作",
+      "watchRead": "边看边读",
+      "listenRead": "边听边读",
+      "ask": "提问",
+      "searchIn": "在其中搜索",
+      "beside": "配套文件",
+      "besideMore": "{count, plural, other {还有 # 个文件}}",
+      "besideRest": "{count, plural, other {它的文件夹中还有 # 个文件}}",
+      "comesFrom": "来源",
+      "holds": "包含的内容",
+      "downloaded": "下载时间：{day}",
+      "madeOn": "在 Arroxy 中生成：{day}",
+      "theirs": "你的媒体库中有 {count, plural, other {# 项}}来自他们的内容 · {site}",
+      "allInFolder": "显示其中的全部内容",
+      "again": "重新下载",
+      "againHint": "换个质量、加上字幕，或使用其他预设",
+      "madeFrom": "来源文件",
+      "madeOfIt": "由它生成的内容",
+      "transcripts": "{count, plural, other {转写文稿}}",
+      "transcriptsToo": "转写文稿和译文",
+      "others": "它的其他文件",
+      "hasTranscript": "有转写文稿",
+      "goOnWith": "继续播放第 {number, number} {word, select, lessons {课} tracks {首曲目} episodes {集} videos {个视频} other {个项目}}",
+      "goOn": "继续播放"
+    },
+    "translate": {
+      "title": "翻译成哪种语言？",
+      "what": "这里只翻译已有的转写文稿。译文会显示在每句原文下方。"
+    },
+    "pdf": {
+      "read": "在这里阅读",
+      "close": "关闭文档",
+      "details": "详情",
+      "tools": "文档工具",
+      "page": "页码",
+      "ofPages": "共 {count, number} 页",
+      "pageName": "第 {page, number} 页",
+      "smaller": "缩小",
+      "larger": "放大",
+      "fit": "适合宽度",
+      "find": "在文档中查找",
+      "closeFind": "关闭查找",
+      "found": "{at, number}，共 {count, number}",
+      "looking": "正在查找…",
+      "notFound": "未找到",
+      "before": "上一个匹配项",
+      "next": "下一个匹配项",
+      "elsewhere": "在其他应用中打开",
+      "opening": "正在打开…",
+      "broken": "此文件已损坏，或不是 PDF，因此无法在这里显示。",
+      "failed": "无法读取此文档。",
+      "again": "重试",
+      "locked": "此文档设有密码。",
+      "password": "密码",
+      "wrongPassword": "这不是该文档的密码。",
+      "unlock": "打开"
     }
   },
   "transcripts": {
@@ -205,7 +315,317 @@
     "getAll": "{count, plural, =1 {为 # 个视频获取字幕…} other {为全部 # 个视频获取字幕…}}",
     "places": "说到这些词的位置",
     "morePlaces": "{count, plural, other {还有 # 处}}",
-    "description": "简介中"
+    "description": "简介中",
+    "about": "阅读并理解视频中说的内容，把学到的东西记入你的笔记",
+    "start": {
+      "library": {
+        "name": "从媒体库中选择",
+        "hint": "{count, plural, other {# 个有转写文稿}}",
+        "none": "还没有任何内容有转写文稿"
+      },
+      "openFiles": {
+        "name": "打开文件",
+        "hint": "视频或音频"
+      },
+      "record": {
+        "name": "录制通话",
+        "hint": "你和对方的声音"
+      },
+      "memo": {
+        "name": "语音笔记",
+        "hint": "你来说，Arroxy 来记"
+      },
+      "watch": {
+        "name": "监视文件夹",
+        "hint": "自动处理新录制的文件"
+      }
+    },
+    "open": "打开视频或音频文件",
+    "opening": "{count, plural, other {正在打开 # 个文件…}}",
+    "opened": "{count, plural, other {已打开 # 个文件}}",
+    "dropHint": "你也可以将文件拖放到此页面的任意位置。",
+    "dropInApp": "浏览器无法告诉 Arroxy 拖入的文件在哪里。请使用“打开文件”。",
+    "away": {
+      "not_found": "已移动或删除",
+      "offline": "它所在的驱动器未连接"
+    },
+    "takeOff": {
+      "title": "从你的文件中移除它？",
+      "body": "文件本身仍在原处。",
+      "yes": "移除"
+    },
+    "read": "在“转写文稿”中打开",
+    "set": {
+      "have": "{count}/{total} 有转写文稿",
+      "search": "在{count, plural, =1 { # {word, select, lessons {节课} tracks {首曲目} episodes {集} videos {个视频} other {个项目}}} other {全部 # {word, select, lessons {节课} tracks {首曲目} episodes {集} videos {个视频} other {个项目}}}}中搜索",
+      "allHave": "{count, plural, =1 {其中的一个已有转写文稿} other {全部 # 个都有转写文稿}}",
+      "noneYet": "还没有转写文稿",
+      "none": "其中的内容都还没有下载。",
+      "export": "全部导出",
+      "ask": "摘要和对话",
+      "steps": "此列表中的其他内容",
+      "before": "列表中的上一个",
+      "after": "列表中的下一个",
+      "place": "{place}，共 {total}",
+      "translate": "{count, plural, =1 {翻译} other {翻译全部 # 个}}",
+      "translateThose": "{count, plural, =1 {翻译有转写文稿的那一个} other {翻译有转写文稿的 # 个}}"
+    },
+    "last": {
+      "name": "最近阅读",
+      "all": "在媒体库中查看全部",
+      "stopped": "停在 {at}，共 {length}",
+      "remove": "从“最近阅读”中移除"
+    }
+  },
+  "making": {
+    "none": "此视频还没有转写文稿。",
+    "how": "优先使用网站的字幕。没有字幕时，Arroxy 会在这台电脑上识别音频中的语音，并写下其中说的内容，完全免费。",
+    "howSound": "Arroxy 会在这台电脑上识别音频中的语音，并写下其中说的内容，完全免费。",
+    "takes": "首次使用时会下载 {model}，约 {size}。之后无需联网。",
+    "once": "每种语言只需下载这一次。",
+    "one": "正在生成转写文稿",
+    "oneTranslation": "正在翻译转写文稿",
+    "many": "正在生成转写文稿：{done}/{total}",
+    "rest": "其余的正在等待",
+    "stopAll": "{count, plural, =1 {停止} other {停止全部 # 个}}",
+    "work": "正在生成转写文稿",
+    "held": "{count, plural, other {有 # 个正在等待}}：你继续下载后，才会向网站请求字幕。",
+    "ended": "{count, plural, other {# 个未能获得所需的转写文稿或译文}}",
+    "again": "重试",
+    "dismiss": "忽略",
+    "all": "{count, plural, =1 {生成转写文稿} other {为全部 # 个生成转写文稿}}",
+    "list": "{count, plural, other {# 项已完成的下载还没有转写文稿。}}",
+    "listNone": "这里已完成的下载都有转写文稿。",
+    "started": "正在生成转写文稿。你可以继续使用 Arroxy。",
+    "startedTranslating": "正在翻译转写文稿。你可以继续使用 Arroxy。",
+    "state": {
+      "waiting": "排队中",
+      "paused": "等待你继续下载",
+      "asking_site": "正在向网站请求字幕",
+      "getting_model": "正在下载语音识别模型",
+      "language_needed": "说的是哪种语言？",
+      "writing": "正在识别语音",
+      "writingDone": "正在识别语音 · {percent}",
+      "translating": "正在翻译成{language}"
+    },
+    "why": {
+      "stopped": "已停止。未生成转写文稿。",
+      "restarted": "Arroxy 在完成之前关闭了。",
+      "site": "网站没有回应字幕请求。",
+      "no_sound": "此文件没有音频。",
+      "no_speech": "其中没有说话内容。",
+      "no_text": "没有可翻译的转写文稿。",
+      "no_model": "这台电脑上没有能足够准确地识别{language}的模型。",
+      "model_failed": "无法下载语音识别模型。",
+      "away": "文件不在原位置，或它所在的驱动器未连接。",
+      "ai": "AI 没有回答。",
+      "failed": "出了点问题。"
+    },
+    "language": {
+      "ask": "说的是哪种语言？",
+      "askGuess": "这里说的是{language}吗？",
+      "guess": "网站没有说明。这是 Arroxy 的猜测。",
+      "noGuess": "网站没有说明，Arroxy 也无法判断。",
+      "why": "{count, plural, other {网站没有说明 # 个视频中说的是哪种语言。}}",
+      "many": "{count, plural, other {# 个视频}}正在等待你指明说的是哪种语言。",
+      "yes": "是，{language}",
+      "another": "其他语言",
+      "wrong": "不是{language}？",
+      "pick": "选择语言",
+      "gets": "需下载 {size}",
+      "none": "这里没有能足够准确地识别它的模型",
+      "noMatch": "没有找到这个名称的语言。",
+      "for": {
+        "each": "分别选择",
+        "all": "统一选择"
+      },
+      "yours": "你的选择",
+      "guessed": "Arroxy 的猜测",
+      "cantTell": "Arroxy 无法判断",
+      "allSpeak": "{count, plural, =1 {说的是} other {全部 # 个说的都是}}",
+      "left": "{count, plural, other {# 个要等你选择语言后才会开始。}}"
+    },
+    "ask": {
+      "who": "向 {name} 提问？",
+      "whoNow": "尚未发送任何内容。现在会由这个 AI 回答{costs, select, true {，它可能会向你收费} other {}}。",
+      "model": "下载语音识别模型？",
+      "many": "{count, plural, =1 {生成转写文稿？} other {生成 # 份转写文稿？}}",
+      "again": "{count, plural, other {重试 # 份文本？}}",
+      "captions": "优先使用网站的字幕。没有字幕时，Arroxy 会在这台电脑上识别音频中的语音。",
+      "sound": "Arroxy 会在这台电脑上识别音频中的语音，并写下其中说的内容。",
+      "length": "音频",
+      "hours": "{count, plural, =0 {不到 1 小时} other {# 小时}}",
+      "unknown": "{count, plural, other {# 个时长未知}}",
+      "goOn": "网站有字幕的部分无需识别，因此实际会更少。你可以继续使用电脑。",
+      "first": "先下载",
+      "size": "{model}，约 {size}",
+      "once": "每种语言只需一次。之后无需联网。",
+      "stop": "你可以随时停止。已完成的会保留。",
+      "yes": "{count, plural, other {生成转写文稿}}",
+      "goOnSound": "你可以继续使用电脑。",
+      "translate": "{count, plural, other {翻译 # 份转写文稿？}}",
+      "byAi": "{some, select, true {由 AI 翻译其中 {count} 份} other {{count, plural, =1 {由 AI 翻译} other {全部由 AI 翻译}}}}{costs, select, true {，可能会产生费用} other {}}。",
+      "ai": "AI 模型",
+      "long": "时长"
+    },
+    "manyTranslations": "正在翻译转写文稿：{done}/{total}"
+  },
+  "text": {
+    "words": "说话内容",
+    "search": "搜索",
+    "found": "{count, plural, other {# 句包含搜索的词}}",
+    "reading": "正在读取文本…",
+    "none": "此文件还没有转写文稿。",
+    "wentOn": "从 {time} 继续",
+    "fromStart": "从头开始",
+    "playFrom": "从 {time} 开始播放",
+    "toNow": "显示正在说的这一句",
+    "menu": "这个词或这句话",
+    "what": "这个词或整句话",
+    "wholeLine": "整句",
+    "wordBefore": "上一个词",
+    "wordAfter": "下一个词",
+    "playAgain": "再放一遍",
+    "explain": "解释",
+    "copy": "复制",
+    "copied": "已复制",
+    "byLine": "逐句播放",
+    "place": "视频中的位置",
+    "speed": "速度：{speed}",
+    "soundOn": "取消静音",
+    "soundOff": "静音",
+    "wordsOn": "在视频上显示文字",
+    "wordsOff": "隐藏视频上的文字",
+    "cant": "Arroxy 无法显示此视频",
+    "playHere": "在这里播放",
+    "offline": "它所在的驱动器未连接",
+    "gone": "文件不在原位置",
+    "cantHint": "你仍然可以阅读和搜索文本。",
+    "unheard": "此窗口无法播放它的音频。",
+    "openElsewhere": "在你的播放器中打开",
+    "video": {
+      "where": "视频大小",
+      "side": "文本旁边",
+      "sideHint": "大部分空间留给文本",
+      "large": "大画面",
+      "largeHint": "适合观看，文本在旁边",
+      "float": "悬浮",
+      "floatHint": "可放在任意位置的小窗口",
+      "sound": "仅音频",
+      "soundHint": "底部的控制条",
+      "show": "显示视频",
+      "size": "拖动可更改大小。按方向键可移动视频，按住 Shift 再按方向键可调整大小。"
+    },
+    "sides": {
+      "summary": "摘要",
+      "chat": "对话",
+      "open": "摘要和对话",
+      "close": "关闭摘要和对话"
+    },
+    "edit": "编辑",
+    "fix": "纠错",
+    "speakers": "说话人",
+    "makeVideo": "制作视频",
+    "inDownloads": "在“下载”中显示",
+    "export": {
+      "button": "导出",
+      "title": "导出",
+      "looks": "内容预览",
+      "kind": "要生成的内容",
+      "document": "文档",
+      "subtitles": "字幕",
+      "video": "视频",
+      "format": "格式",
+      "times": "带时间",
+      "words": "要保存的内容",
+      "original": "原文",
+      "both": "两者都要",
+      "save": "保存",
+      "copyOnly": "Arroxy 无法保存到此文件旁边：它在你自己的文件夹中，或者目前找不到。请改为复制文本。"
+    },
+    "translate": {
+      "button": "翻译",
+      "here": "{name}，在这台电脑上",
+      "noMain": "尚未设置 AI 主模型",
+      "there": "已翻译",
+      "noLanguage": "没有找到匹配的语言。",
+      "weak": "{name} 翻译成{language}时可能不够准确",
+      "aiBetter": "AI 模型可能翻译得更好。",
+      "anyway": "仍然翻译",
+      "another": "其他语言",
+      "stop": "停止",
+      "again": "重试",
+      "hide": "隐藏译文",
+      "not": "未翻译",
+      "which": "这段文本是什么语言？",
+      "some": "{count, plural, other {# 句未翻译}}",
+      "other": "其他模型…",
+      "redo": "选择模型重新翻译…",
+      "earlier": "根据较早的转写文稿生成",
+      "anew": "重新翻译"
+    },
+    "note": {
+      "save": "保存到 {app}",
+      "saved": "已保存到 {app}",
+      "other": "其他应用或文件夹",
+      "folder": "笔记文件夹",
+      "pick": "选择文件夹…",
+      "change": "更改文件夹…",
+      "how": "每个视频都会在此文件夹中有一份 Markdown 笔记，Arroxy 会将新内容添加到笔记末尾。此文件夹可以是你的 Obsidian 仓库，也可以是仓库中的一个文件夹。无需打开 Obsidian。",
+      "whole": "全文，每个部分都标有时间。",
+      "both": "全文及其译文，每个部分都标有时间。",
+      "ok": "保存",
+      "here": "将笔记保存在这里"
+    },
+    "ask": {
+      "forSummary": "十秒了解整个视频",
+      "summaryHint": "点击每个要点，可跳转到视频中说到它的时刻。",
+      "write": "生成摘要",
+      "forChat": "关于这个视频，什么都可以问",
+      "forExplain": "让 AI 解释一个词或一句话",
+      "pickFirst": "先选择由谁来回答：你已在使用的程序（例如 Claude Code）、你电脑上的免费模型，或你自己的密钥。在你提问之前，不会发送任何内容。",
+      "lookAgain": "重新检查",
+      "goesTo": "你提问时，视频中说的内容会发送给 {name}。",
+      "goesToApp": "你提问时，{name} 会收到视频中说的内容。",
+      "goesToOther": "你提问时，视频中说的内容会发送给另一台电脑上的 {name}。",
+      "goesToCosts": "你提问时，视频中说的内容会发送给 {name}，它可能会向你收费。",
+      "language": "选择语言",
+      "whichLanguage": "用哪种语言？",
+      "yours": "你的语言",
+      "allLanguages": "所有语言",
+      "writtenIn": "语言：{language}",
+      "reading": "{by} 正在阅读转写文稿",
+      "writing": "{by} 正在撰写",
+      "stop": "停止",
+      "stopped": "尚未写完就已停止。",
+      "again": "重新提问",
+      "anew": "重新生成",
+      "by": "由 {by} 生成",
+      "canRead": "{name} 可以读取全部内容。",
+      "use": "使用 {name}",
+      "trouble": {
+        "missing": "{by} 不在这台电脑上，或已关闭。",
+        "outdated": "{by} 的版本太旧，Arroxy 无法安全地向它提问。请先更新。",
+        "signed_out": "{by} 未登录，或密钥未被接受。",
+        "limit": "{by} 已达到用量限制。",
+        "unreachable": "无法连接 {by}。",
+        "no_such_model": "{by} 已不再提供。请选择其他模型。",
+        "too_long": "此视频的文本太长，超出 {by} 能读取的长度。",
+        "changed": "{by} 的地址在此期间已更改，或现在可能会产生费用，因此未发送任何内容。",
+        "failed": "{by} 没有回答。"
+      },
+      "chatHint": "回答以视频中说的内容为依据，并标出每个要点的时间。",
+      "ready": "快捷提问",
+      "ask": "就这个视频提问",
+      "send": "提问",
+      "newChat": "新对话",
+      "newTitle": "开始新对话？",
+      "newBody": "{count, plural, =1 {将永久删除你的问题及其回答。} other {将永久删除你的 # 个问题及其回答。}}摘要会保留。",
+      "newNo": "保留此对话",
+      "newYes": "新对话",
+      "more": "继续追问",
+      "about": "关于 {time} 处说的内容：{question}"
+    }
   },
   "agents": {
     "title": "MCP 服务器",
@@ -1448,7 +1868,9 @@
       "source": {
         "uploaded": "来自上传者提供的字幕",
         "automatic": "来自网站自动生成的字幕",
-        "file": "来自你的文件内嵌或附带的字幕"
+        "file": "来自你的文件内嵌或附带的字幕",
+        "speech": "根据音频转写",
+        "translated": "译文"
       },
       "made": "生成于 {when}",
       "find": "在转写文稿中查找",
@@ -1824,6 +2246,12 @@
     "rework": {
       "title": "{count, plural, other {重新生成 # 个下载的文件？}}",
       "body": "这些文件会按你最新的选择更改；旧文件将移到回收站。"
+    },
+    "forgets": {
+      "line": "将永久删除：{what}。",
+      "texts": "{count, plural, other {# 份由 Arroxy 生成的转写文稿}}",
+      "summaries": "{count, plural, other {# 份摘要}}",
+      "chats": "{count, plural, other {# 个对话}}"
     }
   },
   "profiles": {
@@ -1918,6 +2346,8 @@
       "computer": "这台电脑",
       "library": "媒体库",
       "explore": "探索",
+      "ai": "AI 功能",
+      "voice": "语音输入",
       "downloads": "下载",
       "speed": "速度",
       "limits": "网站限制",
@@ -2141,6 +2571,7 @@
     },
     "other": "其他",
     "movedFiles": "被移动的文件",
+    "notesGroup": "笔记",
     "lookInHint": "Arroxy 生成的文件被移动或重命名后，Arroxy 会在这些文件夹以及用于保存下载文件的文件夹中查找该文件。对已移动的文件使用“指定文件位置”时，其所在文件夹会添加到这里。",
     "lookInAdd": "添加文件夹…",
     "lookInAddTitle": "添加用于查找文件的文件夹",
@@ -2253,6 +2684,8 @@
       "reset": "恢复出厂 初始化 清空 清除 删除 重新开始 还原",
       "encoders": "crf cq 比特率 编码器 压制 画质",
       "title_language": "youtube 标题 翻译 自动翻译 机翻 原标题 原文 中文标题 英文标题",
+      "your_languages": "翻译 译文 摘要 总结 解释 回答 语言 母语",
+      "notes_folder": "obsidian 仓库 markdown md 笔记 导出 保存位置",
       "load_limit": "播放列表 批量 数量 每次加载",
       "speed_limit": "限速 带宽 网速 太慢 占网速 mbps",
       "route": "vpn 代理 梯子 翻墙 科学上网 socks http tor 网络",
@@ -2281,13 +2714,239 @@
       },
       "site_key": {
         "tumblr": "api 密钥"
-      }
+      },
+      "aiServices": "ai 人工智能 大模型 chatgpt openai claude anthropic codex opencode ollama lm studio openrouter api key 密钥 llm 本地模型 账号 登录",
+      "answers_model": "ai 大模型 llm 摘要 总结 问答 提问 对话 聊天 思考强度 深度思考 推理",
+      "answer_length": "ai 摘要 总结 回答 简短 详细 长短 字数 篇幅",
+      "ready_questions": "ai 对话 聊天 提示词 prompt 模板 快捷 常用问题 按钮 摘要 章节 测验",
+      "translator": "ai 翻译 译文 机翻 语言",
+      "play_in": "播放器 打开 vlc 双击 观看 收听 默认播放器"
     },
     "pinnedHint": "点击选项旁的图钉，可将它保留在此页面、“仅限本次”中，以及每个预设和下载的顶部。",
     "pinnedNone": "没有置顶任何选项。",
     "tips": "小提示",
     "canDoHint": "你可能还不知道的功能，每项都配有简短动画。",
-    "canDoOpen": "打开"
+    "canDoOpen": "打开",
+    "models": {
+      "title": "语音识别和翻译",
+      "hint": "在这台电脑上运行，免费，无需账号。首次需要时会自动下载所需内容。",
+      "speech": "语音转文字",
+      "translation": "翻译",
+      "notHere": "尚未下载到这台电脑",
+      "about": "由 {by} 开发。体积小，在任何电脑上都很快，而且只下载你用到的语言。",
+      "knows": "擅长 {good, plural, other {# 种语言}}{weak, plural, =0 {。} other {；另外 # 种可能不够准确。}}",
+      "add": "添加语言",
+      "unknown": "{model} 不支持这种语言。",
+      "lessExact": "可能不够准确",
+      "wrong": "不够准确：每 100 个词中约有 {wrong} 个会出错",
+      "remove": "从这台电脑中移除{languages}",
+      "getting": "正在下载{languages}",
+      "stop": "停止",
+      "failed": "无法下载{languages}。",
+      "noServer": "服务器没有发送文件。请稍后重试。",
+      "again": "重试",
+      "rest": "视频需要其他语言时，会自动下载。",
+      "ownAi": "你自己的 AI 也可以翻译：在翻译时选择它即可。",
+      "noRoom": "存放 Arroxy 数据的驱动器需要有 {size} 可用空间。",
+      "removeAll": "全部移除",
+      "noAnswer": "没有收到响应。请检查网络连接，或检查 VPN 或代理，然后重试。",
+      "gettingMore": "正在下载视频所需的内容",
+      "here": "已在这台电脑上",
+      "gettingOne": "正在下载",
+      "notSaved": "Arroxy 无法保存文件。请检查存放 Arroxy 数据的驱动器，然后重试。",
+      "voices": "朗读音色",
+      "bigger": "搜索更大的模型"
+    },
+    "ai": {
+      "services": "AI 服务",
+      "servicesHint": "它们可以撰写摘要、回答问题和翻译。想用几个就用几个。",
+      "checked": "上次检查：{when}",
+      "checkAll": "重新检查全部",
+      "add": "添加服务",
+      "group": {
+        "agent": "你的程序",
+        "computer": "在这台电脑上",
+        "key": "你添加的"
+      },
+      "standing": {
+        "off": "已关闭",
+        "checking": "正在检查…",
+        "signingIn": "正在登录…",
+        "needsKey": "需要密钥",
+        "ready": "就绪",
+        "running": "正在运行",
+        "keyWorks": "密钥有效",
+        "signedIn": "已登录 · {plan}",
+        "signedOut": "未登录",
+        "keyRefused": "密钥被拒绝",
+        "notInstalled": "未安装",
+        "notRunning": "未运行",
+        "noAnswer": "无法连接",
+        "limit": "已达到用量限制",
+        "limitUntil": "已达到用量限制，{time} 前不可用",
+        "outdated": "版本太旧",
+        "failed": "出了点问题"
+      },
+      "standsAs": "{name}：{state}",
+      "showEmail": "显示邮箱",
+      "version": "v{version}",
+      "more": "{name} 的更多操作",
+      "addAccount": "添加另一个账号",
+      "openSite": "访问网站",
+      "getIt": "获取 {name}",
+      "openKeys": "打开密钥页面",
+      "remove": "从 Arroxy 中移除",
+      "use": "使用 {name}",
+      "offHint": "已关闭。选择模型时，不会显示它的模型。",
+      "lookAgain": "重新检查",
+      "signIn": "登录",
+      "way": {
+        "signingIn": "正在等待你在浏览器中完成登录",
+        "signIn": "登录后即可使用",
+        "signInHint": "{name} 会在你的浏览器中打开它自己的页面。",
+        "signInThere": "请在终端中运行“opencode auth login”，然后重新检查。",
+        "keyRefused": "{name} 拒绝了此密钥",
+        "keyRefusedHint": "密钥可能输入有误，或已失效。请在下方粘贴另一个密钥。",
+        "needsKey": "{name} 需要密钥",
+        "needsKeyHint": "请在下方添加服务器所有者给你的密钥。",
+        "missing": "{name} 不在这台电脑上",
+        "missingHint": "请从它的网站安装，然后重新检查。",
+        "missingAppHint": "请从它的网站安装，在其中下载一个模型，然后重新检查。",
+        "outdated": "当前安装的 {name} 版本太旧",
+        "outdatedHint": "请更新它，然后重新检查。",
+        "notRunning": "{name} 未运行",
+        "openApp": "请打开它，然后重新检查。如果你还没有安装，请从它的网站获取。",
+        "startServer": "请打开它，转到 Developer 并启动它的服务器。如果你还没有安装，请从它的网站获取。",
+        "noAnswer": "无法连接 {name}",
+        "noAnswerHint": "请检查你的网络连接，然后重新检查。",
+        "noAnswerAddress": "请检查地址是否正确，以及服务器是否正在运行。",
+        "limit": "{name} 的额度暂时已用完",
+        "limitUntil": "它会在 {time} 自动恢复。在此之前，请选择其他模型。",
+        "limitHint": "它已达到用量限制，或账号余额已用完。在此期间，请选择其他模型。",
+        "failed": "{name} 目前无法回答",
+        "failedHint": "请稍后重新检查。"
+      },
+      "account": "Arroxy 会使用此账号提问，用量计入此账号的额度。",
+      "accountCosts": "使用你在 {name} 中的设置。回答可能会在那里产生费用。",
+      "accountName": "账号",
+      "manage": "管理",
+      "switchAccount": "切换账号",
+      "signOut": "退出登录",
+      "advanced": "高级",
+      "name": "名称",
+      "nameHint": "在你选择模型时显示",
+      "colour": "颜色",
+      "colourHint": "用于区分两个账号",
+      "colours": {
+        "none": "无颜色",
+        "blue": "蓝色",
+        "green": "绿色",
+        "orange": "橙色",
+        "pink": "粉色",
+        "purple": "紫色"
+      },
+      "address": "地址",
+      "addressOf": "{name} 的地址",
+      "addressForgets": "更改地址后，它的密钥会被清除",
+      "notAddress": "Arroxy 无法使用此地址。地址应类似于 https://example.com/v1。",
+      "notAddressOrKey": "Arroxy 无法将此密钥用于此地址。请完整复制两者。密钥只会发送到以 https 开头的地址，或你自己网络中的地址。",
+      "key": {
+        "name": "密钥",
+        "kept": "保存在这台电脑上，不会再次显示",
+        "maybe": "仅在服务器需要时填写",
+        "get": "从 {name} 获取密钥",
+        "paste": "粘贴密钥",
+        "field": "{name} 的密钥",
+        "connect": "连接",
+        "notOne": "这不是密钥。请只复制完整的密钥，不要包含其他内容，然后重新粘贴。",
+        "notHere": "Arroxy 无法在这里使用此密钥。请只复制完整的密钥，不要包含其他内容。密钥只会发送到以 https 开头的地址，或你自己网络中的地址。",
+        "replace": "替换",
+        "add": "添加密钥",
+        "forget": "清除"
+      },
+      "models": "模型",
+      "inCloud": "在云端，可能会产生费用",
+      "modelsHint": "请在“模型分工”下选择模型。",
+      "findModel": "查找模型",
+      "showAll": "{count, plural, =1 {显示唯一的模型} other {显示全部 {count, number} 个模型}}",
+      "showFewer": "收起",
+      "noMatch": "没有匹配的模型。",
+      "noModels": "{name} 没有提供任何模型。",
+      "noModelsApp": "{name} 还没有模型。请在其中下载一个，然后重新检查。",
+      "typeMore": "{count, plural, other {还有 {count, number} 个：输入名称即可查找}}",
+      "addHint": "你已有密钥的服务商，或你自己的 AI 服务器。",
+      "youPay": "你需按用量向 {name} 付费。",
+      "ownAddress": "你自己的服务器",
+      "ownAddressHint": "任何提供 OpenAI 兼容接口的服务器均可，例如 llama.cpp 或 vLLM。",
+      "nameIfAny": "名称（可选）",
+      "keyIfAny": "密钥（可选）",
+      "addIt": "添加",
+      "back": "返回",
+      "which": "模型分工",
+      "main": "主模型",
+      "mainHint": "撰写摘要和回答。你也可以在使用它的地方直接更改。",
+      "mistakes": "查找错误",
+      "mistakesHint": "通常小型免费模型就够用了。",
+      "sameAsMain": "与主模型相同",
+      "noMain": "还没有主模型。请在上方选择主模型，或在这里选择一个模型。",
+      "translating": "翻译",
+      "translatingHint": "对大多数视频来说，小型翻译模型就够用了。",
+      "ownTranslatorHint": "在这台电脑上运行，小巧且免费",
+      "noModelYet": "还没有模型",
+      "choose": "选择模型",
+      "modelFor": "{name}：{model}",
+      "answeredBy": "AI 模型：{model}",
+      "effort": "思考强度",
+      "effortHint": "强度越高，越能答好难题，但速度更慢，也会消耗更多额度",
+      "effortOf": "{model} 的思考强度",
+      "efforts": {
+        "low": "低",
+        "medium": "中",
+        "high": "高"
+      },
+      "noneYet": "还没有模型。请先设置 AI 服务。",
+      "serviceGone": "你选择的 AI 已被移除。请选择其他模型。",
+      "open": "AI 设置",
+      "setUp": "设置 AI",
+      "whose": {
+        "agent": "通过你的 {name}",
+        "computer": "在这台电脑上的 {name} 中",
+        "cloud": "在云端，通过 {name}",
+        "elsewhere": "在另一台电脑上的 {name} 中",
+        "key": "使用你的 {name} 密钥",
+        "address": "位于 {name}",
+        "second": "使用 {name}"
+      },
+      "translatedBy": "翻译模型：{model}",
+      "languages": {
+        "read": "你能阅读的语言",
+        "none": "还没有",
+        "first": "摘要和解释会使用{language}",
+        "makeFirst": "将{language}排在第一位",
+        "isFirst": "{language}，排在第一位",
+        "remove": "移除{language}",
+        "add": "添加"
+      },
+      "answers": "回答",
+      "length": "长度",
+      "lengthHint": "从下一份摘要或下一个回答起生效。解释始终简短。",
+      "lengths": {
+        "short": "简短",
+        "normal": "正常",
+        "detailed": "详细"
+      },
+      "ready": {
+        "hint": "就视频与 AI 对话时，提问框上方的按钮",
+        "add": "添加自己的提问",
+        "name": "按钮上的名称",
+        "nameExample": "工具",
+        "ask": "提问内容",
+        "askExample": "列出每件工具及其价格",
+        "save": "添加",
+        "delete": "删除“{name}”",
+        "deleted": "已删除“{name}”"
+      }
+    }
   },
   "sites": {
     "forgetAll": "{count, plural, =1 {移除 # 个网站的行} other {移除全部 # 个网站的行}}",
@@ -2386,6 +3045,7 @@
     "noSiteMatches": "没有匹配的网站。",
     "empty": "尚未为任何网站单独设置登录或预设",
     "emptyHint": "视频需要账号时请登录。为网站指定专属预设，即可用不同方式下载该网站的内容。",
+    "default": "默认（{value}）",
     "cookiesFile": {
       "how": "如何获取 cookies.txt 文件？",
       "title": "获取 cookies.txt 文件",
@@ -2821,7 +3481,23 @@
     "find": "查找",
     "toggleSidebar": "显示或隐藏侧边栏",
     "closePane": "关闭侧边窗格",
-    "paneDownload": "下载"
+    "paneDownload": "下载",
+    "textPlay": "播放或暂停",
+    "textBefore": "上一句",
+    "textAgain": "再说一遍",
+    "textAfter": "下一句",
+    "playerBack5": "后退 5 秒",
+    "playerOn5": "前进 5 秒",
+    "playerBack10": "后退 10 秒",
+    "playerOn10": "前进 10 秒",
+    "playerLouder": "提高音量",
+    "playerQuieter": "降低音量",
+    "playerMute": "静音或取消静音",
+    "playerFull": "进入或退出全屏",
+    "playerSlower": "减慢播放速度",
+    "playerFaster": "加快播放速度",
+    "playerWords": "显示或隐藏字幕",
+    "playerSmall": "退出大画面"
   },
   "chooser": {
     "paneOfList": "从{kind, select, playlist {播放列表} album {专辑} mix {合辑} uploads {频道} liked {赞过的视频} watch_later {稍后观看列表} channel {频道} tab {频道} search {搜索结果} show {节目} feed {动态} gallery {图集} post {帖子} other {播放列表}}中选择",
@@ -2925,6 +3601,14 @@
       "planned": "已计划 · 将在之后的版本推出",
       "later": "以后 · 暂无日期"
     },
+    "here": "{feature}，未来功能",
+    "own": {
+      "edit": {
+        "name": "编辑",
+        "heading": "改正一个词",
+        "body": "点击一个词，输入正确的词。字幕也会随之更改。"
+      }
+    },
     "points": "简要说明",
     "also": {
       "soon": "其他即将推出的功能：",
@@ -2978,7 +3662,7 @@
       "name": "自托管",
       "heading": "在 NAS 或家庭服务器上运行 Arroxy",
       "body": "将 Arroxy 部署在 NAS 或家庭服务器上，让它在你的电脑睡眠时继续下载，并可从你的任何设备使用它。",
-      "point1": "通过文件设置你的预设和订阅，Arroxy 会让它们始终与文件保持一致",
+      "point1": "在浏览器中打开专属地址，即可使用 Arroxy 的完整窗口",
       "point2": "无需桌面应用即可运行，因此服务器不需要屏幕"
     },
     "browserExtension": {
@@ -2988,12 +3672,26 @@
       "point1": "它只与这台电脑上的 Arroxy 通信",
       "point2": "下载会使用你的预设，所以文件会按你喜欢的方式保存"
     },
+    "textSearch": {
+      "name": "在网站上搜索",
+      "heading": "在 YouTube、YouTube Music 等网站上查找视频和音乐",
+      "body": "无需链接，直接输入想找的内容，Arroxy 就会列出在你启用的网站上找到的结果，供你下载。",
+      "point1": "搜索哪些网站由你选择；在你选择之前，不会搜索任何网站",
+      "point2": "和在媒体库中一样，可以用筛选条件缩小结果范围"
+    },
+    "musicServices": {
+      "name": "歌曲列表",
+      "heading": "一次获取整个列表的歌曲",
+      "body": "粘贴歌名（每行一个），或打开保存为文件的播放列表，Arroxy 就会在你启用的音乐网站上逐首查找。",
+      "point1": "免费网站 Exportify 可以将 Spotify 播放列表保存为这样的文件",
+      "point2": "每首歌都会显示匹配到的结果，如果有误，你可以更正"
+    },
     "studio": {
       "name": "工作室",
-      "heading": "制作 GIF、裁剪画面、烧录字幕",
-      "body": "现在，你已经可以在已完成下载的“…”菜单中截取、转换文件或提取音频。工作室还将支持制作 GIF、裁剪画面、调整速度，以及把字幕烧录到画面中，并且能处理不是由 Arroxy 下载的文件。",
-      "point1": "你选择要做什么，Arroxy 来完成；无需编写任何命令",
-      "point2": "可在应用、CLI 和你的 AI 智能体中使用"
+      "heading": "用已有的视频制作新视频",
+      "body": "工作室将是一个用来编辑视频的页面：把字幕烧录到画面中、修改字幕文字、剪掉不需要的语句，以及将人声与音乐分离。制作 GIF、裁剪画面和调整速度会在之后推出。",
+      "point1": "用下载的内容或你自己的文件生成副本，原文件保持不变",
+      "point2": "已完成下载的“…”菜单中已经有“截取”“提取音频”和“转换”"
     },
     "automations": {
       "name": "自动化",
@@ -3005,8 +3703,9 @@
     "plugins": {
       "name": "插件",
       "heading": "扩展 Arroxy 的能力",
+      "body": "插件可以带来新的网站、新的处理方式、下载后的操作，以及插件各自的界面。Arroxy 列表中的每个插件都由 Arroxy 的开发者检查过。其他插件只有在你开启相应选项后才能安装；任何插件都能做你电脑上的程序所能做的任何事。",
       "point1": "它的选项会显示在应用、CLI 和你的 AI 智能体中",
-      "point2": "只能从这台电脑安装"
+      "point2": "只能在这台电脑上安装，无法从其他设备安装"
     },
     "vocalSeparation": {
       "name": "人声分离",
@@ -3059,9 +3758,9 @@
     },
     "telegram": {
       "heading": "在 Telegram 中控制 Arroxy",
-      "body": "如果推出，你可以在 Telegram 里把链接发给 Arroxy、查看下载进度，并在下载完成时收到通知。是否开发尚未决定，你的投票有助于做出决定。",
-      "point1": "按设想，会使用你自己的 Telegram 机器人",
-      "point2": "按设想，只有你能通过这个机器人访问你的 Arroxy"
+      "body": "在 Telegram 里把链接发给 Arroxy、查看下载进度，并在下载完成时收到通知。",
+      "point1": "使用你自己的 Telegram 机器人",
+      "point2": "只有你能通过这个机器人访问你的 Arroxy"
     },
     "fileHosts": {
       "name": "文件分享网站",
@@ -3089,6 +3788,153 @@
       "body": "登录你使用的网盘，选择文件或整个文件夹，Arroxy 就会把它们下载到你的电脑。",
       "point1": "只从网盘下载到电脑，Arroxy 不会更改网盘上的任何内容",
       "point2": "你可以随时退出网盘账号，已下载的文件会保留"
+    },
+    "listen": {
+      "name": "朗读",
+      "heading": "用你的语言，把视频内容读给你听",
+      "body": "Arroxy 会用你电脑上的语音朗读转写文稿或其译文，让你不看画面也能了解视频内容。",
+      "point1": "直接使用你已有的文本",
+      "point2": "朗读语音在你的电脑上生成"
+    },
+    "speechModels": {
+      "name": "更大的语音识别模型",
+      "heading": "更好的转写文稿，更多的语言",
+      "body": "你将可以从可搜索的列表中选择更大的语音转文字模型。它占用更多空间，花费更多时间，但出错更少。",
+      "point1": "适用于内置模型不太擅长或完全不支持的语言",
+      "point2": "由你选择下载哪个，也可以再将它移除"
+    },
+    "severalVideos": {
+      "name": "同时处理多个视频",
+      "heading": "将选中的视频放在一起阅读和搜索",
+      "body": "选择几项下载，在同一个页面上查看其中说的内容，就像查看播放列表那样。",
+      "point1": "一次搜索全部视频",
+      "point2": "一次生成或翻译所有缺少的文本"
+    },
+    "speakers": {
+      "name": "谁在说话",
+      "heading": "看清每句话是谁说的",
+      "body": "Arroxy 会在转写文稿中标出换人说话的地方，并让你为说话人命名。",
+      "point1": "适合访谈、播客和会议",
+      "point2": "在你的电脑上运行"
+    },
+    "noteApps": {
+      "name": "Anki 和思源笔记",
+      "heading": "把词语和句子保存到你学习的地方",
+      "body": "将视频中的词语、句子或解释直接保存为 Anki 卡片，或保存为思源笔记中的笔记。",
+      "point1": "除此之外，仍可保存到 Obsidian",
+      "point2": "每一条都保留它在视频中的时间"
+    },
+    "documents": {
+      "name": "Word 和 PDF",
+      "heading": "将视频中说的内容保存为文档",
+      "body": "将转写文稿、译文或摘要保存为 Word 文件或 PDF，随时可以打印或发送。",
+      "point1": "包含标题和链接，还可按需加上时间",
+      "point2": "文本和字幕文件仍与现在一样"
+    },
+    "playlistSummary": {
+      "name": "播放列表摘要",
+      "heading": "了解课程或频道讲了什么",
+      "body": "一次就播放列表中的所有视频提问，获得一份总的摘要，并将它们的文本一起保存。",
+      "point1": "回答会注明来自哪个视频",
+      "point2": "使用你选择的 AI"
+    },
+    "dubbing": {
+      "name": "配音",
+      "heading": "用你的语言听视频",
+      "body": "Arroxy 会生成一份视频副本，用另一种语言的配音替换其中的说话声。",
+      "point1": "原视频保持不变",
+      "point2": "你可以先修改译文"
+    },
+    "recordCalls": {
+      "name": "录制通话",
+      "heading": "留住通话中说过的话",
+      "body": "在你的电脑上录制通话，并获得它的转写文稿。",
+      "point1": "任何内容都不会离开你的电脑",
+      "point2": "由你自己开始和停止"
+    },
+    "voiceNote": {
+      "name": "语音笔记",
+      "heading": "你来说，Arroxy 来记",
+      "body": "Arroxy 会录下你说的话，并在你说话时写成文字。",
+      "point1": "由你自己开始和停止",
+      "point2": "语音在你的电脑上转换成文字"
+    },
+    "watchFolder": {
+      "name": "监视文件夹",
+      "heading": "每个新录制的文件都有转写文稿",
+      "body": "把录制的文件放进文件夹，它的文本就会出现在旁边。",
+      "point1": "你的文件保持不变",
+      "point2": "免费，而且音频绝不会离开你的电脑"
+    },
+    "typeByVoice": {
+      "name": "语音输入",
+      "heading": "用说话代替打字",
+      "body": "按下一个键并说话，Arroxy 就会把你说的话写入你正在使用的应用。",
+      "point1": "在任何应用中都能使用",
+      "point2": "语音在你的电脑上转换成文字"
+    },
+    "findMistakes": {
+      "name": "查找错误",
+      "heading": "让 AI 找出错误",
+      "body": "AI 会标出转写文稿中可能听错的词，并在旁边给出更合适的词。",
+      "point1": "每一处都由你决定是否采纳",
+      "point2": "由你选择用哪个 AI 模型查找，例如小型免费模型"
+    },
+    "makeTranscripts": {
+      "name": "生成转写文稿",
+      "heading": "没有字幕，也能读到视频中说的话",
+      "body": "Arroxy 会在你的电脑上识别视频或音频文件中的语音，并写下其中说的内容。",
+      "point1": "免费，而且音频绝不会离开你的电脑",
+      "point2": "适用于下载的内容和你自己的文件"
+    },
+    "translateTexts": {
+      "name": "翻译转写文稿",
+      "heading": "用你自己的语言阅读",
+      "body": "Arroxy 会在转写文稿的每句话下方显示译文。",
+      "point1": "在你的电脑上翻译，或由你选择的 AI 翻译",
+      "point2": "原文会保留在译文旁"
+    },
+    "askVideo": {
+      "name": "就视频提问",
+      "heading": "问问视频讲了什么",
+      "body": "提出一个问题，你选择的 AI 会根据视频的转写文稿回答。",
+      "point1": "可以使用你电脑上的模型，或你自己的账号或密钥",
+      "point2": "在你提问之前，不会发送任何内容"
+    },
+    "openFiles": {
+      "name": "打开文件",
+      "heading": "打开电脑中的视频或音频文件",
+      "body": "无需添加文件所在的文件夹，即可打开单个文件，阅读其中说的内容。",
+      "point1": "文件仍在原处，不会更改",
+      "point2": "它会保留在媒体库的“打开过的文件”中"
+    },
+    "artists": {
+      "name": "艺术家",
+      "heading": "每位艺术家都有自己的页面",
+      "body": "将你拥有的同一位艺术家的专辑和歌曲集中在一起。",
+      "point1": "也包括你自己的音乐文件夹",
+      "point2": "无需设置：Arroxy 会读取文件中的名称"
+    },
+    "favourites": {
+      "name": "收藏",
+      "heading": "收藏和你自己的合集",
+      "body": "给喜欢的内容点上红心，并将视频、歌曲和课程归到一个名称下。",
+      "point1": "同一项内容可以放进多个合集",
+      "point2": "你的文件仍在原处"
+    },
+    "fromOtherApps": {
+      "name": "来自其他应用",
+      "heading": "把其他应用保存的内容带过来",
+      "body": "Arroxy 会找到这台电脑上其他下载器保存的内容，并显示在媒体库中。",
+      "point1": "不会移动或复制任何内容",
+      "point2": "Arroxy 不会重复下载相同的内容"
+    },
+    "everyFormat": {
+      "name": "播放所有格式",
+      "heading": "老视频也能在这里播放",
+      "body": "AVI、WMV 和其他格式将可以在 Arroxy 中播放，边看边转换。",
+      "point1": "你的文件保持不变",
+      "point2": "在此之前，它们会在你自己的播放器中打开"
     }
   },
   "canDo": {
@@ -3140,11 +3986,28 @@
       "name": "截取或转换文件",
       "what": "打开已完成视频的 ⋯ 菜单，选择“截取”“提取音频”或“转换”。你会得到一份副本，原视频保持不变。"
     },
+    "own_folder": {
+      "name": "你已有的视频",
+      "what": "在媒体库中点击“添加文件夹…”。你自己的视频和音乐会和你的下载一起显示，Arroxy 绝不会更改这些文件。"
+    },
+    "course": {
+      "name": "学习课程",
+      "what": "将装有课程视频的文件夹添加到媒体库，然后点击“设为课程”。视频会一课接一课地播放，Arroxy 会记住你停在哪里。如果文件带有编号，它会自动成为课程。"
+    },
+    "note": {
+      "name": "边看边记笔记",
+      "what": "按 N 键或点击播放器上的铅笔，然后输入文字。笔记会连同时间和画面一起保存到你选择的文件夹中。"
+    },
+    "said": {
+      "name": "找到视频里说过的话",
+      "what": "在“转写文稿”中搜索一个词。Arroxy 会显示说到它的视频，并能直接从那个位置打开。"
+    },
     "group": {
       "ways": "下载方式",
       "just": "只下载你想要的",
       "meanwhile": "在你做别的事时",
-      "after": "下载之后"
+      "after": "下载之后",
+      "library": "在你的媒体库中"
     },
     "more": "还有更多",
     "go": {
@@ -3156,6 +4019,9 @@
       "profile": "显示“仅音频”",
       "more": "在“下载”中显示",
       "lastVideo": "打开你最近下载的视频",
+      "library": "打开媒体库",
+      "folders": "打开“文件夹”",
+      "transcripts": "打开“转写文稿”",
       "inApp": "此功能在你电脑上的 Arroxy 应用中。"
     },
     "smaller": {
@@ -3188,7 +4054,13 @@
       "line2": "取 500 克面粉和少许盐。",
       "line3": "现在加水，别太凉。",
       "line4": "桌上再撒些面粉，免得粘住。",
-      "line5": "静置一个小时。"
+      "line5": "静置一个小时。",
+      "folder": "家庭视频",
+      "course": "吉他入门",
+      "lesson1": "持琴姿势",
+      "lesson2": "最初的几个和弦",
+      "lesson3": "弹一首完整的歌",
+      "noteText": "拇指放在琴颈后面"
     },
     "used": "你已用过"
   },
@@ -3258,6 +4130,22 @@
       "lead": "窗口够宽，可以用表格。",
       "text": "表格能同时显示更多下载，还有大小、速度和文件夹。",
       "try": "试试表格"
+    },
+    "own_folder": {
+      "lead": "电脑上已经有视频了？",
+      "text": "在媒体库中添加它们所在的文件夹，就会和你的下载一起显示。"
+    },
+    "course": {
+      "lead": "在看视频学东西？",
+      "text": "在媒体库中添加装有课程视频的文件夹，并将它设为课程：视频会按顺序播放，Arroxy 会记住你停在哪里。"
+    },
+    "note": {
+      "lead": "想记住某个瞬间？",
+      "text": "在媒体库中播放视频时，按 N 键并输入笔记，时间和画面会一起保存。"
+    },
+    "said": {
+      "lead": "想找视频里说过的某句话？",
+      "text": "在“转写文稿”中搜索它：Arroxy 会显示哪些视频说到了它，以及在什么位置。"
     }
   },
   "crash": {
@@ -3318,7 +4206,11 @@
       "embed_chapters": "暂时无法直接为此文件添加章节。请关闭章节后继续。",
       "unsquare_cover": "暂时无法直接将此文件的正方形封面恢复为原始形状。请保留正方形封面后继续。",
       "repack": "暂时无法直接将此文件重新封装为该格式：这会重新编码或丢弃其中某个流。请选择其他封装格式后继续。"
-    }
+    },
+    "several": "{count, plural, other {# 个文件}}",
+    "copiesNote": "在每个文件旁边生成副本；原文件保持不变。",
+    "notOfSeveral": "这些选项会更改文件本身。请逐个文件进行更改，或选择其他格式。",
+    "makeCopies": "生成副本"
   },
   "askLanguage": {
     "ask": "要告诉 Arroxy 的开发者你想要{language}版 Arroxy 吗？这只会发送该语言的代码、你的 Arroxy 版本、你的系统和你目前使用的 Arroxy 界面语言，不会发送其他任何内容。",
@@ -3418,5 +4310,64 @@
     "anyway": "仍然下载",
     "added": "已添加",
     "unread": "Arroxy 无法读取被略过的项目。"
+  },
+  "playing": {
+    "play": "播放",
+    "playIt": "播放“{title}”",
+    "show": "显示它的详情",
+    "next": "下一个",
+    "before": "上一个",
+    "float": "让视频悬浮在页面上",
+    "close": "停止并关闭",
+    "upNext": "接下来：{title}",
+    "startNow": "立即播放",
+    "cancel": "取消",
+    "nothing": "其中没有可播放的内容",
+    "goOn": "继续播放",
+    "left": "剩余 {time}",
+    "progress": "已{how, select, played {播放} other {观看}} {count, number}/{total, number}",
+    "part": "第 {number, number} {word, select, lessons {课} tracks {首曲目} episodes {集} videos {个视频} other {个项目}}：{title}",
+    "seen": "已播放完",
+    "takeOff": "将“{title}”从此行移除",
+    "heading": "播放",
+    "mark": "标记为已播放",
+    "unmark": "标记为未播放",
+    "markAll": "将“{title}”全部标记为已播放",
+    "unmarkAll": "将“{title}”全部标记为未播放",
+    "backBy": "{count, plural, other {后退 # 秒}}",
+    "onBy": "{count, plural, other {前进 # 秒}}",
+    "volume": "音量",
+    "volumeIs": "音量 {volume}",
+    "silent": "已静音",
+    "more": "播放器设置",
+    "skipSilence": "跳过无声部分",
+    "skipSilenceHint": "安静的部分以 4× 速度播放",
+    "subtitles": {
+      "heading": "字幕",
+      "size": "大小",
+      "up": "垂直位置",
+      "ground": "深色背景",
+      "shift": "时间调整",
+      "shiftIs": "{seconds, number, ::sign-except-zero .0} 秒",
+      "earlier": "提前 0.1 秒",
+      "later": "延后 0.1 秒",
+      "shiftNone": "恢复字幕的原始时间",
+      "second": "第二种语言",
+      "secondNone": "无",
+      "sample": "字幕会显示成这样"
+    },
+    "inDetails": "在详情中",
+    "sideHint": "在列表旁边",
+    "largeHint": "占满整个页面，盖住列表",
+    "bringBack": "在这里显示视频",
+    "note": "笔记",
+    "noteAt": "{time} 处的笔记",
+    "notePlaceholder": "写笔记",
+    "noteWithPicture": "附带画面",
+    "noteSave": "保存",
+    "noteFolder": "笔记会保存到你的文件夹中，例如 Obsidian 仓库。",
+    "notes": "你的笔记",
+    "noteGoTo": "跳转到 {time}",
+    "notesOpen": "打开笔记"
   }
 }
