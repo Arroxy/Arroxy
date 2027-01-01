@@ -277,7 +277,8 @@ export const programFor = (w: Wanted): Program => {
       const port = yield* Effect.mapError(freePort, broken);
       yield* Effect.gen(function* () {
         yield* w.fs.makeDirectory(path.dirname(notesFile(notes)), { recursive: true });
-        if (held.has !== undefined) writeNotes(notes, held.path, held.has);
+        const { has } = held;
+        if (has !== undefined) yield* Effect.try(() => writeNotes(notes, held.path, has));
         yield* writePrivate(
           settings,
           [

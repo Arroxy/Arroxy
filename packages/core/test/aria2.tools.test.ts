@@ -8,13 +8,13 @@ import type { AddressInfo } from "node:net";
 import * as path from "node:path";
 import { NodeFileSystem } from "@effect/platform-node";
 import { afterAll, beforeAll, describe, expect, it } from "@effect/vitest";
-import { Effect, Fiber, Layer, Option, Stream } from "effect";
+import { Effect, Fiber, Layer, Stream } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { tempFolder } from "@arroxy/dev/temp";
 import { unpackDevTool } from "@arroxy/dev/tools";
 import { overSeveral } from "@arroxy/engine-aria2/aria2";
 import type { Downloader, StraightFiles } from "@arroxy/engine/downloader";
-import type { Live, Route, ToolRef } from "@arroxy/engine/values";
+import type { Live, Route, Run, ToolRef } from "@arroxy/engine/values";
 import { spawner } from "../../engine-ytdlp/test/tools.ts";
 import { dataFolderFiles } from "../src/files.ts";
 import { holdsIn } from "../src/holds.ts";
@@ -39,6 +39,7 @@ interface Served {
   page?: boolean; // a web page in the file's place, of no length said
   // Every request fails but the adapter's own look, until its next one.
   outage?: "begins" | "on";
+  looks?: boolean; // only the adapter's own look is served
   // Each of its servers has its own tag, and all one date.
   servers?: boolean;
 }
@@ -61,6 +62,8 @@ beforeAll(async () => {
       return void res.writeHead(200, { "content-type": "text/html" }).end("<html>gone</html>");
     if (req.headers.range === "bytes=0-0") {
       if (link.outage === "on") delete link.outage;
+    } else if (link.looks === true) {
+      return void res.writeHead(403).end();
     } else if (link.outage !== undefined) {
       link.outage = "on";
       return void res.writeHead(502).end();
@@ -137,7 +140,9 @@ const setup = (
   const url = `http://127.0.0.1:${(site.address() as AddressInfo).port}${at}`;
   const again: Array<string> = [];
   const others: Array<string> = [];
-  // The one it takes over from, which only says that it was asked.
+  const with_: typeof o & { otherRefused?: boolean } = { ...o };
+  // The one it takes over from, which only says that it was asked, and what was
+  // there once it had a byte.
   const inner: Downloader = {
     id: "other",
     claims: () => "catch_all",
@@ -151,8 +156,10 @@ const setup = (
     open: () =>
       Effect.succeed({
         probe: () => Effect.die("not asked"),
-        fetch: () =>
-          Effect.sync(() => {
+        fetch: (a) =>
+          Effect.gen(function* () {
+            if (with_.otherRefused === true) return yield* Effect.fail(files.refusedWith(410));
+            yield* a.report.progress({ done: 1, unit: "bytes" });
             others.push(fs.readdirSync(folder).join());
             return [{ format: "0", parts: [], path: "other" }];
           }),
@@ -172,29 +179,32 @@ const setup = (
     }),
   };
   let done = 0;
-  const with_ = { ...o };
+  const opened = Effect.gen(function* () {
+    const inst = yield* overSeveral(inner, files).open({
+      identity: { _tag: "anonymous" },
+      route: with_.route ?? { _tag: "direct" },
+    });
+    const run: Run = {
+      tools: with_.tool === null ? {} : { "aria2-next": with_.tool ?? tool },
+      cacheDir: folder,
+      scratch: tempFolder("scratch"),
+      http: yield* HttpClient.HttpClient,
+      spacing: constant<number | undefined>(undefined),
+      rate: constant<number | undefined>(undefined),
+      mostConnections: 4,
+    };
+    const picks = [{ format: "0", parts: ["file"] }];
+    return {
+      inst,
+      asked: { data: {}, picks, folder, holds: holdsIn(dataFolderFiles, folder), run },
+    };
+  });
   const fetch = (fresh = false) =>
     Effect.scoped(
-      Effect.gen(function* () {
-        const inst = yield* overSeveral(inner, files).open({
-          identity: { _tag: "anonymous" },
-          route: with_.route ?? { _tag: "direct" },
-        });
-        return yield* inst.fetch({
-          data: {},
-          picks: [{ format: "0", parts: ["file"] }],
-          folder,
-          holds: holdsIn(dataFolderFiles, folder),
+      Effect.flatMap(opened, ({ inst, asked }) =>
+        inst.fetch({
+          ...asked,
           ...(fresh ? { fresh: true as const } : {}),
-          run: {
-            tools: with_.tool === null ? {} : { "aria2-next": with_.tool ?? tool },
-            cacheDir: folder,
-            scratch: tempFolder("scratch"),
-            http: yield* HttpClient.HttpClient,
-            spacing: constant<number | undefined>(undefined),
-            rate: constant<number | undefined>(undefined),
-            mostConnections: 4,
-          },
           ending: Effect.never,
           report: {
             progress: (p) => Effect.sync(() => void (done = p.done ?? 0)),
@@ -202,9 +212,17 @@ const setup = (
             strategy: () => Effect.void,
             beganAgain: (why) => Effect.sync(() => void again.push(why)),
           },
-        });
-      }),
+        }),
+      ),
     ).pipe(Effect.provide(layer));
+  const continues = Effect.suspend(() =>
+    Effect.scoped(
+      Effect.flatMap(opened, ({ inst, asked }) => inst.continues!({ ...asked, newLink: true })),
+    ).pipe(Effect.provide(layer)),
+  );
+  const kept = Effect.suspend(() =>
+    Effect.map(holdsIn(dataFolderFiles, folder).kept("0"), (k) => k !== undefined),
+  );
   const layer = Layer.mergeAll(spawner, NodeFileSystem.layer, FetchHttpClient.layer);
   // The core's note of what is safely there, if it has made one.
   const note = () => {
@@ -229,6 +247,8 @@ const setup = (
     again,
     others,
     fetch,
+    continues,
+    kept,
     with: with_,
     until,
     note,
@@ -309,8 +329,7 @@ describe("a large file by aria2-next", () => {
       const end = yield* Fiber.join(fiber);
       expect(end).toMatchObject({ _tag: "Failure" });
       expect(yield* Effect.flip(t.fetch())).toMatchObject({ code: "refused_403" });
-      const kept = yield* holdsIn(dataFolderFiles, t.folder).kept("0");
-      expect(Option.fromUndefinedOr(kept)._tag).toBe("Some");
+      expect(yield* t.kept).toBe(true);
       expect(t.others).toEqual([]);
     }),
   );
@@ -381,13 +400,46 @@ describe("a large file by aria2-next", () => {
     }),
   );
 
-  it.live("leaves nothing of what it has as another takes over, and says so", () =>
+  it.live("goes for another downloader's only once that one has a byte, and says so", () =>
     Effect.gen(function* () {
-      const t = setup({ rate: 1 << 20 }, { own: true });
+      const t = setup({ rate: 1 << 20 });
       yield* Fiber.interrupt(yield* t.until(SIZE / 4));
-      t.with.tool = null;
+      Object.assign(t.with, { tool: null, otherRefused: true });
+      expect(yield* Effect.flip(t.fetch())).toMatchObject({ code: "refused_410" });
+      expect([yield* t.kept, t.again]).toEqual([true, []]);
+      t.with.otherRefused = false;
       yield* t.fetch();
       expect([t.others, t.again]).toEqual([[""], ["cannot"]]);
+
+      // A person's own first ends so that its link is asked again.
+      const own = setup({ rate: 1 << 20 }, { own: true });
+      yield* Fiber.interrupt(yield* own.until(SIZE / 4));
+      own.with.tool = null;
+      expect(yield* Effect.flip(own.fetch())).toMatchObject({ class: { _tag: "start_over" } });
+      expect([yield* own.kept, yield* own.continues]).toEqual([true, "cannot"]);
+      yield* own.fetch(true);
+      expect(own.others).toEqual([""]);
+    }),
+  );
+
+  it.live("is another downloader's once aria2-next got nothing at every one of some tries", () =>
+    Effect.gen(function* () {
+      const refused = setup({ rate: 1 << 20 });
+      const broken = setup({ rate: 1 << 20 });
+      for (const t of [refused, broken]) yield* Fiber.interrupt(yield* t.until(SIZE / 4));
+      refused.link.looks = true;
+      broken.with.tool = { ...tool, files: { "aria2-next": path.join(tool.dir, "none") } };
+      for (const t of [refused, broken]) {
+        for (let i = 0; i < 4; i++) {
+          const e = yield* Effect.flip(t.fetch());
+          // Its waits grow, and it may give up.
+          expect(e).toMatchObject({ code: "network", class: { _tag: "backoff" } });
+          expect(JSON.stringify(e)).not.toContain("after");
+          expect([yield* t.kept, t.others]).toEqual([true, []]);
+        }
+        yield* t.fetch();
+        expect([t.others, t.again]).toEqual([[""], ["cannot"]]);
+      }
     }),
   );
 

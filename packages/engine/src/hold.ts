@@ -30,6 +30,11 @@ export interface Held {
   // Absent: nothing is at `path`, and the tool makes the file.
   readonly has?: Has;
 }
+/** What is kept of a file, as the next run would be given it. */
+export interface KeptHeld extends Required<Held> {
+  // The runs in a row that ended `inVain` since a byte was last kept.
+  readonly inVain: number;
+}
 
 /** A file its tool finished. */
 export interface Finished {
@@ -67,7 +72,8 @@ export class HoldFailed extends Data.TaggedError("HoldFailed")<{
  *
  * `keeps`: whether a run that failed so may have its last bytes counted: a
  * site's refusal or a lost connection, never a failure to write.  A run that is
- * stopped always may.
+ * stopped always may.  `inVain`: whether a run that failed so and kept nothing
+ * more says that its tool can't go on here, which `KeptHeld.inVain` counts.
  */
 export type Hold = <E, R>(
   o: {
@@ -76,6 +82,7 @@ export type Hold = <E, R>(
     readonly fresh?: true;
     readonly look: Effect.Effect<Has | undefined>;
     readonly keeps: (e: E) => boolean;
+    readonly inVain?: (e: E) => boolean;
   },
   run: (held: Held) => Effect.Effect<Finished, E, R>,
 ) => Effect.Effect<string, E | HoldFailed, R>;
@@ -84,7 +91,7 @@ export type Hold = <E, R>(
 export interface Holds {
   readonly hold: Hold;
   /** What the next run would be given of it; undefined where that is nothing. */
-  readonly kept: (name: string) => Effect.Effect<Required<Held> | undefined, HoldFailed>;
+  readonly kept: (name: string) => Effect.Effect<KeptHeld | undefined, HoldFailed>;
   /** Forgets it, as where another tool is to fetch it. */
   readonly drop: (name: string) => Effect.Effect<void, HoldFailed>;
 }

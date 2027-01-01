@@ -12,7 +12,10 @@
 // download go on, or a mix of two versions be told.
 //
 // Taking over, the other downloader begins the file again: what several
-// connections left has holes, which it can't fill.
+// connections left has holes, which it can't fill.  A person's own file ends
+// `start_over` first, as where its site can't continue it, so the core asks its
+// link again before anything kept goes, and a person who was told that it is kept.
+// Of any other, what is kept goes with the first byte the other one gets.
 
 import { Effect, FileSystem, Result, Stream } from "effect";
 import type { Continues, Downloader, Instance, StraightFiles } from "@arroxy/engine/downloader";
@@ -38,6 +41,10 @@ import { ofVersion, programFor, Stopped, takesRoute, type Version, versionOf } f
 const LEAST = 16 * 1024 * 1024;
 // How long a download waits after its connection broke off, in ms.
 const DROPPED = 1000;
+// The goes in a row that brought nothing, two to a fetch, after which aria2-next
+// is taken not to get on with this site, though the site serves the file: some
+// three minutes, by the waits between a download's tries.
+const IN_VAIN = 8;
 
 const engineError = (code: string, cls: DownloaderClass, raw?: string): DownloaderError => ({
   _tag: "engine_error",
@@ -116,13 +123,31 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
           const own = files.isOwn(a.data) && a.fresh !== true;
           const keptNow = Effect.mapError(holds.kept(name), ofHold);
           // The one way to the other downloader, which begins the file again:
-          // nothing held is left behind for a later fetch to go on from.  A person
-          // is told, not asked: aria2-next can't go on, whatever they say.
+          // once it has a byte, nothing held is left for a later fetch to go on from.
           const toOther = Effect.gen(function* () {
             const kept = a.fresh === true ? undefined : yield* keptNow;
-            yield* Effect.mapError(holds.drop(name), ofHold);
-            if (kept !== undefined) yield* a.report.beganAgain?.("cannot") ?? Effect.void;
-            return yield* other.fetch(a);
+            if (kept !== undefined && own) return yield* Effect.fail(startsOver("cannot"));
+            let came = false;
+            const first = Effect.suspend(() => {
+              if (came) return Effect.void;
+              came = true;
+              return Effect.andThen(
+                Effect.ignore(holds.drop(name)),
+                kept === undefined ? Effect.void : (a.report.beganAgain?.("cannot") ?? Effect.void),
+              );
+            });
+            const fetched = yield* other.fetch({
+              ...a,
+              report: {
+                ...a.report,
+                progress: (p) =>
+                  (p.done ?? 0) === 0
+                    ? a.report.progress(p)
+                    : Effect.andThen(first, a.report.progress(p)),
+              },
+            });
+            yield* first;
+            return fetched;
           });
 
           const file = a.range === undefined ? files.of(a.data, a.picks, run) : undefined;
@@ -131,6 +156,7 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
             return yield* toOther;
 
           const kept = a.fresh === true ? undefined : yield* keptNow;
+          if (kept !== undefined && kept.inVain >= IN_VAIN) return yield* toOther;
           let now: Seen & { readonly restarts?: true };
           let of: Version;
           let fresh = kept === undefined;
@@ -213,6 +239,7 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
                   ...(fresh ? { fresh: true as const } : {}),
                   look: program.look,
                   keeps: (e) => e.why === "refused" || e.why === "no_answer",
+                  inVain: (e) => e.why === "refused" || e.why === "no_answer" || e.why === "broken",
                 },
                 (held) =>
                   Effect.gen(function* () {
@@ -291,22 +318,24 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
                 break;
               case "refused":
               case "no_answer": {
-                const dropped = engineError("network", { ...backoff, after: DROPPED }, e.raw);
-                if (e.came && why === "no_answer") return yield* Effect.fail(dropped);
+                if (e.came && why === "no_answer")
+                  return yield* Effect.fail(
+                    engineError("network", { ...backoff, after: DROPPED }, e.raw),
+                  );
                 // Its site serves this, so it may have been out for a moment, or
                 // refuse several connections, over all of which aria2-next asks at
                 // once as it goes on.  With nothing to lose the other one is asked
                 // sooner, as for a certificate that aria2-next can't check.
                 const held = (yield* keptNow) !== undefined;
                 if (!held && (refused || why === "no_answer")) return yield* toOther;
-                if (refused) return yield* Effect.fail(dropped);
+                if (refused) return yield* Effect.fail(engineError("network", backoff, e.raw));
                 refused = true;
                 connections = 1;
                 break;
               }
               case "broken":
                 if (broke)
-                  return yield* e.came
+                  return yield* e.came || (yield* keptNow) !== undefined
                     ? Effect.fail(engineError("network", backoff, e.raw))
                     : toOther;
                 broke = true;
@@ -326,7 +355,13 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
           const file = files.of(a.data, a.picks, a.run);
           if (file === undefined) return "cannot";
           const is = yield* Effect.result(sameAs(file.from, kept));
-          if (Result.isSuccess(is)) return is.success;
+          if (Result.isSuccess(is))
+            return is.success === "yes" &&
+              (a.run.tools["aria2-next"] === undefined ||
+                !takesRoute(key.route) ||
+                kept.inVain >= IN_VAIN)
+              ? "cannot"
+              : is.success;
           const e = is.failure;
           if (e._tag !== "NotServed" && e._tag !== "NoAnswer") return yield* Effect.fail(e);
           const error = notServed(e);

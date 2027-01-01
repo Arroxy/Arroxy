@@ -35,10 +35,10 @@ import { Effect, Exit, Option, Scope } from "effect";
 import {
   type Finished,
   type Has,
-  type Held,
   type Hold,
   HoldFailed,
   type Holds,
+  type KeptHeld,
 } from "@arroxy/engine/hold";
 import { type Files, isOffline, type Opened } from "./files.ts";
 import { isHeld as heldByAnother, KEPT, REFUSED } from "./partials.ts";
@@ -58,13 +58,20 @@ interface Note {
   // older note that a power cut brings back finds no newer file.
   readonly file: string;
   readonly safe?: Safe;
+  // The runs since `safe` that ended in vain (`KeptHeld.inVain`).
+  readonly inVain?: number;
   // Its tool has ended with the whole of it, on its drive, so nothing empties it
   // any more and it needs no mark: only its name is still to be given.
   readonly ended?: Finished;
 }
 
 type Kept =
-  | { readonly file: string; readonly safe: Safe; readonly ended?: undefined }
+  | {
+      readonly file: string;
+      readonly safe: Safe;
+      readonly inVain?: number;
+      readonly ended?: undefined;
+    }
   | { readonly file: string; readonly ended: Finished; readonly safe?: undefined };
 // With the mark or without.
 const isWhole = (is: number, size: number) => is === size || is === size + MARK;
@@ -93,9 +100,15 @@ export const heldIn = (
   files: Files,
   folder: string,
   name: string,
-): Effect.Effect<Required<Held> | undefined, unknown> =>
+): Effect.Effect<KeptHeld | undefined, unknown> =>
   Effect.map(readKept(files, folder, name), (note) =>
-    note === undefined ? undefined : { path: path.join(folder, note.file), has: keptBy(note) },
+    note === undefined
+      ? undefined
+      : {
+          path: path.join(folder, note.file),
+          has: keptBy(note),
+          inVain: note.ended === undefined ? (note.inVain ?? 0) : 0,
+        },
   );
 const keptBy = ({ safe, ended }: Kept): Has =>
   ended === undefined
@@ -114,14 +127,14 @@ const readKept = (files: Files, folder: string, name: string) =>
         // One that can't be read vouches for nothing.
         return undefined;
       }
-      const { file, safe, ended } = note;
+      const { file, safe, inVain = 0, ended } = note;
       if (safe === undefined && ended === undefined) return undefined;
       const opened = yield* files.open(path.join(folder, file));
       if (opened === undefined) return undefined;
       if (ended !== undefined)
         return isWhole(yield* opened.size, ended.size) ? { file, ended } : undefined;
       return safe !== undefined && (yield* hasMark(opened, safe.size, safe.mark))
-        ? { file, safe }
+        ? { file, safe, inVain }
         : undefined;
     }),
   );
@@ -236,7 +249,7 @@ const holdIn = (files: Files, folder: string): Hold => {
                 const { safe } = note;
                 if (safe !== undefined && safe.mark !== mark && covers(has, safe)) return;
                 const next: Note = { file: note.file, safe: { ...hasOf(has), mark } };
-                if (JSON.stringify(next) === JSON.stringify(note)) return;
+                if (JSON.stringify(next.safe) === JSON.stringify(safe)) return;
                 yield* flush(h);
                 yield* writeNote(next, when);
                 note = next;
@@ -261,6 +274,7 @@ const holdIn = (files: Files, folder: string): Hold => {
               }).pipe(Effect.mapError(asFailed), restore);
 
             if (note.ended !== undefined) return yield* finish(note.ended);
+            const before = note;
             const given = note.safe === undefined ? {} : { has: hasOf(note.safe) };
             const exit = yield* Effect.exit(
               restore(Effect.raceFirst(run({ path: file, ...given }), saving)),
@@ -275,6 +289,12 @@ const holdIn = (files: Files, folder: string): Hold => {
                 duration: LAST,
                 orElse: () => Effect.void,
               });
+            const vain = Option.exists(
+              Exit.findErrorOption(exit),
+              (e) => !isHoldFailed(e) && o.inVain?.(e) === true,
+            );
+            if (vain && note === before && note.safe !== undefined)
+              yield* Effect.ignore(writeNote({ ...note, inVain: (note.inVain ?? 0) + 1 }, "last"));
             return yield* Effect.failCause(exit.cause);
           }),
         ),
