@@ -34,7 +34,9 @@ test("an update shows in a bar on every screen, a page over Downloads included, 
   await p.getByRole("button", { name: "Several links", exact: true }).click();
   await expect(p.locator("[data-pane]").getByRole("button", { name: /^Back/ })).toBeVisible();
   await expect(bar(p)).toBeVisible();
-  await p.keyboard.press("Escape");
+  // Closed before the window grows: one that grows with it draws the bar anew, and the focus goes.
+  await p.locator("[data-pane]").getByRole("button", { name: /^Back/ }).click();
+  await expect(p.locator("[data-pane]")).toHaveCount(0);
   await p.setViewportSize({ width: 1100, height: 760 });
   await bar(p).getByRole("button", { name: "Dismiss" }).focus();
   await p.keyboard.press("Enter");
