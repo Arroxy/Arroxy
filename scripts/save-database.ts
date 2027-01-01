@@ -140,7 +140,7 @@ fs.writeFileSync(
   path.join(out, `${version}.json`),
   `${JSON.stringify(
     {
-      provenance: `captured: Arroxy ${version}'s core, ${date}, at commit ${commit}, by \`node scripts/save-database.ts ${version}\`: the dev scenario ${SCENARIO}, then a paused add, a new profile and the gentle setting, all through the contract; the daemon stopped, the file checkpointed and VACUUMed`,
+      provenance: `captured: Arroxy ${version}'s core, ${date}, at commit ${commit}, by \`node scripts/save-database.ts ${version}\`: the dev scenario ${SCENARIO}, then a paused add, a new profile and the limits of all other sites, all through the contract; the daemon stopped, the file checkpointed and VACUUMed`,
       schema,
       migrations: migrations.slice(0, schema).map(migrationHash),
       inventory,
