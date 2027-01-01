@@ -260,6 +260,7 @@ const shots: Record<string, Shot> = {
       await scrolledTo(files);
       await p.getByRole("button", { name: /^File name pattern:/ }).click();
       await p.getByText("An artist/An album/").waitFor();
+      await p.mouse.move(0, 0);
     },
   },
   // The playlist's question, its list choices opened, at the filters that
@@ -378,10 +379,11 @@ const shots: Record<string, Shot> = {
     },
   },
   tableExplore: { size: inTable(EXPLORE_WIDTH), to: exploreBesideDownloads },
+  // Wide, so tall enough for the times to type in every language.
   tablePart: {
     scenario: "readme-asks",
     alone: true,
-    size: inTable(766),
+    size: inTable(920),
     to: async (p) => {
       const lights = await chaptersPicked(p);
       return async () => {

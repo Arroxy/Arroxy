@@ -1,8 +1,8 @@
-<!-- Translated from README.md at 20cb0853049c751a95dbf783d906694c8d3c512b. -->
+<!-- Translated from README.md at 0cb384145afe19eb0dd476faa1ba272de9cf4c3d. -->
 
 <div align="center" dir="rtl">
 
-<img src="../../build/banners/ar-802d7f4d70.jpg" alt="Arroxy. الصق رابطًا، أو تصفّح مباشرةً. في المقدّمة رابط في خانة الإدخال، مع زر «تنزيل» وخيارات جودة الفيديو حتى 8K. وفي الخلفية صفحة قناة مفتوحة في «استكشاف»" width="1200">
+<img src="../../build/banners/ar-b5c9b3d11c.jpg" alt="Arroxy. الصق رابطًا، أو تصفّح مباشرةً. في المقدّمة رابط في خانة الإدخال، مع زر «تنزيل» وخيارات جودة الفيديو حتى 8K. وفي الخلفية صفحة قناة مفتوحة في «استكشاف»" width="1200">
 
 # Arroxy
 

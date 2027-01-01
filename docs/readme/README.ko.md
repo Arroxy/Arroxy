@@ -1,8 +1,8 @@
-<!-- Translated from README.md at 20cb0853049c751a95dbf783d906694c8d3c512b. -->
+<!-- Translated from README.md at 0cb384145afe19eb0dd476faa1ba272de9cf4c3d. -->
 
 <div align="center">
 
-<img src="../../build/banners/ko-f3e879fb1c.jpg" alt="Arroxy. 링크를 붙여 넣거나 그냥 둘러보세요. 앞에는 붙여 넣은 링크와 ‘다운로드’ 버튼, 최고 8K 동영상 품질 옵션이 보이고, 뒤에는 ‘탐색’에서 연 채널 페이지가 보인다" width="1200">
+<img src="../../build/banners/ko-40a691a4ed.jpg" alt="Arroxy. 링크를 붙여 넣거나 그냥 둘러보세요. 앞에는 붙여 넣은 링크와 ‘다운로드’ 버튼, 최고 8K 동영상 품질 옵션이 보이고, 뒤에는 ‘탐색’에서 연 채널 페이지가 보인다" width="1200">
 
 # Arroxy
 

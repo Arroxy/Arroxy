@@ -1,8 +1,8 @@
-<!-- Translated from README.md at 20cb0853049c751a95dbf783d906694c8d3c512b. -->
+<!-- Translated from README.md at 0cb384145afe19eb0dd476faa1ba272de9cf4c3d. -->
 
 <div align="center">
 
-<img src="../../build/banners/zh-Hans-1dc31bbce5.jpg" alt="Arroxy。粘贴链接，或直接浏览。前景的输入框中已粘贴链接，旁边有“下载”按钮和最高 8K 的画质选项。后方的“探索”页面打开了一个频道" width="1200">
+<img src="../../build/banners/zh-Hans-f80f50dd3e.jpg" alt="Arroxy。粘贴链接，或直接浏览。前景的输入框中已粘贴链接，旁边有“下载”按钮和最高 8K 的画质选项。后方的“探索”页面打开了一个频道" width="1200">
 
 # Arroxy
 

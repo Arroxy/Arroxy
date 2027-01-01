@@ -1,8 +1,8 @@
-<!-- Translated from README.md at 20cb0853049c751a95dbf783d906694c8d3c512b. -->
+<!-- Translated from README.md at 0cb384145afe19eb0dd476faa1ba272de9cf4c3d. -->
 
 <div align="center">
 
-<img src="../../build/banners/ja-059c6c757b.jpg" alt="Arroxy。リンクを貼るか、そのままブラウズ。手前の画面には貼り付けたリンクと「ダウンロード」ボタン、最大 8K の画質の選択肢。背後の「探索」にはチャンネルのページが開いている" width="1200">
+<img src="../../build/banners/ja-3cd5f51720.jpg" alt="Arroxy。リンクを貼るか、そのままブラウズ。手前の画面には貼り付けたリンクと「ダウンロード」ボタン、最大 8K の画質の選択肢。背後の「探索」にはチャンネルのページが開いている" width="1200">
 
 # Arroxy
 

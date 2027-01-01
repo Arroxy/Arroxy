@@ -1,8 +1,8 @@
-<!-- Translated from README.md at 20cb0853049c751a95dbf783d906694c8d3c512b. -->
+<!-- Translated from README.md at 0cb384145afe19eb0dd476faa1ba272de9cf4c3d. -->
 
 <div align="center">
 
-<img src="../../build/banners/tr-21439a0ec9.jpg" alt="Arroxy. Bağlantı yapıştırın ya da gezinin. Önde yapıştırılmış bir bağlantı, “İndir” düğmesi ve videonun 8K'ya kadar kalite seçenekleri var. Arkada bir kanalın sayfası Keşfet'te açık" width="1200">
+<img src="../../build/banners/tr-17cf751500.jpg" alt="Arroxy. Bağlantı yapıştırın ya da gezinin. Önde yapıştırılmış bir bağlantı, “İndir” düğmesi ve videonun 8K'ya kadar kalite seçenekleri var. Arkada bir kanalın sayfası Keşfet'te açık" width="1200">
 
 # Arroxy
 

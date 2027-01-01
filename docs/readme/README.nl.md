@@ -1,8 +1,8 @@
-<!-- Translated from README.md at 20cb0853049c751a95dbf783d906694c8d3c512b. -->
+<!-- Translated from README.md at 0cb384145afe19eb0dd476faa1ba272de9cf4c3d. -->
 
 <div align="center">
 
-<img src="../../build/banners/nl-15fa39b881.jpg" alt="Arroxy. Plak een link of kijk rond. Op de voorgrond staat een geplakte link met de knop Downloaden en opties voor videokwaliteit tot 8K. Daarachter staat een kanaalpagina open in Verkennen" width="1200">
+<img src="../../build/banners/nl-8f5e81d9b5.jpg" alt="Arroxy. Plak een link of kijk rond. Op de voorgrond staat een geplakte link met de knop Downloaden en opties voor videokwaliteit tot 8K. Daarachter staat een kanaalpagina open in Verkennen" width="1200">
 
 # Arroxy
 
