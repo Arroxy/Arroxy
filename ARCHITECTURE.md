@@ -693,7 +693,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: a look-up as an account takes a minute or two, most of it spent on that site's own pauses, and two of them held back every other site;
   more slots would only have let one site run more at once, since its gate spaces look-ups and doesn't count them.
 - **Sites paces each site's requests, probes included,** by three numbers each site has: downloads at once, the pause between look-ups, and look-ups an hour (`site-gates.ts`, `limitOf`, the one place that decides them).
-  The hour counts what goes out on one connection, and is kept over a restart.
+  The hour counts what goes out on one connection, and is kept over a restart, as is a pause, whatever began it, but one of seconds that only a download, subtitles or a picture did (`keepPace`).
   Each kind of request has its own: a look-up, and a search for a name, waits out the pause and counts in the hour, not among those at once; a download counts among those, and waits out the pause only where the site itself serves its files (`Rule.filesApart`); subtitles and pictures have light limits of their own, 3 at once; a video playing has none.
   As an account, subtitles and pictures keep its pause too where the site itself serves the files.
   An account keeps to numbers of its own within the site's, so a second account adds no speed.

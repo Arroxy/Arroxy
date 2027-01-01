@@ -219,9 +219,10 @@ export interface Pass {
   /** Pieces of one file it may fetch at once. */
   readonly connections: number;
   /**
-   * The request goes out now, which counts it from here on.  A look-up's
-   * start is written first, so a crash counts one too many, never too few:
-   * where it can't be, this fails, and nothing may be sent.  Nor where it
+   * The request goes out now, which counts it from here on.  What the hour
+   * or a pause needs of its start after a restart is written first, so a
+   * crash counts one too many, never too few: where it can't be, this fails,
+   * and nothing may be sent.  Nor where it
    * answers what to wait for: the site closed since it took its place, as
    * while it waited for a slot.
    */
@@ -355,6 +356,12 @@ const CLICK_SHARE = 1 / 3;
 // known: YouTube refused a connection after some 500 requests in an evening,
 // and each name found costs it two more to download.
 const SEARCHES_HOURLY = 100;
+// A pause that may be over by the time a restarted core asks again, in milliseconds:
+// what began it isn't saved for it alone.
+const SHORT_PAUSE = 5000;
+// How long what began a pause is kept: past the longest one a person may set,
+// about a day.
+const PACE_KEPT: Micros = 48 * HOUR;
 // An extra's own limits: at once, and milliseconds from one to the next, where
 // the site's pause isn't shorter still.
 const EXTRAS = 3;
@@ -615,6 +622,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
       WHERE CASE WHEN opened IS NULL THEN until <= ${at - KEEP}
         ELSE opened + wait <= ${at} END`.pipe(Effect.orDie);
     yield* sql`DELETE FROM sites_starts WHERE at <= ${at - HOUR}`.pipe(Effect.orDie);
+    yield* sql`DELETE FROM sites_paces WHERE at <= ${at - PACE_KEPT}`.pipe(Effect.orDie);
     for (const r of yield* sql<{
       readonly site: string;
       readonly route: string;
@@ -668,12 +676,23 @@ export const makeSiteGates = Effect.fn(function* (deps: {
           ? [hourAt({ account: as })]
           : hoursOf({ site, route, kind: r.search === 1 ? "search" : "look_up", as });
       for (const h of its) h.starts = [...h.starts, r.at];
+      if (as !== signedOut) asksAs(site, as);
+    }
+    for (const r of yield* sql<{
+      readonly site: string;
+      readonly account: string | null;
+      readonly at: number;
+      readonly drawn: number;
+      readonly skips: number | null;
+    }>`SELECT site, account, at, drawn, skips FROM sites_paces`.pipe(Effect.orDie)) {
       // As if made now where the clock ran ahead.
-      const last = { at: Math.min(r.at, at), drawn: 0 };
-      if (route !== null) pacedAt(site).last = last;
-      if (as === signedOut) continue;
-      asksAs(site, as);
-      lastAs.set(as, last);
+      const last = { at: Math.min(r.at, at), drawn: r.drawn };
+      if (r.account !== null) lastAs.set(r.account, last);
+      else {
+        const p = pacedAt(r.site);
+        p.last = last;
+        p.skips = r.skips ?? SKIPS;
+      }
     }
     for (const r of yield* sql<{
       readonly site: string;
@@ -703,6 +722,18 @@ export const makeSiteGates = Effect.fn(function* (deps: {
     noted(sql`DELETE FROM sites_gates WHERE site = ${c.site} AND route = ${c.route}
       AND account IS ${c.account ?? null} AND extras = ${c.extras === true ? 1 : 0}
       AND downloader IS ${c.engine ?? null}`);
+
+  // Saves what began the pause of `site`, or of `account` there, as it stands now.
+  const keepPace = (site: string, account?: Account) =>
+    Effect.suspend(() => {
+      const p = pacedAt(site);
+      const last = account === undefined ? p.last : lastAs.get(account);
+      return last === undefined
+        ? sql`DELETE FROM sites_paces WHERE site = ${site} AND account IS ${account ?? null}`
+        : sql`INSERT OR REPLACE INTO sites_paces (site, account, at, drawn, skips)
+            VALUES (${site}, ${account ?? null}, ${last.at}, ${last.drawn},
+              ${account === undefined ? p.skips : null})`;
+    });
 
   // Forgets what has been open by `at` for as long as its last wait, and has
   // what closed or opened later than that, while the clock ran ahead, do so now:
@@ -1429,6 +1460,15 @@ export const makeSiteGates = Effect.fn(function* (deps: {
           }
           if (signedIn) asksAs(site, as);
           const start: Start = { at: startedAt, drawn };
+          // The pauses it begins, by whose each is.  They are saved for a look-up, a
+          // row of which is written anyway, and where one outlasts a restart: then
+          // both, since the site's says how many may skip the account's too.
+          const begins = [
+            ...(paces(site, ask.kind) ? [undefined] : []),
+            ...(signedIn && asksSite(site, ask.kind) ? [as] : []),
+          ];
+          const saves =
+            counted.length > 0 || begins.some((of) => limitsAt(site, of).pause[0] > SHORT_PAUSE);
           const { last, lastExtra, skips } = p;
           const lastOwn = lastAs.get(as);
           p.unsent.delete(place);
@@ -1452,6 +1492,9 @@ export const makeSiteGates = Effect.fn(function* (deps: {
               if (lastOwn === undefined) lastAs.delete(asNow);
               else lastAs.set(asNow, lastOwn);
             }
+            // Saved or not: a longer pause set meanwhile may have saved it (`limitsMoved`).
+            for (const of of begins)
+              yield* noted(keepPace(site, of === undefined ? undefined : asNow));
             if (counted.length === 0) return;
             for (const h of hoursOf({ ...at, kind: ask.kind, as })) {
               const i = h.starts.lastIndexOf(startedAt);
@@ -1461,6 +1504,11 @@ export const makeSiteGates = Effect.fn(function* (deps: {
               SELECT rowid FROM sites_starts WHERE site = ${site} AND route = ${at.route}
                 AND account = ${asNow} AND search = ${search} AND at = ${startedAt} LIMIT 1)`);
           });
+          if (saves)
+            yield* Effect.onError(
+              Effect.forEach(begins, (of) => keepPace(site, of), { discard: true }),
+              () => unsend ?? Effect.void,
+            );
           yield* changed(site);
         });
         // Each answer once: one is told as its first bytes come and as it ends.
@@ -1640,17 +1688,19 @@ export const makeSiteGates = Effect.fn(function* (deps: {
       }),
     );
   // A person changed what holds there: those who wait hear it at once, however
-  // lately they last heard of a full hour.
-  const limitsMoved = (site: string) =>
-    Effect.suspend(() => {
+  // lately they last heard of a full hour.  A pause that outlasts a restart only
+  // now is saved.
+  const limitsMoved = (site: string, account?: Account) =>
+    Effect.gen(function* () {
       for (const l of lines.values()) if (l.site === site) l.toldAt = undefined;
-      return lookAt(site);
+      if (limitsAt(site, account).pause[0] > SHORT_PAUSE) yield* noted(keepPace(site, account));
+      yield* lookAt(site);
     });
   const othersMoved = Effect.suspend(() =>
     Effect.forEach(
       // Every site a client may have read is among those paced.
       [...paced.keys()].filter((s) => ruleOf(s).shared === true),
-      limitsMoved,
+      (s) => limitsMoved(s),
       { discard: true },
     ),
   );
@@ -1666,7 +1716,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
           VALUES (${site}, ${as ?? null}, ${next.atOnce ?? null}, ${next.pause ?? null},
             ${next.hour ?? null}, ${stamp})`;
         own.set(key, { ...next, stamp });
-        yield* limitsMoved(site);
+        yield* limitsMoved(site, as);
       }),
     );
 
@@ -1705,6 +1755,8 @@ export const makeSiteGates = Effect.fn(function* (deps: {
         lastAs.delete(from);
         renamed.set(from, to);
         if (accountsAt.get(site)?.delete(from) === true) asksAs(site, to);
+        yield* noted(keepPace(site, from));
+        yield* noted(keepPace(site, to));
         yield* noted(sql`UPDATE sites_starts SET account = ${to} WHERE account = ${from}`);
         yield* noted(sql`UPDATE sites_answers SET account = ${to} WHERE account = ${from}`);
         yield* Effect.forEach(gone, unsave, { discard: true });
@@ -1834,7 +1886,7 @@ export const makeSiteGates = Effect.fn(function* (deps: {
           own.delete(key);
           sites.add(site);
         }
-        yield* Effect.forEach(sites, limitsMoved, { discard: true });
+        yield* Effect.forEach(sites, (s) => limitsMoved(s), { discard: true });
       }),
     ),
     /**

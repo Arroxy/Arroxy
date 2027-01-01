@@ -124,6 +124,7 @@ const LONGEST = 6 * HOUR;
 // One that tries for all and hears nothing makes way for the next after this.
 const TRY = 10 * MINUTE;
 const PAST_LIMIT = 3; // of Start now's, beside what may run at once
+const SHORT_PAUSE = 5 * S; // what a file begins of one no longer, a restart forgets
 const SKIPS = 3; // look-ups a person waits on that skip the pause
 
 const START = Date.UTC(2026, 11, 31) * 1000;
@@ -300,17 +301,20 @@ export const makeRules = (w: World) => {
     const paced = (q: Request) =>
       q.kind === "look_up" || (q.kind === "download" && w.ownFiles(q.site));
     if (!paced(r)) return;
-    // What a restart forgets: when the last file began.
     const known = Math.max(0, ...w.restarts.map((x) => x.at));
-    const turns = before.filter((q) => paced(q) && (q.kind === "look_up" || q.at > known));
+    const turns = before.filter(paced);
     const pauseHolds = (
-      its: ReadonlyArray<Request>,
+      all: ReadonlyArray<Request>,
       of: ReadonlyMap<Site, ReadonlyArray<Limits & { readonly from: number }>>,
       whose: string,
     ) => {
       // The shortest pause that held from then on, within what Arroxy draws about it.
       const least = (from: number) =>
         Math.min(...limitsIn(r.site, from, r.at, of).map((l) => l.pause)) * w.leastOf(r.site) * S;
+      // What a restart forgets: when the last file began, where the pause is short.
+      const its = all.filter(
+        (q) => q.kind === "look_up" || q.at > known || least(q.at) > SHORT_PAUSE,
+      );
       const last = its.at(-1);
       const skips = waitedOn(r);
       if (!skips && last !== undefined && r.at - last.at < least(r.at) - HAIR)
@@ -319,8 +323,6 @@ export const makeRules = (w: World) => {
       if (skips)
         for (let i = its.length - SKIPS - 1; i >= 0 && r.at - its[i]!.at < HOUR / 6; i--) {
           const { at } = its[i]!;
-          // A restart gives the skips back.
-          if (at < known || its[i]!.ended?.at === known) break;
           if (its.length - i > SKIPS + Math.floor((r.at - at + HAIR) / least(at)))
             over(
               `Links a person waits on skip the pause of ${whose} 3 times in a row`,
@@ -593,6 +595,7 @@ export const makeRules = (w: World) => {
             isLookedUp(link) &&
             signedOut &&
             kindOf === "look_up" &&
+            lost.length === 0 &&
             lately.length < SKIPS &&
             !hourFull
           )

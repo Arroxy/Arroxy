@@ -3965,6 +3965,36 @@ it.effect(
     }),
 );
 
+// Bug: only look-ups were remembered over a restart, for an hour, so after Quit
+// the next request went out within the pause a download had begun.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["the account's", true],
+  ["the site's, which the person set once the download ran", false],
+] as const)(
+  "a pause that a download from the site itself began goes on after a restart, one of hours too: %s",
+  ([, signedIn]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      if (signedIn) yield* signedInAt(h, "example.org");
+      const data = yield* lookedUp(h);
+      const account = (yield* h.sites.gate("example.org")).accounts[0]?.account;
+      expect(account !== undefined).toBe(signedIn);
+      const pause = h.sites.setLimits("example.org", account, { pause: 2 * 60 * 60_000 });
+      if (signedIn) yield* pause;
+      yield* TestClock.adjust("4 hours");
+      expect(yield* h.fetch("a", "example.org", data)).toEqual({ _tag: "started" });
+      yield* h.call;
+      if (!signedIn) yield* pause;
+      yield* TestClock.adjust("61 minutes");
+      const next = Effect.suspend(() => h.probe("b", "https://example.org/b"));
+      const before = yield* next;
+      expect(before).toMatchObject({ _tag: "hold", hold: { code: "pacing" } });
+      yield* h.restart;
+      expect(yield* next).toEqual(before);
+    }),
+);
+
 // Bug: the queue offers one of the steps a site's cap held once a request ends.
 // Where that one got the spacing's time, or its account's hour, and was then
 // paused, nothing woke the others.
@@ -11319,7 +11349,7 @@ it.effect(
 // Bug: one came back for each pause of the site, so a long paste asked as the
 // account three at a time, at three times the account's pace.
 it.effect(
-  "as an account, a person's look-ups that skip the pause come back one for each pause of the account's own",
+  "as an account, a person's look-ups that skip the pause come back one for each pause of the account's own, a restart giving none back",
   () =>
     Effect.gen(function* () {
       const h = yield* setupWith({ slots: { probe: 20 } });
@@ -11334,6 +11364,8 @@ it.effect(
           expect((yield* h.call).run.cookies).toBeDefined();
         });
       for (const task of ["a", "b", "c"]) yield* goes(task);
+      yield* h.restart;
+      expect(yield* add("d")).toMatchObject({ _tag: "hold", hold: { code: "pacing" } });
       yield* TestClock.adjust("10 seconds");
       yield* goes("d");
       expect(yield* add("e")).toMatchObject({ _tag: "hold", hold: { code: "pacing" } });
