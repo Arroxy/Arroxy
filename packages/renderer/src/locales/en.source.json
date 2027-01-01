@@ -13214,8 +13214,8 @@
         "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: self-hosting: running Arroxy on a NAS or a home server so it downloads while the person's computer sleeps, and using it from their devices. Written to the person, saying what it will do."
       },
       "point1": {
-        "text": "Set up your profiles and subscriptions from a file, and Arroxy keeps them as the file says",
-        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: self-hosting: running Arroxy on a NAS or a home server so it downloads while the person's computer sleeps, and using it from their devices. A fact the person can rely on, not a sentence of promotion."
+        "text": "Arroxy's whole window opens in your browser, at an address of its own",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: running Arroxy on a NAS or a home server, and using it from a browser on any device at home. The window is the same one the desktop app shows. A fact the person can rely on, not a sentence of promotion."
       },
       "point2": {
         "text": "It runs without the desktop app, so the server needs no screen",
@@ -13245,27 +13245,73 @@
         "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: a browser extension that sends the open page to Arroxy. A fact the person can rely on, not a sentence of promotion."
       }
     },
-    "studio": {
+    "textSearch": {
       "name": {
-        "text": "Studio",
-        "note": "Sidebar item and page name of a feature Arroxy does not have yet: a page of its own where the person makes a new video or picture out of one they have, as in a place where one works on videos; not a flat or a film company. It is not the page Transcripts (nav.transcripts), which finds what videos say. To come: making GIFs from a download, cropping it, changing its speed and burning subtitles into the picture, and doing all this with files Arroxy did not download. Trimming, converting and extracting the sound are not part of it: a finished download's menu does them already. Shown in the Coming group; a short name, not a sentence.",
+        "text": "Search sites",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: search: finding things to download by typing words, not by pasting a link, on YouTube, YouTube Music, SoundCloud and other sites; not the Find box that filters what Arroxy already holds, and not the page Transcripts (nav.transcripts), which finds words said in the person's videos. Shown in the Coming group; a short name, not a sentence. It says that sites are searched, since Arroxy has other searches.",
         "limit": 20
       },
       "heading": {
-        "text": "Make GIFs, crop and burn in subtitles",
-        "note": "Heading of the preview page for a feature Arroxy does not have yet: a studio: making GIFs from a download, cropping it, changing its speed and burning subtitles into the picture, and doing all this with files Arroxy did not download. Trimming, converting and extracting the sound are not part of it: a finished download's menu does them already. Says what it will do for the person; never the feature's own name. Burning in subtitles means drawing them into the picture for good. The README's list of what's coming shows it after the name."
+        "text": "Search YouTube, YouTube Music and more",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: search: finding things to download by typing words, not by pasting a link, on YouTube, YouTube Music, SoundCloud and other sites; not the Find box that filters what Arroxy already holds, and not the page Transcripts (nav.transcripts), which finds words said in the person's videos. Says what it will do for the person; never the feature's own name."
       },
       "body": {
-        "text": "You can already trim, convert or pull out the sound from a finished download's “…” menu. Studio will add GIFs, cropping, speed changes and burnt-in subtitles, and will work on files Arroxy didn't download.",
-        "note": "Two plain sentences under the heading of the preview page for a feature Arroxy does not have yet: a studio: making GIFs from a download, cropping it, changing its speed and burning subtitles into the picture, and doing all this with files Arroxy did not download. Trimming, converting and extracting the sound are not part of it: a finished download's menu does them already. The first says what works today and where: the button with three dots on a finished download's row; keep the “…” as it is. The second says what is still to come. Studio is the coming page's name: use the same word as its sidebar item (coming.studio.name). Written to the person."
+        "text": "Type what you're looking for instead of a link, and Arroxy lists what it finds on the sites you turn on, ready to download.",
+        "note": "Plain text under the heading of the preview page for a feature Arroxy does not have yet: search: finding things to download by typing words, not by pasting a link, on YouTube, YouTube Music, SoundCloud and other sites; not the Find box that filters what Arroxy already holds, and not the page Transcripts (nav.transcripts), which finds words said in the person's videos. Written to the person, saying what it will do."
       },
       "point1": {
-        "text": "You pick what to do and Arroxy does it; there are no commands to write",
-        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: a studio: making GIFs from a download, cropping it, changing its speed and burning subtitles into the picture, and doing all this with files Arroxy did not download. Trimming, converting and extracting the sound are not part of it: a finished download's menu does them already. A fact the person can rely on, not a sentence of promotion."
+        "text": "You choose which sites it asks, and it asks none until you do",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: search: finding things to download by typing words, not by pasting a link, on YouTube, YouTube Music, SoundCloud and other sites; not the Find box that filters what Arroxy already holds, and not the page Transcripts (nav.transcripts), which finds words said in the person's videos. A fact the person can rely on, not a sentence of promotion."
       },
       "point2": {
-        "text": "It works from the app, the CLI and your AI agent",
-        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: a studio: making GIFs from a download, cropping it, changing its speed and burning subtitles into the picture, and doing all this with files Arroxy did not download. Trimming, converting and extracting the sound are not part of it: a finished download's menu does them already. A fact the person can rely on, not a sentence of promotion."
+        "text": "Filters narrow the results down, as in the Library",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: search: finding things to download by typing words, not by pasting a link, on YouTube, YouTube Music, SoundCloud and other sites; not the Find box that filters what Arroxy already holds, and not the page Transcripts (nav.transcripts), which finds words said in the person's videos. A fact the person can rely on, not a sentence of promotion."
+      }
+    },
+    "musicServices": {
+      "name": {
+        "text": "Song lists",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: song lists: the person pastes the names of songs, or opens a file that holds a playlist, and Arroxy looks for each song on the music sites they turned on and downloads what it finds there. Nothing is ever downloaded from Spotify, and the words must not read as if it were. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Get a whole list of songs at once",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: song lists: the person pastes the names of songs, or opens a file that holds a playlist, and Arroxy looks for each song on the music sites they turned on and downloads what it finds there. Nothing is ever downloaded from Spotify, and the words must not read as if it were. Says what it will do for the person; never the feature's own name."
+      },
+      "body": {
+        "text": "Paste the names of songs, one per line, or open a playlist saved as a file, and Arroxy looks for each song on the music sites you turn on.",
+        "note": "Plain text under the heading of the preview page for a feature Arroxy does not have yet: song lists: the person pastes the names of songs, or opens a file that holds a playlist, and Arroxy looks for each song on the music sites they turned on and downloads what it finds there. Nothing is ever downloaded from Spotify, and the words must not read as if it were. Written to the person, saying what it will do."
+      },
+      "point1": {
+        "text": "Exportify, a free website, saves a Spotify playlist as such a file",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: song lists: the person pastes the names of songs, or opens a file that holds a playlist, and Arroxy looks for each song on the music sites they turned on and downloads what it finds there. Nothing is ever downloaded from Spotify, and the words must not read as if it were. A fact the person can rely on, not a sentence of promotion."
+      },
+      "point2": {
+        "text": "Each song shows what it was matched with, so you can fix a wrong match",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: song lists: the person pastes the names of songs, or opens a file that holds a playlist, and Arroxy looks for each song on the music sites they turned on and downloads what it finds there. Nothing is ever downloaded from Spotify, and the words must not read as if it were. A fact the person can rely on, not a sentence of promotion."
+      }
+    },
+    "studio": {
+      "name": {
+        "text": "Studio",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: a page of its own where the person makes a new video out of one they have, as in a place where one works on videos; not a flat or a film company. It is not the page Transcripts (nav.transcripts), which finds what videos say. Trimming, converting and extracting the sound are not part of it for a download: a finished download's menu does them already. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Make a new video from one you have",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: a page of its own where the person makes a new video out of one they have, as in a place where one works on videos; not a flat or a film company. It is not the page Transcripts (nav.transcripts), which finds what videos say. Trimming, converting and extracting the sound are not part of it for a download: a finished download's menu does them already. Says what it will do for the person; never the feature's own name."
+      },
+      "body": {
+        "text": "Studio will be a page for working on a video: put subtitles on the picture, correct their words, cut out lines you don't need, and split a voice from the music. GIFs, cropping and a change of speed come later.",
+        "note": "Plain text under the heading of the preview page for a feature Arroxy does not have yet: a page of its own where the person makes a new video out of one they have, as in a place where one works on videos; not a flat or a film company. It is not the page Transcripts (nav.transcripts), which finds what videos say. Trimming, converting and extracting the sound are not part of it for a download: a finished download's menu does them already. Written to the person. Subtitles on the picture are drawn into it for good; cutting out a line cuts that piece out of the video. Studio is the coming page's name: use the same word as its sidebar item (coming.studio.name)."
+      },
+      "point1": {
+        "text": "It makes a copy, from a download or a file of your own, and leaves the original as it is",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: a page of its own where the person makes a new video out of one they have, as in a place where one works on videos; not a flat or a film company. It is not the page Transcripts (nav.transcripts), which finds what videos say. Trimming, converting and extracting the sound are not part of it for a download: a finished download's menu does them already. A fact the person can rely on, not a sentence of promotion."
+      },
+      "point2": {
+        "text": "Trim, Extract audio and Convert are already in a finished download's “…” menu",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: a page of its own where the person makes a new video out of one they have, as in a place where one works on videos; not a flat or a film company. It is not the page Transcripts (nav.transcripts), which finds what videos say. Trimming, converting and extracting the sound are not part of it for a download: a finished download's menu does them already. A fact the person can rely on, not a sentence of promotion. Trim, Extract audio and Convert are the names of that menu's items: use the same words as there. Keep the “…” as it is: it is the button with three dots on a finished download's row."
       }
     },
     "automations": {
@@ -13478,24 +13524,24 @@
     "telegram": {
       "name": {
         "text": "Telegram",
-        "note": "Sidebar item and page name of a feature Arroxy does not have yet: controlling Arroxy from the Telegram app, through a bot the person makes for themselves: they send it a link, ask how downloads are going, and get a message when one is done. Whether it gets built isn't decided, so nothing may read as a promise. Shown in the Coming group; a short name, not a sentence. \"Telegram\" is the messenger's name and stays as it is.",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: controlling Arroxy from the Telegram app, through a bot the person makes for themselves: they send it a link, see how downloads are going, and get a message when one is done. \"Telegram\" is the messenger's name and stays as it is. Shown in the Coming group; a short name, not a sentence.",
         "limit": 20
       },
       "heading": {
         "text": "Control Arroxy from Telegram",
-        "note": "Heading of the preview page for a feature Arroxy does not have yet: controlling Arroxy from the Telegram app, through a bot the person makes for themselves: they send it a link, ask how downloads are going, and get a message when one is done. Whether it gets built isn't decided, so nothing may read as a promise. Says what it would do for the person. The README's list of what's coming shows it after the name."
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: controlling Arroxy from the Telegram app, through a bot the person makes for themselves: they send it a link, see how downloads are going, and get a message when one is done. \"Telegram\" is the messenger's name and stays as it is. Says what it will do for the person; never the feature's own name."
       },
       "body": {
-        "text": "Send Arroxy a link in Telegram, see how your downloads are going, and get a message when one is done. It isn't decided yet: your vote helps.",
-        "note": "Plain text under the heading of the preview page for a feature Arroxy does not have yet: controlling Arroxy from the Telegram app, through a bot the person makes for themselves: they send it a link, ask how downloads are going, and get a message when one is done. Whether it gets built isn't decided, so nothing may read as a promise. Written to the person. The last sentence says no one has decided to build it, and that voting, with the button below, helps to decide."
+        "text": "Send Arroxy a link in Telegram, see how your downloads are going, and get a message when one is done.",
+        "note": "Plain text under the heading of the preview page for a feature Arroxy does not have yet: controlling Arroxy from the Telegram app, through a bot the person makes for themselves: they send it a link, see how downloads are going, and get a message when one is done. \"Telegram\" is the messenger's name and stays as it is. Written to the person, saying what it will do."
       },
       "point1": {
-        "text": "It would use a Telegram bot of your own",
-        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: controlling Arroxy from the Telegram app, through a bot the person makes for themselves: they send it a link, ask how downloads are going, and get a message when one is done. Whether it gets built isn't decided, so nothing may read as a promise. A plain fact, not a sentence of promotion."
+        "text": "It uses a Telegram bot of your own",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: controlling Arroxy from the Telegram app, through a bot the person makes for themselves: they send it a link, see how downloads are going, and get a message when one is done. \"Telegram\" is the messenger's name and stays as it is. A fact the person can rely on, not a sentence of promotion."
       },
       "point2": {
-        "text": "Only you could reach your Arroxy through it",
-        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: controlling Arroxy from the Telegram app, through a bot the person makes for themselves: they send it a link, ask how downloads are going, and get a message when one is done. Whether it gets built isn't decided, so nothing may read as a promise. A plain fact, not a sentence of promotion."
+        "text": "Only you can reach your Arroxy through it",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: controlling Arroxy from the Telegram app, through a bot the person makes for themselves: they send it a link, see how downloads are going, and get a message when one is done. \"Telegram\" is the messenger's name and stays as it is. A fact the person can rely on, not a sentence of promotion."
       }
     },
     "fileHosts": {

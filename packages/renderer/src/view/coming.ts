@@ -18,6 +18,7 @@ import {
   Puzzle,
   Radio,
   Rss,
+  Search,
   Send,
   Server,
   Smartphone,
@@ -26,6 +27,7 @@ import {
   Workflow,
   Headphones,
   Ear,
+  ListMusic,
   ListVideo,
   Users,
   NotebookPen,
@@ -61,36 +63,40 @@ export interface Coming {
   readonly icon: LucideIcon;
   /** The area it adds to: until a core turns that on, its words would speak of what isn't there. */
   readonly needs?: Area;
+  /** The entry whose words tell of this one too, which the list shows in its place. */
+  readonly partOf?: ComingFeatureId;
 }
 
 export const COMING = [
   { id: "library", stage: "soon", icon: Library },
+  { id: "torrents", stage: "soon", icon: Magnet },
+  { id: "textSearch", stage: "soon", icon: Search },
+  { id: "musicServices", stage: "soon", icon: ListMusic },
+  { id: "browserExtension", stage: "soon", icon: Puzzle },
   { id: "makeTranscripts", stage: "soon", icon: AudioLines },
   { id: "translateTexts", stage: "soon", icon: Languages },
   { id: "aiSummary", stage: "soon", icon: Sparkles },
   { id: "askVideo", stage: "soon", icon: MessageCircle },
   { id: "openFiles", stage: "soon", icon: FolderOpen },
   { id: "everyFormat", stage: "soon", icon: FileVideo },
-  { id: "subscriptions", stage: "planned", icon: Rss },
-  { id: "live", stage: "planned", icon: Radio },
   { id: "remoteAccess", stage: "planned", icon: Smartphone },
+  { id: "telegram", stage: "planned", icon: Send },
+  { id: "studio", stage: "planned", icon: Clapperboard },
+  { id: "vocalSeparation", stage: "planned", icon: AudioLines, partOf: "studio" },
+  { id: "subtitleEditor", stage: "planned", icon: Captions, partOf: "studio" },
+  { id: "subscriptions", stage: "planned", icon: Rss },
+  { id: "plugins", stage: "planned", icon: Blocks },
   { id: "selfHosting", stage: "planned", icon: Server },
-  { id: "browserExtension", stage: "planned", icon: Puzzle },
+  { id: "live", stage: "planned", icon: Radio },
   { id: "artists", stage: "later", icon: MicVocal },
   { id: "favourites", stage: "later", icon: Heart },
   { id: "fromOtherApps", stage: "later", icon: Import },
-  { id: "studio", stage: "later", icon: Clapperboard },
   { id: "automations", stage: "later", icon: Workflow },
-  { id: "plugins", stage: "later", icon: Blocks },
-  { id: "vocalSeparation", stage: "later", icon: AudioLines },
+  { id: "cloudDrives", stage: "later", icon: Cloud },
   { id: "songIdentification", stage: "later", icon: Music },
   { id: "themes", stage: "later", icon: Palette },
-  { id: "torrents", stage: "later", icon: Magnet },
-  { id: "cloudDrives", stage: "later", icon: Cloud },
-  { id: "subtitleEditor", stage: "later", icon: Captions },
   { id: "videoDetails", stage: "later", icon: FileText },
   { id: "editByAsking", stage: "later", icon: TextCursorInput },
-  { id: "telegram", stage: "later", icon: Send },
   { id: "fileHosts", stage: "later", icon: HardDriveDownload },
   { id: "usenet", stage: "later", icon: Newspaper },
   { id: "listen", stage: "soon", icon: Headphones, needs: "speech" },
@@ -107,8 +113,8 @@ export const COMING = [
 ] as const satisfies ReadonlyArray<Coming>;
 
 export type ComingId = (typeof COMING)[number]["id"];
-// The ones that have come: the contract keeps their ids, as votes for them were sent.
-type Came = "scheduler" | "textSearch" | "musicServices";
+// The one that has come in every core: the contract keeps its id, as votes for it were sent.
+type Came = "scheduler";
 // Every other feature the contract can vote for is on the list, and only those.
 const _everyFeature: Exclude<ComingFeatureId, Came> extends ComingId ? true : never = true;
 void _everyFeature;
@@ -124,6 +130,8 @@ const placedBy: { readonly [id: string]: string } = {
   makeTranscripts: "speech",
   translateTexts: "translate",
   openFiles: "opened_files",
+  textSearch: "search",
+  musicServices: "search",
   studio: "speech",
 };
 /** Whether `id` is no longer the Coming list's to show, by the areas the core turns off; unknown yet, it is. */
@@ -135,5 +143,7 @@ export const cameHere = (id: ComingId, off: ReadonlySet<string> | undefined): bo
 export const stillComing = (off: ReadonlySet<string> | undefined): ReadonlyArray<Coming> =>
   COMING.filter(
     (c: Coming & { readonly id: ComingId }) =>
-      !cameHere(c.id, off) && (c.needs === undefined || off?.has(c.needs) === false),
+      c.partOf === undefined &&
+      !cameHere(c.id, off) &&
+      (c.needs === undefined || off?.has(c.needs) === false),
   );

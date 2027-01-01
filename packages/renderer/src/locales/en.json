@@ -3695,7 +3695,7 @@
       "name": "Self-hosting",
       "heading": "Run Arroxy on a NAS or a home server",
       "body": "Put Arroxy on a NAS or a home server so it keeps downloading while your computer sleeps, and use it from any of your devices.",
-      "point1": "Set up your profiles and subscriptions from a file, and Arroxy keeps them as the file says",
+      "point1": "Arroxy's whole window opens in your browser, at an address of its own",
       "point2": "It runs without the desktop app, so the server needs no screen"
     },
     "browserExtension": {
@@ -3705,12 +3705,26 @@
       "point1": "It talks only to the Arroxy on this computer",
       "point2": "The download uses your profiles, so the file arrives the way you like"
     },
+    "textSearch": {
+      "name": "Search sites",
+      "heading": "Search YouTube, YouTube Music and more",
+      "body": "Type what you're looking for instead of a link, and Arroxy lists what it finds on the sites you turn on, ready to download.",
+      "point1": "You choose which sites it asks, and it asks none until you do",
+      "point2": "Filters narrow the results down, as in the Library"
+    },
+    "musicServices": {
+      "name": "Song lists",
+      "heading": "Get a whole list of songs at once",
+      "body": "Paste the names of songs, one per line, or open a playlist saved as a file, and Arroxy looks for each song on the music sites you turn on.",
+      "point1": "Exportify, a free website, saves a Spotify playlist as such a file",
+      "point2": "Each song shows what it was matched with, so you can fix a wrong match"
+    },
     "studio": {
       "name": "Studio",
-      "heading": "Make GIFs, crop and burn in subtitles",
-      "body": "You can already trim, convert or pull out the sound from a finished download's “…” menu. Studio will add GIFs, cropping, speed changes and burnt-in subtitles, and will work on files Arroxy didn't download.",
-      "point1": "You pick what to do and Arroxy does it; there are no commands to write",
-      "point2": "It works from the app, the CLI and your AI agent"
+      "heading": "Make a new video from one you have",
+      "body": "Studio will be a page for working on a video: put subtitles on the picture, correct their words, cut out lines you don't need, and split a voice from the music. GIFs, cropping and a change of speed come later.",
+      "point1": "It makes a copy, from a download or a file of your own, and leaves the original as it is",
+      "point2": "Trim, Extract audio and Convert are already in a finished download's “…” menu"
     },
     "automations": {
       "name": "Automations",
@@ -3778,9 +3792,9 @@
     "telegram": {
       "name": "Telegram",
       "heading": "Control Arroxy from Telegram",
-      "body": "Send Arroxy a link in Telegram, see how your downloads are going, and get a message when one is done. It isn't decided yet: your vote helps.",
-      "point1": "It would use a Telegram bot of your own",
-      "point2": "Only you could reach your Arroxy through it"
+      "body": "Send Arroxy a link in Telegram, see how your downloads are going, and get a message when one is done.",
+      "point1": "It uses a Telegram bot of your own",
+      "point2": "Only you can reach your Arroxy through it"
     },
     "fileHosts": {
       "name": "File hosting sites",
