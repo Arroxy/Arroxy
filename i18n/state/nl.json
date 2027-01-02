@@ -957,8 +957,8 @@
       "refused": "writes «bij het aanmelden» for \"login\": use the glossary's «inloggen», in the form the sentence needs"
     },
     "notice.usage_reports_unanswered": {
-      "hash": "ddcf603cf9249af5",
-      "meaning": "0e27ebe98e736867",
+      "hash": "3e94424d3f74d62d",
+      "meaning": "3f31ba9201bd7a2a",
       "terms": {
         "download": "download",
         "sign-in": "aanmelding",
@@ -974,7 +974,7 @@
         "usage reports": "gebruiksrapporten"
       },
       "review": "ok",
-      "back": "Allow anonymous usage reports? Arroxy sends its version, your system and language, and reports how and when the app was installed, how often downloads succeeded per site, why some failed, whether you were signed in there, whether YouTube asked for an anti-bot code and got it, and how setting up its "
+      "back": "Allow anonymous usage reports? Arroxy sends its version, your system and language, and reports how and when the app was installed, how often downloads succeeded by site, why some failed, whether you were signed in there, how the site replied, whether Arroxy had what the site asked for, and how getti"
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -990,8 +990,8 @@
       "meaning": "015a1b702591fe0c"
     },
     "notice.usage_reports_on": {
-      "hash": "9f58c305e529d3b8",
-      "meaning": "5cb7a93d3ddc7728",
+      "hash": "36bea53e07cee950",
+      "meaning": "7258ee067df296ce",
       "terms": {
         "download": "download",
         "sign-in": "aanmelding",
@@ -1006,7 +1006,7 @@
         "usage reports": "gebruiksrapporten"
       },
       "review": "ok",
-      "back": "Anonymous usage reports are on. Arroxy sends its version, your system and language, and reports how and when the app was installed, how often downloads succeeded per site, why some failed, whether you were signed in there, whether YouTube asked for an anti-bot code and got it, and how setting up its"
+      "back": "Anonymous usage reports are on. Arroxy sends its version, your system and language, and reports how and when the app was installed, how often downloads succeeded by site, why some failed, whether you were signed in there, how the site replied, whether Arroxy had what the site asked for, and how gett"
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -7388,8 +7388,8 @@
       "back": "Send anonymous usage reports"
     },
     "setting.usage_reportsHint": {
-      "hash": "976d3c339928c95d",
-      "meaning": "307a8affe97ec379",
+      "hash": "35817bb1e9089c9f",
+      "meaning": "22469588008c9305",
       "terms": {
         "download": "download",
         "sign-in": "aanmelding",
@@ -7403,11 +7403,11 @@
         "command line": "opdrachtregel"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, your system and language, and reports how and when the app was installed, how often downloads succeeded per site, why some failed, whether you were signed in there, whether YouTube asked for an anti-bot code and actually received it, and how its utilities were set up. Arrox"
+      "back": "Arroxy sends its version, your system and language, and reports how and when the app was installed, how often downloads succeeded by site, why some failed, whether you were signed in there, how the site replied, whether Arroxy had what the site asked for, and how getting its tools ready went. Arroxy"
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "7771b38384b2ca91",
-      "meaning": "0f976d31d94672b6",
+      "hash": "4ec1bd8281c5f16f",
+      "meaning": "6c3376ff7e0208a9",
       "terms": {
         "download": "download",
         "sign-in": "aanmelding",
@@ -7421,7 +7421,7 @@
         "command line": "opdrachtregel"
       },
       "review": "ok",
-      "back": "No answer yet, so nothing is sent. If you say yes, Arroxy sends its version, your system and language, and reports how and when the app was installed, how often downloads succeeded per site, why some failed, whether you were signed in there, whether YouTube asked for an anti-bot code and actually re"
+      "back": "Not answered yet, so nothing is sent. If you say yes, Arroxy sends its version, your system and language, and reports how and when the app was installed, how often downloads succeeded by site, why some failed, whether you were signed in there, how the site replied, whether Arroxy had what the site a"
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -12499,8 +12499,8 @@
       "back": "(Profile {profiles} sets a value of its own / # profiles set a value of their own: {profiles})"
     },
     "notice.usage_reports_uses_unanswered": {
-      "hash": "6bd5f143813436bb",
-      "meaning": "b66a220e3d359479",
+      "hash": "c886e9ad10f11f3f",
+      "meaning": "8387e303ead85d81",
       "terms": {
         "download": "download",
         "sign-in": "aanmelding",
@@ -12515,7 +12515,7 @@
         "usage reports": "gebruiksrapporten"
       },
       "review": "ok",
-      "back": "Usage reports now include more information. Do you want to keep allowing them? Arroxy sends its version, your system and language, and reports how and when the app was installed, how often downloads succeeded per site, why some failed, whether you were signed in there, whether YouTube asked for an a"
+      "back": "Usage reports now contain more information. Do you want to keep allowing them? Arroxy sends its version, your system and language, and reports how and when the app was installed, how often downloads succeeded by site, why some failed, whether you were signed in there, how the site replied, whether A"
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -20175,8 +20175,8 @@
       "back": "Two things your previous version of Arroxy didn't have:"
     },
     "firstStart.reportsWhat": {
-      "hash": "fe98e3aaa00bb1a8",
-      "meaning": "b00ee6ecf9848f3a",
+      "hash": "514cb4d4f727cd76",
+      "meaning": "44442449fa9184ee",
       "terms": {
         "download": "download",
         "sign-in": "aanmelding",
@@ -20192,7 +20192,7 @@
         "Downloads": "Downloads"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, your system and language and reports how and when the app was installed, how often downloads succeeded per site, why some failed, whether you were signed in there, whether YouTube asked for an anti-bot code and actually got it, and how setting up its utilities went. Arroxy "
+      "back": "Arroxy sends its version, your system and language, and reports how and when the app was installed, how often downloads succeeded by site, why some failed, whether you were signed in there, how the site replied, whether Arroxy had what the site asked for, and how getting its tools ready went. Arroxy"
     },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",
@@ -26280,17 +26280,17 @@
       "meaning": "16d212a433155b45"
     },
     "explore.spare": {
-      "hash": "6ebf54527804510a",
-      "meaning": "9ef2645cff3c12ea",
+      "hash": "be07ac6e62659c15",
+      "meaning": "253a783f20932d9f",
       "terms": {
         "download": "download",
         "account": "account"
       },
       "review": "ok",
-      "back": "Arroxy saves the accounts you sign in with here and downloads using them. Use a spare account rather than your main account."
+      "back": "Arroxy saves the accounts you sign in with here and uses them to download. A site can block an account that downloads a lot."
     },
     "explore.gotIt": {
-      "hash": "20ceaf56d814793d",
+      "hash": "dd367cdde88eb899",
       "review": "ok",
       "meaning": "d684067beae3d459"
     },
@@ -31323,14 +31323,14 @@
       "back": "Sign in to a website"
     },
     "signIns.spareAccount": {
-      "hash": "c0abc19f93ae4a33",
-      "meaning": "a5811016abfdf100",
+      "hash": "a20133637518a7c6",
+      "meaning": "52f6296e656c9b4e",
       "terms": {
         "download": "download",
         "account": "account"
       },
       "review": "ok",
-      "back": "Use a backup account whenever possible: a site can block an account that downloads a lot."
+      "back": "A site can block an account that downloads a lot."
     },
     "signIns.findSite": {
       "hash": "ec7bbf53f44e78d5",
@@ -47853,14 +47853,16 @@
       "back": "The command line and AI agents can do the new things too: see arroxy library, arroxy folder, arroxy limits and arroxy subtitles. On the command line, a download that waits for your answer now shows the question and the command you answer it with."
     },
     "notes.v1_4_0.usage-youtube-codes": {
-      "hash": "7159c629a17978dc",
-      "meaning": "5e99dbf3d73328b3",
+      "hash": "bbe712d85bf489dc",
+      "meaning": "fdc7576f23e79c2b",
       "terms": {
+        "download": "download",
+        "answer": "antwoord",
         "usage reports": "gebruiksrapporten",
         "Settings": "Instellingen"
       },
       "review": "ok",
-      "back": "Usage reports can also say whether YouTube asked for and got an antibot code and whether you used new features such as notes, but never what you wrote. You can turn them off in Settings."
+      "back": "Usage reports now also keep track of how a site reacts to a download and whether Arroxy had what the site asked for. They mention whether you used the new features, such as Notes, but never what you wrote. You can switch them off in Settings."
     },
     "notes.v1_4_0.left-out-says-why": {
       "hash": "512fbc16063e42d6",

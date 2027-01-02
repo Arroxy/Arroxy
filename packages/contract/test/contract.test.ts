@@ -2640,7 +2640,7 @@ test("the usage_reports setting's message names all that usage reports send, as 
   for (const part of [
     "Arroxy sends its version, how and when it was installed, your system and language",
     "how often downloads worked on each site, why some failed and whether you were signed in",
-    "whether YouTube asked for an anti-bot code and got one",
+    "how the site answered and whether Arroxy had what it asked for",
     "how setting up its tools went",
     "how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files (and the type of those other files, such as ZIP or PDF, never their names), the settings you changed",
     "whether its requests, such as for a star on GitHub or for feedback, came up and got a yes",

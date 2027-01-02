@@ -270,7 +270,7 @@ function PageZoom({
 }
 
 // What this window remembers of the lines Explore says once: "1" at `spareKey`
-// once the spare-account one was dismissed; at `linkMenuKey` "1" after the first
+// once the one on accounts was dismissed; at `linkMenuKey` "1" after the first
 // Download pressed over the site's own page, "2" from the second, when the line on
 // the links' own menu shows, which does the same without opening each page, and
 // "3" once that was dismissed.

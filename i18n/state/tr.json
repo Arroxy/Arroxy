@@ -965,8 +965,8 @@
       "back": "No subscription is left; Arroxy still starts when you log in"
     },
     "notice.usage_reports_unanswered": {
-      "hash": "ddcf603cf9249af5",
-      "meaning": "0e27ebe98e736867",
+      "hash": "3e94424d3f74d62d",
+      "meaning": "3f31ba9201bd7a2a",
       "terms": {
         "download": "İndirme",
         "sign-in": "Oturum",
@@ -982,7 +982,7 @@
         "usage reports": "kullanım raporları"
       },
       "review": "ok",
-      "back": "Allow anonymous usage reports? Arroxy sends its version, how and when it was installed, your system and language, how often downloads succeeded on each site, why some failed, whether you were signed in there, whether YouTube requested and received the anti-bot code, and how setup of its tools went. "
+      "back": "Allow anonymous usage reports? Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed, whether you were logged into that site, how the site responded, whether Arroxy had what the site wanted, and how installing its "
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -998,8 +998,8 @@
       "meaning": "015a1b702591fe0c"
     },
     "notice.usage_reports_on": {
-      "hash": "9f58c305e529d3b8",
-      "meaning": "5cb7a93d3ddc7728",
+      "hash": "36bea53e07cee950",
+      "meaning": "7258ee067df296ce",
       "terms": {
         "download": "İndirme",
         "sign-in": "Oturum",
@@ -1014,7 +1014,7 @@
         "usage reports": "kullanım raporları"
       },
       "review": "ok",
-      "back": "Anonymous usage reports are on. Arroxy sends its version, how and when it was installed, your system and language, each site's download success frequency, why some failed, whether you were signed in there, whether YouTube requested and received an anti-bot code, and how tool setup went. It also repo"
+      "back": "Anonymous usage reports are on. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed, whether you were logged into that site, how the site responded, whether Arroxy had what the site wanted, and how installing its"
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -7302,8 +7302,8 @@
       "back": "Send anonymous usage reports"
     },
     "setting.usage_reportsHint": {
-      "hash": "976d3c339928c95d",
-      "meaning": "307a8affe97ec379",
+      "hash": "35817bb1e9089c9f",
+      "meaning": "22469588008c9305",
       "terms": {
         "download": "İndirme",
         "sign-in": "Oturum",
@@ -7317,11 +7317,11 @@
         "command line": "Komut satırı"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, how and when it was installed, your system and language, per-site download success frequency, reasons for failures, whether you were signed in at the site, whether YouTube requested and received the anti-bot code, and how its tool setup went. It reports your use by name onl"
+      "back": "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed, whether you were logged into that site, how the site responded, whether Arroxy had what the site wanted, and how installing its own tools went. It also reports"
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "7771b38384b2ca91",
-      "meaning": "0f976d31d94672b6",
+      "hash": "4ec1bd8281c5f16f",
+      "meaning": "6c3376ff7e0208a9",
       "terms": {
         "download": "İndirme",
         "sign-in": "Oturum",
@@ -7335,7 +7335,7 @@
         "command line": "Komut satırı"
       },
       "review": "ok",
-      "back": "You haven't answered yet, so nothing is sent. If you say yes, Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed, whether you were signed in on that site, whether YouTube requested and received the anti-bot code"
+      "back": "You haven't answered yet, so nothing is being sent. If you say yes, Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed, whether you were logged into that site, how the site responded, whether Arroxy had what the"
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -12209,8 +12209,8 @@
       "back": "(The {profiles} profile sets its own value / # profiles set their own values: {profiles})"
     },
     "notice.usage_reports_uses_unanswered": {
-      "hash": "6bd5f143813436bb",
-      "meaning": "b66a220e3d359479",
+      "hash": "c886e9ad10f11f3f",
+      "meaning": "8387e303ead85d81",
       "terms": {
         "download": "İndirme",
         "sign-in": "Oturum",
@@ -12225,7 +12225,7 @@
         "usage reports": "kullanım raporları"
       },
       "review": "ok",
-      "back": "Usage reports now contain more information. Continue allowing them? Arroxy sends its version, the manner and time of installation, your system and language, download success frequency for each site, reasons some failed, whether you were signed in there, whether YouTube requested and received the ant"
+      "back": "Usage reports now contain more information. Should they keep being allowed? Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed, whether you were logged into that site, how the site responded, whether Arroxy had "
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -19544,8 +19544,8 @@
       "meaning": "6d1765c828aa0aa5"
     },
     "firstStart.reportsWhat": {
-      "hash": "fe98e3aaa00bb1a8",
-      "meaning": "b00ee6ecf9848f3a",
+      "hash": "514cb4d4f727cd76",
+      "meaning": "44442449fa9184ee",
       "terms": {
         "download": "İndirme",
         "sign-in": "Oturum",
@@ -19561,7 +19561,7 @@
         "Downloads": "İndirmeler"
       },
       "review": "ok",
-      "back": "Arroxy sends version, how and when it was installed, your system and language, success frequency for each site, reasons some failed, whether you were signed in there, whether YouTube requested and received an anti-bot code, and how its tool setup went. It reports how you use Arroxy by name only: fea"
+      "back": "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed, whether you were logged into that site, how the site responded, whether Arroxy had what the site wanted, and how installing its own tools went. It also reports"
     },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",
@@ -25590,16 +25590,17 @@
       "meaning": "16d212a433155b45"
     },
     "explore.spare": {
-      "hash": "6ebf54527804510a",
+      "hash": "be07ac6e62659c15",
+      "meaning": "253a783f20932d9f",
       "terms": {
         "download": "İndirme",
         "account": "Hesap"
       },
       "review": "ok",
-      "meaning": "9ef2645cff3c12ea"
+      "back": "Arroxy keeps the accounts you sign into here and uses them when downloading. The site can block an account that has been used for lots of downloads."
     },
     "explore.gotIt": {
-      "hash": "20ceaf56d814793d",
+      "hash": "dd367cdde88eb899",
       "review": "ok",
       "meaning": "d684067beae3d459"
     },
@@ -30542,15 +30543,14 @@
       "back": "Log in on a website"
     },
     "signIns.spareAccount": {
-      "hash": "c0abc19f93ae4a33",
-      "meaning": "a5811016abfdf100",
+      "hash": "a20133637518a7c6",
+      "meaning": "52f6296e656c9b4e",
       "terms": {
         "download": "İndirme",
         "account": "Hesap"
       },
       "review": "ok",
-      "back": "Use a spare account if possible: the site may block an account used for many downloads.",
-      "polished": true
+      "back": "The site can block an account that has been used for lots of downloads."
     },
     "signIns.findSite": {
       "hash": "ec7bbf53f44e78d5",
@@ -47095,14 +47095,17 @@
       "back": "The command line and AI agents can use the new things too: see the commands arroxy library, arroxy folder, arroxy limits and arroxy subtitles. On the command line, a download waiting for your answer now shows its question and the command that answers it."
     },
     "notes.v1_4_0.usage-youtube-codes": {
-      "hash": "7159c629a17978dc",
-      "meaning": "5e99dbf3d73328b3",
+      "hash": "bbe712d85bf489dc",
+      "meaning": "fdc7576f23e79c2b",
       "terms": {
+        "download": "İndirme",
+        "answer": "Yanıt",
         "usage reports": "kullanım raporları",
         "Settings": "Ayarlar"
       },
       "review": "ok",
-      "back": "Usage reports can now also say whether YouTube asked for an anti-bot code and whether it got that code, and also whether you use new features such as notes, but they never say what you wrote. You can turn the reports off on the Settings screen."
+      "back": "Usage reports now also take into account how the site answered the download request and whether Arroxy had what the site wanted. They tell whether you have used new features like Notes, but never say what you wrote. You can turn the reports off from the Settings screen.",
+      "notes": "Use “Kullanım raporları artık sitenin indirme isteğine nasıl yanıt verdiğini ve sitenin istediği şeyin Arroxy’de olup olmadığını da kaydeder.” for a more direct reporting verb."
     },
     "notes.v1_4_0.left-out-says-why": {
       "hash": "512fbc16063e42d6",

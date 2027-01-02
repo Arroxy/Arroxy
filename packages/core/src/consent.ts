@@ -34,7 +34,8 @@ export type Verdict = "ask" | "notice" | "on";
  * The words about usage reports (`usageReportsSend`, values.ts) in force, by
  * number.  A new thing they name makes the next number, and no migration: 1,
  * 1.0's, named no use; 2, 1.1's, named what was used; 3, 1.2's, Arroxy's
- * requests and buttons; 4, 1.3's, what was downloaded; 5, the type of a file; 6, 1.4's, YouTube's codes.
+ * requests and buttons; 4, 1.3's, what was downloaded; 5, the type of a file; 6, 1.4's,
+ * what became of a site proof YouTube asked for.
  */
 export const WORDS = 6;
 

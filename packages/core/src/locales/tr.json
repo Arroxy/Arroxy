@@ -219,7 +219,7 @@
       "surround-dolby": "Bir videoda surround ses hem Dolby hem AAC olarak bulunuyorsa “Sunulduğunda surround”, dosya türü destekliyorsa artık Dolby'yi alıyor; çünkü TV'ler, soundbar'lar ve alıcılar AAC'yi çoğu zaman stereo çalıyor.",
       "song-page-link": "FLAC, Ogg, Opus veya MP3 biçimindeki bir şarkının geldiği bağlantı artık dosyanın kendi URL alanında da yer alıyor; oynatıcılar ve etiket düzenleyiciler onu burada gösterir.",
       "commands-and-agents": "Komut satırı ve yapay zekâ ajanları da yenilikleri kullanabiliyor: arroxy library, arroxy folder, arroxy limits ve arroxy subtitles komutlarına bakın. Komut satırında, yanıtınızı bekleyen bir indirme artık sorusunu ve onu yanıtlayan komutu gösteriyor.",
-      "usage-youtube-codes": "Kullanım raporları artık YouTube'un anti-bot kodu isteyip istemediğini ve bu kodu alıp almadığını, ayrıca notlar gibi yeni özellikleri kullanıp kullanmadığınızı da bildirebilir, ama ne yazdığınızı asla bildirmez. Raporları Ayarlar ekranından kapatabilirsiniz.",
+      "usage-youtube-codes": "Kullanım raporları artık sitenin indirme isteğine nasıl yanıt verdiğini ve sitenin istediği şeyin Arroxy'de olup olmadığını da hesaba katar. Notlar gibi yeni özellikleri kullanıp kullanmadığınızı bildirir, ama ne yazdığınızı asla bildirmez. Raporları Ayarlar ekranından kapatabilirsiniz.",
       "left-out-says-why": "Bir oynatma listesi artık filtrelerinin kaç videoyu dışarıda bıraktığını ve nedenini söylüyor. Bu videoları görmek ve istediğinizi yine de indirmek için o satıra basın.",
       "mac-reopened-hidden": "macOS, yeniden başlatmanın ardından Arroxy'yi tekrar açtığında penceresi kendiliğinden açılabiliyordu. Arroxy artık menü çubuğunda kalıyor."
     }

@@ -942,8 +942,8 @@
       "back": "There are no subscriptions left. Arroxy still starts at login"
     },
     "notice.usage_reports_unanswered": {
-      "hash": "ddcf603cf9249af5",
-      "meaning": "0e27ebe98e736867",
+      "hash": "3e94424d3f74d62d",
+      "meaning": "3f31ba9201bd7a2a",
       "terms": {
         "download": "다운로드",
         "sign-in": "로그인",
@@ -959,7 +959,7 @@
         "usage reports": "사용 현황 보고"
       },
       "review": "ok",
-      "back": "Allow anonymous usage reporting? Arroxy sends its version, how and when it was installed, the user's system and language, how often downloads succeed per site, why some downloads failed, whether the user was signed in, whether YouTube requested an anti-bot code and received it, and the outcome of to"
+      "back": "Would you allow anonymous usage reports? Arroxy sends its own version, how and when it was installed, the user’s system and language, how frequently downloads succeed on each site, why some downloads failed, whether you were signed in, how the site replied, whether Arroxy had the thing the site aske"
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -976,8 +976,8 @@
       "back": "Do you like Arroxy? Clicking Star on GitHub helps others find Arroxy."
     },
     "notice.usage_reports_on": {
-      "hash": "9f58c305e529d3b8",
-      "meaning": "5cb7a93d3ddc7728",
+      "hash": "36bea53e07cee950",
+      "meaning": "7258ee067df296ce",
       "terms": {
         "download": "다운로드",
         "sign-in": "로그인",
@@ -992,7 +992,7 @@
         "usage reports": "사용 현황 보고"
       },
       "review": "ok",
-      "back": "Anonymous usage reporting is enabled. Arroxy sends its version, how and when it was installed, the user's system and language, how often downloads succeed per site, why some downloads failed, whether the user was signed in, whether YouTube requested an anti-bot code and received it, and the outcome "
+      "back": "Anonymous usage reporting is on. Arroxy sends its own version, how and when it was installed, the user’s system and language, how frequently downloads succeed on each site, why some downloads failed, whether you were signed in, how the site replied, whether Arroxy had the thing the site asked for, a"
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -7247,8 +7247,8 @@
       "back": "Send anonymous usage reports"
     },
     "setting.usage_reportsHint": {
-      "hash": "976d3c339928c95d",
-      "meaning": "307a8affe97ec379",
+      "hash": "35817bb1e9089c9f",
+      "meaning": "22469588008c9305",
       "terms": {
         "download": "다운로드",
         "sign-in": "로그인",
@@ -7262,11 +7262,11 @@
         "command line": "명령줄"
       },
       "review": "ok",
-      "back": "Arroxy sends its own version, installation method and time, the user's system and language, per-site frequency of successful downloads, reasons some downloads failed, whether signed in, whether YouTube requested and got an anti-bot code, and the outcome of tool setup. Usage is reported by name only:"
+      "back": "Arroxy sends its own version, how and when it was installed, the user’s system and language, how frequently downloads succeed on each site, why some downloads failed, whether you were signed in, how the site replied, whether Arroxy had the thing the site asked for, and the results of preparing the t"
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "7771b38384b2ca91",
-      "meaning": "0f976d31d94672b6",
+      "hash": "4ec1bd8281c5f16f",
+      "meaning": "6c3376ff7e0208a9",
       "terms": {
         "download": "다운로드",
         "sign-in": "로그인",
@@ -7280,7 +7280,7 @@
         "command line": "명령줄"
       },
       "review": "ok",
-      "back": "Nothing is sent because there is no answer yet. If allowed, Arroxy sends its version, installation method and time, the user's system and language, per-site frequency of successful downloads, reasons some failed, whether signed in, whether YouTube requested and got an anti-bot code, and the tool set"
+      "back": "Because you have not answered yet, nothing is sent. If allowed, Arroxy sends its own version, how and when it was installed, the user’s system and language, how frequently downloads succeed on each site, why some downloads failed, whether you were signed in, how the site replied, whether Arroxy had "
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -12302,8 +12302,8 @@
       "back": "(Set separately in the {profiles} profile / set separately in # profiles: {profiles})"
     },
     "notice.usage_reports_uses_unanswered": {
-      "hash": "6bd5f143813436bb",
-      "meaning": "b66a220e3d359479",
+      "hash": "c886e9ad10f11f3f",
+      "meaning": "8387e303ead85d81",
       "terms": {
         "download": "다운로드",
         "sign-in": "로그인",
@@ -12318,7 +12318,7 @@
         "usage reports": "사용 현황 보고"
       },
       "review": "ok",
-      "back": "Usage reports now include more. Keep allowing them? Arroxy sends its version, how and when it was installed, the user's system and language, how often downloads succeed per site, why some downloads failed, whether the user was signed in, whether YouTube requested an anti-bot code and received it, an"
+      "back": "The information included in usage reports has increased. Will you still allow them? Arroxy sends its own version, how and when it was installed, the user’s system and language, how frequently downloads succeed on each site, why some downloads failed, whether you were signed in, how the site replied,"
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -19480,8 +19480,8 @@
       "meaning": "6d1765c828aa0aa5"
     },
     "firstStart.reportsWhat": {
-      "hash": "fe98e3aaa00bb1a8",
-      "meaning": "b00ee6ecf9848f3a",
+      "hash": "514cb4d4f727cd76",
+      "meaning": "44442449fa9184ee",
       "terms": {
         "download": "다운로드",
         "sign-in": "로그인",
@@ -19497,7 +19497,7 @@
         "Downloads": "다운로드"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, how and when it was installed, the user's system and language, how often downloads succeed per site, why some downloads failed, whether the user was signed in, whether YouTube requested an anti-bot code and received it, and the outcome of tool setup. For usage it sends only"
+      "back": "Arroxy sends its own version, how and when it was installed, the user’s system and language, how frequently downloads succeed on each site, why some downloads failed, whether you were signed in, how the site replied, whether Arroxy had the thing the site asked for, and the results of preparing the t"
     },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",
@@ -25480,17 +25480,17 @@
       "meaning": "16d212a433155b45"
     },
     "explore.spare": {
-      "hash": "6ebf54527804510a",
-      "meaning": "9ef2645cff3c12ea",
+      "hash": "be07ac6e62659c15",
+      "meaning": "253a783f20932d9f",
       "terms": {
         "download": "다운로드",
         "account": "계정"
       },
       "review": "ok",
-      "back": "Arroxy saves the sign-in from here and uses it for downloads. Use a spare account instead of your main account."
+      "back": "Arroxy saves the state of being signed in here and uses it for downloads. An account that downloads a lot can be blocked by the site."
     },
     "explore.gotIt": {
-      "hash": "20ceaf56d814793d",
+      "hash": "dd367cdde88eb899",
       "review": "ok",
       "meaning": "d684067beae3d459"
     },
@@ -30693,14 +30693,14 @@
       "back": "Log in to a site"
     },
     "signIns.spareAccount": {
-      "hash": "c0abc19f93ae4a33",
-      "meaning": "a5811016abfdf100",
+      "hash": "a20133637518a7c6",
+      "meaning": "52f6296e656c9b4e",
       "terms": {
         "download": "다운로드",
         "account": "계정"
       },
       "review": "ok",
-      "back": "Use a backup account if possible. The site may block accounts that download a lot."
+      "back": "An account that downloads a lot can be blocked by the site."
     },
     "signIns.findSite": {
       "hash": "ec7bbf53f44e78d5",
@@ -47242,14 +47242,16 @@
       "back": "You can also use the new features from the command line and AI agents. See arroxy library, arroxy folder, arroxy limits and arroxy subtitles. A command-line download waiting for an answer now shows the question and the command for answering it."
     },
     "notes.v1_4_0.usage-youtube-codes": {
-      "hash": "7159c629a17978dc",
-      "meaning": "5e99dbf3d73328b3",
+      "hash": "bbe712d85bf489dc",
+      "meaning": "fdc7576f23e79c2b",
       "terms": {
+        "download": "다운로드",
+        "answer": "답변",
         "usage reports": "사용 현황 보고",
         "Settings": "설정"
       },
       "review": "ok",
-      "back": "Usage reports can now include whether YouTube required an anti-bot code and whether it received one, and whether new features such as notes were used. They never include what you wrote. Reports can be turned off in Settings."
+      "back": "Usage reports now also tally how the site responded to the download request and whether Arroxy had what the site demanded. Whether you used new features like Notes is included, but what you wrote is never included. You can turn off reporting in Settings."
     },
     "notes.v1_4_0.left-out-says-why": {
       "hash": "512fbc16063e42d6",

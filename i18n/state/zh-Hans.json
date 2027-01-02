@@ -1061,8 +1061,8 @@
       "back": "There are no subscriptions anymore; Arroxy will still start at login"
     },
     "notice.usage_reports_unanswered": {
-      "hash": "ddcf603cf9249af5",
-      "meaning": "0e27ebe98e736867",
+      "hash": "3e94424d3f74d62d",
+      "meaning": "3f31ba9201bd7a2a",
       "terms": {
         "download": "下载",
         "sign-in": "登录",
@@ -1078,7 +1078,7 @@
         "usage reports": "使用情况报告"
       },
       "review": "ok",
-      "back": "Allow sending anonymous usage reports? Arroxy sends its version, method and time of installation, your system and language, the frequency of successful downloads at each site, the categories of reasons for download failures and whether you were signed in to the site then, whether YouTube asked for a"
+      "back": "Allow sending anonymous usage reports? Arroxy sends its version, how and when it was installed, your system and language, the frequency of download success on each website, categories of download failure reasons and whether you were logged in to that site at the time, how the site responded, whether"
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -1094,8 +1094,8 @@
       "meaning": "015a1b702591fe0c"
     },
     "notice.usage_reports_on": {
-      "hash": "9f58c305e529d3b8",
-      "meaning": "5cb7a93d3ddc7728",
+      "hash": "36bea53e07cee950",
+      "meaning": "7258ee067df296ce",
       "terms": {
         "download": "下载",
         "sign-in": "登录",
@@ -1110,7 +1110,7 @@
         "usage reports": "使用情况报告"
       },
       "review": "ok",
-      "back": "Anonymous usage reporting is on. Arroxy sends its version, method and time of installation, your system and language, the frequency of successful downloads at each site, the categories of reasons for download failures and whether you were signed in to the site then, whether YouTube asked for an anti"
+      "back": "Anonymous usage reports are enabled. Arroxy sends its version, how and when it was installed, your system and language, the frequency of download success on each website, categories of download failure reasons and whether you were logged in to that site at the time, how the site responded, whether A"
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -7484,8 +7484,8 @@
       "back": "Send anonymous usage reports"
     },
     "setting.usage_reportsHint": {
-      "hash": "976d3c339928c95d",
-      "meaning": "307a8affe97ec379",
+      "hash": "35817bb1e9089c9f",
+      "meaning": "22469588008c9305",
       "terms": {
         "download": "下载",
         "sign-in": "登录",
@@ -7499,11 +7499,11 @@
         "command line": "命令行"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, method and time of installation, your system and language, the frequency of successful downloads at each site, the categories of reasons for download failures and whether you were signed in to the site then, whether YouTube asked for an anti-bot code and received it, and ho"
+      "back": "Arroxy sends its version, how and when it was installed, your system and language, the frequency of download success on each website, categories of download failure reasons and whether you were logged in to that site at the time, how the site responded, whether Arroxy had what the site required, and"
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "7771b38384b2ca91",
-      "meaning": "0f976d31d94672b6",
+      "hash": "4ec1bd8281c5f16f",
+      "meaning": "6c3376ff7e0208a9",
       "terms": {
         "download": "下载",
         "sign-in": "登录",
@@ -7517,7 +7517,7 @@
         "command line": "命令行"
       },
       "review": "ok",
-      "back": "You haven't answered, so nothing will be sent. If you agree, Arroxy sends its version, method and time of installation, your system and language, the frequency of successful downloads at each site, the categories of reasons for download failures and whether you were signed in to the site then, wheth"
+      "back": "There's no answer yet, so nothing is sent. If you agree, Arroxy sends its version, how and when it was installed, your system and language, the frequency of download success on each website, categories of download failure reasons and whether you were logged in to that site at the time, how the site "
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -12480,8 +12480,8 @@
       "back": "(Profile {profiles} makes its own setting / # profiles make their own settings: {profiles})"
     },
     "notice.usage_reports_uses_unanswered": {
-      "hash": "6bd5f143813436bb",
-      "meaning": "b66a220e3d359479",
+      "hash": "c886e9ad10f11f3f",
+      "meaning": "8387e303ead85d81",
       "terms": {
         "download": "下载",
         "sign-in": "登录",
@@ -12496,7 +12496,7 @@
         "usage reports": "使用情况报告"
       },
       "review": "ok",
-      "back": "Usage reports now include more. Still allow sending them? Arroxy sends its version, method and time of installation, your system and language, the frequency of successful downloads at each site, the categories of reasons for download failures and whether you were signed in to the site then, whether "
+      "back": "Usage reports now contain more information. Still allow them to be sent? Arroxy sends its version, how and when it was installed, your system and language, the frequency of download success on each website, categories of download failure reasons and whether you were logged in to that site at the tim"
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -19776,8 +19776,8 @@
       "meaning": "6d1765c828aa0aa5"
     },
     "firstStart.reportsWhat": {
-      "hash": "fe98e3aaa00bb1a8",
-      "meaning": "b00ee6ecf9848f3a",
+      "hash": "514cb4d4f727cd76",
+      "meaning": "44442449fa9184ee",
       "terms": {
         "download": "下载",
         "sign-in": "登录",
@@ -19793,7 +19793,7 @@
         "Downloads": "下载"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, method and time of installation, your system and language, the frequency of successful downloads at each site, the categories of reasons for download failures and whether you were signed in to the site then, whether YouTube asked for an anti-bot code and received it, and ho"
+      "back": "Arroxy sends its version, how and when it was installed, your system and language, the frequency of download success on each website, categories of download failure reasons and whether you were logged in to that site at the time, how the site responded, whether Arroxy had what the site required, and"
     },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",
@@ -25890,16 +25890,18 @@
       "meaning": "16d212a433155b45"
     },
     "explore.spare": {
-      "hash": "6ebf54527804510a",
+      "hash": "be07ac6e62659c15",
+      "meaning": "253a783f20932d9f",
       "terms": {
         "download": "下载",
         "account": "账号"
       },
       "review": "ok",
-      "meaning": "9ef2645cff3c12ea"
+      "back": "Arroxy retains your signed-in status here and uses it to download. A website may ban an account with high download volume.",
+      "notes": "Use “Arroxy 会保留你在这里的登录状态，并在下载时沿用。” for smoother phrasing."
     },
     "explore.gotIt": {
-      "hash": "20ceaf56d814793d",
+      "hash": "dd367cdde88eb899",
       "review": "ok",
       "meaning": "d684067beae3d459"
     },
@@ -30998,15 +31000,14 @@
       "back": "Log in to a website"
     },
     "signIns.spareAccount": {
-      "hash": "c0abc19f93ae4a33",
-      "meaning": "a5811016abfdf100",
+      "hash": "a20133637518a7c6",
+      "meaning": "52f6296e656c9b4e",
       "terms": {
         "download": "下载",
         "account": "账号"
       },
       "review": "ok",
-      "back": "Use a backup account whenever possible: sites may block accounts with high download volumes.",
-      "polished": true
+      "back": "A website may ban an account with high download volume."
     },
     "signIns.findSite": {
       "hash": "ec7bbf53f44e78d5",
@@ -47548,14 +47549,17 @@
       "back": "The command line and AI agents can also use the new features. See arroxy library, arroxy folder, arroxy limits and arroxy subtitles. On the command line a download waiting for an answer now shows its question and the command for answering it."
     },
     "notes.v1_4_0.usage-youtube-codes": {
-      "hash": "7159c629a17978dc",
-      "meaning": "5e99dbf3d73328b3",
+      "hash": "bbe712d85bf489dc",
+      "meaning": "fdc7576f23e79c2b",
       "terms": {
+        "download": "下载",
+        "answer": "回答",
         "usage reports": "使用情况报告",
         "Settings": "设置"
       },
       "review": "ok",
-      "back": "Usage reports can now also say whether YouTube requested an anti-bot code and whether it got it, and whether you used new features such as notes, but never what you wrote. Turn reports off in Settings."
+      "back": "Usage reports now also compile figures on how websites respond to download requests and whether Arroxy has the content the site requires. The reports indicate whether you used new features, for example Notes, but never include what you wrote. You can turn off reporting in Settings.",
+      "notes": "Use “使用情况报告现在还会记录网站如何回应下载请求，以及 Arroxy 是否有网站所要求的内容。” to use a reporting verb that reads naturally with an indirect question."
     },
     "notes.v1_4_0.left-out-says-why": {
       "hash": "512fbc16063e42d6",

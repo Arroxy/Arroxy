@@ -1114,8 +1114,8 @@
       "back": "No subscriptions remain, and Arroxy still starts at system login."
     },
     "notice.usage_reports_unanswered": {
-      "hash": "ddcf603cf9249af5",
-      "meaning": "0e27ebe98e736867",
+      "hash": "3e94424d3f74d62d",
+      "meaning": "3f31ba9201bd7a2a",
       "terms": {
         "download": "pobieranie",
         "sign-in": "logowanie",
@@ -1131,7 +1131,7 @@
         "usage reports": "statystyki użytkowania"
       },
       "review": "ok",
-      "back": "Allow anonymous usage statistics to be sent? Arroxy sends its version, your system and language, how and when Arroxy was installed, how often downloading worked at individual sites, why it sometimes failed and whether downloads were signed in, whether YouTube requested and received a code protecting"
+      "back": "Allow sending anonymous usage statistics? Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloading worked on individual sites, why it sometimes failed and whether downloads were done while signed in, how the site responded and whethe"
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -1149,8 +1149,8 @@
       "back": "Do you like Arroxy? A GitHub star helps others find Arroxy."
     },
     "notice.usage_reports_on": {
-      "hash": "9f58c305e529d3b8",
-      "meaning": "5cb7a93d3ddc7728",
+      "hash": "36bea53e07cee950",
+      "meaning": "7258ee067df296ce",
       "terms": {
         "download": "pobieranie",
         "sign-in": "logowanie",
@@ -1165,7 +1165,7 @@
         "usage reports": "statystyki użytkowania"
       },
       "review": "ok",
-      "back": "Anonymous usage statistics are enabled. Arroxy sends its version, your system and language, how and when it was installed, how often downloading worked at individual sites, why it sometimes failed and whether downloads were signed in, whether YouTube requested and received an anti-bot code, and how "
+      "back": "Anonymous usage statistics are on. Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloading worked on individual sites, why it sometimes failed and whether downloads were done while signed in, how the site responded and whether Arrox"
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -8848,8 +8848,8 @@
       "back": "Send anonymous usage statistics."
     },
     "setting.usage_reportsHint": {
-      "hash": "976d3c339928c95d",
-      "meaning": "307a8affe97ec379",
+      "hash": "35817bb1e9089c9f",
+      "meaning": "22469588008c9305",
       "terms": {
         "download": "pobieranie",
         "sign-in": "logowanie",
@@ -8863,11 +8863,11 @@
         "command line": "wiersz polecenia"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, your system and language, when and how it was installed, success rates by site, why downloads failed and whether they ran signed in, whether YouTube demanded an anti-bot code and got it, and how tool setup went. Usage is sent by name only: features and buttons including CLI"
+      "back": "Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloading worked on individual sites, why it sometimes failed and whether downloads were done while signed in, how the site responded and whether Arroxy had what the site asked for, and "
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "7771b38384b2ca91",
-      "meaning": "0f976d31d94672b6",
+      "hash": "4ec1bd8281c5f16f",
+      "meaning": "6c3376ff7e0208a9",
       "terms": {
         "download": "pobieranie",
         "sign-in": "logowanie",
@@ -8881,7 +8881,7 @@
         "command line": "wiersz polecenia"
       },
       "review": "ok",
-      "back": "There has been no answer, so nothing is sent. If you agree, Arroxy will send its version, your system and language, when and how it was installed, success rates by site, why downloads failed and whether they ran signed in, whether YouTube demanded an anti-bot code and got it, and how tool setup went"
+      "back": "No answer has been given yet, so nothing is sent. If you agree, Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloading worked on individual sites, why it sometimes failed and whether downloads were done while signed in, how the sit"
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -13379,8 +13379,8 @@
       "back": "(Profile {profiles} sets its own value / # profiles set their own values: {profiles})"
     },
     "notice.usage_reports_uses_unanswered": {
-      "hash": "6bd5f143813436bb",
-      "meaning": "b66a220e3d359479",
+      "hash": "c886e9ad10f11f3f",
+      "meaning": "8387e303ead85d81",
       "terms": {
         "download": "pobieranie",
         "sign-in": "logowanie",
@@ -13395,7 +13395,7 @@
         "usage reports": "statystyki użytkowania"
       },
       "review": "ok",
-      "back": "Usage statistics now contain more information. Keep allowing them? Arroxy sends its version, your system and language, how and when it was installed, how often downloading worked at individual sites, why it sometimes failed and whether downloads were signed in, whether YouTube requested and received"
+      "back": "Usage statistics contain more information now. Keep allowing them? Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloading worked on individual sites, why it sometimes failed and whether downloads were done while signed in, how the "
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -20984,8 +20984,8 @@
       "back": "Two things the previous version of Arroxy didn't have:"
     },
     "firstStart.reportsWhat": {
-      "hash": "fe98e3aaa00bb1a8",
-      "meaning": "b00ee6ecf9848f3a",
+      "hash": "514cb4d4f727cd76",
+      "meaning": "44442449fa9184ee",
       "terms": {
         "download": "pobieranie",
         "sign-in": "logowanie",
@@ -21001,7 +21001,7 @@
         "Downloads": "Pobieranie"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, your system and language, how and when it was installed, how often downloads worked at each site, why some failed and whether they ran signed in, whether YouTube demanded an anti-bot code and got it, and how tool setup went. It sends usage by name only: features and buttons"
+      "back": "Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloading worked on individual sites, why it sometimes failed and whether downloads were done while signed in, how the site responded and whether Arroxy had what the site asked for, and "
     },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",
@@ -28120,17 +28120,18 @@
       "back": "Go back to “Sites.”"
     },
     "explore.spare": {
-      "hash": "6ebf54527804510a",
-      "meaning": "9ef2645cff3c12ea",
+      "hash": "be07ac6e62659c15",
+      "meaning": "253a783f20932d9f",
       "terms": {
         "download": "pobieranie",
         "account": "konto"
       },
       "review": "ok",
-      "back": "Arroxy keeps what you sign in to here and uses it to download. Use a spare account, not your primary one."
+      "back": "Arroxy keeps what you sign into here and uses it when downloading. A site can block an account you do a lot of downloading from.",
+      "notes": "Use «Arroxy zachowuje logowanie z tej sekcji i korzysta z niego przy pobieraniu.» to make the stored sign-in explicit."
     },
     "explore.gotIt": {
-      "hash": "20ceaf56d814793d",
+      "hash": "dd367cdde88eb899",
       "meaning": "d684067beae3d459",
       "review": "ok",
       "back": "I understand."
@@ -32728,15 +32729,14 @@
       "back": "Log in on a website"
     },
     "signIns.spareAccount": {
-      "hash": "c0abc19f93ae4a33",
-      "meaning": "a5811016abfdf100",
+      "hash": "a20133637518a7c6",
+      "meaning": "52f6296e656c9b4e",
       "terms": {
         "download": "pobieranie",
         "account": "konto"
       },
       "review": "ok",
-      "back": "Use a spare account whenever possible: a site might block an account you use to download a lot.",
-      "polished": true
+      "back": "A site can block an account you do a lot of downloading from."
     },
     "signIns.findSite": {
       "hash": "ec7bbf53f44e78d5",
@@ -49271,14 +49271,17 @@
       "back": "The command line and AI agents can do these new things too: see arroxy library, arroxy folder, arroxy limits and arroxy subtitles. On the command line, a download that waits for your answer now shows its question and the command that answers it."
     },
     "notes.v1_4_0.usage-youtube-codes": {
-      "hash": "7159c629a17978dc",
-      "meaning": "5e99dbf3d73328b3",
+      "hash": "bbe712d85bf489dc",
+      "meaning": "fdc7576f23e79c2b",
       "terms": {
+        "download": "pobieranie",
+        "answer": "odpowiedź",
         "usage reports": "statystyki użytkowania",
         "Settings": "Ustawienia"
       },
       "review": "ok",
-      "back": "Usage statistics can now also report whether YouTube asked for and got an anti-bot code, and whether you use new features like notes, but never include what you write. You can switch them off in Settings."
+      "back": "Usage statistics now also include how the website responds to a download and whether Arroxy had what the website asked for. They show whether new features such as Notes were used, but never contain the text entered. You can switch them off in Settings.",
+      "notes": "Use «Statystyki użytkowania pokazują teraz także, jak witryna odpowiada na żądanie pobrania i czy Arroxy miało to, o co witryna poprosiła.» for a more idiomatic description of the response to a download request."
     },
     "notes.v1_4_0.left-out-says-why": {
       "hash": "512fbc16063e42d6",

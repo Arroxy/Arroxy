@@ -219,7 +219,7 @@
       "surround-dolby": "Gdy film ma dźwięk surround zarówno w Dolby, jak i w AAC, opcja „Dźwięk surround, gdy jest dostępny” wybiera teraz Dolby, jeśli pozwala na to typ pliku, bo telewizory, soundbary i amplitunery często odtwarzają AAC w stereo.",
       "song-page-link": "Piosenka w formacie FLAC, Ogg, Opus lub MP3 ma teraz link, z którego pochodzi, także we własnym polu URL pliku, gdzie pokazują go odtwarzacze i edytory tagów.",
       "commands-and-agents": "Wiersz polecenia i agenci AI też potrafią te nowe rzeczy: zobacz arroxy library, arroxy folder, arroxy limits i arroxy subtitles. W wierszu polecenia pobieranie, które czeka na Twoją odpowiedź, pokazuje teraz swoje pytanie i polecenie, które na nie odpowiada.",
-      "usage-youtube-codes": "Statystyki użytkowania mogą teraz także informować, czy YouTube zażądał kodu chroniącego przed botami i czy go otrzymał, oraz czy używasz nowych funkcji, takich jak notatki, ale nigdy nie zawierają tego, co piszesz. Możesz je wyłączyć w sekcji „Ustawienia”.",
+      "usage-youtube-codes": "Statystyki użytkowania obejmują teraz także to, jak witryna odpowiada na pobieranie i czy Arroxy miało to, o co poprosiła. Informują, czy użyto nowych funkcji, takich jak notatki, ale nigdy nie zawierają wpisanej treści. Możesz je wyłączyć w sekcji „Ustawienia”.",
       "left-out-says-why": "Playlista podaje teraz, ile filmów pominęły jej filtry i dlaczego. Naciśnij tę informację, aby je zobaczyć i mimo to pobrać wybrany.",
       "mac-reopened-hidden": "Gdy macOS ponownie otwierał Arroxy po restarcie komputera, jego okno mogło otworzyć się samo. Teraz Arroxy pozostaje na pasku menu."
     }

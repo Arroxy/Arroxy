@@ -219,7 +219,7 @@
       "surround-dolby": "Als een video surroundaudio heeft in zowel Dolby als AAC, kiest “Surround indien aangeboden” nu Dolby als het bestandstype dat kan bevatten, omdat tv's, soundbars en receivers AAC vaak in stereo afspelen.",
       "song-page-link": "Een nummer in FLAC, Ogg, Opus of MP3 heeft de link waar het vandaan komt nu ook in het eigen URL-veld van het bestand, waar spelers en tageditors die tonen.",
       "commands-and-agents": "De opdrachtregel en AI-agents kunnen de nieuwe dingen ook: zie arroxy library, arroxy folder, arroxy limits en arroxy subtitles. Op de opdrachtregel toont een download die op je antwoord wacht nu de vraag en de opdracht waarmee je die beantwoordt.",
-      "usage-youtube-codes": "Gebruiksrapporten kunnen nu ook vermelden of YouTube om een antibotcode vroeg en die ook kreeg, en of je de nieuwe functies hebt gebruikt, zoals notities, maar nooit wat je hebt geschreven. Je kunt ze uitzetten in Instellingen.",
+      "usage-youtube-codes": "Gebruiksrapporten houden nu ook bij hoe een site op een download reageert en of Arroxy had waar de site om vroeg. Ze vermelden of je de nieuwe functies hebt gebruikt, zoals notities, maar nooit wat je hebt geschreven. Je kunt ze uitzetten in Instellingen.",
       "left-out-says-why": "Een afspeellijst vermeldt nu hoeveel video's door de filters zijn overgeslagen, en waarom. Klik op die regel om ze te bekijken en er eventueel een toch te downloaden.",
       "mac-reopened-hidden": "Als macOS Arroxy na een herstart weer opende, kon het venster vanzelf opengaan. Arroxy blijft nu in de menubalk."
     }

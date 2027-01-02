@@ -219,7 +219,7 @@
       "surround-dolby": "Quando um vídeo tem som surround tanto em Dolby quanto em AAC, “Surround quando houver” agora escolhe Dolby se o tipo de arquivo comportar, já que TVs, soundbars e receivers costumam reproduzir AAC em estéreo.",
       "song-page-link": "Uma música em FLAC, Ogg, Opus ou MP3 agora também leva o link de onde veio no campo de URL do próprio arquivo, onde players e editores de tags o mostram.",
       "commands-and-agents": "A linha de comando e os agentes de IA também podem fazer as coisas novas: veja arroxy library, arroxy folder, arroxy limits e arroxy subtitles. Na linha de comando, um download que aguarda sua resposta agora mostra a pergunta e o comando que a responde.",
-      "usage-youtube-codes": "Os relatórios de uso agora também podem informar se o YouTube pediu um código antirrobô e se recebeu um, e se você usou os novos recursos, como as anotações, mas nunca o que você escreveu. Você pode desativá-los em Configurações.",
+      "usage-youtube-codes": "Os relatórios de uso agora também registram como um site responde a um pedido de download e se o Arroxy tinha o que o site pediu. Eles informam se você usou os novos recursos, como as anotações, mas nunca o que você escreveu. Você pode desativá-los em Configurações.",
       "left-out-says-why": "Uma playlist agora diz quantos vídeos os filtros dela deixaram de fora e por quê. Clique nessa linha para ver quais são e para baixar algum mesmo assim.",
       "mac-reopened-hidden": "Quando o macOS reabria o Arroxy depois de uma reinicialização, a janela podia se abrir sozinha. Agora ele fica na barra de menus."
     }
