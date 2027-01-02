@@ -40,7 +40,12 @@ export const codeOf = (e: unknown) => (e as Errno | undefined)?.code ?? "";
 // A volume that gave no answer in time: what was asked may still happen,
 // so a caller decides nothing from it but that the folder is offline for
 // now.
-export class Offline extends Data.TaggedError("Offline")<{ readonly path: string }> {}
+export class Offline extends Data.TaggedError("Offline")<{ readonly path: string }> {
+  // What a log of it says; the OS gives no error of its own.
+  override get message(): string {
+    return `No answer from the drive of ${this.path}`;
+  }
+}
 export const isOffline = (e: unknown): e is Offline => e instanceof Offline;
 /** Whether a write failed for want of room on its drive. */
 export const isFull = (e: unknown): boolean => codeOf(e) === "ENOSPC";

@@ -286,7 +286,7 @@ export const makeCore = Effect.fn(function* (
       dataFolder: dir,
       sql,
       stamp,
-      pictures: yield* makePictureCache({ sql, files: host.files, dataFolder: dir, stamp }),
+      pictures: yield* makePictureCache({ sql, dataFolder: dir, stamp }),
       signIns,
       rules,
       engines: "engines" in model ? model.engines : [model.downloader],

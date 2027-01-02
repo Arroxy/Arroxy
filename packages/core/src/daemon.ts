@@ -985,7 +985,7 @@ export const runDaemon = (
           forgotten: (of) => parts?.ask.forgotten(of) ?? Effect.void,
         },
       );
-      const pictures = yield* makePictureCache({ sql, files: host.files, dataFolder, stamp });
+      const pictures = yield* makePictureCache({ sql, dataFolder, stamp });
       // Media is made below, before a client can ask for a picture.
       const ownPictures = makeOwnPictures({
         sql,

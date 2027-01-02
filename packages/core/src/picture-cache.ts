@@ -1,7 +1,9 @@
 // The pictures clients show, kept in the data folder's `thumbnails` folder, one
 // file each, within one budget, past which the least recently served go: those
 // of sites' items (sites.ts) and those made of a person's own files
-// (own-pictures.ts).  No time ends one.
+// (own-pictures.ts).  No time ends one.  The folder is the core's own, so it is
+// read with no guard (files.ts, `dataFolderFiles`): a slow disk makes the start
+// wait, and never fails it.
 //
 // Each is kept under a key of its owner's with what it was made `from`, a link
 // or a file's version, by which the owner tells an old one.  A file a crash left
@@ -11,7 +13,7 @@ import { createHash } from "node:crypto";
 import * as path from "node:path";
 import { Cause, Deferred, Effect, Exit, Random } from "effect";
 import type { SqlClient, Statement } from "effect/sql";
-import type { Host } from "./host.ts";
+import { dataFolderFiles as files } from "./files.ts";
 import { now } from "./time.ts";
 
 // What the folder may hold, in bytes.
@@ -31,14 +33,13 @@ export interface Picture {
 
 export const makePictureCache = (o: {
   readonly sql: SqlClient.SqlClient;
-  readonly files: Host["files"];
   readonly dataFolder: string;
   /** A stamp later than each before it: what orders the pictures by when they were served. */
   readonly stamp: Effect.Effect<number, unknown>;
   readonly budget?: number | undefined;
 }) =>
   Effect.gen(function* () {
-    const { sql, files } = o;
+    const { sql } = o;
     // A picture is served all the same where the stamp can't be taken.
     const stamped = Effect.catch(o.stamp, () => now);
     const dir = path.join(o.dataFolder, "thumbnails");

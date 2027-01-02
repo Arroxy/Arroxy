@@ -772,6 +772,49 @@ describe.skipIf(process.platform === "win32")("with a mount table", () => {
   );
 });
 
+// Bug: the kept pictures' folder, in the data folder, was read through Host's
+// guard, so a slow disk ended the start as an unplugged drive would.
+it.effect("a start ends ready though each answer of a drive comes too late for Host's guard", () =>
+  Effect.gen(function* () {
+    const data = path.join(fs.realpathSync(yield* folder), "arroxy");
+    fs.mkdirSync(data, { mode: 0o700 });
+    // Cut short with deliveries under way, so the start looks into folders of the person's too.
+    fs.copyFileSync(
+      path.join(import.meta.dirname, "captured/in-flight/1.4.0-killed.db"),
+      path.join(data, "arroxy.db"),
+    );
+    const timers = manualTimers();
+    const call = pathOps.call;
+    let late = 0;
+    pathOps.call = async (f) => {
+      const answer = await call(f).then(
+        (v) => () => v,
+        (e: unknown) => () => {
+          throw e;
+        },
+      );
+      late++;
+      timers.fireAll();
+      return answer();
+    };
+    yield* Effect.gen(function* () {
+      const daemon = yield* inProcess(data);
+      const end = yield* Effect.raceFirst(daemon.next("failed"), daemon.next("ready"));
+      expect(end).toMatchObject({ event: "ready" });
+      // Nor was a download kept from going on by it.
+      expect(daemon.lines.map((l) => l.event)).not.toContain("resume_failed");
+      expect(late).toBeGreaterThan(0);
+    }).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          pathOps.call = call;
+          timers.restore();
+        }),
+      ),
+    );
+  }),
+);
+
 // A proxy on this computer in front of the fixture site's, until it is closed:
 // what each connection asked it for, and whether it passes that on or cuts it.
 const proxyTo = (site: fixture.Site, passes: boolean) =>

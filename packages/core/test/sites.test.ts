@@ -584,7 +584,7 @@ const setupWith = (
         ...(looks === undefined ? {} : { looks }),
       });
     const make = Effect.flatMap(
-      makePictureCache({ sql, files: base.files, dataFolder: dir, stamp, budget: thumbnailBudget }),
+      makePictureCache({ sql, dataFolder: dir, stamp, budget: thumbnailBudget }),
       makeWith,
     );
     sites = yield* make;

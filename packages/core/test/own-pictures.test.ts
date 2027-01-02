@@ -24,7 +24,6 @@ const setup = Effect.gen(function* () {
   let served = 0;
   const cache = yield* makePictureCache({
     sql: db.sql,
-    files,
     dataFolder: data,
     stamp: Effect.sync(() => ++served),
   });
