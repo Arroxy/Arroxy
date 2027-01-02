@@ -663,10 +663,6 @@
       }
     },
     "v1_4_0": {
-      "before-you-start": {
-        "text": "On a server or in scripts, Arroxy starts no new download after this update until someone has said once that they understand what Arroxy is for: run arroxy terms, or in a script arroxy terms --yes, or set ARROXY_TERMS=understood where Arroxy runs, which you can do before you update. In the window a page asks once, and downloads you already added keep running.",
-        "note": "News about the whole of Arroxy 1.4.0, a paragraph above its changes in What's new."
-      },
       "library_lead": {
         "text": "A Library.",
         "note": "The lead-in of a highlight in Arroxy 1.4.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."

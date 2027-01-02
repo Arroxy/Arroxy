@@ -19,7 +19,7 @@ import { openFresh } from "./fresh.ts";
 const ten = Buffer.alloc(300 * 1024, "one-file!");
 const own = (id: string): FileOwner => ({ _tag: "found_file", id });
 const pdf = Buffer.alloc(300 * 1024, "%PDF-1.7 ");
-const window = (session: string): By => ({ session, agent: false, here: true });
+const window = (session: string): By => ({ session, client: "renderer", agent: false, here: true });
 
 // Two files of the person's own, a minute long each.
 const setup = Effect.gen(function* () {

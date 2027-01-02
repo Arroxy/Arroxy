@@ -50,6 +50,7 @@ import {
   actionText,
   isSet,
   noticesText,
+  notFoundText,
   offeredOn,
   offersActions,
   recordAt,
@@ -638,6 +639,47 @@ const waitOn = (ref: Obj, timeout: number | undefined) =>
     const core = yield* Core;
     const json = yield* core.call("wait", { ref, ...(timeout === undefined ? {} : { timeout }) });
     return { json, wait: read(WaitAnswer, json) };
+  });
+
+/**
+ * Waits for the torrents `ids` and says how they stand, with the command that shows
+ * each one that needs the person, and which aren't there.  Answers the exit code.
+ */
+export const settleTorrents = (ids: ReadonlyArray<string>, timeout: number | undefined) =>
+  Effect.gen(function* () {
+    const ref =
+      ids.length === 1 ? { _tag: "torrent", id: ids[0] } : { _tag: "torrent", where: { ids } };
+    const { json, wait } = yield* sayingStopped(waitOn(ref, timeout));
+    const { where } = wait.onPerson.of as {
+      readonly where?: { readonly ids?: ReadonlyArray<string> };
+    };
+    yield* emit("wait", json, () =>
+      [
+        ...wait.groups.map((g) =>
+          say("follow.stateCount", { count: g.count, state: String((g.key as Obj)["state"]) }),
+        ),
+        ...(wait.onPerson.count === 0 ? [] : (where?.ids ?? [])).map((id) =>
+          say("torrent.needsYou", { command: commandLine(["arroxy", "torrent", "show", id]) }),
+        ),
+      ].join("\n"),
+    );
+    const there = new Set(
+      wait.groups.flatMap(
+        (g) => (g.of as { readonly where: { readonly ids: ReadonlyArray<string> } }).where.ids,
+      ),
+    );
+    const missing = ids.filter((id) => !there.has(id));
+    if (missing.length > 0)
+      yield* emit("error", { code: "not_found", ids: missing }, () =>
+        notFoundText({ missing: { _tag: "torrent", where: { ids: missing } } }),
+      );
+    return !wait.settled
+      ? exitCodes.timedOut
+      : missing.length > 0
+        ? exitCodes.failed
+        : wait.onPerson.count > 0
+          ? exitCodes.onPerson
+          : exitCodes.done;
   });
 
 // The question's actions that list more of a list, deciding nothing.
@@ -2024,7 +2066,9 @@ export const reportAdded = (
     const w = yield* Wording;
     const report = read(AddReport, json);
     const tasks = report.tasks;
-    const addNotices = report.notices as ReadonlyArray<Obj>;
+    const torrents = report.torrents ?? [];
+    const notices = report.notices as ReadonlyArray<Obj>;
+    const addNotices = notices.filter((n) => n["code"] !== "terms_note");
     // Read for the commands its notices' actions are sent with, which the
     // text alone says.
     const added =
@@ -2034,8 +2078,18 @@ export const reportAdded = (
     const offered = yield* Offered;
     yield* emit("add", json, () =>
       [
-        say("follow.addedOutcome", { outcome: report.outcome, count: tasks.length }),
+        say("follow.addedOutcome", {
+          outcome: report.outcome,
+          count: tasks.length + torrents.length,
+        }),
         ...tasks.map((t) => `  ${say("follow.taskRef", { id: t.ref.id })}`),
+        ...torrents.map(
+          (t) =>
+            `  ${say("torrent.added", {
+              joined: t.joined === true,
+              command: commandLine(["arroxy", "torrent", "show", String(t.ref.id)]),
+            })}`,
+        ),
         ...report.skipped
           .filter(
             (s) =>
@@ -2070,6 +2124,11 @@ export const reportAdded = (
           : []),
       ].join("\n"),
     );
+    // What using Arroxy means, which the core says once.  Beside what a script
+    // reads, never in it; `--json` has it among the report's notices.
+    if (!(yield* Json))
+      for (const n of notices.filter((x) => x["code"] === "terms_note"))
+        yield* stderr(noticeLines(w, n).join("\n"));
     const leftOut = (code: string) =>
       report.skipped.flatMap((s) =>
         s.path?.[0] === "inputs" &&
@@ -2088,17 +2147,36 @@ export const reportAdded = (
     yield* sayStopped(report.skipped, o.noWait);
     const add = report.add as Obj | undefined;
     if (add !== undefined) yield* tellReports;
-    if (o.noWait || add === undefined) {
+    if (o.noWait || (add === undefined && torrents.length === 0)) {
       const code = addFailed(report.outcome) ? exitCodes.failed : exitCodes.done;
       // Nothing added because no input was one Arroxy takes, as text that
       // isn't a link: ends as a mistyped command does.
       const noneTaken =
         report.outcome === "refused" &&
         report.skipped.length > 0 &&
-        report.skipped.every((s) => s.code === "ignored_input");
+        report.skipped.every((s) => s.code === "ignored_input") &&
+        !["torrent_later", "torrent_not_fetched", "torrent_terms"].some(
+          (code) => leftOut(code).length > 0,
+        );
       if (code !== 0) return yield* new Exit({ code, ...(noneTaken ? { help: true } : {}) });
       return;
     }
+    if (torrents.length > 0) {
+      const ids = torrents.map((t) => String(t.ref.id));
+      const [wait, theirs] = yield* Effect.all(
+        [
+          add === undefined ? Effect.succeed(undefined) : settle(add, o.timeout),
+          settleTorrents(ids, o.timeout),
+        ],
+        { concurrency: "unbounded" },
+      );
+      const own = add === undefined ? exitCodes.done : exitOf(wait, report.outcome);
+      const code =
+        own !== exitCodes.done ? own : addFailed(report.outcome) ? exitCodes.failed : theirs;
+      if (code !== exitCodes.done) return yield* new Exit({ code });
+      return;
+    }
+    if (add === undefined) return;
     const wait = yield* settle(add, o.timeout);
     // The add stands as it ended, whether or not this could be read.
     if (o.names === true) yield* tellTaken(add).pipe(Effect.catch(() => Effect.void));

@@ -78,6 +78,8 @@ export const nounHelp: { readonly [type: string]: string } = {
     "The sites you signed in to or gave a source, a use or a profile of their own; `arroxy signin list --every` lists every site Arroxy can sign in to",
   site: "The profile each site's links get when you name none, such as `arroxy site set instagram --profile images`",
   device: "The devices paired with this Arroxy",
+  torrent_category:
+    "The categories your torrents are sorted in, each with a folder and a way of sharing if you like: `arroxy torrent-category add Films --folder ~/Films` makes one, and `arroxy torrent category <id> Films` puts a torrent in it",
   diagnostics: "What to send when asking for help: versions, this computer and its tools' setups",
   feedback:
     "Send feedback to Arroxy's maintainers with no account, and see what a report carries. Arroxy's window asks for feedback now and then; the CLI never does",
@@ -278,7 +280,7 @@ const isRef = (v: unknown): v is Obj => typeof (v as Obj | null)?.["_tag"] === "
 // the kind its name ends in, such as `activeProfile`'s profile; a `place`
 // names one of the written record's own kind, beside which it goes, by the
 // key its params give.
-const notFoundText = (s: {
+export const notFoundText = (s: {
   readonly path?: ReadonlyArray<unknown>;
   readonly missing?: unknown;
   readonly params?: unknown;

@@ -14,8 +14,8 @@
 // will do, never which tiles there are or where. The tiles send the add's
 // own actions (`accept`, `download_item`, `answer_paused`…), a list's How
 // many through the add's Download's own slot, so the look-up's task is
-// what starts. Beside them, the profile's tile picks the profile for this
-// paste, and under it Just this once changes single choices
+// what starts. Under them, the profile's row picks the profile for this
+// paste, and in the last row Just this once changes single choices
 // (`QuickSettings.tsx`). Choose first… (Enter) opens the paste's question
 // in the side pane, the app's chooser; Several links opens its composer.
 // Words typed in place of a link are the core's to judge (`plan`): where it
@@ -334,7 +334,11 @@ export function PasteBar({
   const box = useArea<HTMLDivElement>("paste");
   // The profile the bar names, the paste's own pick or one held for the
   // next look-up; else none, and each link gets its site's or the device's.
-  const named = options.named;
+  // A pick taken back is gone from the press on (`goBack`), though its links name it until the
+  // core has taken it back; a write that never got there (`lost`) leaves it picked.
+  const [backAt, setBackAt] = useState<{ readonly lost: number }>();
+  const wentBack = backAt?.lost === options.lost;
+  const named = wentBack ? undefined : options.named;
   // Something typed over the paste, so what the bar says is of that.
   const over = links.length > 0 || words !== undefined;
   // What the core says the typed links or words, else the paste's, else the options
@@ -416,9 +420,19 @@ export function PasteBar({
   const takeBack = () => {
     const own = over ? [] : rows.filter(profilePicked);
     if (own.length)
-      void edit(own.map((t) => ({ ref: t.ref, patch: { inheritProfile: true } }) as never));
+      void edit(own.map((t) => ({ ref: t.ref, patch: { inheritProfile: true } }) as never)).then(
+        (report) => report === undefined && setBackAt(undefined),
+      );
     if (named !== undefined) options.back();
   };
+  const goBack = () => {
+    setBackAt({ lost: options.lost });
+    takeBack();
+  };
+  const isBack = options.named === undefined && !(line.kind === "one" && line.from === "download");
+  useEffect(() => {
+    if (isBack && backAt) setBackAt(undefined);
+  }, [isBack, backAt]);
   const lineProfile = useShownProfile(line);
   const heardPicker = (open: boolean) => {
     pickerOpen.current = open;
@@ -426,11 +440,16 @@ export function PasteBar({
   };
   const siteProfile = {
     line,
+    named,
+    wentBack,
     // One pasted page whose media is embedded from another site, while the
     // line is about the paste, not what is typed over it.
     embeddedFrom: !over && rows.length === 1 ? rows[0]!.summary?.embeddedFrom : undefined,
-    onPick: options.profile,
-    onBack: takeBack,
+    onPick: (profile: string) => {
+      setBackAt(undefined);
+      options.profile(profile);
+    },
+    onBack: goBack,
     onKeep: (id: LineId) =>
       line.kind === "one" &&
       line.profile !== undefined &&
@@ -810,16 +829,12 @@ export function PasteButton({
   );
 }
 
-/** How wide the profile's tile is beside a download tile, and Just this once under it. */
-const beside = "@lg/paste:w-54 @2xl/paste:w-64 @3xl/paste:w-80";
-
 /**
- * The download tiles and the profile's tile beside them: side by side where
- * the bar has room, the profile's under the others where it hasn't, and
- * every tile in a column where even two don't fit. With no tiles (`null`),
- * the profile's alone, full width. It keeps its place in the tree with
- * tiles or without, so a popover opened from it stays open as the tiles
- * come or go, as when a look-up ends.
+ * The download tiles, which share the bar's width, in a column where even two
+ * don't fit, and the profile's row under them at every width, so nothing moves
+ * as a link brings a second tile. With no tiles (`null`), the profile's alone.
+ * It keeps its place in the tree with tiles or without, so a popover opened
+ * from it stays open as the tiles come or go, as when a look-up ends.
  */
 export function TilesRow({
   tiles,
@@ -828,21 +843,12 @@ export function TilesRow({
   tiles: ReactElement | ReadonlyArray<ReactElement> | null;
   profile: ReactNode;
 }) {
-  // Two tiles need more of the bar than one before the profile's fits beside them.
-  const two = Array.isArray(tiles);
   return (
-    <div className={cn("flex flex-col gap-2", two ? "@2xl/paste:flex-row" : "@lg/paste:flex-row")}>
+    <div className="flex flex-col gap-2">
       {tiles === null ? null : (
-        <div className="flex min-w-0 flex-1 flex-col gap-2 @sm/paste:flex-row">{tiles}</div>
+        <div className="flex min-w-0 flex-col gap-2 @sm/paste:flex-row">{tiles}</div>
       )}
-      <div
-        className={cn(
-          "flex shrink-0 flex-col",
-          tiles === null ? "@lg/paste:flex-1" : two ? "@2xl/paste:w-64 @3xl/paste:w-80" : beside,
-        )}
-      >
-        {profile}
-      </div>
+      <div className="flex min-w-0 flex-col">{profile}</div>
     </div>
   );
 }
@@ -863,14 +869,15 @@ function DoesLine({ children }: { children: ReactNode }) {
 /**
  * The bar's last row: the row tiles, which share its width whatever the box
  * holds, the first two evenly, so none moves as a link gives one a menu; and
- * at its end Just this once (`once`), under the profile's tile and as wide
- * where that stands beside a download tile.
+ * at its end Just this once (`once`), the widest, as it shows what it changes.
  */
 export function AddFoot({ children, once }: { children: ReactNode; once: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-2 @lg/paste:flex-row">
       <div className="grid min-w-0 flex-1 gap-2 @[20rem]/paste:grid-cols-2">{children}</div>
-      <div className={cn("flex shrink-0 flex-col", beside)}>{once}</div>
+      <div className="flex shrink-0 flex-col @lg/paste:w-54 @2xl/paste:w-64 @3xl/paste:w-80">
+        {once}
+      </div>
     </div>
   );
 }
@@ -971,9 +978,9 @@ function Panel({
   shown: string | undefined;
   /** What a link of the paste resolved, once read (`usePasteChoices`). */
   choicesOf: ReturnType<typeof usePasteChoices>;
-  /** The profile's tile, beside the download tiles. */
+  /** The profile's row, under the download tiles. */
   profileTile: ReactNode;
-  /** Just this once, in the last row under the profile's tile. */
+  /** Just this once, in the last row. */
   justThisOnce: ReactNode;
   /** Why the links get the profile it shows, under both. */
   profileWhy: ReactNode;

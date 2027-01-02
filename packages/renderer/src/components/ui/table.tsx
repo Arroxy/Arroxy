@@ -1,9 +1,18 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+/** `reached`: nothing in it takes the focus, so the table does, for the keys to scroll it. */
+function Table({
+  className,
+  reached,
+  ...props
+}: React.ComponentProps<"table"> & { reached?: boolean }) {
   return (
-    <div data-slot="table-container" className="relative w-full overflow-x-auto">
+    <div
+      data-slot="table-container"
+      className="relative w-full overflow-x-auto rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      {...(reached ? { tabIndex: 0, role: "group", "aria-label": props["aria-label"] } : {})}
+    >
       <table
         data-slot="table"
         className={cn("w-full caption-bottom text-sm", className)}

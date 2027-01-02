@@ -2,7 +2,7 @@
 // dev tools cache (@arroxy/dev/tools) and a plain spawner.  Without the
 // cache a suite fails, never skips.
 
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import * as readline from "node:readline";
 import type { Readable } from "node:stream";
 import { Effect, Layer, Sink, Stream } from "effect";
@@ -23,37 +23,40 @@ const linesOf = (r: Readable) =>
   });
 // A plain spawner for the test: each process lives as long as its scope, which
 // waits for its end, as the core's does, since Windows lets no one remove a
-// file it still has open.
-export const spawner = Layer.succeed(Spawner, {
-  spawn: (c) =>
-    Effect.acquireRelease(
-      Effect.sync(() => {
-        const file = c.tool.files[c.file ?? Object.keys(c.tool.files)[0]!]!;
-        const p = spawn(file, [...c.args], {
-          cwd: c.cwd,
-          env: { ...process.env, ...c.env },
-          windowsHide: true,
-          stdio: ["pipe", "pipe", "pipe"],
-        });
-        p.on("error", () => {});
-        return p;
-      }),
-      (p) =>
-        Effect.callback<void>((resume) => {
-          if (p.pid === undefined || p.exitCode !== null || p.signalCode !== null)
-            return resume(Effect.void);
-          p.once("exit", () => resume(Effect.void));
-          p.kill();
+// file it still has open.  `began` hears of each.
+export const spawnerWith = (began: (p: ChildProcess) => void) =>
+  Layer.succeed(Spawner, {
+    spawn: (c) =>
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          const file = c.tool.files[c.file ?? Object.keys(c.tool.files)[0]!]!;
+          const p = spawn(file, [...c.args], {
+            cwd: c.cwd,
+            env: { ...process.env, ...c.env },
+            windowsHide: true,
+            stdio: ["pipe", "pipe", "pipe"],
+          });
+          p.on("error", () => {});
+          began(p);
+          return p;
         }),
-    ).pipe(
-      Effect.map((p) => ({
-        stdin: Sink.drain,
-        stdout: linesOf(p.stdout),
-        stderr: linesOf(p.stderr),
-        exit: Effect.callback<number>((resume) => {
-          if (p.exitCode !== null) resume(Effect.succeed(p.exitCode));
-          else p.once("close", (code) => resume(Effect.succeed(code ?? 1)));
-        }),
-      })),
-    ),
-});
+        (p) =>
+          Effect.callback<void>((resume) => {
+            if (p.pid === undefined || p.exitCode !== null || p.signalCode !== null)
+              return resume(Effect.void);
+            p.once("exit", () => resume(Effect.void));
+            p.kill();
+          }),
+      ).pipe(
+        Effect.map((p) => ({
+          stdin: Sink.drain,
+          stdout: linesOf(p.stdout),
+          stderr: linesOf(p.stderr),
+          exit: Effect.callback<number>((resume) => {
+            if (p.exitCode !== null) resume(Effect.succeed(p.exitCode));
+            else p.once("close", (code) => resume(Effect.succeed(code ?? 1)));
+          }),
+        })),
+      ),
+  });
+export const spawner = spawnerWith(() => {});

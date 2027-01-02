@@ -51,6 +51,8 @@ export type ChipOption<K extends string> = {
 export function useShort(words: string) {
   const ref = useRef<HTMLDivElement>(null);
   const [short, setShort] = useState(false);
+  // A new width draws it again also where it was at full length, which alone draws nothing.
+  const [, setWidth] = useState(0);
   useLayoutEffect(() => setShort(false), [words]);
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- what it measures changes with any draw, and it only ever sets `short` once
   useLayoutEffect(() => {
@@ -65,6 +67,7 @@ export function useShort(words: string) {
     const watch = new ResizeObserver(() => {
       if (el.offsetWidth === width) return;
       width = el.offsetWidth;
+      setWidth(width);
       setShort(false);
     });
     watch.observe(el);

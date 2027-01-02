@@ -6,8 +6,9 @@
 // footer edits the one in use. The bar's button also says where the profile
 // came from (`own.chip`), wearing the site's mark when it is the site's.
 // Where Just this once (`JustThisOnce`) stands too, on the add bar, on Watch
-// and in Explore, the profiles are listed by group (`grouped`); on the add
-// bar its button is a tile beside the download tiles (`tile`).
+// and in Explore, the profiles are listed by group (`grouped`), each with the
+// pin that keeps it on the download bar; on the add bar its button is a tile
+// under the download tiles, or the arrow that ends the row of quick profiles (`tile`).
 import { Check, ChevronDown, Pencil, Plus, Settings2 } from "lucide-react";
 import {
   Archive,
@@ -26,6 +27,7 @@ import {
 } from "lucide-react";
 import { type ReactElement, type ReactNode, useRef, useState } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { QUICK_PROFILES } from "@arroxy/contract/writes";
 import { Button } from "@/components/ui/button";
 import { OneLine } from "@/components/coded";
 import {
@@ -43,10 +45,12 @@ import { useValueText } from "@/screens/choices/words";
 import { useEdit } from "@/view/edit";
 import { useEditLayer } from "@/view/editLayer";
 import { useGo } from "@/view/nav";
+import { useQuickProfiles } from "@/view/quickProfiles";
 import { activeProfileOf, profileName, shownProfilesOf } from "@/view/profile";
 import { groupName, profilesByGroup } from "@/view/profileGroups";
 import { unmarked } from "@/lib/direction";
-import { ProfileTile } from "@/screens/queue/AddTiles";
+import { ProfileArrow, ProfileTile } from "@/screens/queue/AddTiles";
+import { PinProfile } from "./PinProfile";
 import {
   insideSwitch,
   isWhere,
@@ -154,7 +158,7 @@ function ChangedDot({ label }: { label: string }) {
 export function ProfileSwitcher({
   own,
   grouped = false,
-  tile = false,
+  tile,
   onOpenChange,
   trigger,
   foot,
@@ -171,10 +175,11 @@ export function ProfileSwitcher({
   /** The popover lists the profiles by group, in columns, and its button is the profile alone. */
   grouped?: boolean | undefined;
   /**
-   * Its button is the add bar's profile tile, which names where the profile
-   * came from (`own.chip`) only to screen readers, as the line under it says it.
+   * Its button is the add bar's: the profile's tile, or the `arrow` after the
+   * quick profiles.  Either names where the profile came from (`own.chip`)
+   * only to screen readers, as the line under it says it.
    */
-  tile?: boolean | undefined;
+  tile?: "whole" | "arrow" | undefined;
   /** The profile, a key, and what a pick does. */
   own: {
     readonly value: string;
@@ -203,6 +208,7 @@ export function ProfileSwitcher({
   };
   const grid = useRef<HTMLDivElement>(null);
   const edit = useEditLayer();
+  const quick = useQuickProfiles() !== undefined;
   const shown = shownProfilesOf(s.profiles);
   const inUse = activeProfileOf(s.profiles, own.value);
   const choose = (key: string) => {
@@ -221,7 +227,7 @@ export function ProfileSwitcher({
   const card = (on: boolean) =>
     grouped
       ? cn(
-          "h-auto min-h-9 w-full justify-start gap-2.5 px-2 py-1 text-start font-normal whitespace-normal",
+          "h-auto min-h-9 min-w-0 flex-1 shrink justify-start gap-2.5 px-2 py-1 text-start font-normal whitespace-normal",
           on && "bg-primary/10 hover:bg-primary/15",
         )
       : cn(
@@ -236,7 +242,7 @@ export function ProfileSwitcher({
     const sets = setsOf(q);
     const adds = summary(q, heading);
     return (
-      <li key={q.ref.key}>
+      <li key={q.ref.key} className={cn(grouped && "group/pin flex items-center gap-0.5")}>
         <Tooltip disableHoverablePopup>
           <TooltipTrigger
             render={
@@ -298,6 +304,7 @@ export function ProfileSwitcher({
             </p>
           </TooltipContent>
         </Tooltip>
+        {grouped ? <PinProfile p={q} /> : null}
       </li>
     );
   };
@@ -308,7 +315,9 @@ export function ProfileSwitcher({
       <PopoverTrigger
         render={
           trigger ??
-          (tile ? (
+          (tile === "arrow" ? (
+            <ProfileArrow label={label} />
+          ) : tile === "whole" ? (
             <ProfileTile icon={Icon} value={name} site={own.chip?.site === true} label={label} />
           ) : grouped ? (
             <Button
@@ -361,9 +370,9 @@ export function ProfileSwitcher({
       <PopoverContent
         ref={grid}
         initialFocus={grid}
-        align="start"
+        align={tile === "arrow" ? "end" : "start"}
         capped
-        className="@container/pick w-[min(40rem,calc(100vw-2rem))] gap-0 overflow-hidden p-0"
+        className="@container/pick w-[min(43rem,calc(100vw-2rem))] gap-0 overflow-hidden p-0"
       >
         {/* Only the body scrolls, so the footer below covers no card. */}
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
@@ -375,6 +384,7 @@ export function ProfileSwitcher({
                 : own.downloads === undefined
                   ? x.t("switcher.scopeSome")
                   : x.t("switcher.scopeOne", { count: own.downloads })}{" "}
+              {grouped && quick ? `${x.t("quick.hint", { most: QUICK_PROFILES })} ` : null}
               <Button
                 variant="link"
                 className="h-auto min-h-0 p-0 text-xs underline decoration-primary/50"
@@ -465,5 +475,9 @@ export function ProfileSwitcher({
   // A caller's own trigger sits straight in its button group, which squares the
   // inner corners of its children and of nothing deeper.
   // Never wider than its place, so a long name is cut before its arrow.
-  return trigger ? popover : <div className="flex max-w-full min-w-0 items-center">{popover}</div>;
+  return trigger || tile ? (
+    popover
+  ) : (
+    <div className="flex max-w-full min-w-0 items-center">{popover}</div>
+  );
 }

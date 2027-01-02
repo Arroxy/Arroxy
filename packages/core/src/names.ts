@@ -445,6 +445,35 @@ export const nameAs = (name: ReadonlyArray<Segment>, stem: string): ReadonlyArra
   ];
 };
 
+/**
+ * A name a stranger gave, such as a torrent's file, changed only where a computer
+ * couldn't hold it or would be fooled by it: what Windows refuses, signs that turn
+ * the text, an ending that makes a file a shortcut.  At most `max` bytes long, its
+ * ending kept; from `n` 2 on, numbered.  A folder's has no ending.
+ */
+export const givenName = (
+  text: string,
+  o: { readonly max?: number; readonly n?: number; readonly folder?: true } = {},
+): string => {
+  const safe = clean(text).replace(/^\s+|[\s.]+$/gu, "") || "_";
+  const own = o.folder === true ? undefined : /(?<=[^.])\.([^.\s]{1,16})$/u.exec(safe);
+  const ending = own == null ? "" : `.${savedEnding(own[1]!)}`;
+  const mark = o.n === undefined || o.n < 2 ? "" : ` (${o.n})`;
+  const room = Math.min(o.max ?? COMPONENT, COMPONENT) - bytes(ending) - bytes(mark) - 1;
+  const stem = within(split(own == null ? safe : safe.slice(0, own.index)), room, room);
+  const kept = stem.replace(/[\s.]+$/u, "") || "_";
+  // What the cut left at the end may be such an ending, too.
+  const left = o.folder === true || own != null ? undefined : /\.([^.\s]{1,16})$/u.exec(kept);
+  const safely =
+    left == null || savedEnding(left[1]!) === left[1]
+      ? kept
+      : `${kept.slice(0, left.index)}_${left[1]}`;
+  // A Mac reads `._film.mkv` on some drives as what it knows of `film.mkv` beside it, such as
+  // the app that opens that, so no stranger gives one.
+  const whole = `${safely}${mark}${ending}`.replace(/^\._/u, "_");
+  return isDeviceName(whole) ? `_${whole}` : whole;
+};
+
 // A chapter's file name, inside the folder named after its result's stem:
 // its number, zero-padded to the width of the last (two digits at least),
 // ` - ` and its title, made safe as a field's text is and cut to fit

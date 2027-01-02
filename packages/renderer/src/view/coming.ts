@@ -135,6 +135,7 @@ export const comingOf = (id: string): Coming | undefined => COMING.find((c) => c
 // Those that have come in a core that turned their area on.
 const broughtBy: { readonly [id: string]: Area } = {
   library: "library",
+  torrents: "torrents",
   textSearch: "search",
   musicServices: "search",
 };

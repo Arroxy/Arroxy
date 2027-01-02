@@ -5,7 +5,7 @@ import type { TipId } from "@arroxy/contract/features";
 
 type Tip = typeof TipId.strict.Type;
 
-/** Spread on the one control the tip `id` is of, wherever in the window it is drawn. */
+/** Spread on the control the tip `id` is of, wherever in the window it is drawn; of several, the tip takes the first in sight. */
 export const tipControl = (id: Tip | undefined) => ({ "data-tip-control": id });
 
 /** Whether the middle of `el` is in sight: in the window, and in each box that scrolls or cuts what it holds. */

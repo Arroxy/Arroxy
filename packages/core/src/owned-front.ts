@@ -38,7 +38,18 @@ interface Item {
   readonly revision?: string;
 }
 
-export const ownedTypes = ["text_model", "ai_service", "ai_chat", "ai_answer"] as const;
+export const ownedTypes = [
+  "text_model",
+  "ai_service",
+  "ai_chat",
+  "ai_answer",
+  "torrent",
+  "torrent_category",
+] as const;
+// Those an AI agent may write too.
+const agentsToo: ReadonlySet<OwnedType> = new Set(["text_model", "torrent", "torrent_category"]);
+// Those an edit that names none makes.
+const isMade: ReadonlySet<string> = new Set(["ai_service", "torrent", "torrent_category"]);
 export type OwnedType = (typeof ownedTypes)[number];
 export const isOwned = (tag: unknown): tag is OwnedType =>
   (ownedTypes as ReadonlyArray<unknown>).includes(tag);
@@ -69,7 +80,11 @@ const skippedOf = (ref: Obj): Obj =>
     ? { _tag: "item", where: { ids: [] } }
     : ref["_tag"] === "ai_service" && ref["id"] === undefined
       ? { _tag: "ai_service", where: { state: [] } }
-      : ref;
+      : (ref["_tag"] === "torrent" || ref["_tag"] === "torrent_category") && ref["id"] === undefined
+        ? { _tag: ref["_tag"], where: { ids: [] } }
+        : ref;
+
+const isPlain = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 
 export const makeOwnedFront = (deps: {
   readonly parts: Parts;
@@ -88,6 +103,8 @@ export const makeOwnedFront = (deps: {
     ai_service: parts.ai.records,
     ai_chat: parts.ask.chats,
     ai_answer: parts.ask.answers,
+    torrent: parts.torrents,
+    torrent_category: parts.torrentCategories,
   };
 
   // An offer as the record's action.
@@ -95,7 +112,7 @@ export const makeOwnedFront = (deps: {
     const ref = o.ref ?? of;
     const call =
       o.patch === undefined
-        ? { _tag: "remove", batch: [{ ref }] }
+        ? { _tag: "remove", batch: [{ ref, ...o.remove }] }
         : { _tag: "edit", batch: [{ ref, patch: o.patch }] };
     return {
       code: o.code,
@@ -110,31 +127,42 @@ export const makeOwnedFront = (deps: {
     };
   };
   const read = (type: OwnedType, key: string, whole: boolean, agent = false) =>
-    Effect.map(records[type].record(key, whole), (r): Obj | undefined => {
+    Effect.map(records[type].record(key, whole), (r) => {
       if (r === undefined) return undefined;
       const ref = records[type].refOf(key);
-      const said = {
+      const said: Obj = {
         _tag: type,
         ref,
         message: r.message,
         notices: [],
-        actions: r.actions.map((o) => asAction(ref, o)),
+        actions: r.actions.filter((o) => !(agent && o.persons)).map((o) => asAction(ref, o)),
         ...Object.fromEntries(
           Object.entries(r.fields).filter(([k]) => !(agent && r.persons?.includes(k))),
         ),
       };
-      return said;
+      return { said, passing: new Set(r.passing) };
     });
-  // Its revision is of what a list says of it, so `get`, `find` and a watch give
+  // `of` less the fields `passing` names, one of a field's own by `field.own`.
+  const without = (of: Obj, passing: ReadonlySet<string>, at = ""): Obj =>
+    Object.fromEntries(
+      Object.entries(of).flatMap(([k, v]) =>
+        passing.has(at + k)
+          ? []
+          : [[k, at === "" && isPlain(v) ? without(v, passing, `${k}.`) : v]],
+      ),
+    );
+  // Its revision is of what a list says of it and stays so by itself, so `get`, `find` and a watch give
   // the same one, and a write that names it is checked against that.  An agent's
   // lacks what is the person's, and has the same revision.
   const record = (type: OwnedType, key: string, whole: boolean, agent: boolean) =>
     Effect.gen(function* (): Effect.fn.Return<Obj | undefined, SqlError> {
       const listed = yield* read(type, key, false);
       if (listed === undefined) return undefined;
-      const said = whole || agent ? yield* read(type, key, whole, agent) : listed;
-      const digest = createHash("sha256").update(JSON.stringify(listed)).digest("hex");
-      return said && { ...said, revision: digest.slice(0, 16) };
+      const shown = whole || agent ? yield* read(type, key, whole, agent) : listed;
+      const digest = createHash("sha256")
+        .update(JSON.stringify(without(listed.said, listed.passing)))
+        .digest("hex");
+      return shown && { ...shown.said, revision: digest.slice(0, 16) };
     });
 
   // What the modules offer on a file, in the order they show.
@@ -160,7 +188,7 @@ export const makeOwnedFront = (deps: {
             : changed && did.created !== undefined && skippedOf(item.ref) !== item.ref
               ? "created"
               : did._tag,
-        ...(changed && did.created !== undefined ? { created: did.created } : {}),
+        ...("created" in did && did.created !== undefined ? { created: did.created } : {}),
         changed: changed ? did.fields.map((f) => [f]) : [],
         // What isn't there is what the write is on, never a thing its patch names.
         skipped: left.map((l) =>
@@ -402,19 +430,23 @@ export const makeOwnedFront = (deps: {
   const ownedWrite = (type: OwnedType, item: Item, removing: boolean, by: By, dryRun: boolean) =>
     Effect.gen(function* () {
       const it = records[type];
-      if (by.agent && type !== "text_model")
+      if (by.agent && !agentsToo.has(type))
         return { _tag: "skipped", code: "person_only", params: {} } as Did;
       const patch = item.patch ?? {};
-      if (type === "ai_service" && item.ref["id"] === undefined)
+      if (isMade.has(type) && item.ref["id"] === undefined)
         return yield* it.write(undefined, patch, by, dryRun);
       const key = it.keyOf(item.ref);
       const before = yield* record(type, key, false, false);
-      if (before === undefined) return { _tag: "skipped", code: "not_found", params: {} } as Did;
+      if (before === undefined)
+        // Its module knows whether one that is removed may come back.
+        return patch["restore"] === true && !removing
+          ? yield* it.write(key, patch, by, dryRun)
+          : ({ _tag: "skipped", code: "not_found", params: {} } as Did);
       if (item.revision !== undefined && item.revision !== before["revision"])
         return { _tag: "skipped", code: "changed_since", params: {} } as Did;
       if (removing)
         return yield* (
-          it.remove?.(key, by, dryRun) ??
+          it.remove?.(key, by, dryRun, item as unknown as Obj) ??
             Effect.succeed({ _tag: "skipped", code: "not_built", params: {} } as Did)
         );
       const ask = patch["ask"] as Obj | undefined;

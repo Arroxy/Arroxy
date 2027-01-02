@@ -66,7 +66,7 @@ it("on, an AppImage gets an app-menu entry that starts its file, hides once the 
       Type: "Application",
       Name: "Arroxy",
       // Quoted as the Desktop Entry spec's Exec key quotes a word.
-      Exec: '"/home/jo ann/Apps/Arroxy-1.0.0.AppImage"',
+      Exec: '"/home/jo ann/Apps/Arroxy-1.0.0.AppImage" %U',
       TryExec: appImage,
       Terminal: "false",
       Icon: "com.arroxy.app",
@@ -88,7 +88,7 @@ it("a start from the AppImage at a new path, as after a move or an update's rena
     ...keys(p.entry),
     entries: fs.readdirSync(path.dirname(p.entry)),
   }).toMatchObject({
-    Exec: `"${moved}"`,
+    Exec: `"${moved}" %U`,
     TryExec: moved,
     entries: ["com.arroxy.app.desktop"],
   });
@@ -174,3 +174,29 @@ it.runIf(process.platform !== "win32")(
     });
   },
 );
+
+it("an entry an earlier version wrote, which takes no links, takes them from the next start, with what the person changed in it, and none says what it opens", () => {
+  const p = placesOf();
+  applyMenuEntry(p, appImage, true);
+  const now = fs.readFileSync(p.entry, "utf8");
+  expect(now).not.toContain("MimeType");
+  const changed = `${now.replace(/^Name=.*$/m, "Name=Downloads")}\n[Desktop Action New]\nExec=other\n`;
+  fs.writeFileSync(p.entry, changed.replace(" %U", ""));
+  applyMenuEntry(p, appImage, true);
+  expect(fs.readFileSync(p.entry, "utf8")).toBe(changed);
+});
+
+it("the path is quoted only where the entry needs it, also in one written before, as xdg-utils finds no program that stands in quotes", () => {
+  const p = placesOf();
+  const plain = "/opt/Arroxy-1.4.1_x86+64.AppImage";
+  applyMenuEntry(p, plain, true);
+  expect(keys(p.entry)).toMatchObject({ Exec: `${plain} %U` });
+  const now = fs.readFileSync(p.entry, "utf8");
+  fs.writeFileSync(p.entry, now.replace(`${plain} %U`, `"${plain}"`));
+  applyMenuEntry(p, plain, true);
+  expect(fs.readFileSync(p.entry, "utf8")).toBe(now);
+  for (const needs of ["/opt/it's.AppImage", "/opt/a$b.AppImage", "/opt/a;b.AppImage"]) {
+    applyMenuEntry(p, needs, true);
+    expect(keys(p.entry)["Exec"]).toMatch(/^".*" %U$/);
+  }
+});

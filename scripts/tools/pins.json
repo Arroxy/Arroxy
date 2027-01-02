@@ -541,19 +541,19 @@
     }
   },
   "aria2-next": {
-    "version": "3.1.5",
+    "version": "3.1.5-2",
     "licence": "GPL-2.0-or-later",
-    "note": "Upstream's bare programs of its v3.1.5 release, each SHA-256 its line in the release's checksums.sha256; the licences of it and of the libraries linked into it come from the tag's commit. Unsigned on every system. A newer version is pinned by hand, never taken by itself, and only after packages/core/test/aria2.tools.test.ts passes with it: the core's hold on a half file (packages/core/src/holds.ts) counts on how it opens and empties one.",
+    "note": "Arroxy's own build of aria2-next 3.1.5 with libtorrent 2.1.3 (https://github.com/Arroxy/aria2-next, whose README says what it changes): the bare programs of its immutable v3.1.5-2 release, each SHA-256 its line in the release's checksums.sha256; the licences of it and of the libraries linked into it come from the tag's commit. Unsigned on every system. Torrents need it (packages/core/src/torrents/start.ts). Once upstream releases libtorrent 2.1.3 or later, pin theirs again. A newer version is pinned by hand, never taken by itself, and only after packages/core/test/aria2.tools.test.ts and torrents.tools.test.ts pass with it: the core's hold on a half file (packages/core/src/holds.ts) counts on how it opens and empties one.",
     "platforms": {
       "win32-x64": {
         "assets": [
           {
-            "url": "https://github.com/AnInsomniacy/aria2-next/releases/download/v3.1.5/aria2-next-3.1.5-windows-x86_64.exe",
-            "sha256": "d75ad2c0df54f55bfbbac368b891328e4d5cedafce2b7f78ce58663474b5b9ca"
+            "url": "https://github.com/Arroxy/aria2-next/releases/download/v3.1.5-2/aria2-next-3.1.5-2-windows-x86_64.exe",
+            "sha256": "44377b6604b354e7a8ab5684109574658bcaff95667da541ec224a121d2814ce"
           },
           {
-            "git": "https://github.com/AnInsomniacy/aria2-next.git",
-            "commit": "86d0a1b18eb0637bf299ac45b37952b34ddff038",
+            "git": "https://github.com/Arroxy/aria2-next.git",
+            "commit": "2d3c9c665c84d47b7dcf5d1547044cc070b14b68",
             "paths": [
               "COPYING",
               "docs/licenses/OPENSSL.md",
@@ -577,20 +577,20 @@
             "into": "licences"
           }
         ],
-        "keep": ["aria2-next-3.1.5-windows-x86_64.exe", "licences"],
+        "keep": ["aria2-next-3.1.5-2-windows-x86_64.exe", "licences"],
         "files": {
-          "aria2-next": "aria2-next-3.1.5-windows-x86_64.exe"
+          "aria2-next": "aria2-next-3.1.5-2-windows-x86_64.exe"
         }
       },
       "linux-x64": {
         "assets": [
           {
-            "url": "https://github.com/AnInsomniacy/aria2-next/releases/download/v3.1.5/aria2-next-3.1.5-linux-x86_64",
-            "sha256": "628dc97a0b467e108050e8a454b88ec9e94014605bbc1145a458a9a2de64f119"
+            "url": "https://github.com/Arroxy/aria2-next/releases/download/v3.1.5-2/aria2-next-3.1.5-2-linux-x86_64",
+            "sha256": "9c3a47ab36daeb98f82efde86f46891d9f533890662dc62caee29efaa69c9b50"
           },
           {
-            "git": "https://github.com/AnInsomniacy/aria2-next.git",
-            "commit": "86d0a1b18eb0637bf299ac45b37952b34ddff038",
+            "git": "https://github.com/Arroxy/aria2-next.git",
+            "commit": "2d3c9c665c84d47b7dcf5d1547044cc070b14b68",
             "paths": [
               "COPYING",
               "docs/licenses/OPENSSL.md",
@@ -614,20 +614,20 @@
             "into": "licences"
           }
         ],
-        "keep": ["aria2-next-3.1.5-linux-x86_64", "licences"],
+        "keep": ["aria2-next-3.1.5-2-linux-x86_64", "licences"],
         "files": {
-          "aria2-next": "aria2-next-3.1.5-linux-x86_64"
+          "aria2-next": "aria2-next-3.1.5-2-linux-x86_64"
         }
       },
       "linux-arm64": {
         "assets": [
           {
-            "url": "https://github.com/AnInsomniacy/aria2-next/releases/download/v3.1.5/aria2-next-3.1.5-linux-aarch64",
-            "sha256": "726910b2a0d40579e47bbdfb3223d29d2d64c15c0f41fa6cd1eca28eaa779416"
+            "url": "https://github.com/Arroxy/aria2-next/releases/download/v3.1.5-2/aria2-next-3.1.5-2-linux-aarch64",
+            "sha256": "76d7cc937107ba34ea86739ebd52e0c734baf0bfe12f9e3c835f7c6878f6a507"
           },
           {
-            "git": "https://github.com/AnInsomniacy/aria2-next.git",
-            "commit": "86d0a1b18eb0637bf299ac45b37952b34ddff038",
+            "git": "https://github.com/Arroxy/aria2-next.git",
+            "commit": "2d3c9c665c84d47b7dcf5d1547044cc070b14b68",
             "paths": [
               "COPYING",
               "docs/licenses/OPENSSL.md",
@@ -651,20 +651,20 @@
             "into": "licences"
           }
         ],
-        "keep": ["aria2-next-3.1.5-linux-aarch64", "licences"],
+        "keep": ["aria2-next-3.1.5-2-linux-aarch64", "licences"],
         "files": {
-          "aria2-next": "aria2-next-3.1.5-linux-aarch64"
+          "aria2-next": "aria2-next-3.1.5-2-linux-aarch64"
         }
       },
       "darwin-arm64": {
         "assets": [
           {
-            "url": "https://github.com/AnInsomniacy/aria2-next/releases/download/v3.1.5/aria2-next-3.1.5-macos-arm64",
-            "sha256": "df0b332608e27d998bc0b4be3dbd1e41d62cd141d4a446d24ccd156e39e94bca"
+            "url": "https://github.com/Arroxy/aria2-next/releases/download/v3.1.5-2/aria2-next-3.1.5-2-macos-arm64",
+            "sha256": "3fe18992c535d66cfed8cef2567e4cd6581ff6937b2246248e7f5b6bad5564ab"
           },
           {
-            "git": "https://github.com/AnInsomniacy/aria2-next.git",
-            "commit": "86d0a1b18eb0637bf299ac45b37952b34ddff038",
+            "git": "https://github.com/Arroxy/aria2-next.git",
+            "commit": "2d3c9c665c84d47b7dcf5d1547044cc070b14b68",
             "paths": [
               "COPYING",
               "docs/licenses/OPENSSL.md",
@@ -688,20 +688,20 @@
             "into": "licences"
           }
         ],
-        "keep": ["aria2-next-3.1.5-macos-arm64", "licences"],
+        "keep": ["aria2-next-3.1.5-2-macos-arm64", "licences"],
         "files": {
-          "aria2-next": "aria2-next-3.1.5-macos-arm64"
+          "aria2-next": "aria2-next-3.1.5-2-macos-arm64"
         }
       },
       "darwin-x64": {
         "assets": [
           {
-            "url": "https://github.com/AnInsomniacy/aria2-next/releases/download/v3.1.5/aria2-next-3.1.5-macos-x86_64",
-            "sha256": "7a485afb828acdf2f5f71c01ece36438ca3ed9b9107e30ad279a4ce94171a4c4"
+            "url": "https://github.com/Arroxy/aria2-next/releases/download/v3.1.5-2/aria2-next-3.1.5-2-macos-x86_64",
+            "sha256": "16f17d2ed502bd4523f2cf6e5d7928d599a27da7cb81ff867405840ba3d9c3fe"
           },
           {
-            "git": "https://github.com/AnInsomniacy/aria2-next.git",
-            "commit": "86d0a1b18eb0637bf299ac45b37952b34ddff038",
+            "git": "https://github.com/Arroxy/aria2-next.git",
+            "commit": "2d3c9c665c84d47b7dcf5d1547044cc070b14b68",
             "paths": [
               "COPYING",
               "docs/licenses/OPENSSL.md",
@@ -725,9 +725,9 @@
             "into": "licences"
           }
         ],
-        "keep": ["aria2-next-3.1.5-macos-x86_64", "licences"],
+        "keep": ["aria2-next-3.1.5-2-macos-x86_64", "licences"],
         "files": {
-          "aria2-next": "aria2-next-3.1.5-macos-x86_64"
+          "aria2-next": "aria2-next-3.1.5-2-macos-x86_64"
         }
       }
     }

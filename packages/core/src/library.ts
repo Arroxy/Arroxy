@@ -2320,6 +2320,9 @@ export const makeLibrary = (
   // The results whose text is being got now (`where.gettingText`), which Tasks knows.
   gettingText: () => ReadonlyArray<string> = () => [],
   texts: TextsOfLibrary = noTextsOfLibrary,
+  // Where torrents lie: their folders, and the files that are all of one
+  // (torrents/places.ts, `tops`).
+  torrents: Effect.Effect<ReadonlyArray<string>, unknown> = Effect.succeed([]),
 ) => {
   // The items the lists hold, nested lists included (`where.list`), which
   // sit above Library; the daemon wires them in.
@@ -3009,6 +3012,26 @@ export const makeLibrary = (
         );
     },
   );
+  // Whether a place is a torrent's.  Nothing there is ever a result's, not even by a
+  // person's pick: removing that result would trash what is being shared, from where
+  // it lies.
+  const inTorrents = Effect.gen(function* () {
+    const tops = new Set<string>();
+    const folders = new Map<string, { readonly key: string; readonly within: string }>();
+    for (const top of yield* torrents) {
+      const dir = path.dirname(top);
+      const at = folders.get(dir) ?? (yield* host.volumeOf(dir));
+      folders.set(dir, at);
+      tops.add(`${at.key}\0${clashKey(path.join(at.within, path.basename(top)))}`);
+    }
+    return (volume: string, within: string) => {
+      if (tops.size === 0) return false;
+      for (let p = clashKey(within); ; p = path.dirname(p)) {
+        if (tops.has(`${volume}\0${p}`)) return true;
+        if (path.dirname(p) === p) return false;
+      }
+    };
+  });
   // Whether `dest`, spelled exactly so, holds the member's very file and no
   // result or journal claims it.
   const holdsUnrecorded = (dest: string, g: Member) =>
@@ -3033,7 +3056,7 @@ export const makeLibrary = (
       )
         return false;
       // Nor is it in a folder of the person's own, where it may be theirs.
-      if ((yield* inOwnFolders)(v.key, rel)) return false;
+      if ((yield* inOwnFolders)(v.key, rel) || (yield* inTorrents)(v.key, rel)) return false;
       // Nor one that may be of this file by a way round no check could put
       // right (`putRight`).
       const name = path.sep + path.basename(dest);
@@ -5439,7 +5462,10 @@ export const makeLibrary = (
     }
     const at = (f: Spotted) => places.get(pathKey(f.volume, f.within)) ?? [];
     const withId = (f: Spotted) => inos.get(inoKey(f.volume, f.ino)) ?? [];
-    const making = (f: Spotted) => arriving.has(pathKey(f.volume, f.within));
+    const ofTorrent = yield* inTorrents;
+    // Or a torrent's: neither is anybody's to take.
+    const making = (f: Spotted) =>
+      arriving.has(pathKey(f.volume, f.within)) || ofTorrent(f.volume, f.within);
     // Whether a file in a folder of the person's own may be theirs: any but
     // `own` itself, moved there or renamed, which its ID on the volume tells.
     const owned = yield* inOwnFolders;

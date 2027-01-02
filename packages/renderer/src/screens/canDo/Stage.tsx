@@ -402,14 +402,22 @@ export function Stage({ feature }: { feature: Feature }) {
   // What the open question is about, whose answers the core would plan.
   const asked = useRef<Thing>(undefined);
   asked.current = f.pane?.shows === "choose" ? f.pane.of : undefined;
+  const keyOf = (code: string) => profiles.find((p) => p.builtIn === code)?.ref.key;
+  const usual = keyOf("1080p");
+  const quick = keyOf("audio");
   const played = useMemo<Play>(() => {
     const words = passagesOf(lines.split("\n"));
     return {
       store: (s: Store): Store => ({
         ...s,
         tasks: [],
-        // The built-ins as Arroxy ships them: the scripts name them so, whatever the person made of theirs.
+        // The built-ins, and which stand on the add bar, as Arroxy ships them: the scripts name them so, whatever the person made of theirs.
         profiles: s.profiles.map(asShipped),
+        prefs: {
+          ...s.prefs,
+          ...(usual === undefined ? {} : { activeProfile: usual }),
+          quickProfiles: quick === undefined ? [] : [quick],
+        },
         thumbnail: async (item) => pictureOf(item.id),
         getResult: async (id) => resultOf(id, x.lang),
         plan: async (p) =>
@@ -432,10 +440,8 @@ export function Stage({ feature }: { feature: Feature }) {
         return { records: where.text === undefined ? words : matching(words, where.text) };
       },
     };
-  }, [lines, x.lang]);
+  }, [lines, x.lang, usual, quick]);
   const rows = f.rows ?? [];
-  const keyOf = (code: string) => profiles.find((p) => p.builtIn === code)?.ref.key;
-  const profile = keyOf("1080p");
   const picked = f.profile && keyOf(f.profile);
   const box = f.box;
   const queue = (
@@ -448,7 +454,7 @@ export function Stage({ feature }: { feature: Feature }) {
           open={f.pane?.shows === "pasted"}
           narrow={f.pane !== undefined}
           starts={f.starts}
-          profile={profile}
+          profile={usual}
           picked={picked}
         />
       </TopPanel>

@@ -2549,7 +2549,6 @@
     "direct": "直接接続",
     "proxy": "プロキシ経由",
     "proxyAddress": "プロキシのアドレス",
-    "torrents": "トレント",
     "version": "バージョン {version}",
     "progress": "{total} 中 {done}",
     "update": {

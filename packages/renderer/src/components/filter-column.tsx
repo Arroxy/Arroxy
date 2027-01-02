@@ -2,7 +2,7 @@
 // each one line picked at a time or none, with how many things it leaves.  It
 // knows nothing of what the lines mean.  The same lines fit a popover where
 // the screen has no room for a column.
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useText } from "@/i18n";
 import { ComingHere } from "@/screens/coming/ComingHere";
@@ -19,6 +19,10 @@ export type FilterLine = {
   readonly icon?: ReactNode;
   /** A part of the line above it that isn't one. */
   readonly inner?: boolean;
+  /** A button of the line's own, in its count's place while the line is pointed at. */
+  readonly beside?: ReactNode;
+  /** What may be dropped on the line, by the type its drag names. */
+  readonly takes?: { readonly type: string; readonly drop: (data: string) => void };
 };
 /** A line of what is still to come, locked in its place. */
 export type ComingLine = {
@@ -88,7 +92,6 @@ export function LockedLine({ line }: { line: ComingLine }) {
 }
 
 function Group({ label, lines, picked, onPick, beside, under }: Omit<FilterLines, "key">) {
-  const x = useText();
   const id = useId();
   return (
     <section aria-labelledby={id} className="flex flex-col">
@@ -110,27 +113,89 @@ function Group({ label, lines, picked, onPick, beside, under }: Omit<FilterLines
           {lines.map((l) =>
             "coming" in l ? (
               <LockedLine key={l.coming} line={l} />
+            ) : l.beside === undefined && l.takes === undefined ? (
+              <Line key={l.key} line={l} />
             ) : (
-              <ToggleGroupItem
-                key={l.key}
-                value={l.key}
-                className={cn(
-                  filterLine,
-                  "font-normal aria-pressed:font-medium aria-pressed:inset-ring-0 [&_svg]:text-muted-foreground aria-pressed:[&_svg]:text-primary",
-                  l.inner && "ps-7",
-                )}
-              >
-                {l.icon}
-                <bdi className="min-w-0 flex-1 [overflow-wrap:anywhere]">{l.label}</bdi>
-                <span className="text-xs font-normal text-muted-foreground tabular-nums">
-                  {l.counts ?? (l.count === undefined ? null : x.number(l.count))}
-                </span>
-              </ToggleGroupItem>
+              <Holder key={l.key} line={l} />
             ),
           )}
         </ToggleGroup>
       )}
       {under}
     </section>
+  );
+}
+
+function Line({ line: l }: { line: FilterLine }) {
+  const x = useText();
+  return (
+    <ToggleGroupItem
+      value={l.key}
+      className={cn(
+        filterLine,
+        "font-normal aria-pressed:font-medium aria-pressed:inset-ring-0 [&_svg]:text-muted-foreground aria-pressed:[&_svg]:text-primary",
+        l.inner && "ps-7",
+        // A finger has no pointing: there the button stands beside the count.
+        l.beside !== undefined && "pointer-coarse:pe-11",
+      )}
+    >
+      {l.icon}
+      <bdi className="min-w-0 flex-1 [overflow-wrap:anywhere]">{l.label}</bdi>
+      <span
+        className={cn(
+          "text-xs font-normal text-muted-foreground tabular-nums",
+          l.beside !== undefined &&
+            "pointer-fine:group-hover/line:opacity-0 pointer-fine:group-has-data-popup-open/line:opacity-0 pointer-fine:group-has-[[data-beside]_:focus-visible]/line:opacity-0",
+        )}
+      >
+        {l.counts ?? (l.count === undefined ? null : x.number(l.count))}
+      </span>
+    </ToggleGroupItem>
+  );
+}
+
+/** A line with a button of its own, or one that takes what is dropped on it. */
+function Holder({ line }: { line: FilterLine }) {
+  const { beside, takes } = line;
+  const [over, setOver] = useState(false);
+  const fits = (e: React.DragEvent) =>
+    takes !== undefined && e.dataTransfer.types.includes(takes.type);
+  return (
+    <div
+      role="presentation"
+      className={cn(
+        "group/line relative flex w-full rounded-md",
+        over && "ring-2 ring-primary ring-inset",
+      )}
+      onDragOver={(e) => {
+        if (!fits(e)) return;
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
+      }}
+      onDrop={(e) => {
+        setOver(false);
+        if (!fits(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        takes!.drop(e.dataTransfer.getData(takes!.type));
+      }}
+    >
+      <Line line={line} />
+      {beside === undefined ? null : (
+        <span
+          data-beside=""
+          // The lines go by the arrows, and React tells them of those in this one's menu, too.
+          onKeyDown={(e) => {
+            if (/^(Arrow|Home$|End$)/.test(e.key)) e.stopPropagation();
+          }}
+          className="absolute end-0.5 top-1/2 z-20 -translate-y-1/2 opacity-0 group-hover/line:opacity-100 focus-within:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100"
+        >
+          {beside}
+        </span>
+      )}
+    </div>
   );
 }

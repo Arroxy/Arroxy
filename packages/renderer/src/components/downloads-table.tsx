@@ -192,7 +192,7 @@ export function TableCells({ cells, end }: { cells: Cells | undefined; end: Reac
           {cells?.[id]}
         </div>
       ))}
-      <div role="gridcell" className="flex justify-end">
+      <div role="gridcell" className="flex items-center justify-end">
         {end}
       </div>
     </>
@@ -283,7 +283,7 @@ export function ColumnHeads<Sort extends string>({
           const id = h.column.id as ColumnId;
           const sorts = columns.of.sorts[id];
           const on = sorts?.includes(sort) ?? false;
-          const up = (ascending as ReadonlySet<string>).has(sort);
+          const up = ((columns.of.ascending ?? ascending) as ReadonlySet<string>).has(sort);
           const Arrow = up ? ArrowUp : ArrowDown;
           const name = x.t(`table.${id}`);
           return (

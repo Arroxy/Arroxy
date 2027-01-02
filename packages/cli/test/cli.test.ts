@@ -2305,6 +2305,326 @@ it("a folder of the person's own is added, synced and taken out by the path its 
   );
 });
 
+it("a category of torrents is named by its name or its id, and a removed one by what the person gives", async () => {
+  // Hand-written, modeled on a category's record (contract/src/records.ts, `TorrentCategoryRecord`).
+  const ref = { _tag: "torrent_category", id: "0a" };
+  const films = { _tag: "torrent_category", ref, revision: "1", message: "Фільми", spec: {} };
+  const actions = [
+    {
+      code: "remove_category",
+      message: "Remove the category",
+      call: { _tag: "remove", batch: [{ ref }] },
+    },
+  ];
+  const last = async (...args: ReadonlyArray<string>) =>
+    (
+      await run(["torrent-category", ...args], (m) =>
+        m === "find"
+          ? { _tag: "records", records: [{ ...films, notices: [], actions }] }
+          : m === "get"
+            ? { ...films, notices: [], actions }
+            : { dryRun: false, results: [], notices: [] },
+      )
+    ).calls.at(-1)?.payload;
+  for (const name of ["0a", "ФІЛЬМИ"]) {
+    expect(await last("show", name)).toMatchObject({ ref });
+    expect(await last("remove", name)).toEqual({ batch: [{ ref }] });
+    expect(await last("move", name, "/films")).toEqual({
+      batch: [{ ref, patch: { folder: path.resolve("/films"), move: true } }],
+    });
+  }
+  expect(await last("show", "Else")).toMatchObject({ ref: { ...ref, id: "Else" } });
+  expect(await last("restore", "Фільми")).toEqual({
+    batch: [{ ref: { ...ref, id: "Фільми" }, patch: { restore: true } }],
+  });
+});
+
+it("torrents: a file is added by its bytes, files are picked by number, trackers are added to the list, and a removal says what becomes of the files", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-torrent-"));
+  onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "lab.torrent");
+  fs.writeFileSync(file, "d4:infoe");
+  // Hand-written, modeled on a torrent's record (contract/src/records.ts, `TorrentRecord`).
+  const ref = { _tag: "torrent", id: "00ff" };
+  const record = (more: Obj = {}) => ({
+    _tag: "torrent",
+    ref,
+    revision: "1",
+    message: "Lab",
+    notices: [],
+    actions: [
+      {
+        code: "remove_torrent",
+        message: "Remove, and keep its files",
+        call: { _tag: "remove", batch: [{ ref }] },
+      },
+      ...(
+        [
+          ["trash_torrent", "Move its files to the trash", "trash"],
+          ["delete_torrent", "Delete its files for good", "for_good"],
+        ] as const
+      ).map(([code, message, files]) => ({
+        code,
+        message,
+        call: { _tag: "remove", batch: [{ ref, files }] },
+        confirm: true,
+      })),
+      {
+        code: "save_torrent_file",
+        message: "Save the torrent file…",
+        call: { _tag: "edit", batch: [{ ref, patch: { saveTo: dir } }] },
+        slots: [{ at: ["batch", 0, "patch", "saveTo"], need: "folder" }],
+      },
+      {
+        code: "move_files",
+        message: "Move files…",
+        call: { _tag: "edit", batch: [{ ref, patch: { folder: dir } }] },
+        slots: [{ at: ["batch", 0, "patch", "folder"], need: "folder" }],
+      },
+    ],
+    spec: {},
+    state: "downloading",
+    folder: dir,
+    size: 400,
+    wanted: 200,
+    done: 50,
+    received: 50,
+    sent: 25,
+    added: "2027-01-01T00:00:00Z",
+    now: { down: 2_000_000, up: 0, seeds: 1, peers: 2 },
+    hashes: { v1: "ab" },
+    files: [
+      { n: 0, name: "a.bin", size: 200, priority: "normal", done: 50 },
+      { n: 1, name: "b.bin", size: 200, priority: "off" },
+    ],
+    trackers: [{ url: "https://t.example/a", tier: 0, is: "failed", says: "go away" }],
+    connected: [
+      {
+        address: "2001:db8::7",
+        port: 80,
+        app: "Some app",
+        has: 0.5,
+        down: 2_000_000,
+        up: 0,
+        received: 1,
+        sent: 1,
+        transport: "tcp",
+        flags: "D",
+        foundBy: ["dht"],
+      },
+    ],
+    ...more,
+  });
+  const sent = (args: ReadonlyArray<string>, more: Obj = {}) =>
+    run(["torrent", ...args], (m) =>
+      m === "find"
+        ? { _tag: "records", records: [record(more)] }
+        : m === "get"
+          ? record(more)
+          : m === "wait"
+            ? more
+            : { dryRun: false, results: [], notices: [] },
+    );
+  const last = async (args: ReadonlyArray<string>, more?: Obj) =>
+    (await sent(args, more)).calls.at(-1);
+  const edited = (patch: Obj, of: Obj = ref) => ({
+    method: "edit",
+    payload: { batch: [{ ref: of, patch }] },
+  });
+  const fresh = { _tag: "torrent" };
+  expect(await last(["add", file, "--folder", dir, "--leave-out", "0,2-3", "--there"])).toEqual(
+    edited(
+      {
+        file: Buffer.from("d4:infoe").toString("base64"),
+        folder: dir,
+        leaveOut: [0, 2, 3],
+        there: true,
+      },
+      fresh,
+    ),
+  );
+  const magnet = `magnet:?xt=urn:btih:${"ab".repeat(20)}`;
+  expect(await last(["add", magnet, "--ask"])).toEqual(edited({ link: magnet, asks: true }, fresh));
+  expect((await sent(["add", path.join(dir, "none.torrent")])).code).toBe(2);
+
+  const only = [
+    { n: 0, priority: "off" },
+    { n: 1, priority: "top" },
+  ];
+  expect(await last(["files", "00ff", "--only", "1", "--top", "1"])).toEqual(
+    edited({ files: only }),
+  );
+  expect(await last(["files", "00ff", "--off", "0"], { state: "choosing" })).toEqual(
+    edited({ files: [only[0]], take: true }),
+  );
+  expect((await sent(["files", "00ff", "--off", "3-1"])).code).toBe(2);
+  expect((await sent(["files", "00ff"])).printed).toBe(
+    "0  a.bin  200 bytes  25%\n1  b.bin  200 bytes  not downloaded\n",
+  );
+  expect(await last(["trackers", "00ff", "--add", "udp://t.example:80"])).toEqual(
+    edited({
+      trackers: [
+        { url: "https://t.example/a", tier: 0 },
+        { url: "udp://t.example:80", tier: 1 },
+      ],
+    }),
+  );
+  expect((await sent(["trackers", "00ff", "--remove", "udp://none"])).code).toBe(2);
+  expect((await sent(["trackers", "00ff"])).printed).toBe(
+    "https://t.example/a  not working: go away\n",
+  );
+  expect((await sent(["peers", "00ff"])).printed).toBe(
+    "[2001:db8::7]:80  Some app  has 50%  down 2 MB/s, up 0 MB/s\n",
+  );
+  expect(await last(["move", "00ff", dir])).toEqual(edited({ folder: dir }));
+  expect(await last(["add", magnet, "--category", "Films", "--tag", "HD", "--tag", "new"])).toEqual(
+    edited({ link: magnet, category: "Films", tags: ["HD", "new"] }, fresh),
+  );
+  expect(await last(["category", "00ff", "Films"])).toEqual(edited({ category: "Films" }));
+  expect(await last(["category", "00ff"])).toEqual(edited({ category: null }));
+  const tagged = { addTags: ["HD"], removeTags: ["new"] };
+  expect(await last(["tag", "00ff", "00fe", "--add", "HD", "--remove", "new"])).toEqual({
+    method: "edit",
+    payload: {
+      batch: [
+        { ref, patch: tagged },
+        { ref: { _tag: "torrent", id: "00fe" }, patch: tagged },
+      ],
+    },
+  });
+  expect((await sent(["tag", "00ff"])).code).toBe(2);
+  // One after the other, so that they keep their order, whichever they are named in; those at
+  // the edge already stay.
+  const line = async (...args: ReadonlyArray<string>) => {
+    const waits = ["a", "b", "c", "d"].map((id) => ({
+      ...record({ state: "waiting", place: id }),
+      ref: { ...ref, id },
+    }));
+    const { calls } = await run(["torrent", "line", ...args], (m, p) =>
+      m !== "find"
+        ? { dryRun: false, results: [], notices: [] }
+        : // In two pages.
+          (p["page"] as Obj | undefined) === undefined
+          ? { _tag: "records", records: waits.slice(0, 2), next: "2" }
+          : { _tag: "records", records: waits.slice(2) },
+    );
+    const batch = calls.find((c) => c.method === "edit")?.payload["batch"] as
+      | ReadonlyArray<Obj>
+      | undefined;
+    expect(batch?.every((b) => (b["patch"] as Obj)["line"] === args[0]) ?? true).toBe(true);
+    return batch?.map((b) => (b["ref"] as Obj)["id"]).join("");
+  };
+  expect(await line("front", "c", "b")).toBe("cb");
+  expect(await line("up", "d", "b")).toBe("bd");
+  expect(await line("down", "b", "a")).toBe("ba");
+  expect(await line("up", "a", "b")).toBeUndefined();
+  expect(await line("up", "a", "c")).toBe("c");
+  // One that isn't there is for the core to say.
+  expect(await line("end", "gone")).toBe("gone");
+  expect((await sent(["line", "sideways", "a"])).code).toBe(2);
+  const patched = (patch: Obj) => ({ payload: { batch: [{ ref, patch }] } });
+  expect(await last(["rename", "00ff", "My lab"])).toMatchObject(patched({ name: "My lab" }));
+  expect(await last(["rename", "00ff"])).toMatchObject(patched({ name: null }));
+  expect(await last(["rename", "--files", "00ff", "My lab"])).toMatchObject(
+    patched({ name: "My lab", renameFiles: true }),
+  );
+  expect(await last(["open", "00ff", "3"])).toMatchObject(patched({ openFile: 3 }));
+  expect(await last(["open", "00ff"])).toMatchObject(patched({ openFile: 0 }));
+  const second = { files: [{ n: 0 }, { n: 1, whole: true }] };
+  expect(await last(["open", "00ff"], second)).toMatchObject(patched({ openFile: 1 }));
+  expect(await last(["save", "00ff", dir])).toMatchObject(patched({ saveTo: dir }));
+  expect(await last(["save", "00ff"])).toMatchObject(patched({ saveTo: process.cwd() }));
+  const removal = (more: Obj = {}) => ({
+    method: "remove",
+    payload: { batch: [{ ref, ...more }] },
+  });
+  expect(await last(["remove", "00ff"])).toEqual(removal());
+  expect(await last(["remove", "00ff", "--files", "delete"])).toEqual(
+    removal({ files: "for_good" }),
+  );
+
+  const { printed } = await sent(["show", "00ff"]);
+  expect(printed).toContain("  Downloading\n  50 bytes of 200 bytes (25%)\n");
+  expect(printed).toContain("  sent 25 bytes, ratio 0.50\n");
+  expect(printed).toContain("  2 files: arroxy torrent files 00ff\n");
+  expect(printed).toMatch(/^  arroxy torrent remove 00ff +Remove, and keep its files/m);
+  expect(printed).toMatch(/^  arroxy torrent remove 00ff --files trash +Move its files/m);
+  expect(printed).toMatch(/^  arroxy torrent remove 00ff --files delete +Delete its files/m);
+  expect(printed).toMatch(/^  arroxy torrent move 00ff <folder> +Move files…/m);
+  expect(printed).toMatch(/^  arroxy torrent save 00ff <folder> +Save the torrent file…/m);
+  const sorted = { category: { id: "1", name: "Films" }, tags: ["HD", "new"] };
+  expect((await sent(["show", "00ff"], sorted)).printed).toContain(
+    "  category: Films\n  tags: HD, new\n  folder: ",
+  );
+  const waits = { needs: { code: "offline", of: "move" }, movingTo: "/else" };
+  const moving = (await sent(["show", "00ff"], waits)).printed;
+  expect(moving).toContain(
+    "  Downloading; its files wait to be moved: Its drive isn't connected\n",
+  );
+  expect(moving).toContain("  moves to: /else\n");
+  const kept = { needs: { code: "not_allowed", of: "rename" } };
+  expect((await sent(["show", "00ff"], kept)).printed).toContain(
+    "  Downloading; its files couldn't be renamed on the drive: ",
+  );
+  const needs = { state: "needs_you", needs: { code: "offline" } };
+  expect((await sent(["list"], needs)).printed).toContain(
+    "00ff  Lab  Needs you: Its drive isn't connected; 50 bytes of 200 bytes (25%)",
+  );
+
+  const answer = (settled: boolean, count: number) => ({
+    settled,
+    groups: [
+      { key: { state: "paused" }, count: 1, of: { _tag: "torrent", where: { ids: ["00ff"] } } },
+    ],
+    onPerson: { count, of: { _tag: "torrent", where: { ids: ["00ff"] } }, tasks: [] },
+  });
+  for (const [settled, count, code] of [
+    [true, 0, 0],
+    [true, 1, 3],
+    [false, 0, 5],
+  ] as const)
+    expect((await sent(["wait", "00ff"], answer(settled, count))).code).toBe(code);
+  // A set's answer leaves out who isn't there.
+  const some = await sent(["wait", "00ff", "00fe"], answer(true, 0));
+  expect(some.code).toBe(1);
+  expect(some.printed).toContain("00fe");
+  expect(some.printed).not.toContain("00ff");
+  // Left out for what it met, it was no mistyped command.
+  const unread = await run(["add", "https://example.com/a.torrent"], () => ({
+    outcome: "refused",
+    tasks: [],
+    torrents: [],
+    skipped: [
+      {
+        code: "ignored_input",
+        message: "Left out",
+        count: 1,
+        of: { _tag: "add", id: "a" },
+        path: ["inputs", 0],
+        params: {
+          reason: {
+            code: "torrent_not_fetched",
+            message: "No torrent file came from this address",
+          },
+        },
+      },
+    ],
+    notices: [],
+  }));
+  expect(unread.code).toBe(1);
+  expect(unread.printed).toContain("No torrent file came from this address");
+  expect(unread.printed).not.toContain("Everything it takes");
+  // An add of torrents alone is no add to follow: its torrents are waited for.
+  const added = await run(["add", magnet], (method) =>
+    method === "add"
+      ? { outcome: "created", tasks: [], torrents: [{ ref, input: 0 }], skipped: [], notices: [] }
+      : answer(true, 1),
+  );
+  expect(added.code).toBe(3);
+  expect(added.calls.at(-1)).toMatchObject({ method: "wait", payload: { ref } });
+  expect(added.printed).toContain("Added 1 download\n  torrent: arroxy torrent show 00ff\n");
+});
+
 // Bug: `--folder "D:\\My films\\"` kept the quote Windows hands on, and named no folder.
 it("a folder typed on Windows with a \\ before its closing quote is sent without that quote", async () => {
   vi.spyOn(process, "platform", "get").mockReturnValue("win32");

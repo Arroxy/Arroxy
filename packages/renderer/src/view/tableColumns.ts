@@ -21,7 +21,31 @@ export const columnIds = [
   "added",
   "ended",
   "folder",
+  // Torrents' alone.
+  "have",
+  "rest",
+  "down",
+  "up",
+  "downLimit",
+  "upLimit",
+  "line",
+  "seeds",
+  "peers",
+  "copies",
+  "ratio",
+  "sent",
+  "stops",
+  "sharedFor",
+  "activeFor",
+  "files",
+  "pieces",
+  "private",
+  "tracker",
+  "comment",
+  "category",
+  "tags",
 ] as const;
+const torrentsOwn: ReadonlySet<string> = new Set(columnIds.slice(columnIds.indexOf("have")));
 export type ColumnId = (typeof columnIds)[number];
 /** Every column but the name, which always shows, first, in the room the others leave. */
 export type CellId = Exclude<ColumnId, "name">;
@@ -45,6 +69,28 @@ export const columnSizes: Readonly<
   added: { size: 140, min: 80 },
   ended: { size: 136, min: 80 },
   folder: { size: 240, min: 100 },
+  have: { size: 100, min: 64 },
+  rest: { size: 92, min: 64 },
+  down: { size: 92, min: 64 },
+  up: { size: 92, min: 64 },
+  downLimit: { size: 104, min: 64 },
+  upLimit: { size: 92, min: 64 },
+  line: { size: 104, min: 56 },
+  seeds: { size: 84, min: 56 },
+  peers: { size: 84, min: 56 },
+  copies: { size: 108, min: 56 },
+  ratio: { size: 72, min: 56 },
+  sent: { size: 100, min: 64 },
+  stops: { size: 140, min: 80 },
+  sharedFor: { size: 108, min: 64 },
+  activeFor: { size: 108, min: 64 },
+  files: { size: 72, min: 48 },
+  pieces: { size: 160, min: 80 },
+  private: { size: 84, min: 56 },
+  tracker: { size: 160, min: 80 },
+  comment: { size: 200, min: 80 },
+  category: { size: 116, min: 64 },
+  tags: { size: 120, min: 64 },
 };
 
 /** From how much room, in rem at the usual text size, the table starts with all its columns: what they start with, on glass too, whose pane has a margin. */
@@ -93,19 +139,41 @@ export const shareOf = (
 };
 
 /** Columns of figures, which line up at their end. */
-export const figures: ReadonlySet<ColumnId> = new Set(["progress", "size", "speed", "left"]);
+export const figures: ReadonlySet<ColumnId> = new Set([
+  "progress",
+  "size",
+  "speed",
+  "left",
+  "have",
+  "rest",
+  "down",
+  "up",
+  "downLimit",
+  "upLimit",
+  "line",
+  "seeds",
+  "peers",
+  "copies",
+  "ratio",
+  "sent",
+  "sharedFor",
+  "activeFor",
+  "files",
+]);
 
 /** One of the window's tables: `Sort`, the orders its headings give. */
 export type TableOf<Sort extends string> = {
   /** Where this device keeps its layout. */
   readonly key: string;
   readonly ids: ReadonlyArray<ColumnId>;
-  /** The columns that start narrower here than `columnSizes` says, since they say less. */
+  /** The columns that start at another width here than `columnSizes` says, in px at the usual text size. */
   readonly sizes?: Partial<Readonly<Record<ColumnId, number>>>;
   /** Whether a column the person never touched shows in `width` rem of room. */
   readonly starts: (id: ColumnId, width: number) => boolean;
   /** The orders a column's heading gives, on the first press and on the next; a column without any can't be sorted by. */
   readonly sorts: Partial<Readonly<Record<ColumnId, readonly [Sort, Sort]>>>;
+  /** Of those orders, the ones whose values go up the list's length; absent, `ascending` says it. */
+  readonly ascending?: ReadonlySet<Sort>;
 };
 
 const usual: ReadonlySet<ColumnId> = new Set(["name", "status", "size", "channel", "ended"]);
@@ -118,7 +186,7 @@ const onRequest: ReadonlySet<ColumnId> = new Set(["type", "progress"]);
  */
 export const downloadsTable: TableOf<DoneSort> = {
   key: "arroxy.downloads.columns",
-  ids: columnIds.filter((id) => id !== "length" && id !== "by"),
+  ids: columnIds.filter((id) => id !== "length" && id !== "by" && !torrentsOwn.has(id)),
   starts: (id, width) =>
     id === "channel"
       ? width >= CHANNEL_ROOM

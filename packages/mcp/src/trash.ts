@@ -1,8 +1,8 @@
-// Files that go to the trash, of things of the Library or of results: which go
+// Files that go to the trash, of things of the Library, of results or of torrents: which go
 // is the person's to say, never the agent's.  Where the host shows forms, the
 // adapter puts it to them, whatever yes the agent wrote.  Of the Library's
 // things it asks the core afresh what would go and what stays (contract
-// `TrashQuestion`), and sends the yes the core offered; of results it names
+// `TrashQuestion`), and sends the yes the core offered; of the others it names
 // them, and removes just those.  Elsewhere the agent is told to ask, and its
 // word has to be taken.
 
@@ -34,6 +34,12 @@ const SHOWN = 10;
 const itemsOf = (payload: Obj) =>
   (Array.isArray(payload["batch"]) ? payload["batch"] : []) as ReadonlyArray<Obj>;
 const refOf = (i: Obj) => (i?.["ref"] ?? {}) as Obj;
+/** What loses its files as it is removed: a result always, a torrent where the removal says so. */
+type Losing = "result" | "torrent";
+const losing = (i: Obj): Losing | undefined => {
+  const of = refOf(i)["_tag"];
+  return of === "result" || (of === "torrent" && i["files"] === "trash") ? of : undefined;
+};
 const isThing = (i: Obj) => refOf(i)["_tag"] === "item";
 
 /** What a form names of the records asked about: the first titles, and how many there are. */
@@ -65,10 +71,10 @@ export const thingsNamed = async (asking: Obj, find: Find): Promise<Named | unde
   }
 };
 
-/** How many results one call may remove where the person is asked: the form's answer carries each. */
+/** How many results or torrents one call may remove where the person is asked: the form's answer carries each. */
 export const MOST = 500;
 /**
- * The results `payload` removes, read now, and the removal of just those, each
+ * The results `payload` removes, or the torrents whose files it does, read now, and the removal of just those, each
  * as it was read: a set picked by a filter may hold more by the time it is
  * sent, and a file put back since is no file they were asked about.  `named`:
  * those to ask about; undefined where none has files to lose.  Undefined for a
@@ -79,12 +85,17 @@ export const resultsAsked = async (
   payload: Obj,
   find: Find,
 ): Promise<
-  { readonly named: Named | undefined; readonly payload: Obj } | "mixed" | "many" | undefined
+  | { readonly of: Losing; readonly named: Named | undefined; readonly payload: Obj }
+  | "mixed"
+  | "many"
+  | undefined
 > => {
   const items = itemsOf(payload);
-  const results = items.filter((i) => refOf(i)["_tag"] === "result");
-  if (results.length === 0) return undefined;
-  if (results.length < items.length) return "mixed";
+  const results = items.filter((i) => losing(i) !== undefined);
+  const of = results[0] && losing(results[0]);
+  if (of === undefined) return undefined;
+  if (results.length < items.length || results.some((i) => losing(i) !== of)) return "mixed";
+  const how = of === "torrent" ? { files: "trash" } : {};
   const single = results.filter((i) => refOf(i)["where"] === undefined);
   const sets = [
     ...(single.length === 0 ? [] : [{ ids: single.map((i) => refOf(i)["id"]) }]),
@@ -97,7 +108,7 @@ export const resultsAsked = async (
     let after: unknown;
     do {
       const page = await find({
-        of: { _tag: "result", where },
+        of: { _tag: of, where },
         fields: ["message", "state"],
         page: { limit: 100, ...(after === undefined ? {} : { after }) },
       });
@@ -110,6 +121,7 @@ export const resultsAsked = async (
   }
   const rows = [...there.values()];
   return {
+    of,
     named:
       rows.length === 0
         ? undefined
@@ -117,13 +129,17 @@ export const resultsAsked = async (
     payload: {
       ...payload,
       batch: [
-        ...rows.map((r) => ({ ref: r.ref, revision: read.get(r.ref["id"]) ?? r.revision })),
+        ...rows.map((r) => ({
+          ref: r.ref,
+          revision: read.get(r.ref["id"]) ?? r.revision,
+          ...how,
+        })),
         // One named that is removed already, or that the core doesn't know: it says so.
         ...single.flatMap((i) => {
           const id = refOf(i)["id"];
           const revision = read.get(id);
           if (there.has(id)) return [];
-          return [{ ref: i["ref"], ...(revision === undefined ? {} : { revision }) }];
+          return [{ ref: i["ref"], ...(revision === undefined ? {} : { revision }), ...how }];
         }),
       ],
     },
@@ -140,12 +156,18 @@ export const goesForGood = (report: Obj): ReadonlyArray<string> => {
   return line === undefined ? [] : [line];
 };
 
-/** The form that asks whether the files of `named`, the results `payload` removes, go to the trash; `report` is its dry run's, where the core makes texts. */
+const called: { readonly [K in Losing]: readonly [one: string, many: string] } = {
+  result: ["download", "downloads"],
+  torrent: ["torrent", "torrents"],
+};
+/** The form that asks whether the files of `named`, what `payload` removes, go to the trash; `report` is its dry run's, where the core makes texts. */
 export const resultsForm = ({
+  of: kind,
   named: of,
   payload,
   report,
 }: {
+  readonly of: Losing;
   readonly named: Named;
   readonly payload: Obj;
   readonly report: Obj;
@@ -153,8 +175,8 @@ export const resultsForm = ({
   {
     message: [
       of.count === 1
-        ? "Move this download's files to the trash?"
-        : `Move the files of these ${of.count} downloads to the trash?`,
+        ? `Move this ${called[kind][0]}'s files to the trash?`
+        : `Move the files of these ${of.count} ${called[kind][1]} to the trash?`,
       ...listed(of),
       ...goesForGood(report),
     ].join("\n"),

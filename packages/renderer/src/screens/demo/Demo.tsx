@@ -378,7 +378,7 @@ export function DemoAddBar({
         profile={
           <ProfilePicker
             tile
-            profile={{ line, onPick: none, onSite: none }}
+            profile={{ line, onPick: none, onBack: none, onSite: none }}
             downloads={1}
             onOpenChange={none}
           />

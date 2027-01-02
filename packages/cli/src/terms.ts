@@ -1,6 +1,6 @@
 // `arroxy terms`: what Arroxy is for and what is up to the person, and their
-// "I understand", without which no new download starts.  Said once, it shows the
-// text alone.  Where nothing can be asked it shows the text and how to answer.
+// "I understand", which the window then doesn't ask for.  Said once, it shows
+// the text alone.  Where nothing can be asked it shows the text and how to answer.
 
 import { Effect } from "effect";
 import { Command, Flag } from "effect/cli";
@@ -14,14 +14,6 @@ import { commandLine } from "@arroxy/os/commandLine";
 
 type Obj = { readonly [k: string]: unknown };
 const REF = { _tag: "setting", key: "terms" };
-
-// The queue's notice that asks, while nobody has answered; none once one has.
-const termsNotice = Effect.gen(function* () {
-  const queue = (yield* (yield* Core).call("get", { ref: { _tag: "queue" } })) as Obj;
-  return ((queue["notices"] as ReadonlyArray<Obj> | undefined) ?? []).find(
-    (n) => n["code"] === "terms_unanswered",
-  );
-});
 
 const TERMS_COMMAND = commandLine(["arroxy", "terms"]);
 
@@ -37,14 +29,11 @@ export const termsCommand = Command.make(
     Effect.gen(function* () {
       const core = yield* Core;
       const t = wordsFor();
-      const notice = yield* termsNotice;
-      const updated = (notice?.["params"] as Obj | undefined)?.["updated"] === true;
-      const text = termsPlain(t, updated);
-      const show = (last: string) =>
-        Effect.flatMap(core.call("get", { ref: REF }), (record) =>
-          emit("record", record, () => `${text}\n\n${last}`),
-        );
-      if (notice === undefined) return yield* show(say("terms.standing"));
+      const text = termsPlain(t);
+      const record = (yield* core.call("get", { ref: REF })) as Obj;
+      const show = (last: string) => emit("record", record, () => `${text}\n\n${last}`);
+      if ((record["spec"] as Obj)["value"] === "understood")
+        return yield* show(say("terms.standing"));
       if (
         !(yield* confirmed(
           `${text}\n\n${t(codeKey("action", "understand"), { defaultValue: "I understand" })}`,
@@ -67,6 +56,6 @@ export const termsCommand = Command.make(
     }).pipe(Effect.catchTag("Refused", refused)),
 ).pipe(
   Command.withDescription(
-    "Read what Arroxy is for and what is up to you, and say that you understand: until you have, new downloads wait",
+    "Read what Arroxy is for and what is up to you, and say that you understand, so Arroxy's window won't ask you",
   ),
 );

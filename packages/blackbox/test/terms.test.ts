@@ -1,7 +1,7 @@
-// What Arroxy is for has to be read once before anything new downloads, on a
-// database 1.3.1 wrote: across the process boundary, by each way in that has no
-// window (an agent's session, the CLI as a script runs it, a server's
-// environment) and over a restart.  Which steps wait and what passes them is
+// What Arroxy is for has to be read once before anything added in the window
+// downloads, and holds nothing added elsewhere, on a database 1.3.1 wrote:
+// across the process boundary, by each way in (the window's session, an agent's,
+// the CLI as a script runs it, a server's environment) and over a restart.  Which steps wait and what passes them is
 // tested in process (packages/core/test/tasks.test.ts), and the form an agent's
 // host shows in packages/mcp/test/tools.test.ts.
 
@@ -11,6 +11,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
+import { APP_LINKS } from "@arroxy/client/appLinks";
 import { connect } from "@arroxy/client/node/connect";
 import { programs } from "@arroxy/dev/testPrograms";
 import * as fixture from "@arroxy/fixture-site/site";
@@ -24,24 +25,35 @@ const saved = fileURLToPath(
 );
 let site: fixture.Site;
 beforeAll(async () => {
-  site = await fixture.start(["later", "new", "newer", "scripts"].map((id) => fixture.item(id)));
+  site = await fixture.start(
+    ["new", "newer", "agent", "agent2", "script", "script2"].map((id) => fixture.item(id)),
+  );
 });
 afterAll(() => site.close());
 
-const call = (data: string, method: string, payload: unknown, client: "cli" | "mcp" = "cli") =>
+const call = (
+  data: string,
+  method: string,
+  payload: unknown,
+  client: "cli" | "mcp" | "renderer" = "cli",
+) =>
   Effect.runPromise(
     Effect.scoped(Effect.flatMap(connect(data, client), (c) => c.call(method, payload))),
   ) as Promise<Obj>;
 const arroxy = (data: string, ...args: ReadonlyArray<string>) =>
-  new Promise<{ readonly code: number | null; readonly said: string }>((resolve) => {
+  new Promise<{
+    readonly code: number | null;
+    readonly out: string;
+    readonly err: string;
+  }>((resolve) => {
     const child = spawn(runtime, [programs.cli, ...args], {
       env: { PATH: process.env["PATH"] ?? "", ARROXY_DATA: data, ...runtimeEnvironment },
       stdio: ["ignore", "pipe", "pipe"],
     });
-    let said = "";
-    for (const out of [child.stdout, child.stderr])
-      out.on("data", (b: Buffer) => (said += b.toString("utf8")));
-    child.on("close", (code) => resolve({ code, said }));
+    const said = { out: "", err: "" };
+    child.stdout.on("data", (b: Buffer) => (said.out += b.toString("utf8")));
+    child.stderr.on("data", (b: Buffer) => (said.err += b.toString("utf8")));
+    child.on("close", (code) => resolve({ code, ...said }));
   });
 
 /** A core that has just been updated from 1.3.1, its requests kept to the fixture site. */
@@ -61,18 +73,17 @@ const updated = async () => {
   });
   return { data, start, daemon };
 };
-const add = async (data: string, id: string): Promise<Obj> =>
-  (
-    await call(
-      data,
-      "add",
-      {
-        inputs: [{ _tag: "link", url: fixture.link(id) }],
-        choices: { folder: tempFolder("out") },
-      },
-      "mcp",
-    )
-  )["tasks"][0].ref;
+// An add's report.
+const added = (data: string, id: string, client: "mcp" | "renderer") =>
+  call(
+    data,
+    "add",
+    {
+      inputs: [{ _tag: "link", url: fixture.link(id) }],
+      choices: { folder: tempFolder("out") },
+    },
+    client,
+  );
 // A task once it has ended or waits on a person: its state, and the hold it waits on.
 const settled = async (data: string, ref: Obj) => {
   expect((await call(data, "wait", { ref, timeout: 60_000 }))["settled"]).toBe(true);
@@ -80,47 +91,55 @@ const settled = async (data: string, ref: Obj) => {
   return state["wait"]?.["hold"]?.["code"] ?? state["_tag"];
 };
 const asks = async (data: string) =>
-  ((await call(data, "get", { ref: { _tag: "queue" } }))["notices"] as ReadonlyArray<Obj>).some(
-    (n) => n["code"] === "terms_unanswered",
-  );
+  (
+    (await call(data, "get", { ref: { _tag: "queue" } }, "renderer"))[
+      "notices"
+    ] as ReadonlyArray<Obj>
+  ).some((n) => n["code"] === "terms_unanswered");
 
-it("after an update, a new download waits until a person says they understand: one added before goes on, an agent can't say it for them, a script is told how, and it is asked once", async () => {
+it("after an update, what the window adds waits until a person says they understand, and what a script or an agent adds starts right away, each told once, beside a script's output, what using Arroxy means", async () => {
   const { data, start, daemon } = await updated();
-  const fresh = await add(data, "new");
-  expect(await settled(data, fresh)).toBe("terms_unread");
-  const flags = ["--no-wait", "--folder", tempFolder("out")];
-  const script = await arroxy(data, "add", fixture.link("scripts"), ...flags);
-  expect(script.said).toContain("arroxy terms");
+  const inWindow = (await added(data, "new", "renderer"))["tasks"][0].ref;
+  expect(await settled(data, inWindow)).toBe("terms_unread");
 
-  const paused = (await call(data, "find", { of: { _tag: "task", where: { state: ["queued"] } } }))[
-    "records"
-  ].find((t: Obj) => t["ref"]["id"] !== fresh["id"]);
-  // It was added paused.
-  expect((await arroxy(data, "task", "resume-add", paused["ref"]["id"])).code).toBe(0);
-  expect(await settled(data, paused["ref"])).toBe("done");
+  const note = { code: "terms_note", params: { page: APP_LINKS.terms } };
+  const agents = await added(data, "agent", "mcp");
+  expect(agents["notices"]).toMatchObject([{ ...note, actions: [] }]);
+  expect(await settled(data, agents["tasks"][0].ref)).toBe("done");
+  expect((await added(data, "agent2", "mcp"))["notices"]).toEqual([]);
 
-  const agents = await call(
+  const script = (id: string) =>
+    arroxy(data, "add", fixture.link(id), "--folder", tempFolder("out"));
+  const first = await script("script");
+  expect(first.code).toBe(0);
+  expect(first.err).toContain("you agree to download only what you have the right to");
+  expect(first.out).not.toContain("you agree");
+  expect((await script("script2")).err).not.toContain("you agree");
+
+  const write = await call(
     data,
     "edit",
     { batch: [{ ref: { _tag: "setting", key: "terms" }, patch: { value: "understood" } }] },
     "mcp",
   );
-  expect(agents["results"][0]["skipped"]).toMatchObject([
+  expect(write["results"][0]["skipped"]).toMatchObject([
     { code: "terms_unconfirmed", params: { command: "arroxy terms" } },
   ]);
   const read = await arroxy(data, "terms");
   expect(read.code).toBe(3);
-  expect(read.said).toContain("You are responsible for what you download");
-  expect(read.said).toContain("arroxy terms --yes");
-  expect(await settled(data, fresh)).toBe("terms_unread");
+  expect(read.out).toContain("You are responsible for what you download");
+  expect(read.out).toContain("arroxy terms --yes");
+  expect(await settled(data, inWindow)).toBe("terms_unread");
 
   expect((await arroxy(data, "terms", "--yes")).code).toBe(0);
-  expect(await settled(data, fresh)).toBe("done");
+  expect(await settled(data, inWindow)).toBe("done");
   daemon.process.kill("SIGTERM");
   await daemon.exited;
   await start().next("ready");
   expect(await asks(data)).toBe(false);
-  expect(await settled(data, await add(data, "newer"))).toBe("done");
+  expect(await settled(data, (await added(data, "newer", "renderer"))["tasks"][0].ref)).toBe(
+    "done",
+  );
 });
 
 // No setting is written once the variable is there: any such write makes the
@@ -130,9 +149,7 @@ it("a server started again with its owner's answer in its environment downloads 
   daemon.process.kill("SIGTERM");
   await daemon.exited;
   await start(true).next("ready");
-  expect(await settled(data, await add(data, "new"))).toBe("done");
+  expect(await settled(data, (await added(data, "new", "renderer"))["tasks"][0].ref)).toBe("done");
   expect(await asks(data)).toBe(false);
-  expect((await arroxy(data, "terms", "--yes")).said).toContain(
-    "You have said that you understand",
-  );
+  expect((await arroxy(data, "terms", "--yes")).out).toContain("You have said that you understand");
 });

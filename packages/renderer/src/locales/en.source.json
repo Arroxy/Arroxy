@@ -16,6 +16,11 @@
       "note": "Sidebar item that opens the screen listing downloads in progress, waiting, paused or needing attention. Same screen name as the heading of that screen.",
       "limit": 15
     },
+    "torrents": {
+      "text": "Torrents",
+      "note": "Sidebar item and heading of the screen of torrents: A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. Names a screen.",
+      "limit": 15
+    },
     "transcripts": {
       "text": "Transcripts",
       "note": "Sidebar item and heading of the screen that lists what the person's downloaded videos say, as text, and searches it. Names a screen: every other text that names the page uses the same word.",
@@ -4232,6 +4237,1484 @@
       }
     }
   },
+  "torrents": {
+    "label": {
+      "text": "Torrents",
+      "note": "Accessible name of the list of torrents. Same word as the sidebar item."
+    },
+    "ask": {
+      "title": {
+        "text": "How should torrents work?",
+        "note": "Heading of the two questions shown the first time a person opens the Torrents screen. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. "
+      },
+      "about": {
+        "text": "In a torrent, people download from each other, and the others can see your IP address. Change what you like, or just press Done.",
+        "note": "Text under the heading of the first visit to the Torrents screen. Explains what a torrent is and that other people see the computer's network address. 'Done' is the button below; use its word."
+      },
+      "folder": {
+        "text": "Save torrents to",
+        "note": "Label over the folder torrents are saved in."
+      },
+      "folderHint": {
+        "text": "Files stay here while you share them.",
+        "note": "Small text under the folder torrents are saved in: sharing needs the files to stay where they are."
+      },
+      "change": {
+        "text": "Change…",
+        "note": "Button beside the folder torrents are saved in; opens the system's folder picker."
+      },
+      "pick": {
+        "text": "Save torrents to",
+        "note": "Title of the system's folder picker, opened to choose where torrents are saved."
+      },
+      "after": {
+        "text": "After the download",
+        "note": "Label over the choice of what happens once a torrent is downloaded: whether Arroxy goes on sending it to other people."
+      },
+      "back": {
+        "text": "Share, then stop",
+        "note": "Choice for what happens after a torrent is downloaded: Arroxy sends it to other people for a while, then stops. Short; stands in a row of three."
+      },
+      "ever": {
+        "text": "Share until I stop it",
+        "note": "Choice for what happens after a torrent is downloaded: Arroxy goes on sending it to other people until the person stops it. Short; stands in a row of three."
+      },
+      "none": {
+        "text": "Don't share",
+        "note": "Choice for what happens after a torrent is downloaded: Arroxy doesn't send it to others any more. Short; stands in a row of three."
+      },
+      "backSays": {
+        "text": "You give back {ratio, select, 1 {as much as you downloaded} other {{ratio} times what you downloaded}}, or share for {hours}, whichever comes first.",
+        "note": "Explains 'Share, then stop'. {ratio} is a number such as 1.5 or 2; {hours} is a length of time such as '24 hr'."
+      },
+      "backRatio": {
+        "text": "You give back {ratio, select, 1 {as much as you downloaded} other {{ratio} times what you downloaded}}.",
+        "note": "Explains 'Share, then stop' where only an amount is set. {ratio} is a number such as 1.5 or 2."
+      },
+      "backHours": {
+        "text": "You share for {hours}.",
+        "note": "Explains 'Share, then stop' where only a time is set. {hours} is a length of time such as '24 hr'."
+      },
+      "everSays": {
+        "text": "Each torrent shares until you stop it or close Arroxy, and goes on when Arroxy opens again.",
+        "note": "Explains 'Share until I stop it'."
+      },
+      "noneSays": {
+        "text": "Other people still get parts from you while it downloads. Some torrent sites ask you to share afterward.",
+        "note": "Explains 'Don't share': while a torrent downloads, the parts already there are sent to others all the same."
+      },
+      "done": {
+        "text": "Done",
+        "note": "Button that ends the two questions of the first visit to the Torrents screen and opens the screen."
+      },
+      "more": {
+        "text": "These and more are in Settings › Torrents.",
+        "note": "At the foot of the two questions of the Torrents page's first visit. Settings and Torrents are names of the app's own pages."
+      },
+      "waiting": {
+        "text": "{count, plural, one {The torrent you opened comes} other {The # torrents you opened come}} next, after these two questions.",
+        "note": "Over the two questions of the Torrents page's first visit, when torrents were opened from a browser or a file manager."
+      }
+    },
+    "empty": {
+      "title": {
+        "text": "No torrents yet",
+        "note": "Heading of the Torrents screen while it holds nothing."
+      },
+      "filtered": {
+        "text": "Nothing here fits.",
+        "note": "Shown in place of the list of torrents when the filter or the search leaves none."
+      },
+      "how": {
+        "text": "Copy a magnet link from a site and paste it here, or drop a torrent file anywhere on this page.",
+        "note": "Under 'No torrents yet' on the Torrents screen: how to add the first one. A magnet link is a link that starts with magnet: and names a torrent."
+      }
+    },
+    "chip": {
+      "label": {
+        "text": "Show",
+        "note": "Accessible name of the row of filters over the list of torrents; the filters are All, Needs you, In progress, Sharing, Finished."
+      },
+      "all": {
+        "text": "All",
+        "note": "Filter over the list of torrents: every torrent."
+      },
+      "need": {
+        "text": "Needs you",
+        "note": "Filter and heading in the list of torrents: those that can't go on without the person."
+      },
+      "going": {
+        "text": "In progress",
+        "note": "Filter over the list of torrents: those being downloaded, in line or paused."
+      },
+      "share": {
+        "text": "Sharing",
+        "note": "Filter and heading in the list of torrents: downloaded ones Arroxy sends to other people."
+      },
+      "done": {
+        "text": "Finished",
+        "note": "Filter over the list of torrents: downloaded, and no longer shared."
+      },
+      "unit": {
+        "text": "{count, plural, one {torrent} other {torrents}}",
+        "note": "Read by screen readers after a filter's count, such as 'Sharing 3 torrents'."
+      }
+    },
+    "group": {
+      "need": {
+        "text": "Needs you",
+        "note": "Heading in the list of torrents over those that can't go on without the person."
+      },
+      "down": {
+        "text": "Downloading",
+        "note": "Heading in the list of torrents over those being downloaded."
+      },
+      "line": {
+        "text": "In line",
+        "note": "Heading in the list of torrents over those that wait for their turn to download."
+      },
+      "paused": {
+        "text": "Paused",
+        "note": "Heading in the list of torrents over those the person paused."
+      },
+      "share": {
+        "text": "Sharing",
+        "note": "Heading in the list of torrents over downloaded ones that Arroxy sends to other people."
+      }
+    },
+    "find": {
+      "text": "Find",
+      "note": "Placeholder of the search box over the list of torrents."
+    },
+    "findLabel": {
+      "text": "Find a torrent",
+      "note": "Accessible label of the search box that filters the list of torrents by name."
+    },
+    "of": {
+      "text": "{done} of {size}",
+      "note": "How much of a torrent is downloaded. {done} and {size} are amounts such as '2.9 MB'."
+    },
+    "left": {
+      "text": "about {time} left",
+      "note": "How long a torrent still downloads, in its row. {time} is such as '10 min'."
+    },
+    "from": {
+      "text": "from {count, plural, one {# peer} other {# peers}}",
+      "note": "How many people a torrent is being downloaded from now. 'Peer' is the word every torrent app uses for the other people's apps; use the usual word of your language's torrent apps."
+    },
+    "gaveBack": {
+      "text": "gave back {size}",
+      "note": "How much of a torrent Arroxy sent to other people. {size} is such as '2.9 MB'."
+    },
+    "gaveBackOf": {
+      "text": "gave back {sent} of {goal}",
+      "note": "How much of a torrent Arroxy sent to other people, of how much it sends before it stops. Both are amounts such as '2.9 MB'."
+    },
+    "sendsTo": {
+      "text": "{speed} to {count, plural, one {# peer} other {# peers}}",
+      "note": "How fast Arroxy sends a torrent to other people now. {speed} is such as '1.2 MB/s'. 'Peer' is the word every torrent app uses for the other people's apps."
+    },
+    "fromWeb": {
+      "text": "from the web",
+      "note": "In a downloading torrent's row, where 'from 4 peers' stands otherwise: no other person sends it now, but a website the torrent names does."
+    },
+    "nobodyConnected": {
+      "text": "nobody is connected right now",
+      "note": "In a shared torrent's row: no other person's app is connected to this computer for it at the moment."
+    },
+    "nobodyAsked": {
+      "text": "shared, nobody asked for it",
+      "note": "In the row of a torrent that was shared for a while and ended without anyone downloading any of it from this computer."
+    },
+    "notMoved": {
+      "text": "couldn't be moved: {why}",
+      "note": "In a torrent's row: its files were to go to another folder and couldn't. {why} is a whole sentence without a full stop, such as 'Its drive isn't connected'."
+    },
+    "notRenamed": {
+      "text": "couldn't be renamed on the drive: {why}",
+      "note": "In a torrent's row. The person gave it a new name, and its folder on the drive, or its only file, couldn't be given that name, so it keeps the one it had. {why} is a whole sentence without a full stop, such as 'Its drive isn't connected'. A torrent is a set of files that people who have them send each other."
+    },
+    "moves": {
+      "next": {
+        "text": "will move to {folder}",
+        "note": "In a torrent's row, after how it stands: its files are to go to another folder, as soon as other torrents have been moved or nothing else holds it up. It goes on downloading or sharing until then. {folder} is the folder's name."
+      },
+      "full": {
+        "text": "moves to {folder} once {size} more is free there",
+        "note": "In a torrent's row, after how it stands: its files are to go to another folder, whose drive lacks room. It goes on downloading or sharing until then. {folder} is the folder's name, {size} such as '2.9 GB'."
+      },
+      "offline": {
+        "text": "moves to {folder} once its drive is connected",
+        "note": "In a torrent's row, after how it stands: its files are to go to another folder, and the drive isn't there. {folder} is the folder's name."
+      }
+    },
+    "nobodyNeeds": {
+      "text": "nobody needs it right now",
+      "note": "In a shared torrent's row: no one is downloading it from this computer at the moment."
+    },
+    "notShared": {
+      "text": "not shared",
+      "note": "In the row of a torrent that was downloaded and not sent to anyone."
+    },
+    "needsYou": {
+      "text": "Needs you",
+      "note": "Status of a torrent that can't go on without the person, where no reason is known."
+    },
+    "moreRoom": {
+      "text": "{size} needed",
+      "note": "Beside 'There's no room for it on its drive': how much room the torrent needs. {size} is such as '2.9 GB'."
+    },
+    "choose": {
+      "text": "Choose which files to download",
+      "note": "Status of a torrent that waits for the person to pick its files."
+    },
+    "finding": {
+      "text": "Asking peers what's in it",
+      "note": "Status of a torrent added by a link: the link names no files, so Arroxy asks the other people's apps for the list. 'Peer' is the word every torrent app uses."
+    },
+    "findingHint": {
+      "text": "the name and the files come first",
+      "note": "Beside 'Asking peers what's in it': what arrives before the download begins."
+    },
+    "inLine": {
+      "text": "In line until another one finishes",
+      "note": "Status of a torrent that waits for its turn to download."
+    },
+    "inLineToShare": {
+      "text": "In line to be shared",
+      "note": "Status of a downloaded torrent that waits for its turn to be sent to others."
+    },
+    "checking": {
+      "text": "Checking the files that are there",
+      "note": "Status of a torrent whose files are read and compared with what they should be."
+    },
+    "moving": {
+      "text": "Moving its files",
+      "note": "Status of a torrent whose files are being moved to another folder."
+    },
+    "tryingAgain": {
+      "text": "Trying again soon",
+      "note": "Status of a torrent that can't go on now and that Arroxy tries again by itself, where no reason is known."
+    },
+    "triesAgain": {
+      "text": "tries again {due}",
+      "note": "Beside why a torrent can't go on now. {due} is such as 'in 5 minutes' or 'now'."
+    },
+    "removing": {
+      "text": "Being removed",
+      "note": "Status of a torrent on its way out of the list."
+    },
+    "paused": {
+      "text": "Paused",
+      "note": "Status of a torrent the person paused."
+    },
+    "sharing": {
+      "text": "Sharing",
+      "note": "Status of a downloaded torrent that Arroxy sends to other people."
+    },
+    "sharingEver": {
+      "text": "Sharing until you stop it",
+      "note": "Status of a downloaded torrent that Arroxy sends to other people with no end set."
+    },
+    "sharingAtMost": {
+      "text": "Sharing for {time} more at most",
+      "note": "Status of a downloaded torrent that Arroxy sends to other people for a while. {time} is such as '5 hr 11 min'."
+    },
+    "finished": {
+      "text": "Finished {time}",
+      "note": "Status of a torrent that is downloaded and no longer shared. {time} is a time of day, with its day unless that is today."
+    },
+    "looking": {
+      "text": "Looking for peers",
+      "note": "Status of a torrent with no connection to other people yet. 'Peer' is the word every torrent app uses for the other people's apps."
+    },
+    "nobodyHas": {
+      "text": "Nobody online has the rest right now",
+      "note": "Status of a torrent: the people connected don't have the parts that are missing."
+    },
+    "goesOn": {
+      "text": "goes on by itself when somebody does",
+      "note": "Beside 'Nobody online has the rest right now': nothing for the person to do."
+    },
+    "progress": {
+      "text": "How far {title} is",
+      "note": "Accessible name of the bar that shows how much of a torrent is downloaded, or given back. {title} is its name."
+    },
+    "selection": {
+      "text": "Selected torrents",
+      "note": "Accessible name of the bar that acts on the torrents the person picked."
+    },
+    "some": {
+      "text": "{label} {count}",
+      "note": "A button that acts on only some of the picked torrents, such as 'Pause 3'. {label} is the button's words, {count} how many it acts on."
+    },
+    "pauseAll": {
+      "text": "Pause all torrents",
+      "note": "Button over the list of torrents."
+    },
+    "resumeAll": {
+      "text": "Resume all torrents",
+      "note": "Button over the list of torrents."
+    },
+    "removed": {
+      "text": "{count, plural, one {Off the list. Its files stay in their folder.} other {# torrents are off the list. Their files stay in their folders.}}",
+      "note": "Message after removing torrents from the list; no file is deleted."
+    },
+    "sort": {
+      "into": {
+        "text": "{count, plural, one {It's in {name} now} other {# torrents are in {name} now}}",
+        "note": "Message after torrents were put in a category, with an Undo button. {name} is the category's name, such as Films. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      },
+      "out": {
+        "text": "{count, plural, one {It's in no category now} other {# torrents are in no category now}}",
+        "note": "Message after torrents were taken out of their category, with an Undo button. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      },
+      "gone": {
+        "text": "The category {name} is gone. Its torrents and their files stay.",
+        "note": "Message after a category was removed, with an Undo button. {name} is its name. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      },
+      "tagGone": {
+        "text": "The tag {name} is gone from all torrents",
+        "note": "Message after a tag was taken off every torrent that had it, with an Undo button. {name} is the tag. A tag is a word a person puts on torrents to find them by; a torrent may have several."
+      },
+      "newCategory": {
+        "text": "New category",
+        "note": "Button, and title of the window it opens, where a category is made. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      },
+      "newCategoryAsk": {
+        "text": "New category…",
+        "note": "Line in a menu and button in Settings that opens a window where a category is made. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      },
+      "edit": {
+        "text": "Edit the category",
+        "note": "Title of the window where a category's name, folder and way of sharing are changed. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      },
+      "editAsk": {
+        "text": "Edit…",
+        "note": "Line in a category's menu, which opens a window to change its name, its folder and how its torrents are shared. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      },
+      "editOne": {
+        "text": "Edit {name}",
+        "note": "Button beside a category in Settings, for its name, folder and way of sharing. {name} is the category's name. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      },
+      "about": {
+        "text": "Torrents in a category go to its folder and share as it says.",
+        "note": "Line under the title of the window where a category is made or changed. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      },
+      "example": {
+        "text": "Films",
+        "note": "Example in the empty field for a category's name. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      },
+      "name": {
+        "text": "Name",
+        "note": "Label of the field for the name of a category, or of a tag."
+      },
+      "pick": {
+        "text": "The category's folder",
+        "note": "Title of the system's window in which a category's folder is picked. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      },
+      "usualFolder": {
+        "text": "Use the folder in Settings",
+        "note": "Button under a category's folder: the category has none of its own any more, and its torrents go where Settings says. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      },
+      "move": {
+        "text": "Move the files of its {count, plural, one {torrent} other {# torrents}} there, too",
+        "note": "Checkbox under a category's new folder. {count} is how many torrents the category has. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      },
+      "moveHint": {
+        "text": "Those you put elsewhere stay there",
+        "note": "Line under the checkbox that moves the files of a category's torrents to its new folder. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      },
+      "make": {
+        "text": "Create",
+        "note": "Button that makes the category. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      },
+      "save": {
+        "text": "Save",
+        "note": "Button that saves what was changed of a category. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      },
+      "remove": {
+        "text": "Remove the category",
+        "note": "Line in a category's menu. The torrents in it, and their files, stay. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      },
+      "removeOne": {
+        "text": "Remove {name}",
+        "note": "Button beside a category in Settings. The torrents in it, and their files, stay. {name} is the category's name. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      },
+      "newTag": {
+        "text": "New tag",
+        "note": "Title of the window where a tag is typed for the picked torrents. A tag is a word a person puts on torrents to find them by; a torrent may have several."
+      },
+      "newTagAsk": {
+        "text": "New tag…",
+        "note": "Line in a menu that opens a window where a tag is typed. A tag is a word a person puts on torrents to find them by; a torrent may have several."
+      },
+      "newTagAbout": {
+        "text": "A torrent can have any number of tags.",
+        "note": "Line under the title 'New tag'. A tag is a word a person puts on torrents to find them by; a torrent may have several."
+      },
+      "addTag": {
+        "text": "Add",
+        "note": "Button that puts the typed tag on the picked torrents. A tag is a word a person puts on torrents to find them by; a torrent may have several."
+      },
+      "removeTag": {
+        "text": "Remove the tag",
+        "note": "Line in a tag's menu: takes it off every torrent that has it. A tag is a word a person puts on torrents to find them by; a torrent may have several."
+      },
+      "pauseAll": {
+        "text": "Pause all in it",
+        "note": "Line in the menu of a category or of a tag: pauses every torrent that has it. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      },
+      "resumeAll": {
+        "text": "Resume all in it",
+        "note": "Line in the menu of a category or of a tag: resumes every torrent that has it. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      }
+    },
+    "copy": {
+      "menu": {
+        "text": "Copy",
+        "note": "Line in a torrent's menu that opens a list of what can be copied from it: its name, its link and so on. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it."
+      },
+      "name": {
+        "text": "{count, plural, one {Name} other {Names}}",
+        "note": "Under 'Copy' in a menu: copies the names of the picked torrents, {count} of them. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it."
+      },
+      "magnet": {
+        "text": "{count, plural, one {Magnet link} other {Magnet links}}",
+        "note": "Under 'Copy' in a menu: copies the magnet links of the picked torrents, {count} of them. A magnet link is a link by which others find the same torrent. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it."
+      },
+      "hash": {
+        "text": "{count, plural, one {Info hash} other {Info hashes}}",
+        "note": "Under 'Copy' in a menu: copies the info hashes of the picked torrents, {count} of them. An info hash is the code a torrent is known by. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it."
+      },
+      "folder": {
+        "text": "{count, plural, one {Folder} other {Folders}}",
+        "note": "Under 'Copy' in a menu: copies the path of the folder the picked torrents are saved in, {count} torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it."
+      }
+    },
+    "ends": {
+      "title": {
+        "text": "Stop sharing {count, plural, one {# torrent} other {# torrents}}?",
+        "note": "Title of a question before a change of how long torrents are shared, where that ends the sharing of some at once. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it."
+      },
+      "body": {
+        "text": "With this change, {count, plural, one {it has} other {they have}} shared enough, so {count, plural, one {it stops} other {they stop}} now. The files stay where they are. Only Share again in {count, plural, one {its} other {their}} menu starts it again.",
+        "note": "Under the question 'Stop sharing 3 torrents?'. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it."
+      },
+      "go": {
+        "text": "Change and stop sharing",
+        "note": "Button of the question 'Stop sharing 3 torrents?': makes the change, which ends the sharing of those torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it."
+      }
+    },
+    "chooseFiles": {
+      "text": "Choose",
+      "note": "Button on a torrent that waits for the person to pick its files; opens the window where they are picked."
+    },
+    "files": {
+      "text": "Files",
+      "note": "Accessible name of the list of a torrent's files."
+    },
+    "findFile": {
+      "text": "Find a file",
+      "note": "Placeholder and accessible name of the box that filters a torrent's files by name."
+    },
+    "allOf": {
+      "text": "All of {folder}",
+      "note": "Accessible name of the checkbox that picks every file of one folder in a torrent. {folder} is its name."
+    },
+    "kind": {
+      "video": {
+        "text": "Video",
+        "note": "Checkbox that picks every video file of a torrent; the number of them follows."
+      },
+      "audio": {
+        "text": "Audio",
+        "note": "Checkbox that picks every sound file of a torrent; the number of them follows."
+      },
+      "subtitles": {
+        "text": "Subtitles",
+        "note": "Checkbox that picks every subtitle file of a torrent; the number of them follows."
+      },
+      "pictures": {
+        "text": "Pictures",
+        "note": "Checkbox that picks every picture of a torrent; the number of them follows."
+      },
+      "documents": {
+        "text": "Documents",
+        "note": "Checkbox that picks every document of a torrent, such as PDFs; the number of them follows."
+      },
+      "other": {
+        "text": "Other files",
+        "note": "Checkbox that picks every file of a torrent that is no video, sound, subtitles, picture or document; the number of them follows."
+      }
+    },
+    "add": {
+      "title": {
+        "text": "Add torrent",
+        "note": "Button on the Torrents screen, and title of the window it opens, where a magnet link or a torrent file is given."
+      },
+      "hintHere": {
+        "text": "Or paste a magnet link anywhere on this page, or drop a torrent file",
+        "note": "Hint of the button Add torrent: other ways to add one. The shortcut for pasting follows."
+      },
+      "drop": {
+        "text": "Drop the torrent file here",
+        "note": "Shown over the Torrents screen while a file is dragged over it."
+      },
+      "choose": {
+        "text": "Choose files",
+        "note": "Title of the window where a person picks which files of a torrent to download."
+      },
+      "about": {
+        "text": "A magnet link or a torrent file, and what to take from it.",
+        "note": "Read by screen readers as the window Add torrent opens."
+      },
+      "copied": {
+        "text": "With the link you copied.",
+        "note": "Under the title Add torrent, where the link on the clipboard was filled in already."
+      },
+      "link": {
+        "text": "Magnet link",
+        "note": "Placeholder and accessible name of the field for a torrent's link. A magnet link starts with magnet: and names a torrent; most languages keep 'magnet'."
+      },
+      "file": {
+        "text": "Torrent file…",
+        "note": "Button that opens the system's file picker for a .torrent file."
+      },
+      "clear": {
+        "text": "Clear",
+        "note": "Button in the field that holds a torrent's link; empties it."
+      },
+      "hint": {
+        "text": "Or drop a torrent file here. Next time, paste a link right on the page: no need to open this first.",
+        "note": "In the window Add torrent, while nothing is given yet."
+      },
+      "look": {
+        "text": "Show what's in it",
+        "note": "Button in the window a torrent is added in, after a link was typed: Arroxy looks at what the torrent holds, before anything is downloaded."
+      },
+      "looking": {
+        "text": "Looking at it…",
+        "note": "In the window Add torrent, while Arroxy reads the link or the file just given."
+      },
+      "goNow": {
+        "text": "You can press Download now and take all of it.",
+        "note": "In the window Add torrent, while the files of a magnet link are still asked for. 'Download' is the button below."
+      },
+      "files": {
+        "text": "{count, plural, one {# file} other {# files}}",
+        "note": "How many files a torrent has; its size follows."
+      },
+      "have": {
+        "text": "You have {title} already",
+        "note": "In the window Add torrent: the torrent just given is in the list already. {title} is its name."
+      },
+      "show": {
+        "text": "Show it in the list",
+        "note": "Button beside 'You have … already'; closes the window and picks that torrent in the list."
+      },
+      "goAll": {
+        "text": "{paused, select, true {Add all} other {Download all}}",
+        "note": "Button that downloads a torrent whose files aren't known yet, so all of it; 'Add' where it is added paused."
+      },
+      "go": {
+        "text": "{which, select, one {{paused, select, true {Add} other {Download}}, {size}} all {{paused, select, true {Add all} other {Download all}}, {size}} other {{paused, select, true {Add {count} of {total} files} other {Download {count} of {total} files}}, {size}}}",
+        "note": "Button that downloads the picked files of a torrent, such as 'Download 3 of 12 files, 1.2 GB'; 'Add' where it is added paused."
+      },
+      "more": {
+        "text": "More choices",
+        "note": "Button in the window Add torrent that shows the choices used now and then."
+      },
+      "paused": {
+        "text": "Add it paused",
+        "note": "Switch in the window Add torrent: nothing of it is downloaded until the person resumes it."
+      },
+      "front": {
+        "text": "Front of the line",
+        "note": "Switch in the window Add torrent: it goes before the other torrents that wait their turn."
+      },
+      "inOrder": {
+        "text": "In order, from the start",
+        "note": "Switch in the window Add torrent: its files are downloaded from their start to their end."
+      },
+      "inOrderHint": {
+        "text": "To watch before it's whole",
+        "note": "Under 'In order, from the start': why one would want that."
+      },
+      "endsFirst": {
+        "text": "First and last pieces first",
+        "note": "Switch in the window Add torrent: each file's first and last part is downloaded before the rest."
+      },
+      "endsFirstHint": {
+        "text": "So a player can open it early",
+        "note": "Under 'First and last pieces first': why one would want that."
+      },
+      "tooBig": {
+        "text": "This torrent file is too large to add here: 5 MB at most. Add its magnet link instead.",
+        "note": "In the window Add torrent, for a torrent file larger than the window can hand over."
+      },
+      "nothing": {
+        "text": "Arroxy didn't say what became of it. Look in the list, then try again.",
+        "note": "In the window Add torrent, where the answer named no torrent."
+      },
+      "folder": {
+        "text": "Save to",
+        "note": "Label over the folder one torrent is saved in, and title of the system's folder picker, in the window Add torrent."
+      },
+      "unread": {
+        "text": "Arroxy can't read {file}. It may have been moved or deleted.",
+        "note": "Said in the window that adds a torrent, for a torrent file the person opened from their files. {file} is its name."
+      },
+      "notTaken": {
+        "text": "A torrent you added couldn't start. Arroxy shows why on the Torrents page.",
+        "note": "Said on another page than Torrents; a Show button stands beside it, which goes there. Torrents is the name of the app's own page."
+      },
+      "taken": {
+        "text": "The torrent is on the list.",
+        "note": "Said once a torrent the person pasted or dropped was added, while they do something else; a Show button stands beside it."
+      },
+      "opened": {
+        "text": "A torrent waits for you on the Torrents page.",
+        "note": "Said while the person does something else, when a web page or the system had the app open a torrent; a Show button stands beside it. Torrents is the name of the app's own page."
+      },
+      "openedHint": {
+        "text": "This link was opened from outside Arroxy. To show what's in it, Arroxy asks other people, who can then see your IP address.",
+        "note": "In the window that adds a torrent, over the button torrents.add.look (\"Show what's in it\"), for a link a web page or another app had Arroxy open."
+      },
+      "tooMany": {
+        "text": "{count, plural, one {# torrent waits} other {# torrents wait}} for you already, so Arroxy left out the rest. Open them again after these.",
+        "note": "Said when more torrents were opened from outside than Arroxy keeps waiting."
+      },
+      "none": {
+        "text": "Cancel all {count, number}",
+        "note": "Button in the window that adds a torrent, while others wait to be asked about after it: adds none of them. {count} is how many, this one among them."
+      },
+      "waits": {
+        "text": "{count, plural, one {A torrent waits} other {# torrents wait}} for you to look at.",
+        "note": "A line over the list of torrents: a web page or the system had Arroxy open them while the person was busy; a Show button stands beside it."
+      }
+    },
+    "pane": {
+      "label": {
+        "text": "Torrent details",
+        "note": "Accessible name of the side pane that shows one torrent."
+      },
+      "close": {
+        "text": "Close details",
+        "note": "Accessible name of the button that closes a torrent's details."
+      },
+      "overview": {
+        "text": "Overview",
+        "note": "Tab of a torrent's details: how it stands, and facts about it."
+      },
+      "files": {
+        "text": "Files",
+        "note": "Tab of a torrent's details: the files in it."
+      },
+      "peers": {
+        "text": "Peers",
+        "note": "Tab of a torrent's details: the other people's apps it is connected to. Use the usual word of your language's torrent apps."
+      },
+      "trackers": {
+        "text": "Trackers",
+        "note": "Tab of a torrent's details: the servers that tell who else has the torrent. Use the usual word of your language's torrent apps."
+      },
+      "speed": {
+        "text": "Speed",
+        "note": "Tab in the details of a torrent, with a graph of how fast it downloaded and uploaded over the last minutes."
+      },
+      "limits": {
+        "text": "Limits",
+        "note": "Tab of a torrent's details: speeds, connections and sharing set for this torrent alone."
+      },
+      "here": {
+        "text": "{part} of it is here",
+        "note": "Read out for the bar that shows which parts of a torrent are downloaded. {part} is a percentage."
+      },
+      "pieces": {
+        "text": "{count, plural, one {# piece} other {# pieces}} of {size}",
+        "note": "On a torrent's details. Under the bar of its parts: how many equal pieces it has and how large each is."
+      },
+      "noFiles": {
+        "text": "The list of files comes from peers first.",
+        "note": "On a torrent's details. Shown in the Files tab while Arroxy still asks other people what the torrent holds."
+      },
+      "whole": {
+        "text": "done",
+        "note": "In a list of a torrent's files, before the size of one that is downloaded whole."
+      },
+      "wrongLine": {
+        "text": "Line {line, number} isn't an address Arroxy takes: {text}",
+        "note": "Why lines typed for a torrent's trackers or peers aren't taken. {text} is the line itself."
+      },
+      "beside": {
+        "text": "Show it beside the list",
+        "note": "Button on a torrent's details, which stand under the list."
+      },
+      "under": {
+        "text": "Show it under the list",
+        "note": "Button on a torrent's details, which stand beside the list."
+      },
+      "resize": {
+        "text": "Resize the details",
+        "note": "Accessible name of the border between the list of torrents and the details under it, which can be dragged."
+      },
+      "log": {
+        "text": "Log",
+        "note": "Tab in the details of a torrent, with a list of what it did and when, such as when it was paused."
+      }
+    },
+    "help": {
+      "full": {
+        "text": "Free some space and it goes on by itself.",
+        "note": "On a torrent's details. Under the line that says its drive has no room."
+      },
+      "offline": {
+        "text": "Connect the drive and it goes on by itself.",
+        "note": "On a torrent's details. Under the line that says its drive isn't connected."
+      },
+      "gone": {
+        "text": "They were moved, renamed, changed or deleted outside Arroxy. You can download what is missing or changed.",
+        "note": "On a torrent's details. Under the line that says some of its files are gone or were changed."
+      },
+      "nobody": {
+        "text": "The peers online have {part} of it between them. Arroxy keeps asking, and goes on by itself when somebody has the rest. An old torrent can wait for days, or never finish.",
+        "note": "On a torrent's details. Shown when nobody who is online has all of the torrent. {part} is a percentage."
+      },
+      "way": {
+        "text": "Torrent connection settings",
+        "note": "Button on a torrent that can't go out the way the person set it: opens the settings where that is changed."
+      }
+    },
+    "fact": {
+      "downloaded": {
+        "text": "Downloaded",
+        "note": "Label of a fact about a torrent. How much of it is downloaded."
+      },
+      "sent": {
+        "text": "Given back",
+        "note": "Label of a fact about a torrent. How much of it Arroxy sent to other people."
+      },
+      "sentRatio": {
+        "text": "{sent}, ratio {ratio}",
+        "note": "How much of a torrent Arroxy sent to other people, and that as a share of what it downloaded, such as '1.2 GB, ratio 0.4'."
+      },
+      "down": {
+        "text": "Down",
+        "note": "Label of a fact about a torrent. How fast it downloads now."
+      },
+      "up": {
+        "text": "Up",
+        "note": "Label of a fact about a torrent. How fast it uploads now."
+      },
+      "seeds": {
+        "text": "Seeds",
+        "note": "Label of a fact about a torrent. People who have all of it. Use the usual word of your language's torrent apps."
+      },
+      "peers": {
+        "text": "Peers",
+        "note": "Label of a fact about a torrent. People who have a part of it. Use the usual word of your language's torrent apps."
+      },
+      "ofKnown": {
+        "text": "{connected, number} connected, {known} known",
+        "note": "How many seeds or peers a torrent is connected to, and how many there are as its trackers say."
+      },
+      "copies": {
+        "text": "Copies online",
+        "note": "Label of a fact about a torrent. How many whole copies of it the people connected have between them, such as 2.4; under 1, a part of it is missing."
+      },
+      "sharedFor": {
+        "text": "Shared for",
+        "note": "Label of a fact about a torrent. How long it has been shared, such as '5 hr'."
+      },
+      "folder": {
+        "text": "Folder",
+        "note": "Label of a fact about a torrent. Where its files are."
+      },
+      "movingTo": {
+        "text": "Moves to",
+        "note": "Label of a fact about a torrent: the folder its files are to go to, or are on their way to. Followed by a path."
+      },
+      "category": {
+        "text": "Category",
+        "note": "Name of a line in a torrent's details, before the category it is in. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      },
+      "tags": {
+        "text": "Tags",
+        "note": "Name of a line in a torrent's details, before its tags. A tag is a word a person puts on torrents to find them by; a torrent may have several."
+      },
+      "added": {
+        "text": "Added",
+        "note": "Label of a fact about a torrent. When it was added."
+      },
+      "finished": {
+        "text": "Finished",
+        "note": "Label of a fact about a torrent. When it was downloaded whole."
+      },
+      "private": {
+        "text": "Private",
+        "note": "Label of a fact about a torrent. It is marked private by who made it."
+      },
+      "onlyTrackers": {
+        "text": "Its peers are found through its own trackers alone",
+        "note": "What a private torrent means, beside the label Private."
+      },
+      "made": {
+        "text": "Made",
+        "note": "Label of a fact about a torrent. When it was made, and with which program."
+      },
+      "comment": {
+        "text": "Comment",
+        "note": "Label of a fact about a torrent. What the person who made it wrote in it."
+      },
+      "hash": {
+        "text": "Info hash",
+        "note": "Label of a fact about a torrent. The number that names a torrent everywhere. Use the usual words of your language's torrent apps."
+      },
+      "copyHash": {
+        "text": "Copy the info hash",
+        "note": "Accessible name of the button that copies a torrent's info hash."
+      }
+    },
+    "priority": {
+      "label": {
+        "text": "How soon {file} comes",
+        "note": "Accessible name of the choice of a file's priority in a torrent."
+      },
+      "top": {
+        "text": "First",
+        "note": "Priority of a file in a torrent: downloaded before all others."
+      },
+      "high": {
+        "text": "High",
+        "note": "Priority of a file in a torrent: downloaded before the normal ones."
+      },
+      "normal": {
+        "text": "Normal",
+        "note": "Priority of a file in a torrent."
+      },
+      "off": {
+        "text": "Skip",
+        "note": "Priority of a file in a torrent: not downloaded."
+      }
+    },
+    "peers": {
+      "connected": {
+        "text": "{count, plural, =0 {Nobody is connected right now} one {# connected} other {# connected}}",
+        "note": "On a torrent's details. How many people's apps the torrent is connected to."
+      },
+      "known": {
+        "text": "{who} known",
+        "note": "On a torrent's details. After how many are connected: how many there are in all, as its trackers say. {who} is such as '12 seeds · 30 peers'."
+      },
+      "seeds": {
+        "text": "{count, plural, one {# seed} other {# seeds}}",
+        "note": "People who have all of a torrent. Use the usual word of your language's torrent apps."
+      },
+      "peers": {
+        "text": "{count, plural, one {# peer} other {# peers}}",
+        "note": "People who have a part of a torrent. Use the usual word of your language's torrent apps."
+      },
+      "address": {
+        "text": "Address",
+        "note": "Column of the table of people a torrent is connected to. The IP address and port."
+      },
+      "app": {
+        "text": "App",
+        "note": "Column of the table of people a torrent is connected to. The torrent app they use."
+      },
+      "flags": {
+        "text": "Flags",
+        "note": "Column of the table of people a torrent is connected to. Letters that say what goes on with each, as other torrent apps show them."
+      },
+      "has": {
+        "text": "Has",
+        "note": "Column of the table of people a torrent is connected to. How much of the torrent they have, in percent."
+      },
+      "down": {
+        "text": "Down",
+        "note": "Column of the table of people a torrent is connected to. How fast they send to this computer."
+      },
+      "up": {
+        "text": "Up",
+        "note": "Column of the table of people a torrent is connected to. How fast this computer sends to them."
+      },
+      "received": {
+        "text": "Received",
+        "note": "Column of the table of people a torrent is connected to. How much came from them."
+      },
+      "sent": {
+        "text": "Sent",
+        "note": "Column of the table of people a torrent is connected to. How much went to them."
+      },
+      "foundBy": {
+        "text": "Found by",
+        "note": "Column of the table of people a torrent is connected to. How Arroxy learned of them."
+      },
+      "by": {
+        "tracker": {
+          "text": "tracker",
+          "note": "How Arroxy learned of a peer: a tracker told it."
+        },
+        "dht": {
+          "text": "DHT",
+          "note": "How Arroxy learned of a peer: by DHT, the network in which torrent apps ask each other. Keep the letters."
+        },
+        "exchange": {
+          "text": "other peers",
+          "note": "How Arroxy learned of a peer: another peer told it."
+        },
+        "home_network": {
+          "text": "home network",
+          "note": "How Arroxy learned of a peer: it is in the same home network."
+        },
+        "earlier": {
+          "text": "known from before",
+          "note": "How Arroxy learned of a peer: it was connected to it before."
+        },
+        "it_came": {
+          "text": "it came by itself",
+          "note": "How Arroxy learned of a peer: the peer connected first."
+        }
+      },
+      "add": {
+        "text": "Add peers…",
+        "note": "Button that opens a window to type addresses of people who have the torrent, and that window's title."
+      },
+      "addAbout": {
+        "text": "One address with its port on each line.",
+        "note": "In the window that adds peers to a torrent."
+      },
+      "addGo": {
+        "text": "Add",
+        "note": "Button of the window that adds peers to a torrent."
+      },
+      "every": {
+        "text": "{count, plural, one {Show # peer} other {Show all # peers}}",
+        "note": "Button under a long table of peers of which only the first show."
+      },
+      "legend": {
+        "text": "What the flags mean",
+        "note": "Button under the table of peers that opens a list of the letters in its Flags column, each with its meaning."
+      }
+    },
+    "letter": {
+      "sends": {
+        "text": "sending to you",
+        "note": "What one letter in the Flags column of a torrent's peers means. "
+      },
+      "waits": {
+        "text": "you want parts, they wait",
+        "note": "What one letter in the Flags column of a torrent's peers means. "
+      },
+      "gets": {
+        "text": "you are sending to them",
+        "note": "What one letter in the Flags column of a torrent's peers means. "
+      },
+      "asks": {
+        "text": "they want parts, you wait",
+        "note": "What one letter in the Flags column of a torrent's peers means. "
+      },
+      "offers": {
+        "text": "they would send, you want nothing",
+        "note": "What one letter in the Flags column of a torrent's peers means. "
+      },
+      "needsNone": {
+        "text": "you would send, they want nothing",
+        "note": "What one letter in the Flags column of a torrent's peers means. "
+      },
+      "tried": {
+        "text": "given a try",
+        "note": "What one letter in the Flags column of a torrent's peers means. "
+      },
+      "silent": {
+        "text": "went silent",
+        "note": "What one letter in the Flags column of a torrent's peers means. "
+      },
+      "came": {
+        "text": "they connected to you",
+        "note": "What one letter in the Flags column of a torrent's peers means. "
+      },
+      "encrypted": {
+        "text": "encrypted",
+        "note": "What one letter in the Flags column of a torrent's peers means. "
+      },
+      "helloEncrypted": {
+        "text": "encrypted hello",
+        "note": "What one letter in the Flags column of a torrent's peers means. "
+      },
+      "utp": {
+        "text": "over uTP",
+        "note": "What one letter in the Flags column of a torrent's peers means. "
+      },
+      "exchange": {
+        "text": "found by other peers",
+        "note": "What one letter in the Flags column of a torrent's peers means. "
+      },
+      "dht": {
+        "text": "found by DHT",
+        "note": "What one letter in the Flags column of a torrent's peers means. "
+      },
+      "home": {
+        "text": "on your home network",
+        "note": "What one letter in the Flags column of a torrent's peers means. "
+      }
+    },
+    "trackers": {
+      "about": {
+        "text": "Trackers tell Arroxy who else has this torrent.",
+        "note": "On a torrent's details. Over the table of its trackers."
+      },
+      "private": {
+        "text": "This torrent is private: its peers are found through these trackers alone.",
+        "note": "On a torrent's details. Over the table of its trackers."
+      },
+      "none": {
+        "text": "It has no trackers. Arroxy finds peers in other ways.",
+        "note": "On a torrent's details. In place of the table of its trackers."
+      },
+      "nobody": {
+        "text": "It has no trackers and DHT is off, so Arroxy can't look for people who have it. Turn on DHT, or add a tracker.",
+        "note": "On a torrent's details. In place of the table of its trackers. DHT is a way to find the other people's apps without a tracker; the name stays as it is."
+      },
+      "ask": {
+        "text": "Ask all now",
+        "note": "Button that asks all trackers of a torrent for more peers at once."
+      },
+      "edit": {
+        "text": "Edit as text…",
+        "note": "Button that opens a torrent's trackers as lines of text to change."
+      },
+      "title": {
+        "text": "Trackers",
+        "note": "Title of the window with a torrent's trackers as lines of text."
+      },
+      "how": {
+        "text": "One address on each line. An empty line starts the next tier, which is asked when the one before doesn't answer.",
+        "note": "In the window with a torrent's trackers as lines of text."
+      },
+      "save": {
+        "text": "Save",
+        "note": "Button that saves a torrent's trackers."
+      },
+      "tracker": {
+        "text": "Tracker",
+        "note": "Column of the table of a torrent's trackers. Its address."
+      },
+      "tier": {
+        "text": "Tier",
+        "note": "Column of the table of a torrent's trackers. The group it is in: the next group is asked when the one before doesn't answer. Use the usual word of your language's torrent apps."
+      },
+      "state": {
+        "text": "State",
+        "note": "Column of the table of a torrent's trackers. Whether it works."
+      },
+      "seeds": {
+        "text": "Seeds",
+        "note": "Column of the table of a torrent's trackers. How many people have all of the torrent, as it says."
+      },
+      "peers": {
+        "text": "Peers",
+        "note": "Column of the table of a torrent's trackers. How many people have a part of the torrent, as it says."
+      },
+      "downloads": {
+        "text": "Downloads",
+        "note": "Column of the table of a torrent's trackers. How many times the torrent was downloaded whole, as it says."
+      },
+      "next": {
+        "text": "Asked again",
+        "note": "Column of the table of a torrent's trackers. When it is asked again, such as 'in 5 minutes'."
+      },
+      "is": {
+        "working": {
+          "text": "working",
+          "note": "State of a tracker."
+        },
+        "asking": {
+          "text": "being asked",
+          "note": "State of a tracker."
+        },
+        "failed": {
+          "text": "not working",
+          "note": "State of a tracker."
+        },
+        "not_asked": {
+          "text": "not asked yet",
+          "note": "State of a tracker."
+        }
+      },
+      "web": {
+        "text": "Also from the web",
+        "note": "On a torrent's details. Heading over the addresses of websites that hold its files too."
+      },
+      "without": {
+        "text": "Without trackers",
+        "note": "Heading over two switches, DHT and Peer exchange: other ways to find peers of one torrent. A torrent is a set of files that people who have them send each other; its trackers are servers that know who these people, its peers, are."
+      },
+      "offForAll": {
+        "text": "Off for all torrents in Settings",
+        "note": "Under the switch DHT or Peer exchange of one torrent, which can't be used as it is off in Settings. A torrent is a set of files that people who have them send each other; its trackers are servers that know who these people, its peers, are."
+      }
+    },
+    "limits": {
+      "usual": {
+        "text": "As in Settings",
+        "note": "Choice, or what an empty field means: this torrent does as Settings says for all torrents."
+      },
+      "asCategory": {
+        "text": "As its category says",
+        "note": "Choice of what happens once this torrent is downloaded: as the category it is in has it. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      },
+      "none": {
+        "text": "No limit",
+        "note": "What an empty field means."
+      },
+      "ratio": {
+        "text": "Stop at ratio",
+        "note": "Label of a number: sharing stops once so many times what was downloaded was sent to others, such as 1."
+      },
+      "hours": {
+        "text": "Or after, in hours",
+        "note": "Label of a number: sharing stops after so many hours."
+      },
+      "speed": {
+        "text": "Speed and peers",
+        "note": "Heading over a torrent's own limits."
+      },
+      "down": {
+        "text": "Down, at most",
+        "note": "Label of a torrent's own download speed limit."
+      },
+      "up": {
+        "text": "Up, at most",
+        "note": "Label of a torrent's own upload speed limit."
+      },
+      "connections": {
+        "text": "Connected peers, at most",
+        "note": "Label of how many peers a torrent may be connected to."
+      },
+      "uploads": {
+        "text": "Peers sent to at once, at most",
+        "note": "Label of how many peers a torrent may send to at the same time."
+      },
+      "how": {
+        "text": "How it downloads",
+        "note": "Heading over a torrent's own switches."
+      },
+      "first": {
+        "text": "Never wait in line",
+        "note": "Switch of a torrent: it runs whatever number of torrents may run at once."
+      },
+      "firstHint": {
+        "text": "Runs beside those that may run at once",
+        "note": "Under the switch Never wait in line."
+      },
+      "superSeed": {
+        "text": "Super seeding",
+        "note": "Switch of a torrent, and a line with a tick in its menu: torrent programs' own name for a way of sharing where each person gets other pieces, so the whole is spread sooner. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it."
+      },
+      "superSeedHint": {
+        "text": "For the first one to share something new",
+        "note": "Under 'Super seeding': who it is for."
+      },
+      "aboveZero": {
+        "text": "A number above zero, or nothing",
+        "note": "Why a number typed into a torrent's limits isn't taken."
+      },
+      "wholeOnly": {
+        "text": "A whole number above zero, or nothing",
+        "note": "Why a number typed into a torrent's limits isn't taken."
+      },
+      "ask": {
+        "text": "Limits…",
+        "note": "Line in a torrent's menu, which shows its limits: speed, peers, and when sharing stops. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it."
+      },
+      "ofSeveral": {
+        "text": "{count, plural, one {Limits of this torrent} other {Limits of # torrents}}",
+        "note": "Title of a window where the limits of several picked torrents are set at once. {count} is two or more. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it."
+      },
+      "several": {
+        "text": "What you don't change stays as each has it.",
+        "note": "Line under the title 'Limits of 3 torrents'."
+      },
+      "various": {
+        "text": "Various",
+        "note": "Shown in an empty field or as a choice, where the picked torrents differ in it. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it."
+      },
+      "takeOff": {
+        "text": "Clear: {name}",
+        "note": "Accessible name of a button beside a field in which the picked torrents differ: takes that limit off all of them. {name} is the field's name, such as 'Down, at most'."
+      },
+      "notOwn": {
+        "text": "No rule of their own",
+        "note": "Choice of what happens once the picked torrents are downloaded: what their category says, or else Settings. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it."
+      }
+    },
+    "stops": {
+      "atOnce": {
+        "text": "At once",
+        "note": "In the column Stops sharing: the torrent isn't shared once it is downloaded."
+      },
+      "never": {
+        "text": "Never",
+        "note": "In the column Stops sharing: the torrent is shared until the person stops it."
+      },
+      "ratio": {
+        "text": "ratio {ratio}",
+        "note": "In the column Stops sharing: once so many times what was downloaded was sent to others, such as 'ratio 1'. May be followed by 'or 24 hr'."
+      }
+    },
+    "order": {
+      "label": {
+        "text": "Order and groups",
+        "note": "Button over the list of torrents that opens a menu of orders and of groups."
+      },
+      "by": {
+        "text": "Order",
+        "note": "Heading in a menu, over the orders torrents may stand in."
+      },
+      "added_down": {
+        "text": "Newest first",
+        "note": "An order of torrents: the last one added first."
+      },
+      "name_up": {
+        "text": "Name",
+        "note": "An order of torrents: by name."
+      },
+      "size_down": {
+        "text": "Largest first",
+        "note": "An order of torrents."
+      },
+      "down_down": {
+        "text": "Fastest first",
+        "note": "An order of torrents: by download speed."
+      },
+      "ratio_down": {
+        "text": "Most given back first",
+        "note": "An order of torrents: by how much was sent to others for what was downloaded."
+      },
+      "groups": {
+        "text": "Groups",
+        "note": "Heading in a menu, and the button that opens it: whether torrents stand in groups."
+      },
+      "state": {
+        "text": "By what they do",
+        "note": "Choice: torrents stand in groups such as Downloading and Sharing."
+      },
+      "category": {
+        "text": "By category",
+        "note": "Choice: torrents stand in groups, one for each category. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      },
+      "none": {
+        "text": "No groups",
+        "note": "Choice: torrents stand in one list."
+      }
+    },
+    "mend": {
+      "text": "Get them",
+      "note": "Short button in a torrent's row that says some of its files are gone or were changed: downloads what is missing or changed. 'Them' means the files."
+    },
+    "settings": {
+      "text": "Torrent settings",
+      "note": "Item of a menu on the Torrents page: opens the app's settings about torrents."
+    },
+    "line": {
+      "says": {
+        "text": "Torrents: {counts}",
+        "note": "Part of the one line Downloads has about torrents. {counts} is a list of the other parts, such as \"2 downloading, 1 sharing\"."
+      },
+      "need": {
+        "text": "{count, plural, one {# needs you} other {# need you}}",
+        "note": "Part of the one line Downloads has about torrents. How many torrents can't go on without the person."
+      },
+      "down": {
+        "text": "{count, plural, one {# downloading} other {# downloading}}",
+        "note": "Part of the one line Downloads has about torrents. How many torrents download."
+      },
+      "line": {
+        "text": "{count, plural, one {# in line} other {# in line}}",
+        "note": "Part of the one line Downloads has about torrents. How many torrents wait for their turn."
+      },
+      "share": {
+        "text": "{count, plural, one {# sharing} other {# sharing}}",
+        "note": "Part of the one line Downloads has about torrents. How many torrents are downloaded and sent to others."
+      },
+      "after": {
+        "text": "After the download: {says}",
+        "note": "Part of the one line Downloads has about torrents. {says} is a whole sentence, such as \"You share for 24 hr.\""
+      },
+      "show": {
+        "text": "Show",
+        "note": "Button on that line: goes to the Torrents page."
+      },
+      "more": {
+        "text": "More about torrents here",
+        "note": "Accessible name and hint of the button that opens a small menu on that line."
+      },
+      "hide": {
+        "text": "Hide this line",
+        "note": "Item of that menu."
+      },
+      "hidden": {
+        "text": "Downloads doesn't show torrents any more. Settings › Torrents turns it on again.",
+        "note": "Said once that line was hidden; an Undo button stands beside it. Downloads, Settings and Torrents are names of the app's own pages."
+      }
+    },
+    "opens": {
+      "offer": {
+        "text": "Open magnet links from your browser in Arroxy?",
+        "note": "One line on the Torrents page, asked once, with two buttons. A magnet link is a link that starts with magnet: and names a torrent."
+      },
+      "yes": {
+        "text": "Open in Arroxy",
+        "note": "Button that answers yes to 'Open magnet links from your browser in Arroxy?'."
+      },
+      "no": {
+        "text": "No thanks",
+        "note": "Button that answers no to 'Open magnet links from your browser in Arroxy?'. It isn't asked again."
+      },
+      "failed": {
+        "text": "Magnet links still open elsewhere. Try it in Settings, under Torrents.",
+        "note": "Short message after the person pressed 'Open in Arroxy' and the system didn't change it."
+      }
+    },
+    "narrow": {
+      "moves": {
+        "text": "Activity",
+        "note": "Heading in the column of filters beside the list of torrents, over 'Moving now' and 'Standing still'."
+      },
+      "moving": {
+        "text": "Moving now",
+        "note": "Filter of the list of torrents: those that receive or send something this moment."
+      },
+      "still": {
+        "text": "Standing still",
+        "note": "Filter of the list of torrents: those being downloaded that receive nothing this moment."
+      },
+      "category": {
+        "text": "Categories",
+        "note": "Heading in the column of filters beside the list of torrents, over the person's categories. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      },
+      "tag": {
+        "text": "Tags",
+        "note": "Heading in the column of filters beside the list of torrents, over the person's tags. A tag is a word a person puts on torrents to find them by; a torrent may have several."
+      },
+      "none": {
+        "text": "None",
+        "note": "Filter of the list of torrents, under 'Categories' or 'Tags', and choice in a menu: those in no category, or without a tag. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none. A tag is a word a person puts on torrents to find them by; a torrent may have several."
+      },
+      "noCategory": {
+        "text": "No category",
+        "note": "Names the filter that is on over the list of torrents, and heading over them: only those that are in no category. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      },
+      "noTag": {
+        "text": "No tags",
+        "note": "Over the list of torrents, naming the filter that is on: only those without a tag. A tag is a word a person puts on torrents to find them by; a torrent may have several."
+      },
+      "tracker": {
+        "text": "Trackers",
+        "note": "Heading in the column of filters beside the list of torrents, over the names of servers. A tracker is a server that tells people with the same torrent of each other."
+      },
+      "failing": {
+        "text": "Not working",
+        "note": "Filter of the list of torrents, under 'Trackers': those none of whose trackers answers. A tracker is a server that tells people with the same torrent of each other."
+      },
+      "failingLong": {
+        "text": "Tracker not working",
+        "note": "Over the list of torrents, naming the filter that is on: only those none of whose trackers answers. A tracker is a server that tells people with the same torrent of each other."
+      },
+      "noTracker": {
+        "text": "None",
+        "note": "Filter of the list of torrents, under 'Trackers': those that have no tracker. A tracker is a server that tells people with the same torrent of each other."
+      },
+      "noTrackerLong": {
+        "text": "No tracker",
+        "note": "Over the list of torrents, naming the filter that is on: only those that have no tracker. A tracker is a server that tells people with the same torrent of each other."
+      },
+      "folder": {
+        "text": "Folders",
+        "note": "Heading in the column of filters beside the list of torrents, over the folders they are saved in."
+      }
+    },
+    "startNowHint": {
+      "text": "Past how many may run at once",
+      "note": "Small line under the menu item Start now of a torrent that waits. A torrent is a set of files that people who have them send each other. Only so many download at once, and the others wait in line."
+    },
+    "place": {
+      "front": {
+        "text": "To the front",
+        "note": "Line in the menu Place in line: the picked torrents are the next to go. A torrent is a set of files that people who have them send each other. Only so many download at once, and the others wait in line."
+      },
+      "up": {
+        "text": "One up",
+        "note": "Line in the menu Place in line: the picked torrents go one place nearer to the front. A torrent is a set of files that people who have them send each other. Only so many download at once, and the others wait in line."
+      },
+      "down": {
+        "text": "One down",
+        "note": "Line in the menu Place in line: the picked torrents go one place nearer to the end. A torrent is a set of files that people who have them send each other. Only so many download at once, and the others wait in line."
+      },
+      "end": {
+        "text": "To the end",
+        "note": "Line in the menu Place in line: the picked torrents go after all others. A torrent is a set of files that people who have them send each other. Only so many download at once, and the others wait in line."
+      }
+    },
+    "rename": {
+      "ask": {
+        "text": "Rename…",
+        "note": "Menu item on a torrent, which opens a window to call it something else in the list. A torrent is a set of files that people who have them send each other."
+      },
+      "title": {
+        "text": "Rename",
+        "note": "Title of the window where a torrent gets another name in the list. A torrent is a set of files that people who have them send each other."
+      },
+      "about": {
+        "text": "The name in Arroxy's list. Other people see no change. Leave it empty for its own name.",
+        "note": "Under the title Rename, over a field with the torrent's name. A torrent is a set of files that people who have them send each other."
+      },
+      "files": {
+        "text": "Rename it on the drive, too",
+        "note": "Checkbox in the window where a torrent gets another name: its folder on the drive, or its only file, gets the name as well. A torrent is a set of files that people who have them send each other."
+      },
+      "filesHint": {
+        "text": "Its folder, or its only file. Downloading and sharing go on.",
+        "note": "Under the checkbox 'Rename it on the drive, too'. A torrent is a set of files that people who have them send each other."
+      },
+      "go": {
+        "text": "Rename",
+        "note": "Button that gives a torrent the name typed. A torrent is a set of files that people who have them send each other."
+      }
+    },
+    "saved": {
+      "text": "{count, plural, one {Saved {name}} other {Saved # torrent files}}",
+      "note": "Message after the torrent files of one or several torrents were saved in a folder, with a button that shows them. {name} is the file's name. A torrent file is a small file that says what is in a torrent. A torrent is a set of files that people who have them send each other."
+    },
+    "speed": {
+      "range": {
+        "text": "How far back",
+        "note": "Name of the choice over a graph of speeds: one, five or ten minutes."
+      },
+      "minutes": {
+        "text": "{count, plural, one {# minute} other {# minutes}}",
+        "note": "A choice of how far back a graph goes: 1, 5 or 10 minutes."
+      },
+      "inAll": {
+        "text": "{size} in all",
+        "note": "After the speed now, over a graph: how much the torrent downloaded, or sent, since it was added. {size} is such as 1.4 GB. A torrent downloads from other people and sends to them at the same time."
+      },
+      "still": {
+        "text": "Nothing moved in the last ten minutes.",
+        "note": "In place of the graph of a torrent's speeds, where it neither downloaded nor sent anything. A torrent downloads from other people and sends to them at the same time."
+      },
+      "graph": {
+        "text": "Speed over the last {time}: {down} down and {up} up at most",
+        "note": "Read out by a screen reader in place of a graph. {time} is such as 5 minutes, {down} and {up} speeds such as 1.2 MB/s. A torrent downloads from other people and sends to them at the same time."
+      }
+    },
+    "logAdded": {
+      "text": "Added",
+      "note": "The first line in the log of a torrent, beside the time it was added to Arroxy."
+    }
+  },
   "table": {
     "columns": {
       "text": "Columns",
@@ -4344,6 +5827,94 @@
         "text": "{count, number} left out",
         "note": "Status of one finished download in its table row, after a tick and an 'i' mark. Short, as its cell holds about 20 letters; the row's hint says it in full: '3 posts have no video part, so they weren't downloaded'. {count}: how many of the list's items."
       }
+    },
+    "have": {
+      "text": "Downloaded",
+      "note": "Heading of a column of the table of torrents, and its name in the menu that shows or hides columns. How much of it is downloaded."
+    },
+    "rest": {
+      "text": "Remaining",
+      "note": "Heading of a column of the table of torrents, and its name in the menu that shows or hides columns. How much is still to download."
+    },
+    "down": {
+      "text": "Down",
+      "note": "Heading of a column of the table of torrents, and its name in the menu that shows or hides columns. Its download speed now."
+    },
+    "up": {
+      "text": "Up",
+      "note": "Heading of a column of the table of torrents, and its name in the menu that shows or hides columns. Its upload speed now."
+    },
+    "downLimit": {
+      "text": "Down limit",
+      "note": "Heading of a column of the table of torrents, and its name in the menu that shows or hides columns. Its own download speed limit."
+    },
+    "upLimit": {
+      "text": "Up limit",
+      "note": "Heading of a column of the table of torrents, and its name in the menu that shows or hides columns. Its own upload speed limit."
+    },
+    "seeds": {
+      "text": "Seeds",
+      "note": "Heading of a column of the table of torrents, and its name in the menu that shows or hides columns. How many people who have all of it are connected, and in brackets how many there are. Use the usual word of your language's torrent apps."
+    },
+    "peers": {
+      "text": "Peers",
+      "note": "Heading of a column of the table of torrents, and its name in the menu that shows or hides columns. How many people who have a part of it are connected, and in brackets how many there are. Use the usual word of your language's torrent apps."
+    },
+    "copies": {
+      "text": "Copies online",
+      "note": "Heading of a column of the table of torrents, and its name in the menu that shows or hides columns. How many whole copies the people connected have between them, such as 2.4."
+    },
+    "ratio": {
+      "text": "Ratio",
+      "note": "Heading of a column of the table of torrents, and its name in the menu that shows or hides columns. How many times what was downloaded was sent to others. Use the usual word of your language's torrent apps."
+    },
+    "sent": {
+      "text": "Given back",
+      "note": "Heading of a column of the table of torrents, and its name in the menu that shows or hides columns. How much was sent to others."
+    },
+    "stops": {
+      "text": "Stops sharing",
+      "note": "Heading of a column of the table of torrents, and its name in the menu that shows or hides columns. When its sharing ends, such as 'ratio 1 or 24 hr'."
+    },
+    "sharedFor": {
+      "text": "Shared for",
+      "note": "Heading of a column of the table of torrents, and its name in the menu that shows or hides columns. How long it has been shared."
+    },
+    "activeFor": {
+      "text": "Active for",
+      "note": "Heading of a column of the table of torrents, and its name in the menu that shows or hides columns. How long it has been downloading or sharing, in all."
+    },
+    "files": {
+      "text": "Files",
+      "note": "Heading of a column of the table of torrents, and its name in the menu that shows or hides columns. How many files it has."
+    },
+    "pieces": {
+      "text": "Pieces",
+      "note": "Heading of a column of the table of torrents, and its name in the menu that shows or hides columns. How many equal parts it is cut into and how large each is, such as '1,200 pieces of 2 MB'. Use the usual word of your language's torrent apps."
+    },
+    "private": {
+      "text": "Private",
+      "note": "Heading of a column of the table of torrents, and its name in the menu that shows or hides columns. Whether it is marked private by who made it."
+    },
+    "tracker": {
+      "text": "Tracker",
+      "note": "Heading of a column of the table of torrents, and its name in the menu that shows or hides columns. The name of the server that tells people with the same torrent of each other."
+    },
+    "comment": {
+      "text": "Comment",
+      "note": "Heading of a column of the table of torrents, and its name in the menu that shows or hides columns. What the person who made it wrote in it."
+    },
+    "category": {
+      "text": "Category",
+      "note": "Heading of a column of the table of torrents, its name in the menu that shows or hides columns, and a line in a torrent's menu that opens its categories. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+    },
+    "tags": {
+      "text": "Tags",
+      "note": "Heading of a column of the table of torrents, its name in the menu that shows or hides columns, and a line in a torrent's menu that opens its tags. A tag is a word a person puts on torrents to find them by; a torrent may have several."
+    },
+    "line": {
+      "text": "Place in line",
+      "note": "Heading of a column in the table of torrents, a number such as 2, and name of a menu that changes it. A torrent is a set of files that people who have them send each other. Only so many download at once, and the others wait in line."
     }
   },
   "done": {
@@ -8050,6 +9621,36 @@
         "text": "{count, plural, one {# chat} other {# chats}}",
         "note": "Part of 'Deleted for good: {what}.': a chat is the questions a person asked an AI about a video, with its answers. Plural by count."
       }
+    },
+    "remove_torrent": {
+      "title": {
+        "text": "{count, plural, one {Take # torrent off the list?} other {Take # torrents off the list?}}",
+        "note": "Title of the question before torrents picked in the list are removed from it by the Delete key."
+      },
+      "body": {
+        "text": "{count, plural, one {Its files stay where they are. It is shared no more, and what you set for it is forgotten.} other {Their files stay where they are. They are shared no more, and what you set for them is forgotten.}}",
+        "note": "Under the title of that question: what goes and what stays."
+      }
+    },
+    "trash_torrent": {
+      "title": {
+        "text": "{count, plural, one {Move the torrent's files to the trash?} other {Move the files of # torrents to the trash?}}",
+        "note": "Title of the question before the files of torrents go to the computer's trash. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it."
+      },
+      "body": {
+        "text": "{count, plural, one {It leaves the list and is no longer shared.} other {They leave the list and are no longer shared.}} Files that were there before Arroxy downloaded anything stay. To keep all files, remove {count, plural, one {it} other {them}} from the list instead.",
+        "note": "Under the title of that question: what goes and what stays. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it."
+      }
+    },
+    "delete_torrent": {
+      "title": {
+        "text": "{count, plural, one {Delete the torrent's files for good?} other {Delete the files of # torrents for good?}}",
+        "note": "Title of the question before the files of torrents are deleted, as the computer's trash didn't take them. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it."
+      },
+      "body": {
+        "text": "The trash doesn't take them, so they can't be brought back. {count, plural, one {The torrent leaves} other {The torrents leave}} the list and {count, plural, one {is} other {are}} no longer shared.",
+        "note": "Under the title of that question. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it."
+      }
     }
   },
   "profiles": {
@@ -8453,6 +10054,50 @@
       "links": {
         "text": "Profiles for links",
         "note": "Name of a page in Settings: the list of which profile (saved set of download settings) a link gets, by its website or by what it is."
+      },
+      "torrentsGeneral": {
+        "text": "General",
+        "note": "Name of a Settings page in the side navigation, under the heading Torrents: how the Torrents page looks."
+      },
+      "torrentsSaving": {
+        "text": "Saving",
+        "note": "Name of a Settings page in the side navigation, under the heading Torrents: where torrents are saved, and what is asked first."
+      },
+      "torrentsSharing": {
+        "text": "Sharing",
+        "note": "Name of a Settings page in the side navigation, under the heading Torrents: what happens once a torrent is downloaded: files go on being sent to others."
+      },
+      "torrentsCategories": {
+        "text": "Categories",
+        "note": "Name of a Settings page in the side navigation, under the heading Torrents: what the person sorts torrents by. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      },
+      "torrentsSpeed": {
+        "text": "Speed",
+        "note": "Name of a Settings page in the side navigation, under the heading Torrents: the speed limits of torrents."
+      },
+      "torrentsLine": {
+        "text": "How many at once",
+        "note": "Name of a Settings page in the side navigation, under the heading Torrents: how many torrents download and are shared at the same time."
+      },
+      "torrentsConnection": {
+        "text": "Connection",
+        "note": "Name of a Settings page in the side navigation, under the heading Torrents: which network connection and port torrents use."
+      },
+      "torrentsFinding": {
+        "text": "Finding peers",
+        "note": "Name of a Settings page in the side navigation, under the heading Torrents: how other people with the same torrent are found. A peer is another person's app that has the same torrent."
+      },
+      "torrentsPrivacy": {
+        "text": "Privacy and blocking",
+        "note": "Name of a Settings page in the side navigation, under the heading Torrents: encryption, and addresses torrents keep away from."
+      },
+      "torrentsItself": {
+        "text": "By itself",
+        "note": "Name of a Settings page in the side navigation, under the heading Torrents: what Arroxy does without being asked."
+      },
+      "torrentsAdvanced": {
+        "text": "Advanced",
+        "note": "Name of a Settings page in the side navigation, under the heading Torrents: settings few people need."
       }
     },
     "themes": {
@@ -9099,10 +10744,6 @@
       "text": "Proxy address",
       "note": "Label of the text box where the person types the address of their proxy server."
     },
-    "torrents": {
-      "text": "Torrents",
-      "note": "Heading of the Settings group with options for torrent downloads."
-    },
     "version": {
       "text": "Version {version}",
       "note": "Line showing the installed app version. {version} is a version number such as 1.4.2. Appears in the updates section."
@@ -9550,6 +11191,11 @@
         "note": "Small heading over a few page names in the side navigation of Settings. Under it: Downloads, Speed, Converting, Network: how downloads are made.",
         "limit": 24
       },
+      "torrents": {
+        "text": "Torrents",
+        "note": "Small heading over a few page names in the side navigation of Settings. Under it: Saving, Sharing, Connection and other pages about how torrents run.",
+        "limit": 24
+      },
       "defaults": {
         "text": "Your defaults",
         "note": "Small heading over a few page names in the side navigation of Settings. Under it: Video and sound, Subtitles, Playlists and channels, File types and extras: the options every download starts with. The same words as the text settings.defaults.",
@@ -9841,6 +11487,132 @@
       "play_in": {
         "text": "player open vlc double click watch listen",
         "note": "Never shown: words people type in Settings' search to find the choice of where a video or song in the Library plays when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "torrents": {
+        "folder": {
+          "text": "path directory location save where",
+          "note": "Never shown: words people type in Settings' search to find the setting for the folder torrents are saved to when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "sharing": {
+          "text": "seed seeding upload ratio",
+          "note": "Never shown: words people type in Settings' search to find the setting for what happens once a torrent is downloaded when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "downloading": {
+          "text": "queue active parallel simultaneous",
+          "note": "Never shown: words people type in Settings' search to find the setting for how many torrents download at once when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "slow_apart": {
+          "text": "queue stalled inactive",
+          "note": "Never shown: words people type in Settings' search to find the setting for not counting torrents that hardly move when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "down": {
+          "text": "bandwidth throttle limit mbps",
+          "note": "Never shown: words people type in Settings' search to find the setting for how fast torrents download when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "up": {
+          "text": "bandwidth throttle limit mbps seed",
+          "note": "Never shown: words people type in Settings' search to find the setting for how fast torrents upload when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "count_overhead": {
+          "text": "bandwidth protocol",
+          "note": "Never shown: words people type in Settings' search to find the setting for counting what the protocol itself takes when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "spare": {
+          "text": "disk space full free",
+          "note": "Never shown: words people type in Settings' search to find the setting for how much of a drive torrents leave free when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "connection": {
+          "text": "vpn bind interface network kill switch tunnel",
+          "note": "Never shown: words people type in Settings' search to find the setting for the network connection torrents use when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "proxy": {
+          "text": "socks5 http",
+          "note": "Never shown: words people type in Settings' search to find the setting for whether torrents use a proxy when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "ask_router": {
+          "text": "upnp nat-pmp port forwarding open",
+          "note": "Never shown: words people type in Settings' search to find the setting for having the router open the port when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "transport": {
+          "text": "tcp utp udp protocol",
+          "note": "Never shown: words people type in Settings' search to find the setting for what torrents are sent over when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "connections": {
+          "text": "peers maximum",
+          "note": "Never shown: words people type in Settings' search to find the setting for how many peers torrents are connected to when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "uploads": {
+          "text": "upload slots peers",
+          "note": "Never shown: words people type in Settings' search to find the setting for how many peers are sent to at once when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "connections_each": {
+          "text": "peers maximum per torrent",
+          "note": "Never shown: words people type in Settings' search to find the setting for how many peers one torrent is connected to when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "uploads_each": {
+          "text": "upload slots per torrent",
+          "note": "Never shown: words people type in Settings' search to find the setting for how many peers one torrent sends to at once when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "dht": {
+          "text": "trackerless magnet",
+          "note": "Never shown: words people type in Settings' search to find the setting for finding peers without a tracker when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "peer_exchange": {
+          "text": "pex",
+          "note": "Never shown: words people type in Settings' search to find the setting for peers telling each other of others when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "home_network": {
+          "text": "lsd lpd local lan discovery",
+          "note": "Never shown: words people type in Settings' search to find the setting for looking for peers on the home network when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "encryption": {
+          "text": "encrypted obfuscation",
+          "note": "Never shown: words people type in Settings' search to find the setting for encrypting connections to peers when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "anonymous": {
+          "text": "privacy client name hide",
+          "note": "Never shown: words people type in Settings' search to find the setting for not telling which app this is when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "blocked": {
+          "text": "ip filter blocklist ban banned",
+          "note": "Never shown: words people type in Settings' search to find the setting for addresses torrents keep away from when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "block_trackers": {
+          "text": "ip filter blocklist",
+          "note": "Never shown: words people type in Settings' search to find the setting for blocking trackers by address too when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "told_address": {
+          "text": "external ip announce",
+          "note": "Never shown: words people type in Settings' search to find the setting for the address trackers are told when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "told_port": {
+          "text": "external port announce",
+          "note": "Never shown: words people type in Settings' search to find the setting for the port trackers are told when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "awake_downloading": {
+          "text": "sleep standby",
+          "note": "Never shown: words people type in Settings' search to find the setting for keeping the computer awake while torrents download when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "awake_sharing": {
+          "text": "sleep standby seed",
+          "note": "Never shown: words people type in Settings' search to find the setting for keeping the computer awake while torrents are shared when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "category_moves": {
+          "text": "label genre folder sort",
+          "note": "Never shown: words people type in Settings' search to find the setting for moving the files of a torrent that gets another category when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "add_paused": {
+          "text": "start automatically stopped",
+          "note": "Never shown: words people type in Settings' search to find the setting for adding torrents that don't begin by themselves when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "add_front": {
+          "text": "queue top first priority",
+          "note": "Never shown: words people type in Settings' search to find the setting for putting a new torrent before those that wait when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "add_super_seed": {
+          "text": "initial seeding first",
+          "note": "Never shown: words people type in Settings' search to find the setting for sharing something new to others, called super seeding when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        }
       }
     },
     "pinnedHint": {
@@ -10708,6 +12480,258 @@
           "text": "Deleted “{name}”",
           "note": "Toast after the person deleted a ready question of their own on the AI page of Settings, with an Undo button. {name} is the question's name."
         }
+      }
+    },
+    "torrent": {
+      "group": {
+        "page": {
+          "text": "The Torrents page",
+          "note": "Heading over settings of torrents: how that page looks."
+        },
+        "where": {
+          "text": "Where",
+          "note": "Heading over settings of torrents: the folder they go to."
+        },
+        "adding": {
+          "text": "When one is added",
+          "note": "Heading over settings of torrents: what Arroxy asks first."
+        },
+        "disk": {
+          "text": "On the drive",
+          "note": "Heading over settings of torrents: how much room is left free."
+        },
+        "way": {
+          "text": "The way out",
+          "note": "Heading over settings of torrents: the network connection, the proxy and the port."
+        },
+        "many": {
+          "text": "How many",
+          "note": "Heading over settings of torrents: how many peers Arroxy is connected to. A peer is another person's app that has the same torrent."
+        },
+        "blocked": {
+          "text": "Blocked",
+          "note": "Heading over settings of torrents: addresses torrents keep away from."
+        },
+        "computer": {
+          "text": "The computer",
+          "note": "Heading over settings of torrents: when it stays awake."
+        },
+        "told": {
+          "text": "What trackers are told",
+          "note": "Heading over settings of torrents: a tracker is a server that tells people with the same torrent of each other."
+        },
+        "outside": {
+          "text": "From outside",
+          "note": "Heading over settings of torrents: whether the computer opens magnet links and torrent files in Arroxy. A magnet link is a link that starts with magnet: and names a torrent."
+        }
+      },
+      "about": {
+        "torrentsSharing": {
+          "text": "A torrent can have a rule of its own, in its details.",
+          "note": "Line under a heading in Settings, about torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. "
+        },
+        "torrentsCategories": {
+          "text": "A category can have a folder and a way of sharing of its own.",
+          "note": "Line under the heading Categories in Settings, about torrents. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+        },
+        "torrentsSpeed": {
+          "text": "For torrents alone. The speed limit for all downloads holds for them too.",
+          "note": "Line under a heading in Settings, about torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. "
+        },
+        "torrentsLine": {
+          "text": "The rest wait in line.",
+          "note": "Line under a heading in Settings, about torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. "
+        },
+        "torrentsConnection": {
+          "text": "How other people's apps reach you, and you them.",
+          "note": "Line under a heading in Settings, about torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. "
+        },
+        "torrentsFinding": {
+          "text": "A private torrent uses its own trackers alone, whatever is on here.",
+          "note": "Line under a heading in Settings, about torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. "
+        },
+        "torrentsPrivacy": {
+          "text": "People in the same torrent always see your IP address, or your VPN's.",
+          "note": "Line under a heading in Settings, about torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. "
+        }
+      },
+      "table": {
+        "text": "Open the list as",
+        "note": "Setting of the Torrents page. Label of two choices: a table or cards."
+      },
+      "tableHint": {
+        "text": "In a narrow window it is always cards.",
+        "note": "Setting of the Torrents page. Under the choice between a table and cards."
+      },
+      "asTable": {
+        "text": "Table",
+        "note": "Setting of the Torrents page. The list of torrents as a table with columns."
+      },
+      "asCards": {
+        "text": "Cards",
+        "note": "Setting of the Torrents page. The list of torrents as cards, each of two or three lines."
+      },
+      "under": {
+        "text": "Show a torrent's details",
+        "note": "Setting of the Torrents page. Label of two choices: under the list or beside it."
+      },
+      "underList": {
+        "text": "Under the list",
+        "note": "Setting of the Torrents page. Where a torrent's details open."
+      },
+      "besideList": {
+        "text": "Beside it",
+        "note": "Setting of the Torrents page. Where a torrent's details open: beside the list."
+      },
+      "asks": {
+        "text": "Ask about files and folder first",
+        "note": "Setting of the Torrents page. Label of a switch: whether a window opens when a torrent is pasted or dropped."
+      },
+      "asksHint": {
+        "text": "Off: a link you paste on the Torrents page, or a torrent file you drop there, starts at once.",
+        "note": "Setting of the Torrents page. Under that switch."
+      },
+      "ratioHint": {
+        "text": "1 is as much as you downloaded.",
+        "note": "Setting of the Torrents page. Under the number of times what was downloaded is given back before sharing stops."
+      },
+      "gb": {
+        "text": "GB",
+        "note": "Setting of the Torrents page. Unit after a number field: gigabytes."
+      },
+      "anyConnection": {
+        "text": "Any connection",
+        "note": "Setting of the Torrents page. Choice: torrents use whichever network connection the computer has."
+      },
+      "onlyOne": {
+        "text": "Only {name}",
+        "note": "Setting of the Torrents page. Choice: torrents use this network connection alone. {name} is the system's name for it, such as en0 or Ethernet 2, kept as it is."
+      },
+      "onlyVpn": {
+        "text": "Only {name} (VPN)",
+        "note": "Setting of the Torrents page. Choice: torrents use this network connection alone, which is a VPN's. {name} is the system's name for it, such as utun4, kept as it is."
+      },
+      "onlyGone": {
+        "text": "Only {name}, not connected",
+        "note": "Setting of the Torrents page. Choice: torrents use this network connection alone, which the computer doesn't have now. {name} is the system's name for it, kept as it is."
+      },
+      "noWay": {
+        "kind": {
+          "text": "Arroxy's proxy isn't a SOCKS5 one, and torrents would go around it. So they wait. Use a SOCKS5 proxy, or pick No proxy here.",
+          "note": "Setting of the Torrents page. Warning in Settings. SOCKS5 is a kind of proxy. \"No proxy\" is the choice code.choice.torrents.proxy.none, in the same words."
+        },
+        "both": {
+          "text": "Arroxy's proxy and a picked connection don't work together, so torrents wait. Pick No proxy here, or Any connection above.",
+          "note": "Setting of the Torrents page. Warning in Settings. \"No proxy\" is the choice code.choice.torrents.proxy.none and \"Any connection\" the choice settings.torrent.anyConnection, in the same words."
+        }
+      },
+      "blocked": {
+        "text": "{count, plural, =0 {None} one {# line} other {# lines}}",
+        "note": "Setting of the Torrents page. How many lines the list of blocked network addresses has; each line is an address or a range."
+      },
+      "edit": {
+        "text": "Edit…",
+        "note": "Setting of the Torrents page. Button beside the list of blocked addresses; opens it as text."
+      },
+      "blockedEdit": {
+        "text": "Edit: {name}",
+        "note": "Setting of the Torrents page. Accessible name of that button. {name} is the setting's label."
+      },
+      "blockedHow": {
+        "text": "One address, block or range on each line. Nothing is exchanged with them.",
+        "note": "Setting of the Torrents page. Over the text field of blocked network addresses. A block is written like 203.0.113.0/24."
+      },
+      "line": {
+        "text": "Show torrents on the Downloads page",
+        "note": "Label of a switch."
+      },
+      "lineHint": {
+        "text": "One line over the downloads: how many download and how many are shared.",
+        "note": "Under that switch."
+      },
+      "opens": {
+        "magnet": {
+          "text": "Open magnet links in Arroxy",
+          "note": "Setting of the Torrents page, about which app the system opens things with. Label of a switch or a button. A magnet link is a link that starts with magnet: and names a torrent."
+        },
+        "magnetHint": {
+          "text": "When you click one in your browser.",
+          "note": "Setting of the Torrents page, about which app the system opens things with. Under 'Open magnet links in Arroxy'."
+        },
+        "torrent": {
+          "text": "Open torrent files in Arroxy",
+          "note": "Setting of the Torrents page, about which app the system opens things with. Label of a switch or a button. A torrent file is a small file ending in .torrent."
+        },
+        "torrentHint": {
+          "text": "When you double-click one.",
+          "note": "Setting of the Torrents page, about which app the system opens things with. Under 'Open torrent files in Arroxy'."
+        },
+        "isSo": {
+          "text": "They open in Arroxy now.",
+          "note": "Setting of the Torrents page, about which app the system opens things with. Under either label on Windows, when the person has chosen Arroxy."
+        },
+        "choose": {
+          "text": "Choose in Windows",
+          "note": "Button. Opens Windows' own Default apps page, where the person picks Arroxy."
+        },
+        "chooseFor": {
+          "text": "{name}: choose in Windows",
+          "note": "Name of the button 'Choose in Windows' for a screen reader. {name}: the setting it belongs to, such as 'Open magnet links in Arroxy'."
+        },
+        "finder": {
+          "text": "In Finder, click a torrent file and press Command-I. Under Open with, choose Arroxy, then Change All.",
+          "note": "Setting of the Torrents page, about which app the system opens things with. How to do it on a Mac. Use the words macOS itself uses in your language for 'Open with' and 'Change All'."
+        },
+        "desktop": {
+          "text": "Choose Arroxy in your system's settings, under default apps.",
+          "note": "Setting of the Torrents page, about which app the system opens things with. How to do it on Linux where Arroxy can't do it itself."
+        },
+        "failed": {
+          "text": "That didn't work. Choose Arroxy in your system's settings.",
+          "note": "Setting of the Torrents page, about which app the system opens things with. Error, in place of the line under the label."
+        },
+        "not": {
+          "checkout": {
+            "text": "Only the installed app can do this.",
+            "note": "Setting of the Torrents page, about which app the system opens things with. Why it can't be turned on here."
+          },
+          "not_moved": {
+            "text": "Move Arroxy to your Applications folder first.",
+            "note": "Setting of the Torrents page, about which app the system opens things with. Why it can't be turned on here: on a Mac, the app runs from its disk image."
+          },
+          "data_folder": {
+            "text": "Not while Arroxy runs with another data folder.",
+            "note": "Setting of the Torrents page, about which app the system opens things with. Why it can't be turned on here."
+          },
+          "portable": {
+            "text": "The portable version can't do this.",
+            "note": "Setting of the Torrents page, about which app the system opens things with. Why it can't be turned on here: a version of Arroxy that runs without being installed."
+          },
+          "no_entry": {
+            "text": "Arroxy has to be in your app menu for this.",
+            "note": "Setting of the Torrents page, about which app the system opens things with. Why it can't be turned on here, on Linux."
+          },
+          "no_list": {
+            "text": "Arroxy can't read your system's list of default apps.",
+            "note": "Setting of the Torrents page, about which app the system opens things with. Why it can't be turned on here, on Linux."
+          }
+        },
+        "macPicks": {
+          "text": "Turned off, macOS picks another app for them.",
+          "note": "Setting of the Torrents page, about which app the system opens things with. Under 'Open magnet links in Arroxy' on a Mac while it is on."
+        }
+      },
+      "usualFolder": {
+        "text": "The folder in Settings",
+        "note": "In a line about a category: its torrents go to the folder Settings has for all torrents. Other parts of the line follow after a dot. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      },
+      "usualSharing": {
+        "text": "shares as in Settings",
+        "note": "In a line about a category: its torrents are shared as Settings says for all torrents. Other parts of the line stand before and after it, between dots. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
+      },
+      "inCategory": {
+        "text": "{count, plural, =0 {no torrents} one {# torrent} other {# torrents}}",
+        "note": "In a line about a category: how many torrents are in it. Other parts of the line stand before it. A category is a name a person sorts torrents by, such as Films; it may have a folder and a way of sharing of its own, and a torrent is in one or none."
       }
     }
   },
@@ -11897,6 +13921,24 @@
     "quit": {
       "text": "Quit Arroxy",
       "note": "Tray menu item that quits the application entirely."
+    }
+  },
+  "quick": {
+    "add": {
+      "text": "Keep {profile} on the download bar",
+      "note": "Name and hint of the pin button beside a profile (a saved set of download settings) in the profiles menu and in the list of profiles. Pressed, it puts the profile on the bar where a person pastes a link, so that one press picks it without opening the menu. {profile} is the profile's name, such as Audio only or 720p video."
+    },
+    "remove": {
+      "text": "Take {profile} off the download bar",
+      "note": "Hint of the same pin button once the profile stands on the download bar: pressed, it goes from the bar and stays in the menu and the list. {profile} is the profile's name, such as Audio only."
+    },
+    "full": {
+      "text": "The download bar has room for {most}. Take one off first.",
+      "note": "Hint of the pin button beside a profile (a saved set of download settings) when the bar where a person pastes a link already holds as many profiles as it can. {most} is that number, 3."
+    },
+    "hint": {
+      "text": "Pin up to {most} to keep them on the download bar.",
+      "note": "Sentence at the top of the profiles menu, after the one saying which downloads a pick is for. A profile is a saved set of download settings; the pin button beside each keeps it on the bar where a person pastes a link, so that one press picks it. {most} is the most it holds, 3."
     }
   },
   "switcher": {

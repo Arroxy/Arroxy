@@ -221,3 +221,32 @@ it("a release's Mac build with a keychain's identity writes no key file, and giv
   // `unpacked` empty: the Mac check then fails, after the build ran as given.
   expect(seen).toEqual([{ CSC_NAME: "Name (TEAM)", APPLE_KEYCHAIN_PROFILE: "p" }]);
 });
+
+it("the Mac app says it opens magnet links and torrent files only where torrents are served, and no Windows installer or AppImage ever takes them", () => {
+  const said = (torrents: boolean) => {
+    const c = configuration(
+      "/app",
+      "/out",
+      "https://feed.test/",
+      undefined,
+      [],
+      "/tools",
+      false,
+      undefined,
+      torrents,
+    );
+    const info = c.mac?.extendInfo as Record<string, unknown>;
+    return {
+      mac: [info["CFBundleURLTypes"], info["CFBundleDocumentTypes"]],
+      // The packager's own, which its Windows installer and an AppImage's entry would take for Arroxy.
+      packagers: [c, c.win, c.nsis, c.mac, c.linux].filter(
+        (o) => o && ("fileAssociations" in o || "protocols" in o || "mimeTypes" in o),
+      ),
+    };
+  };
+  expect(said(false)).toEqual({ mac: [undefined, undefined], packagers: [] });
+  expect(said(true)).toMatchObject({
+    mac: [[{ CFBundleURLSchemes: ["magnet"] }], [{ LSHandlerRank: "Alternate" }]],
+    packagers: [],
+  });
+});

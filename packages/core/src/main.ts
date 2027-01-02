@@ -38,8 +38,8 @@
 // `--reports-pace <ms>`, a fifth, the wait between two hits of a day's usage
 // report.  The core is the same without them.
 // `ARROXY_TERMS=understood` in its environment is how whoever runs it as a
-// server says they have read what Arroxy is for (terms.ts), before the first
-// download or before an update to a version that asks.
+// server may say they have read what Arroxy is for (terms.ts), once for every
+// client; nothing added there waits for it.
 
 import * as path from "node:path";
 import { Clock, Effect } from "effect";

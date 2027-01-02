@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { allowedOn, offIn, partsOff } from "@arroxy/contract/areas";
 import { RefReport } from "@arroxy/contract/calls";
 import { decodeStrict } from "@arroxy/contract/decode";
 import { AnyRecord, strayActions } from "@arroxy/contract/records";
@@ -16,6 +17,7 @@ import type { Micros } from "../src/time.ts";
 import { profileSiteOfWord, siteRules } from "../src/sites.ts";
 import type { Feedback } from "../src/feedback.ts";
 import { makeVotes } from "../src/votes.ts";
+import { connectionNames } from "../src/connections.ts";
 import { type Item, makeSettings, type Obj, type Report, type Written } from "../src/settings.ts";
 import { openFresh } from "./fresh.ts";
 
@@ -31,6 +33,8 @@ const setupOn = (
   computer: { proxy: ComputerProxy } = { proxy: { _tag: "none" } },
   follow?: Pick<
     Parameters<typeof makeSettings>[2] & object,
+    | "off"
+    | "connections"
     | "computerProxy"
     | "routeChanged"
     | "routeAnswers"
@@ -424,6 +428,92 @@ it.effect(
       expect((yield* as("mcp", { value: proxy, routeOk: true })).outcome).toBe("changed");
       expect((yield* as("renderer", { value: { _tag: "direct" } })).outcome).toBe("changed");
     }),
+);
+
+it.effect(
+  "torrents: an agent changes their way out only with the person's yes, nobody else asks",
+  () =>
+    Effect.gen(function* () {
+      const { one, setting, settings, device } = yield* setup;
+      const vpn = { _tag: "one_connection", name: "Home VPN" };
+      const as = (client: string, key: string, patch: object) =>
+        Effect.map(
+          settings.write([{ ref: { _tag: "setting", key }, patch: patch as never }], {
+            dryRun: false,
+            who: { device, client },
+            at: 5_000_000,
+          }),
+          (w) => (w._tag === "done" ? w.results[0]! : undefined),
+        );
+      yield* as("renderer", "torrents.connection", { value: vpn });
+      for (const [key, value] of [
+        ["torrents.connection", { _tag: "any_connection" }],
+        ["torrents.connection", null],
+        ["torrents.proxy", "none"],
+      ] as const)
+        expect(yield* as("mcp", key, { value })).toMatchObject({
+          outcome: "refused",
+          skipped: [
+            {
+              code: "torrent_way_unconfirmed",
+              params: { command: expect.stringContaining(`arroxy setting`) },
+            },
+          ],
+        });
+      expect((yield* setting("torrents.connection"))["spec"]).toEqual({ value: vpn });
+      expect(yield* as("mcp", "torrents.proxy", { value: "none", routeOk: true })).toMatchObject({
+        outcome: "changed",
+      });
+      // The program would pass over what it can't read, and block nothing.
+      for (const [key, value] of [
+        ["torrents.blocked", ["203.0.113.0/24", "203.0.113.9-203.0.113.1"]],
+        ["torrents.blocked", ["::1:::"]],
+        ["torrents.told_address", "1:::2"],
+      ] as const)
+        expect(
+          yield* one([{ ref: { _tag: "setting", key }, patch: { value } as never }]),
+          String(value),
+        ).toMatchObject({ outcome: "refused", skipped: [{ code: "not_settable" }] });
+      expect(
+        yield* one([
+          {
+            ref: { _tag: "setting", key: "torrents.blocked" },
+            patch: { value: ["203.0.113.0/24", "2001:db8::1", "203.0.113.1-203.0.113.9"] } as never,
+          },
+        ]),
+      ).toMatchObject({ outcome: "changed" });
+    }),
+);
+
+it.effect("torrents may be tied to a connection that is there as the setting is read", () =>
+  Effect.gen(function* () {
+    const address = (at: string, internal = false) => ({ address: at, internal }) as never;
+    let now = connectionNames(() => ({
+      lo0: [address("127.0.0.1", true), address("fe80::1")],
+      utun0: [address("fe80::1234")],
+      en5: [address("169.254.10.1")],
+      en0: [address("fe80::1"), address("192.168.1.5")],
+      utun4: [address("10.2.0.2")],
+      bridge100: [address("192.168.7.1")],
+      "vEthernet (WSL (Hyper-V firewall))": [address("172.20.0.1")],
+      "vEthernet (Office)": [address("192.168.1.7")],
+      "Ethernet, old": [address("192.168.1.6")],
+    }));
+    expect(now).toEqual(["en0", "utun4", "vEthernet (Office)", "Ethernet, old"]);
+    const { setting } = yield* setupOn("other", undefined, undefined, undefined, {
+      connections: () => now,
+    });
+    const offered = Effect.map(setting("torrents.connection"), (r) => r["values"]);
+    // The program takes no name with a comma.
+    expect(yield* offered).toEqual([
+      { _tag: "any_connection" },
+      { _tag: "one_connection", name: "en0" },
+      { _tag: "one_connection", name: "utun4" },
+      { _tag: "one_connection", name: "vEthernet (Office)" },
+    ]);
+    now = [];
+    expect(yield* offered).toEqual([{ _tag: "any_connection" }]);
+  }),
 );
 
 it.effect(
@@ -1372,11 +1462,15 @@ it.effect(
   "refuses a setting not built, and says so in its record, whose Unset clears a value a newer Arroxy left on it",
   () =>
     Effect.gen(function* () {
-      const { one, setting, run, sql } = yield* setup;
+      const { one, setting, run, sql } = yield* setupOn("other", undefined, undefined, undefined, {
+        off: () => partsOff(["torrents"]),
+      });
       expect(
         yield* one([{ ref: { _tag: "setting", key: "incoming_port" }, patch: { value: 6881 } }]),
       ).toMatchObject({ outcome: "refused", skipped: [{ code: "not_built" }] });
-      expect(yield* setting("incoming_port")).toMatchObject({ notBuilt: true, spec: {} });
+      const port = yield* setting("incoming_port");
+      expect(port).toMatchObject({ notBuilt: true, spec: {} });
+      expect(port).not.toHaveProperty("shipped");
       // How many torrents seed: no torrent is downloaded yet, so it has no meaning unset either.
       const seeds = yield* setting("slots.upload");
       expect(seeds).toMatchObject({ notBuilt: true, spec: {} });
@@ -1395,6 +1489,56 @@ it.effect(
       expect(left.actions.map((a) => a.code)).toEqual(["unset"]);
       expect((yield* run(left.actions[0]))[0]?.outcome).toBe("changed");
       expect(yield* setting("incoming_port")).toMatchObject({ notBuilt: true, spec: {} });
+    }),
+);
+
+it.effect(
+  "the download bar keeps Audio only beside a video profile until the person picks their own up to three, each device's apart, and a hidden one is back in its place once shown again",
+  () =>
+    Effect.gen(function* () {
+      const { settings, device, one, profile, remove, setActive, sql } = yield* setup;
+      yield* sql`INSERT INTO settings_devices (id, name, active_profile) VALUES ('d_phone', 'Phone', 'builtin.1080p')`;
+      const pick = (keys: ReadonlyArray<string> | null, id = device) =>
+        one([{ ref: { _tag: "device", id }, patch: { quickProfiles: keys } as never }]);
+      const quick = (id = device) =>
+        Effect.map(settings.deviceRecord(id, device), (r) => {
+          expect(Result.isSuccess(decodeStrict(AnyRecord, r))).toBe(true);
+          const at = (k: "spec" | "shipped") =>
+            (r![k] as { readonly quickProfiles?: ReadonlyArray<string> }).quickProfiles;
+          return at("spec") ?? at("shipped");
+        });
+      expect(yield* quick()).toEqual(["builtin.audio"]);
+      yield* setActive("builtin.audio");
+      expect(yield* quick()).toEqual(["builtin.1080p"]);
+      yield* setActive("builtin.1080p");
+
+      yield* profile("mine", { new: true, name: "Mine" });
+      expect(yield* pick(["builtin.2160p", "mine", "builtin.audio"])).toMatchObject({
+        outcome: "changed",
+        changed: [["quickProfiles"]],
+      });
+      expect(yield* quick()).toEqual(["builtin.2160p", "mine", "builtin.audio"]);
+
+      expect(yield* quick("d_phone")).toEqual(["builtin.audio"]);
+
+      yield* remove("mine");
+      expect(yield* quick()).toEqual(["builtin.2160p", "builtin.audio"]);
+      expect(yield* pick(["mine"])).toMatchObject({
+        outcome: "refused",
+        skipped: [{ code: "profile_removed", params: { key: "mine" } }],
+      });
+      yield* profile("mine", { restore: true });
+      expect(yield* quick()).toEqual(["builtin.2160p", "mine", "builtin.audio"]);
+      // One unpinned meanwhile takes no removed one with it, which the client can't see.
+      yield* remove("mine");
+      yield* pick(["builtin.audio"]);
+      yield* profile("mine", { restore: true });
+      expect(yield* quick()).toEqual(["builtin.audio", "mine"]);
+
+      yield* pick([]);
+      expect(yield* quick()).toEqual([]);
+      yield* pick(null);
+      expect(yield* quick()).toEqual(["builtin.audio"]);
     }),
 );
 
@@ -1476,6 +1620,51 @@ it.effect("keeps a device's preferences and locale, and the language an add reso
     expect(newer).toMatchObject({ spec: { theme: "dark", sidebarOrder: ["explore"] } });
     expect(newer).not.toHaveProperty("spec.sidebarHidden");
     expect(Result.isSuccess(decodeStrict(AnyRecord, newer))).toBe(true);
+  }),
+);
+
+it.effect("the sidebar says nothing of torrents while they are off, and keeps their place", () =>
+  Effect.gen(function* () {
+    const { settings, sql } = yield* setupOn("other", undefined, undefined, undefined, {
+      off: () => partsOff(["torrents"]),
+    });
+    const device = yield* settings.thisDevice;
+    const record = settings.deviceRecord(device, device);
+    const shipped = yield* record;
+    expect(JSON.stringify(shipped)).not.toContain("torrents");
+    expect(shipped).toMatchObject({ shipped: { sidebarOrder: expect.arrayContaining(["sites"]) } });
+    yield* sql`
+      UPDATE settings_devices SET sidebar_order = '["torrents","explore"]', sidebar_hidden = '["torrents"]'
+      WHERE id = ${device}`;
+    const kept = yield* record;
+    expect(kept).toMatchObject({ spec: { sidebarOrder: ["explore"] } });
+    expect(kept).not.toHaveProperty("spec.sidebarHidden");
+    // What a client writes, who isn't told of them, leaves them where they stood.
+    yield* settings.write(
+      [
+        {
+          ref: { _tag: "device", id: device },
+          patch: { sidebarOrder: ["sites", "explore"], sidebarHidden: ["agents"] } as never,
+        },
+      ],
+      { dryRun: false, who: { device, client: "renderer" }, at: 2_000_000 },
+    );
+    const [row] = yield* sql`SELECT sidebar_order, sidebar_hidden FROM settings_devices`;
+    expect(row).toEqual({
+      sidebar_order: '["torrents","sites","explore"]',
+      sidebar_hidden: '["torrents","agents"]',
+    });
+    expect(allowedOn(["downloads", "torrents"], partsOff(["torrents"]))).toEqual(["downloads"]);
+    const patch = (sidebarOrder: ReadonlyArray<string>) => [
+      { ref: { _tag: "device", id: device }, patch: { sidebarOrder } },
+    ];
+    expect(offIn(patch(["explore", "torrents"]), partsOff(["torrents"]))).toEqual([
+      0,
+      "patch",
+      "sidebarOrder",
+      1,
+    ]);
+    expect(offIn(patch(["explore"]), partsOff(["torrents"]))).toBeUndefined();
   }),
 );
 

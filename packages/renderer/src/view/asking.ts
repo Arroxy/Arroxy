@@ -76,7 +76,7 @@ export const useAsks = (): typeof asks => {
  * The questions that stand before `a`, run by a key where `byKey`, and may
  * stop asking: it asks while any of them is on, and always where there is
  * none. `tasks` are downloads it reaches, others among them. Only a Remove
- * has any, and only where every download it reaches is among `tasks` and none
+ * has any, a download's only where every download it reaches is among `tasks` and none
  * failed, since a failed one's unfinished files are deleted with it. A list's
  * own task isn't one of them: it stands for downloads that may not be shown.
  */
@@ -85,6 +85,8 @@ export const mayStop = (
   tasks: ReadonlyArray<Task>,
   byKey: boolean,
 ): ReadonlyArray<Question> => {
+  // A torrent off the list keeps its files, whatever its state.
+  if (a.code === "remove_torrent") return byKey ? ["removeKey"] : [];
   if (a.code !== "remove") return [];
   const count = a.reach?.count ?? 1;
   const reached = tasks.filter(

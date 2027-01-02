@@ -41,7 +41,7 @@ test("a paste of several links looked up from the window shows in the side pane:
   const notAdded = pane.getByRole("region", { name: "Not added · 2" });
   await expect(notAdded.getByRole("listitem")).toHaveText([
     /^3http:\/\/fixture\.test\/item\/q001Same as link 1$/,
-    /^4magnet:.*Arroxy doesn't open magnet links$/,
+    /^4magnet:.*A torrent, which shows in Torrents once it is added$/,
   ]);
   await expect(pane.locator("footer")).toContainText(
     "6 downloads, 5 of them from Fixture playlist",

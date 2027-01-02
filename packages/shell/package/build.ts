@@ -33,6 +33,7 @@ import { Arch, build, Platform } from "electron-builder";
 import { APP_VERSION } from "@arroxy/contract/handshake";
 import { writeTools } from "../../../scripts/tools/shipped.ts";
 import { buildLauncher } from "../launcher/build.ts";
+import { offInRelease } from "@arroxy/contract/areas";
 import { bundle } from "./bundle.ts";
 import { listPortable } from "./feed.ts";
 import {
@@ -115,6 +116,8 @@ if (values.release)
     console.log(
       `build: the packages naming ${feed} ${address === undefined ? `carry no address for ${what}, so their app sends none` : `send ${what} to ${address}`}`,
     );
+// No package says it opens torrents before a release serves them.
+const torrents = !offInRelease.includes("torrents");
 const staged = path.join(root, "out", "app");
 const out = path.resolve(values.out);
 // The build itself, its Flatpaks signed with flatpak's options `flatpakSigning`.
@@ -130,7 +133,17 @@ const make = async (flatpakSigning: ReadonlyArray<string>) => {
         undefined,
         ...arches.map((a) => (a === "x64" ? Arch.x64 : Arch.arm64)),
       ),
-      config: configuration(staged, out, feed, launcher, packages, tools, values.release, session),
+      config: configuration(
+        staged,
+        out,
+        feed,
+        launcher,
+        packages,
+        tools,
+        values.release,
+        session,
+        torrents,
+      ),
       publish: "never",
     });
   // On Windows NSIS's compiler now and then can't open the installer it
@@ -155,7 +168,7 @@ const make = async (flatpakSigning: ReadonlyArray<string>) => {
     if (p.madeFrom !== "unpacked") continue;
     const app = unpackedFolder(out, p.os, p.arch);
     if (p.name === "tar.gz") await buildTarGz(p, app, out);
-    else await buildFlatpak(p, app, out, flatpakSigning, values.version, repoUrl(feed));
+    else await buildFlatpak(p, app, out, flatpakSigning, values.version, torrents, repoUrl(feed));
   }
   // A release's build that names the shipping feed also makes the summary
   // that sends old Arroxy's installs to its repo: only it is signed with

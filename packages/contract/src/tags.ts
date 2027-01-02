@@ -38,6 +38,9 @@ export const tagMessages: { readonly [tag: string]: string } = {
   text_model: "A model that makes or translates transcripts on this computer",
   ai_service:
     "Where an AI's answers come from: a program, an app or a company's service the person has",
+  torrent: "A torrent, downloading or shared",
+  torrent_category:
+    "A category of torrents, with a folder and a way of sharing of its own; an edit of one with no id makes it",
   ai_chat: "What was asked of an AI about one video, and its answers",
   ai_answer: "One answer of an AI about a video",
   schema: "The contract this core serves",
@@ -75,6 +78,11 @@ export const tagMessages: { readonly [tag: string]: string } = {
   browser: "A browser on the core's computer",
   ratio: "Stop seeding at this upload ratio",
   seeded: "Stop seeding after this long",
+  any_connection: "Whichever connection the computer uses",
+  one_connection: "Only this one: while it isn't there, torrents wait",
+  share_back: "Share, then stop: at this ratio or after so many hours, whichever comes first",
+  share_ever: "Share until the person stops it",
+  share_none: "Don't share",
   direct: "Go out directly",
   proxy: "Go out through a proxy",
   system: "Go out the way this computer is set to, through its proxy if it has one",

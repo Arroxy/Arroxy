@@ -1,0 +1,1 @@
+Downloads added in a terminal, by a script, on a server or through an AI agent start right away again. In 1.4.0 they waited until someone had said that they understand what Arroxy is for; any that still wait start after this update.

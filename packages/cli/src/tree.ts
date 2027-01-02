@@ -53,6 +53,14 @@ import { feedbackSend, feedbackText, noAddress } from "./feedback.ts";
 import { lineValueWords } from "./links.ts";
 import { askCommand, voteFeature, voteLanguage, voteText } from "./vote.ts";
 import { aiCommands } from "./ai.ts";
+import {
+  categoryCommands,
+  categoryRef,
+  torrentActionsOwn,
+  torrentCommands,
+  torrentLines,
+  torrentRow,
+} from "./torrents.ts";
 import { resetCommand } from "./reset.ts";
 import { importBring, importedParts, importText, noQuestion } from "./import.ts";
 import { goBackText, noWayBack } from "./go-back.ts";
@@ -316,6 +324,7 @@ const refOf = (
   if (fields.length === 2 && fields[0]!.key === "site" && fields[1]!.key === "id")
     return Effect.map(itemKeyOf(word, "item", noun), (key) => ({ _tag: t.type, ...key }) as Obj);
   if (t.type === "own_folder") return folderRef(word);
+  if (t.type === "torrent_category") return categoryRef(word);
   if (fields.length === 1) return Effect.succeed({ _tag: t.type, [fields[0]!.key]: word } as Obj);
   return usageSay("tree.namedWithRef", { words: wordsOf(nounOf(t.type)) });
 };
@@ -680,6 +689,15 @@ const specialVerbs: { readonly [type: string]: { readonly [code: string]: string
     sign_out_service: "sign-out",
     remove_service: "remove",
   },
+  torrent: {
+    remove_torrent: "remove",
+    trash_torrent: "remove",
+    delete_torrent: "remove",
+    mend_torrent: "mend",
+    move_files: "move",
+    save_torrent_file: "save",
+  },
+  torrent_category: { remove_category: "remove" },
 };
 // A result's actions that make no download.  Any other, a newer core's
 // included, is taken as an add of the result, whose command also takes the
@@ -896,15 +914,18 @@ const commandText = (
       ((p.action["slots"] ?? []) as ReadonlyArray<Obj>)
         .map((s) => s["need"])
         .flatMap((need) =>
-          need === "file" || need === "folder"
-            ? [`--${need} <${need}>`]
-            : need === "byteRate" && code === "limit_speed"
-              ? ["--speed-limit <speed>"]
-              : need === "startAt" && code === "change_start_time"
-                ? ["--start-at <time>"]
-                : need === "language" && asksLanguage.has(code)
-                  ? ["--language <language>"]
-                  : [],
+          // A torrent's `move` and `save` take their folder by place.
+          need === "folder" && (code === "move_files" || code === "save_torrent_file")
+            ? ["<folder>"]
+            : need === "file" || need === "folder"
+              ? [`--${need} <${need}>`]
+              : need === "byteRate" && code === "limit_speed"
+                ? ["--speed-limit <speed>"]
+                : need === "startAt" && code === "change_start_time"
+                  ? ["--start-at <time>"]
+                  : need === "language" && asksLanguage.has(code)
+                    ? ["--language <language>"]
+                    : [],
         ),
     ),
   ];
@@ -918,6 +939,11 @@ const commandText = (
       ...(from === undefined ? [] : ["--from", from]),
     ]) +
     (takesLink ? ' "<link>"' : "") +
+    (code === "trash_torrent"
+      ? " --files trash"
+      : code === "delete_torrent"
+        ? " --files delete"
+        : "") +
     asks.map((flag) => ` ${flag}`).join("")
   );
 };
@@ -2575,6 +2601,8 @@ const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
   if (t.type === "vote") commands.push(voteFeature, voteLanguage);
   if (t.type === "own_folder") commands.push(folderAdd);
   if (t.type === "ai_service") commands.push(...aiCommands);
+  if (t.type === "torrent") commands.push(...torrentCommands);
+  if (t.type === "torrent_category") commands.push(...categoryCommands);
   if (t.type === "gate") commands.push(limitsSet, limitsReset);
   if (shelf !== undefined) commands.push(...shelf.more({ ref: refArg, refJson: refFlag, pick }));
   // The import's answer names groups and profiles, which `bring` takes.
@@ -2587,6 +2615,7 @@ const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
   for (const a of t.actions) {
     if (a.code === "answer" || a.code === "save_answer") continue;
     if (shelf !== undefined && shelf.verbs[a.code] === undefined) continue;
+    if (t.type === "torrent" && torrentActionsOwn.has(a.code)) continue;
     // The feedback record's send is `feedback send`, which fills its slots.
     if (a.code === "send_report" || a.code === "send_report_with_links") continue;
     // A report about a download is `feedback send --about`, as `show` prints it.
@@ -3558,6 +3587,7 @@ const recordText = (
   else if (r["_tag"] === "own_folder") lines.push(...folderLines(r, w));
   else if (r["_tag"] === "text_model") lines.push(...modelLines(r, w));
   else if (r["_tag"] === "ai_service") lines.push(...aiLines(r, w));
+  else if (r["_tag"] === "torrent") lines.push(...torrentLines(r, w));
   else if (state.name !== undefined && r["maybeVisit"] !== true)
     lines.push(`  state: ${state.name}`);
   if (typeof r["want"] === "string") lines.push(`  want: ${r["want"]}`);
@@ -4476,7 +4506,9 @@ export const headline = (r: Obj, w: Wording) =>
     ? gateLimits(r)[0]!
     : r["_tag"] === "ai_service"
       ? `${recordName(r, w)}: ${aiState(r, w)}`
-      : `${recordName(r, w)}${r["_tag"] === "setting" ? `: ${settingValueOf(r, w)}` : ""}`;
+      : r["_tag"] === "torrent"
+        ? torrentRow(r, w)
+        : `${recordName(r, w)}${r["_tag"] === "setting" ? `: ${settingValueOf(r, w)}` : ""}`;
 
 // One command per record type the core serves.
 export const fromSchema = (view: SchemaView): ReadonlyArray<Built> =>

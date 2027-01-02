@@ -102,6 +102,14 @@ import {
   Translator,
 } from "./texts.ts";
 import {
+  TorrentCategoryId,
+  TorrentEnded,
+  TorrentNeed,
+  TorrentPriority,
+  TorrentSharing,
+  TorrentState,
+} from "./torrents.ts";
+import {
   CatalogKind,
   coded,
   ifStopped,
@@ -177,6 +185,8 @@ import {
   AiServiceOne,
   AiChatOne,
   AiAnswerOne,
+  TorrentCategoryOne,
+  TorrentOne,
 } from "./refs.ts";
 import {
   BuiltInCode,
@@ -224,6 +234,8 @@ import {
   SavedLayer,
   Size,
   ComingFeature,
+  TorrentCategoryW,
+  TorrentW,
 } from "./writes.ts";
 import { Area } from "./areas.ts";
 
@@ -1212,8 +1224,9 @@ export const QueueRecord = record("queue", OwnText, QueueOne, {
   sleepWaitsFor: opt(struct({ what: SleepWaitsFor, count: opt(Schema.Int) })),
   sleepAt: opt(Instant),
   // The app on the core's computer holds off idle sleep (never the display
-  // or a closed lid): a start time waits, a video plays in Arroxy, or Sleep
-  // when done is on and the queue isn't done for now.
+  // or a closed lid): a start time waits, a video plays in Arroxy, torrents run
+  // that a setting keeps it awake for, or Sleep when done is on and the queue
+  // isn't done for now.
   keepAwake: opt(Yes),
   // The text being got for finished downloads, such as transcripts
   // (`get_transcript`): how many go on, since when the first of them, and
@@ -1860,7 +1873,8 @@ const settingRecord = <K extends SK>(k: K) =>
       pending: opt(Yes),
       // What it may be set to, in the order a client lists them, where the
       // core offers a closed list a newer core may grow: sign_in_mode's
-      // sources, as a site record's `modes` are its own.
+      // sources, as a site record's `modes` are its own; torrents.connection's
+      // are the connections the computer has as the record is read.
       values: opt(arr(settingFields[k])),
     },
   );
@@ -2166,6 +2180,153 @@ export const AiAnswerRecord = record("ai_answer", SiteText, AiAnswerOne, {
   instead: opt(struct({ model: AiModelPick, name: SiteText })),
   madeWith: SiteText, // the service and its model, by the names they had then
   at: Instant,
+});
+
+// A torrent, downloading or shared.  `message` is its name, a stranger's word, as
+// are its files' names, its comment and its trackers.  Its revision stays as its
+// numbers move.
+export const TorrentRecord = record("torrent", SiteText, TorrentOne, {
+  spec: TorrentW.spec,
+  ownName: opt(SiteText), // where the person gave it another, which is its `message`
+  state: TorrentState,
+  needs: opt(
+    struct({
+      code: TorrentNeed,
+      path: opt(SitePath),
+      bytes: opt(Bytes), // `full`: what it needs
+      files: opt(Schema.Int), // `gone`, `changed`: how many
+      until: opt(Instant), // when it is tried again by itself
+      of: opt(
+        enumOf("TorrentNeedOf", {
+          move: "Only its move: it goes on where it was",
+          rename: "Only its new name on the drive: it goes on under the one it had",
+        }),
+      ),
+    }),
+  ),
+  glance: opt(Yes), // only looked at: nothing of it is downloaded until it is taken
+  // `sharing`: the category's, which holds where the torrent has none of its own.
+  category: opt(struct({ id: TorrentCategoryId, name: OwnText, sharing: opt(TorrentSharing) })),
+  tags: opt(arr(OwnText)),
+  folder: SitePath,
+  // Where its files are to go: now, where it is `moving`, else in their turn, as one at a
+  // time is copied to a drive, and it goes on where it is until then.
+  movingTo: opt(SitePath),
+  size: opt(Bytes), // of all its files; absent until they are known
+  wanted: opt(Bytes), // of those that are picked, where that isn't all
+  done: Bytes, // of what is picked
+  place: OwnText, // in line: the one whose text comes first, sign by sign, goes first
+  received: Bytes, // in all, more than `size` where pieces came broken
+  sent: Bytes,
+  added: Instant,
+  finished: opt(Instant),
+  ended: opt(struct({ at: Instant, why: TorrentEnded })), // its sharing
+  sharedFor: opt(Duration), // once it was shared
+  activeFor: opt(Duration), // downloading and sharing
+  // While it runs.
+  now: opt(
+    struct({
+      down: Schema.Int, // bytes a second
+      up: Schema.Int,
+      seeds: Schema.Int, // connected
+      peers: Schema.Int,
+      seedsInAll: opt(Schema.Int), // where a tracker says
+      peersInAll: opt(Schema.Int),
+      copies: opt(Schema.Finite), // of the whole torrent among those connected
+      trackersFail: opt(Yes), // it has some, and none of them answers
+    }),
+  ),
+  // How far reading its files through, or moving them, has come, in bytes.
+  through: opt(Bytes),
+  hashes: struct({ v1: opt(OwnText), v2: opt(OwnText) }),
+  private: opt(Yes), // found through its own trackers alone
+  tracker: opt(SiteText), // the name of its first tracker's server, without the rest of the address
+  comment: opt(SiteText),
+  madeBy: opt(SiteText),
+  madeAt: opt(Instant),
+  fileCount: opt(Schema.Int), // these two once what is in it is known
+  // `have`: a bit a piece that is there, the first one highest, in base64; on a `get`
+  // alone, while it runs.
+  pieces: opt(struct({ count: Schema.Int, size: Bytes, have: opt(OwnText) })),
+  // These come on a `get` alone, as there may be thousands.
+  // `lies`: its own folder, below which its files lie by their names, or `alone` its only
+  // file; once anything of it was made.
+  lies: opt(struct({ at: SitePath, alone: opt(Yes) })),
+  files: opt(
+    arr(
+      struct({
+        n: Schema.Int, // its place in the torrent, by which a write names it
+        name: SiteText, // `/` between folders
+        there: opt(Yes), // something of it is on the drive
+        size: Bytes,
+        priority: TorrentPriority,
+        whole: opt(Yes),
+        done: opt(Bytes), // while it runs, by whole pieces
+      }),
+    ),
+  ),
+  trackers: opt(
+    arr(
+      struct({
+        url: SiteText,
+        tier: Schema.Int,
+        // While it runs.
+        is: opt(
+          enumOf("TorrentTrackerIs", {
+            working: "Working",
+            asking: "Being asked",
+            failed: "Not working",
+            not_asked: "Not asked yet",
+          }),
+        ),
+        says: opt(SiteText),
+        seeds: opt(Schema.Int),
+        peers: opt(Schema.Int),
+        downloads: opt(Schema.Int),
+        next: opt(Instant), // when it is asked again
+      }),
+    ),
+  ),
+  webSeeds: opt(arr(SiteText)),
+  // How it came to stand otherwise, the newest first, up to a hundred times.
+  log: opt(arr(struct({ at: Instant, state: TorrentState, need: opt(TorrentNeed) }))),
+  // How fast it went over the last ten minutes, for a graph: the oldest first, the last one
+  // now, in bytes a second, each for `every`.  Absent of one that stood still.
+  speeds: opt(struct({ every: Duration, down: arr(Schema.Int), up: arr(Schema.Int) })),
+  // Whom it is connected to now.
+  connected: opt(
+    arr(
+      struct({
+        address: SiteText,
+        port: Schema.Int,
+        app: SiteText,
+        came: opt(Yes), // it connected to this computer
+        has: Schema.Finite, // 0 to 1
+        down: Schema.Int, // bytes a second, from it
+        up: Schema.Int,
+        received: Bytes,
+        sent: Bytes,
+        transport: enumOf("TorrentTransportNow", { tcp: "Over TCP", utp: "Over uTP" }),
+        encrypted: opt(Yes),
+        flags: SiteText, // the letters other torrent apps use
+        foundBy: arr(
+          enumOf("TorrentFoundBy", {
+            tracker: "By a tracker",
+            dht: "By DHT",
+            exchange: "By other peers",
+            home_network: "On the home network",
+            earlier: "Known from before",
+            it_came: "It came by itself",
+          }),
+        ),
+      }),
+    ),
+  ),
+});
+
+// `message` is its name.
+export const TorrentCategoryRecord = record("torrent_category", OwnText, TorrentCategoryOne, {
+  spec: TorrentCategoryW.spec,
 });
 
 export const CodeInfo = struct({
@@ -2792,6 +2953,8 @@ const known = [
   AiServiceRecord,
   AiChatRecord,
   AiAnswerRecord,
+  TorrentRecord,
+  TorrentCategoryRecord,
   GateRecord,
   SchemaRecord,
   ThumbnailRecord,
@@ -2844,6 +3007,8 @@ export const TextModelField = fieldsOf("TextModelField", TextModelRecord);
 export const AiServiceField = fieldsOf("AiServiceField", AiServiceRecord);
 export const AiChatField = fieldsOf("AiChatField", AiChatRecord);
 export const AiAnswerField = fieldsOf("AiAnswerField", AiAnswerRecord);
+export const TorrentField = fieldsOf("TorrentField", TorrentRecord);
+export const TorrentCategoryField = fieldsOf("TorrentCategoryField", TorrentCategoryRecord);
 export const SchemaField = fieldsOf("SchemaField", SchemaRecord);
 // The fields `get` alone may name, of the records `find` doesn't list.
 export const ListedField = fieldsOf("ListedField", ListedRecord);
@@ -2881,6 +3046,8 @@ export const recordTypes = {
   ai_service: [AiServiceRecord],
   ai_chat: [AiChatRecord],
   ai_answer: [AiAnswerRecord],
+  torrent: [TorrentRecord],
+  torrent_category: [TorrentCategoryRecord],
   gate: [GateRecord],
   schema: [SchemaRecord],
   site_page: [SitePageRecord],
@@ -2919,6 +3086,8 @@ export const RecordType = enumOf("RecordType", {
   ai_service: "Where an AI's answers come from",
   ai_chat: "What was asked of an AI about one video",
   ai_answer: "One answer of an AI",
+  torrent: "A torrent, downloading or shared",
+  torrent_category: "A category of torrents",
   gate: "Whether a site lets Arroxy in now",
   schema: "The served contract",
   site_page: "A page a site shows at an address",

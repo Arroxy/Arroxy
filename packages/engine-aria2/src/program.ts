@@ -88,7 +88,7 @@ interface Status {
 }
 
 // A port free a moment ago: the program takes none of the system's choice.
-const freePort = Effect.callback<number, Error>((resume) => {
+export const freePort = Effect.callback<number, Error>((resume) => {
   const s = net.createServer();
   s.once("error", (e) => resume(Effect.fail(e)));
   s.listen(0, "127.0.0.1", () => {
@@ -101,7 +101,7 @@ const freePort = Effect.callback<number, Error>((resume) => {
   });
 });
 // One call of its control channel: never through a proxy, as `Run.http` may go.
-const asking =
+export const asking =
   (port: number, secret: string) =>
   <A>(method: string, ...params: ReadonlyArray<unknown>) =>
     Effect.callback<A, Error>((resume) => {

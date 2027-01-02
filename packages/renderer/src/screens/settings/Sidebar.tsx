@@ -16,11 +16,10 @@ import {
   canHide,
   type Entry,
   entryName,
-  movedBy,
-  type ScreenEntry,
   showDragged,
   useSidebarEntries,
 } from "@/view/sidebarEntries";
+import { movedBy, type ScreenEntry } from "@/view/sidebarOrder";
 import { usePrefReset } from "./device";
 
 export function SidebarPage() {

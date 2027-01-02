@@ -183,7 +183,6 @@
       "music-albums": "Álbuns do YouTube Music que no seu país só tocam com uma conta agora são baixados por completo quando você permite que o Arroxy faça login para obter arquivos melhores. Antes, a maioria das faixas aparecia como removida."
     },
     "v1_4_0": {
-      "before-you-start": "Em um servidor ou em scripts, depois desta atualização o Arroxy não inicia nenhum download novo até que alguém diga uma vez que entende para que serve o Arroxy: execute arroxy terms, ou em um script arroxy terms --yes, ou defina ARROXY_TERMS=understood onde o Arroxy roda, o que pode ser feito antes de atualizar. Na janela, uma página pergunta uma única vez, e os downloads que você já tinha adicionado continuam.",
       "library_lead": "Uma Biblioteca.",
       "library": "A Biblioteca, uma nova página na barra lateral, mostra o que você baixou, inclusive o que já removeu da lista de Downloads: cada vídeo, música ou documento, e cada playlist, álbum ou curso como um só item. Aplicativos, arquivos compactados e outros arquivos ficam em “Arquivos”, nos filtros ao lado. Abra um vídeo ou uma música para reproduzir e para chegar ao canal, à lista e à transcrição. Downloads continua onde estava.",
       "own-folders_lead": "Suas próprias pastas, com cursos nelas.",

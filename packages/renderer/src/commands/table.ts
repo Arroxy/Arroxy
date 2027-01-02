@@ -46,6 +46,8 @@ export const commands = {
   // the list's own, opening the details as a click does.
   "row.open": { label: "action.openFile", keys: "Mod+O", scope: "list" },
   "row.reveal": { label: "action.reveal", keys: "Mod+Enter", scope: "list" },
+  // What a torrent is called in the list, as files are renamed where F2 does it.
+  "row.rename": { label: "torrents.rename.ask", keys: "F2", scope: "list" },
   // The picked downloads' own Remove, on the key a
   // keyboard of the platform has for it: a Mac's Delete is Backspace.
   "row.remove": {

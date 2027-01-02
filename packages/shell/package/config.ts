@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import type { Configuration } from "electron-builder";
 import { RELEASE_FEED } from "../../core/src/feeds.ts";
 import { APP_ID, APP_NAME, LOGIN_AGENT, MAC_COMMAND, PRODUCT_NAME } from "../src/identity.ts";
+import { MAC_KINDS } from "../src/torrentKinds.ts";
 import { SESSION_MODULE } from "../src/sessionBlock.ts";
 import type { Reporting } from "../src/reporting.ts";
 import type { Os, Package, Target } from "./packages.ts";
@@ -139,6 +140,10 @@ export const reportingFor = (
  * the hardened runtime, notarized and stapled, and the DMG, from the
  * certificate and API key the environment gives the packager (signing.ts).
  * A Windows build carries the shell's native module from `session`, if given.
+ * With `torrents`, once a release serves them, the Mac app says that it opens
+ * magnet links and torrent files, without which macOS lets nobody choose it;
+ * Windows and an AppImage's desktop hear it from the app, once the person
+ * asks (src/opener.ts).
  */
 export const configuration = (
   app: string,
@@ -149,6 +154,7 @@ export const configuration = (
   tools: string,
   release = false,
   session?: string,
+  torrents = false,
 ): Configuration => ({
   appId: APP_ID,
   electronVersion: electronVersion(),
@@ -255,6 +261,7 @@ export const configuration = (
       LSUIElement: true,
       NSBluetoothAlwaysUsageDescription:
         "Arroxy uses Bluetooth so you can sign in to Explore with a security key (passkey).",
+      ...(torrents ? MAC_KINDS : {}),
     },
     ...osFileOf(packages, "mac"),
   },

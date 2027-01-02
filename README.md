@@ -971,7 +971,7 @@ You are responsible for what you download and what you do with it, for following
 
 Arroxy is free software and comes without a warranty. As far as the law allows, its developers aren't liable for how you use it. The [licence](LICENSE) (AGPL, sections 15 to 17) says this in full.
 
-Before the first download, Arroxy shows you this in short and asks you to press **I understand**; until you have, new downloads wait. In a terminal, `arroxy terms` shows it and takes your answer. On a server, set `ARROXY_TERMS=understood` where Arroxy runs, which you can do before you update.
+Before the first download in its window, Arroxy shows you this in short and asks you to press **I understand**; until you have, downloads you add there wait. Downloads added in a terminal, by a script, on a server or by an AI agent start right away, and a short note reminds you of these terms once. `arroxy terms` shows the text in a terminal.
 
 Arroxy is built on [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl) and [FFmpeg](https://ffmpeg.org). How it matches a list of names to videos follows ideas from [spotDL](https://github.com/spotDL/spotify-downloader), with none of its code.
 

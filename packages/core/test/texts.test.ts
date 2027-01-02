@@ -19,6 +19,7 @@ import { noModels } from "../src/models.ts";
 import { noNotes } from "../src/notes.ts";
 import { noAi, NoAnswer } from "../src/ai.ts";
 import type { FileOwner } from "../src/owned.ts";
+import { noneById } from "../src/owned.ts";
 import { makeOwnedFront } from "../src/owned-front.ts";
 import type { PartDeps } from "../src/parts.ts";
 import { makeTextFiles } from "../src/text-files.ts";
@@ -31,7 +32,7 @@ import { openFresh } from "./fresh.ts";
 type Obj = { readonly [k: string]: any };
 const MINUTE = 60_000;
 const PIECE = 10 * MINUTE;
-const by = { session: "s", agent: false, here: true };
+const by = { session: "s", client: "renderer", agent: false, here: true };
 const file = (id: string): FileOwner => ({ _tag: "result", id });
 const speech = (more: Obj = {}) => ({ _tag: "speech", fromSound: false, ...more }) as const;
 
@@ -407,6 +408,8 @@ const frontOf = (h: Effect.Success<typeof setup>) =>
       play: noFilePlay,
       files: Effect.runSync(makeTextFiles({ library: h.library } as PartDeps) as never),
       texts: h.texts,
+      torrents: noneById("torrent"),
+      torrentCategories: noneById("torrent_category"),
     },
     skip: (left) => ({ ...left }),
     noReach: {},

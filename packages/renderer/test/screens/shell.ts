@@ -34,8 +34,11 @@ import type {
   AppQuestion,
   AppResult,
   CommandState,
+  FromOutside,
   HotkeyState,
   LoginOff,
+  Opens,
+  OpensKind,
 } from "@arroxy/client/bridge";
 import type {
   ExploreCookie,
@@ -87,6 +90,14 @@ export type Answer = {
   readonly cookies?: ReadonlyArray<ExploreCookie>;
   /** Whether the shell answers the window's ask for a picture of Explore's page: `never` leaves it waiting, `refused` rejects it, as Electron's `capturePage` can. */
   readonly shots?: "answers" | "never" | "refused";
+  /** The system has the app open this, as a magnet link clicked in a browser. */
+  readonly outside?:
+    | Exclude<FromOutside, { readonly bytes: Uint8Array }>
+    | { readonly _tag: "file"; readonly name: string; readonly bytes: ReadonlyArray<number> };
+  /** Who opens magnet links and torrent files; `unsupported`, as in a checkout, until a check says. */
+  readonly opens?: { readonly [K in OpensKind]: Opens };
+  /** Whether a press on one of its switches leaves it as it was. */
+  readonly opensKept?: boolean;
   /** The app's menu opens this place in the window, as Help's Feedback does with `feedback`. */
   readonly menu?: string;
   /** The PNG (base64) the window's own picture answers, in place of the 1x1 one. */
@@ -125,6 +136,10 @@ type StandIn = {
   readonly app: ReadonlyArray<"restart" | "forceStop" | "quit">;
   /** Each pause of the download shortcut the window asked for, in order: whether paused. */
   readonly hotkeyPauses: ReadonlyArray<boolean>;
+  /** What the window says the person was asked about, by the ids of `outside`, in order. */
+  readonly outsideDone: ReadonlyArray<string>;
+  /** How many times the window had the system's page opened where the person chooses an app. */
+  readonly chooses: number;
   /** How many times the window asked for the download shortcut as the user's act. */
   readonly hotkeyAsks: number;
   readonly answer: (a: Answer) => void;
@@ -217,6 +232,13 @@ function standInMain() {
   let appRefused: string | undefined;
   const app: Array<"restart" | "forceStop" | "quit"> = [];
   const hotkeyPauses: Array<boolean> = [];
+  const outsideDone: Array<string> = [];
+  let outsides = 0;
+  let opens: { [K in OpensKind]: Opens } = {
+    magnet: { _tag: "unsupported", reason: "checkout" },
+    torrent: { _tag: "unsupported", reason: "checkout" },
+  };
+  let opensKept = false;
   let question: AppQuestion | undefined;
   let numbered = 0;
   const ask = (q: Omit<AppQuestion, "id"> | undefined) => {
@@ -226,7 +248,7 @@ function standInMain() {
   let capture =
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
   let captureRefused: string | undefined;
-  const standIn = { updates: 0, captures: 0, hotkeyAsks: 0 };
+  const standIn = { updates: 0, captures: 0, hotkeyAsks: 0, chooses: 0 };
   let held: Promise<void> | undefined;
   let release: (failed?: boolean) => void = () => {};
   const scheme = location.protocol === "https:" ? "wss:" : "ws:";
@@ -344,6 +366,14 @@ function standInMain() {
     }),
     "arroxy:no-graphics": async () => undefined,
     "arroxy:clipboard-listen": async () => {},
+    "arroxy:outside-listen": async () => {},
+    "arroxy:outside-done": async (id: string) => void outsideDone.push(id),
+    "arroxy:opens": async (op: "state" | "set" | "choose", kind?: OpensKind, on?: boolean) => {
+      if (op === "state") return opens;
+      if (op === "choose") return void standIn.chooses++;
+      if (!opensKept) opens = { ...opens, [kind!]: { _tag: "switch", on: on!, back: true } };
+      return opens[kind!];
+    },
     "arroxy:login-off": async () => loginOff,
     "arroxy:hotkey": async () => {
       if (hotkeyRead === "never") return new Promise<HotkeyState>(() => {});
@@ -438,6 +468,7 @@ function standInMain() {
       picks,
       app,
       hotkeyPauses,
+      outsideDone,
       answer: (a: Answer) => {
         if (a.cookies !== undefined) jar = [...a.cookies];
         if ("pick" in a) picked = a.pick === undefined ? [] : [a.pick];
@@ -464,6 +495,20 @@ function standInMain() {
         if (a.shots !== undefined) shots = a.shots;
         if (a.capture !== undefined) capture = a.capture;
         if ("captureRefused" in a) captureRefused = a.captureRefused;
+        if (a.outside !== undefined)
+          send("arroxy:outside", {
+            id: `outside-${++outsides}`,
+            given:
+              "bytes" in a.outside
+                ? { ...a.outside, bytes: Uint8Array.from(a.outside.bytes) }
+                : a.outside,
+          });
+        if (a.opensKept !== undefined) opensKept = a.opensKept;
+        if (a.opens !== undefined) {
+          opens = a.opens;
+          // As the person comes back from the system's settings.
+          window.dispatchEvent(new Event("focus"));
+        }
         if (a.menu !== undefined) send("arroxy:menu", a.menu);
         if (a.question !== undefined) ask(a.question ?? undefined);
       },
@@ -474,6 +519,11 @@ function standInMain() {
 // Each runs in the page, where the stand-in is `window.standIn`.
 type G = { standIn: StandIn };
 
+/** What the window said the person was asked about. */
+export const outsideDone = (p: Page) =>
+  p.evaluate(() => (globalThis as unknown as G).standIn.outsideDone);
+/** How many times the window had the system's page opened where the person chooses an app. */
+export const chooses = (p: Page) => p.evaluate(() => (globalThis as unknown as G).standIn.chooses);
 /** The toasts the window last asked Explore to show over its page. */
 export const toastsOver = (p: Page) =>
   p.evaluate(() => (globalThis as unknown as G).standIn.over());

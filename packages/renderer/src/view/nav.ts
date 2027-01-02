@@ -8,6 +8,8 @@ import type { LineId } from "./siteProfile";
 
 export type Screen =
   | "queue"
+  // What is downloaded from other people by BitTorrent, and shared with them.
+  | "torrents"
   | "library"
   | "profiles"
   | "signIns"
@@ -90,6 +92,8 @@ export type SettingsAt =
   | "limits"
   | "hotkey"
   | "command"
+  | "torrents"
+  | `torrents.${string}` // one setting of theirs, by its key
   | `limits.${string}` // one site's, by its key
   | `choice.${string}`
   | `site_key.${string}`;

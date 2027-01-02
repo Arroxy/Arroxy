@@ -31,6 +31,7 @@ import {
   QueueRecord,
   queueCounted,
   ResultRecord,
+  TorrentRecord,
   TaskRecord,
 } from "@arroxy/contract/records";
 import { knownAccent, knownContrast, knownGlass, knownTheme } from "@arroxy/client/themes";
@@ -61,6 +62,8 @@ import type {
   LibraryItem,
   TextAt,
   OwnFolder,
+  Torrent,
+  TorrentCategory,
   AiAnswer,
   AiChat,
   FileOwner,
@@ -211,11 +214,16 @@ const devicePrefs = [
   "sidebarHidden",
   "searchOn",
   "namesOn",
+  "quickProfiles",
 ] as const satisfies ReadonlyArray<Pref>;
 
 // Those shown as the person left them before the core has them: a list, sent
 // whole, so that each change builds on the one before it.
-const shownAtOnce = ["sidebarOrder", "sidebarHidden"] as const satisfies ReadonlyArray<Pref>;
+const shownAtOnce = [
+  "sidebarOrder",
+  "sidebarHidden",
+  "quickProfiles",
+] as const satisfies ReadonlyArray<Pref>;
 
 /** `pending`: this window's changes that `d` doesn't hold yet (`heldPrefs`). */
 const prefsOf = (
@@ -247,6 +255,7 @@ const prefsOf = (
     zoom: number;
     searchOn: string;
     namesOn: string;
+    quickProfiles: ReadonlyArray<string>;
   }>;
   // Until the core answers, the colours, text, language, zoom and sidebar it last gave.
   const kept = d === undefined ? lastShown() : undefined;
@@ -276,6 +285,7 @@ const prefsOf = (
     sidebarHidden: spec.sidebarHidden ?? d?.shipped.sidebarHidden ?? kept?.sidebarHidden ?? [],
     searchOn: spec.searchOn ?? d?.shipped.searchOn,
     namesOn: spec.namesOn ?? d?.shipped.namesOn,
+    quickProfiles: spec.quickProfiles ?? d?.shipped.quickProfiles,
     userSet: new Set<Pref>([
       ...devicePrefs.filter((k) => spec[k] !== undefined),
       ...(engine === null ? [] : (["searchEngine"] as const)),
@@ -574,6 +584,7 @@ const shell: Shell | undefined = shellBridge && {
   app: shellBridge.app,
   tray: shellBridge.tray,
   login: shellBridge.login,
+  opens: shellBridge.opens,
   hotkey: shellBridge.hotkey,
   notifications: shellBridge.notifications,
   versions: shellBridge.versions,
@@ -1004,6 +1015,16 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
     textModels: async () => {
       const r = await call("find", { of: { _tag: "text_model", where: {} } });
       return (r as { readonly records?: ReadonlyArray<TextModel> }).records ?? [];
+    },
+    getTorrent: async (id) => {
+      const r = await call("get", { ref: { _tag: "torrent", id } });
+      return (r as { _tag?: unknown })._tag === "absent"
+        ? undefined
+        : (read(TorrentRecord, r) as Torrent);
+    },
+    getSetting: async (key) => {
+      const r = await call("get", { ref: { _tag: "setting", key } });
+      return (r as { _tag?: unknown })._tag === "absent" ? undefined : (r as Setting);
     },
     getResult: async (id) =>
       read(ResultRecord, await call("get", { ref: { _tag: "result", id } })) as Result,
@@ -2225,6 +2246,67 @@ export function useOwnFolders(): ReadonlyArray<OwnFolder> | undefined {
         : ([...set.records.values()] as unknown as ReadonlyArray<OwnFolder>),
     [set],
   );
+}
+
+const torrents = "torrents";
+const allTorrents = { _tag: "torrent", where: {} };
+/** Every torrent, kept current while the calling component shows them, as `useOwnFolders` is. */
+export function useTorrents(): ReadonlyArray<Torrent> | undefined {
+  const l = useCore();
+  useEffect(() => l.follow(torrents, allTorrents), [l]);
+  const set = useSyncExternalStore(l.subscribe, () => l.get().sets[torrents]);
+  return useMemo(
+    () =>
+      set === undefined || set.refused !== undefined
+        ? undefined
+        : ([...set.records.values()] as unknown as ReadonlyArray<Torrent>),
+    [set],
+  );
+}
+const torrentCategories = "torrentCategories";
+const allCategories = { _tag: "torrent_category", where: {} };
+/** Every category of torrents by name, kept current as `useTorrents` is. */
+export function useTorrentCategories(): ReadonlyArray<TorrentCategory> | undefined {
+  const l = useCore();
+  useEffect(() => l.follow(torrentCategories, allCategories), [l]);
+  const set = useSyncExternalStore(l.subscribe, () => l.get().sets[torrentCategories]);
+  return useMemo(
+    () =>
+      set === undefined || set.refused !== undefined
+        ? undefined
+        : ([...set.records.values()] as unknown as ReadonlyArray<TorrentCategory>),
+    [set],
+  );
+}
+/**
+ * The torrent `id` names, followed while the calling component shows it, one only looked at
+ * too, which no list holds: undefined until it is read, or for no `id`; null once it isn't there.
+ */
+export function useTorrentNow(id: string | undefined): Torrent | null | undefined {
+  const l = useCore();
+  const name = id === undefined ? undefined : `torrent ${id}`;
+  useEffect(
+    () => (name === undefined ? undefined : l.follow(name, { _tag: "torrent", id })),
+    [l, name, id],
+  );
+  const set = useSyncExternalStore(l.subscribe, () =>
+    name === undefined ? undefined : l.get().sets[name],
+  );
+  return set === undefined || set.refused !== undefined
+    ? undefined
+    : (([...set.records.values()][0] as unknown as Torrent | undefined) ?? null);
+}
+/** How many torrents `is` says yes to; where the core has none (`on`), it is asked nothing. */
+export function useTorrentCount(is: (t: Torrent) => boolean, on = true): number {
+  const l = useCore();
+  useEffect(() => (on ? l.follow(torrents, allTorrents) : undefined), [l, on]);
+  // A number alone, as the torrents themselves change every second.
+  return useSyncExternalStore(l.subscribe, () => {
+    const set = on ? l.get().sets[torrents] : undefined;
+    return set === undefined || set.refused !== undefined
+      ? 0
+      : [...set.records.values()].filter((t) => is(t as unknown as Torrent)).length;
+  });
 }
 
 /**

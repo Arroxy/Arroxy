@@ -183,7 +183,6 @@
       "music-albums": "Albumy z YouTube Music, które w Twoim kraju można odtwarzać tylko z kontem, są teraz pobierane w całości, jeśli zezwolisz Arroxy na logowanie w celu uzyskania lepszych plików. Wcześniej większość ich utworów była oznaczana jako usunięta."
     },
     "v1_4_0": {
-      "before-you-start": "Na serwerze i w skryptach Arroxy po tej aktualizacji nie rozpocznie żadnego nowego pobierania, dopóki ktoś raz nie potwierdzi, że rozumie, do czego służy Arroxy: uruchom arroxy terms, a w skrypcie arroxy terms --yes, albo ustaw ARROXY_TERMS=understood tam, gdzie działa Arroxy; możesz to zrobić jeszcze przed aktualizacją. W oknie zapyta o to jeden raz osobna strona, a dodane wcześniej pobierania będą trwać dalej.",
       "library_lead": "Biblioteka.",
       "library": "Biblioteka, nowa strona na pasku bocznym, pokazuje to, co zostało pobrane, także to, co później usunięto z listy „Pobieranie”: każdy film, utwór lub dokument, a każdą playlistę, album lub kurs jako jedną pozycję. Aplikacje, archiwa i inne pliki znajdziesz po wybraniu filtra „Pliki” z boku. Otwórz film lub utwór, aby go odtworzyć oraz przejść do jego kanału, listy i transkrypcji. Ekran „Pobieranie” pozostał tam, gdzie był.",
       "own-folders_lead": "Twoje własne foldery i kursy w nich.",

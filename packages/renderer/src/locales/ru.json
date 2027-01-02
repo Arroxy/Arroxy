@@ -2549,7 +2549,6 @@
     "direct": "Напрямую",
     "proxy": "Через прокси",
     "proxyAddress": "Адрес прокси",
-    "torrents": "Торренты",
     "version": "Версия {version}",
     "progress": "{done} из {total}",
     "update": {

@@ -2549,7 +2549,6 @@
     "direct": "Directamente",
     "proxy": "A través de un proxy",
     "proxyAddress": "Dirección del proxy",
-    "torrents": "Torrents",
     "version": "Versión {version}",
     "progress": "{done} de {total}",
     "update": {

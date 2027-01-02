@@ -54,7 +54,7 @@ const saved = fileURLToPath(
 
 export const termsAfterUpdate: Scenario = {
   about:
-    "a core just updated from 1.3.1, which didn't say yet what Arroxy is for: a page over the window says it before anything new downloads",
+    "a core just updated from 1.3.1, which didn't say yet what Arroxy is for: a page over the window says it before anything added there downloads",
   termsUnread: true,
   daemon: (folder) => {
     const data = path.join(folder, "data"); // the daemon's (scenarios.ts)

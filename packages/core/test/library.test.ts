@@ -389,9 +389,16 @@ const setupOn = (o: { readonly unwatched?: true } = {}) =>
             holds.asked.push(lists);
             return holds.items;
           }),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        Effect.sync(() => torrents.tops),
       );
     // The look-in folders the user added, and each folder Library listed.
     const lookIn = { folders: [] as ReadonlyArray<string> };
+    const torrents = { tops: [] as ReadonlyArray<string> }; // where torrents lie
     const tagged: Array<string> = [];
     const tagging: { on?: (file: string) => void } = {};
     const lists: Array<string> = [];
@@ -495,6 +502,7 @@ const setupOn = (o: { readonly unwatched?: true } = {}) =>
       sandbox,
       watches,
       lookIn,
+      torrents,
       lists,
       holds,
     };
@@ -3969,6 +3977,31 @@ it.effect(
       moveTo(to, renamed);
       expect(yield* search).toBe(renamed);
     }),
+);
+
+// Taken for the download, it would go to the trash with it while it is shared.
+it.effect("a missing download never takes a torrent's file, not even one the person picks", () =>
+  Effect.gen(function* () {
+    const s = yield* setup;
+    yield* s.library.begin(s.making("t1"), 1);
+    const one = yield* s.deliver("t1", "One", big("one"));
+    const was = one.files[0]!.path;
+    const away = path.join(s.dir, "away.mp4");
+    const inFolder = path.join(s.folder, "Talks", "more", "One.mp4");
+    const alone = path.join(s.folder, "Alone.mp4");
+    fs.mkdirSync(path.dirname(inFolder), { recursive: true });
+    for (const to of [inFolder, alone]) fs.copyFileSync(was, to);
+    moveTo(was, away);
+    s.torrents.tops = [path.join(s.folder, "talks"), alone];
+    for (const picked of [undefined, inFolder, alone]) {
+      yield* s.library.locate(one.result, picked, false);
+      expect((yield* s.library.resultRecord(one.result))!["state"]).toBe("not_found");
+    }
+    // One beside them is anybody's.
+    s.torrents.tops = [path.join(s.folder, "talks")];
+    yield* s.library.locate(one.result, undefined, false);
+    expect(pathOf((yield* s.library.resultRecord(one.result)) as Rec)).toBe(alone);
+  }),
 );
 
 // Another result or a delivery can take a file between the search and the

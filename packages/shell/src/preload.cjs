@@ -143,6 +143,22 @@ const arroxyShell = {
       return stop;
     },
   },
+  // What the system has the app open (outside.ts): `on` hears each, and tells
+  // the shell the page listens, so what came before it did comes.
+  outside: {
+    on: (f) => {
+      const stop = listen("arroxy:outside", f);
+      void invoke("arroxy:outside-listen");
+      return stop;
+    },
+    done: (id) => invoke("arroxy:outside-done", id),
+  },
+  // Which app the system opens magnet links and torrent files with (opener.ts).
+  opens: {
+    state: () => invoke("arroxy:opens", "state"),
+    set: (kind, on) => invoke("arroxy:opens", "set", kind, on),
+    choose: () => invoke("arroxy:opens", "choose"),
+  },
   // The app menu's items that show a place in the window (menu.ts): `on`
   // hears each, answering a function that stops listening.
   menu: {

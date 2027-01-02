@@ -2549,7 +2549,6 @@
     "direct": "直接连接",
     "proxy": "通过代理",
     "proxyAddress": "代理地址",
-    "torrents": "种子",
     "version": "版本 {version}",
     "progress": "已下载 {done}，共 {total}",
     "update": {

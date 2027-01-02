@@ -13,15 +13,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useText } from "@/i18n";
 import { useGo } from "@/view/nav";
-import {
-  canHide,
-  type Entry,
-  entryName,
-  isScreen,
-  movedBy,
-  type ScreenEntry,
-  useSidebarEntries,
-} from "@/view/sidebarEntries";
+import { canHide, type Entry, entryName, isScreen, useSidebarEntries } from "@/view/sidebarEntries";
+import { movedBy, type ScreenEntry } from "@/view/sidebarOrder";
 
 /** `onContextMenu` goes on the sidebar, whose entries each say which they are (`data-entry`), and `menu` beside them. */
 export function useEntryMenu() {

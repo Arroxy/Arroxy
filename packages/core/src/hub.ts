@@ -41,6 +41,10 @@ export interface Change {
     | "ai_service"
     | "ai_chat"
     | "ai_answer"
+    // Torrents', by its id (torrents/torrents.ts).
+    | "torrent"
+    // A category of theirs, by its id (torrents/categories.ts).
+    | "torrent_category"
     // Sites': whether a site lets Arroxy in, and who waits there, by its key.
     | "gate";
   readonly key: string;

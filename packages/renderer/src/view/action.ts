@@ -487,11 +487,17 @@ export function useAct(task?: string) {
     // A folder or a file on the core's computer the person picks, such as
     // another folder for a download or a cookies.txt file, starting
     // at what the call holds there. A cancel sends nothing; a typed path
-    // the core refuses its dialog says why, a picked one a toast.
+    // the core refuses its dialog says why, a picked one a toast. Several records
+    // that each take a folder get the one that is picked.
     const open = openPicks(a, fills);
     const slot = open[0];
     if (slot === undefined) return counted(a, await said(sendAsked(s, a, standing), tell));
-    if (open.length > 1)
+    if (
+      open.length > 1 &&
+      open.some(
+        (o) => o.need !== "folder" || o.at.slice(2).join("/") !== slot.at.slice(2).join("/"),
+      )
+    )
       return void s.toast({ key: "action.cantHere", values: { action: x.action(a) } });
     const held = slotValue(a, slot);
     let missed: ReturnType<typeof notFoundToast>;
@@ -503,7 +509,10 @@ export function useAct(task?: string) {
       use: async (path) => {
         picked = path;
         sent = latest?.() ?? a;
-        const r = await s.send(sent, [...standing, { at: slot.at, value: path }]);
+        const r = await s.send(sent, [
+          ...standing,
+          ...open.map((o) => ({ at: o.at, value: path })),
+        ]);
         const no = unsavedIn(r);
         missed = notFoundToast(r);
         return no ? { unsaved: no } : { done: r };

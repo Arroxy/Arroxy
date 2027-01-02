@@ -216,7 +216,10 @@ const ownedFields = (node: Node, off: OffParts): ReadonlyArray<string> => {
 };
 // Whether a value is an off ref, or can't be given without one, as what it needs is.
 const needsOff = (v: unknown, off: OffParts): boolean => {
-  if (!isNode(v) || !isNode(v["properties"])) return false;
+  if (!isNode(v)) return false;
+  // A list of such things.
+  if (isNode(v["items"])) return needsOff(v["items"], off);
+  if (!isNode(v["properties"])) return false;
   const p = v["properties"];
   return (
     off.refs.has(onlyTag(v) ?? "") ||
@@ -360,7 +363,12 @@ const servedCodes = (off: OffParts, schema: Node) => {
             ? !gone(c.enum) && !offValues(c.enum, off).has(c.code)
             : !off.codes.has(c.code),
     )
-    .map((c) => ({ ...c, params: strip(c.params, off, "") }));
+    .map((c) => ({
+      ...c,
+      // Nor is an action said to be on a record nobody is served.
+      ...("on" in c ? { on: c.on.filter((t) => !off.refs.has(t)) } : {}),
+      params: strip(c.params, off, ""),
+    }));
 };
 
 /**

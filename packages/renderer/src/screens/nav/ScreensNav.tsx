@@ -17,6 +17,7 @@ import {
   Library,
   Lightbulb,
   type LucideIcon,
+  Magnet,
   MessageSquare,
   Rocket,
   ScrollText,
@@ -40,14 +41,16 @@ import {
   SidebarSeparator,
 } from "@/components/ui/sidebar";
 import { useText } from "@/i18n";
-import { useOff } from "@/store";
+import { useOff, useTorrentCount } from "@/store";
+import { groupOf } from "@/view/torrents";
 import { cn } from "@/lib/utils";
 import { lastShown } from "@/view/openText";
 import { useTopOfSidebar } from "@/view/topRow";
 import { ComingNav } from "@/screens/coming/ComingNav";
 import { Busy, useTextsAsk } from "@/screens/transcripts/make/TextsLine";
 import { type At, type Screen, useFeedbackPane } from "@/view/nav";
-import { type ScreenEntry, screenOf, useSidebarEntries } from "@/view/sidebarEntries";
+import { screenOf, useSidebarEntries } from "@/view/sidebarEntries";
+import type { ScreenEntry } from "@/view/sidebarOrder";
 import { tipControl } from "@/view/tipControl";
 
 /** The tip of a screen's button, for those that have one. */
@@ -57,6 +60,7 @@ const tipOf: { readonly [S in Screen]?: typeof TipId.strict.Type } = {
 };
 const icons: Readonly<Record<ScreenEntry, LucideIcon>> = {
   downloads: Download,
+  torrents: Magnet,
   library: Library,
   transcripts: ScrollText,
   profiles: SlidersHorizontal,
@@ -91,6 +95,10 @@ export function ScreensNav({
   const top = useTopOfSidebar();
   const x = useText();
   const off = useOff();
+  const torrentsNeed = useTorrentCount(
+    (t) => groupOf(t) === "need",
+    off?.has("torrents") === false,
+  );
   const { screens, shows } = useSidebarEntries();
   const textsAsk = useTextsAsk() > 0;
   const nav = screens.map((entry) => {
@@ -99,7 +107,7 @@ export function ScreensNav({
       entry,
       id,
       icon: icons[entry],
-      badge: id === "queue" ? needs : 0,
+      badge: id === "queue" ? needs : id === "torrents" ? torrentsNeed : 0,
       shown: shows(entry, screen === id || (id === "transcripts" && textsAsk)),
     };
   });

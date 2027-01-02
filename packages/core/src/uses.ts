@@ -213,9 +213,10 @@ const agentOf = (name = ""): string => {
 
 // A setting's mark by its key: a site's key names its site, so every site's
 // goes as one.  The answer to reports themselves is no news in a report, and
-// whether a person has read what Arroxy is for stays on their computer.
+// whether a person has read what Arroxy is for stays on their computer.  So
+// does how they use torrents: what reports say names none of it.
 const settingName = (key: string): string | undefined =>
-  key === "usage_reports" || key === "terms"
+  key === "usage_reports" || key === "terms" || key.startsWith("torrents.")
     ? undefined
     : key.startsWith("site_key.")
       ? "site_key"
@@ -244,6 +245,7 @@ const deviceNames = {
   sidebarHidden: "sidebar_hidden",
   searchOn: "search_on",
   namesOn: "names_on",
+  quickProfiles: "quick_profiles",
 } as const satisfies { readonly [K in DevicePref]: string };
 
 /** One thing's name, and a short fingerprint of the value it stands at, which tells a later value from it and is too short to tell the value by. */

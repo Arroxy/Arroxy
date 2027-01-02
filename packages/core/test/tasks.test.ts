@@ -1673,7 +1673,7 @@ const setup = Effect.gen(function* () {
           }),
         itemFailed: (code) => Effect.sync(() => void failedCodes.push(code)),
         holdProgress: (hold) => holdProgress.get(hold.code),
-        waitsForTerms: (added) => waitsForTerms(terms.asked, added),
+        waitsForTerms: (client, added) => waitsForTerms(terms.asked, client, added),
         driveIs: (p) =>
           Effect.sync(() =>
             under(writing, p) ? "writing" : under(quiet, p) ? "silent" : "answers",
@@ -25533,7 +25533,7 @@ it.effect(
 );
 
 it.effect(
-  "while nobody has read what Arroxy is for, a new download is looked up and waits for a person whatever Start now or its start time says, as does a link pasted before and downloaded after, one added before goes on, and the answer starts them",
+  "while nobody has read what Arroxy is for, a new download added in the window or by the app is looked up and waits for a person whatever Start now or its start time says, as does a link pasted before and downloaded after, one added before or by any other client goes on, and the answer starts them",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -25560,17 +25560,23 @@ it.effect(
       });
       // A person looks at the paste, so it is looked up first.
       yield* h.probe(rich({ link: "https://fake.test/three" }), "fake", "three");
-      // A script's look-up, beside the person's paste.
-      const looked = yield* h.tasks.add(
-        {
-          inputs: [{ _tag: "link", url: "https://fake.test/four" }],
-          choices: { folder, "embed.cover": false },
-          facts: { lookUp: true },
-        } as never,
-        { ...h.session, client: "cli", id: "script" } as never,
-      );
-      const answered = (looked as Rec)["tasks"][0]["id"] as string;
-      yield* h.probe(rich({ link: "https://fake.test/four" }), "fake", "four");
+      // The app's look-ups, beside the window's paste.
+      const lookUp = (name: string) =>
+        Effect.gen(function* () {
+          const link = `https://fake.test/${name}`;
+          const r = (yield* h.tasks.add(
+            {
+              inputs: [{ _tag: "link", url: link }],
+              choices: { folder, "embed.cover": false },
+              facts: { lookUp: true },
+            } as never,
+            { ...h.session, client: "shell", id: name } as never,
+          )) as Rec;
+          yield* h.probe(rich({ link }), "fake", name);
+          return { key: r["key"] as string, id: r["tasks"][0]["id"] as string };
+        });
+      const answered = (yield* lookUp("four")).id;
+      const scripts = yield* lookUp("five");
       yield* TestClock.adjust("1 second");
       h.terms.asked = { since: (yield* now) - 1 };
 
@@ -25597,6 +25603,25 @@ it.effect(
       yield* TestClock.adjust("2 hours");
       yield* unread(later);
       expect(yield* Queue.size(h.fetches)).toBe(0);
+
+      // No page is shown there, one of a kind still to come included.
+      for (const client of ["cli", "mcp", "extension", "telegram"]) {
+        const link = `https://fake.test/${client}`;
+        const r = (yield* h.tasks.add(
+          {
+            inputs: [{ _tag: "link", url: link }],
+            choices: { folder, "embed.cover": false },
+          } as never,
+          { ...h.session, client, id: client } as never,
+        )) as Rec;
+        yield* h.probe(rich({ link }), "fake", client);
+        expect((yield* Queue.take(h.fetches)).step.task).toBe(r["tasks"][0]["id"]);
+      }
+      // Nor does what the app only looked up, once a script downloads it.
+      const script = { ...h.session, client: "cli", id: "script" } as never;
+      yield* h.tasks.writeAdd(scripts.key, { accept: {} }, undefined, script, false);
+      expect((yield* Queue.take(h.fetches)).step.task).toBe(scripts.id);
+      yield* unread(later);
 
       h.terms.asked = undefined;
       yield* h.dispatcher.wake(termsKey);

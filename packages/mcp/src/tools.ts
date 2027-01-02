@@ -670,10 +670,14 @@ const songsRead = (args: Obj): { readonly payload: Obj; readonly told: Obj } => 
   };
 };
 
+// What becomes of a torrent among an add's links, once a release downloads them.
+const addsTorrents = offInRelease.includes("torrents")
+  ? ""
+  : " A magnet link, or the address of a torrent file, becomes a torrent, which the answer names in torrents: wait on its ref as on a task's.";
 /** The add tool; `searches`: with searches for words, and a song list's songs. */
 export const addTool = (searches: boolean): Tool => ({
   name: "add",
-  description: `Download links: add one or more links, a playlist or channel${searches ? `, or words to search a site for ({"_tag":"search","words":"…"}, with on for another site than the person's own)` : ""}, to Arroxy's queue. A key is required, so a retried call never adds twice. ${FOLLOW} A big add answers its first tasks, and made.of lists all of them through find. An action on a downloaded file (a result's trim, extract audio, convert) is an add too: one that would change the file itself, sending the old one to the OS trash, is refused would_delete: send that action's call through delete.`,
+  description: `Download links: add one or more links, a playlist or channel${searches ? `, or words to search a site for ({"_tag":"search","words":"…"}, with on for another site than the person's own)` : ""}, to Arroxy's queue. A key is required, so a retried call never adds twice. ${FOLLOW} A big add answers its first tasks, and made.of lists all of them through find. An action on a downloaded file (a result's trim, extract audio, convert) is an add too: one that would change the file itself, sending the old one to the OS trash, is refused would_delete: send that action's call through delete.${addsTorrents}`,
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,
@@ -862,9 +866,11 @@ const written = async (
   if (things && own["dryRun"] !== true) {
     const of = await resultsAsked(own, find);
     if (of === "mixed")
-      throw new Bad("remove results, whose files go to the trash, in a call of their own");
+      throw new Bad(
+        "remove results, or torrents whose files go to the trash, in a call of their own",
+      );
     if (of === "many")
-      throw new Bad(`remove at most ${MOST} results in one call, since the person is asked`);
+      throw new Bad(`remove at most ${MOST} of them in one call, since the person is asked`);
     if (of?.named !== undefined) {
       const report = makesTexts(schema())
         ? (unwrap(await answer(core, "remove", { ...of.payload, dryRun: true }, signal)) as Obj)

@@ -139,7 +139,6 @@ const aims = {
   download: "[data-aim=download] button",
   /** The Download's ▾. */
   more: "[data-aim=download] button + button",
-  profile: "[data-add-bar] [data-names]",
   chooseFirst: "[data-aim=choose] button",
   several: "[data-aim=several] button",
   /** The picked item of another app's menu. */
@@ -470,25 +469,21 @@ export const scenes: Record<Feature, Scene> = {
     },
   },
   sound: {
-    length: 10_000,
+    length: 8500,
     still: 2200,
     play: (t, x) => {
       const { train } = things(x);
-      const audio = x.t("code.value.BuiltInCode.audio");
       return {
-        box: t < 6000 ? train : undefined,
-        ...(during(t, 3100, 6000) ? { profile: "audio" as const } : {}),
-        open: during(t, 1200, 3400) ? aims.profile : undefined,
+        box: t < 4500 ? train : undefined,
+        ...(during(t, 1700, 4500) ? { profile: "audio" as const } : {}),
         aim:
-          t < 1700
-            ? aims.profile
-            : t < 3500
-              ? inPopup(audio)
-              : during(t, 3800, 6000)
-                ? aims.download
-                : undefined,
-        press: during(t, 900, 1200) || during(t, 2900, 3200) || during(t, 5700, 6000),
-        rows: runs(t, { ...train, size: 9.4e6 }, 6000, 8300),
+          t < 2200
+            ? { in: "[data-add-bar]", says: x.t("code.value.BuiltInCode.audio") }
+            : during(t, 2500, 4500)
+              ? aims.download
+              : undefined,
+        press: during(t, 1400, 1700) || during(t, 4200, 4500),
+        rows: runs(t, { ...train, size: 9.4e6 }, 4500, 6800),
       };
     },
   },

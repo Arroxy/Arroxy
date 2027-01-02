@@ -780,9 +780,9 @@ export interface TasksEnv {
   // included, but no look-up still waiting for its Download, which nobody
   // asked to have yet.
   readonly itemFailed?: (code: Failed["code"]) => Effect.Effect<void>;
-  // Whether a download asked for then waits for a person to read what
-  // Arroxy is for (terms.ts); none waits where this is left out.
-  readonly waitsForTerms?: (added: Micros) => boolean;
+  // Whether a download this kind of client asked for then waits for a person to
+  // read what Arroxy is for (terms.ts); none waits where this is left out.
+  readonly waitsForTerms?: (client: string, added: Micros) => boolean;
   // How far a hold has come where its owner shows any, as a tool being
   // set up does, read each time the task's view is built.
   readonly holdProgress?: (hold: Hold) => Progress | undefined;
@@ -1131,6 +1131,7 @@ interface AddRow {
   readonly client: string;
   readonly added: number;
   readonly taken: Micros | null; // when what it had only looked up was last downloaded
+  readonly taken_client: string | null; // by which client
   readonly want: string | null;
   readonly want_at: number | null;
   readonly want_device: string | null;
@@ -12885,14 +12886,15 @@ export const makeTasks = (
       tryNow: false,
     }) satisfies Hold;
   // Until a person has read what Arroxy is for, each such step of a new
-  // download waits too, and nothing but that answer passes it: neither Start
-  // now nor its start time coming.  Tasks answers it, so the step never reaches
-  // its site's gate (ARCHITECTURE.md, What Arroxy asks by itself, "One question
-  // holds new downloads").  What works on a file the person has is no new
-  // download.
+  // download added in the window waits too, and nothing but that answer passes
+  // it: neither Start now nor its start time coming.  Tasks answers it, so the
+  // step never reaches its site's gate (ARCHITECTURE.md, What Arroxy asks by
+  // itself, "One question holds what the window adds").  What works on a file
+  // the person has is no new download.
   const termsUnread = (t: TaskFacts, a: AddRow) =>
     Effect.gen(function* () {
-      if (env.waitsForTerms?.(a.taken ?? a.added) !== true) return undefined;
+      if (env.waitsForTerms?.(a.taken_client ?? a.client, a.taken ?? a.added) !== true)
+        return undefined;
       if (t.of_result !== null || resultOf(t) !== undefined) return undefined;
       if (stateOf(t) !== "queued" && !isListTask(t)) return undefined;
       return {
@@ -21308,6 +21310,7 @@ export const makeTasks = (
                   // answer that decides a look-up takes it as Download does.
                   const taken = undecided && decided ? yield* stamp : null;
                   yield* sql`UPDATE tasks_adds SET taken = coalesce(${taken}, taken),
+                    taken_client = coalesce(${taken === null ? null : session.client}, taken_client),
                     revision = revision + 1 WHERE key = ${a.key}`;
                   // The how many it answered, whose size it asked: the walk
                   // bounds the list no further while that is the how many in
@@ -22599,7 +22602,8 @@ export const makeTasks = (
         const yes = p.accept?.sizeOk;
         const by = { device: session.device, client: session.client };
         if (!dry)
-          yield* sql`UPDATE tasks_adds SET taken = ${yield* stamp}, revision = revision + 1
+          yield* sql`UPDATE tasks_adds SET taken = ${yield* stamp}, taken_client = ${session.client},
+            revision = revision + 1
             WHERE key = ${key}`;
         for (const c of covered) {
           const { t } = c;

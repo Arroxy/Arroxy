@@ -183,7 +183,6 @@
       "music-albums": "Los álbumes de YouTube Music que en tu país solo se reproducen con una cuenta ahora se descargan completos si permites que Arroxy inicie sesión para obtener archivos mejores. Antes, la mayoría de sus pistas aparecían como eliminadas."
     },
     "v1_4_0": {
-      "before-you-start": "En un servidor o en scripts, después de esta actualización Arroxy no inicia ninguna descarga nueva hasta que alguien haya dicho una vez que entiende para qué sirve Arroxy: ejecuta arroxy terms, o en un script arroxy terms --yes, o define ARROXY_TERMS=understood donde se ejecuta Arroxy, algo que puedes hacer antes de actualizar. En la ventana, una página lo pregunta una sola vez, y las descargas que ya habías agregado siguen en marcha.",
       "library_lead": "Una Biblioteca.",
       "library": "«Biblioteca», una página nueva en la barra lateral, muestra lo que descargaste, también lo que después quitaste de la lista de Descargas: cada video, canción o documento, y cada lista de reproducción, álbum o curso como un solo elemento. Las aplicaciones, los archivos comprimidos y otros archivos están en «Archivos», en los filtros que hay a un lado. Abre un video o una canción para reproducirlos y acceder a su canal, su lista y su transcripción. Descargas sigue donde estaba.",
       "own-folders_lead": "Tus propias carpetas, y cursos en ellas.",

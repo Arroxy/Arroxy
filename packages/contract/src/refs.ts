@@ -60,6 +60,7 @@ import {
   TextModelId,
   TextState,
 } from "./texts.ts";
+import { TorrentCategoryId, TorrentId, TorrentState } from "./torrents.ts";
 import {
   annotate,
   anyOf,
@@ -611,6 +612,8 @@ export const AiServiceOne = tagged("ai_service", { id: AiServiceId });
 // and the file's summary stays.
 export const AiChatOne = tagged("ai_chat", { of: TextOwner });
 export const AiAnswerOne = tagged("ai_answer", { id: AiAnswerId });
+export const TorrentOne = tagged("torrent", { id: TorrentId });
+export const TorrentCategoryOne = tagged("torrent_category", { id: TorrentCategoryId });
 // What a site shows at an address, as the core reads it (ARCHITECTURE.md,
 // Site pages): the address any link to it may be written as, which the
 // record's canonical form keys.  Only `get` takes it, and a read writes
@@ -757,6 +760,22 @@ export const AiAnswerMany = tagged("ai_answer", {
     { identifier: "AiAnswerWhere" },
   ),
 });
+export const TorrentMany = tagged("torrent", {
+  where: annotate(
+    struct({
+      ids: optDescribed(arr(TorrentId), "These"),
+      state: optDescribed(arr(TorrentState), "In one of these states"),
+      category: optDescribed(arr(OwnText), "In one of these categories, by id or name"),
+      tag: optDescribed(arr(OwnText), "With one of these tags"),
+    }),
+    { identifier: "TorrentWhere" },
+  ),
+});
+export const TorrentCategoryMany = tagged("torrent_category", {
+  where: annotate(struct({ ids: optDescribed(arr(TorrentCategoryId), "These") }), {
+    identifier: "TorrentCategoryWhere",
+  }),
+});
 export const SitePageRowMany = tagged("site_page_row", { where: SitePageRowWhere });
 export const SiteAnswerMany = tagged("site_answer", { where: SiteAnswerWhere });
 export const SiteCommentMany = tagged("site_comment", { where: SiteCommentWhere });
@@ -783,6 +802,8 @@ export const OneRef = annotate(
     AiServiceOne,
     AiChatOne,
     AiAnswerOne,
+    TorrentOne,
+    TorrentCategoryOne,
     GateOne,
     SitePageOne,
     SearchSuggestionsOne,
@@ -821,6 +842,8 @@ export const Ref = annotate(
     TextModelMany,
     AiServiceMany,
     AiAnswerMany,
+    TorrentMany,
+    TorrentCategoryMany,
     GateMany,
     SitePageRowMany,
     SiteCommentMany,
@@ -844,6 +867,8 @@ export const Ref = annotate(
     AiServiceOne,
     AiChatOne,
     AiAnswerOne,
+    TorrentOne,
+    TorrentCategoryOne,
     GateOne,
     SitePageOne,
     SearchSuggestionsOne,
@@ -897,13 +922,24 @@ export const RemovableRef = annotate(
     AiServiceOne,
     AiChatOne,
     ItemOne,
+    TorrentOne,
+    TorrentCategoryOne,
   ]),
   { identifier: "RemovableRef" },
 );
 
 // What `wait` can name: anything whose tasks can settle, and a file, whose
-// transcript being got, made or translated can.
-export const WaitableRef = oneOf([TaskMany, AddMany, TaskOne, AddOne, ResultOne, FoundFileOne]);
+// transcript being got, made or translated can, and torrents.
+export const WaitableRef = oneOf([
+  TaskMany,
+  AddMany,
+  TaskOne,
+  AddOne,
+  ResultOne,
+  FoundFileOne,
+  TorrentOne,
+  TorrentMany,
+]);
 
 // ---- groupBy, per record type.  `levels` is the library type's own levels
 // (show, season; artist, album; …), which the core resolves per library

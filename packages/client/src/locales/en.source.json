@@ -426,6 +426,10 @@
       "text": "Delivered as {name}: the name was taken",
       "note": "Notice that the file was saved under a different name because the wanted name already existed. {name} is the file name actually used."
     },
+    "sharing_ends": {
+      "text": "{count, plural, one {# torrent is} other {# torrents are}} no longer shared after this",
+      "note": "Notice beside a change of how long torrents are shared, before and after it is made. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. These have been shared as long as the new choice asks for already, so their sharing ends at once. {count} is how many."
+    },
     "program_renamed": {
       "text": "Saved as {name}: your computer runs programs from this folder. If you trust the file, take .download off its name",
       "note": "A line on a finished download, telling why its file got another name. It was saved in a folder whose programs the computer can run by name, so Arroxy added .download to the file's name to keep it from being run by accident. {name} is the new file name, such as setup.exe.download. Keep .download as written, with its dot: it is the ending to remove."
@@ -691,8 +695,12 @@
       "note": "Notice confirming anonymous usage reports are on. It says what is sent: the version; how and when Arroxy was installed (the way, such as an installer or a package manager, and roughly how long ago); the system and language; for each site roughly how often downloads worked there, why some of them failed (only the sort of reason, such as the connection or a needed sign-in), and whether the person was signed in there; how the site answered (the same site: for example, it served the download, asked Arroxy to slow down or refused it), and whether Arroxy had what the site asked it for (programs exchange it: the person never sees it or gives it); and how setting up Arroxy's own tools (the programs it runs, such as yt-dlp) went. Then how the person uses Arroxy, where \"by name only\" covers all that follows: only names are sent, of the features and buttons they used (the command line and AI agent apps such as Claude or Cursor count as features), of the sorts of things they downloaded (video, sound, pictures, or any other files, and of those other files alone their type, such as ZIP or PDF, never which ones), of the settings they changed, and of the requests Arroxy itself makes of the person: whether one came up in the window, and whether the person said yes to it (\"got a yes\"). The server the reports reach also counts countries, from the connection. Keep it short. The reports never hold links, files, sign-ins or a setting's value: say it of the reports, not of Arroxy, since feedback can carry links."
     },
     "terms_unanswered": {
-      "text": "New downloads wait until you have read what Arroxy is for and what is up to you{updated, select, true {. Downloads you already added keep running} other {}}",
-      "note": "Notice in the list of messages while nobody has read the page that says what Arroxy is for and what is up to the person, which must be read once before anything new downloads. {updated} is true for someone who used Arroxy before this page existed. The button beside it, or a command, shows the page."
+      "text": "Downloads you add in Arroxy's window wait until you have read what Arroxy is for and what is up to you{updated, select, true {. Downloads you already added keep running} other {}}",
+      "note": "Notice in the window's list of messages while nobody has read the page that says what Arroxy is for and what is up to the person, which must be read once before anything added in the window downloads. {updated} is true for someone who used Arroxy before this page existed. The button beside it shows the page."
+    },
+    "terms_note": {
+      "text": "By using Arroxy, you agree to download only what you have the right to. Full terms: {page}",
+      "note": "Shown once, in a terminal or by an AI agent, under the first download added there. It asks nothing. {page} is a web address and stays as it is."
     },
     "download_folder_unanswered": {
       "text": "Where should downloads go? Until you answer, each goes to your usual folder for its kind, such as your videos or music folder",
@@ -873,6 +881,10 @@
     "note_saved": {
       "text": "Saved in your notes: {path}",
       "note": "Notice after words, a picture or a part of a video were saved to the person's notes. {path} is the note's file."
+    },
+    "torrents_move": {
+      "text": "{count, plural, =0 {None of its torrents move} one {# torrent moves} other {# torrents move}}{stay, plural, =0 {} one {, # stays where you put it} other {, # stay where you put them}}",
+      "note": "Notice after a category of torrents got another folder and its files were to go along. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. {count} is how many move, {stay} how many stay, as the person had put them in some other folder."
     }
   },
   "hold": {
@@ -2288,6 +2300,54 @@
     "play_file": {
       "text": "Play in Arroxy",
       "note": "Button or menu line on a video or a sound file; plays it in Arroxy's own window, not in another app."
+    },
+    "stop_sharing": {
+      "text": "Stop sharing",
+      "note": "Button on a torrent. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. It is downloaded, and Arroxy stops sending it to others."
+    },
+    "share_again": {
+      "text": "Share again",
+      "note": "Button on a torrent. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. Its sharing had ended; Arroxy sends it to others again."
+    },
+    "check_files": {
+      "text": "Check the files",
+      "note": "Button on a torrent. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. Arroxy reads its files and compares them with what they should be."
+    },
+    "ask_for_peers": {
+      "text": "Ask for more peers now",
+      "note": "Button on a torrent. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. Arroxy asks at once for more people to download from or send to. 'Peer' is the word every torrent app uses."
+    },
+    "mend_torrent": {
+      "text": "Download what is missing or changed",
+      "note": "Button on a torrent. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. Files of it are gone or were changed since they were downloaded."
+    },
+    "move_files": {
+      "text": "Move files…",
+      "note": "Button on a torrent. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. Asks for a folder, moves the files there, and goes on from there. The ellipsis says it asks first."
+    },
+    "save_torrent_file": {
+      "text": "Save the torrent file…",
+      "note": "Menu item on a torrent. A torrent is a set of files that people who have them send each other; its torrent file is the small file that says what is in it and whom to ask for it. Asks for a folder and saves that file there. The ellipsis says it asks first."
+    },
+    "leave_in_place": {
+      "text": "Leave the files where they are",
+      "note": "Button on a torrent whose files are being moved to another folder, or wait to be. The move is called off, and the files stay in the folder they were in."
+    },
+    "remove_torrent": {
+      "text": "Remove, and keep its files",
+      "note": "Button on a torrent. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. Takes it off the list; no file is deleted."
+    },
+    "trash_torrent": {
+      "text": "Move its files to the trash",
+      "note": "Button on a torrent, and of the question it asks first. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. Takes it off the list, and the files Arroxy downloaded go to the computer's trash."
+    },
+    "delete_torrent": {
+      "text": "Delete its files for good",
+      "note": "Button on a torrent whose files the computer's trash didn't take, and of the question it asks first. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. Takes it off the list and deletes the files Arroxy downloaded."
+    },
+    "remove_category": {
+      "text": "Remove this category",
+      "note": "Button on a category of torrents, which a person made to keep some torrents together. The torrents in it stay, without a category."
     }
   },
   "action_on": {
@@ -2384,6 +2444,14 @@
     "group_name_taken": {
       "text": "Another group is named {name}",
       "note": "Reason a profile group could not be created or renamed: that name is used. {name} is the group name."
+    },
+    "category_name_taken": {
+      "text": "Another category is named {name}",
+      "note": "Reason a category of torrents could not be created or renamed: that name is used. {name} is the name of the other one."
+    },
+    "sharing_unconfirmed": {
+      "text": "{count, plural, one {# torrent} other {# torrents}} would no longer be shared",
+      "note": "Why a change of how long torrents are shared, asked for by an AI agent, wasn't made: the sharing of these would end at once, and only the person may choose that. {count} is how many."
     },
     "starting_group_kept": {
       "text": "Arroxy's own groups stay; only groups you made can be removed",
@@ -3127,8 +3195,8 @@
       "note": "Line under the heading Before you start."
     },
     "lead_updated": {
-      "text": "New in this version: what Arroxy is for, and what is up to you. Downloads you already added keep running; new ones wait.",
-      "note": "Line under the heading Before you go on, for someone who already used Arroxy and has just updated it."
+      "text": "New in this version: what Arroxy is for, and what is up to you. Downloads you already added keep running; new ones you add here wait.",
+      "note": "Line under the heading Before you go on, for someone who already used Arroxy and has just updated it. 'Here' is Arroxy's window: downloads added in a terminal or by an AI agent don't wait."
     },
     "point": {
       "for": {
@@ -5923,6 +5991,10 @@
         "text": "Side of the Downloads panel",
         "note": "Name of the option that says on which side of the built-in browser's page, right or left, the list of downloads stands. Shown in a list of settings to put back, and in a button's hint."
       },
+      "quickProfiles": {
+        "text": "Profiles on the download bar",
+        "note": "Name of the option that holds the profiles (saved sets of download settings, such as Audio only) a person keeps on the bar where they paste a link, beside their usual one, each picked with one press. Shown in a list of settings to put back, and in a button's hint."
+      },
       "downloadsPosition": {
         "text": "Position of the Downloads panel",
         "note": "Name of the option that says whether the list of downloads stands beside the site shown in the built-in browser or over it. Shown in a list of settings to put back, and in a button's hint."
@@ -6222,6 +6294,122 @@
       "high": {
         "text": "High",
         "note": "How long an AI model thinks before it answers."
+      }
+    },
+    "TorrentState": {
+      "finding": {
+        "text": "Finding its files",
+        "note": "How a torrent stands: files people who have them send each other, which Arroxy downloads and then shares. Added by a link, so other people are asked what is in it."
+      },
+      "choosing": {
+        "text": "Waiting for you to pick its files",
+        "note": "How a torrent stands: files people who have them send each other, which Arroxy downloads and then shares."
+      },
+      "waiting": {
+        "text": "In line",
+        "note": "How a torrent stands: files people who have them send each other, which Arroxy downloads and then shares. It waits its turn."
+      },
+      "downloading": {
+        "text": "Downloading",
+        "note": "How a torrent stands: files people who have them send each other, which Arroxy downloads and then shares."
+      },
+      "checking": {
+        "text": "Checking its files",
+        "note": "How a torrent stands: files people who have them send each other, which Arroxy downloads and then shares. Arroxy reads the files that are there and compares them with the torrent."
+      },
+      "moving": {
+        "text": "Moving its files",
+        "note": "How a torrent stands: files people who have them send each other, which Arroxy downloads and then shares."
+      },
+      "sharing": {
+        "text": "Sharing",
+        "note": "How a torrent stands: files people who have them send each other, which Arroxy downloads and then shares. Downloaded, and sent to others."
+      },
+      "ended": {
+        "text": "Done",
+        "note": "How a torrent stands: files people who have them send each other, which Arroxy downloads and then shares. Downloaded, and no longer shared."
+      },
+      "paused": {
+        "text": "Paused",
+        "note": "How a torrent stands: files people who have them send each other, which Arroxy downloads and then shares."
+      },
+      "retrying": {
+        "text": "Trying again soon",
+        "note": "How a torrent stands: files people who have them send each other, which Arroxy downloads and then shares. It can't go on now, and Arroxy tries again by itself."
+      },
+      "needs_you": {
+        "text": "Needs you",
+        "note": "How a torrent stands: files people who have them send each other, which Arroxy downloads and then shares. It can't go on without the person; the reason follows after a colon."
+      },
+      "removing": {
+        "text": "Being removed",
+        "note": "How a torrent stands: files people who have them send each other, which Arroxy downloads and then shares."
+      }
+    },
+    "TorrentNeed": {
+      "full": {
+        "text": "There's no room for it on its drive",
+        "note": "Why a torrent Arroxy downloads or shares can't go on."
+      },
+      "offline": {
+        "text": "Its drive isn't connected",
+        "note": "Why a torrent Arroxy downloads or shares can't go on."
+      },
+      "folder": {
+        "text": "Its folder can't be used",
+        "note": "Why a torrent Arroxy downloads or shares can't go on."
+      },
+      "another": {
+        "text": "Another file is in the place of one of its files",
+        "note": "Why a torrent Arroxy downloads or shares can't go on."
+      },
+      "too_long": {
+        "text": "Its names are too long for that folder",
+        "note": "Why a torrent Arroxy downloads or shares can't go on."
+      },
+      "inside": {
+        "text": "That folder is inside the torrent's own",
+        "note": "Why a torrent Arroxy downloads or shares can't go on. The person chose to move its files into a folder that lies in the folder being moved."
+      },
+      "gone": {
+        "text": "Some of its files are gone",
+        "note": "Why a torrent Arroxy downloads or shares can't go on. They were downloaded, and aren't there any more."
+      },
+      "changed": {
+        "text": "Some of its files were changed",
+        "note": "Why a torrent Arroxy downloads or shares can't go on. They were downloaded, and something else changed them since, so they can't be shared."
+      },
+      "no_trash": {
+        "text": "The trash doesn't take its files",
+        "note": "Why a torrent Arroxy downloads or shares can't go on. The person removed it and asked for its files to go to the trash."
+      },
+      "not_allowed": {
+        "text": "Arroxy may not read or write its files",
+        "note": "Why a torrent Arroxy downloads or shares can't go on. The system refuses it."
+      },
+      "drive": {
+        "text": "Its drive can't be read or written",
+        "note": "Why a torrent Arroxy downloads or shares can't go on."
+      },
+      "refused": {
+        "text": "The torrent program doesn't take this torrent",
+        "note": "Why a torrent Arroxy downloads or shares can't go on."
+      },
+      "way": {
+        "text": "It can't go out the way you set",
+        "note": "Why a torrent Arroxy downloads or shares can't go on. The person tied torrents to one connection or proxy, and that isn't there or can't be used."
+      },
+      "tool": {
+        "text": "The torrent program isn't ready yet",
+        "note": "Why a torrent Arroxy downloads or shares can't go on. It is a tool Arroxy downloads."
+      },
+      "program": {
+        "text": "The torrent program stopped",
+        "note": "Why a torrent Arroxy downloads or shares can't go on."
+      },
+      "terms": {
+        "text": "Read what Arroxy is for first",
+        "note": "Why a torrent Arroxy downloads or shares can't go on. The person has to read one short text before the first download."
       }
     }
   },
@@ -6958,6 +7146,46 @@
         "text": "At the exact times (slower)",
         "note": "Option of How to cut, for a part of a video, cut-out sponsor segments and chapters split into files: each cut is exact, which converts some or all of the picture."
       }
+    },
+    "torrents": {
+      "proxy": {
+        "arroxys": {
+          "text": "Arroxy's proxy, if there is one",
+          "note": "Value of a setting for torrents, Proxy."
+        },
+        "none": {
+          "text": "No proxy",
+          "note": "Value of a setting for torrents, Proxy."
+        }
+      },
+      "transport": {
+        "both": {
+          "text": "TCP and uTP",
+          "note": "Value of a setting for torrents, Ways to connect. Keep the names."
+        },
+        "tcp": {
+          "text": "TCP only",
+          "note": "Value of a setting for torrents, Ways to connect. Keep the name."
+        },
+        "utp": {
+          "text": "uTP only",
+          "note": "Value of a setting for torrents, Ways to connect. Keep the name."
+        }
+      },
+      "encryption": {
+        "preferred": {
+          "text": "When the peer can",
+          "note": "Value of a setting for torrents, Encryption. A peer is another person's app."
+        },
+        "required": {
+          "text": "Always",
+          "note": "Value of a setting for torrents, Encryption."
+        },
+        "disabled": {
+          "text": "Never",
+          "note": "Value of a setting for torrents, Encryption."
+        }
+      }
     }
   },
   "fileName": {
@@ -7319,8 +7547,8 @@
         "note": "Label of a setting: how many video conversions run in parallel on the graphics card."
       },
       "upload": {
-        "text": "Torrents seeding at once",
-        "note": "Label of a setting: how many torrents the app seeds (shares, uploads to others) in parallel."
+        "text": "Torrents shared at once",
+        "note": "Label of a setting: how many torrents the app shares (seeds, sends to others) at the same time."
       },
       "cpuHint": {
         "text": "Converting on the processor; each takes most of it.",
@@ -7508,6 +7736,200 @@
     "translator": {
       "text": "What translates",
       "note": "Name of the setting for what translates transcripts: Arroxy's own translator or an AI model."
+    },
+    "torrents": {
+      "asked": {
+        "text": "You have said how torrents should work",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. Shown on the command line alone."
+      },
+      "folder": {
+        "text": "Save torrents to",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. A folder follows."
+      },
+      "sharing": {
+        "text": "After the download",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. What happens once a torrent is downloaded: shared for a while, for ever or not at all."
+      },
+      "downloading": {
+        "text": "Torrents downloading at once",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. A number follows."
+      },
+      "slow_apart": {
+        "text": "Slow ones don't count",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. Of the torrents that run at once."
+      },
+      "down": {
+        "text": "Torrents' download speed limit",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. Of all torrents together."
+      },
+      "up": {
+        "text": "Torrents' upload speed limit",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. Of all torrents together."
+      },
+      "count_overhead": {
+        "text": "Count what the protocol itself takes",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. Whether the speed limits hold for the protocol's own traffic too."
+      },
+      "spare": {
+        "text": "Stop while less is free than",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. A number of gigabytes follows: torrents stop while their drive has less room."
+      },
+      "connection": {
+        "text": "Connection",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. Which network connection of the computer torrents use."
+      },
+      "proxy": {
+        "text": "Proxy",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. Which proxy torrents use."
+      },
+      "ask_router": {
+        "text": "Ask the router to open the port",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. So that other people's apps can connect to this computer."
+      },
+      "transport": {
+        "text": "Ways to connect",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. TCP, uTP or both."
+      },
+      "connections": {
+        "text": "Connected peers in all",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. At most, over all torrents. A peer is another person's app that has the same torrent."
+      },
+      "uploads": {
+        "text": "Peers sent to at once in all",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. At most, over all torrents. A peer is another person's app that has the same torrent."
+      },
+      "connections_each": {
+        "text": "Connected peers for each torrent",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. At most, for one torrent that has no number of its own. A peer is another person's app that has the same torrent."
+      },
+      "uploads_each": {
+        "text": "Peers sent to at once by each torrent",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. At most, for one torrent that has no number of its own. A peer is another person's app that has the same torrent."
+      },
+      "dht": {
+        "text": "DHT",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. The name of a way to find people with the same torrent without a server. Keep it."
+      },
+      "peer_exchange": {
+        "text": "Peer exchange",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. People's apps tell each other who else has the torrent."
+      },
+      "home_network": {
+        "text": "Look on the home network",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. For people with the same torrent."
+      },
+      "encryption": {
+        "text": "Encryption",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. When connections to other people's apps are encrypted."
+      },
+      "anonymous": {
+        "text": "Anonymous mode",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. Peers and trackers aren't told which app this is."
+      },
+      "blocked": {
+        "text": "Blocked addresses",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. Network addresses torrents keep away from."
+      },
+      "block_trackers": {
+        "text": "Block trackers, too",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. The blocked addresses hold for trackers as well. A tracker is a server that tells people with the same torrent of each other."
+      },
+      "told_address": {
+        "text": "This computer's IP address",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. The one trackers are told, in place of the one they see."
+      },
+      "told_port": {
+        "text": "Its port",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. The port trackers are told, in place of the real one; stands under This computer's IP address."
+      },
+      "awake_downloading": {
+        "text": "Stay awake while torrents download",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. The computer doesn't go to sleep."
+      },
+      "awake_sharing": {
+        "text": "Stay awake while torrents are shared",
+        "note": "Label of a setting for torrents. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. The computer doesn't go to sleep."
+      },
+      "folderHint": {
+        "text": "Files stay here while you share them.",
+        "note": "Explanation under a setting for torrents. "
+      },
+      "slow_apartHint": {
+        "text": "One that hardly moves lets the next one start.",
+        "note": "Explanation under a setting for torrents. "
+      },
+      "category_moves": {
+        "text": "Move files when the category changes",
+        "note": "Label of a setting for torrents, a switch. A person sorts torrents into categories, and a category can have a folder. On: a torrent that is put into another category has its files moved to the folder of that category."
+      },
+      "category_movesHint": {
+        "text": "A torrent's files go to its new category's folder, if that has one.",
+        "note": "Explanation under a setting for torrents."
+      },
+      "add_paused": {
+        "text": "Add torrents paused",
+        "note": "Label of a setting for torrents, a switch. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. On: a torrent the person adds doesn't begin by itself."
+      },
+      "add_front": {
+        "text": "Put new ones at the front of the line",
+        "note": "Label of a setting for torrents, a switch. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. Only so many download at once and the others wait in line. On: one that is added goes before those that wait."
+      },
+      "add_super_seed": {
+        "text": "Super seeding for new torrents",
+        "note": "Label of a setting for torrents, a switch. A torrent is a set of files that people who have them send each other; Arroxy downloads it and then shares it. 'Super seeding' is torrent programs' own name for a way of sharing where each person gets other pieces."
+      },
+      "add_super_seedHint": {
+        "text": "Only helps when you are the first to share something.",
+        "note": "Explanation under a setting for torrents."
+      },
+      "count_overheadHint": {
+        "text": "So the limits hold for all of it.",
+        "note": "Explanation under a setting for torrents. "
+      },
+      "spareHint": {
+        "text": "They go on by themselves once there is room.",
+        "note": "Explanation under a setting for torrents. Torrents stop while a drive has less free than a number of gigabytes."
+      },
+      "connectionHint": {
+        "text": "With one picked, torrents wait while it isn't there, and other downloads go on. A torrent file from a web link is still fetched as other downloads are. A VPN may get another name when it connects again: pick it anew then.",
+        "note": "Explanation under a setting for torrents. The network connection torrents use, such as a VPN's."
+      },
+      "ask_routerHint": {
+        "text": "So more people can connect to you, and torrents are often faster.",
+        "note": "Explanation under a setting for torrents. "
+      },
+      "transportHint": {
+        "text": "uTP gives way to other traffic.",
+        "note": "Explanation under a setting for torrents. uTP is a name; keep it."
+      },
+      "dhtHint": {
+        "text": "Finds peers without a tracker. Magnet links need it most.",
+        "note": "Explanation under a setting for torrents. "
+      },
+      "peer_exchangeHint": {
+        "text": "Peers tell each other who else is there.",
+        "note": "Explanation under a setting for torrents. "
+      },
+      "home_networkHint": {
+        "text": "Another computer here may have it already. Everybody on the network can see what you download then.",
+        "note": "Explanation under a setting for torrents. "
+      },
+      "encryptionHint": {
+        "text": "“Always” leaves out peers without it.",
+        "note": "Explanation under a setting for torrents. \"Always\" is one of the choices, the text choice.torrents.encryption.required."
+      },
+      "anonymousHint": {
+        "text": "Doesn't say which app this is. Some private trackers refuse that.",
+        "note": "Explanation under a setting for torrents. "
+      },
+      "told_addressHint": {
+        "text": "Only where trackers see a wrong one.",
+        "note": "Explanation under a setting for torrents. "
+      }
+    },
+    "incoming_portHint": {
+      "text": "The one peers reach you at.",
+      "note": "Explanation under a setting for torrents. A peer is another person's app that has the same torrent."
     }
   },
   "cli": {
@@ -8769,15 +9191,15 @@
     },
     "terms": {
       "started": {
-        "text": "Thank you. New downloads start now.",
+        "text": "Thank you. Arroxy won't ask you this again.",
         "note": "Answer of the command `arroxy terms` once the person said that they understand."
       },
       "standing": {
-        "text": "You have said that you understand, so new downloads start.",
+        "text": "You have said that you understand.",
         "note": "Last line of the command `arroxy terms` when the person had already said it."
       },
       "unread": {
-        "text": "New downloads wait until you say that you understand: run {command}",
+        "text": "To say that you understand, run {command}",
         "note": "Last line of the command `arroxy terms` where it can't ask, as in a script. {command} is a shell command and stays as it is."
       }
     },
@@ -10196,6 +10618,104 @@
         "text": "{model}, in the cloud: may cost money",
         "note": "Line of a model on the command line: an app such as Ollama offers it, but it runs on the servers of the app's maker, who may charge for it. {model} is its name."
       }
+    },
+    "torrent": {
+      "added": {
+        "text": "{joined, select, true {torrent, which was there already: {command}} other {torrent: {command}}}",
+        "note": "Line printed after `arroxy add` for each link that is a torrent rather than a download. {command} is the command that shows it, kept as it is. {joined} is true when Arroxy had that torrent before."
+      },
+      "needsYou": {
+        "text": "A torrent needs you: {command}",
+        "note": "Printed when waiting for a torrent ends because it can't go on without the user, such as one whose files are to be picked. {command} is the command that shows it, kept as it is."
+      },
+      "progress": {
+        "text": "{done} of {size} ({percent}%)",
+        "note": "How much of a torrent is downloaded. {done} and {size} are sizes with their units, {percent} a whole number."
+      },
+      "now": {
+        "text": "down {down}, up {up}, connected to {seeds, plural, one {# seed} other {# seeds}} and {peers, plural, one {# peer} other {# peers}}",
+        "note": "What a torrent does now. {down} and {up} are speeds with their units. A seed is another person's app that has all of it, a peer one that has a part."
+      },
+      "sent": {
+        "text": "sent {sent}, ratio {ratio}",
+        "note": "How much of a torrent was sent to others. {sent} is a size with its unit, {ratio} how many times its own size that is, such as 1.50."
+      },
+      "category": {
+        "text": "category: {category}",
+        "note": "On the command line, one of the lines about a torrent: the category the person put it in. {category} is its name."
+      },
+      "tags": {
+        "text": "tags: {tags}",
+        "note": "On the command line, one of the lines about a torrent: the words the person put on it. {tags} are those words with commas between."
+      },
+      "noTags": {
+        "text": "Say which tags: --add or --remove",
+        "note": "Error on the command line, where a person changes the tags of torrents and names none. Keep --add and --remove as they are."
+      },
+      "folder": {
+        "text": "folder: {folder}",
+        "note": "Where a torrent's files are. {folder} is a path."
+      },
+      "movingTo": {
+        "text": "moves to: {folder}",
+        "note": "Under where a torrent's files are, on the command line: where they are to go. {folder} is a path."
+      },
+      "notMoved": {
+        "text": "{waits, select, true {its files wait to be moved} other {its files couldn't be moved}}: {why}",
+        "note": "On the command line, after how a torrent stands, which goes on meanwhile. {why} is a whole sentence without a full stop, such as 'Its drive isn't connected'. {waits} is true where the move is tried again by itself."
+      },
+      "notRenamed": {
+        "text": "its files couldn't be renamed on the drive: {why}",
+        "note": "Part of a torrent's line in the terminal, after how it stands: the person gave it a new name, and its folder on the drive, or its only file, couldn't be given that name. {why} is a whole sentence without a full stop, such as 'Its drive isn't connected'."
+      },
+      "files": {
+        "text": "{count, plural, one {# file} other {# files}}: {command}",
+        "note": "How many files a torrent has. {command} is the command that lists them, kept as it is."
+      },
+      "file": {
+        "text": "{n}  {name}  {size}{priority, select, off {  not downloaded} high {  high priority} top {  top priority} other {}}{known, select, true {  {percent}%} other {}}",
+        "note": "One line of `arroxy torrent files`. {n} is the file's number, {name} its name, {size} its size with the unit; {priority} says how soon it is downloaded, off for not at all; {percent} how much of it is there, when {known} is true."
+      },
+      "filesUnknown": {
+        "text": "Arroxy doesn't know its files yet: it asks other people for them",
+        "note": "Answer of `arroxy torrent files` for a magnet link whose files aren't known yet."
+      },
+      "numbersExpected": {
+        "text": "File numbers, such as 1,3-5, as arroxy torrent files lists them",
+        "note": "Error on the command line, where a person picks files of a torrent by their numbers. Keep the command as it is."
+      },
+      "none": {
+        "text": "No torrent {id}. See them: {command}",
+        "note": "Error on the command line. {id} is what the person typed, {command} a command to copy."
+      },
+      "fileUnread": {
+        "text": "Can't read the torrent file {file}: {why}",
+        "note": "Error on the command line, where a person adds a torrent file. {file} is its path, {why} the system's own words in English."
+      },
+      "noTracker": {
+        "text": "It has no tracker {url}",
+        "note": "Error on the command line, where a person removes a tracker of a torrent. A tracker is a server that tells people who share a torrent of each other. {url} is what they typed."
+      },
+      "trackersNone": {
+        "text": "It has no trackers",
+        "note": "Answer of `arroxy torrent trackers` for a torrent with none. A tracker is a server that tells people who share a torrent of each other."
+      },
+      "tracker": {
+        "text": "{is, select, working {working} asking {being asked} failed {not working} other {not asked yet}}{said, select, true {: {says}} other {}}",
+        "note": "How a tracker of a torrent does, printed after its address. {says} is what the tracker said, in its own words, when {said} is true."
+      },
+      "peersNone": {
+        "text": "It is connected to nobody now",
+        "note": "Answer of `arroxy torrent peers` for a torrent with no connection to other people."
+      },
+      "peer": {
+        "text": "{address}  {app}  has {percent}%  down {down}, up {up}",
+        "note": "One line of `arroxy torrent peers`: another person's app the torrent is connected to. {address} is its network address, {app} the app's name, {percent} how much of the torrent it has, {down} and {up} speeds with their units."
+      },
+      "staysInLine": {
+        "text": "Nothing to move: no torrent waits there, or it never waits",
+        "note": "Answer of `arroxy torrent line`, which puts torrents at another place among those that wait for their turn, where they stand as far that way as they can, or don't wait at all."
+      }
     }
   },
   "refusal": {
@@ -10313,6 +10833,18 @@
       "text": "a port, 1 to 65535",
       "note": "What a field takes, said after the word takes in a refusal that lists the field (for example a flag that got a wrong value). A phrase, no capital, no final period; several can be joined as alternatives."
     },
+    "connection_name": {
+      "text": "a network connection's name, without a comma",
+      "note": "What a field takes, said after the word takes in a refusal that lists the field (for example a flag that got a wrong value). A phrase, no capital, no final period; several can be joined as alternatives."
+    },
+    "network_address": {
+      "text": "an IP address",
+      "note": "What a field takes, said after the word takes in a refusal that lists the field (for example a flag that got a wrong value). A phrase, no capital, no final period; several can be joined as alternatives."
+    },
+    "network_addresses": {
+      "text": "an IP address, a block such as 203.0.113.0/24, or a range such as 203.0.113.1-203.0.113.9",
+      "note": "What a field takes, said after the word takes in a refusal that lists the field (for example a flag that got a wrong value). A phrase, no capital, no final period; several can be joined as alternatives."
+    },
     "path": {
       "text": "an absolute path, or one under ~/",
       "note": "What a field takes, said after the word takes in a refusal that lists the field (for example a flag that got a wrong value). A phrase, no capital, no final period; several can be joined as alternatives."
@@ -10396,6 +10928,10 @@
     "search_words_at_most_characters": {
       "text": "words of at most {max} characters",
       "note": "What a field takes, said after the word takes in a refusal that lists the field (for example a flag that got a wrong value). A phrase, no capital, no final period; several can be joined as alternatives. {max} is the highest allowed value."
+    },
+    "quick_profiles": {
+      "text": "a list of at most {most} profiles",
+      "note": "What a field takes, said after the word takes in a refusal that lists the field (for example a flag that got a wrong value). A phrase, no capital, no final period; several can be joined as alternatives. {most} is the highest allowed number, such as 3; a profile is a saved set of download settings, such as Audio only."
     },
     "at_most_screenshots": {
       "text": "at most {max} screenshots",

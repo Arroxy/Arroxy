@@ -89,16 +89,19 @@ import { descriptions } from "./migrations/descriptions.ts";
 import { subtitleAsks } from "./migrations/subtitle-asks.ts";
 import { subtitleBatches } from "./migrations/subtitle-batches.ts";
 import { terms } from "./migrations/terms.ts";
+import { termsByClient } from "./migrations/terms-by-client.ts";
 import { tips } from "./migrations/tips.ts";
 import { folders } from "./migrations/folders.ts";
 import { gates } from "./migrations/gates.ts";
 import { listFiles } from "./migrations/list-files.ts";
+import { quickProfiles } from "./migrations/quick-profiles.ts";
 import { reading } from "./migrations/reading.ts";
 import { texts } from "./migrations/texts.ts";
 import { transcriptWork } from "./migrations/transcript-work.ts";
 import { unkeyed } from "./migrations/unkeyed.ts";
 import { waitingLinks } from "./migrations/waiting-links.ts";
 import { words } from "./migrations/words.ts";
+import { torrents } from "./migrations/torrents.ts";
 import { offInRelease } from "@arroxy/contract/areas";
 import { replaceDamagedTexts } from "./damaged-texts.ts";
 import { randomId } from "./ids.ts";
@@ -168,10 +171,15 @@ const shipped: ReadonlyArray<ReadonlyArray<string>> = [
   postTurns,
   reading,
   sidebar,
+  termsByClient,
+  quickProfiles,
 ];
 /** What a core with every area on runs: a release's, then what no release keeps yet. */
-export const allMigrations: ReadonlyArray<ReadonlyArray<string>> = [...shipped, texts];
-/** What a release runs: what makes texts waits until one turns that on (contract, areas.ts). */
+export const allMigrations: ReadonlyArray<ReadonlyArray<string>> = [...shipped, texts, torrents];
+/**
+ * What a release runs: what makes texts, and torrents, waits until one turns that on
+ * (contract, areas.ts).  Who turns one on puts its migration at the end of `shipped`.
+ */
 export const migrations = offInRelease.includes("speech") ? shipped : allMigrations;
 export const SCHEMA = migrations.length;
 // The last schema of a version that only freed what it deleted

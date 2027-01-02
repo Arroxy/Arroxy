@@ -123,7 +123,16 @@ export const barOf = (state: string): FolderBar | undefined =>
  * case, as Windows and macOS open it, on every OS: a share or a drive may be
  * another computer's.
  */
-export const startsThings = (folder: string): boolean => {
+export const startsThings = (folder: string): boolean => startsAt(folder, Infinity);
+/**
+ * Whether `below`, folders still to be made in `folder`, would make such a place of
+ * what is there: `LaunchAgents` in `Library`.  One that lies whole inside the first of
+ * them is none, such as the `site-packages` of a program somebody packed.
+ */
+export const wouldStartThings = (folder: string, below: string): boolean =>
+  startsAt(path.join(folder, below), folder.split(/[\\/]+/).filter((p) => p !== "").length);
+// `last`: the last part a place may begin at.
+const startsAt = (folder: string, last: number): boolean => {
   const parts = folder
     .split(/[\\/]+/)
     .filter((p) => p !== "")
@@ -138,6 +147,6 @@ export const startsThings = (folder: string): boolean => {
   // The system's own settings, `/private/etc` where macOS keeps them.
   if (folder.startsWith("/") && parts[parts[0] === "private" ? 1 : 0] === "etc") return true;
   return places.some((place) =>
-    parts.some((_, i) => place.every((name, j) => parts[i + j] === name)),
+    parts.some((_, i) => i <= last && place.every((name, j) => parts[i + j] === name)),
   );
 };

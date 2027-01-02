@@ -71,12 +71,19 @@ export interface Outlook {
   readonly files: boolean;
   /** Texts are being made or translated, or are in line for it. */
   readonly texts: boolean;
+  /**
+   * How many torrents download, wait to, are soon tried again, or have their files
+   * read through, moved or removed; those only shared never keep the queue from
+   * done, as they may be for months.  `awake`: a person's setting keeps the
+   * computer awake for those that run.
+   */
+  readonly torrents: { readonly downloading: number; readonly awake: boolean };
 }
 
 export type SleepUnavailable = "server" | "no_app";
 export type NotSleeping = "off" | "not_done" | "too_soon" | "too_late";
 export interface SleepWaits {
-  readonly what: "downloads" | "start_time" | "playing" | "setup" | "files" | "texts";
+  readonly what: "downloads" | "start_time" | "playing" | "setup" | "files" | "texts" | "torrents";
   readonly count?: number;
 }
 
@@ -123,24 +130,27 @@ export const makeWhenDone = (deps: {
     const waits: SleepWaits | undefined =
       downloads > 0
         ? { what: "downloads", count: downloads }
-        : players.size > 0
-          ? { what: "playing" }
-          : o.setup
-            ? { what: "setup" }
-            : o.files
-              ? { what: "files" }
-              : o.texts
-                ? { what: "texts" }
-                : starts > 0
-                  ? { what: "start_time", count: starts }
-                  : undefined;
+        : o.torrents.downloading > 0
+          ? { what: "torrents", count: o.torrents.downloading }
+          : players.size > 0
+            ? { what: "playing" }
+            : o.setup
+              ? { what: "setup" }
+              : o.files
+                ? { what: "files" }
+                : o.texts
+                  ? { what: "texts" }
+                  : starts > 0
+                    ? { what: "start_time", count: starts }
+                    : undefined;
     return { ...(waits === undefined ? {} : { waits }), starts: starts > 0 };
   };
   const sleepAtOf = (s: On) =>
     s.done === undefined ? undefined : Math.max(s.since, s.done) + SLEEP_COUNTDOWN;
 
   const view = (at: Micros): WhenDoneView => {
-    const { waits, starts } = waitsFor(deps.outlook(), at);
+    const outlook = deps.outlook();
+    const { waits, starts } = waitsFor(outlook, at);
     const why = unavailable();
     const sleepAt = on === undefined || waits !== undefined ? undefined : sleepAtOf(on);
     return {
@@ -149,7 +159,10 @@ export const makeWhenDone = (deps: {
       ...(why === undefined ? {} : { whenDoneUnavailable: why }),
       ...(on === undefined || waits === undefined ? {} : { sleepWaitsFor: waits }),
       ...(sleepAt === undefined ? {} : { sleepAt }),
-      ...(starts || players.size > 0 || (on !== undefined && waits !== undefined)
+      ...(starts ||
+      players.size > 0 ||
+      outlook.torrents.awake ||
+      (on !== undefined && waits !== undefined)
         ? { keepAwake: true as const }
         : {}),
     };

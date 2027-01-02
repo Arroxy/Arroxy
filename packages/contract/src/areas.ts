@@ -14,6 +14,7 @@ import { BUILT_IN_PREFIX } from "./base.ts";
 import { enumOf } from "./codec.ts";
 import type { actions } from "./codes.ts";
 import type { recordTypes } from "./records.ts";
+import { torrentSettings } from "./torrents.ts";
 import type { BuiltInCode, choiceMessages, settingKeyMessages } from "./values.ts";
 
 const areaMessages = {
@@ -39,6 +40,7 @@ const areaMessages = {
   file_packing: "Packing images into one comic book file, and documents into a PDF or an EPUB",
   youtube_view:
     "The YouTube frontend's Arroxy view: its pages, its Watch screen and following channels",
+  torrents: "Downloading and sharing torrents",
 };
 export const Area = enumOf("Area", areaMessages);
 export type Area = keyof typeof areaMessages;
@@ -362,6 +364,47 @@ export const areaParts: { readonly [S in Area]: Parts } = {
     patch: { item: ["follow", "unfollow"] },
     actions: ["follow_channel", "unfollow_channel"],
   },
+  // `incoming_port` and `slots.upload` were served before it, and stay served
+  // with it off, as not built (the core's settings.ts, `notBuiltSettings`).
+  torrents: {
+    ...nothing,
+    settings: Object.keys(torrentSettings) as ReadonlyArray<keyof typeof torrentSettings>,
+    refs: ["torrent", "torrent_category"],
+    removes: ["torrent", "torrent_category"],
+    removal: ["files"],
+    actions: [
+      "stop_sharing",
+      "share_again",
+      "check_files",
+      "ask_for_peers",
+      "mend_torrent",
+      "move_files",
+      "save_torrent_file",
+      "leave_in_place",
+      "remove_torrent",
+      "trash_torrent",
+      "delete_torrent",
+      "remove_category",
+    ],
+    codes: [
+      "torrent_way_unconfirmed",
+      "sharing_unconfirmed",
+      "sharing_ends",
+      "torrents_move",
+      "torrents_running",
+      "no_torrent",
+      "category_name_taken",
+      "torrent",
+      "torrent_later",
+      "torrent_not_fetched",
+      "torrent_terms",
+    ],
+    enums: {
+      SleepWaitsFor: ["torrents"],
+      SidebarScreen: ["torrents"],
+      SidebarHideable: ["torrents"],
+    },
+  },
 };
 
 /**
@@ -388,6 +431,7 @@ export const offInRelease: ReadonlyArray<Area> = [
   "drop_extras",
   "file_packing",
   "youtube_view",
+  "torrents",
 ];
 
 /**
@@ -508,11 +552,15 @@ const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !
 const whichKeys: ReadonlySet<string> = new Set(["transcript", "which", "whole", "removeText"]);
 // The place in `x`, the value at `k`, of a single value of an enum that an off
 // area owns: a transcript's source, given alone too, as a wrongly shaped
-// call may, or what a device's person opened.
+// call may, what a device's person opened, or an entry of its sidebar.
 const offValueIn = (off: OffParts, k: string, x: unknown): Path | undefined => {
   const owned = (name: string, v: unknown) =>
     typeof v === "string" && off.enums.get(name)?.includes(v) === true;
   if (k === "opened") return owned("DeviceOpened", x) ? [] : undefined;
+  if (k === "sidebarOrder" || k === "sidebarHidden") {
+    const i = Array.isArray(x) ? x.findIndex((id) => owned("SidebarHideable", id)) : -1;
+    return i < 0 ? undefined : [i];
+  }
   if (!whichKeys.has(k)) return undefined;
   if (isObj(x)) return owned("TranscriptSource", x["source"]) ? ["source"] : undefined;
   return owned("TranscriptSource", x) ? [] : undefined;
@@ -605,7 +653,7 @@ export const allowedOn = (allowed: ReadonlyArray<unknown>, off: OffParts): Reado
         off.choices.has(v) ||
         off.builtIns.has(v) ||
         off.sorts.has(v) ||
-        off.enums.get("TranscriptSource")?.includes(v) === true
+        ["TranscriptSource", "SidebarHideable"].some((e) => off.enums.get(e)?.includes(v) === true)
       ),
   );
 
