@@ -99,9 +99,10 @@ const startHint = (folder: string, startsOnCommand: StartsOnCommand) =>
           : say("core.startCoreForFolder", { folder });
 
 // How out of a core whose start failed, once its cause is fixed: a new
-// start where it ended, else the user's Restart, or a stop and a new
-// start.  The CLI never replaces a failed core itself (ARCHITECTURE.md,
-// Daemon, "Startup state"), and only a newer Arroxy replaces a newer one's.
+// start where it ended; else the user's Restart where the app can open, or a
+// stop and a new start.  The CLI never replaces a failed core itself
+// (ARCHITECTURE.md, Daemon, "Startup state"), and only a newer Arroxy
+// replaces a newer one's.
 const restartHint = (e: ConnectError, folder: string, startsOnCommand: StartsOnCommand) =>
   e.code !== "refused"
     ? say("core.fixThenStart", { hint: startHint(folder, startsOnCommand) })
@@ -112,7 +113,7 @@ const restartHint = (e: ConnectError, folder: string, startsOnCommand: StartsOnC
             stop: devCommand(checkout, "stop", folder),
             start: devCommand(checkout, "start", folder),
           })
-        : path.resolve(folder) === userDataFolder()
+        : path.resolve(folder) === userDataFolder() && hasDesktop()
           ? say("core.fixThenRestartApp")
           : say("core.fixThenRestartOther", { folder });
 
