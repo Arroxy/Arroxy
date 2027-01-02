@@ -212,16 +212,23 @@ export const playingNow = one.get;
 /** The name of what the person just asked to play, until its player in the details takes the focus for it. */
 export const takesFocus = shared<string | undefined>(undefined);
 
+// A player of the file in the place of what plays.  That one is closed first: its
+// stop names only its file, so after this one's ask it would end that, where both
+// play one file, as a lesson's own player and then its course's do.
+const replace = (now: Now, file: OpenFile, asked: number | undefined, list: List | undefined) => {
+  const was = one.get();
+  was?.close();
+  const p = new Playing(now, file, asked, list, was);
+  one.set(p);
+  return p;
+};
+
 /** Plays the file in the place of what plays; the same one goes on. */
 export const startPlaying = (now: Now, file: OpenFile, list?: List): Playing => {
   const was = one.get();
   const same = was?.name === nameOf(file.of) && was.list?.id === list?.id ? was : undefined;
-  const p = same ?? new Playing(now, file, undefined, list, was);
-  if (p !== was) {
-    was?.close();
-    one.set(p);
-    settle(COMES_MS);
-  }
+  const p = same ?? replace(now, file, undefined, list);
+  if (p !== was) settle(COMES_MS);
   p.begun.set(true);
   p.player.play();
   return p;
@@ -268,10 +275,8 @@ export function usePlayingOf(
     // Its drive is connected again, so it is started anew.
     if (is?.name === name && (is.file.state === "present" || state !== "present")) return;
     if (!takes && is !== undefined && is.name !== name) return;
-    const p = new Playing(now, file, first.current, list, is);
+    replace(now, file, first.current, list);
     first.current = undefined;
-    is?.close();
-    one.set(p);
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for the file
   }, [name, plays, state, other, takes]);
   useEffect(() => {
