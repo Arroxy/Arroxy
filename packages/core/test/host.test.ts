@@ -9,7 +9,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { onTestFinished, vi } from "vitest";
 import { Effect, Fiber, Queue } from "effect";
 import { TestClock } from "effect/testing";
-import { decodeList, encodeList } from "@arroxy/manifest/manifest";
+import { decodeList, encodeList, type Manifest } from "@arroxy/manifest/manifest";
 import { generateKeys, sign } from "@arroxy/manifest/sign";
 import { type ReportsAnswer, WORDS } from "../src/consent.ts";
 import { openDatabase } from "../src/db.ts";
@@ -1604,6 +1604,10 @@ describe("home folders", () => {
     expect(registryLines('[K]\r\n"Desktop"=hex(1):44,00,3a,00,5c,00,00,00\r\n')).toBe(
       "    Desktop    REG_SZ    D:\\",
     );
+    // The key's default value, which has no name (hand-written, in regedit's format).
+    expect(registryLines('[K]\r\n@="C:\\\\b.exe"\r\n')).toBe(
+      "    (Default)    REG_SZ    C:\\b.exe",
+    );
     // A subkey's values, which an export lists after the key's, are not the key's.
     expect(
       registryLines(`${exported}[HKEY_CURRENT_USER\\Software\\ArroxyProbe\\Sub]\r\n"x"="y"\r\n`),
@@ -2042,8 +2046,12 @@ describe("usage reports", () => {
   // `--reports-url`, each with its own `usage_reports` setting and one tool
   // to set up, a step waiting for it.  With `published`, the collector's
   // files, the list names the collector's tools host, where `publishNewer`
-  // puts a newer list.
-  const machine = (url: string, published?: Map<string, Uint8Array>) =>
+  // puts a newer list.  `extensionStores`: what the first list names.
+  const machine = (
+    url: string,
+    published?: Map<string, Uint8Array>,
+    extensionStores: Manifest["extensionStores"] = [],
+  ) =>
     Effect.gen(function* () {
       const dir = tmp();
       const db = yield* openFresh(dir);
@@ -2055,6 +2063,7 @@ describe("usage reports", () => {
         expires: "2099-01-01T00:00:00Z",
         hosts: published === undefined ? [] : [`${url}/tools`],
         consentRegions: [],
+        extensionStores,
         tools: {
           "yt-dlp": {
             versions: [
@@ -2081,6 +2090,8 @@ describe("usage reports", () => {
       // Each time the usage reports setting's watchers were told what it
       // ships as may have changed.
       const reportsDefault = yield* Queue.unbounded<void>();
+      // Each time the browser extension setting's were told its stores changed.
+      const storesTold = yield* Queue.unbounded<void>();
       // `usageReports` is the user's answer, none when undefined; `regions`
       // is where the OS says the computer is, none known when left out.
       // `oldArroxy`: the import's question, open once `db` holds an upgrade
@@ -2105,6 +2116,7 @@ describe("usage reports", () => {
             stamp: Effect.succeed(0),
             onChange: Effect.sync(() => void changes.n++),
             onReportsDefault: Queue.offer(reportsDefault, undefined),
+            onExtensionStores: Queue.offer(storesTold, undefined),
           },
           {
             settings: usageReports === undefined ? {} : { usageReports },
@@ -2130,7 +2142,12 @@ describe("usage reports", () => {
       const newer = (places: ReadonlyArray<string>) => {
         const decoded = decodeList(list);
         if (decoded._tag !== "ok") throw new Error("the test's own list doesn't read");
-        const newer = encodeList({ ...decoded.list, sequence: 2, consentRegions: places });
+        const newer = encodeList({
+          ...decoded.list,
+          sequence: 2,
+          consentRegions: places,
+          extensionStores: [],
+        });
         return { list: newer, signature: sign(newer, keys.privateKey) };
       };
       // One an earlier run fetched and stored.
@@ -2151,7 +2168,17 @@ describe("usage reports", () => {
         published?.set("/tools/manifest.json", signed.list);
         published?.set("/tools/manifest.json.sig", signed.signature);
       };
-      return { host, attempted, kept, storeNewer, publishNewer, changes, reportsDefault, db };
+      return {
+        host,
+        attempted,
+        kept,
+        storeNewer,
+        publishNewer,
+        changes,
+        reportsDefault,
+        storesTold,
+        db,
+      };
     });
 
   // Where the law asks first, the queue's record carries one question
@@ -2443,6 +2470,27 @@ describe("usage reports", () => {
   );
 
   it.effect(
+    "a fetched list that takes a store out while the core runs takes the browser extension's offer back in every open window",
+    () =>
+      Effect.gen(function* () {
+        const srv = yield* collector;
+        const { host, publishNewer, storesTold } = yield* machine(srv.url, srv.published, [
+          "chrome",
+        ]);
+        publishNewer([]);
+        const running = host(undefined, []);
+        expect(running.extensionStores()).toEqual(["chrome"]);
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            yield* running.start;
+            yield* Queue.take(storesTold);
+            expect(running.extensionStores()).toEqual([]);
+          }),
+        );
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
     "where the place only tells the user, sends from the start with one notice, and anywhere else says nothing",
     () =>
       Effect.gen(function* () {
@@ -2487,6 +2535,7 @@ describe("What's new", () => {
     expires: "2099-01-01T00:00:00Z",
     hosts: [],
     consentRegions: [],
+    extensionStores: [],
     tools: {},
     refused: [],
     orders: {},

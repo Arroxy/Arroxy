@@ -25,6 +25,7 @@ import { chromium, type Page } from "playwright";
 import { createServer, preview } from "vite";
 import { buildRenderer } from "@arroxy/dev/app";
 import { endScenario, openScenario } from "@arroxy/dev/journey";
+import { withoutBanners } from "../../../scripts/mac-banners.ts";
 import { standInScript } from "../test/screens/shell.ts";
 import { corePath } from "./core.ts";
 
@@ -41,7 +42,11 @@ const SECONDS = 2;
 // The computer's own browser, on its graphics card: a headless one draws on the processor unless told.
 const browser = await chromium.launch({
   ...(process.platform === "win32" ? { channel: "msedge" } : { channel: "chrome" }),
-  args: ["--enable-gpu", ...(process.platform === "darwin" ? ["--use-angle=metal"] : [])],
+  args: [
+    "--enable-gpu",
+    ...(process.platform === "darwin" ? ["--use-angle=metal"] : []),
+    ...(await withoutBanners(chromium)),
+  ],
 });
 const cdp = await browser.newBrowserCDPSession();
 const processes = async () => (await cdp.send("SystemInfo.getProcessInfo")).processInfo;

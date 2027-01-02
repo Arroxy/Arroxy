@@ -17,7 +17,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { osProgram } from "@arroxy/os/processes";
-import { spawn } from "@arroxy/os/spawn";
+import { type Launch, onPath, startProgram } from "./programs.ts";
 
 /**
  * The command the queue record offers to install `tool`, on its notice
@@ -42,16 +42,6 @@ export const installCommandOf = (
   }
   return undefined;
 };
-
-/**
- * A program to start, and what it is given; `waits`: one that hands the
- * script on and exits, whose exit code says whether it did.
- */
-export interface Launch {
-  readonly file: string;
-  readonly args: ReadonlyArray<string>;
-  readonly waits?: boolean;
-}
 
 // POSIX quoting, for the line the script prints before it runs it.
 const quoted = (s: string) => `'${s.replaceAll("'", "'\\''")}'`;
@@ -97,24 +87,6 @@ const linuxTerminals: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = 
   ["foot", []],
   ["xterm", ["-e"]],
 ];
-
-// Where `name` is among the PATH's folders, as an executable file.
-const onPath = (
-  name: string,
-  env: { readonly [k: string]: string | undefined },
-): string | undefined => {
-  for (const dir of (env["PATH"] ?? "").split(path.delimiter)) {
-    if (!path.isAbsolute(dir)) continue;
-    const file = path.join(dir, name);
-    try {
-      fs.accessSync(file, fs.constants.X_OK);
-      if (fs.statSync(file).isFile()) return file;
-    } catch {
-      // Not there, or not runnable.
-    }
-  }
-  return undefined;
-};
 
 // The programs that may open a terminal running `command`, in the order to
 // try them.  macOS: Terminal runs a `.command` file it is handed in a new
@@ -181,23 +153,5 @@ export const thisComputer = (): TerminalHost => ({
   platform: process.platform,
   env: process.env,
   tmp: () => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-install-")),
-  start: (l) =>
-    new Promise((resolve) => {
-      // Hidden: only Windows' `cmd`, which `start` leaves at once; the
-      // terminal it starts shows, in the home folder, where the user's own
-      // terminal starts.
-      const child = spawn(l.file, [...l.args], {
-        cwd: os.homedir(),
-        detached: true,
-        stdio: "ignore",
-        windowsHide: true,
-      });
-      child.once("error", () => resolve(false));
-      if (l.waits === true) child.once("exit", (code) => resolve(code === 0));
-      else
-        child.once("spawn", () => {
-          child.unref();
-          resolve(true);
-        });
-    }),
+  start: startProgram,
 });

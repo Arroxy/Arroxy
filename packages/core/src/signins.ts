@@ -3,13 +3,15 @@
 // core"): Explore pushes its own, and a cookies.txt file and the local
 // browser are read.  Each source is one jar of cookies for any site, which
 // each site's sign-in reads for its hosts; Explore pushes its whole jar
-// (ARCHITECTURE.md, Sign-ins, "Explore hands over its whole jar").  A
+// (ARCHITECTURE.md, Sign-ins, "Explore hands over its whole jar").  The browser
+// extension's are kept by site instead (extensionSignIns.ts).  A
 // source's cookies are kept apart from every other's, so signing out of
 // one falls back to the next at once.
 //
 // Its interface: `credential`, `useOf`, `unused`, `expire`, `record`,
 // `write` (a push, a mode), `pushSet` (a push to a set of sign-ins),
-// `remove`, `settingsChanged` and the event "site signed in".  Sites asks
+// `remove`, `settingsChanged`, for the browser extension `pushFrom`, `freshen`
+// and `forExtension`, and the event "site signed in".  Sites asks
 // it for a site's credential as an attempt starts and tells it when a site
 // signed one out (`expire`).  It hides the sources, their precedence and
 // modes, the storage, and when each outside source is looked at again.
@@ -56,6 +58,21 @@
 // a clock, while a sign-ins screen still sees a sign-in made in the
 // browser within a minute.
 //
+// **The extension is asked for its cookies, and waited for briefly**
+// (`freshen`).  A site may have renewed them since the last push, so before a
+// download the extension added goes out with them, the site's record for the
+// extension says they are wanted and the download waits 10 seconds at most for
+// the push; one push, or one question with no answer, serves every download
+// for a minute, as a read of the browser does.  Nobody is asked, and nothing
+// waits, unless the browser that holds the site is there: its extension
+// listens, or has just begun a download (`begins`).  One that is there and gives
+// no answer has the person asked (spending.ts, `unheard`); with the browser closed
+// the download goes out with what the last push left.  For those 10 seconds after
+// Arroxy is `reachable` again a download waits for the browser too, which can't be
+// there any sooner.  Why: the browser may
+// never open again, so no download may depend on it, and a push on every
+// change of a cookie would tell Arroxy when the person uses the site.
+//
 // **Every site has a sign-in record,** one no source has fed reading as no
 // sign-in, so a site's mode can be set before its first sign-in.  A record
 // holds its state, source and mode, never its values, which go in through
@@ -79,6 +96,7 @@ import type { PushSource as PushSourceSchema } from "@arroxy/contract/writes";
 import { Cause, Deferred, Duration, Effect, Exit, Scope, Semaphore } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import type { SqlClient } from "effect/sql";
+import { getDomain } from "tldts";
 import { commandLine } from "@arroxy/os/commandLine";
 import type { Erasing } from "./erase.ts";
 import {
@@ -91,22 +109,30 @@ import {
 import type { BrowserProfile, BrowserRead as ReaderRead } from "@arroxy/engine-ytdlp/ytdlp";
 import type { BrowserShare } from "@arroxy/os/flatpak";
 import type { Hub } from "./hub.ts";
+import {
+  type Heard,
+  makeExtensionSignIns,
+  type Speaks as ExtensionSpeaks,
+} from "./extensionSignIns.ts";
 import { nearest } from "./nearest.ts";
 import { now, rfc3339, type Micros } from "./time.ts";
 
 export type Mode = (typeof SignInMode.strict.literals)[number];
 export type Use = (typeof SignInUse.strict.literals)[number];
 export type Source = Exclude<Mode, "auto" | "off">;
+/** A mode that turns on a sign-in that is Off. */
+export type TurnsOn = Extract<Mode, "auto" | "extension">;
 type PushSource = (typeof PushSourceSchema.strict.literals)[number];
 // What `auto` tries, best first: never the local browser, which is read
 // only for the sites the user picks it for (ARCHITECTURE.md, Sign-ins,
 // "Sign-ins live in the core").
 const AUTO: ReadonlyArray<Source> = ["explore", "file"];
-const PUSHED: ReadonlyArray<PushSource> = ["explore"];
-const SOURCES: ReadonlyArray<Source> = ["explore", "file", "browser"];
+const PUSHED: ReadonlyArray<PushSource> = ["explore", "extension"];
+const SOURCES: ReadonlyArray<Source> = ["explore", "extension", "file", "browser"];
 // What a site's mode may be set to, as its record lists them, in
-// the contract's order.  Every site offers every mode; a site that offers
-// fewer needs its mode edit to refuse the rest.
+// the contract's order.  Every site offers every mode, but the extension's
+// where no push of it can reach the site (`extensionReaches`), which a mode
+// edit takes all the same: it reads as no sign-in.
 const MODES: ReadonlyArray<Mode> = SignInMode.strict.literals;
 
 // A cookie as Sign-ins keeps it.  `expires`: whole seconds since the Unix epoch,
@@ -131,6 +157,12 @@ export interface Credential {
   readonly cookies: ReadonlyArray<Cookie>;
   readonly userAgent?: string;
   readonly hash: string;
+  /** Names this very sign-in, as far as Sign-ins can tell one from another at the site: its source, where the extension's is from and which press gave it, and the session it holds. */
+  readonly account: string;
+  /** As `account`, but never one name for two: where nothing at the site tells its accounts apart, each set of cookies has its own. */
+  readonly surely: string;
+  /** Of the extension's: where the person turned the site on (extensionSignIns.ts, `Held`), where that is sure. */
+  readonly place?: string;
 }
 // A site's sign-in as it stands: working, signed out by the site (the
 // best source's cookies are ones it signed out), or none.  `askAgainAt`:
@@ -143,6 +175,9 @@ export type SignInState =
   | {
       readonly _tag: "expired";
       readonly source: Source;
+      // As `Credential`'s.
+      readonly account: string;
+      readonly place?: string;
       readonly askAgainAt?: Micros;
       readonly pending?: true;
     }
@@ -194,7 +229,8 @@ export interface SignInsSettings {
 export type FixSource =
   | { readonly _tag: "explore" }
   | { readonly _tag: "browser"; readonly browser?: string; readonly profile?: string }
-  | { readonly _tag: "file" };
+  | { readonly _tag: "file" }
+  | { readonly _tag: "extension" };
 
 // The key a site's "site signed in" emits, which a step waiting for its
 // sign-in holds on.
@@ -207,6 +243,9 @@ export const siteOfSignInKey = (key: string) =>
 // key, since the dispatcher passes over a key's other steps once one of them
 // is held again on it, as one a sign-in alone lets on is.
 export const saidKey = (site: string) => `signin-said:${site}`;
+// The key raised when the extension pushed a site's cookies, new ones or the
+// same: for a download that waits for them (`freshen`).
+export const pushedKey = (site: string) => `signin-pushed:${site}`;
 
 // How long a look at which browser profiles this computer has answers: a
 // read of the `browser` setting's record looks again once the last look is
@@ -342,6 +381,30 @@ const forHosts = (c: Pick<Cookie, "domain">, hosts: ReadonlyArray<string>) => {
   const d = c.domain.replace(/^\./, "").toLowerCase();
   return hosts.some((h) => h === d || h.endsWith(`.${d}`) || d.endsWith(`.${h}`));
 };
+const domainOf = (host: string) => getDomain(host, { allowPrivateDomains: true });
+/**
+ * The domains a site's `hosts` belong to, each once, whose cookies may sign a
+ * person in there; none where a host is no single site's: a suffix many sites
+ * share, such as `com` or `github.io`, an address or a name of one word.
+ */
+export const domainsOf = (hosts: ReadonlyArray<string>): ReadonlyArray<string> | undefined => {
+  const all = new Set(hosts.map(domainOf));
+  return all.size === 0 || all.has(null) ? undefined : [...(all as ReadonlySet<string>)];
+};
+// Whether a word holds a character that would end a line or a field of the
+// cookies file a tool is given.
+const isOdd = (word: string) => /[\p{Cc}\u2028\u2029]/u.test(word);
+// A host's plain name, with the dot of a cookie that its subdomains get too.
+const isDomain = (d: string) => /^\.?[a-z\d_]([a-z\d._-]*[a-z\d])?$/i.test(d);
+// Whether a cookie an extension sent for a site is one the browser sends to its
+// `hosts`, and so the site's: a parent's own, which goes to that host alone, is
+// another site's, and a browser holds none for a suffix many sites share.
+const sentFor = (c: Cookie, hosts: ReadonlyArray<string>) =>
+  isDomain(c.domain) &&
+  forHosts(c, hosts) &&
+  (c.domain.startsWith(".") || hosts.some((h) => c.domain === h || c.domain.endsWith(`.${h}`))) &&
+  domainOf(c.domain.replace(/^\./, "")) !== null &&
+  ![c.name, c.value, c.path].some(isOdd);
 const unexpired = (c: Pick<Cookie, "expires">, at: Micros) =>
   c.expires === undefined || c.expires * 1_000_000 > at;
 // The cookies of `cookies` for a site's hosts that haven't expired by `at`.
@@ -388,6 +451,19 @@ export interface Push {
   readonly source: PushSource;
   readonly cookies: ReadonlyArray<Parameters<typeof fromWire>[0]>;
   readonly userAgent?: string;
+}
+/** A push of the browser extension's, as the contract's `CookiePush` carries it. */
+export interface PlacePush extends Omit<Push, "source"> {
+  readonly place: string;
+  readonly order: number;
+  readonly pressed?: boolean;
+  readonly stop?: boolean;
+}
+/** What an extension asks sign-ins by (the contract's `ExtensionSignInWhere`). */
+export interface ExtensionAsks {
+  readonly ids: ReadonlyArray<string>;
+  readonly places: ReadonlyArray<string>;
+  readonly life?: string;
 }
 // Builds a write's skip as the contract reports it: its path in the item,
 // its code and the code's params.
@@ -495,6 +571,12 @@ export const makeSignIns = Effect.fn(function* (deps: {
         ON CONFLICT (source) DO UPDATE SET cookies = excluded.cookies,
           user_agent = excluded.user_agent, at = excluded.at`.pipe(Effect.orDie);
     });
+  const given = makeExtensionSignIns({
+    sql,
+    erasing: deps.erasing,
+    tell: (site) => hub.publish({ type: "signin", key: site }),
+    wake: (site) => deps.onKey(pushedKey(site)),
+  });
   // The cookies.txt file, never rewritten, as its stat last showed it: read
   // again only when its size, time or inode changed, or its last read was
   // refused, since giving it back to its owner changes none of the three.
@@ -588,24 +670,51 @@ export const makeSignIns = Effect.fn(function* (deps: {
   const sourceOf = (site: string, source: Source, at: Micros) =>
     Effect.gen(function* () {
       const hosts = hostsOf(site);
-      const of = (all: ReadonlyArray<Cookie>) => ({
+      // `from`: which of the source's it is, for `accountOf` alone: the browser and
+      // its profile, the file, or the extension's place and press.
+      const of = (
+        all: ReadonlyArray<Cookie>,
+        from: ReadonlyArray<string | undefined>,
+      ): {
+        readonly cookies: ReadonlyArray<Cookie>;
+        readonly hash: string;
+        readonly from: ReadonlyArray<string | undefined>;
+        readonly place?: string;
+      } => ({
         cookies: scoped(all, hosts, at),
         hash: hashOf(scoped(all, hosts, -Infinity)),
+        from,
       });
-      if (source === "file") return of(yield* fileCookies);
+      if (source === "file") return of(yield* fileCookies, [fileView?.file]);
       if (source === "browser") {
         const r = yield* browserNow;
-        if (r === undefined) return of([]);
-        return r.unreadable === undefined
-          ? of(r.cookies)
-          : { ...of(r.cookies), unreadable: r.unreadable };
+        const b = yield* setting(settings.browser);
+        const its = of(r?.cookies ?? [], [b?.name, b?.profile]);
+        return r?.unreadable === undefined ? its : { ...its, unreadable: r.unreadable };
       }
-      const jar = yield* jarOf(source);
+      const its = source === "extension" ? yield* given.held(site) : undefined;
+      if (source === "extension" && its === undefined) return of([], []);
+      const jar = its ?? (yield* jarOf(source));
       return {
-        ...of(jar.cookies),
+        ...of(jar.cookies, its === undefined ? [] : [its.place, its.pressed]),
         ...(jar.userAgent === undefined ? {} : { userAgent: jar.userAgent }),
+        ...(its === undefined ? {} : { place: its.place }),
       };
     });
+  // `Credential.account`; `from`: as `sourceOf` has it.  It may name a file or a
+  // profile, so nothing but this hash of it leaves here.
+  const accountOf = (
+    site: string,
+    source: Source,
+    cookies: ReadonlyArray<Cookie>,
+    from: ReadonlyArray<string | undefined>,
+  ) => {
+    const names = deps.sessionOf(site);
+    const session = hashOf(cookies.filter((c) => names.includes(c.name)));
+    return createHash("sha256")
+      .update(JSON.stringify([site, source, from.map((x) => x ?? null), session]))
+      .digest("hex");
+  };
 
   // ---- Whose cookies tell a sign-in from a visit: the sites whose rule
   // names the cookies that hold a session.
@@ -644,20 +753,32 @@ export const makeSignIns = Effect.fn(function* (deps: {
         FROM signins_sites WHERE site = ${site}`.pipe(Effect.orDie),
       (rows) => rows[0],
     );
+  // What a site reads: while a place of the extension's holds it, that alone,
+  // whatever its own mode says, which holds again once the place is gone; none
+  // where it is Off.
   const modeOf = (site: string) =>
     Effect.gen(function* () {
       const own = (yield* rowOf(site))?.mode;
-      return (own as Mode | null | undefined) ?? (yield* setting(settings.mode));
+      const mode = (own as Mode | null | undefined) ?? (yield* setting(settings.mode));
+      return mode !== "off" && (yield* given.held(site)) !== undefined ? "extension" : mode;
+    });
+  // The site's own mode as its record shows it, none for the setting's.
+  const ownModeOf = (site: string) =>
+    Effect.gen(function* () {
+      if ((yield* modeOf(site)) === "extension") return "extension";
+      return ((yield* rowOf(site))?.mode ?? null) as Mode | null;
     });
   const candidates = (mode: Mode): ReadonlyArray<Source> =>
     mode === "off" ? [] : mode === "auto" ? AUTO : [mode];
   const readsBrowser = (site: string) =>
     Effect.map(modeOf(site), (m) => candidates(m).includes("browser"));
-  // The pushed sources a clear is pending from for a site (`clearSite`).
+  // Where Arroxy's own window still has a site's cookies to remove
+  // (`clearSite`), which its record says; the extension removes none of its
+  // browser's, and is only kept from bringing the sign-in back.
   const clearingOf = (site: string) =>
     Effect.map(
       sql<{ source: Source }>`SELECT source FROM signins_cleared
-        WHERE site = ${site} ORDER BY source`.pipe(Effect.orDie),
+        WHERE site = ${site} AND source = 'explore'`.pipe(Effect.orDie),
       (rows) => rows.map((r) => r.source),
     );
   const expiredHash = (site: string, source: Source) =>
@@ -688,13 +809,18 @@ export const makeSignIns = Effect.fn(function* (deps: {
   const signInOf = (site: string, source: Source) =>
     Effect.gen(function* () {
       const got = yield* sourceOf(site, source, lookedAt);
-      if (!signsIn(site, got.cookies))
+      const isIn = signsIn(site, got.cookies);
+      // What a place holds, though its browser is signed out there, stays its.
+      if (!isIn && got.place === undefined)
         return {
           _tag: "none",
           unreadable: "unreadable" in got ? got.unreadable : undefined,
         } as const;
       const hash = got.hash;
-      if ((yield* expiredHash(site, source)) === hash) return { _tag: "expired" } as const;
+      const place = got.place === undefined ? {} : { place: got.place };
+      const account = accountOf(site, source, got.cookies, got.from);
+      if (!isIn || (yield* expiredHash(site, source)) === hash)
+        return { _tag: "expired", account, ...place } as const;
       const credential: Credential = {
         site,
         source,
@@ -703,6 +829,12 @@ export const makeSignIns = Effect.fn(function* (deps: {
           ? { userAgent: got.userAgent }
           : {}),
         hash,
+        account,
+        surely:
+          deps.sessionOf(site).length > 0
+            ? account
+            : createHash("sha256").update(`${account} ${hash}`).digest("hex"),
+        ...place,
       };
       return { _tag: "signed_in", credential } as const;
     });
@@ -728,7 +860,14 @@ export const makeSignIns = Effect.fn(function* (deps: {
           continue;
         }
         if (its._tag === "expired") {
-          if (state._tag === "none") state = { _tag: "expired", source, ...ask };
+          if (state._tag === "none")
+            state = {
+              _tag: "expired",
+              source,
+              account: its.account,
+              ...(its.place === undefined ? {} : { place: its.place }),
+              ...ask,
+            };
           continue;
         }
         state = its;
@@ -1052,6 +1191,31 @@ export const makeSignIns = Effect.fn(function* (deps: {
       Deferred.await(wake),
     );
   });
+  // Whether the extension may push a site's cookies.
+  const extensionReaches = (site: string) =>
+    deps.takesSignIn(site) && domainsOf(hostsOf(site)) !== undefined;
+  // Tells that a site reads another source (`modeOf`), once a look has read it there.
+  const modeMoved = (site: string) => Effect.andThen(deps.onKey(keyOf(site)), deps.onMode(site));
+  // A newer Arroxy may call a site by another key, as one a rule names by now:
+  // what the extension gave goes with it where it is clear whose it is, and its
+  // cookies are erased where not, as where two sites became one.
+  const keysMoved = Effect.gen(function* () {
+    const all = yield* given.sites;
+    for (const site of all) {
+      const to = canon(site);
+      if (to === site && extensionReaches(site)) continue;
+      const its = (yield* given.held(site))!;
+      const cookies = its.cookies.filter((c) => sentFor(c, hostsOf(to)));
+      const isAlone = !all.some((x) => x !== site && canon(x) === to);
+      const isClear = isAlone && (cookies.length > 0 || its.cookies.length === 0);
+      // Held all the same, by no one: that was the person's choice.
+      const nobodys = { place: "", pressed: its.pressed, cookies: [] };
+      if (extensionReaches(to) && !all.includes(to))
+        yield* given.keep(to, isClear ? { ...its, cookies } : nobodys);
+      yield* given.drop(site);
+    }
+  });
+  yield* keysMoved;
   // The file is looked at before Sign-ins answers anything, so a record
   // read at the start shows it; the browser, which a tool reads, waits for
   // the tick.
@@ -1138,6 +1302,15 @@ export const makeSignIns = Effect.fn(function* (deps: {
   // the site pointed at the one set; and the site's sign-in in Arroxy's
   // window.  None for a site whose sign-in is Off, which the person turned
   // off.  The file's are the own computer's alone (`ownComputerOnly`).
+  // Whether a pick of `mode` for the site lets go of a sign-in of the browser
+  // extension's, one that no browser has any more included: what the person chose
+  // there, and would have to choose there again.
+  const letsGo = (typed: string, mode: Mode | null) =>
+    Effect.gen(function* () {
+      const site = canon(typed);
+      if (mode === "extension" || (yield* given.held(site)) === undefined) return false;
+      return mode !== (yield* ownModeOf(site));
+    });
   const offersOf = (typed: string) =>
     Effect.map(waysInOf(typed), (w) => (w === undefined ? [] : [w.cookiesFile, w.inWindow]));
   const waysInOf = (typed: string) =>
@@ -1146,22 +1319,25 @@ export const makeSignIns = Effect.fn(function* (deps: {
       const mode = yield* modeOf(site);
       if (mode === "off") return undefined;
       const fileMode = { ref: { _tag: "signin", site }, patch: { mode: "file" } };
+      const lets = yield* letsGo(site, "file");
+      const its = (batch: ReadonlyArray<Obj>) => {
+        const call = { _tag: "edit", batch };
+        const lettingGo = new Set(lets ? [batch.indexOf(fileMode)] : []);
+        return { ...deletesMark(call, { lettingGo }), call };
+      };
       const file = yield* setting(settings.cookiesFile);
       const cookiesFile =
         file === undefined || candidates(mode).includes("file")
           ? {
               code: "pick_cookies_file",
               message: actions.pick_cookies_file.message,
-              call: {
-                _tag: "edit",
-                batch: [{ ref: { _tag: "setting", key: "cookies_file" }, patch: {} }, fileMode],
-              },
+              ...its([{ ref: { _tag: "setting", key: "cookies_file" }, patch: {} }, fileMode]),
               slots: [{ at: ["batch", 0, "patch", "value"], need: "file" }],
             }
           : {
               code: "use_cookies_file",
               message: actions.use_cookies_file.message,
-              call: { _tag: "edit", batch: [fileMode] },
+              ...its([fileMode]),
             };
       return {
         cookiesFile,
@@ -1170,6 +1346,60 @@ export const makeSignIns = Effect.fn(function* (deps: {
           params: { site },
           message: english(actions.sign_in_in_window, { site }),
         },
+      };
+    });
+
+  // ---- What the browser extension asks and is told (contract, extension.ts).
+
+  const freshen = (site: string): Effect.Effect<Micros | Heard> =>
+    Effect.flatMap(stateOf(site), ({ state, mode }) =>
+      mode === "extension"
+        ? given.ask(site, state._tag !== "signed_in")
+        : Effect.succeed("fresh" as const),
+    );
+  // Hears which browser a call is from.  Where two go by its name, all that name
+  // gave goes; answers whether it is such a name, which says of nothing where it is from.
+  const meets = (by: ExtensionSpeaks) =>
+    Effect.gen(function* () {
+      const two = yield* given.meets(by);
+      if (two.length > 0)
+        yield* hub.changing(
+          { type: "signin" },
+          Effect.gen(function* () {
+            const gone = yield* given.forget(two).pipe(jars.withPermits(1));
+            for (const site of gone) {
+              yield* publishRest([site], yield* look(site, true));
+              yield* modeMoved(site);
+            }
+          }),
+        );
+      return by.places.some(given.isNobodys);
+    });
+  const forExtension = (typed: string, by: ExtensionAsks) =>
+    Effect.gen(function* () {
+      const site = canon(typed);
+      const was = by.ids.find((id) => id !== site && canon(id) === site);
+      const domains = domainsOf(hostsOf(site));
+      if (domains === undefined || !deps.takesSignIn(site)) return undefined;
+      const twin = given.twinOf(by.places, by.life);
+      const about = {
+        domains,
+        ...(deps.sessionOf(site).length === 0 ? { unsure: true as const } : {}),
+        ...(was === undefined ? {} : { was }),
+        ...(twin === undefined ? {} : { twin }),
+      };
+      const its = yield* given.held(site);
+      if (its === undefined || !by.places.includes(its.place)) return about;
+      const { state, mode } = yield* stateOf(site);
+      return {
+        ...about,
+        state:
+          mode !== "extension"
+            ? ("unread" as const)
+            : state._tag === "signed_in"
+              ? ("kept" as const)
+              : ("signed_out" as const),
+        ...((yield* given.wanted(site)) ? { wanted: true as const } : {}),
       };
     });
 
@@ -1223,7 +1453,7 @@ export const makeSignIns = Effect.fn(function* (deps: {
           : state._tag === "expired"
             ? state.source
             : candidates(mode)[0];
-      if (source === "file") return { _tag: "file" } as const;
+      if (source === "file" || source === "extension") return { _tag: source } as const;
       if (source !== "browser") return { _tag: "explore" } as const;
       const b = yield* setting(settings.browser);
       return {
@@ -1245,12 +1475,13 @@ export const makeSignIns = Effect.fn(function* (deps: {
             ? state.source
             : undefined;
       const spec: Record<string, unknown> = {};
-      if (row?.mode != null) spec["mode"] = row.mode;
+      if (mode === "extension") spec["mode"] = mode;
+      else if (row?.mode != null) spec["mode"] = row.mode;
       if (row?.use != null) spec["use"] = row.use;
       const notice = unreadable === undefined ? undefined : unreadableId(unreadable);
       const clearing = yield* clearingOf(site);
       const ref = { _tag: "signin", site };
-      const pushed = source === "explore";
+      const pushed = PUSHED.some((p) => p === source);
       const maybeVisit = state._tag === "signed_in" && deps.sessionOf(site).length === 0;
       const waysIn = yield* waysInOf(site);
       // The way in, which follows where the site's sign-in comes from:
@@ -1374,7 +1605,11 @@ export const makeSignIns = Effect.fn(function* (deps: {
         state: state._tag,
         ...(source === undefined ? {} : { source }),
         ...(maybeVisit ? { maybeVisit: true } : {}),
-        modes: deps.takesSignIn(site) ? MODES : [],
+        modes: !deps.takesSignIn(site)
+          ? []
+          : extensionReaches(site)
+            ? MODES
+            : MODES.filter((m) => m !== "extension"),
         ...(row?.changed == null ? {} : { changed: rfc3339(row.changed) }),
         ...(clearing.length === 0 ? {} : { clearing }),
       };
@@ -1382,12 +1617,12 @@ export const makeSignIns = Effect.fn(function* (deps: {
 
   // ---- Writes: one sign-in's mode and start, a source's push, a removal.
 
-  // Files a push into its source's jar: its cookies for `hosts`, or all of
+  // Files a push of Explore's into its jar: its cookies for `hosts`, or all of
   // them with no `hosts`, replace the jar's for those hosts, expired ones
-  // dropped.  Explore's cookies for a site a clear is pending for (among
+  // dropped.  Its cookies for a site a clear is pending for (among
   // `sites`, or any with no `sites`) aren't kept: the site is `refused`
-  // with those cookies, for Explore to remove; a push carrying none of them
-  // `ended` the clear.  A dry run writes nothing.  Every change to a jar
+  // with those cookies, for Explore to remove, until a push carrying none of
+  // them `ended` the clear.  A dry run writes nothing.  Every change to a jar
   // and its clears holds `jars` from its read to its store, so a removal
   // never lands between a push's read and its store, to come back with it.
   const jars = Semaphore.makeUnsafe(1);
@@ -1408,21 +1643,20 @@ export const makeSignIns = Effect.fn(function* (deps: {
         .filter((c) => (hosts === undefined || forHosts(c, hosts)) && unexpired(c, at));
       const refused: Array<Refused> = [];
       const ended: Array<string> = [];
-      if (push.source === "explore")
-        for (const { site } of yield* sql<{ site: string }>`SELECT site FROM signins_cleared
+      for (const { site } of yield* sql<{ site: string }>`SELECT site FROM signins_cleared
           WHERE source = ${push.source} ORDER BY site`.pipe(Effect.orDie)) {
-          if (sites !== undefined && !sites.includes(site)) continue;
-          const h = hostsOf(site);
-          const theirs = incoming.filter((c) => forHosts(c, h));
-          if (theirs.length === 0) ended.push(site);
-          else {
-            incoming = incoming.filter((c) => !forHosts(c, h));
-            refused.push({
-              site,
-              cookies: theirs.map(({ name, domain, path }) => ({ name, domain, path })),
-            });
-          }
+        if (sites !== undefined && !sites.includes(site)) continue;
+        const h = hostsOf(site);
+        const theirs = incoming.filter((c) => forHosts(c, h));
+        if (theirs.length === 0) ended.push(site);
+        else {
+          incoming = incoming.filter((c) => !forHosts(c, h));
+          refused.push({
+            site,
+            cookies: theirs.map(({ name, domain, path }) => ({ name, domain, path })),
+          });
         }
+      }
       if (dryRun) return { refused, ended };
       for (const site of ended)
         yield* sql`DELETE FROM signins_cleared WHERE site = ${site} AND source = ${push.source}`.pipe(
@@ -1450,33 +1684,29 @@ export const makeSignIns = Effect.fn(function* (deps: {
         : store;
       return { refused, ended };
     }).pipe(jars.withPermits(1));
-  // Drops `sources`' cookies for a site's hosts.  Where Explore held some,
-  // a clear stays pending for the site (`pushInto`), so Explore's next push
-  // can't bring them back before Explore clears them itself.  Returns
-  // whether any source held some and whether a clear was left.
-  const clearSite = (site: string, sources: ReadonlyArray<Source>, dryRun: boolean) =>
+  // Drops what every pushing source gave for a site.  Where Explore held some, a
+  // clear stays pending for the site (`pushInto`), so its next push can't bring
+  // them back before it clears them itself; of the extension's, none comes back
+  // but by a press of the person's (`pushFrom`).  Returns whether any source
+  // held some and whether the record says something new.
+  const clearSite = (site: string, dryRun: boolean) =>
     Effect.gen(function* () {
       const h = hostsOf(site);
-      let held = false;
-      let marked = false;
-      for (const source of sources) {
-        const jar = yield* jarOf(source);
-        const left = jar.cookies.filter((c) => !forHosts(c, h));
-        if (left.length === jar.cookies.length) continue;
-        held = true;
-        marked ||= source === "explore";
-        if (dryRun) continue;
+      const extension = (yield* given.held(site)) !== undefined;
+      if (extension && !dryRun) yield* given.drop(site);
+      const jar = yield* jarOf("explore");
+      const left = jar.cookies.filter((c) => !forHosts(c, h));
+      const explore = left.length !== jar.cookies.length;
+      if (explore && !dryRun)
         // The jar and Explore's mark go together, or a crash between them
         // leaves a cleared jar Explore's next push fills back up.
         yield* Effect.gen(function* () {
-          yield* storeJar(source, { ...jar, cookies: left });
-          if (source !== "explore") return;
+          yield* storeJar("explore", { ...jar, cookies: left });
           const at = yield* now;
-          yield* sql`INSERT INTO signins_cleared (site, source, at) VALUES (${site}, ${source}, ${at})
+          yield* sql`INSERT INTO signins_cleared (site, source, at) VALUES (${site}, 'explore', ${at})
             ON CONFLICT (site, source) DO UPDATE SET at = excluded.at`.pipe(Effect.orDie);
         }).pipe(sql.withTransaction, Effect.orDie, deps.erasing);
-      }
-      return { held, marked };
+      return { held: explore || extension, marked: explore || extension, moved: extension };
     }).pipe(jars.withPermits(1));
   const clearedHere = (skip: SkipOf, refused: ReadonlyArray<Refused>) =>
     refused.map((r) =>
@@ -1548,7 +1778,7 @@ export const makeSignIns = Effect.fn(function* (deps: {
             dismiss.includes(unreadableId(failing)) &&
             dismissed !== unreadableId(failing);
           if (hides) changed.push(["dismiss"]);
-          let mode = patch["mode"] === undefined ? undefined : (patch["mode"] as string | null);
+          let mode = patch["mode"] === undefined ? undefined : (patch["mode"] as Mode | null);
           // Only a person at the core's own computer points a site at the
           // browser; turning it off is anyone's (ARCHITECTURE.md, Sign-ins,
           // "Only a person at the core's own computer").
@@ -1561,7 +1791,11 @@ export const makeSignIns = Effect.fn(function* (deps: {
             mode = undefined;
           }
           let use = patch["use"] === undefined ? undefined : (patch["use"] as Use | null);
-          if (mode !== undefined && mode !== (row?.mode ?? null)) changed.push(["mode"]);
+          // While a place of the extension's holds the site, its record says so, and
+          // any other pick, though it be the site's own from before, lets go of it.
+          const lets = mode !== undefined && (yield* letsGo(site, mode));
+          if (mode !== undefined && mode !== (yield* ownModeOf(site))) changed.push(["mode"]);
+          else mode = undefined;
           if (use !== undefined && use !== (row?.use ?? null)) changed.push(["use"]);
           let push = patch["push"] as Push | undefined;
           // A site that takes no sign-in takes none to set up: Off, or a
@@ -1581,6 +1815,10 @@ export const makeSignIns = Effect.fn(function* (deps: {
               refuse("push");
               push = undefined;
             }
+          }
+          if (push !== undefined && !mayPush(push)) {
+            skipped.push(skip(["patch", "push"], "not_settable"));
+            push = undefined;
           }
           // A push lands as it comes: what a source holds is its own, never
           // a choice another client could have changed since.
@@ -1610,15 +1848,16 @@ export const makeSignIns = Effect.fn(function* (deps: {
           ON CONFLICT (site) DO UPDATE SET mode = excluded.mode,
             use = excluded.use, revision = excluded.revision`.pipe(Effect.orDie);
           }
-          // Turning the site's own sign-in Off clears it from Explore, as a
+          // Turning the site's own sign-in Off clears what was pushed, as a
           // removal does, or Explore's next push would bring it back on Auto;
           // the global sign_in_mode Off, a switch for downloads turned back
           // on with every sign-in as it was, clears nothing
           // (ARCHITECTURE.md, Sign-ins, "Explore hands over its whole jar").
           const cleared =
             mode === "off" && changed.some((c) => c[0] === "mode")
-              ? yield* clearSite(site, ["explore"], false)
+              ? yield* clearSite(site, false)
               : { held: false, marked: false };
+          if (lets) yield* given.drop(site).pipe(jars.withPermits(1));
           if (hides) dismissed = unreadableId(failing!);
           // A record the look published isn't published again.  A jar holds
           // other sites' cookies too, so every site is compared after one
@@ -1650,6 +1889,86 @@ export const makeSignIns = Effect.fn(function* (deps: {
       );
     });
 
+  // Whether a write may push as that source: the extension's go in by a way of
+  // their own (`pushFrom`).
+  const mayPush = (push: Push) => push.source !== "extension";
+
+  // A push of the browser extension's for one site.  One the person just
+  // pressed for (`pressed`) turns the site on in its place, whatever place held
+  // it; any other is that place's answer to being asked (`freshen`), which has no
+  // cookies where the browser is signed out, or its way out (`stop`).  From a
+  // place that holds the site no more, as after the person removed the sign-in
+  // here or pressed for it elsewhere, it is skipped `not_held`, and so is one that
+  // comes after a later one of its place.
+  const pushFrom = (typed: string, push: PlacePush, skip: SkipOf) => {
+    const site = canon(typed);
+    return hub.changing(
+      { type: "signin", key: site },
+      Effect.gen(function* () {
+        const row = yield* rowOf(site);
+        const said = (outcome: "changed" | "unchanged" | "refused", code?: string) =>
+          report(
+            site,
+            outcome,
+            row?.revision ?? 0,
+            outcome === "changed" ? [["push"]] : [],
+            code === undefined ? [] : [skip(["patch", "push"], code)],
+          );
+        if (!extensionReaches(site))
+          return said("refused", push.stop === true ? "not_held" : "not_settable");
+        const isStop = push.stop === true;
+        const pressed = push.pressed === true && !isStop && push.cookies.length > 0;
+        const did = yield* Effect.gen(function* () {
+          const its = yield* given.held(site);
+          const isLate = !given.isLatest(site, push.place, push.order);
+          // One that waited as its browser's name was forgotten gives the site back all the same.
+          if (isStop && !isLate && given.lostFrom(site) === push.place) {
+            yield* given.drop(site);
+            return { moved: true };
+          }
+          if (isLate || given.isNobodys(push.place) || (its?.place !== push.place && !pressed))
+            return "not_held" as const;
+          if (isStop) {
+            yield* given.drop(site);
+            return { moved: true };
+          }
+          // One nobody waits for would tell Arroxy whenever the site is used.
+          if (!pressed && !(yield* given.wanted(site))) return undefined;
+          const at = yield* now;
+          const hosts = hostsOf(site);
+          const cookies = push.cookies
+            .map(fromWire)
+            .filter((c) => sentFor(c, hosts) && unexpired(c, at));
+          if (pressed) {
+            // What would sign no one in takes the site from no one.
+            if ((yield* modeOf(site)) === "off") return "sign_in_unread" as const;
+            const isOut =
+              (yield* expiredHash(site, "extension")) === hashOf(scoped(cookies, hosts, -Infinity));
+            if (isOut || !signsIn(site, cookies)) return "not_signed_in" as const;
+          }
+          yield* given.keep(site, {
+            place: push.place,
+            pressed: pressed || its === undefined ? given.newPress() : its.pressed,
+            cookies,
+            ...(push.userAgent === undefined ? {} : { userAgent: push.userAgent }),
+          });
+          return { moved: its === undefined };
+        }).pipe(jars.withPermits(1));
+        if (typeof did === "string") return said("refused", did);
+        if (did === undefined) return said("unchanged");
+        // A push naming a site no rule names lists it (`siteKeys`).
+        if (!deps.sites.includes(site))
+          yield* sql`INSERT INTO signins_sites (site) VALUES (${site})
+            ON CONFLICT (site) DO NOTHING`.pipe(Effect.orDie);
+        const published = yield* look(site, true);
+        yield* deps.onKey(pushedKey(site));
+        yield* publishRest([site], published);
+        if (did.moved) yield* modeMoved(site);
+        return said("changed");
+      }),
+    );
+  };
+
   // A push to the set of sign-ins `where` names: its `ids`, or with none
   // the whole jar, as Explore hands it over (ARCHITECTURE.md, Sign-ins,
   // "Explore hands over its whole jar").  It replaces the source's cookies
@@ -1660,6 +1979,14 @@ export const makeSignIns = Effect.fn(function* (deps: {
     hub.changing(
       { type: "signin" },
       Effect.gen(function* () {
+        if (!mayPush(push))
+          return {
+            ref: { _tag: "signin", where },
+            outcome: "refused" as const,
+            changed: [],
+            skipped: [skip(["patch", "push"], "not_settable")],
+            notices: [],
+          };
         const ids = idsOf(where);
         const filed = yield* pushInto(
           push,
@@ -1678,9 +2005,9 @@ export const makeSignIns = Effect.fn(function* (deps: {
     );
 
   // Removes a sign-in, or each in the set a `where` names as `select`
-  // reads it: drops what Explore pushed for its hosts, leaving its mode
-  // and the file and the browser as they are, and leaves a clear pending
-  // for Explore where it held some (`clearSite`).  `removed` where any
+  // reads it: drops what Explore pushed for its hosts and what the extension
+  // gave for it, leaving its mode and the file and the browser as they are, and
+  // leaves a clear pending for Explore where it held some (`clearSite`).  `removed` where any
   // source held some, else `unchanged`.
   const remove = (target: string | Obj, dryRun: boolean) =>
     hub.changing(
@@ -1690,12 +2017,15 @@ export const makeSignIns = Effect.fn(function* (deps: {
         const sites = one ? [canon(target)] : (yield* select(target)).map((r) => r.ref.site);
         const held: Array<string> = [];
         const marked: Array<string> = [];
+        const moved: Array<string> = [];
         for (const site of sites) {
-          const c = yield* clearSite(site, PUSHED, dryRun);
+          const c = yield* clearSite(site, dryRun);
           if (c.held) held.push(site);
           if (c.marked) marked.push(site);
+          if (c.moved) moved.push(site);
         }
         if (!dryRun && held.length > 0) yield* publishRest(marked, yield* look(undefined, false));
+        yield* Effect.forEach(moved, modeMoved, { discard: true });
         return {
           ref: one ? { _tag: "signin", site: sites[0] } : { _tag: "signin", where: target },
           ...(one ? { revision: String((yield* rowOf(sites[0]!))?.revision ?? 0) } : {}),
@@ -1758,16 +2088,16 @@ export const makeSignIns = Effect.fn(function* (deps: {
   // use the user set.
   const resetSites = Effect.gen(function* () {
     const records = yield* select({ every: true });
-    const jars = yield* Effect.forEach(PUSHED, jarOf);
-    const held = (site: string) => {
+    const { cookies } = yield* jarOf("explore");
+    const extension = new Map<string, ReadonlyArray<Cookie>>();
+    for (const r of records)
+      extension.set(r.ref.site, (yield* given.held(r.ref.site))?.cookies ?? []);
+    // Each pushing source's cookies for a site.
+    const pushed = (site: string) => {
       const hosts = hostsOf(site);
-      return jars.some((j) =>
-        signsIn(
-          site,
-          j.cookies.filter((c) => forHosts(c, hosts)),
-        ),
-      );
+      return [cookies.filter((c) => forHosts(c, hosts)), extension.get(site) ?? []];
     };
+    const held = (site: string) => pushed(site).some((its) => signsIn(site, its));
     return {
       signedIn: records
         .filter((r) => r.state !== "none" || held(r.ref.site))
@@ -1782,11 +2112,8 @@ export const makeSignIns = Effect.fn(function* (deps: {
       as: (site: string) => {
         const r = records.find((x) => x.ref.site === site);
         const names = deps.sessionOf(site);
-        const hosts = hostsOf(site);
-        const session = jars.flatMap((j) =>
-          j.cookies.filter(
-            (c) => forHosts(c, hosts) && (names.length === 0 || names.includes(c.name)),
-          ),
+        const session = pushed(site).flatMap((its) =>
+          its.filter((c) => names.length === 0 || names.includes(c.name)),
         );
         return [r?.spec.mode, r?.spec.use, r?.state, r?.changed, hashOf(session)];
       },
@@ -1933,6 +2260,14 @@ export const makeSignIns = Effect.fn(function* (deps: {
     siteKey: canon,
     // Whether the site's sign-in is Off, its own mode or else the setting's.
     isOff: (site: string) => Effect.map(modeOf(site), (m) => m === "off"),
+    // Where the site's sign-in is Off, its own mode or else the setting's: the mode
+    // that turns it on, which keeps what the browser extension's holds; else none.
+    turnsOnBy: (site: string): Effect.Effect<TurnsOn | undefined> =>
+      Effect.gen(function* () {
+        if ((yield* modeOf(site)) !== "off") return undefined;
+        return (yield* given.held(canon(site))) === undefined ? "auto" : "extension";
+      }),
+    letsGo,
     // Whether a site has a working sign-in, as its record would show it,
     // which may start a look at the browser in the background (`shownOf`).
     signedIn: (site: string) => Effect.map(shownOf(site), (s) => s.state._tag === "signed_in"),
@@ -1962,6 +2297,28 @@ export const makeSignIns = Effect.fn(function* (deps: {
         }),
         () => Effect.sync(() => void watches.delete(where)),
       ),
+    // Until when a download the extension added waits for fresh cookies before
+    // it goes out as the site's account, held on `pushedKey`; asks the place
+    // that holds the site for them where nobody has lately.  Else what is known
+    // of them: `fresh`, also where another source signs the site in; `silent`
+    // where that place was there and gave none; `gone` where it isn't there.
+    freshen,
+    // What the extension is told of a site's sign-in (the contract's
+    // `ExtensionSignIn`) as it asks; none where no push can reach the site.
+    forExtension,
+    // Every call of the extension's that names a place is heard here first: where
+    // two browsers go by its name, it forgets what that name gave, and answers that
+    // the place is no one's.
+    meets,
+    // A call of the extension's that names `places` adds a download or starts one
+    // again, before it does: its browser may be asked at once.
+    begins: given.begins,
+    reachable: given.reachable,
+    // An extension that holds sites in `places` listens for `sites`, and may be
+    // asked for their cookies, until the scope closes.
+    listening: ({ ids, places, life }: ExtensionAsks) =>
+      given.listen({ sites: ids.map(canon), places, life: life ?? "" }),
+    pushFrom,
     // Whether one site's record is in a `where`'s set, as `select` reads it.
     inSet: (where: Obj, site: string) =>
       Effect.gen(function* () {

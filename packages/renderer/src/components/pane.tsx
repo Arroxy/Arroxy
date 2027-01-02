@@ -100,6 +100,13 @@ export const escapeIsFree = () =>
 /** A pane's footer: its start says only what the pane says nowhere else; its end, the main action. */
 export type PaneFoot = { note?: ReactNode; actions?: ReactNode };
 
+/** What a pane's body puts in its header, and where Escape and Back step while it has a level of its own. */
+export type PaneHead = {
+  readonly extra?: ReactNode;
+  readonly onEscape?: () => void;
+  readonly backLabel?: string;
+};
+
 /**
  * The footer's row, pinned by `Pane` or sticky under a question outside one. On a pane that is
  * a page it is the main area's foot, so toasts rise above it, by its height (`useMainFoot`);

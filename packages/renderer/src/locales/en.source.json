@@ -104,6 +104,15 @@
       "text": "What Arroxy can do",
       "note": "Entry at the foot of the sidebar, with a light bulb, and the title of the page it opens: every feature with a short animation."
     },
+    "telegram": {
+      "text": "Telegram bot",
+      "note": "Sidebar item that opens Settings on the page of the person's own Telegram bot, which takes links from their phone and writes back.",
+      "limit": 15
+    },
+    "telegramStuck": {
+      "text": "Telegram bot, not working now",
+      "note": "Accessible name and hint of the sidebar item \"Telegram bot\" while a coloured dot stands at its end."
+    },
     "entry": {
       "up": {
         "text": "Move up",
@@ -3223,6 +3232,14 @@
       "text": "Everything you chose is in Settings.",
       "note": "Line on the last first-start screen: Settings (Arroxy's settings screen) has every choice made during first start."
     },
+    "browserWay": {
+      "text": "Arroxy has a browser extension too",
+      "note": "Name of a row on the last first-start screen that tells of Arroxy's browser extension, above the row \"Or press {keys} in any app\". Beside it stand the logos of the browsers on the computer."
+    },
+    "browserWayHint": {
+      "text": "It puts a button beside each video you point at. Add it under Browser extension in the sidebar.",
+      "note": "Hint under the browser extension's row on the last first-start screen. Browser extension is the name of the sidebar's entry: word it as there."
+    },
     "hotkeyWay": {
       "text": "Or press {keys} in any app",
       "note": "Name of a row on the last first-start screen about the download shortcut. {keys} is the shortcut's keys as text (such as ⇧⌘D)."
@@ -5118,6 +5135,14 @@
         "text": "Choose first…",
         "note": "Tile under the add bar's download tiles: opens the link's choices (a list's entries, a video's formats) in the side pane before anything starts."
       },
+      "chooseFormats": {
+        "text": "Choose formats…",
+        "note": "The same tile as chooseFirst, once the link is known to be one video: it opens the video's formats, its sound and subtitles. As short as chooseFirst: the tile is narrow."
+      },
+      "chooseFrom": {
+        "text": "Choose {word, select, tracks {tracks} posts {posts} items {items} other {videos}}…",
+        "note": "The same tile as chooseFirst, once the link is known to be a playlist, an album or a channel: it opens the list to tick which to download. As short as chooseFirst: the tile is narrow."
+      },
       "openListHint": {
         "text": "Go back to the list this came from, and choose from it. Nothing starts yet.",
         "note": "Hint of the tile under Choose first… that reads, such as, 'Open the playlist': the person pasted a video inside a list and picked the video alone; the tile brings the list back, so they can choose its entries."
@@ -5165,8 +5190,8 @@
         "note": "Line under the tiles when the link's video is already in the Downloads list (waiting, downloading or paused): the Download again button adds a second copy."
       },
       "allHad": {
-        "text": "You already have this whole list. To download any of it again, open “Choose first…”.",
-        "note": "Line under the add panel's Download tile, which is off, when the person already has every video of the pasted playlist or channel. “Choose first…” is the button below it, add.bar.chooseFirst: word it the same."
+        "text": "You already have this whole list. To download any of it again, open “{button}”.",
+        "note": "Line under the add panel's Download tile, which is off, when the person already has every video of the pasted playlist or channel. {button} is the words on the button below it, such as Choose videos… (add.bar.chooseFrom)."
       },
       "list": {
         "text": "Download: {does}",
@@ -6567,6 +6592,10 @@
     "fromList": {
       "text": "Item {place, number} of {list}",
       "note": "Line saying this download is one item of a list such as a playlist. {place} is its position number, {list} is the list's title."
+    },
+    "fromBrowser": {
+      "text": "Added from your browser",
+      "note": "Line in a download's details: it was added with Arroxy's extension for web browsers, not in Arroxy's own window."
     },
     "link": {
       "openPage": {
@@ -8366,6 +8395,10 @@
         "text": "Appearance",
         "note": "Name of the first Settings section, in the side navigation. Holds light or dark, color themes, size and language."
       },
+      "choose": {
+        "text": "Choose first panel",
+        "note": "Name of a page of Settings: the order of the blocks in the panel where a person chooses a download's formats and options before it starts. That panel opens from the button \"Choose first…\" (add.bar.chooseFirst); use the same words."
+      },
       "sidebar": {
         "text": "Sidebar",
         "note": "Name of the Settings section, in the side navigation, that sets the order of the entries of the app's left navigation sidebar and hides some."
@@ -8382,6 +8415,11 @@
       "explore": {
         "text": "Explore",
         "note": "Name of a Settings section in the side navigation for options of Explore, the app's built-in browser. Translate it as the Explore screen's name in the main navigation."
+      },
+      "extension": {
+        "text": "Browser extension",
+        "note": "Settings section and page name: adding Arroxy's extension to a web browser. Also the sidebar's entry that opens that page. Short.",
+        "limit": 20
       },
       "ai": {
         "text": "AI",
@@ -8453,6 +8491,16 @@
       "links": {
         "text": "Profiles for links",
         "note": "Name of a page in Settings: the list of which profile (saved set of download settings) a link gets, by its website or by what it is."
+      },
+      "telegram": {
+        "text": "Telegram bot",
+        "note": "Name of the Settings page, in the side navigation, for the person's own Telegram bot, which takes links from their phone and writes back.",
+        "limit": 20
+      },
+      "webhooks": {
+        "text": "Webhooks",
+        "note": "Name of the Settings page, in the side navigation, where a person gives a web address of theirs that Arroxy calls as downloads end. \"Webhook\" is the word programmers use for it.",
+        "limit": 20
       }
     },
     "themes": {
@@ -9676,6 +9724,10 @@
         "text": "overlay cover float squeeze width layout",
         "note": "Never shown: words people type in Settings' search to find the choice of whether the list of downloads stands beside the site or over it in Explore when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
       },
+      "choose": {
+        "text": "arrange order reorder rearrange move layout blocks sections pins panel formats",
+        "note": "Never shown: words people type in Settings' search to find the order of the blocks in the panel of a download's options when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
       "profile": {
         "text": "template",
         "note": "Never shown: words people type in Settings' search to find the choice of the profile new downloads use when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
@@ -9764,6 +9816,10 @@
         "text": "launcher icon desktop",
         "note": "Never shown: words people type in Settings' search to find the switch that lists Arroxy in the computer's app menu when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
       },
+      "browser_extension": {
+        "text": "extension addon plugin chrome firefox edge",
+        "note": "Never shown: words people type in Settings' search to find the switch that lets Arroxy's browser extension reach Arroxy when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
       "remove_done": {
         "text": "clear clean automatically history",
         "note": "Never shown: words people type in Settings' search to find the switch that takes finished downloads off the list when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
@@ -9841,6 +9897,18 @@
       "play_in": {
         "text": "player open vlc double click watch listen",
         "note": "Never shown: words people type in Settings' search to find the choice of where a video or song in the Library plays when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "telegram": {
+        "text": "phone message messenger chat remote notify notification botfather",
+        "note": "Never shown: words people type in Settings' search to find the page of their Telegram bot when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces."
+      },
+      "webhooks": {
+        "text": "webhook url post http api home assistant n8n automation script notify hook",
+        "note": "Never shown: words people type in Settings' search to find the web address Arroxy calls as downloads end when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces."
+      },
+      "extension": {
+        "text": "browser extension addon add-on plugin toolbar",
+        "note": "Never shown: words people type in Settings' search to find the page that adds Arroxy's extension to a browser when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
       }
     },
     "pinnedHint": {
@@ -10709,6 +10777,478 @@
           "note": "Toast after the person deleted a ready question of their own on the AI page of Settings, with an Undo button. {name} is the question's name."
         }
       }
+    },
+    "telegram": {
+      "connect": {
+        "text": "Connect a Telegram bot",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Heading of the four steps that connect a bot."
+      },
+      "connectHint": {
+        "text": "Send it a link from your phone, and this computer downloads it. The bot writes to you when it's done. It is your own bot, and it answers only you.",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Under the heading. \"It\" is the bot."
+      },
+      "make": {
+        "text": "Make a bot",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Name of the first of four steps."
+      },
+      "makeHint": {
+        "text": "In Telegram, ask BotFather for a new bot: send it /newbot, or press Create a New Bot in its app. It gives you a key.",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Under Make a bot. BotFather is Telegram's own bot that makes bots; /newbot is typed as it is."
+      },
+      "botFather": {
+        "text": "Open BotFather",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Button that opens BotFather, Telegram's own bot that makes bots.",
+        "limit": 24
+      },
+      "key": {
+        "text": "Paste its key",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Name of the second of four steps: the key BotFather gave for the new bot."
+      },
+      "keyHint": {
+        "text": "It looks like 8123456789:AAH… Whoever has it controls the bot, so share it with nobody.",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Under Paste its key. Keep the example as it is."
+      },
+      "keyKept": {
+        "text": "{name} · the key is kept on this computer",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Under Paste its key, once Telegram knew the key. {name} is the bot's name at Telegram, such as @sams_arroxy_bot."
+      },
+      "change": {
+        "text": "Change",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Button at the end of a step already done, which opens it again.",
+        "limit": 16
+      },
+      "choose": {
+        "text": "Choose how you want to use it",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Name of the third of four steps. \"It\" is the bot."
+      },
+      "chooseHint": {
+        "text": "What the bot does with a link, and when it writes to you.",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Under Choose how you want to use it."
+      },
+      "chosen": {
+        "text": "Chosen. It stays on this page, to change at any time.",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Under Choose how you want to use it, once it is done."
+      },
+      "next": {
+        "text": "Done",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Button under the questions of the third step, which leads to the fourth.",
+        "limit": 16
+      },
+      "anyTime": {
+        "text": "You can change all of this at any time, here or in the bot's chat.",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Beside Done."
+      },
+      "start": {
+        "title": {
+          "text": "Press Start in your bot",
+          "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Name of the last of four steps. Start is the button Telegram shows in a bot's chat: use the word Telegram has in your language."
+        },
+        "why": {
+          "text": "So that Arroxy knows who you are in Telegram.",
+          "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Under Press Start in your bot, before its turn."
+        },
+        "how": {
+          "text": "Scan this with your phone, or open the bot on this computer. Then press Start there.",
+          "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Under Press Start in your bot, over a QR code and a button. Start is Telegram's own button."
+        },
+        "qr": {
+          "text": "QR code that opens your bot",
+          "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Name of the picture, for screen readers."
+        },
+        "orSend": {
+          "text": "Or send the bot this:",
+          "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Before a line of text the person can send the bot instead, such as /start k7qf29mx0a."
+        },
+        "waiting": {
+          "text": "Waiting for you. The code works once, for 10 minutes.",
+          "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Beside a spinner, until the person pressed Start in Telegram."
+        },
+        "passed": {
+          "text": "The last code no longer works.",
+          "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Beside Make a new code: the code for pressing Start was good for 10 minutes."
+        },
+        "again": {
+          "text": "Make a new code",
+          "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Button that makes another code for pressing Start.",
+          "limit": 24
+        }
+      },
+      "openNamed": {
+        "text": "Open {name}",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Button that opens the person's bot in Telegram. {name} is its name there, such as @sams_arroxy_bot."
+      },
+      "open": {
+        "text": "Open",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Button that opens the person's bot in Telegram.",
+        "limit": 16
+      },
+      "there": {
+        "text": "Connect or disconnect the bot on the computer Arroxy runs on.",
+        "note": "On Settings, Telegram, opened on another device, in place of the buttons that only that computer has."
+      },
+      "reads": {
+        "text": "Telegram can read what you and a bot write to each other: your links, the titles the bot sends back, and the name of the folder a file is in. Your files and sign-ins never go there.",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Under the four steps: what the Telegram company sees."
+      },
+      "yours": {
+        "text": "Your bot",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Heading over the connected bot."
+      },
+      "works": {
+        "text": "Connected. It answers only you, {name}{username, select, none {} other { ({username})}}.",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Under the bot's name. {name} is the person's name at Telegram and {username} their username there, such as @sam_w, or none."
+      },
+      "stuck": {
+        "text": "Not working now. Links you send wait in Telegram for a day.",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Under the bot's name while something keeps it from working, which the row below says."
+      },
+      "useHere": {
+        "text": "Use this one here",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Button beside \"Another program uses this bot\": takes the bot back for this Arroxy.",
+        "limit": 24
+      },
+      "tryNow": {
+        "text": "Try now",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Button beside \"Telegram can't be reached\".",
+        "limit": 16
+      },
+      "newKey": {
+        "text": "Paste a new key",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Button beside \"Telegram no longer takes this bot's key\": opens the field for another.",
+        "limit": 24
+      },
+      "disconnect": {
+        "open": {
+          "text": "Disconnect…",
+          "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Button that asks whether to disconnect the bot.",
+          "limit": 20
+        },
+        "title": {
+          "text": "Disconnect the bot?",
+          "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Heading of the question."
+        },
+        "body": {
+          "text": "Arroxy forgets its key and stops answering. Downloads it started go on. The bot itself stays in Telegram until you delete it in BotFather.",
+          "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. The question's text. BotFather is Telegram's own bot that makes and deletes bots."
+        },
+        "yes": {
+          "text": "Disconnect",
+          "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. The question's button.",
+          "limit": 20
+        }
+      },
+      "how": {
+        "text": "How you use it",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Heading over the settings of the bot."
+      },
+      "howHint": {
+        "text": "The same settings are in the bot's chat.",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Under the heading."
+      },
+      "profile": {
+        "line": {
+          "text": "{what}: {profile}",
+          "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. After a link to the page Profiles for links: which profile (saved set of download settings) the links get that no line there is for, such as \"Everything else: 1080p video\". {what} is Everything else."
+        },
+        "one": {
+          "text": "Every link you send gets it, whatever Profiles for links says.",
+          "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Under Profile, where the person picked one for every link. Profiles for links is the name of another page of Settings."
+        }
+      },
+      "night": {
+        "from": {
+          "text": "From",
+          "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Before a picker of an hour: from when the bot's messages make no sound.",
+          "limit": 16
+        },
+        "to": {
+          "text": "To",
+          "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Before a picker of an hour: until when the bot's messages make no sound.",
+          "limit": 16
+        }
+      },
+      "chats": {
+        "text": "Your own chats",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Heading over a feature still to come: downloading from the person's own Telegram chats."
+      },
+      "chatsHint": {
+        "text": "Videos and files people send you in Telegram.",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. Under the name of a feature still to come, \"Download from your own Telegram chats\"."
+      },
+      "signIn": {
+        "text": "Sign in to Telegram",
+        "note": "On Settings, Telegram: the page where a person connects a Telegram bot of their own, which takes links from their phone and writes back. On a dimmed button of a feature still to come.",
+        "limit": 28
+      }
+    },
+    "webhooks": {
+      "there": {
+        "text": "Change, test or remove the address on the computer Arroxy runs on.",
+        "note": "On Settings, Webhooks, opened on another device, in place of the buttons that only that computer has."
+      },
+      "title": {
+        "text": "Call a web address",
+        "note": "On Settings, Webhooks: the page where a person gives a web address of theirs, which Arroxy calls as downloads end. Heading over the address."
+      },
+      "hint": {
+        "text": "For your own programs, such as Home Assistant or n8n: Arroxy calls an address of yours when a download ends. No program runs on this computer.",
+        "note": "On Settings, Webhooks: the page where a person gives a web address of theirs, which Arroxy calls as downloads end. Under the heading. Home Assistant and n8n are names of programs."
+      },
+      "address": {
+        "text": "Address",
+        "note": "On Settings, Webhooks: the page where a person gives a web address of theirs, which Arroxy calls as downloads end. Name of the field for the web address, and of its row.",
+        "limit": 20
+      },
+      "none": {
+        "text": "An address on your home network works too.",
+        "note": "On Settings, Webhooks: the page where a person gives a web address of theirs, which Arroxy calls as downloads end. Under Address, while there is none."
+      },
+      "saved": {
+        "text": "Saved. Arroxy calls it from now on.",
+        "note": "On Settings, Webhooks: the page where a person gives a web address of theirs, which Arroxy calls as downloads end. Under Address, before the first call."
+      },
+      "last": {
+        "taken": {
+          "text": "The last call arrived, {when}: it answered {status}.",
+          "note": "On Settings, Webhooks: the page where a person gives a web address of theirs, which Arroxy calls as downloads end. Under Address. {when} is how long ago, such as \"2 minutes ago\"; {status} is the number a web server answers with, such as 200."
+        },
+        "refused": {
+          "text": "The last call was refused, {when}: it answered {status}. Arroxy tries a download's call again for a day.",
+          "note": "On Settings, Webhooks: the page where a person gives a web address of theirs, which Arroxy calls as downloads end. Under Address. {when} is how long ago; {status} is the number a web server answers with, such as 404."
+        },
+        "unreachable": {
+          "text": "Nothing answered there, {when}. Arroxy tries a download's call again for a day.",
+          "note": "On Settings, Webhooks: the page where a person gives a web address of theirs, which Arroxy calls as downloads end. Under Address. {when} is how long ago."
+        }
+      },
+      "waiting": {
+        "text": "{count, plural, one {# call waits to arrive.} other {# calls wait to arrive.}}",
+        "note": "On Settings, Webhooks: the page where a person gives a web address of theirs, which Arroxy calls as downloads end. Under Address: calls Arroxy still tries to deliver."
+      },
+      "unencrypted": {
+        "text": "This address starts with http, not https, so others on the way can read what Arroxy sends there.",
+        "note": "On Settings, Webhooks: the page where a person gives a web address of theirs, which Arroxy calls as downloads end. Under Address, for one outside the home network."
+      },
+      "notOne": {
+        "text": "This isn't a web address Arroxy can call. It starts with http:// or https:// and holds no name and password.",
+        "note": "On Settings, Webhooks: the page where a person gives a web address of theirs, which Arroxy calls as downloads end. Error under the field."
+      },
+      "test": {
+        "text": "Send a test",
+        "note": "On Settings, Webhooks: the page where a person gives a web address of theirs, which Arroxy calls as downloads end. Button beside a saved address.",
+        "limit": 20
+      },
+      "remove": {
+        "text": "Remove",
+        "note": "On Settings, Webhooks: the page where a person gives a web address of theirs, which Arroxy calls as downloads end. Button beside a saved address: Arroxy forgets it.",
+        "limit": 16
+      },
+      "save": {
+        "text": "Save",
+        "note": "On Settings, Webhooks: the page where a person gives a web address of theirs, which Arroxy calls as downloads end. Button beside an address just typed.",
+        "limit": 16
+      },
+      "when": {
+        "text": "Call it when",
+        "note": "On Settings, Webhooks: the page where a person gives a web address of theirs, which Arroxy calls as downloads end. Heading over three switches, each the end of this sentence. \"It\" is the web address."
+      },
+      "done": {
+        "text": "A download is done",
+        "note": "On Settings, Webhooks: the page where a person gives a web address of theirs, which Arroxy calls as downloads end. A switch under Call it when."
+      },
+      "failed": {
+        "text": "A download failed",
+        "note": "On Settings, Webhooks: the page where a person gives a web address of theirs, which Arroxy calls as downloads end. A switch under Call it when."
+      },
+      "needsYou": {
+        "text": "A download needs you",
+        "note": "On Settings, Webhooks: the page where a person gives a web address of theirs, which Arroxy calls as downloads end. A switch under Call it when."
+      },
+      "needsYouHint": {
+        "text": "It asks a question or wants a sign-in.",
+        "note": "On Settings, Webhooks: the page where a person gives a web address of theirs, which Arroxy calls as downloads end. Under A download needs you."
+      },
+      "sends": {
+        "text": "What it sends",
+        "note": "On Settings, Webhooks: the page where a person gives a web address of theirs, which Arroxy calls as downloads end. Button that shows an example of a call.",
+        "limit": 24
+      },
+      "events": {
+        "text": "The event is done, failed, needs_you or test. A failed download has its reason in why.",
+        "note": "On Settings, Webhooks: the page where a person gives a web address of theirs, which Arroxy calls as downloads end. Under the example. done, failed, needs_you, test and why are written in the call just so: keep them as they are."
+      }
+    },
+    "choose": {
+      "title": {
+        "text": "Order of the blocks",
+        "note": "Heading on the settings page \"Choose first panel\"."
+      },
+      "hint": {
+        "text": "The panel that {first} and {formats} open. Drag a block, or press its handle; each stands here where it will stand there. Every download's and profile's choices follow this order too.",
+        "note": "Under the heading \"Order of the blocks\" in Settings. {first} and {formats} are the names of the buttons that open that panel, \"Choose first…\" (add.bar.chooseFirst) and \"Choose formats…\" (add.bar.chooseFormats). A block is a group of options, such as Picture, Sound or Where files go; its handle is the grip at its start. \"Choices\" are the options of a download."
+      }
+    },
+    "extension": {
+      "add": {
+        "text": "Add it to your browser",
+        "note": "Settings' page of Arroxy's browser extension. Heading over the list of the browsers on this computer. 'It' is the extension."
+      },
+      "what": {
+        "text": "Download from the page you're on: with a button beside the video, the toolbar or a right-click.",
+        "note": "Settings' page of Arroxy's browser extension. Under its first heading: what the extension is for. The toolbar is the browser's own."
+      },
+      "named": {
+        "text": "{browser} ({sandbox})",
+        "note": "Settings' page of Arroxy's browser extension. A browser with how it was installed, such as 'Firefox (Snap)', where the same browser may be there twice. {sandbox} is Flatpak or Snap."
+      },
+      "addTo": {
+        "text": "Add to {browser}",
+        "note": "Settings' page of Arroxy's browser extension. Button: opens the page of that browser's extension store, where the person adds the extension. {browser} is a browser's name, such as Firefox, or Firefox (Snap)."
+      },
+      "inDefault": {
+        "text": "Its page opens in your default browser. If that isn't {browser}, copy the link and open it there.",
+        "note": "Settings' page of Arroxy's browser extension. Under a browser whose page Arroxy can't open in that very browser, before its button 'Add to Firefox' is pressed. Beside it stands the button 'Copy the link'. 'There' is in {browser}. 'Its page' is the extension's page in the browser's store."
+      },
+      "opening": {
+        "text": "Opening its page in {browser}. Add it there, and it finds Arroxy by itself.",
+        "note": "Settings' page of Arroxy's browser extension. Under a browser, once 'Add to Firefox' was pressed. 'Its page' is the extension's page in the browser's store; {browser} is the browser."
+      },
+      "openingDefault": {
+        "text": "Opening its page in your default browser. If that isn't {browser}, copy the link and open it there.",
+        "note": "Settings' page of Arroxy's browser extension. Under a browser, once 'Add to Firefox' was pressed, where Arroxy can't open a page in that very browser. 'There' is in {browser}."
+      },
+      "copyLink": {
+        "text": "Copy the link",
+        "note": "Settings' page of Arroxy's browser extension. Button after either line that says the page is opening: copies that page's address."
+      },
+      "notOpened": {
+        "text": "The page didn't open: {reason}",
+        "note": "Settings' page of Arroxy's browser extension. Toast when a button 'Add to Firefox' failed. {reason} says why, in words."
+      },
+      "sandboxed": {
+        "text": "As a {sandbox}, this browser lets no extension reach other apps. Installed another way, it can use this one.",
+        "note": "Settings' page of Arroxy's browser extension. Under a browser that can't have the extension. {sandbox} is Flatpak or Snap, the packages it came in on Linux. 'This one' is Arroxy's extension."
+      },
+      "asks": {
+        "text": "Your system may ask whether this browser can open Arroxy: say yes, or the extension can't reach it.",
+        "note": "Settings' page of Arroxy's browser extension. Under a browser that Linux runs as a Snap. The question is the system's own, not Arroxy's, and comes the first time the extension is used. 'It' is Arroxy."
+      },
+      "coming": {
+        "text": "Not in this browser yet.",
+        "note": "Settings' page of Arroxy's browser extension. Under a browser the extension hasn't come to, such as Opera; beside it the Add button stands locked, and pressing that lets the person vote for it."
+      },
+      "otherStore": {
+        "text": "The extension is in another browser's store. If {browser} asks, allow extensions from other stores.",
+        "note": "Settings' page of Arroxy's browser extension. Under a browser that adds the extension from Google's store instead of its own, and asks once whether to allow that. {browser} is its name, such as Microsoft Edge. Its own button says Allow extensions from other stores, so use the browser's own words for it in your language if you know them."
+      },
+      "noPage": {
+        "text": "The extension can't be added to {browser} now.",
+        "note": "Settings' page of Arroxy's browser extension. Under a browser whose store doesn't offer Arroxy's extension, as not yet or no longer. {browser} is its name."
+      },
+      "none": {
+        "text": "No browser found",
+        "note": "Settings' page of Arroxy's browser extension. In place of the list, where none of the browsers the extension works in was ever opened here."
+      },
+      "noneHint": {
+        "text": "None of the browsers the extension works in has been opened on this computer. It works in Firefox, Chrome, Brave, Vivaldi, Chromium, LibreWolf, Waterfox, Floorp and Zen.",
+        "note": "Settings' page of Arroxy's browser extension. Under 'No browser found'. The browsers' names stay as they are."
+      },
+      "used": {
+        "text": "Already in use: the extension has added downloads here. Arroxy can't tell from which browser.",
+        "note": "Settings' page of Arroxy's browser extension. A line under the list, with a check mark."
+      },
+      "off": {
+        "text": "No browser can reach Arroxy while “{setting}” is off.",
+        "note": "Settings' page of Arroxy's browser extension. Above the list, where the switch on this page is off. {setting} is that switch's name, 'Let browsers reach Arroxy'."
+      },
+      "turnOn": {
+        "text": "Turn on",
+        "note": "Settings' page of Arroxy's browser extension. Button after the line that says the switch is off: turns it on."
+      },
+      "access": {
+        "text": "Access",
+        "note": "Settings' page of Arroxy's browser extension. Heading over the switch that lets browsers reach Arroxy. Not the verb."
+      },
+      "signInsStay": {
+        "text": "Sign-ins you already gave Arroxy from a browser stay in use until you remove them under Sites.",
+        "note": "Settings' page of Arroxy's browser extension. Under the switch 'Let browsers reach Arroxy', after what it does: turning it off takes no sign-in away. Sites is the name of a screen of the app. Shown only while there is such a sign-in."
+      },
+      "desktopOnly": {
+        "text": "The extension goes into a browser on the computer Arroxy runs on. Open Arroxy there to add it.",
+        "note": "Settings' page of Arroxy's browser extension. The whole page on a phone or in a web browser, where nothing can be added."
+      },
+      "share": {
+        "yours": {
+          "text": "Your browser",
+          "note": "Settings' page of Arroxy's browser extension. Arroxy itself was installed as a Flatpak on Linux, whose sandbox keeps browsers out. Name of a menu with the browsers, to pick one's own."
+        },
+        "why": {
+          "text": "Arroxy is a Flatpak here. It can't see your browsers, and none can reach it until you share that browser's folder with it.",
+          "note": "Settings' page of Arroxy's browser extension. Arroxy itself was installed as a Flatpak on Linux, whose sandbox keeps browsers out. Under 'Your browser'."
+        },
+        "means": {
+          "text": "Know what sharing means: a program inside Arroxy's sandbox could then make {browser} run something outside the sandbox.",
+          "note": "Settings' page of Arroxy's browser extension. Arroxy itself was installed as a Flatpak on Linux, whose sandbox keeps browsers out. A plain warning before the steps. Keep it as serious and as plain as it is. {browser} is the browser picked."
+        },
+        "flatseal": {
+          "text": "In Flatseal, add this to Arroxy's Other files:",
+          "note": "Settings' page of Arroxy's browser extension. Arroxy itself was installed as a Flatpak on Linux, whose sandbox keeps browsers out. First step, above a folder's path to copy. Flatseal is the app that changes what a Flatpak may do; Other files is a field there."
+        },
+        "command": {
+          "text": "Or run this command:",
+          "note": "Settings' page of Arroxy's browser extension. Arroxy itself was installed as a Flatpak on Linux, whose sandbox keeps browsers out. The other way to do the same step, above a command to copy."
+        },
+        "restart": {
+          "text": "Restart Arroxy.",
+          "note": "Settings' page of Arroxy's browser extension. Arroxy itself was installed as a Flatpak on Linux, whose sandbox keeps browsers out. Second step."
+        },
+        "add": {
+          "text": "Add the extension.",
+          "note": "Settings' page of Arroxy's browser extension. Arroxy itself was installed as a Flatpak on Linux, whose sandbox keeps browsers out. Last step, before the button 'Add to Firefox'."
+        },
+        "shared": {
+          "text": "{browser}'s folder is shared with Arroxy.",
+          "note": "Settings' page of Arroxy's browser extension. Arroxy itself was installed as a Flatpak on Linux, whose sandbox keeps browsers out. In place of the steps, once the person has done them for this browser."
+        },
+        "sandboxed": {
+          "text": "A browser that is a Flatpak or a Snap itself may still not reach Arroxy.",
+          "note": "Settings' page of Arroxy's browser extension. Arroxy itself was installed as a Flatpak on Linux, whose sandbox keeps browsers out. A line under the steps."
+        }
+      },
+      "help": {
+        "title": {
+          "text": "The extension says it can't find Arroxy",
+          "note": "Settings' page of Arroxy's browser extension. Opens a list of things to try. What the extension says of itself in the browser."
+        },
+        "why": {
+          "text": "A browser only says that it found nothing, never why. Try these in order:",
+          "note": "Settings' page of Arroxy's browser extension. Above that list."
+        },
+        "open": {
+          "text": "Keep this window open and try the extension again.",
+          "note": "Settings' page of Arroxy's browser extension. One of the things to try, in order, when the extension can't find Arroxy."
+        },
+        "on": {
+          "text": "Check that “{setting}” is on.",
+          "note": "Settings' page of Arroxy's browser extension. One of the things to try, in order, when the extension can't find Arroxy. {setting} is the switch 'Let browsers reach Arroxy' on the same page."
+        },
+        "update": {
+          "text": "Update Arroxy, then close the browser and open it again.",
+          "note": "Settings' page of Arroxy's browser extension. One of the things to try, in order, when the extension can't find Arroxy."
+        },
+        "shared": {
+          "text": "Check that this browser's folder is shared, then restart Arroxy.",
+          "note": "Settings' page of Arroxy's browser extension. One of the things to try, in order, when the extension can't find Arroxy. Shown where Arroxy is a Flatpak: sharing the folder is one of the steps above."
+        },
+        "sandboxed": {
+          "text": "A browser from Flatpak or Snap may not be able to reach it: try the same browser installed another way.",
+          "note": "Settings' page of Arroxy's browser extension. One of the things to try, in order, when the extension can't find Arroxy. Linux. 'It' is Arroxy."
+        },
+        "managed": {
+          "text": "On a work or school computer, its owner may block this.",
+          "note": "Settings' page of Arroxy's browser extension. One of the things to try, in order, when the extension can't find Arroxy."
+        }
+      }
     }
   },
   "sites": {
@@ -10868,6 +11408,10 @@
       "text": "Signed in {when}, from {source}",
       "note": "Status line under a site in the Sign-ins list. {when} is a relative time like '2 days ago'; {source} is where the sign-in came from, e.g. Explore, a cookies.txt file or a browser profile."
     },
+    "fromExtension": {
+      "text": "This came from Arroxy's extension in your browser. If you have removed the extension, Arroxy still keeps it until you remove it here.",
+      "note": "In the options of a website whose sign-in came from Arroxy's extension for web browsers, above the button that removes it: the browser doesn't tell Arroxy that the extension was removed. It isn't called a sign-in, as Arroxy can't always tell one from a visit."
+    },
     "maybeVisit": {
       "text": "Cookies from {source}",
       "note": "Status of a website on the Sites screen: Arroxy holds cookies for the site and can't tell whether the person signed in or only visited it, so it doesn't say \"signed in\". {source} is where the cookies come from, as the list of sources names it: \"Explore\" (Arroxy's built-in browser), \"cookies.txt file\" or \"Browser profile\"."
@@ -10981,6 +11525,10 @@
       "browser": {
         "text": "Browser profile",
         "note": "Option name for sign-in source: cookies read from a profile of a browser installed on the computer, such as Chrome or Firefox. Also used in sentences."
+      },
+      "extension": {
+        "text": "Browser extension",
+        "note": "Where a site's sign-in comes from: Arroxy's extension in the person's web browser. In a list with Explore, cookies.txt file and Browser profile."
       }
     },
     "modeHint": {
@@ -11899,6 +12447,24 @@
       "note": "Tray menu item that quits the application entirely."
     }
   },
+  "quick": {
+    "add": {
+      "text": "Keep {profile} on the download bar",
+      "note": "Name and hint of the pin button beside a profile (a saved set of download settings) in the profiles menu and in the list of profiles. Pressed, it puts the profile on the bar where a person pastes a link, so that one press picks it without opening the menu. {profile} is the profile's name, such as Audio only or 720p video."
+    },
+    "remove": {
+      "text": "Take {profile} off the download bar",
+      "note": "Hint of the same pin button once the profile stands on the download bar: pressed, it goes from the bar and stays in the menu and the list. {profile} is the profile's name, such as Audio only."
+    },
+    "full": {
+      "text": "The download bar has room for {most}. Take one off first.",
+      "note": "Hint of the pin button beside a profile (a saved set of download settings) when the bar where a person pastes a link already holds as many profiles as it can. {most} is that number, 3."
+    },
+    "hint": {
+      "text": "Pin up to {most} to keep them on the download bar.",
+      "note": "Sentence at the top of the profiles menu, after the one saying which downloads a pick is for. A profile is a saved set of download settings; the pin button beside each keeps it on the bar where a person pastes a link, so that one press picks it. {most} is the most it holds, 3."
+    }
+  },
   "switcher": {
     "label": {
       "text": "Profile: {profile}. Switch profile",
@@ -12242,10 +12808,6 @@
       "text": "Size unknown",
       "note": "Shown in a format row in place of a file size when the site does not say how big the file will be."
     },
-    "sizeApprox": {
-      "text": "~{size}",
-      "note": "Estimated file size of a format in a list; the tilde means approximately. {size} is a formatted size such as 120 MB. Same pattern as the converted-size string."
-    },
     "channels": {
       "text": "{n} channels",
       "note": "Detail of an audio format: number of audio channels. {n} is a number such as 6, for surround sound. Appears in a short list of technical details."
@@ -12261,6 +12823,10 @@
     "segmented": {
       "text": "Streamed",
       "note": "Small tag on a format that the site delivers as many small pieces (streamed, like HLS) rather than one file. Contrasts with the 'Whole only' tag."
+    },
+    "allSegmented": {
+      "text": "All are streamed",
+      "note": "At the end of the heading over a grid of a video's formats, where the site streams every one of them in pieces, in place of 'Streamed' on each. An info mark after it explains what that means."
     },
     "noPart": {
       "text": "Whole only",
@@ -12311,10 +12877,6 @@
     "heightUnknown": {
       "text": "Height unknown",
       "note": "Shown in a picture format row in place of a resolution like 1080p when the site does not say the video's height."
-    },
-    "convertedSize": {
-      "text": "~{size}",
-      "note": "Estimated size shown for a choice that Arroxy will convert after downloading; tilde means approximately. {size} is a formatted size such as 120 MB."
     },
     "convertedFrom": {
       "text": "from {codec}, converted",
@@ -12538,6 +13100,88 @@
         "text": "The processor converts this one, which can take longer than the video itself.",
         "note": "Added after the note under the checked convert option when the computer's processor will do the conversion, not its graphics card, so it is slow."
       }
+    }
+  },
+  "arrange": {
+    "button": {
+      "text": "Arrange blocks",
+      "note": "Button in the header of the panel where a person picks a download's formats and options. Opens a view where they put the panel's blocks in another order."
+    },
+    "short": {
+      "text": "Arrange",
+      "note": "The same button as \"Arrange blocks\", where the panel is narrow: keep it short, one word if possible."
+    },
+    "title": {
+      "text": "Arrange this panel",
+      "note": "In the view where a person puts the blocks of a download's options (Picture, Sound, Subtitles, Where files go and so on) in another order. Its heading."
+    },
+    "hint": {
+      "text": "Drag a block, or press its handle. Each stands here where it will stand in the panel.",
+      "note": "In the view where a person puts the blocks of a download's options (Picture, Sound, Subtitles, Where files go and so on) in another order. The line under its heading. A block's handle is the grip at its start."
+    },
+    "saved": {
+      "text": "Saved as you move them.",
+      "note": "In the view where a person puts the blocks of a download's options (Picture, Sound, Subtitles, Where files go and so on) in another order. Shown at its foot: each move is saved at once, so there is no Save button."
+    },
+    "back": {
+      "text": "Back to the usual order",
+      "note": "In the view where a person puts the blocks of a download's options (Picture, Sound, Subtitles, Where files go and so on) in another order. Button that puts every block back in the order the app ships."
+    },
+    "done": {
+      "text": "Done",
+      "note": "In the view where a person puts the blocks of a download's options (Picture, Sound, Subtitles, Where files go and so on) in another order. Button that closes the view and shows the panel again."
+    },
+    "move": {
+      "text": "Move {name}",
+      "note": "In the view where a person puts the blocks of a download's options (Picture, Sound, Subtitles, Where files go and so on) in another order. Name of the handle of a block or of an option, read by a screen reader. {name}: the block or option."
+    },
+    "moveKeys": {
+      "text": "Arrow keys move it",
+      "note": "In the view where a person puts the blocks of a download's options (Picture, Sound, Subtitles, Where files go and so on) in another order. Said by a screen reader after \"Move {name}\": how to move it by the keyboard."
+    },
+    "moved": {
+      "text": "{name}, {at} of {count}",
+      "note": "In the view where a person puts the blocks of a download's options (Picture, Sound, Subtitles, Where files go and so on) in another order. Read by a screen reader after a move: {name} is the block or option, {at} its new place, {count} how many there are, as in \"Sound, 2 of 11\"."
+    },
+    "block": {
+      "first": {
+        "text": "To the top",
+        "note": "In the view where a person puts the blocks of a download's options (Picture, Sound, Subtitles, Where files go and so on) in another order. In a block's menu: makes it the first."
+      },
+      "earlier": {
+        "text": "Move up",
+        "note": "In the view where a person puts the blocks of a download's options (Picture, Sound, Subtitles, Where files go and so on) in another order. In a block's menu: one place up."
+      },
+      "later": {
+        "text": "Move down",
+        "note": "In the view where a person puts the blocks of a download's options (Picture, Sound, Subtitles, Where files go and so on) in another order. In a block's menu: one place down."
+      }
+    },
+    "pin": {
+      "first": {
+        "text": "Make it first",
+        "note": "In the view where a person puts the blocks of a download's options (Picture, Sound, Subtitles, Where files go and so on) in another order. In the menu of one pinned option, which stand in a row: makes it the first of them."
+      },
+      "earlier": {
+        "text": "Move earlier",
+        "note": "In the view where a person puts the blocks of a download's options (Picture, Sound, Subtitles, Where files go and so on) in another order. In the menu of one pinned option, which stand in a row: one place towards the start."
+      },
+      "later": {
+        "text": "Move later",
+        "note": "In the view where a person puts the blocks of a download's options (Picture, Sound, Subtitles, Where files go and so on) in another order. In the menu of one pinned option, which stand in a row: one place towards the end."
+      }
+    },
+    "picture_choices": {
+      "text": "Picture choices",
+      "note": "In the view where a person puts the blocks of a download's options (Picture, Sound, Subtitles, Where files go and so on) in another order. Name of the block with the options about the picture (frame rate, HDR, codec), told apart from the block Picture, which lists the video's formats."
+    },
+    "sound_choices": {
+      "text": "Sound choices",
+      "note": "In the view where a person puts the blocks of a download's options (Picture, Sound, Subtitles, Where files go and so on) in another order. Name of the block with the options about the sound (quality, channels), told apart from the block Sound, which lists the sound's formats."
+    },
+    "subtitle_choices": {
+      "text": "Subtitle choices",
+      "note": "In the view where a person puts the blocks of a download's options (Picture, Sound, Subtitles, Where files go and so on) in another order. Name of the block with the options about subtitles (languages, file type), told apart from the block Subtitles, which lists the video's subtitle tracks."
     }
   },
   "codec": {
@@ -13361,24 +14005,24 @@
     "automations": {
       "name": {
         "text": "Automations",
-        "note": "Sidebar item and page name of a feature Arroxy does not have yet: automations: hooks that run the person's own program and webhooks that call a web address when something happens to a download. Shown in the Coming group; a short name, not a sentence.",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: automations: hooks that run the person's own program when something happens to a download. Shown in the Coming group; a short name, not a sentence.",
         "limit": 20
       },
       "heading": {
         "text": "Do something after a download",
-        "note": "Heading of the preview page for a feature Arroxy does not have yet: automations: hooks that run the person's own program and webhooks that call a web address when something happens to a download. Says what it will do for the person; never the feature's own name."
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: automations: hooks that run the person's own program when something happens to a download. Says what it will do for the person; never the feature's own name."
       },
       "body": {
-        "text": "Run your own program, or call a web address, when a download finishes or fails, or when new videos arrive in a list you follow.",
-        "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: automations: hooks that run the person's own program and webhooks that call a web address when something happens to a download. Written to the person, saying what it will do."
+        "text": "Run your own program when a download finishes or fails, or when new videos arrive in a list you follow.",
+        "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: automations: hooks that run the person's own program when something happens to a download. Written to the person, saying what it will do."
       },
       "point1": {
         "text": "Set up on the computer that runs Arroxy",
-        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: automations: hooks that run the person's own program and webhooks that call a web address when something happens to a download. A fact the person can rely on, not a sentence of promotion."
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: automations: hooks that run the person's own program when something happens to a download. A fact the person can rely on, not a sentence of promotion."
       },
       "point2": {
         "text": "Your program shows progress and a log, like any other step of a download",
-        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: automations: hooks that run the person's own program and webhooks that call a web address when something happens to a download. A fact the person can rely on, not a sentence of promotion."
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: automations: hooks that run the person's own program when something happens to a download. A fact the person can rely on, not a sentence of promotion."
       }
     },
     "plugins": {
@@ -14160,6 +14804,75 @@
         "text": "Until then, they open in your own player",
         "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: playing in its own window video files in formats it can't play today, such as AVI and WMV, by converting them while they are watched. A fact the person can rely on, not a sentence of promotion."
       }
+    },
+    "telegramChats": {
+      "name": {
+        "text": "Telegram chats",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: signing in to the person's own Telegram account and downloading videos and files from their chats and channels. Whether it gets built isn't decided, so nothing may read as a promise. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Download from your own Telegram chats",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: signing in to the person's own Telegram account and downloading videos and files from their chats and channels. Whether it gets built isn't decided, so nothing may read as a promise. Also the name of its row on Settings, Telegram bot."
+      },
+      "body": {
+        "text": "Arroxy would sign in to your whole Telegram account to save videos and files from your chats. Telegram watches accounts that sign in through other apps, and has blocked some. It isn't decided yet: your vote helps.",
+        "note": "Plain text under the heading of the preview page for a feature Arroxy does not have yet: signing in to the person's own Telegram account and downloading videos and files from their chats and channels. Whether it gets built isn't decided, so nothing may read as a promise. It names the risk plainly. The last sentence says no one has decided to build it, and that voting, with the button below, helps to decide."
+      },
+      "point1": {
+        "text": "Files of any size, unlike through a bot",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: signing in to the person's own Telegram account and downloading videos and files from their chats and channels. Whether it gets built isn't decided, so nothing may read as a promise. Telegram limits how big a file a bot may fetch."
+      },
+      "point2": {
+        "text": "Your sign-in would stay on your computer",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: signing in to the person's own Telegram account and downloading videos and files from their chats and channels. Whether it gets built isn't decided, so nothing may read as a promise. "
+      }
+    },
+    "extensionInEdge": {
+      "name": {
+        "text": "Extension in Edge",
+        "note": "Shown where Arroxy's browser extension can't be had yet in Microsoft Edge, over its locked Add button. The feature's name, as the question before a vote says it.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Arroxy's extension in Microsoft Edge",
+        "note": "Shown where Arroxy's browser extension can't be had yet in Microsoft Edge, over its locked Add button. Heading."
+      },
+      "body": {
+        "text": "Point at a video in Microsoft Edge, press Arroxy's button, and it downloads here. It isn't there yet: your vote helps decide how soon.",
+        "note": "Shown where Arroxy's browser extension can't be had yet in Microsoft Edge, over its locked Add button. Says what it will do. No promise of a time."
+      },
+      "point1": {
+        "text": "Until then, it works in Firefox, Chrome, Brave and others",
+        "note": "Shown where Arroxy's browser extension can't be had yet in Microsoft Edge, over its locked Add button. One of two points."
+      },
+      "point2": {
+        "text": "Links you copy in Microsoft Edge download as always",
+        "note": "Shown where Arroxy's browser extension can't be had yet in Microsoft Edge, over its locked Add button. One of two points: copying a link in that browser already works."
+      }
+    },
+    "extensionInOpera": {
+      "name": {
+        "text": "Extension in Opera",
+        "note": "Shown where Arroxy's browser extension can't be had yet in Opera, over its locked Add button. The feature's name, as the question before a vote says it.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Arroxy's extension in Opera",
+        "note": "Shown where Arroxy's browser extension can't be had yet in Opera, over its locked Add button. Heading."
+      },
+      "body": {
+        "text": "Point at a video in Opera, press Arroxy's button, and it downloads here. It isn't there yet: your vote helps decide how soon.",
+        "note": "Shown where Arroxy's browser extension can't be had yet in Opera, over its locked Add button. Says what it will do. No promise of a time."
+      },
+      "point1": {
+        "text": "Until then, it works in Firefox, Chrome, Brave and others",
+        "note": "Shown where Arroxy's browser extension can't be had yet in Opera, over its locked Add button. One of two points."
+      },
+      "point2": {
+        "text": "Links you copy in Opera download as always",
+        "note": "Shown where Arroxy's browser extension can't be had yet in Opera, over its locked Add button. One of two points: copying a link in that browser already works."
+      }
     }
   },
   "canDo": {
@@ -14203,6 +14916,16 @@
         "note": "What the feature does and how to use it, under its animation. Explore is a screen's name (nav.explore)."
       }
     },
+    "extension": {
+      "name": {
+        "text": "From your own browser",
+        "note": "Name of one feature in the list of the page 'What Arroxy can do', and its heading. Short. It is about Arroxy's extension for web browsers."
+      },
+      "what": {
+        "text": "Arroxy's extension puts a button beside the video you point at. Press it, and the video downloads here.",
+        "note": "What the feature does and how to use it, under its animation. The extension is for web browsers; 'here' is in Arroxy."
+      }
+    },
     "shortcut": {
       "name": {
         "text": "From any app, with keys",
@@ -14239,8 +14962,8 @@
         "note": "Name of one feature in the list of the page 'What Arroxy can do', and its heading. Short."
       },
       "what": {
-        "text": "Press Choose first, then set where the part starts and ends, or pick chapters.",
-        "note": "What the feature does and how to use it, under its animation. Choose first is a button of the app (add.bar.chooseFirst)."
+        "text": "Press Choose formats, then set where the part starts and ends, or pick chapters.",
+        "note": "What the feature does and how to use it, under its animation. Choose formats is a button of the app (add.bar.chooseFormats)."
       }
     },
     "start_time": {
@@ -14361,6 +15084,10 @@
       "explore": {
         "text": "Open Explore",
         "note": "Button under a feature's animation. Explore is a screen; use its translation."
+      },
+      "extension": {
+        "text": "Add it to your browser",
+        "note": "Button under a feature's animation. Goes to Settings' page Browser extension. 'It' is the extension."
       },
       "shortcut": {
         "text": "Set the shortcut",
@@ -14583,8 +15310,8 @@
         "note": "In the tip of the day, a bubble that points at its button or a box above the downloads. Its first words, in bold."
       },
       "text": {
-        "text": "Paste its link, press Choose first and set where it starts and ends.",
-        "note": "In the tip of the day, a bubble that points at its button or a box above the downloads. Follows the bold words. Choose first is a button (add.bar.chooseFirst); use its translation."
+        "text": "Paste its link, press Choose formats and set where it starts and ends.",
+        "note": "In the tip of the day, a bubble that points at its button or a box above the downloads. Follows the bold words. Choose formats is a button (add.bar.chooseFormats); use its translation."
       }
     },
     "explore": {
@@ -14595,6 +15322,20 @@
       "text": {
         "text": "In Explore, right-click its link and press Download.",
         "note": "In the tip of the day, a bubble that points at its button or a box above the downloads. Follows the bold words. Explore is a screen, Download an item of the menu; use their translations."
+      }
+    },
+    "extension": {
+      "lead": {
+        "text": "Download right from your browser.",
+        "note": "In the tip of the day, a bubble that points at its button or a box above the downloads. Its first words, in bold."
+      },
+      "text": {
+        "text": "Arroxy's extension puts a button beside the video you point at. Add it in Settings, under Browser extension.",
+        "note": "In the tip above the downloads, one a day. Follows the bold words. Browser extension is a page of Settings (settings.section.extension); use its translation."
+      },
+      "here": {
+        "text": "Arroxy's extension puts a button beside the video you point at.",
+        "note": "In the tip that hangs on Browser extension in the sidebar as a bubble whose arrow points at it. Follows the bold words (lead)."
       }
     },
     "transcript": {

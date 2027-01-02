@@ -111,6 +111,9 @@ export interface ModelFile {
 export interface ModelNeeds {
   readonly [use: string]: { readonly [language: string]: { readonly [part: string]: string } };
 }
+/** The stores a list may say have Arroxy's browser extension, and no other. */
+export const extensionStores = ["firefox", "chrome", "edge"] as const;
+export type ExtensionStore = (typeof extensionStores)[number];
 export interface Manifest {
   readonly format: 1;
   readonly sequence: number; // a newer list has a higher one
@@ -142,6 +145,11 @@ export interface Manifest {
   // ever adds a place to the one before it (`droppedPlaces`), so a newer list
   // can only make a core ask where it didn't, never send where it asked.
   readonly consentRegions: ReadonlyArray<string>;
+  // The stores that have Arroxy's browser extension now, of `extensionStores`
+  // alone: a list that names none, as every one before the field, means none.
+  // A later list may leave one out again.  Nothing else of the extension ever
+  // goes in a list (ARCHITECTURE.md, Subprocesses and files).
+  readonly extensionStores: ReadonlyArray<ExtensionStore>;
   // Versions taken back, as `<tool>@<version>`: no later list names one until
   // it is restored (`scripts/tools/publish.ts`).  Kept here, signed, so what
   // publishes the next list needs no other record of them; cores ignore it.
@@ -355,6 +363,8 @@ export const decodeList = (bytes: Uint8Array): Decoded => {
   const consentRegions = Array.isArray(v["consentRegions"])
     ? [...new Set(v["consentRegions"].filter(isRegion))]
     : [];
+  const stores: unknown = v["extensionStores"];
+  const isIn = extensionStores.filter((s) => Array.isArray(stores) && stores.includes(s));
   const withdrawn = Array.isArray(v["withdrawn"]) ? v["withdrawn"].filter(isWithdrawal) : [];
   return {
     _tag: "ok",
@@ -368,6 +378,7 @@ export const decodeList = (bytes: Uint8Array): Decoded => {
       refused,
       orders,
       consentRegions,
+      extensionStores: isIn,
       ...(withdrawn.length === 0 ? {} : { withdrawn }),
     },
   };

@@ -47,6 +47,7 @@ export function WhyPick({
   choices,
   profile,
   sample = false,
+  note,
 }: {
   picks: ReadonlyArray<PartPick>;
   /** The offer's formats, to name each pick. */
@@ -57,13 +58,15 @@ export function WhyPick({
   profile?: Profile | undefined;
   /** The plan is over the library type's sample offer: the order only. */
   sample?: boolean;
+  /** What the place says of its marks, under the intro. */
+  note?: string;
 }) {
   const x = useText();
   const shown = picks.filter((p) => !p.thumbnail);
   if (!shown.length) return null;
   return (
     <Popover>
-      <PopoverTrigger render={<Button variant="outline" size="xs" className="mt-1" />}>
+      <PopoverTrigger render={<Button variant="outline" size="xs" />}>
         <Info aria-hidden />
         {x.t("why.open")}
       </PopoverTrigger>
@@ -75,6 +78,7 @@ export function WhyPick({
         <PopoverHeader>
           <PopoverTitle>{x.t("why.title")}</PopoverTitle>
           <PopoverDescription>{x.t(sample ? "why.sample" : "why.intro")}</PopoverDescription>
+          {note === undefined ? null : <p className="text-xs text-muted-foreground">{note}</p>}
         </PopoverHeader>
         {shown.map((p) => (
           <PartReasons

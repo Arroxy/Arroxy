@@ -117,7 +117,9 @@ export const fixWords = (source: {
       : ` in ${browserName(source.browser)}${source.profile === undefined ? "" : ` (${source.profile})`}`
     : source._tag === "file"
       ? " in a browser, then export your cookies file"
-      : "";
+      : source._tag === "extension"
+        ? " in the browser with Arroxy's extension"
+        : "";
 
 /**
  * What a sign-in with another account in Explore adds where it clears the

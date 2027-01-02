@@ -95,6 +95,7 @@ type Ops<T> = {
 type Members = {
   readonly "arroxy:command": ShellBridge["command"];
   readonly "arroxy:app": Omit<ShellBridge["app"], "on">;
+  readonly "arroxy:store-page": ShellBridge["storePage"];
   readonly "arroxy:explore": Omit<ExploreBridge, "on" | "onToast" | "onAdd">;
 };
 
@@ -122,6 +123,8 @@ type Single = {
   readonly "arroxy:capture": ShellBridge["captureWindow"];
   // The page started listening to the clipboard watch (`clipboard.on`).
   readonly "arroxy:clipboard-listen": () => Promise<void>;
+  // The page started listening for the download to show (`atDownload.on`).
+  readonly "arroxy:at-download-listen": () => Promise<void>;
 };
 
 /**
@@ -206,6 +209,7 @@ export type Told = {
   readonly "arroxy:explore-add": unknown;
   readonly "arroxy:clipboard": Heard<ShellBridge["clipboard"]>;
   readonly "arroxy:menu": Heard<ShellBridge["menu"]>;
+  readonly "arroxy:at-download": Heard<ShellBridge["atDownload"]>;
 };
 
 /**

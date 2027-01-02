@@ -29,7 +29,6 @@ import {
   type Service,
   type Source,
 } from "@arroxy/answers/answers";
-import { makeKeys, secretOf } from "@arroxy/answers/keys";
 import { addressOf, isHere, takesKey } from "@arroxy/answers/model";
 import {
   accountsIn,
@@ -41,6 +40,7 @@ import {
   signIn,
   signOut,
 } from "@arroxy/answers/programs";
+import { makeKeys, secretOf } from "@arroxy/os/keys";
 import { inAccountHome } from "@arroxy/os/systemProxy";
 import { randomId } from "./ids.ts";
 import { type By, type Did, noneById, type Offered, type OwnedRecords } from "./owned.ts";

@@ -164,11 +164,14 @@ const realToolsAt120 = [
  * runs too (ci-gate.ts) stay, and of the gate's, the one of how it drives a
  * Windows machine.  And the queue's whole stories: their clock stands still but
  * for the story, and there the core has Windows hide a folder by a program of
- * its own, which takes real time.
+ * its own, which takes real time.  The browser extension's journey neither:
+ * there a browser finds its host in the user's registry, which a test
+ * leaves alone; nor its made-up pages, which read the same on every system.
  */
 const notOnWindows = [
   "packages/core/test/bad-answers.test.ts",
   "packages/core/test/simulation/simulation.test.ts",
+  "packages/extension/test/{float,journey,own}.test.ts",
   "scripts/land*.test.ts",
   "scripts/gate/{answer,behind,carried,commands,config,cut,gate,github,hosted,judge,macos,race,record,vault}.test.ts",
   "scripts/queue/{added-links,decide,forgejo,public-scan,public-twin,quarantine-lift,rejoin,replay,store,tools-check,tools-passed,wake}.test.ts",
@@ -203,12 +206,14 @@ const startsProcesses = [
   "packages/cli/test/pipe.test.ts",
   "packages/dev/test/**/*.test.ts",
   "packages/engine-ytdlp/test/capture.test.ts",
+  "packages/extension/test/{float,journey,own}.test.ts",
   "packages/journey/test/journey.test.ts",
   "packages/mcp/test/replace.test.ts",
   "packages/os/test/commandLine.test.ts",
   "packages/os/test/launch.test.ts",
   "packages/os/test/os.test.ts",
   "packages/shell/test/bundle.test.ts",
+  "packages/shell/test/browsers.test.ts",
   "packages/shell/test/command.test.ts",
   "packages/shell/test/packaging.test.ts",
   "packages/shell/test/relay.test.ts",

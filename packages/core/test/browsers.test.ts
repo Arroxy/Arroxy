@@ -148,6 +148,8 @@ it.effect.each([
         source: "file",
         cookies,
         hash: "h",
+        account: "a",
+        surely: "a",
       });
       yield* browser.get(setAt, { _tag: "navigation" });
       for (const [url] of then) yield* browser.get(url, { _tag: "navigation" });

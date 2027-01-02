@@ -28,6 +28,7 @@ import {
 import { generateKeys, sign, verify } from "../../packages/manifest/src/sign.ts";
 import { type Host, LIST, published, servedHost, SIG } from "./hosts.ts";
 import { ordersOf } from "./orders.ts";
+import { mainSettings } from "./settings.ts";
 import { refusedPatterns, unrefused } from "./refused.ts";
 import { compareVersions } from "./versions.ts";
 
@@ -100,7 +101,8 @@ const MARGIN_MS = 7 * 24 * 60 * 60 * 1000;
  * sentence each: it expires within a week, it lets through one of the
  * DRM list's example links, as a list published before `refused.json`
  * changed does, its `orders` aren't `orders.json`'s, as a list published
- * before the order changed doesn't carry it, or it gives Arroxy `release`,
+ * before the order changed doesn't carry it, its `extensionStores` aren't
+ * `extension-stores.json`'s, or it gives Arroxy `release`,
  * when one is named, a tool other than the pinned one its tests ran on or a
  * later one: a release starts, offline too, on the tools it was tested with.
  * It may lack a tool whose pinned version was taken back and left the list.
@@ -125,6 +127,10 @@ export const carriedProblems = (
   if (JSON.stringify(list.orders) !== JSON.stringify(ordersOf()))
     problems.push(
       `the tools list ${list.sequence} carries another downloader order than orders.json: run the tools workflow, which carries orders.json`,
+    );
+  if (list.extensionStores.join() !== mainSettings().extensionStores.join())
+    problems.push(
+      `the tools list ${list.sequence} names other stores that have the browser extension than extension-stores.json: run the tools workflow, which carries extension-stores.json`,
     );
   const pins = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "pins.json"), "utf8")) as {
     readonly [tool: string]: {
@@ -172,6 +178,7 @@ export const writeTools = (
             expires: "2100-01-01T00:00:00Z",
             hosts: [],
             consentRegions: [],
+            extensionStores: [],
             tools: {},
             refused: refusedPatterns(),
             orders: ordersOf(),

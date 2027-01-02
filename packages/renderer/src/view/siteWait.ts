@@ -3,6 +3,7 @@
 // download's row offers a way past.
 import type { Mood } from "../components/wait-picture/script.ts";
 import type { Task } from "../store.ts";
+import { inOrder, momentary } from "@arroxy/client/status";
 import { waitOf } from "./task.ts";
 
 type Hold = Extract<ReturnType<typeof waitOf>, { readonly _tag: "held" }>["hold"];
@@ -13,19 +14,6 @@ export const forItsSite = (hold: { readonly code: string } | undefined): boolean
 
 /** Such a wait: its hold, and whether Arroxy tries to get past it now. */
 export type SiteWait = { readonly hold: Hold; readonly trying: boolean };
-
-/**
- * Whether a try waits on this for a moment, or as a part of it, as a newer
- * downloader being set up.  Any other hold can last, a site's spacing too
- * where it is an hourly budget or waits for another download to end, and has
- * words and fixes of its own.
- */
-export const momentary = (hold: Hold): boolean =>
-  hold.code === "looking_up" ||
-  hold.code === "tool_setup" ||
-  (hold.code === "pacing" &&
-    hold.until !== undefined &&
-    Date.parse(hold.until) - Date.parse(hold.since) <= 60_000);
 
 /**
  * The site's wait a download is in, through each try too: a try leaves the
@@ -48,9 +36,6 @@ export const siteWaitOf = (t: Task): SiteWait | undefined => {
   return again && { hold: again, trying: true };
 };
 
-// Waits with nothing wrong: a turn in line, a site's spacing, the time a person set.
-const inOrder: ReadonlySet<string> = new Set(["slot", "pacing", "starts_at"]);
-
 /**
  * The wait a download's row offers a way past and an explanation of: one that
  * keeps its link from being looked up, however it was added, or one of its own
@@ -63,7 +48,7 @@ export const stuckOf = (t: Task): SiteWait | undefined => {
   const wait =
     siteWaitOf(t) ??
     (w?._tag === "held" && !momentary(w.hold) ? { hold: w.hold, trying: false } : undefined);
-  if (wait === undefined || inOrder.has(wait.hold.code) || wait.hold.code === "link_stopped")
+  if (wait === undefined || inOrder(wait.hold) || wait.hold.code === "link_stopped")
     return undefined;
   const looking = t.steps.some((s) => s.kind === "probe" && s.state !== "done");
   return looking || t.needsPerson ? wait : undefined;

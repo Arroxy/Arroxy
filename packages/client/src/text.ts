@@ -60,6 +60,7 @@ export const english = en;
  */
 export type CodeKind =
   | keyof typeof catalog
+  | "telegram"
   | "value"
   | "choice"
   | "format"
@@ -569,6 +570,14 @@ export const routeFixIn = <A extends { readonly code: string }>(hold: {
   readonly actions?: ReadonlyArray<A>;
 }): A | undefined =>
   hold.actions?.find((a) => a.code === "go_back_route" || a.code === "use_proxy");
+// Why a sign-in is waited for though there is one: the site turned that account down.
+const accountTurnedDown: ReadonlySet<unknown> = new Set([
+  "refused",
+  "link_refused_signed_in",
+  "no_access",
+  "account_age",
+  "account_members",
+]);
 // A sign-in wait's help depends on why the sign-in is asked; a core that
 // sent no reason gets the one for a cause it doesn't know.  A spent
 // allowance's says a key of the user's own lifts it where the core offers one.
@@ -606,9 +615,19 @@ const holdHelpKey = (hold: Held): string => {
     return `code.hold_help.link_stopped.${
       (hold.params as { readonly kept?: unknown } | undefined)?.kept === undefined ? "some" : "kept"
     }`;
-  return hold.code === "sign_in"
-    ? `code.hold_help.sign_in.${typeof why === "string" ? why : "unknown"}`
-    : `code.hold_help.${hold.code}`;
+  if (hold.code !== "sign_in") return `code.hold_help.${hold.code}`;
+  // Arroxy hears nothing of a sign-in made in the person's own browser until
+  // its extension sends it, so the download doesn't go on by itself before.
+  const fromExtension = hold.actions?.some(
+    (a) =>
+      (a.params as { readonly source?: { readonly _tag?: unknown } } | undefined)?.source?._tag ===
+      "extension",
+  );
+  if (fromExtension === true && why !== "user_agent")
+    return `code.hold_help.sign_in_extension.${
+      why === "expired" ? "expired" : accountTurnedDown.has(why) ? "account" : "none"
+    }`;
+  return `code.hold_help.sign_in.${typeof why === "string" ? why : "unknown"}`;
 };
 
 /**

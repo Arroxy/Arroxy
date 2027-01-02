@@ -41,6 +41,10 @@ export interface Change {
     | "ai_service"
     | "ai_chat"
     | "ai_answer"
+    // The Telegram bot's, under the key "" (telegram.ts).
+    | "telegram_bot"
+    // The web address the core calls, under the key "" (webhook.ts).
+    | "webhook"
     // Sites': whether a site lets Arroxy in, and who waits there, by its key.
     | "gate";
   readonly key: string;

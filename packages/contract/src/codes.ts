@@ -184,12 +184,13 @@ const siteParam = { site: SiteKey.annotateKey({ description: "The site, such as 
 // (ARCHITECTURE.md, Sign-ins, "A sign-in's fix follows"): Explore, a
 // browser (its id, and its profile when the setting names one; a client
 // words both; no id while the mode reads a browser none is picked for), or
-// a cookies file (never its path).  The browser extension's source comes
-// with the extension.
+// a cookies file (never its path), or the browser the extension is in, which a
+// client can't name.
 const FixSource = oneOf([
   vtagged("explore", {}),
   vtagged("browser", { browser: opt(browserParam), profile: opt(OwnText) }),
   vtagged("file", {}),
+  vtagged("extension", {}),
 ]);
 // A sign-in's fix: its site and the source the fix is for, which a client
 // words.  Only an Explore fix carries `page`, the page the site rules name,
@@ -328,6 +329,8 @@ export const TryAnswer = enumOf("TryAnswer", {
 // `no_access`, `account_age`, `account_members`, `user_agent`), which only
 // another sign-in lifts by itself; Try now asks once more with the refused
 // one, but for `user_agent`, as after the person got access for it.
+// `ask_first`: there is a sign-in, and only the person may say that it goes out
+// (writes.ts, `accountOk`), for the reason the hold's `because` gives.
 export const SignInWhy = enumOf("SignInWhy", {
   sign_in: "The site shows this only to people who are signed in",
   age: "The site shows this only to accounts old enough to see it",
@@ -348,6 +351,26 @@ export const SignInWhy = enumOf("SignInWhy", {
   account_age: "The signed-in account isn't old enough to see this",
   account_members: "The signed-in account isn't a member who may see this",
   user_agent: "The site wants a sign-in from a source that knows its browser",
+  ask_first: "The person is asked before their sign-in is used for this",
+});
+// Why the person is asked before a download the browser extension added goes out
+// as their account.
+export const AskedBecause = enumOf("AskedBecause", {
+  private: "It was added from a private window",
+  took_over: "It was one of the browser's own downloads",
+  elsewhere: "It was added from a page of another site, or from none Arroxy knows of",
+  container:
+    "It was added from another browser, profile or container than the one the sign-in is from",
+  unheard: "The browser the sign-in is from didn't say whether the person is still signed in there",
+  changed:
+    "The sign-in in that browser changed since the person was asked about the one before, so it may be another account",
+});
+// Whose cookies sign a site in.
+export const SignInFrom = enumOf("SignInFrom", {
+  explore: "Explore, Arroxy's own browser",
+  extension: "The browser Arroxy's extension is in",
+  file: "A cookies file",
+  browser: "A browser on this computer, which Arroxy reads",
 });
 // One downloader's turn at a step, as a client lists it.  `said`: the
 // site's or the downloader's own words for a refusal, such as YouTube's
@@ -370,6 +393,13 @@ const triedMaybe = { tried: Schema.optionalKey(arr(Tried).strict) };
 export const StartOverWhy = enumOf("StartOverWhy", {
   cannot_continue: "The site can't continue a file from the middle",
   file_changed: "The file changed at its site",
+});
+
+// Why a download Arroxy took over from the browser is paused and the browser's
+// went on (`browser_goes_on`).
+export const BrowserGoesOn = enumOf("BrowserGoesOn", {
+  turned_off: "Taking over big downloads was turned off in the browser",
+  given_back: "Arroxy couldn't get it, so the browser downloads it again",
 });
 
 // What an agent may do about a tool whose own file only the person sets
@@ -498,6 +528,13 @@ export const holds = {
     ...site,
     why: SignInWhy.strict,
     ...tried,
+    // Of `ask_first`: why it asks, whose sign-in it would go out with, the host
+    // of the page it was added from, where it said one, and `account`, the core's
+    // name for that very sign-in, which a yes gives back (writes.ts, `accounts`).
+    because: Schema.optionalKey(AskedBecause.strict),
+    source: Schema.optionalKey(SignInFrom.strict),
+    page: Schema.optionalKey(SiteText),
+    account: Schema.optionalKey(OwnText),
   }),
   // No downloader could read the page: Arroxy tries again by itself once a
   // newer one is set up, and now and then meanwhile, since the site may have
@@ -534,12 +571,15 @@ export const holds = {
   // The site asks the signed-in account to confirm it's a person
   // (ARCHITECTURE.md, Sign-ins, "A site asking the signed-in account").
   account_check: h("sign_in", "person", "{site} wants you to confirm it's you", site),
+  // The browser extension was asked for the site's cookies as they are now: it
+  // goes on once they come, or at `until` with those Arroxy has.
+  browser_sign_in: h("sign_in", "arroxy", "Getting your {site} sign-in from your browser", site),
   not_yet: h("site", "arroxy", "Not available until {at}", { at: Instant }),
   // Its add's start time (writes.ts, `Schedule`), which Start now passes.
   starts_at: h("want", "arroxy", "Starts at {at}", { at: Instant }),
   // Nobody has read what Arroxy is for yet (the setting `terms`), so no
-  // download added since starts.  Only that answer lifts it, and one yes, in
-  // any client, lifts it for all.
+  // download added since in the window or the phone web app starts.  Only that
+  // answer lifts it, and one yes, in any client, lifts it for all.
   terms_unread: h("want", "person", "Waiting for you to read what Arroxy is for"),
   // The site serves it later and doesn't say when, or the time it said has
   // passed.
@@ -677,6 +717,8 @@ export const failures = {
   // a page's that always shows its latest episode.  They are kept:
   // Start over deletes them and takes what the link leads to now.
   leads_elsewhere: fl("site", "The link leads to something else now", {}),
+  // An add that asked for one video alone (`AddFacts.oneVideo`).
+  not_one_video: fl("choice", "The link doesn't lead to just one video", {}),
   unsupported_link: fl("site", "No downloader found anything at this link", triedMaybe),
   // Every downloader with a turn at the link answered, none read it, and
   // no sign-in can help: the site's sign-in is taken by none, or an
@@ -1563,6 +1605,13 @@ export const notices = {
     "folder",
     "Started over: the drive lost part of the file while it was being saved",
   ),
+  // A download taken over from the browser, paused since the browser goes on with
+  // its own.  The notice ends as the download here goes on.
+  browser_goes_on: c(
+    "want",
+    "{why, select, turned_off {Taking over big downloads was turned off in your browser, which went on with this file} other {Your browser went on with this file}}",
+    { why: BrowserGoesOn.strict },
+  ),
   // The offer came without the sign-in and the site gives signed-in people
   // more: `what` is the first thing it gives (as the downloader told it),
   // which the notice names.  Actions get_it_signed_in, always_for_site; a
@@ -1984,6 +2033,15 @@ export const notices = {
     ownTool,
   ), // action reset_tool
   own_tool_missing: c("tool", ownToolMissing.message, ownToolMissing.params), // action reset_tool
+  // The core's record: what keeps the person's Telegram bot, which answers them,
+  // from working until they act (the contract's `TelegramTrouble`, but for
+  // Telegram out of reach, which is tried again by itself).
+  telegram_key_gone: c(
+    "sign_in",
+    "Your Telegram bot stopped working: Telegram no longer takes its key",
+  ), // actions show_telegram, dismiss
+  telegram_bot_taken: c("sign_in", "Your Telegram bot stopped working: another program uses it"), // actions show_telegram, dismiss
+  telegram_bot_stopped: c("want", "You stopped your bot in Telegram, so it can't write to you"), // actions show_telegram, dismiss
   // Told by the dry run of Sign out and of Switch account on an agent program's
   // own account, which the person uses outside Arroxy too.
   signs_out_everywhere: c(
@@ -2048,15 +2106,24 @@ export const notices = {
   // The core's record, where reports go out from the first start and the
   // law asks only that the user is told and may turn them off.
   usage_reports_on: c("config", `Anonymous usage reports are on. ${usageReportsSend}`), // actions keep_usage_reports, turn_off_usage_reports
-  // The core's record: nobody has read what Arroxy is for, so new downloads
-  // wait (the hold `terms_unread`).  `updated`: this core had downloads before
+  // The core's record, for a person's client: nobody has read what Arroxy is
+  // for, so downloads added in it wait (the hold `terms_unread`).  `updated`: this core had downloads before
   // it first asked, and those go on.  A client shows the whole text (the client
   // package's terms.ts) with the action, never the action alone.
   terms_unanswered: c(
     "want",
-    "New downloads wait until you have read what Arroxy is for and what is up to you{updated, select, true {. Downloads you already added keep running} other {}}",
+    "Downloads you add in Arroxy's window wait until you have read what Arroxy is for and what is up to you{updated, select, true {. Downloads you already added keep running} other {}}",
     { updated: Schema.Boolean },
   ), // action understand
+  // On an add's report to a client with no page to show, such as the CLI, an
+  // agent's or the browser extension, once to each kind: what using Arroxy
+  // means, while nobody has answered `terms`.  It asks nothing and holds
+  // nothing.
+  terms_note: c(
+    "want",
+    "By using Arroxy, you agree to download only what you have the right to. Full terms: {page}",
+    { page: OwnText.annotateKey({ description: "The page with the full terms" }) },
+  ),
   // The core's record, while one of the core's own first-start questions
   // stands (first-start.ts, `coreQuestions`): where downloads go, which no
   // client answered yet.  Unanswered, each goes to its kind's folder.
@@ -2253,6 +2320,13 @@ export const notices = {
   account_at_risk: c(
     "site",
     "{site} is turning downloads away for now. Asking it sooner with your account may get the account locked, or make the wait longer",
+    site,
+  ),
+  // The same of a download that asks first (`SignInWhy`, `ask_first`): why it
+  // may have.
+  account_from_elsewhere: c(
+    "sign_in",
+    "This wasn't added from a page of {site}, or it came from a private window, from another browser, profile or container than your sign-in, or from your browser's own downloads, or your browser didn't say whether you're still signed in there, or that sign-in changed. Go on only if you want it downloaded with your {site} account",
     site,
   ),
   choice_retired: c("choice", "{choice} is no longer honored", choice),
@@ -2456,6 +2530,9 @@ export const actions = {
   // Try now where its site is closed to the person's account: it goes out as
   // that account again (writes.ts, `accountOk`).
   try_with_account: a("Try now with your account"),
+  // Beside it where the person is asked first (`ask_first`): it goes out signed
+  // out, and asks again only where the site shows it to no one signed out.
+  try_without_account: a("Try without your account"),
   limit_speed: a("Limit speed…", {}, "input"), // a slot for the limit, bytes/s or null
   // On downloads not started yet: a slot for the folder they go to instead.
   change_folder: a("Change folder…", {}, "input"),
@@ -2509,6 +2586,14 @@ export const actions = {
   sign_out_service: a("Sign out"),
   add_account: a("Add another account"),
   remove_service: a("Remove this AI, with its key or sign-in"),
+  // The Telegram bot's (writes.ts, `TelegramBotW`) and the web address's.
+  new_telegram_code: a("Make a code to press Start with"),
+  telegram_try_now: a("Try Telegram now, with this bot used here"),
+  disconnect_telegram: a("Disconnect the bot"),
+  // How the bot stands and the way on, which a client opens, so it has no call.
+  show_telegram: a("See what to do", {}, "none"),
+  test_webhook: a("Send a test"),
+  remove_webhook: a("Remove the address"),
   stop_answer: a("Stop the answer"),
   ask_again: a("Ask again"),
   new_chat: a("New chat"),
@@ -3126,6 +3211,8 @@ type OnType =
   | "import"
   | "rollback"
   | "reset_arroxy"
+  | "telegram_bot"
+  | "webhook"
   | "feedback"
   | "link" // a link's plan (InputPlan), which no record carries, so nothing checks it
   | "paste"; // the plan of a paste's links (PlanAnswer), which no record carries either
@@ -3142,6 +3229,7 @@ export const actionOn = {
   back_in_line: ["task"],
   try_now: ["task"],
   try_with_account: ["task"],
+  try_without_account: ["task"],
   limit_speed: ["task"],
   change_folder: ["task"],
   change_start_time: ["add", "task"],
@@ -3183,6 +3271,12 @@ export const actionOn = {
   sign_out_service: ["ai_service"],
   add_account: ["ai_service"],
   remove_service: ["ai_service"],
+  new_telegram_code: ["telegram_bot"],
+  telegram_try_now: ["telegram_bot"],
+  disconnect_telegram: ["telegram_bot"],
+  show_telegram: ["queue_notice"],
+  test_webhook: ["webhook"],
+  remove_webhook: ["webhook"],
   stop_answer: ["ai_answer"],
   ask_again: ["ai_answer"],
   new_chat: ["ai_chat"],
@@ -3381,7 +3475,9 @@ export const ignored = {
  * The actions only a session of the core's own computer is offered: those
  * that set a tool's file, which that computer alone may, those that
  * point Arroxy at that computer's browser, a cookies file or a result's
- * file on it, Open, and Restart to update or to install, which only the app there carries out (see docs/adr/0011-every-request-on-the-users-route.md).  The core leaves
+ * file on it, Open, Restart to update or to install, which only the app there
+ * carries out (see docs/adr/0011-every-request-on-the-users-route.md), and what
+ * connects or disconnects the Telegram bot and the webhook.  The core leaves
  * each of them out of everything it sends any other device, wherever it
  * stands.
  */
@@ -3399,6 +3495,11 @@ export const ownComputerOnly: ReadonlySet<keyof typeof actions> = new Set([
   "open_with",
   "pick_result_file",
   "use_this_file",
+  "new_telegram_code",
+  "telegram_try_now",
+  "disconnect_telegram",
+  "test_webhook",
+  "remove_webhook",
 ]);
 
 const IgnoredReason = reasonOf("IgnoredReason", [ignored]);
@@ -3589,11 +3690,21 @@ export const skips = {
     { site: OwnText, account: Schema.Boolean, command: OwnText },
   ),
   // Try now on a download its site holds back from the person's account,
-  // without their yes to that account's risk (writes.ts, `accountOk`).  Of a
-  // set, the command tries all that wait so at the site.
+  // without their yes to that account's risk, or on one that asks them first
+  // (`elsewhere`, for the reason `because` gives), without their yes to it
+  // going out as that very account (writes.ts, `accountOk` and `accounts`),
+  // with what the hold says of it.  Of a set, the command tries all that wait
+  // so at the site.
   account_unconfirmed: e(
-    "{site} is turning downloads away for now, and asking it sooner with your account may get the account locked: only the person may choose that, and they can run {command}",
-    { site: OwnText, command: OwnText },
+    "{elsewhere, select, true {Arroxy asks the person before this download uses their {site} account: only they may choose that, and they can run {command}} other {{site} is turning downloads away for now, and asking it sooner with your account may get the account locked: only the person may choose that, and they can run {command}}}",
+    {
+      site: OwnText,
+      command: OwnText,
+      elsewhere: Schema.optionalKey(Schema.Boolean),
+      because: Schema.optionalKey(AskedBecause.strict),
+      source: Schema.optionalKey(SignInFrom.strict),
+      account: Schema.optionalKey(OwnText),
+    },
   ),
   // An edit or an answer setting a value the item can't take: a part that
   // runs past the item's end (its length in ms), once the offer says it, or
@@ -3816,6 +3927,8 @@ export const skips = {
   }),
   // An AI agent's write of what only a person picks (writes.ts, `AiServicePatch`).
   person_only: e("Only a person can do this, in Arroxy itself"),
+  telegram_key_refused: e("Telegram doesn't know this key: copy it whole from BotFather's message"),
+  telegram_unreachable: e("Telegram can't be reached now"),
   answer_underway: e("The answer before it is still being written"),
   not_a_tool_file: e("{path} isn't a file Arroxy can run: {why}", {
     path: PathText,
@@ -3853,6 +3966,14 @@ export const skips = {
     site: SiteKey,
     cookies: Schema.Array(Schema.Struct({ name: SiteText, domain: SiteText, path: SiteText })),
   }),
+  // The browser extension's push for a site it holds no more: the person
+  // removed the sign-in here, or turned the site on in another browser or
+  // container since.
+  not_held: e("This sign-in is no longer in use here"),
+  // Its push as the person asks for a site, which changed nothing: the cookies
+  // sign no one in, or the site's sign-ins are Off here.
+  not_signed_in: e("These cookies sign no one in"),
+  sign_in_unread: e("Sign-ins are off for this site"),
 };
 
 // Why a call was refused whole (calls.ts, Refusal).
@@ -3874,6 +3995,10 @@ export const problems = {
     { side: Schema.Int },
   ),
   not_the_verb_counted: e("Not the verb this reach counted"),
+  not_for_extensions: e("A browser extension can't do this; do it in Arroxy"),
+  extensions_off: e("Arroxy's settings don't let browsers reach it"),
+  // Too much waits of what it added, or it added too much in the last minute.
+  extension_full: e("Your browser has added a lot; wait until some of it is downloaded"),
   feedback_never_atomic: e("Sending feedback can't be part of an all-or-nothing (atomic) change"),
   vote_never_atomic: e(
     "Sending a vote can't be part of an all-or-nothing (atomic) change; send it on its own",

@@ -212,7 +212,13 @@ export type Change =
 export const changesOnly = (before: Manifest, after: Manifest, change: Change) => {
   const plain = (l: Manifest) => ({ ...l, sequence: 0, expires: "" });
   if (change._tag === "settings") {
-    const rest = (l: Manifest) => ({ ...plain(l), refused: 0, orders: 0, consentRegions: 0 });
+    const rest = (l: Manifest) => ({
+      ...plain(l),
+      refused: 0,
+      orders: 0,
+      consentRegions: 0,
+      extensionStores: 0,
+    });
     if (!isDeepStrictEqual(rest(before), rest(after)))
       throw new Error("the new list changes more than the settings that are no tool's");
     return;

@@ -2156,6 +2156,29 @@ const askedFile = (info: Obj, link: string, run: Run): Effect.Effect<Obj> => {
     }),
   );
 };
+// The info of a link straight to a video or a sound, whose size yt-dlp's generic
+// extractor leaves out (`direct`, yt-dlp 2026.12.12), with the size its site
+// says; as it was where the site says none, or answers with a page (`isPage`).
+const sizedFile = (info: Obj, run: Run): Effect.Effect<Obj> => {
+  const [format, ...others] = objs(info, "formats");
+  const from =
+    info["direct"] !== true ||
+    format === undefined ||
+    others.length > 0 ||
+    measure(format, "filesize") !== undefined ||
+    !/^https?$/.test(str(format, "protocol") ?? "")
+      ? undefined
+      : askedOf(run, format);
+  if (format === undefined || from === undefined) return Effect.succeed(info);
+  return lookAt(from).pipe(
+    Effect.map((l) =>
+      l.size === undefined || isPage(l)
+        ? info
+        : { ...info, formats: [{ ...format, filesize: l.size }] },
+    ),
+    Effect.orElseSucceed(() => info),
+  );
+};
 // The info with what its site's answer says of the file at its one format.
 const fileSaid = (info: Obj, format: Obj, l: Looked, links: ReadonlyArray<string>): Obj => {
   const name = l.name === undefined ? undefined : nameInHeader(l.name);
@@ -2208,6 +2231,13 @@ const isWebPage = (text: string, typed: boolean) =>
     /^(?:\s|<!--(?:(?!-->).)*-->)*<(?:!--(?!.*?-->)|(?:head|script|iframe|h[1-6]|div|font|table|a|style|title|b|body|br|p|meta|link|center|form|pre|span|img|noscript)[\s/>])/is.test(
       text,
     ));
+// Whether its site gave the type of it, and not only that it is bytes.
+const isTyped = ({ type = "" }: Looked) =>
+  !/^\s*(?:$|;|application\/octet-stream|binary\/)/i.test(type);
+// Whether what the site answered is a web page, by its type or its first bytes.
+const isPage = (l: Looked) =>
+  /^\s*(?:text\/html|application\/xhtml\+xml)/i.test(l.type ?? "") ||
+  isWebPage(firstText(l.start), isTyped(l));
 // The field an info says in that its file begins as a page does, and is none: `typed` or
 // `untyped`, as its site gave it (`isWebPage`).
 const MARKUP = "arroxy_markup";
@@ -2226,10 +2256,7 @@ const fileNotPage = (link: string, run: Run): Effect.Effect<Obj | undefined> => 
     Effect.map((l) => {
       const name = l.name === undefined ? undefined : nameInHeader(l.name);
       if (name === undefined && fileOfLink(link) === undefined) return undefined;
-      if (/^\s*(?:text\/html|application\/xhtml\+xml|image\/)/i.test(l.type ?? ""))
-        return undefined;
-      const typed = !/^\s*(?:$|;|application\/octet-stream|binary\/)/i.test(l.type ?? "");
-      if (isWebPage(firstText(l.start), typed)) return undefined;
+      if (/^\s*image\//i.test(l.type ?? "") || isPage(l)) return undefined;
       const info: Obj = {
         id: name ?? link,
         title: name ?? link,
@@ -2240,7 +2267,7 @@ const fileNotPage = (link: string, run: Run): Effect.Effect<Obj | undefined> => 
         extractor_key: "Generic",
         ext: "unknown_video",
         _type: "video",
-        [MARKUP]: typed ? "typed" : "untyped",
+        [MARKUP]: isTyped(l) ? "typed" : "untyped",
       };
       const said = fileSaid(info, format, l, [link]);
       return said[SAID] === undefined ? undefined : said;
@@ -2765,7 +2792,8 @@ const progressTracker = (
     const sum = all.every((e) => e.total !== undefined)
       ? all.reduce((s, e) => s + (e.total ?? 0), 0)
       : undefined;
-    const speed = str(p, "status") === "downloading" ? num(p, "speed") : undefined;
+    const going = str(p, "status") === "downloading";
+    const speed = going ? num(p, "speed") : undefined;
     return report.progress(
       compact({
         done: all.reduce((s, e) => s + e.done, 0),
@@ -2773,6 +2801,8 @@ const progressTracker = (
         unit: "bytes" as const,
         rate: speed,
         estimated: sum !== undefined && all.some((e) => e.estimated) ? (true as const) : undefined,
+        // yt-dlp's own exact figure is the length its site's answer named.
+        served: going && ids.length === 1 && done > 0 ? exact : undefined,
       }),
     );
   };
@@ -5675,6 +5705,7 @@ interface Listing {
   readonly report: ProbeReport;
   readonly requests: RequestCount;
   readonly watching: boolean; // the probe's `watching`
+  readonly sized: boolean; // the probe's `sized`
   readonly dump: Dump; // what makes the walk's dumps
 }
 
@@ -6137,7 +6168,8 @@ const listProbe = (l: Listing) =>
 
     if (header === undefined) {
       if (item !== undefined) {
-        const probed = yield* probedOf(item, l.link, l.dump, l.route, l.run, l.watching, told);
+        const whole = l.sized ? yield* sizedFile(item, l.run) : item;
+        const probed = yield* probedOf(whole, l.link, l.dump, l.route, l.run, l.watching, told);
         return { _tag: "probed" as const, probed, appliedAtSite: [] };
       }
       const empty: ListHeader | undefined =
@@ -6528,7 +6560,7 @@ const instance = (
 ): Instance => ({
   // The probe writes nothing; it runs in the call's scratch folder.  Given
   // a walk, it lists the link (see Listing).
-  probe: ({ link: asked, walk, own, watching, given, run, report }) =>
+  probe: ({ link: asked, walk, own, watching, given, sized, run, report }) =>
     Effect.gen(function* () {
       const link = askedLink(asked);
       const tools = yield* toolsOf(run, false);
@@ -6632,6 +6664,7 @@ const instance = (
             report,
             requests,
             watching: watching === true,
+            sized: sized === true,
             dump,
           }),
         );
@@ -6658,7 +6691,8 @@ const instance = (
               ),
           ),
         );
-        const probed = yield* probedOf(info, link, dump, route, run, watching === true, told);
+        const whole = sized === true ? yield* sizedFile(info, run) : info;
+        const probed = yield* probedOf(whole, link, dump, route, run, watching === true, told);
         return { _tag: "probed" as const, probed, appliedAtSite: [] };
       }
       // Given `own`, a flat pass finds which entry it is, and only that

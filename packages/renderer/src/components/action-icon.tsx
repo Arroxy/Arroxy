@@ -50,6 +50,7 @@ export const actionIcons: Readonly<Record<string, LucideIcon>> = {
   rework: FileCog,
   try_now: Zap,
   try_with_account: Zap,
+  try_without_account: Zap,
   new_link: Link,
   start_now: Zap,
   limit_speed: Gauge,

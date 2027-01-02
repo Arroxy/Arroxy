@@ -246,13 +246,19 @@ export const overSeveral = (inner: Downloader, files: StraightFiles): Downloader
               headers: file.from.headers,
               size,
               connections,
-              progress: (done, rate) => {
+              progress: (done, rate, served) => {
                 had ??= done;
                 const tell = !told && done > had ? run.several?.refused : undefined;
                 if (tell !== undefined) told = true;
                 return Effect.andThen(
                   tell ?? Effect.void,
-                  a.report.progress({ done, total: size, unit: "bytes", rate }),
+                  a.report.progress({
+                    done,
+                    total: size,
+                    unit: "bytes",
+                    rate,
+                    ...(served ? { served: size } : {}),
+                  }),
                 );
               },
               used: a.report.used,

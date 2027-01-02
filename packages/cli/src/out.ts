@@ -173,12 +173,32 @@ const unescaped = /[\u007f-\u009f\u2028\u2029]/g;
 export const escapeRawControls = (json: string) =>
   json.replace(unescaped, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
 
+/**
+ * `value` with the webhook's address cut to its host, where it is that record, or
+ * an event or a list that brings it: the rest often holds a secret, and what a terminal
+ * shows is read by more than the person, such as an agent working in it.  The
+ * window shows it whole.
+ */
+export const withoutSecret = (value: unknown): unknown => {
+  if (typeof value !== "object" || value === null) return value;
+  const r = value as { readonly [k: string]: unknown };
+  const records = r["records"];
+  if (Array.isArray(records) && records[0]?._tag === "webhook")
+    return { ...r, records: records.map(withoutSecret) };
+  if (r["record"] !== undefined) return { ...r, record: withoutSecret(r["record"]) };
+  const at = r["_tag"] === "webhook" ? URL.parse(String(r["address"])) : null;
+  return at === null ? value : { ...r, address: `${at.protocol}//${at.host}/…` };
+};
+
 // One line of output: `value` as a JSON line under `--json`, else `text`.
 // An `error` or `refusal` goes to stderr as text and to stdout as JSON, so a
 // script reading JSON gets every line on one stream.
 export const emit = (type: LineType, value: unknown, text: () => string) =>
   Effect.gen(function* () {
-    if (yield* Json) return yield* stdout(escapeRawControls(JSON.stringify({ type, value })));
+    if (yield* Json)
+      return yield* stdout(
+        escapeRawControls(JSON.stringify({ type, value: withoutSecret(value) })),
+      );
     const t = text();
     if (t === "") return;
     return yield* type === "error" || type === "refusal" ? stderr(t) : stdout(t);

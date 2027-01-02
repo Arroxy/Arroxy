@@ -478,6 +478,10 @@ const rowRules = (x: Text, input: RowInput) => {
   };
 };
 
+/** A row's name: the one over the three switches of where subtitles go has its own. */
+export const rowName = (x: Text, k: Key) =>
+  k === whereRow ? x.t("choices.whereSubtitlesGo") : choiceName(x, k);
+
 /**
  * The pinned choices as an editor of the same layer leads with them, then
  * those of `also` that aren't among them and have a row there at all; each
@@ -520,7 +524,7 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
     shows,
     inactiveText,
   } = rowRules(x, input);
-  const label = (k: Key) => (isWhereRow(k) ? x.t("choices.whereSubtitlesGo") : choiceName(x, k));
+  const label = (k: Key) => (isWhereRow(k) ? rowName(x, k) : choiceName(x, k));
   const pinOf = (k: Key): Line["pin"] => {
     const { pins } = input;
     if (pins === undefined || input.lead !== undefined) return undefined;

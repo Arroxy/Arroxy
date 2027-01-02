@@ -24,6 +24,7 @@
     "@arroxy/os": "workspace:*",
     "@arroxy/pages": "workspace:*",
     "@arroxy/pages-youtube": "workspace:*",
+    "@arroxy/telegram": "workspace:*",
     "@arroxy/youtube-links": "workspace:*",
     "@effect/platform-node": "catalog:",
     "@effect/sql-sqlite-node": "catalog:",

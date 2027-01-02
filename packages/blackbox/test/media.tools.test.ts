@@ -12,10 +12,12 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
+import { connect } from "@arroxy/client/node/connect";
 import { goesWithout } from "@arroxy/dev/tools";
 import * as fixture from "@arroxy/fixture-site/site";
 import {
   call,
+  data,
   download,
   media,
   playable,
@@ -82,6 +84,42 @@ describe("real tools", () => {
           ["audio", "aac"],
         ]);
       }),
+  );
+
+  // The browser's own goes only for a file of the very same size, which yt-dlp leaves out of such
+  // a link, and which a tag put into the file, or an MP4 made of an MKV, would change.
+  it.live(
+    "a video taken over from the browser is known by its size, and arrives byte for byte",
+    () =>
+      Effect.gen(function* () {
+        const name = "clip.mkv";
+        const file = path.join(media, name);
+        // One session, which a look-up ends with.
+        const s = yield* connect(data, "extension");
+        const ask = (method: string, payload: unknown) =>
+          s.call(method, payload) as Effect.Effect<Obj, unknown>;
+        const added = yield* ask("add", {
+          inputs: [{ _tag: "link", url: fixture.openMediaLink(name) }],
+          choices: { "*": "ask" },
+          facts: {
+            lookUp: true,
+            tookOver: true,
+            browserFile: { size: fs.statSync(file).size, ending: path.extname(name).slice(1) },
+          },
+        });
+        const ref = added["tasks"][0].ref as Obj;
+        const looked = yield* until(ref, (r) => {
+          const q = r["state"]["question"];
+          return r["state"]["_tag"] === "failed" || (q !== undefined && q["pending"] === undefined);
+        });
+        expect(looked["tookOver"]).toBe("same_file");
+        const { revision } = yield* ask("get", { ref });
+        yield* ask("edit", { batch: [{ ref, revision, patch: { press: { code: "accept" } } }] });
+        const { record, files } = yield* settled(ref);
+        expect(record["tookOver"]).toBe("whole");
+        expect(path.extname(files[0]!)).toBe(path.extname(name));
+        expect(fs.readFileSync(files[0]!).equals(fs.readFileSync(file))).toBe(true);
+      }).pipe(Effect.scoped),
   );
 
   it.live("merges a DASH picture with the original sound track", () =>

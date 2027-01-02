@@ -11,18 +11,33 @@ type Node = SchemaAST.AST;
 type Obj = { readonly [k: string]: unknown };
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 
-// Whether `v` names another member of a union than `ast` by its `_tag`.
+// Whether `v` names another member of a union than `ast`: by its `_tag`, or, an
+// edit's item, by its `ref`'s, since the same words mean other things in
+// another record's choices.
 const anotherTag = (ast: Node, v: unknown): boolean => {
-  if (!SchemaAST.isObjects(ast) || !isObj(v)) return false;
-  const tag = ast.propertySignatures.find((p) => p.name === "_tag")?.type;
-  return tag !== undefined && SchemaAST.isLiteral(tag) && tag.literal !== v["_tag"];
+  if (!isObj(v)) return false;
+  if (SchemaAST.isUnion(ast)) return ast.types.every((t) => anotherTag(t, v));
+  if (!SchemaAST.isObjects(ast)) return false;
+  const typeOf = (name: string) => ast.propertySignatures.find((p) => p.name === name)?.type;
+  const tag = typeOf("_tag");
+  if (tag !== undefined) return SchemaAST.isLiteral(tag) && tag.literal !== v["_tag"];
+  const ref = typeOf("ref");
+  return ref !== undefined && anotherTag(ref, v["ref"]);
 };
+
+// Whether `v` is one of a union's own words, such as the `accepted` of an answer
+// that leaves the folder as it is, which no path is.
+const isWord = (ast: SchemaAST.Union, v: string): boolean =>
+  ast.types.some(
+    (t) => (SchemaAST.isLiteral(t) && t.literal === v) || (SchemaAST.isUnion(t) && isWord(t, v)),
+  );
 
 const walk = (ast: Node, v: unknown, key: string, out: Set<string>): void => {
   if (typeof v === "string") {
     if (isPathType({ ast })) out.add(v);
-    else if (SchemaAST.isUnion(ast)) for (const t of ast.types) walk(t, v, key, out);
-    else if (SchemaAST.isSuspend(ast)) walk(ast.thunk(), v, key, out);
+    else if (SchemaAST.isUnion(ast)) {
+      if (!isWord(ast, v)) for (const t of ast.types) walk(t, v, key, out);
+    } else if (SchemaAST.isSuspend(ast)) walk(ast.thunk(), v, key, out);
     return;
   }
   if (typeof v !== "object" || v === null) return;

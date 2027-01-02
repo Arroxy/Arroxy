@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 0cb384145afe19eb0dd476faa1ba272de9cf4c3d. -->
+<!-- Translated from README.md at d5e8cd774b6d48778cc8b67eff8e5653c6d27d32. -->
 
 <div align="center">
 
@@ -859,7 +859,7 @@ Arroxy 會下載您指定的內容。它用於下載您有權下載的內容：�
 
 Arroxy 是自由軟體，不提供擔保。在法律允許的範圍內，它的開發者不對您使用它的方式承擔責任。完整說明請見[授權條款](../../LICENSE)（AGPL 第 15 至 17 條）。
 
-第一次下載前，Arroxy 會簡要顯示這些內容，並請您按下**我已了解**；在您按下之前，新的下載會等待。在終端機中，`arroxy terms` 會顯示這些內容並等您回答。在伺服器上，請在執行 Arroxy 的環境中設定 `ARROXY_TERMS=understood`，更新之前就可以設好。
+第一次在視窗中下載前，Arroxy 會簡要顯示這些內容，並請您按下**我已了解**；在您按下之前，您在視窗中加入的下載會等待。在終端機中、透過指令碼、在伺服器上或由 AI 代理程式加入的下載會立即開始，並會顯示一次簡短的說明，提醒您留意這些條款。在終端機中執行 `arroxy terms` 可以查看這些內容。
 
 Arroxy 以 [yt-dlp](https://github.com/yt-dlp/yt-dlp)、[gallery-dl](https://github.com/mikf/gallery-dl) 和 [FFmpeg](https://ffmpeg.org) 為基礎打造。Arroxy 參考了 [spotDL](https://github.com/spotDL/spotify-downloader) 的構想來比對清單中的名稱和影片，但沒有使用它的任何程式碼。
 

@@ -10,7 +10,7 @@
 import { OneLine } from "@/components/coded";
 import { useMainFoot } from "@/components/main-foot";
 import { byOrder } from "@arroxy/client/profiles";
-import { useEffect, useId, useRef, useState } from "react";
+import { type FocusEvent, useEffect, useId, useRef, useState } from "react";
 import {
   BookmarkPlus,
   ChevronRight,
@@ -73,6 +73,7 @@ import { ProfileEditor } from "./EditPane";
 import { useClosedGroups } from "./closedGroups";
 import { profileIcon } from "./ProfileSwitcher";
 import { IconPicker } from "./IconPicker";
+import { PinProfile } from "./PinProfile";
 import { Label } from "@/components/ui/label";
 import { ListGrid, ListSection, selectedRowOf, useListRow } from "@/components/list-grid";
 import { ListPage } from "@/components/list-page";
@@ -728,8 +729,8 @@ function ProfileName({ p }: { p: Profile }) {
 
 /**
  * A profile in the list: shown beside it when picked, and dragged to another
- * place or group, a grip taking its icon's place under the pointer. A
- * built-in one ends with an eye, open while it is shown and crossed while it
+ * place or group, a grip taking its icon's place under the pointer. Its pin
+ * keeps it on the download bar (`PinProfile`), and a built-in one ends with an eye, open while it is shown and crossed while it
  * is hidden, which hides it or shows it again and picks nothing; its place is
  * kept in every row, so the marks before it stay in line.
  */
@@ -767,9 +768,15 @@ function ProfileRow({
     ? q.actions.find((a) => a.code === (removed ? "restore_profile" : "remove"))
     : undefined;
   const id = useId();
-  // While the pointer or the keyboard is on the eye, its hint shows and the row's own doesn't.
-  const [eyeHovered, setEyeHovered] = useState(false);
-  const [eyeFocused, setEyeFocused] = useState(false);
+  // While the pointer or the keyboard is on the pin or the eye, its hint shows and the row's own doesn't.
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const ownHint = {
+    onPointerEnter: () => setHovered(true),
+    onPointerLeave: () => setHovered(false),
+    onFocus: (e: FocusEvent<HTMLElement>) => setFocused(e.currentTarget.matches(":focus-visible")),
+    onBlur: () => setFocused(false),
+  };
   // The row's markers, which its own hint names, since a hint of their own
   // can't open inside the row the keyboard is on.
   const marks = [
@@ -803,11 +810,11 @@ function ProfileRow({
         e.stopPropagation();
         onDrop();
       }}
-      className={cn("group/row", dragged && "opacity-50")}
+      className={cn("group/row group/pin", dragged && "opacity-50")}
     >
       <Hinted
         hint={marks.map((m) => m.hint).join(" · ")}
-        open={marks.length && !eyeHovered && !eyeFocused ? undefined : false}
+        open={marks.length && !hovered && !focused ? undefined : false}
         // Beside the row, not below it, where it would cover the next one.
         side="inline-end"
         render={
@@ -849,6 +856,9 @@ function ProfileRow({
           ))}
         </div>
         <div role="gridcell" className="flex size-6 shrink-0 pointer-coarse:size-9">
+          {removed ? null : <PinProfile p={q} tabIndex={-1} className="size-6" {...ownHint} />}
+        </div>
+        <div role="gridcell" className="flex size-6 shrink-0 pointer-coarse:size-9">
           {flip ? (
             <Hinted
               hint={actText(flip)}
@@ -862,10 +872,7 @@ function ProfileRow({
                   aria-label={actText(flip)}
                   aria-labelledby={`${id}-eye ${id}-name`}
                   className="size-full text-muted-foreground"
-                  onPointerEnter={() => setEyeHovered(true)}
-                  onPointerLeave={() => setEyeHovered(false)}
-                  onFocus={(e) => setEyeFocused(e.currentTarget.matches(":focus-visible"))}
-                  onBlur={() => setEyeFocused(false)}
+                  {...ownHint}
                   onClick={() => (removed ? onShow(flip) : onHide(flip))}
                 />
               }

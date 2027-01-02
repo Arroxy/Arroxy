@@ -917,7 +917,7 @@ it("prints a notice's reason under it: the reading tool's own words, or a coded 
 // command line, where shell history and process lists keep it; `setting set`
 // reads it piped with --stdin or typed at a prompt that shows nothing, sends
 // it to the core and prints none of it.
-it("sets a site's own key or an AI's from stdin, never from the command line, and prints none of it", async () => {
+it("takes a site's own key, an AI's, the Telegram bot's and the address a webhook calls from stdin, never from the command line, and prints none of it", async () => {
   const key = "S3CRET-KEY";
   const piped = new PassThrough();
   piped.end(`${key}\n`);
@@ -960,6 +960,20 @@ it("sets a site's own key or an AI's from stdin, never from the command line, an
   for (const [args, piped] of [
     [["setting", "set", "site_key.tumblr", key], "arroxy setting set site_key.tumblr --stdin"],
     [["ai", "key", "openai", key], "arroxy ai key openai --stdin"],
+    [["telegram", "connect", key], "arroxy telegram connect --stdin"],
+    [["webhook", "address", key], "arroxy webhook address --stdin"],
+    ...(
+      [
+        [{ _tag: "telegram_bot" }, { key }],
+        [{ _tag: "webhook" }, { address: key }],
+      ] as const
+    ).map(
+      ([ref, patch]) =>
+        [
+          ["call", "edit", JSON.stringify({ batch: [{ ref, patch }] })],
+          "arroxy call edit -",
+        ] as const,
+    ),
     [
       [
         "call",
@@ -8723,6 +8737,43 @@ it("setting show of the route says how this computer goes out, which its system 
   expect(await show({ _tag: "script" })).toContain(
     "\n  this computer: directly: its proxy is set by a script Arroxy can't follow; to use it, run arroxy setting set route --value-url <address>\n",
   );
+});
+
+it("setting show of the browsers' switch names each browser here with the page to open in it, says which can't have the extension, and names none where no browser can reach this Arroxy", async () => {
+  const extension = {
+    browsers: [
+      { browser: "firefox", reach: "asks", sandbox: "snap", page: "https://store.example/fx" },
+      { browser: "chrome", reach: "sandboxed", sandbox: "flatpak" },
+      { browser: "edge", reach: "yes", page: "https://store.example/cr", otherStore: true },
+      { browser: "vivaldi", reach: "yes" },
+      { browser: "opera", reach: "coming" },
+    ],
+  };
+  const show = async (more: Obj) =>
+    (
+      await run(["setting", "show", "browser_extension"], () => ({
+        ...unsetSetting("browser_extension", true),
+        extension,
+        ...more,
+      }))
+    ).printed;
+  expect(await show({})).toContain(
+    [
+      "",
+      "  add Arroxy's extension to Firefox (Snap): open https://store.example/fx in it",
+      "    Your system may ask whether this browser can open Arroxy: say yes, or the extension can't reach it",
+      "  Chrome (Flatpak): Installed as a Flatpak or a Snap, this browser lets no extension reach other apps, so Arroxy's can't work in it",
+      "  add Arroxy's extension to Microsoft Edge: open https://store.example/cr in it",
+      "    the page is in another browser's store: if Microsoft Edge asks, allow extensions from other stores",
+      "  Vivaldi: its store doesn't have Arroxy's extension yet",
+      "  Opera: Arroxy's extension hasn't come to this browser yet",
+      "    to say you want it there, run arroxy vote feature extensionInOpera",
+      "",
+    ].join("\n"),
+  );
+  const unmoved = await show({ unsupported: "browsers_not_moved" });
+  expect(unmoved).toContain("can't apply here: Move Arroxy to Applications");
+  expect(unmoved).not.toContain("store.example");
 });
 
 // `setting show usage_reports` and `setting list` named usage reports only

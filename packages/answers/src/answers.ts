@@ -17,9 +17,9 @@
 // so by itself is ended as it begins to: Claude Code and OpenCode may have sent
 // one request more by then, where an answer met its model's longest.
 
+import type { Secret } from "@arroxy/os/keys";
 import { claudeAnswer, claudeLook } from "./claude.ts";
 import { codexAnswer, codexLook } from "./codex.ts";
-import type { Secret } from "./keys.ts";
 import { modelAnswer, modelLook } from "./model.ts";
 import { inFolder, type Run } from "./run.ts";
 import { opencodeAnswer, opencodeLook } from "./opencode.ts";

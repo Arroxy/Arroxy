@@ -79,7 +79,16 @@ One thing's name in a usage report, saying it was used on a day, never how often
 The desktop app as shipped: shell, renderer and the daemon, which it starts or adopts.
 
 **client**:
-Anything that talks to the core: renderer, shell, CLI, MCP adapter, phone web app, browser extension.
+Anything that talks to the core: renderer, shell, CLI, MCP adapter, phone web app, browser extension, Telegram bot.
+
+**Telegram bot**:
+A bot the person makes at Telegram and connects to their Arroxy: it takes links they send it and writes back about their downloads. It answers that one person. _Avoid_: assistant, channel
+
+**webhook**:
+A web address of the person's that the core calls as a download ends or needs them. _Avoid_: hook, which would run a program
+
+**browser host**:
+The program a browser starts so that Arroxy's extension can talk to the core.
 
 ## The contract
 
@@ -123,6 +132,9 @@ The code in Sites that reads a site's pages, one per site, anonymous. _Avoid_: e
 
 **sign-in**:
 A site's account cookies and tokens as the core keeps them.
+
+**place**:
+Where the browser extension added a download, or read a sign-in, from: one container or profile of one installed extension, by a random name of the extension's own.
 
 **identity**:
 Who a downloader's attempt goes out as: anonymous, or with its site's sign-in.
@@ -304,6 +316,9 @@ That a list's add kept a thing, so the Library shows it inside the list; it ends
 **go on with**:
 What the Library offers to play next: a thing left midway, or, in a list such as a course or an album, the part left midway, else the next. A list offers one part at a time, and is taken off the offers until any of it is played again. _Avoid_: resume, which a paused download does.
 
+**Take over**:
+What Arroxy does with a big file the browser had begun to download, where the person chose that: Arroxy downloads it in the browser's place, and the browser's own goes only once Arroxy has all of it, or in Firefox part of it. _Avoid_: move, since the download begins anew; catch.
+
 **Take out**:
 Hiding a thing from the Library while its files stay; it shows under Taken out until Put back. _Avoid_: remove, which takes files or a download's row.
 
@@ -436,14 +451,20 @@ One entry of that list: what links it is about and the profile they get. A site'
 **site's profile**:
 The profile in a site's line, kept by the site apart from its sign-in. Set on the list, or by using a picked profile for the site's links under the add bar.
 
+**quick profile**:
+A profile a device keeps on the add bar, beside its own, to be picked with one press: up to three, pinned by the person in the picker or on Profiles, kept as the device's `quickProfiles`. Until they pin or unpin one it is Audio only, or 1080p video where the device's own is Audio only.
+
 **profile group**:
 A named group the profiles are sorted in, such as Video or For TVs, the same on every client. Each profile is in one: the one the user put it in, else the one it starts in. Arroxy's own groups, the starting groups, always exist, and the user may rename and move them; the user makes, names, moves and removes groups of their own. Never "group" alone where a set's `groupBy` group could be meant.
 
 **pin**:
-The version a task reads its profile's and the user's defaults' layers at. What a person pins is a choice (pinned choice).
+The version a task reads its profile's and the user's defaults' layers at. What a person pins is a choice (pinned choice) or a profile (quick profile).
 
 **pinned choice**:
-A choice that leads every choice editor, on every client, and that Just this once offers; in Settings the pinned ones have a page of their own. An editor starts with a few, the starting pins, which follow what the download makes; the user pins others and unpins any, and only what they changed is kept, as the setting `pinned_choices`.
+A choice that leads every choice editor, on every client, and that Just this once offers; in Settings the pinned ones have a page of their own. An editor starts with a few, the starting pins, which follow what the download makes; the user pins others, unpins any and puts them in order, and only what they changed is kept, as the setting `pinned_choices`.
+
+**panel block**:
+One of the parts of the Choose first panel that a person puts in order on each device, which the window calls a block: a kind of format, such as Picture or Subtitles, Part to download, the pinned choices, or a section of the other choices. Every choices editor has its sections in that order; the device keeps it as `chooseOrder`.
 
 **Just this once**:
 The button by the profile, on the add bar, on Watch and in Explore, and what it opens: the pinned choices, and any other already changed, to change for the links at hand alone, while the profile stays as it is. What is changed there is a one-time change.
@@ -553,7 +574,7 @@ A code with parameters for something that didn't succeed: an attempt, or a call 
 How a step ends when no attempt or hold is left, so a person must act: a code with parameters and the actions that fix it.
 
 **What Arroxy is for**:
-The short text a person has to have read once, on this computer, before anything new downloads: what Arroxy is for, that they are responsible for what they download, and that Arroxy can't check it for them. Their answer is "I understand", given once for the whole core in the window, by `arroxy terms`, in the form an agent's app shows, or by whoever runs a server; the README's Terms say it at length. In code, `terms`.
+The short text a person has to have read once, on this computer, before anything they add in the window downloads: what Arroxy is for, that they are responsible for what they download, and that Arroxy can't check it for them. Their answer is "I understand", given once for the whole core in the window, and as well by `arroxy terms`, in the form an agent's app shows, or by whoever runs a server; the README's Terms say it at length. What is added anywhere else doesn't wait for it: there a short note says once what using Arroxy means. In code, `terms`, and the note `terms_note`.
 _Avoid_: consent, licence agreement, "I agree"
 
 **first start**:

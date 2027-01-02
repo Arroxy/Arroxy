@@ -1,5 +1,6 @@
 // The sidebar's top and its screens: the mascot and Arroxy's name, each
-// screen with its count, in the person's order, then the Coming group; and, for
+// screen with its count, in the person's order,
+// the browser extension's entry, then the Coming group; and, for
 // the sidebar's foot, What Arroxy can do, Feedback, the community's links and
 // Settings.  The window draws them, and so do the demonstrations, which show the
 // window as the user will see it.  Both sit inside a SidebarProvider.
@@ -18,8 +19,10 @@ import {
   Lightbulb,
   type LucideIcon,
   MessageSquare,
+  Puzzle,
   Rocket,
   ScrollText,
+  Send,
   Settings,
   SlidersHorizontal,
   Users,
@@ -40,11 +43,13 @@ import {
   SidebarSeparator,
 } from "@/components/ui/sidebar";
 import { useText } from "@/i18n";
-import { useOff } from "@/store";
+import { useOff, useTelegramBot } from "@/store";
 import { cn } from "@/lib/utils";
 import { lastShown } from "@/view/openText";
+import { useSettingsPage } from "@/view/settingsPage";
 import { useTopOfSidebar } from "@/view/topRow";
 import { ComingNav } from "@/screens/coming/ComingNav";
+import { useExtensionToAdd } from "@/view/extension";
 import { Busy, useTextsAsk } from "@/screens/transcripts/make/TextsLine";
 import { type At, type Screen, useFeedbackPane } from "@/view/nav";
 import { type ScreenEntry, screenOf, useSidebarEntries } from "@/view/sidebarEntries";
@@ -63,6 +68,7 @@ const icons: Readonly<Record<ScreenEntry, LucideIcon>> = {
   sites: KeyRound,
   explore: Compass,
   agents: Bot,
+  telegram: Send,
 };
 /** An entry's icon, for Settings' list of them too. */
 export const entryIcons = {
@@ -91,9 +97,11 @@ export function ScreensNav({
   const top = useTopOfSidebar();
   const x = useText();
   const off = useOff();
+  const extension = useExtensionToAdd();
   const { screens, shows } = useSidebarEntries();
   const textsAsk = useTextsAsk() > 0;
   const nav = screens.map((entry) => {
+    if (entry === "telegram") return { entry };
     const id = screenOf[entry];
     return {
       entry,
@@ -108,7 +116,7 @@ export function ScreensNav({
     off?.has("speech") === false && shows("transcripts", onStudio) && shows("coming", onStudio);
   const here = screen === "coming" && !(onStudio && studio);
   // An entry's name with what its count counts, so a screen reader hears both.
-  const named = (id: (typeof nav)[number]["id"], badge: number) =>
+  const named = (id: (typeof screenOf)[Exclude<ScreenEntry, "telegram">], badge: number) =>
     badge
       ? x.t("nav.counted", {
           screen: x.t(`nav.${id}`),
@@ -135,47 +143,61 @@ export function ScreensNav({
       <SidebarContent>
         <SidebarGroup>
           <SidebarMenu>
-            {nav.map(({ entry, id, icon: Icon, badge, shown }) => (
-              <Fragment key={id}>
-                {shown ? (
-                  <SidebarMenuItem data-entry={entry}>
-                    <SidebarMenuButton
-                      isActive={screen === id}
-                      {...tipControl(tipOf[id])}
-                      className="data-active:text-sidebar-primary"
-                      // Back to what Transcripts showed; pressed there, to its first page.
-                      onClick={() =>
-                        go(id, id === "transcripts" && screen !== id ? lastShown() : undefined)
-                      }
-                      tooltip={named(id, badge)}
-                      aria-label={badge ? named(id, badge) : undefined}
-                    >
-                      <Icon aria-hidden />
-                      <span>{x.t(`nav.${id}`)}</span>
-                      {id === "transcripts" ? <Busy /> : null}
-                    </SidebarMenuButton>
-                    {badge ? (
-                      <SidebarMenuBadge
-                        className={cn(
-                          "bg-warning text-warning-foreground peer-hover/menu-button:text-warning-foreground peer-data-active/menu-button:text-warning-foreground",
-                          // On the rail it stands on the icon's upper corner: more digits run along the icon's top edge, and larger words grow up from it, never down over its middle.
-                          "group-data-[collapsible=icon]:top-auto! group-data-[collapsible=icon]:-end-1 group-data-[collapsible=icon]:bottom-4.5 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:min-h-4 group-data-[collapsible=icon]:min-w-4 group-data-[collapsible=icon]:px-0.5 group-data-[collapsible=icon]:text-2xs group-data-[collapsible=icon]:leading-none",
-                        )}
-                        aria-hidden
-                      >
-                        {x.number(badge)}
-                      </SidebarMenuBadge>
-                    ) : null}
-                  </SidebarMenuItem>
-                ) : null}
-                {id === "transcripts" && studio ? (
-                  <StudioEntry
-                    active={onStudio}
-                    onClick={() => go("coming", { coming: "studio" })}
+            {nav.map((n) => {
+              if (n.entry === "telegram")
+                return (
+                  <TelegramEntry
+                    key={n.entry}
+                    screen={screen}
+                    onClick={() => go("settings", { settings: "telegram" })}
                   />
-                ) : null}
-              </Fragment>
-            ))}
+                );
+              const { entry, id, icon: Icon, badge, shown } = n;
+              return (
+                <Fragment key={id}>
+                  {shown ? (
+                    <SidebarMenuItem data-entry={entry}>
+                      <SidebarMenuButton
+                        isActive={screen === id}
+                        {...tipControl(tipOf[id])}
+                        className="data-active:text-sidebar-primary"
+                        // Back to what Transcripts showed; pressed there, to its first page.
+                        onClick={() =>
+                          go(id, id === "transcripts" && screen !== id ? lastShown() : undefined)
+                        }
+                        tooltip={named(id, badge)}
+                        aria-label={badge ? named(id, badge) : undefined}
+                      >
+                        <Icon aria-hidden />
+                        <span>{x.t(`nav.${id}`)}</span>
+                        {id === "transcripts" ? <Busy /> : null}
+                      </SidebarMenuButton>
+                      {badge ? (
+                        <SidebarMenuBadge
+                          className={cn(
+                            "bg-warning text-warning-foreground peer-hover/menu-button:text-warning-foreground peer-data-active/menu-button:text-warning-foreground",
+                            // On the rail it stands on the icon's upper corner: more digits run along the icon's top edge, and larger words grow up from it, never down over its middle.
+                            "group-data-[collapsible=icon]:top-auto! group-data-[collapsible=icon]:-end-1 group-data-[collapsible=icon]:bottom-4.5 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:min-h-4 group-data-[collapsible=icon]:min-w-4 group-data-[collapsible=icon]:px-0.5 group-data-[collapsible=icon]:text-2xs group-data-[collapsible=icon]:leading-none",
+                          )}
+                          aria-hidden
+                        >
+                          {x.number(badge)}
+                        </SidebarMenuBadge>
+                      ) : null}
+                    </SidebarMenuItem>
+                  ) : null}
+                  {id === "transcripts" && studio ? (
+                    <StudioEntry
+                      active={onStudio}
+                      onClick={() => go("coming", { coming: "studio" })}
+                    />
+                  ) : null}
+                </Fragment>
+              );
+            })}
+            {extension ? (
+              <ExtensionEntry onClick={() => go("settings", { settings: "extension" })} />
+            ) : null}
           </SidebarMenu>
         </SidebarGroup>
         {shows("coming", here) ? <ComingNav screen={screen} at={at} go={go} /> : null}
@@ -204,6 +226,63 @@ function StudioEntry({ active, onClick }: { active: boolean; onClick: () => void
         <Clapperboard aria-hidden />
         <span>{name}</span>
         <Rocket aria-hidden className="ms-auto size-3 group-data-[collapsible=icon]:hidden" />
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}
+
+/**
+ * The way to the browser extension, until it has been used: Settings' page of
+ * it, where Settings' own entry is the one that says where the person is.  Last
+ * among the screens, so that in a low window it is the one scrolled out of
+ * sight, and the foot, which never scrolls, takes no more of their room.
+ */
+function ExtensionEntry({ onClick }: { onClick: () => void }) {
+  const x = useText();
+  const name = x.t("settings.section.extension");
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton {...tipControl("extension")} onClick={onClick} tooltip={name}>
+        <Puzzle aria-hidden />
+        <span>{name}</span>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}
+
+/**
+ * The person's Telegram bot, which has its page in Settings: lit while that
+ * shows, with a dot while the bot doesn't work, amber where it needs them.
+ * Hidden, it shows while it is lit or has the dot.
+ */
+function TelegramEntry({ screen, onClick }: { screen: Screen; onClick: () => void }) {
+  const x = useText();
+  const { shows } = useSidebarEntries();
+  const active = useSettingsPage() === "telegram" && screen === "settings";
+  const trouble = useTelegramBot()?.trouble;
+  if (!shows("telegram", active || trouble !== undefined)) return null;
+  const name = x.t("nav.telegram");
+  const says = trouble === undefined ? name : x.t("nav.telegramStuck");
+  return (
+    <SidebarMenuItem data-entry="telegram">
+      <SidebarMenuButton
+        isActive={active}
+        className="data-active:text-sidebar-primary"
+        onClick={onClick}
+        tooltip={says}
+        aria-label={trouble === undefined ? undefined : says}
+      >
+        <Send aria-hidden />
+        <span>{name}</span>
+        {trouble === undefined ? null : (
+          <i
+            aria-hidden
+            className={cn(
+              "ms-auto size-2 shrink-0 rounded-full group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:end-1 group-data-[collapsible=icon]:top-1",
+              trouble === "unreachable" ? "bg-muted-foreground" : "bg-warning",
+            )}
+          />
+        )}
       </SidebarMenuButton>
     </SidebarMenuItem>
   );
@@ -295,10 +374,12 @@ export function CommunityLinks() {
 /** Settings' entry, last in the sidebar's foot. */
 export function SettingsEntry({ active, onClick }: { active: boolean; onClick: () => void }) {
   const x = useText();
+  // That page has an entry of its own.
+  const telegram = useSettingsPage() === "telegram";
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
-        isActive={active}
+        isActive={active && !telegram}
         className="data-active:text-sidebar-primary"
         onClick={onClick}
         tooltip={x.t("nav.settings")}

@@ -5,6 +5,7 @@ const features = {
   playlist: "A whole playlist or channel",
   several_links: "Many links at once",
   explore: "Browse inside Arroxy",
+  extension: "From your own browser",
   shortcut: "From any app, with keys",
   agent: "Ask your AI agent",
   sound: "Only the sound",

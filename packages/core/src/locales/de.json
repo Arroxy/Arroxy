@@ -183,7 +183,6 @@
       "music-albums": "YouTube-Music-Alben, die in Ihrem Land nur mit einem Konto abspielbar sind, werden jetzt vollständig heruntergeladen, wenn Sie Arroxy die Anmeldung für bessere Dateien erlauben. Bisher wurden die meisten ihrer Titel als entfernt angezeigt."
     },
     "v1_4_0": {
-      "before-you-start": "Auf einem Server oder in Skripten startet Arroxy nach diesem Update keinen neuen Download, bis jemand einmal bestätigt hat, dass er versteht, wofür Arroxy gedacht ist: Führen Sie arroxy terms aus, in einem Skript arroxy terms --yes, oder setzen Sie ARROXY_TERMS=understood dort, wo Arroxy läuft. Das können Sie schon vor dem Update tun. Im Fenster fragt eine Seite einmal danach, und bereits hinzugefügte Downloads laufen weiter.",
       "library_lead": "Eine Bibliothek.",
       "library": "„Bibliothek“, eine neue Seite in der Seitenleiste, zeigt, was Sie heruntergeladen haben, auch das, was Sie inzwischen aus der Liste unter „Downloads“ entfernt haben. Videos, Songs und Dokumente erscheinen einzeln, Playlists, Alben und Kurse jeweils als ein Eintrag. Apps, Archive und andere Dateien stehen unter „Dateien“ in den Filtern an der Seite. Öffnen Sie ein Video oder einen Song: Dort können Sie die Wiedergabe starten und gelangen zum Kanal, zur Liste und zum Transkript. „Downloads“ bleibt, wo es war.",
       "own-folders_lead": "Ihre eigenen Ordner und Kurse darin.",

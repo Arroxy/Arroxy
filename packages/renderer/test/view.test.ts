@@ -226,6 +226,40 @@ describe("a task's status line", () => {
       key: "status.pausedAt",
     },
     {
+      what: "one taken over from the browser, which goes on with its own",
+      t: () =>
+        task(
+          {
+            _tag: "queued",
+            wait: {
+              _tag: "paused",
+              message: "Paused",
+              movedBy: "person",
+              cause: "want",
+              by: "task",
+              stamp,
+            },
+          },
+          [fetching],
+          false,
+          {
+            notices: [
+              {
+                id: "n1",
+                at,
+                code: "browser_goes_on",
+                cause: "want",
+                message:
+                  "Taking over big downloads was turned off in your browser, which went on with this file",
+                params: { why: "turned_off" },
+                actions: [],
+              },
+            ],
+          },
+        ),
+      key: "status.browserGoesOn",
+    },
+    {
       what: "its add's pause, the add's Resume letting go this one alone",
       t: () => pausedByAdd(1),
       key: "status.pausedAt",

@@ -77,6 +77,9 @@ export interface Facts {
   // The sites whose closing holds it back from the person's account there,
   // which Try now passes only on their yes; worked out as `tryable` is.
   readonly asAccount?: ReadonlyArray<string>;
+  // The sign-ins it asks the person about before it goes out with them
+  // (spending.ts), by their names; worked out as `tryable` is.
+  readonly asked?: ReadonlyArray<string>;
   // Started, a step of its own running: it runs in its turn, and Start now
   // has nothing to move ahead; worked out only where a verb needs it.
   readonly ownStepRuns?: boolean;
@@ -112,7 +115,8 @@ export type Write =
   | { readonly _tag: "want"; readonly want: TaskWant }
   | { readonly _tag: "retry" }
   | { readonly _tag: "versions" }
-  | { readonly _tag: "tryAt"; readonly account?: true }
+  // `account`: with the person's account, or, asked about it first, without.
+  | { readonly _tag: "tryAt"; readonly account?: boolean }
   | { readonly _tag: "again" }
   | { readonly _tag: "inheritProfile" }
   | { readonly _tag: "ticked"; readonly ticked: boolean }
@@ -190,6 +194,12 @@ const defs = [
     moves: true,
     confirm: true,
     applies: (f) => live(f) && (f.asAccount?.length ?? 0) > 0,
+  },
+  {
+    code: "try_without_account",
+    write: { _tag: "tryAt", account: false },
+    moves: true,
+    applies: (f) => live(f) && (f.asked?.length ?? 0) > 0,
   },
   // A task still looked up is never cancelled: it would stay quiet, in no
   // section, and its Remove already clears it from its paste.

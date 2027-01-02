@@ -2050,6 +2050,34 @@ describe("a walk", () => {
       }),
   );
 
+  // Hand-written from that File page's first version and gallery-dl 1.32.23's
+  // extractor (wikimedia.py): an article prints each of its pictures so, with
+  // the article as `page`.
+  it.effect("lists a wiki article's pictures, each by its own page, under the article's name", () =>
+    Effect.gen(function* () {
+      // A drawing is one too: without a kind, a list that leaves pictures out would take it.
+      const files = ["Box_kite.jpg", "Kite_reel.jpg", "Kite_parts.svg"];
+      const of = (file: string) =>
+        captured("wikimedia-file")
+          .slice(0, 2)
+          .map((line) =>
+            line
+              .replaceAll('"page":"File:Example.jpg"', '"page":"Kite_flying"')
+              .replaceAll("Example.jpg", file)
+              .replaceAll('"extension":"jpg"', `"extension":"${file.split(".")[1]!}"`),
+          );
+      const w = yield* walked("https://en.wikipedia.org/wiki/Kite_flying", files.flatMap(of));
+      expect(w.headers).toMatchObject([{ title: "Kite flying", newestFirst: false }]);
+      expect(w.batches.flat()).toMatchObject(
+        files.map((file) => ({
+          link: `https://commons.wikimedia.org/wiki/File:${file}`,
+          isList: false,
+          probed: { offer: { parts: [{ id: "image:1" }] } },
+        })),
+      );
+    }),
+  );
+
   // Real Imgur output (test/captured, gallery-dl 1.33.0-dev nightly
   // 2026.10.31, 2026-12-02): an album prints a post header before each of
   // its 19 images, each the image's own data, untitled, with the album's,

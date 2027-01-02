@@ -108,6 +108,12 @@ const arroxyShell = {
   // command; rejects when the core offers no install of `tool` now, as
   // once the tool was set up meanwhile.
   installTool: (tool) => invoke("arroxy:install-tool", tool),
+  // The store's page of Arroxy's browser extension, opened in the browser it
+  // names where the system allows it (storePage.ts).
+  storePage: {
+    opensItself: (browser, sandbox) => invoke("arroxy:store-page", "opensItself", browser, sandbox),
+    open: (browser, sandbox) => invoke("arroxy:store-page", "open", browser, sandbox),
+  },
   // Start at login as the system holds it (loginItem.ts): `on` hears each
   // time the app applied the setting.
   login: {
@@ -140,6 +146,15 @@ const arroxyShell = {
     on: (f) => {
       const stop = listen("arroxy:clipboard", f);
       void invoke("arroxy:clipboard-listen");
+      return stop;
+    },
+  },
+  // The download the window is to show (atDownload.ts): `on` hears each and
+  // tells the shell the page listens, so one asked for before it did comes.
+  atDownload: {
+    on: (f) => {
+      const stop = listen("arroxy:at-download", f);
+      void invoke("arroxy:at-download-listen");
       return stop;
     },
   },

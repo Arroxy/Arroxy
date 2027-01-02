@@ -9,6 +9,7 @@
 // journeys find files: `dist/main.js` (the app's main process),
 // `dist/core.js` (the daemon's entry), `dist/cli.js` (the `arroxy` command's), `dist/install.js` and `dist/uninstall.js` (the Windows
 // installer's and uninstaller's: they put the command on the PATH and take it away), `dist/mcp.js` (the MCP adapter, which `arroxy mcp` loads),
+// `dist/browser-host.js` (the browser host, which a browser starts),
 // `dist/preload.cjs` and `dist/toastsPreload.cjs`, `dist/look/` (Explore's extension), `assets/`, `renderer/`.
 
 import * as fs from "node:fs";
@@ -55,9 +56,15 @@ const builtAs = (version: string) => ({
 /**
  * Stages the app into `out`, as version `version`.  The app names the
  * addresses in `reporting` to its daemon, none unless given (config.ts,
- * `reportingFor`, says which build has any).
+ * `reportingFor`, says which build has any).  A `release` lets in the
+ * extensions the stores give out, any other build test ones (browsers.ts).
  */
-export const bundle = async (out: string, version: string, reporting: Reporting = {}) => {
+export const bundle = async (
+  out: string,
+  version: string,
+  reporting: Reporting = {},
+  release = false,
+) => {
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(path.join(out, "dist"), { recursive: true });
   // Every file the builds read, for the notices of the packages they bundle.
@@ -70,6 +77,7 @@ export const bundle = async (out: string, version: string, reporting: Reporting 
     define: {
       ...builtAs(version),
       __ARROXY_REPORTING__: JSON.stringify(reporting),
+      __ARROXY_RELEASE__: JSON.stringify(release),
     },
     build: {
       ssr: true,
@@ -96,30 +104,32 @@ export const bundle = async (out: string, version: string, reporting: Reporting 
     // Everything but Electron and Node is bundled: nothing is installed beside the app.
     ssr: { noExternal: true, external: ["electron"] },
   });
-  // The MCP adapter, one file that loads nothing else: an agent host keeps
-  // it running for days, across updates that replace every other file,
-  // and an import made after its start would load a newer build's file, or
-  // one that is gone (ARCHITECTURE.md, Agents).
-  await build({
-    root,
-    logLevel: "warn",
-    configFile: false,
-    plugins: [readFiles(read)],
-    define: builtAs(version),
-    build: {
-      ssr: true,
-      outDir: path.join(out, "dist"),
-      emptyOutDir: false,
-      target: "node24",
-      minify: false,
-      sourcemap: false,
-      rollupOptions: {
-        input: { mcp: path.join(root, "packages", "mcp", "src", "main.ts") },
-        output: { format: "esm", entryFileNames: "[name].js", inlineDynamicImports: true },
+  // The MCP adapter and the browser host, each one file that loads nothing
+  // else: an agent host keeps the one running for days, and a browser the other
+  // while a page shows a download, across updates that replace every other
+  // file, and an import made after its start would load a newer build's file,
+  // or one that is gone (ARCHITECTURE.md, Agents).
+  for (const name of ["mcp", "browser-host"])
+    await build({
+      root,
+      logLevel: "warn",
+      configFile: false,
+      plugins: [readFiles(read)],
+      define: builtAs(version),
+      build: {
+        ssr: true,
+        outDir: path.join(out, "dist"),
+        emptyOutDir: false,
+        target: "node24",
+        minify: false,
+        sourcemap: false,
+        rollupOptions: {
+          input: { [name]: path.join(root, "packages", name, "src", "main.ts") },
+          output: { format: "esm", entryFileNames: "[name].js", inlineDynamicImports: true },
+        },
       },
-    },
-    ssr: { noExternal: true },
-  });
+      ssr: { noExternal: true },
+    });
   const adblocker = createRequire(
     createRequire(path.join(shell, "package.json")).resolve("@ghostery/adblocker-electron"),
   ).resolve("@ghostery/adblocker-electron-preload");

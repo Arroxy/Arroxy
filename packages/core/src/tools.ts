@@ -164,6 +164,9 @@ export interface ToolsDeps {
   // A newer manifest changed the places where usage reports ask first
   // (`consentRegions`), which may change what the setting ships as.
   readonly onConsentPlaces?: Effect.Effect<void>;
+  // A newer manifest changed the stores that have the browser extension
+  // (`extensionStores`).
+  readonly onExtensionStores?: Effect.Effect<void>;
   // Each setup that downloads, as it starts and as it ends (usage
   // reports, reports.ts): in a fiber of its own, so no setup waits for
   // it, except as the core stops (`quit`), when it is awaited.
@@ -1079,6 +1082,7 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
       const consentChanged =
         droppedPlaces(next.consentRegions, list.consentRegions).length > 0 ||
         droppedPlaces(list.consentRegions, next.consentRegions).length > 0;
+      const storesChanged = next.extensionStores.join() !== list.extensionStores.join();
       const modelsChanged = JSON.stringify(next.models) !== JSON.stringify(list.models);
       list = next;
       source = "fetched";
@@ -1100,6 +1104,8 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
       // A place added where reports asked no question puts the question to
       // the user, which every client reads off the core's record.
       if (consentChanged) yield* Effect.andThen(changed, deps.onConsentPlaces ?? Effect.void);
+      // The day's tip, on the core's record, goes by them too.
+      if (storesChanged) yield* Effect.andThen(changed, deps.onExtensionStores ?? Effect.void);
     });
 
   // Sets up the newest listed version of each tool the core's downloads
@@ -1747,6 +1753,9 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
     // The places the list in force adds where usage reports ask first
     // (consent.ts), none for the build's own, which the core knows itself.
     consentRegions: (): ReadonlyArray<string> => list.consentRegions,
+
+    // The stores the list in force says have the browser extension (extensionOffer.ts).
+    extensionStores: (): Manifest["extensionStores"] => list.extensionStores,
 
     // The models the list in force names (models.ts).
     models: (): NonNullable<Manifest["models"]> => list.models ?? {},

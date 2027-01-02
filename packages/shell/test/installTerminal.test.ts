@@ -6,11 +6,11 @@ import { commandLine } from "@arroxy/os/commandLine";
 import { afterEach, expect, it } from "vitest";
 import {
   installCommandOf,
-  type Launch,
   openInstallTerminal,
   type TerminalHost,
   thisComputer,
 } from "../src/installTerminal.ts";
+import type { Launch } from "../src/programs.ts";
 
 const made: Array<string> = [];
 afterEach(() => {

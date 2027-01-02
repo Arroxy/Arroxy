@@ -17,14 +17,16 @@ set -euo pipefail
 out=$1
 mirror=${ARROXY_CI_MIRROR:-}
 bash scripts/ci-install.sh
-# The renderer's screen checks drive a Chromium (packages/renderer/test/screens):
+# The renderer's screen checks drive a Chromium (packages/renderer/test/screens),
+# the browser extension's journeys a Firefox too (packages/extension/test):
 # the runners reach no Playwright download, so Linux takes Debian's and
-# Windows has Edge. Neither is pinned: the checks drive keys and focus,
-# which hold across Chromium versions, and a runner resets each job.
+# Windows has Edge. None is pinned: the checks drive keys and focus,
+# which hold across versions, and a runner resets each job.
 # zsh, for the arroxy command's checks of zsh's startup file (packages/shell).
 if [ "$(uname -s)" = Linux ]; then
   missing=""
   command -v chromium >/dev/null || missing="$missing chromium"
+  command -v firefox-esr >/dev/null || missing="$missing firefox-esr"
   command -v zsh >/dev/null || missing="$missing zsh"
   # A virtual display, for the packaged app (scripts/ci-package.sh).
   command -v xvfb-run >/dev/null || missing="$missing xvfb xauth"

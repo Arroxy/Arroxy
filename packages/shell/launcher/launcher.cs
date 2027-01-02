@@ -11,6 +11,9 @@
 //   run C:\Program Files\Arroxy\Arroxy.exe     the program, exactly one
 //   arg C:\...\cli\main.js                     a leading argument, in order
 //   env ELECTRON_RUN_AS_NODE=1                 set for the program
+//   clear NODE_                                the caller's variables named so
+//                                              are kept from the program; before
+//                                              any env
 //   need C:\...\cli\main.js                    a file that must exist too
 //   gone Arroxy is no longer at ...            said when `run` or a `need` is missing
 //
@@ -319,11 +322,27 @@ static class Launcher
                 Environment.SetEnvironmentVariable(
                     value.Substring(0, value.IndexOf('=')),
                     value.Substring(value.IndexOf('=') + 1));
+            else if (key == "clear" && value.Length > 0) Clear(value);
             else throw new InvalidDataException("unknown line: " + line);
         }
         if (shim.Run == null) throw new InvalidDataException("no run line");
         shim.Needs.Add(shim.Run);
         return shim;
+    }
+
+    // Takes every variable whose name starts with `prefix` out of this
+    // process's environment, case aside, as Windows compares names.
+    static void Clear(string prefix)
+    {
+        foreach (string name in new List<string>(Names()))
+            if (name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                Environment.SetEnvironmentVariable(name, null);
+    }
+
+    static IEnumerable<string> Names()
+    {
+        foreach (object name in Environment.GetEnvironmentVariables().Keys)
+            yield return (string)name;
     }
 
     // What to say when the program or a file it needs is gone, or null.

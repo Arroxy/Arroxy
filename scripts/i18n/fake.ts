@@ -38,6 +38,7 @@ export const english: Record<(typeof PACKAGES)[number], Source> = {
     e: { text: "Remove", note: note("removes a download from the queue") },
   },
   core: {},
+  extension: {},
 };
 
 /** A project folder with `sources`' English, the keep list, two terms and a French glossary. */

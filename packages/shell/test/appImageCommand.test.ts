@@ -54,6 +54,7 @@ it("an AppImage whose file is itself called `arroxy` runs the CLI only with a us
     fromAMenuThroughItsLink: started("arroxy", []),
     hidden: started(file, ["--hidden", "--data", "/d"]),
     hiddenWithNoSandbox: started(file, ["--no-sandbox", "--hidden"]),
+    atADownload: started(file, ["--download=t_1"]),
     linkHidden: started("arroxy", ["--hidden"], "/home/u/Applications/Arroxy.AppImage"),
   }).toEqual({
     withArguments: ["task", "list"],
@@ -61,6 +62,7 @@ it("an AppImage whose file is itself called `arroxy` runs the CLI only with a us
     fromAMenuThroughItsLink: undefined,
     hidden: undefined,
     hiddenWithNoSandbox: undefined,
+    atADownload: undefined,
     linkHidden: undefined,
   });
 });

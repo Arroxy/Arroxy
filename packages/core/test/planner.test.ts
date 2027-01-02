@@ -131,6 +131,30 @@ it("the largest file a download writes is known only from sizes its site gives e
   expect(resolve(layers({}), made, known({ beside: { stem: "One" } })).largest).toBeUndefined();
 });
 
+it("a plan's size is that of the file its choices name, and says so where another one is fetched in its place or to make it from", () => {
+  const whole = offer(
+    [picture, en],
+    [
+      f("0", ["picture", "sound:en"], {
+        height: 1080,
+        videoCodec: "vp9",
+        audioCodec: "opus",
+        size: 31_000,
+      }),
+    ],
+  );
+  const of = (add: NonNullable<Draft["add"]>) => plan({ add }, whole);
+  expect(of({ kind: "video" }).size).toEqual({ bytes: 31_000 });
+  expect(of({ kind: "video", "quality.height": 1080 }).size).toEqual({ bytes: 31_000 });
+  for (const other of [
+    { kind: "video", "quality.height": 2160 },
+    { kind: "video", "quality.height": 480 },
+    { kind: "video", "quality.codec": "av1" },
+    { kind: "audio" },
+  ] as const)
+    expect(of(other).size, JSON.stringify(other)).toMatchObject({ another: true });
+});
+
 describe("a link that leads straight to a file", () => {
   const video = profile({
     kind: "video",

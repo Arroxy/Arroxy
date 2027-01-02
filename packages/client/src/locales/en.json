@@ -189,7 +189,8 @@
     "star_ask": "Enjoying Arroxy? A star on GitHub helps others find it.",
     "tip": "A tip about something Arroxy can do",
     "usage_reports_on": "Anonymous usage reports are on. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, how the site answered and whether Arroxy had what it asked for, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files (and the type of those other files, such as ZIP or PDF, never their names), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value",
-    "terms_unanswered": "New downloads wait until you have read what Arroxy is for and what is up to you{updated, select, true {. Downloads you already added keep running} other {}}",
+    "terms_unanswered": "Downloads you add in Arroxy's window wait until you have read what Arroxy is for and what is up to you{updated, select, true {. Downloads you already added keep running} other {}}",
+    "terms_note": "By using Arroxy, you agree to download only what you have the right to. Full terms: {page}",
     "download_folder_unanswered": "Where should downloads go? Until you answer, each goes to your usual folder for its kind, such as your videos or music folder",
     "start_at_login_unanswered": "Open Arroxy when you log in? Your downloads then continue without you opening it. Until you answer, it doesn't start at login",
     "profile_removed_active": "{count, plural, one {# device used this profile and now uses {profile}} other {# devices used this profile and now use {profile}}}",
@@ -200,6 +201,7 @@
     "filter_edited": "Items already decided stay so; the list can be added again",
     "list_removed_alone": "Only the list was removed. {count, plural, one {# of its downloads is} other {# of its downloads are}} still in Downloads",
     "account_at_risk": "{site} is turning downloads away for now. Trying sooner with your account may get the account locked, or make the wait longer",
+    "account_from_elsewhere": "This wasn't added from a page of {site}, or it came from a private window, from another browser, profile or container than your sign-in, or from your browser's own downloads, or your browser didn't say whether you're still signed in there, or that sign-in changed. Go on only if you want to download it with your {site} account",
     "choice_retired": "“{choice}” is no longer honored",
     "entry_removed": "Its task was removed without a result",
     "left_out_of_export": "Left out of a portable export: it can't exist without {path}",
@@ -230,11 +232,15 @@
     "profile_removed_lines": "{count, plural, one {# line of Profiles for links used this profile, and is off now} other {# lines of Profiles for links used this profile, and are off now}}",
     "link_profiles": "New: Arroxy can pick the profile by itself",
     "started_over_drive": "Started over: the drive lost part of the file while it was being saved",
+    "browser_goes_on": "{why, select, turned_off {Taking over big downloads was turned off in your browser, which went on with this file} given_back {Your browser went on with this file} other {Your browser went on with this file}}",
     "signs_out_everywhere": "{name} will be signed out everywhere on this computer, in your terminal too",
     "switches_everywhere": "{name} will use the new account everywhere on this computer, in your terminal too",
     "sign_in_stays": "{name} couldn't be signed out, so its sign-in is still on this computer. Once the program works again, start Arroxy anew, and it signs it out",
     "in_own_folder": "Already in your folder as {file}: not downloaded",
-    "note_saved": "Saved in your notes: {path}"
+    "note_saved": "Saved in your notes: {path}",
+    "telegram_key_gone": "Your Telegram bot stopped working: Telegram no longer takes its key.",
+    "telegram_bot_taken": "Your Telegram bot stopped working: another program uses it.",
+    "telegram_bot_stopped": "You stopped your bot in Telegram, so it can't write to you."
   },
   "hold": {
     "slot": "Waiting for a free {resource, select, network {download} probe {lookup} cpu {CPU} gpu {GPU} upload {upload} other {{resource}}} slot",
@@ -253,10 +259,11 @@
     "proxy_refused": "{account, select, true {The proxy at {address} didn't accept the name and password} other {The proxy at {address} wants a name and password}}",
     "proxy_unusable": "{why, select, socks4 {Arroxy doesn't support SOCKS4 proxies} kind {Arroxy doesn't support this type of proxy} unreadable {Arroxy can't read your proxy's address} other {Arroxy can't use your proxy}}",
     "system_proxy_down": "This computer's proxy isn't answering",
-    "sign_in": "{why, select, sign_in {Waiting for a sign-in to {site}} age {Age-restricted: sign in to {site}} members {Members only: sign in to {site}} premium {Premium only: sign in to {site}} private {Private: sign in to {site}} unknown {Waiting for a sign-in to {site}} link_refused {{site} refused this link} link_refused_signed_in {{site} refused this link} connection {Waiting for a sign-in to {site}} expired {Waiting for a new sign-in to {site}} chosen {Waiting for a sign-in to {site}} own_list {Waiting for a sign-in to {site}} refused {Waiting for another sign-in to {site}} no_access {Waiting for a sign-in to {site} with another account} account_age {Waiting for a sign-in to {site} with another account} account_members {Waiting for a sign-in to {site} with another account} user_agent {Waiting for a sign-in to {site} through Explore} other {Waiting for a sign-in to {site}}}",
+    "sign_in": "{why, select, sign_in {Waiting for a sign-in to {site}} age {Age-restricted: sign in to {site}} members {Members only: sign in to {site}} premium {Premium only: sign in to {site}} private {Private: sign in to {site}} unknown {Waiting for a sign-in to {site}} link_refused {{site} refused this link} link_refused_signed_in {{site} refused this link} connection {Waiting for a sign-in to {site}} expired {Waiting for a new sign-in to {site}} chosen {Waiting for a sign-in to {site}} own_list {Waiting for a sign-in to {site}} refused {Waiting for another sign-in to {site}} no_access {Waiting for a sign-in to {site} with another account} account_age {Waiting for a sign-in to {site} with another account} account_members {Waiting for a sign-in to {site} with another account} user_agent {Waiting for a sign-in to {site} through Explore} ask_first {May Arroxy use your {site} sign-in for this?} other {Waiting for a sign-in to {site}}}",
     "page_unread": "Can't read {site} yet",
     "turned_away": "{limit, select, true {{site} limits how many pages this network may open without an account} other {{site} didn't let us in}}",
     "account_check": "{site} wants you to confirm it's you",
+    "browser_sign_in": "Getting your {site} sign-in from your browser",
     "not_yet": "Not available until {at}",
     "starts_at": "Starts at {at}",
     "terms_unread": "Waiting for you to read what Arroxy is for",
@@ -287,6 +294,7 @@
     "filtered_out": "The filters leave it out",
     "gone": "Removed at {site}",
     "leads_elsewhere": "The link leads to something else now",
+    "not_one_video": "The link doesn't lead to just one video",
     "unsupported_link": "No downloader found anything at this link",
     "not_read": "No downloader could read this page at {site}",
     "site_answered": "{site} didn't give this download",
@@ -407,6 +415,7 @@
     "start_now": "Start now",
     "back_in_line": "Back in line",
     "try_with_account": "Try now with your account",
+    "try_without_account": "Try without your account",
     "try_now": "Try now",
     "change_start_time": "Change start time…",
     "limit_speed": "Limit speed…",
@@ -601,7 +610,13 @@
     "remove_folder": "Take out of the Library; its files stay",
     "save_note": "Save to your notes",
     "open_note": "Open your notes",
-    "play_file": "Play in Arroxy"
+    "play_file": "Play in Arroxy",
+    "new_telegram_code": "Make a new code",
+    "telegram_try_now": "Try now",
+    "disconnect_telegram": "Disconnect",
+    "test_webhook": "Send a test",
+    "remove_webhook": "Remove the address",
+    "show_telegram": "See what to do"
   },
   "action_on": {
     "add": {
@@ -683,7 +698,7 @@
     "pick_both": "The answer names an item both to leave out and to also keep: name it once",
     "links_unconfirmed": "{count, plural, one {It would send the link of # download} other {It would send the links of # downloads}}: ask the person first",
     "route_unconfirmed": "It would change how Arroxy connects to every site, which only the person may choose: they can run {command}",
-    "account_unconfirmed": "{site} is turning downloads away for now, and trying sooner with the person's account may get it locked: only they may choose that, and they can run {command}",
+    "account_unconfirmed": "{elsewhere, select, true {Arroxy asks the person before this download uses their {site} account: only they may choose that, and they can run {command}} other {{site} is turning downloads away for now, and trying sooner with the person's account may get it locked: only they may choose that, and they can run {command}}}",
     "limits_unconfirmed": "This would ask {site, select, none {other sites} other {{site}}} for more than now, which {account, select, true {may get the account locked} other {may lead to refusals sooner}}: only the person may choose that, and they can run {command}",
     "gentle_gone": "The setting Go easy on sites is gone: each site has its own limits now. See one site's limits with a command such as arroxy limits show youtube, and set the limits of all other sites with arroxy setting set other_sites",
     "reports_unconfirmed": "It may let usage reports go out, which only the person may allow: they can run {command}",
@@ -694,10 +709,15 @@
     "size_unconfirmed": "{paused, select, true {{known, select, true {It adds {count, number} downloads paused} other {It adds many downloads paused, or an unknown number}}} other {{known, select, true {It starts {count, number} downloads} other {It starts many downloads, or an unknown number}}}}: confirm it first",
     "rework_refused": "Can't make it again from its file: {why, select, not_found {the file isn't where Arroxy put it} deleted {its result was removed} changed {the file has changed since} unread {Arroxy doesn't know everything that is in it, and what it doesn't know of would be lost} cut {the file is already cut} nothing {there's nothing to make again} other_task {another download made that file} split {it was split into chapters} one_track {the file type picked holds one sound track and this file has several, so pick one that holds them all, such as M4A} other {{why}}}",
     "not_settable": "Not settable here",
+    "telegram_key_refused": "Telegram doesn't know this key. Copy it whole from BotFather's message.",
+    "telegram_unreachable": "Telegram can't be reached now.",
     "no_answer_through": "No answer from {site} through {address} either. Nothing was changed",
     "want_in_batch": "A managedBy batch never writes wants",
     "with_add_only": "Removed only with its add",
     "cleared_here": "Signed out of {site} in Arroxy: Explore clears its cookies",
+    "not_held": "This sign-in is no longer in use here",
+    "not_signed_in": "These cookies sign no one in",
+    "sign_in_unread": "Sign-ins are off for this site",
     "token_sign_in_not_supported_yet": "{site} sign-in isn't supported in this release: it doesn't take the cookies Arroxy signs in with",
     "not_located": "{path} wasn't found: {why, select, not_found {none of the folders Arroxy looks in holds it} folder_gone {its folder isn't there. If you deleted it, remove the download from the list instead} offline {its drive isn't connected} folder_offline {a folder Arroxy looks in didn't answer} unreadable {{file} couldn't be read} missing {there's no file at {file}} taken {{file} belongs to another download, or to another part of this one} other {{why}}}",
     "not_opened": "Not opened: {why, select, not_here {only a client on the computer Arroxy runs on can open a file} not_done {the download isn't finished} no_file {its file isn't there} offline {its drive isn't connected} refused {this computer won't open that path} shown {its folder was shown instead} no_app {no app on this computer opens this kind of file, so its folder was shown} no_display {the computer Arroxy runs on has no screen to open it on} no_chooser {this computer couldn't show a window to choose an app in} not_shown {Arroxy can't show this kind of file} failed {the computer's opener couldn't be started} other {{why}}}",
@@ -734,6 +754,9 @@
     "route_address": "Not a proxy address Arroxy can use ({why, select, socks4 {SOCKS4 isn't supported} kind {not a kind of proxy Arroxy uses} unreadable {not an address} other {{why}}}); give one such as http://host:8080, socks5://host:1080 or host:8080",
     "not_a_still_webp": "Not a still WebP with no animation or extra chunks, at most {side} pixels on its long side",
     "not_the_verb_counted": "Not the verb this reach counted",
+    "not_for_extensions": "A browser extension can't do this; do it in Arroxy",
+    "extensions_off": "Arroxy's settings don't let browsers reach it",
+    "extension_full": "Your browser has added a lot; wait until some of it is downloaded",
     "feedback_never_atomic": "Sending feedback can't be part of an all-or-nothing (atomic) change",
     "vote_never_atomic": "Sending a vote can't be part of an all-or-nothing (atomic) change; send it on its own",
     "import_never_atomic": "Answering the question about your earlier Arroxy can't be part of an all-or-nothing (atomic) change",
@@ -796,7 +819,7 @@
     "hint": {
       "settings": "Back to Arroxy's own, with the built-in profiles. Your folders, proxy, “Always one profile”, usage reports choice and “Open Arroxy when you log in” stay. Can't be undone.",
       "profiles": "The ones you made. You can restore each one later.",
-      "sign_ins": "{sites, plural, =0 {{settings, plural, =0 {} other {Your sign-in settings and site keys go.}}} other {Arroxy signs out of each and forgets it.{settings, plural, =0 {} other { Your sign-in settings and site keys go too.}}}}{services, plural, =0 {} one { The AI service you set up goes, its key with it.} other { The AI services you set up go, their keys with them.}} Can't be undone.",
+      "sign_ins": "{sites, plural, =0 {{settings, plural, =0 {} other {Your sign-in settings and site keys go.}}} other {Arroxy signs out of each and forgets it.{settings, plural, =0 {} other { Your sign-in settings and site keys go too.}}}}{services, plural, =0 {} one { The AI service you set up goes, its key with it.} other { The AI services you set up go, their keys with them.}}{telegram, select, true { Your Telegram bot is disconnected, its key with it.} other {}}{webAddress, select, true { The web address Arroxy calls goes.} other {}} Can't be undone.",
       "downloads": "Every row goes.{running, plural, =0 {} one { # running download stops.} other { # running downloads stop.}}{unfinished, plural, =0 {} one { # unfinished file is deleted.} other { # unfinished files are deleted.}} Can't be undone.",
       "none": "Nothing here to reset."
     },
@@ -847,7 +870,7 @@
     "title": "Before you start",
     "title_updated": "Before you go on",
     "lead": "What Arroxy is for, and what is up to you.",
-    "lead_updated": "New in this version: what Arroxy is for, and what is up to you. Downloads you already added keep running; new ones wait.",
+    "lead_updated": "New in this version: what Arroxy is for, and what is up to you. Downloads you already added keep running; new ones you add here wait.",
     "point": {
       "for": "For content you have the right to download",
       "for_text": "Your own, what anyone may copy, and what its owner, the site or the law lets you download. Please don't use Arroxy for anything else.",
@@ -1138,7 +1161,8 @@
     "browser": "{browser}",
     "browser_profile": "{browser} ({profile})",
     "browser_none": "the browser you pick in Settings",
-    "file": "your cookies file"
+    "file": "your cookies file",
+    "extension": "your browser"
   },
   "action_removed": {
     "back_to_profile": "Back to {profile} (removed)",
@@ -1159,6 +1183,12 @@
       "sign_in_other_account": "Sign in to {site} with another account in a browser, then export your cookies file",
       "get_access": "Get access to {site} in a browser, then export your cookies file",
       "confirm_at_site": "Confirm it's you at {site} in a browser, then export your cookies file"
+    },
+    "extension": {
+      "sign_in": "Sign in to {site} in your browser",
+      "sign_in_other_account": "Sign in to {site} with another account in your browser",
+      "get_access": "Get access to {site} in your browser",
+      "confirm_at_site": "Confirm it's you at {site} in your browser"
     }
   },
   "hold_help": {
@@ -1179,8 +1209,15 @@
       "no_access": "The account you're signed in to {site} with can't see this. If it can by now, try again. Or sign in with another account, and the download goes on by itself.",
       "account_age": "{site} shows this only to accounts old enough to see it, and yours isn't one. Confirm your age at {site} and try again. Or sign in with another account, and the download goes on by itself.",
       "account_members": "{site} shows this only to the channel's members, and your account isn't one. Join the channel and try again. Or sign in with a member's account, and the download goes on by itself.",
-      "user_agent": "{site} accepts only a sign-in made in Arroxy's own browser. Sign in through Explore, and the download goes on by itself."
+      "user_agent": "{site} accepts only a sign-in made in Arroxy's own browser. Sign in through Explore, and the download goes on by itself.",
+      "ask_first": "{because, select, private {This was added from a private window} took_over {Your browser had begun to download this} container {This wasn't added in the browser, profile or container your sign-in is from} unheard {Your browser didn't say whether you're still signed in to {site}} changed {Your {site} sign-in changed in your browser since Arroxy asked} other {This wasn't added from a secure page of {site}}}, so Arroxy asks before it uses your account.{because, select, unheard { Go on with it if it's still the one you use there.} changed { It may be another account now: go on if that's the one you want.} other {}}"
     },
+    "sign_in_extension": {
+      "expired": "The {site} sign-in from your browser has ended. Sign in to {site} in that browser, then press Send again beside {site} in the settings of Arroxy's extension. The download then goes on by itself.",
+      "account": "The {site} account in your browser can't get this. Sign in to {site} in that browser with another one, then press Send again beside {site} in the settings of Arroxy's extension. The download then goes on by itself.",
+      "none": "Arroxy has no working sign-in to {site} from your browser. Open {site} in that browser, signed in, then press Use my sign-in there in the settings of Arroxy's extension. The download then goes on by itself."
+    },
+    "browser_sign_in": "Arroxy asked your browser for your {site} sign-in as it is now. If the browser doesn't answer within a few seconds, the download goes on with the one Arroxy has.",
     "page_unread": {
       "newer": "Waiting for a {tool} update.",
       "own": "Update your {tool}, or use Arroxy's."
@@ -1229,6 +1266,7 @@
   },
   "failure_help": {
     "leads_elsewhere": "What you downloaded before is kept. Start over deletes it and downloads what the link leads to now. To have both, add the link again as a new download.",
+    "not_one_video": "Nothing was downloaded. Add the link in Arroxy to see what it holds and pick from it.",
     "preview_only": "{signedIn, select, true {The account you're signed in with gets only the preview. Sign in with another account, then press Retry.} other {The full version is for paying members. If you have a membership, sign in with that account, then press Retry.}}",
     "not_read": "The page may have changed. Arroxy gets newer downloaders as they come out.",
     "embedded_only": "Paste that page's link instead.",
@@ -1626,7 +1664,39 @@
       "sandboxed": "In a Flatpak or a Snap, Arroxy can't add itself to what starts at login",
       "data_folder": "This Arroxy keeps its data in another folder, which a login doesn't open: open Arroxy with its usual data folder to start it at login",
       "not_appimage": "Arroxy adds itself to the app menu only when it runs as an AppImage",
-      "other_data_folder": "This Arroxy keeps its data in another folder: open Arroxy with its usual data folder to change its place in the app menu"
+      "other_data_folder": "This Arroxy keeps its data in another folder: open Arroxy with its usual data folder to change its place in the app menu",
+      "browsers_checkout": "Arroxy runs from its source code here, which no browser can find",
+      "browsers_no_app": "Arroxy runs here without its app, which is what browsers look for",
+      "browsers_not_moved": "Move Arroxy to Applications and open it from there, so browsers can find it",
+      "browsers_data_folder": "This Arroxy keeps its data in another folder: open Arroxy with its usual data folder, which browsers use"
+    },
+    "ExtensionBrowser": {
+      "firefox": "Firefox",
+      "librewolf": "LibreWolf",
+      "waterfox": "Waterfox",
+      "floorp": "Floorp",
+      "zen": "Zen",
+      "chrome": "Chrome",
+      "chromium": "Chromium",
+      "edge": "Microsoft Edge",
+      "brave": "Brave",
+      "vivaldi": "Vivaldi",
+      "opera": "Opera"
+    },
+    "BrowserReach": {
+      "yes": "It can use Arroxy's extension",
+      "asks": "Your system may ask whether this browser can open Arroxy: say yes, or the extension can't reach it",
+      "sandboxed": "Installed as a Flatpak or a Snap, this browser lets no extension reach other apps, so Arroxy's can't work in it",
+      "unshared": "It can't reach Arroxy until you share its folder with Arroxy's Flatpak",
+      "coming": "Arroxy's extension hasn't come to this browser yet"
+    },
+    "BrowserSandbox": {
+      "flatpak": "Flatpak",
+      "snap": "Snap"
+    },
+    "ExtensionLimit": {
+      "while_open": "With the portable Arroxy, the extension works only while Arroxy is open",
+      "from_flatpak": "As a Flatpak, Arroxy can't see your browsers, and none can reach it until you share that browser's folder with Arroxy and restart Arroxy. Know what sharing means: a program inside Arroxy's sandbox could then make that browser run something outside the sandbox"
     },
     "VideoCodec": {
       "h264": "H.264",
@@ -1715,7 +1785,9 @@
       "searchEngine": "Search engine",
       "searchOn": "Search on",
       "downloadsSide": "Side of the Downloads panel",
+      "quickProfiles": "Profiles on the download bar",
       "downloadsPosition": "Position of the Downloads panel",
+      "chooseOrder": "Order of the Choose first panel's blocks",
       "sidebarOrder": "Entries of the sidebar",
       "notifications": "Tell me when Arroxy needs me",
       "clipboardWatch": "Fill in links I copy",
@@ -2050,6 +2122,7 @@
       "explore": "Explore",
       "file": "cookies.txt file",
       "browser": "Browser profile",
+      "extension": "Browser extension",
       "off": "Never sign in"
     },
     "sign_in_use": {
@@ -2091,6 +2164,7 @@
     "pausedAt": "Paused at {done} of {total}",
     "pausedWithOthers": "{others, plural, one {Paused with the other download added with it} other {Paused with the # other downloads added with it}}",
     "pausedAll": "Paused with all downloads",
+    "browserGoesOn": "{why, select, turned_off {Paused: you turned this off in your browser, which went on with the file} given_back {Paused: your browser went on with the file} other {Paused: your browser went on with the file}}",
     "held": "{reason}",
     "quiet": "{reason} (last heard {since})",
     "heldUntil": "{reason} (tries again {until})",
@@ -2178,6 +2252,8 @@
     "start_at_loginHint": "Arroxy waits in the menu bar or notification area, so the download shortcut works from the start.",
     "app_menu_entry": "Show Arroxy in the app menu",
     "app_menu_entryHint": "Lists Arroxy among your apps, so its notifications show its name and icon.",
+    "browser_extension": "Let browsers reach Arroxy",
+    "browser_extensionHint": "Lets Arroxy's browser extension send links here and show how its own downloads are going. Nothing else in a browser can use it.",
     "remove_done": "Remove finished downloads",
     "remove_doneHint": "Downloads that finish after you turn this on leave Downloads 5 seconds later; their files stay. A playlist's own row stays, and so does a download that ends with a problem.",
     "show_tips": "Show tips",
@@ -2229,6 +2305,14 @@
       "computerDirect": "directly, with no proxy",
       "computerProxy": "through its proxy {address}",
       "computerScript": "directly: its proxy is set by a script Arroxy can't follow; to use it, run {command}",
+      "extensionAdd": "add Arroxy's extension to {browser}: open {page} in it",
+      "extensionUnsure": "if you have {browser}, add Arroxy's extension to it: open {page} in it",
+      "extensionShare": "if you have {browser}: in Flatseal, add {files} to Arroxy's Other files, or run {command}; then restart Arroxy and open {page} in {browser}",
+      "extensionOtherStore": "the page is in another browser's store: if {browser} asks, allow extensions from other stores",
+      "extensionVote": "to say you want it there, run {command}",
+      "extensionNoPage": "its store doesn't have Arroxy's extension yet",
+      "extensionNoBrowser": "Arroxy found no browser here that its extension works in",
+      "extensionOff": "no browser can reach Arroxy while this is off; to turn it on, run {command}",
       "embeddedFrom": "embedded from: {host}; it follows the page's site, {page}",
       "entryFlagsNeedList": "{flags} name an entry in its list: name the list first",
       "entryOneOf": "Name the entry with one of --at, --id or --item",
@@ -2440,7 +2524,7 @@
       "olderCore": "Arroxy's core that runs is older than this command: quit Arroxy and open it again so its core is the same version."
     },
     "fixed": {
-      "keyOnCommandLine": "A site's key never goes on the command line, where shell history and process lists keep it: send the call's JSON on stdin instead: {command}",
+      "keyOnCommandLine": "A key, or a webhook's address, never goes on the command line, where shell history and process lists keep it: send the call's JSON on stdin instead: {command}",
       "notJson": "That isn't valid JSON: it breaks at line {line}, column {column}",
       "notJsonNested": "That isn't valid JSON, and it nests too deep to say where it breaks",
       "emptyJson": "There's no JSON to send: the payload is empty",
@@ -2561,9 +2645,9 @@
       "needsYes": "Nothing was reset. Add --yes to reset without being asked"
     },
     "terms": {
-      "started": "Thank you. New downloads start now.",
-      "standing": "You have said that you understand, so new downloads start.",
-      "unread": "New downloads wait until you say that you understand: run {command}"
+      "started": "Thank you. Arroxy won't ask you this again.",
+      "standing": "You have said that you understand.",
+      "unread": "To say that you understand, run {command}"
     },
     "goBack": {
       "noWayBack": "This Arroxy wasn't installed over an earlier one, so there's nothing to go back to.",
@@ -2727,7 +2811,8 @@
       "updateDownload": "{intro, select, no {} other {Version {version} is out. }}To update, download it from {link}",
       "updateOther": "{intro, select, no {} other {Version {version} is out. }}{how}",
       "updatePortable": "{state, select, downloading {Version {version} is downloading.} ready {The installer for version {version} is downloaded. To install it, restart Arroxy from its own window.} saved {Arroxy {version} is in the Downloads folder of the computer Arroxy runs on. Open it there, then delete the old file.} other {{intro, select, no {} other {Version {version} is out. }}The portable version doesn't update itself. Switch to the installed version, or download the new file.}}",
-      "folderFilesStay": "The Library no longer shows it; its files and your notes stay where they are. Arroxy forgot what was played there"
+      "folderFilesStay": "The Library no longer shows it; its files and your notes stay where they are. Arroxy forgot what was played there",
+      "showTelegram": "See what to do: {command}"
     },
     "follow": {
       "stateCount": "{count} {state}",
@@ -2891,6 +2976,7 @@
       "none": "No site has a sign-in or a profile of its own",
       "every": "To see every site Arroxy can sign in to: {command}",
       "signedIn": "Signed in {when}, from {source}",
+      "fromExtension": "This came from Arroxy's extension in your browser. If you have removed the extension, Arroxy still keeps it until you run {command}",
       "maybeVisit": "Cookies from {source}",
       "expired": "{site} signed Arroxy out. Sign in again.",
       "notSignedIn": "Not signed in",
@@ -2939,6 +3025,39 @@
       "second": "Another account of {ai}",
       "elsewhere": "{address}, on another computer",
       "cloud": "{model}, in the cloud: may cost money"
+    },
+    "telegram": {
+      "none": "No bot is connected. Make one at BotFather in Telegram ({page}), then: {command}",
+      "connecting": "{name} waits for you to press Start in it. Make a code for that: {command}",
+      "works": "{name} is connected and answers only you, {person}",
+      "connected": "Connected. {name} answers only you, {person}.",
+      "newKey": "Give it the new key: {command}",
+      "open": "Open this on your phone or here, and press Start: {link}\nOr send the bot: {text}\nThe code works once, for 10 minutes. Waiting for you…",
+      "passed": "Nobody pressed Start in time. Make another code: {command}",
+      "keyPrompt": "The key that BotFather ({page}) gave your bot (nothing shows as you type): ",
+      "badNight": "Give --night two hours of the day, such as 22-8, or off",
+      "nothingSet": "Nothing to change was named. See what there is: {command}",
+      "noBot": "No bot has been connected yet. Connect one first: {command}",
+      "oneProfile": "Every link you send it gets {profile}",
+      "byLink": "Each link gets the profile that {command} shows, and every other link {profile}"
+    },
+    "webhook": {
+      "none": "No address is called. Give one: {command}",
+      "noCall": "Called from now on",
+      "last": {
+        "taken": "The last call arrived: it answered {status}",
+        "refused": "The last call was refused: it answered {status}. A download's call is tried again for a day.",
+        "unreachable": "Nothing answered there. A download's call is tried again for a day."
+      },
+      "waiting": "{count, plural, one {# call waits to arrive} other {# calls wait to arrive}}",
+      "unencrypted": "It starts with http, not https, so others on the way can read what Arroxy sends there",
+      "done": "When a download is done: {on, select, on {on} other {off}}",
+      "failed": "When a download failed: {on, select, on {on} other {off}}",
+      "needsYou": "When a download needs you: {on, select, on {on} other {off}}",
+      "prompt": "The web address to call (nothing shows as you type): ",
+      "nothing": "No address was given: type it at the prompt, or pipe it in with --stdin",
+      "fromStdin": "Read the address from stdin instead of asking",
+      "onCommandLine": "The address often holds a secret, so it never goes on the command line, where shell history and process lists keep it: pipe it in, or type it at the prompt: {command}"
     }
   },
   "refusal": {
@@ -2966,6 +3085,7 @@
     "bytes": "bytes, not negative",
     "bytes_per_second": "bytes per second, above 0",
     "count_one_or_more": "a count of one or more",
+    "hour": "an hour of the day, 0 to 23",
     "count": "a count, not negative",
     "sequence_number": "a version sequence number, not negative",
     "number_above_zero": "a number above 0",
@@ -2993,6 +3113,7 @@
     "contact_at_most_characters": "a contact of at most {max} characters",
     "search_words": "words separated by single spaces, with none at either end",
     "search_words_at_most_characters": "words of at most {max} characters",
+    "quick_profiles": "a list of at most {most} profiles",
     "at_most_screenshots": "at most {max} screenshots",
     "at_most_one_of": "at most one of {names}",
     "field_or_part": "one of {fields}, or a part of one by a dotted path, such as {example}",
@@ -3008,5 +3129,181 @@
     "pictures": "{profile}, because there are only pictures",
     "sound": "{profile}, because there is only sound",
     "every": "{profile}, your profile for every link"
+  },
+  "telegram": {
+    "connected": "Connected to Arroxy on your computer.",
+    "connected_how": "Send me a link, or share one to this chat, and I'll download it there.\n\nWhile Arroxy is closed your links wait, for up to a day.\nI answer nobody but you.",
+    "code_passed": "This code has run out. Make a new one in Arroxy on your computer, on the page Telegram bot, and open me with it.",
+    "help": "Send me a link, or share one to this chat, and I'll download it on your computer.",
+    "did_you_mean": "Did you mean {command}?",
+    "title": "{title}",
+    "looking": "Looking at the link…",
+    "failed": "❌ {title} couldn't be downloaded",
+    "cancelled": "Cancelled.",
+    "have": "You have {title} already.",
+    "have_copy": "You have it already. This would be a second copy.",
+    "try_again": "Try again",
+    "after_all": "Download it after all",
+    "again": "Download it again",
+    "drop": "Drop this download",
+    "sign_in_there": "That's done at your computer: Arroxy, Sites, {site}. Never send a password here.\n{count, plural, one {The download waits, and starts by itself} other {The downloads wait, and start by themselves}} once you're signed in.",
+    "sign_in_may_help": "Signing in to {site} may help. That's done at your computer: Arroxy, Sites, {site}. Never send a password here.",
+    "tries_at": "{why}. Arroxy tries again by itself: {at}.",
+    "if_it_keeps": "If it keeps happening, at your computer:",
+    "keeps": {
+      "network": "• turn your VPN off, or try another network",
+      "sign_in": "• sign in to {site} once: Arroxy, Sites, {site}. Arroxy then uses it by itself when {site} asks for it",
+      "use_sign_in": "• see how Arroxy uses your sign-in: Arroxy, Sites, {site}",
+      "other": "• in Arroxy: {what}"
+    },
+    "at_its_site": "That's done at your computer: Arroxy, Sites, {site}.",
+    "there": "At your computer, in Arroxy: {what}",
+    "share_there": "Arroxy's Flatpak can't reach the folder {folder}. Arroxy on your computer shows how to share it.",
+    "proxy_there": "Arroxy can't get through its proxy. See to it in Arroxy on your computer.",
+    "terms_there": "Open Arroxy on your computer and read it there. {count, plural, one {The download waits, and then starts by itself.} other {The downloads wait, and then start by themselves.}}",
+    "not_added": "❌ {title}\n{reason}",
+    "already": "It's in Downloads already, so it isn't downloaded twice.",
+    "already_asks": "You sent this before. It waits for your answer:",
+    "and_more": "{count, plural, one {# more link of that message is in Downloads too.} other {# more links of that message are in Downloads too.}}",
+    "gone": "That's no longer possible.",
+    "removed": "No longer in Downloads.",
+    "done": "✅ {title} is done",
+    "done_in": "On your computer, in the folder {folder}",
+    "done_inside": "In the folder {folder}",
+    "list_done": "{failed, plural, =0 {{done, plural, one {It is on your computer.} other {All # are on your computer.}}} one {{done, plural, one {# is on your computer} other {# are on your computer}}, # couldn't be downloaded.} other {{done, plural, one {# is on your computer} other {# are on your computer}}, # couldn't be downloaded.}}",
+    "many_done": "✅ {count, plural, one {# download is} other {# downloads are}} done",
+    "many_failed": "❌ {count, plural, one {# download} other {# downloads}} couldn't be downloaded",
+    "show_them": "Show them",
+    "more": "and {count, number} more",
+    "menu": {
+      "status": "Downloads",
+      "profile": "Profile",
+      "settings": "Settings",
+      "pause": "Pause all",
+      "resume": "Resume"
+    },
+    "not_downloaded": "Not downloaded.",
+    "not_now": "Not now",
+    "back": "Back",
+    "which": "Which profile?",
+    "which_again": "Which profile? It starts again with the one you pick.",
+    "which_for_all": "Which profile for all of them?",
+    "which_copy": "Which profile for the second copy?",
+    "which_for_every": "Which profile for every link you send?",
+    "which_for_rest": "Which profile for everything else?",
+    "nothing_more": "Nothing more downloaded.",
+    "profile_is": "Profile: {profile}",
+    "another_profile": "Another profile",
+    "all_profiles": "All profiles…",
+    "change_rest": "Change “Everything else”",
+    "with_another": "Download with another profile",
+    "always_for": "Always use it for {site}",
+    "from_now": "From now on {site} links get {title}, in Arroxy's window too.",
+    "undo": "Undo",
+    "undone": "Undone. {site} links get what they got before.",
+    "asks": "It needs your choice: {what}",
+    "opened_at": "Your link is to one of them: {title}",
+    "just_that": "Just that video",
+    "choose": "Choose which…",
+    "choose_how": "Tap the ones you want.",
+    "choose_rest": "{count, plural, one {Only the first # is here.} other {Only the first # are here.}} To choose among the others, open Arroxy on your computer.",
+    "have_it": "have it",
+    "download_chosen": "{count, plural, one {Download this one} other {Download these #}}",
+    "asks_there": "It asks something a chat can't show: {what}. Answer it in Arroxy on your computer. The download waits.",
+    "these": "Use these",
+    "all_of_it": "All of them",
+    "first": "First {count}",
+    "only_first": "Only the first {count}",
+    "download_as": "Download: {as}",
+    "download_all": "Download all",
+    "download_these": "{count, plural, one {Download it} other {Download all #}}",
+    "download_other": "{count, plural, one {Download the other one} other {Download the other #}}",
+    "have_some": "{count, plural, one {You have # of them already.} other {You have # of them already.}}",
+    "have_all": "{count, plural, one {You have it already.} other {You have all # already.}}",
+    "none_fits": "None of these has what {profile} needs. Pick another profile.",
+    "items": "{count, plural, one {# {entryWord, select, videos {video} tracks {track} posts {post} other {item}}} other {# {entryWord, select, videos {videos} tracks {tracks} posts {posts} other {items}}}}",
+    "so_many": "{count, plural, one {This starts # download. Go ahead?} other {This starts # downloads. Go ahead?}}",
+    "so_many_unknown": "This list doesn't say how long it is, and it may be thousands. Go ahead?",
+    "start_them": "Yes, download them",
+    "try_those": "{count, plural, one {Try that one again} other {Try those # again}}",
+    "trying": "{count, plural, one {Trying # download again.} other {Trying # downloads again.}}",
+    "many_wait": "{count, plural, one {# download waits} other {# downloads wait}}",
+    "many_need": "{count, plural, one {# thing needs you} other {# things need you}}",
+    "paused_now": "⏸ Downloads are paused.",
+    "nothing_sent": "Nothing you sent is still to come.",
+    "groups": {
+      "needs_you": "Needs you",
+      "downloading": "Downloading",
+      "paused": "Paused",
+      "tries_again": "Tries again by itself",
+      "in_line": "In line"
+    },
+    "entry": "• {name}: {how}",
+    "others": "{count, plural, one {# more was added elsewhere in Arroxy.} other {# more were added elsewhere in Arroxy.}}",
+    "paused_all": "⏸ All downloads are paused, the ones added at the computer too.",
+    "resumed": "▶ Downloads go on.",
+    "settings_how": "Tap one to change it.",
+    "is": "{what}: {value}",
+    "option": "• {name}: {says}",
+    "asksFirst": {
+      "title": "Ask before downloading",
+      "short": "Ask before",
+      "says": "The bot names the profile and the number of videos, and waits for your tap.",
+      "lists": "Only playlists",
+      "always": "Always",
+      "never": "Never",
+      "never_says": "A playlist then downloads as many videos as set in Playlists and channels."
+    },
+    "about": {
+      "title": "Write about",
+      "sent": "What I send",
+      "all": "Every download",
+      "all_says": "Also those added at the computer. Telegram then sees all their titles."
+    },
+    "progress": {
+      "title": "Progress message",
+      "says": "Once the download is done.",
+      "delete": "Delete",
+      "keep": "Keep"
+    },
+    "night": {
+      "title": "At night",
+      "off": "With sound",
+      "on": "Without sound",
+      "on_says": "By the clock of the computer Arroxy runs on."
+    },
+    "night_between": "no sound, {from} to {to}",
+    "from": "From {at}",
+    "until": "Until {at}",
+    "quiet_from": "No sound from…",
+    "quiet_until": "No sound until…",
+    "profile": "Profile",
+    "by_link": "By the link",
+    "by_link_again": "By the link again",
+    "one_profile": "Always one profile",
+    "profile_every": "Every link you send gets {title}.",
+    "profile_by_link": "Links you send get the profile Arroxy has for them:",
+    "profile_line": "• {what}: {title}",
+    "kind_music": "Music",
+    "kind_podcasts": "Podcasts",
+    "everything_else": "Everything else",
+    "trouble": {
+      "key": {
+        "title": "Telegram no longer takes this bot's key",
+        "body": "It was replaced, or the bot was deleted. Paste the new key from BotFather; you stay connected."
+      },
+      "taken": {
+        "title": "Another program uses this bot",
+        "body": "Perhaps Arroxy on another computer. A bot serves one Arroxy at a time, so make a second bot for this one."
+      },
+      "stopped": {
+        "title": "You stopped the bot in Telegram",
+        "body": "It can't write to you. Open it in Telegram and press Restart."
+      },
+      "unreachable": {
+        "title": "Telegram can't be reached",
+        "body": "Arroxy goes on trying. Some countries and networks block Telegram; a proxy in Settings, Network helps there."
+      }
+    }
   }
 }

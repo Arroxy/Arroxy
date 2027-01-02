@@ -21,6 +21,7 @@ import {
   Moon,
   Music,
   NotebookPen,
+  Puzzle,
   Scissors,
   ScrollText,
   TextSearch,
@@ -32,6 +33,7 @@ import { Button } from "@/components/ui/button";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { type Task, usePaged, useStore } from "@/store";
+import { useExtensionSetting } from "@/view/extension";
 import { type At, FOLDERS, type Screen, useGo, useItemPane } from "@/view/nav";
 import { Stage } from "./Stage";
 
@@ -45,6 +47,7 @@ const features: Record<
   playlist: { in: "ways", icon: ListVideo },
   several_links: { in: "ways", icon: ClipboardList },
   explore: { in: "ways", icon: Compass },
+  extension: { in: "ways", icon: Puzzle },
   shortcut: { in: "ways", icon: Keyboard },
   agent: { in: "ways", icon: Bot },
   sound: { in: "just", icon: Music },
@@ -94,6 +97,10 @@ const wayTo = (feature: Feature, shell: boolean, task: string | undefined): Way 
       return { label: "several", to: ["queue", { downloads: "several" }] };
     case "explore":
       return shell ? { label: "explore", to: ["explore"] } : undefined;
+    case "extension":
+      return shell
+        ? { label: "extension", to: ["settings", { settings: "extension" }] }
+        : undefined;
     case "shortcut":
       return shell ? { label: "shortcut", to: ["settings", { settings: "hotkey" }] } : undefined;
     case "agent":
@@ -229,6 +236,8 @@ export default function CanDoPage({ at }: { at?: Feature | undefined }) {
   }, [placed, at]);
   // What the page showed needs no tip any more.
   const { edit, queue } = useStore();
+  // While no store has it, nobody can get it.
+  const extension = useExtensionSetting()?.extension !== undefined;
   const told = useRef(new Set<Feature>());
   const tips = queue.usedFeatures !== undefined;
   useEffect(() => {
@@ -266,46 +275,52 @@ export default function CanDoPage({ at }: { at?: Feature | undefined }) {
               >
                 {x.t(`canDo.group.${group}`)}
               </h2>
-              {inGroup(group).map((feature) => {
-                const Icon = features[feature].icon;
-                const on = shown === feature;
-                return (
-                  <div key={feature} className="flex flex-col">
-                    <Button
-                      ref={feature === at ? row : undefined}
-                      variant="ghost"
-                      size="block"
-                      aria-current={beside && on ? "true" : undefined}
-                      aria-expanded={beside ? undefined : on}
-                      onClick={() => setPicked(!beside && on ? undefined : feature)}
-                      className={cn(
-                        "min-h-9 w-full scroll-mt-2 gap-2.5 rounded-md px-2 py-1.5 text-sm font-normal",
-                        on &&
-                          "bg-primary/10 font-medium text-primary hover:bg-primary/10 hover:text-primary",
-                      )}
-                    >
-                      <Icon aria-hidden />
-                      <span className="min-w-0 flex-1 text-start">
-                        {x.t(`canDo.${feature}.name`)}
-                      </span>
-                      {queue.usedFeatures?.includes(feature) ? (
-                        <Check role="img" aria-label={x.t("canDo.used")} className="text-success" />
+              {inGroup(group)
+                .filter((f) => f !== "extension" || extension)
+                .map((feature) => {
+                  const Icon = features[feature].icon;
+                  const on = shown === feature;
+                  return (
+                    <div key={feature} className="flex flex-col">
+                      <Button
+                        ref={feature === at ? row : undefined}
+                        variant="ghost"
+                        size="block"
+                        aria-current={beside && on ? "true" : undefined}
+                        aria-expanded={beside ? undefined : on}
+                        onClick={() => setPicked(!beside && on ? undefined : feature)}
+                        className={cn(
+                          "min-h-9 w-full scroll-mt-2 gap-2.5 rounded-md px-2 py-1.5 text-sm font-normal",
+                          on &&
+                            "bg-primary/10 font-medium text-primary hover:bg-primary/10 hover:text-primary",
+                        )}
+                      >
+                        <Icon aria-hidden />
+                        <span className="min-w-0 flex-1 text-start">
+                          {x.t(`canDo.${feature}.name`)}
+                        </span>
+                        {queue.usedFeatures?.includes(feature) ? (
+                          <Check
+                            role="img"
+                            aria-label={x.t("canDo.used")}
+                            className="text-success"
+                          />
+                        ) : null}
+                        {beside ? null : (
+                          <ChevronDown
+                            aria-hidden
+                            className={cn("text-muted-foreground", on && "rotate-180")}
+                          />
+                        )}
+                      </Button>
+                      {on && beside === false ? (
+                        <div className="px-2 pt-2 pb-4">
+                          <Shown feature={feature} under />
+                        </div>
                       ) : null}
-                      {beside ? null : (
-                        <ChevronDown
-                          aria-hidden
-                          className={cn("text-muted-foreground", on && "rotate-180")}
-                        />
-                      )}
-                    </Button>
-                    {on && beside === false ? (
-                      <div className="px-2 pt-2 pb-4">
-                        <Shown feature={feature} under />
-                      </div>
-                    ) : null}
-                  </div>
-                );
-              })}
+                    </div>
+                  );
+                })}
             </section>
           ))}
         </nav>

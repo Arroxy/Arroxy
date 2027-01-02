@@ -37,6 +37,7 @@ interface Served {
   dead?: boolean;
   noTag?: boolean;
   page?: boolean; // a web page in the file's place, of no length said
+  pageOnceSeen?: boolean; // that page from the second request on
   // Every request fails but the adapter's own look, until its next one.
   outage?: "begins" | "on";
   looks?: boolean; // only the adapter's own look is served
@@ -61,7 +62,7 @@ beforeAll(async () => {
     if (link === undefined) return void res.writeHead(404).end();
     link.asked++;
     if (req.headers["x-through"] === undefined) link.direct++;
-    if (link.page === true)
+    if (link.page === true || (link.pageOnceSeen === true && link.asked > 1))
       return void res.writeHead(200, { "content-type": "text/html" }).end("<html>gone</html>");
     if (req.headers.range === "bytes=0-0") {
       if (link.outage === "on") delete link.outage;
@@ -201,6 +202,8 @@ const setup = (
     }),
   };
   let done = 0;
+  // The sizes it said its site named.
+  const named = new Set<number>();
   // What its site's downloads leave it, and how often it said its site refuses several.
   const several = Effect.runSync(SubscriptionRef.make(4));
   let refusals = 0;
@@ -236,7 +239,11 @@ const setup = (
           ...(fresh ? { fresh: true as const } : {}),
           ending: Effect.never,
           report: {
-            progress: (p) => Effect.sync(() => void (done = p.done ?? 0)),
+            progress: (p) =>
+              Effect.sync(() => {
+                done = p.done ?? 0;
+                if (p.served !== undefined) named.add(p.served);
+              }),
             notice: () => Effect.void,
             strategy: () => Effect.void,
             beganAgain: (why) => Effect.sync(() => void again.push(why)),
@@ -282,6 +289,7 @@ const setup = (
     until,
     note,
     done: () => done,
+    named,
     several,
     refusals: () => refusals,
     whole: (version = 0) => fs.readFileSync(path.join(folder, "0.bin")).equals(versions[version]!),
@@ -297,7 +305,18 @@ describe.skipIf(without)("a large file by aria2-next", () => {
       expect(t.whole()).toBe(true);
       expect(t.link.peak).toBe(4);
       expect(t.done()).toBe(SIZE);
+      expect([...t.named]).toEqual([SIZE]);
       expect(fs.readdirSync(t.folder)).toEqual(["0.bin"]);
+    }),
+  );
+
+  // By this word the browser's own download of the file is given up.
+  it.live("never says its site named the file's size where a page came in its place", () =>
+    Effect.gen(function* () {
+      const t = setup({ pageOnceSeen: true });
+      yield* Effect.exit(t.fetch());
+      expect(t.link.asked).toBeGreaterThan(1);
+      expect([...t.named]).toEqual([]);
     }),
   );
 

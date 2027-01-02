@@ -15,11 +15,12 @@ import type { Plugin } from "vite";
 // The packages a stylesheet's `@import`s name, such as `@import
 // "tailwindcss"`, which Tailwind's plugin reads on its own, so they are no
 // modules of the build: each found in the nearest `node_modules` above the
-// stylesheet that holds it.  A package's own stylesheet that imports
-// another package is not followed.
+// stylesheet that holds it.  The repo's own stylesheets it imports are
+// followed; a package's own one that imports another package is not.
 const importedPackages = (stylesheet: string): ReadonlyArray<string> => {
   const css = fs.readFileSync(stylesheet, "utf8");
-  return [...css.matchAll(/@import\s+["']([^"'./][^"']*)["']/g)].flatMap(([, spec = ""]) => {
+  return [...css.matchAll(/@import\s+["']([^"'/][^"']*)["']/g)].flatMap(([, spec = ""]) => {
+    if (spec.startsWith(".")) return importedPackages(path.join(path.dirname(stylesheet), spec));
     const name = spec
       .split("/")
       .slice(0, spec.startsWith("@") ? 2 : 1)
@@ -87,22 +88,23 @@ const webAddress = (repository: string): string => {
 const NOTICE_FILE = /^(licen[cs]e|copying|notice)([.\-_].*)?$/i;
 
 /**
- * The notices of code copied into the repo's own `file`: each comment of
- * `//` lines that holds the whole MIT licence, without its slashes.  It
- * throws where the file names a copyright outside such a comment, since
- * the package would then go out without that notice.
+ * The notices of code copied into the repo's own `file`: each comment, of
+ * `//` lines or a block of its own lines, that holds the whole MIT licence,
+ * without its slashes and stars.  It throws where the file names a copyright
+ * outside such a comment, since the package would then go out without that
+ * notice.
  */
 const copiedNotices = (file: string): ReadonlyArray<string> => {
   const text = fs.readFileSync(file, "utf8");
-  const notices = (text.match(/(?:^[ \t]*\/\/.*\r?\n)+/gm) ?? []).filter((c) =>
-    /Permission is hereby granted[^]*DEALINGS IN THE[\s/]+SOFTWARE\./.test(c),
+  const notices = (text.match(/(?:^[ \t]*\/\/.*\r?\n)+|^[ \t]*\/\*[^]*?\*\//gm) ?? []).filter((c) =>
+    /Permission is hereby granted[^]*DEALINGS IN THE[\s/*]+SOFTWARE\./i.test(c),
   );
   const rest = notices.reduce((left, n) => left.replace(n, ""), text);
   if (/Copyright\s+(\(c\)|©|\d{4})/i.test(rest))
     throw new Error(
-      `${file} names a copyright without its licence: put both in one comment of // lines, with the whole MIT text (for another licence, teach copiedNotices to read it), so the package carries it`,
+      `${file} names a copyright without its licence: put both in one comment, with the whole MIT text (for another licence, teach copiedNotices to read it), so the package carries it`,
     );
-  return notices.map((n) => n.replace(/^[ \t]*\/\/ ?/gm, "").trimEnd());
+  return notices.map((n) => n.replace(/^[ \t]*(?:\/\/|\/\*+|\*\/|\*) ?/gm, "").trim());
 };
 
 /**

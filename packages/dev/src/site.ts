@@ -32,6 +32,9 @@ export interface RunningSite {
 
 const recordPath = (folder: string) => path.join(folder, "site.json");
 
+/** Where the stand-in of Telegram beside the fixture site answers, known to its deny proxy alone. */
+export const TELEGRAM_HOST = "telegram.fixture";
+
 /** The folder whose files the scenario's fixture site serves under `/tools/`: a tools list and its packages. */
 export const toolsSiteFolder = (folder: string) => path.join(folder, "tools-site");
 

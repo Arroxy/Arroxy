@@ -1,0 +1,25 @@
+{
+  "name": "@arroxy/telegram",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "node ../../scripts/typecheck.ts"
+  },
+  "dependencies": {
+    "@arroxy/client": "workspace:*",
+    "@arroxy/contract": "workspace:*",
+    "@arroxy/os": "workspace:*",
+    "@effect/chat-telegram": "catalog:",
+    "@effect/platform-node": "catalog:",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@arroxy/fixture-site": "workspace:*",
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:"
+  }
+}

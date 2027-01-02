@@ -2,7 +2,7 @@
 // show, in what order and how wide, kept for this device, with whether
 // Downloads shows cards or the table.  A column the person never touched
 // follows the window's room: the usual few, and in a wide window more.
-import { filledIn, placedAt as takingPlace } from "../lib/order";
+import { filledIn, placedAt as takingPlace } from "@arroxy/client/order";
 import type { DoneSort } from "./doneSort";
 
 export const columnIds = [

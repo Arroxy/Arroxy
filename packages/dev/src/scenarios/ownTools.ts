@@ -34,6 +34,7 @@ const onComputer = (manager: boolean): Scenario => ({
       expires: "2999-01-01T00:00:00Z",
       hosts: [],
       consentRegions: [],
+      extensionStores: [],
       tools: {
         "yt-dlp": { versions: [{ version: "2026.01.01", platforms: {} }] },
       },

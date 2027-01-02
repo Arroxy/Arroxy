@@ -41,6 +41,7 @@ const tips: { readonly [T in Tip]: { readonly since?: string } } = {
   shortcut: {},
   part: {},
   explore: {},
+  extension: { since: "1.4.1" },
   transcript: { since: "1.3.1" },
   own_folder: { since: "1.4.0" },
   said: { since: "1.4.0" },
@@ -60,7 +61,10 @@ const allTips = Object.keys(tips) as ReadonlyArray<Tip>;
 const isTip = (id: string): id is Tip => Object.hasOwn(tips, id);
 const isFeature = (id: Tip): id is FeatureId => id !== "table" && id !== "line";
 /** A tip passed over, for those after it, while there is nothing to see of what it tells. */
-const toSee: { readonly [T in Tip]?: (beside: Beside) => boolean } = { line: (b) => b.inLine };
+const toSee: { readonly [T in Tip]?: (beside: Beside) => boolean } = {
+  line: (b) => b.inLine,
+  extension: (b) => b.extension,
+};
 
 /** The use of a feature a mark tells of by itself. */
 const ofMark = {
@@ -70,6 +74,7 @@ const ofMark = {
   audio_only: "sound",
   transcript: "transcript",
   explore: "explore",
+  extension: "extension",
   hotkey: "shortcut",
   mcp: "agent",
   start_time: "start_time",
@@ -151,6 +156,8 @@ export interface Beside {
   readonly downloads: boolean;
   /** Whether any waits in line. */
   readonly inLine: boolean;
+  /** Whether a browser here can be given the extension. */
+  readonly extension: boolean;
 }
 // The notices that hold no tip back.  The update has a bar of its own and the
 // asks a card.  The rest are lines a person can neither answer nor dismiss,

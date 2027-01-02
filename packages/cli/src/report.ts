@@ -41,6 +41,7 @@ const ownNouns: { readonly [type: string]: string } = {
   gate: "limits",
   text_model: "models",
   ai_service: "ai",
+  telegram_bot: "telegram",
 };
 export const nounOf = (type: string) => ownNouns[type] ?? type.replaceAll("_", "-");
 // A noun as a sentence says it, in the glossary's words: `profile group`
@@ -48,8 +49,9 @@ export const nounOf = (type: string) => ownNouns[type] ?? type.replaceAll("_", "
 // What the library holds are items.
 // Whose limits: a site's.
 export const wordsOf = (noun: string) =>
-  ({ library: "item", limits: "site", models: "model", ai: "AI" })[noun] ??
-  noun.replaceAll("-", " ");
+  ({ library: "item", limits: "site", models: "model", ai: "AI", telegram: "Telegram bot" })[
+    noun
+  ] ?? noun.replaceAll("-", " ");
 
 // Each noun's line in the help, in a user's words; a record type a newer
 // core adds shows the contract's own message.
@@ -67,6 +69,10 @@ export const nounHelp: { readonly [type: string]: string } = {
     "The models on this computer that make transcripts from the sound and translate them. What is needed comes by itself; `arroxy models get tinyasr --language uk` gets a language ahead of need",
   ai_service:
     "The AIs that sum up videos and answer about them: your own Claude Code, Codex or OpenCode, an app such as Ollama, or a company's with your key. `arroxy ai key openai` gives a key, which only this computer keeps",
+  telegram_bot:
+    "Your own Telegram bot: send it a link from your phone, and it is downloaded here. `arroxy telegram connect` connects one you made at BotFather; it answers only you",
+  webhook:
+    "A web address of yours that Arroxy calls when a download ends, for your own programs such as Home Assistant: `arroxy webhook address` gives it",
   gate: "Whether each site lets Arroxy in now, how much of its limits is used and what goes next there: `arroxy limits list` shows the sites in use, with `--every true` all, and `arroxy limits show youtube` one",
   site_answer:
     "What a site answered each of Arroxy's latest requests, the newest first, such as why it is closed: `arroxy site-answer list --site youtube`",
@@ -155,6 +161,7 @@ export const actionHelp: {
     retry: "Retry every download that failed, except those removed at their site",
     show_folder: "Show the folder it names, or where it is",
     show_setting: "Show the setting one of its notices says to change",
+    show_telegram: "Say how to see what keeps your Telegram bot from working",
     use_proxy: "Connect through the proxy found on the core's computer, for every site",
     use_found_tool: "Use the copy of the tool found on this computer as your own",
     dismiss: "Dismiss one of its notices",
@@ -181,6 +188,14 @@ export const actionHelp: {
     switch_account: "Sign in with another account in place of this one",
     sign_out_service: "Sign it out",
     add_account: "Add a second account of the same program, for Arroxy alone",
+  },
+  telegram_bot: {
+    telegram_try_now: "Try Telegram again now, or take the bot back from another program",
+    disconnect_telegram: "Forget the bot and its key; the bot itself stays in Telegram",
+  },
+  webhook: {
+    test_webhook: "Call it once now, and say how that went",
+    remove_webhook: "Forget the address, and the calls still to arrive",
   },
   own_folder: {
     sync_folder: "Look through it for new, changed and missing files",
@@ -838,6 +853,13 @@ export const shownInTerminal = (
     const command = `arroxy setting show ${params["setting"]}`;
     return { code: "command", params: { command }, text: say("report.showSetting", { command }) };
   }
+  // How the person's Telegram bot stands, which `arroxy telegram show` prints.
+  if (a["code"] === "show_telegram")
+    return {
+      code: "command",
+      params: { command: "arroxy telegram show" },
+      text: say("report.showTelegram", { command: "arroxy telegram show" }),
+    };
   // What's new, which `arroxy notes show` prints with every release missed.
   if (a["code"] === "release_notes")
     return {

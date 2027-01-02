@@ -35,6 +35,7 @@ export const takes = {
   bytes: e("bytes, not negative"),
   bytes_per_second: e("bytes per second, above 0"),
   count_one_or_more: e("a count of one or more"),
+  hour: e("an hour of the day, 0 to 23"),
   count: e("a count, not negative"),
   sequence_number: e("a version sequence number, not negative"),
   number_above_zero: e("a number above 0"),
@@ -79,6 +80,7 @@ export const takes = {
   search_words_at_most_characters: e("words of at most {max} characters", { max: Schema.Int }),
   note_at_most_characters: e("a note of at most {max} characters", { max: Schema.Int }),
   contact_at_most_characters: e("a contact of at most {max} characters", { max: Schema.Int }),
+  quick_profiles: e("a list of at most {most} profiles", { most: Schema.Int }),
   at_most_screenshots: e("at most {max} screenshots", { max: Schema.Int }),
   // `names`: the fields, in one list.
   at_most_one_of: e("at most one of {names}", { names: OwnText }),

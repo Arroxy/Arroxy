@@ -95,6 +95,7 @@ const listed = (sequence: number, tools: Tools): Manifest => ({
   expires: "2027-01-20T00:00:00Z",
   hosts: [GH, STORE],
   consentRegions: [],
+  extensionStores: [],
   tools: Object.fromEntries(
     Object.entries(tools).map(([tool, versions]) => [
       tool,
@@ -238,9 +239,18 @@ it("publishes main's settings with every tool as it was, and refuses a tool's ch
   const hosts = await served();
   const change = { _tag: "settings" } as const;
   await expect(put(hosts, next(), [`yt-dlp@${NEXT}`], { change })).rejects.toThrow("settings");
-  const l = { ...listed(2, { "yt-dlp": ["2026.11.23"], ffmpeg: ["9"] }), orders: { "a.test": 1 } };
+  const l = {
+    ...listed(2, { "yt-dlp": ["2026.11.23"], ffmpeg: ["9"] }),
+    orders: { "a.test": 1 },
+    extensionStores: ["edge"] as const,
+  };
   await put(hosts, l, [], { change });
-  for (const h of hosts) expect([on(h).orders, versionsOn(h)]).toEqual([l.orders, ["2026.11.23"]]);
+  for (const h of hosts)
+    expect([on(h).orders, on(h).extensionStores, versionsOn(h)]).toEqual([
+      l.orders,
+      ["edge"],
+      ["2026.11.23"],
+    ]);
 });
 
 it("publishes models with their files, refuses another change beside them, and refuses a tool's update that drops them", async () => {

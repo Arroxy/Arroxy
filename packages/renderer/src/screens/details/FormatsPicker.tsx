@@ -13,8 +13,13 @@
 // bitrate). Exact formats, one per ticked track, decide which sound tracks
 // the download gets. Subtitles: the item's own tracks, by people and
 // automatic, each tick exactly that track, and where they go.
+//
+// The sections, and the part to download, stand side by side where they fit
+// (`view/columns.ts`), in the person's order (`view/chooseOrder.ts`), which may
+// put the download's choices between them: the question then draws the picker
+// once for each run of them.
 import { PartTitle } from "./PartTitle";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { codeKey } from "@arroxy/client/text";
 import { pictureSizeOf } from "@arroxy/client/formats";
 import { ButtonsField } from "@/screens/choices/fields";
@@ -49,6 +54,7 @@ import {
   unusualSound,
   withSound,
 } from "@/view/picker";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -57,8 +63,19 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { RadioGroup } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import type { FormatBlock } from "@/view/chooseOrder";
+import { formatRoom } from "@/view/formatRoom";
+import { type Block, columnGap, columnsOf, useRoom } from "@/view/columns";
 import { switchesFor, whereOf, wheres } from "@/view/subtitlesWhere";
-import { FormatCard, PictureFormats, kindOf, useSizeOf } from "./FormatGrid";
+import {
+  AllStreamed,
+  FormatCard,
+  MoreHint,
+  PictureFormats,
+  kindOf,
+  pictureGrid,
+  useSizeOf,
+} from "./FormatGrid";
 import { WhyPick } from "./WhyPick";
 
 type Question = NonNullable<ReturnType<typeof questionOf>>;
@@ -80,7 +97,7 @@ const findSubtitles = 8;
  * plans Convert under that codec or cap), and what the file will be.
  * `slow`: the core says no graphics card here makes it.
  */
-function CodecLead({
+function CodecButtons({
   value,
   convert,
   convertActs,
@@ -99,7 +116,7 @@ function CodecLead({
   const makes = cap === undefined ? "codec" : codec === "any" || codec === "vp9" ? "rate" : "both";
   const said = { codec: named, fps: cap ?? 0, makes };
   return (
-    <div className="mb-2 flex flex-col gap-1.5">
+    <div className="mt-1 flex max-w-[calc(22rem*var(--words))] flex-col gap-1.5">
       <ButtonsField
         choice="quality.codec"
         label={x.t(codeKey("value", "ChoiceKey.quality.codec"))}
@@ -154,7 +171,7 @@ export type FormatsPickerProps = {
   /** Writes picks into the answer in one go; `undefined` leaves a choice as composed. */
   onChoices: (c: Readonly<Record<string, unknown>>) => void;
   /**
-   * Video codec and Convert, which open the Picture section: each one's
+   * Video codec and Convert, which end the Picture section: each one's
    * value as the download's choices resolve it, whether the core plans
    * Convert under that codec or the frame-rate cap, that cap, and their write (the answer where the question
    * asks them, the download's own layer otherwise).
@@ -166,6 +183,10 @@ export type FormatsPickerProps = {
     readonly frameRate: unknown;
     readonly set: (c: Readonly<Record<string, unknown>>) => void;
   };
+  /** What the download makes, and its change: the switch over the sections between a video and its sound alone. */
+  kind?: { readonly value: unknown; readonly set: (v: unknown) => void } | undefined;
+  /** The part to download, where the question asks it: the picker gives it its place among the sections. */
+  part?: ReactNode;
 };
 
 /**
@@ -297,8 +318,83 @@ export function pickedLine(
     : x.t("picker.picked.nothing");
 }
 
-export function FormatsPicker(props: FormatsPickerProps) {
-  const { offer, planned, profile, dots, drafted, value, acts, onChoices, codec } = props;
+/**
+ * The blocks the picker draws here, each with the room it takes, as Arroxy
+ * orders them: from what the site offers, so a pick never moves one.
+ * `whole`: the profile's pick is a file with picture and sound together, which
+ * then comes first, so the pick is in sight as the pane opens: a site may have
+ * the best file whole and its picture alone only in a small size.
+ */
+export function formatsIn(
+  x: ReturnType<typeof useText>,
+  props: FormatsPickerProps,
+): { readonly blocks: ReadonlyArray<Block<FormatBlock>>; readonly whole: boolean } {
+  const { formats, parts, byId, sounds, tiles, showPicture, showSound, subtitles } = answerOf(
+    x,
+    props,
+  );
+  const picture = formats.filter((f) => kindOf(parts, f) === "picture");
+  const both = formats.filter((f) => kindOf(parts, f) === "both");
+  const suggested = byId(props.dots["picture"]);
+  return {
+    blocks: formatRoom({
+      picture: showPicture && picture.length > 0 ? pictureGrid(picture) : undefined,
+      sound: showSound
+        ? Math.max(0, ...sounds.map((q) => tiles.filter((t) => t.part === q.id).length))
+        : undefined,
+      together: showPicture && both.length > 0 ? both.length : undefined,
+      subtitles: subtitles.shown ? subtitles.tracks.length : undefined,
+      part: props.part !== undefined,
+    }),
+    whole: suggested !== undefined && kindOf(parts, suggested) === "both",
+  };
+}
+
+/**
+ * What stands over the formats, and over the choices among them: the switch
+ * between a video and its sound alone, and why the core picked what it picked.
+ */
+export function FormatsHead({ kind, offer, planned, profile }: FormatsPickerProps) {
+  const x = useText();
+  const has = (k: string) => offer.parts.some((q) => q.kind === k);
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h3 className="sr-only">{x.t("question.formats")}</h3>
+      {kind && has("picture") && has("sound") ? (
+        <ButtonsField
+          choice="kind"
+          label={x.t(codeKey("value", "ChoiceKey.kind"))}
+          describedBy=""
+          // Any other kind the download makes stands first, so the one in force is always in sight.
+          values={[
+            ...(kind.value === "video" || kind.value === "audio" || kind.value === undefined
+              ? []
+              : [kind.value]),
+            "video",
+            "audio",
+          ]}
+          picked={kind.value}
+          set={(v) => v !== undefined && kind.set(v)}
+        />
+      ) : null}
+      <WhyPick
+        picks={planned?.picks ?? []}
+        formats={offer.formats}
+        choices={planned?.choices ?? {}}
+        profile={profile}
+        sample={planned?.offer === "sample"}
+        note={x.t("question.formatsWhy")}
+      />
+    </div>
+  );
+}
+
+/** `blocks`: those of `formatsIn` to draw here, in order. */
+export function FormatsPicker({
+  blocks,
+  ...props
+}: FormatsPickerProps & { readonly blocks: ReadonlyArray<Block<FormatBlock>> }) {
+  const { offer, planned, dots, drafted, value, acts, onChoices, codec, part } = props;
   const x = useText();
   const sizeOf = useSizeOf();
   const nameOf = (language: string | undefined) =>
@@ -333,7 +429,6 @@ export function FormatsPicker(props: FormatsPickerProps) {
   const writeSound = (next: Readonly<Record<string, string>>) =>
     write(withSound(now, next, soundIds, carries, dots));
 
-  const { shown: showSubs } = subtitles;
   // A picture's pick sends the sound tracks' exact formats only where they
   // already are, or where its format carries sound too: the plan's sound is
   // no pick of the person's.
@@ -345,9 +440,9 @@ export function FormatsPicker(props: FormatsPickerProps) {
       value={now}
       preselected={dots}
       vr={offer.vr === true}
-      lead={
+      codecs={
         of === "picture" && codec ? (
-          <CodecLead {...codec} slow={(drafted ?? planned)?.converted?.slow === true} />
+          <CodecButtons {...codec} slow={(drafted ?? planned)?.converted?.slow === true} />
         ) : undefined
       }
       converted={
@@ -370,62 +465,70 @@ export function FormatsPicker(props: FormatsPickerProps) {
     />
   );
 
-  // The section with the profile's pick comes first, so the pick is in sight
-  // as the pane opens: a site may have the best file whole and its picture
-  // alone only in a small size.  Told once, as it opens, since the codec
-  // buttons move the dot, and a press on one must not move them.
-  const [wholeFirst] = useState(() => {
-    const suggested = byId(dots["picture"]);
-    return suggested !== undefined && kindOf(parts, suggested) === "both";
-  });
+  const at = useRef<HTMLDivElement>(null);
+  const rows = columnsOf(blocks, useRoom(at));
+  const draw: { readonly [S in FormatBlock]: () => ReactNode } = {
+    picture: () => picturePart("picture"),
+    together: () => picturePart("both"),
+    sound: () => (
+      <SoundSection
+        sounds={sounds}
+        ticked={ticked.map((q) => q.id)}
+        sound={sound}
+        tiles={tiles}
+        dots={dots}
+        stable={stable}
+        byId={byId}
+        nameOf={nameOf}
+        sizeOf={sizeOf}
+        onTick={(part, on) => writeSound(tickSound(sound, part, on, tiles, shown?.id))}
+        onTile={(t) => writeSound(pickTile(sound, t, stable))}
+        onStable={(on) => writeSound(setStable(sound, tiles, on))}
+        withPicture={
+          showPicture &&
+          shown !== undefined &&
+          now["picture"] !== undefined &&
+          sound[shown.id] === now["picture"]
+        }
+      />
+    ),
+    subtitles: () => (
+      <SubtitlesOf
+        subtitles={subtitles}
+        nameOf={nameOf}
+        value={value}
+        acts={acts}
+        onChoices={onChoices}
+      />
+    ),
+    part: () => part,
+  };
 
   return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <h3 className="text-sm font-semibold">{x.t("question.formats")}</h3>
-        <p className="text-xs text-muted-foreground">{x.t("question.formatsWhy")}</p>
-        <WhyPick
-          picks={planned?.picks ?? []}
-          formats={formats}
-          choices={planned?.choices ?? {}}
-          profile={profile}
-          sample={planned?.offer === "sample"}
-        />
-      </div>
-      {showPicture && wholeFirst ? picturePart("both") : null}
-      {showPicture ? picturePart("picture") : null}
-      {showSound ? (
-        <SoundSection
-          sounds={sounds}
-          ticked={ticked.map((q) => q.id)}
-          sound={sound}
-          tiles={tiles}
-          dots={dots}
-          stable={stable}
-          byId={byId}
-          nameOf={nameOf}
-          sizeOf={sizeOf}
-          onTick={(part, on) => writeSound(tickSound(sound, part, on, tiles, shown?.id))}
-          onTile={(t) => writeSound(pickTile(sound, t, stable))}
-          onStable={(on) => writeSound(setStable(sound, tiles, on))}
-          withPicture={
-            showPicture &&
-            shown !== undefined &&
-            now["picture"] !== undefined &&
-            sound[shown.id] === now["picture"]
-          }
-        />
-      ) : null}
-      {showPicture && !wholeFirst ? picturePart("both") : null}
-      {showSubs ? (
-        <SubtitlesOf
-          subtitles={subtitles}
-          nameOf={nameOf}
-          value={value}
-          acts={acts}
-          onChoices={onChoices}
-        />
-      ) : null}
+    <div ref={at} className="flex flex-col gap-5">
+      {/* Keyed by place: a section keeps its column as the picks change, and only a new width moves it. */}
+      {rows.map((row, i) => (
+        <div key={i} className="flex items-start" style={{ gap: `${columnGap}rem` }}>
+          {row.map((c, j) => (
+            <div
+              key={j}
+              className={cn(
+                "flex min-w-0 flex-col gap-5",
+                j === row.length - 1 ? "flex-1" : "shrink-0",
+              )}
+              style={
+                j === row.length - 1 ? undefined : { width: `calc(${c.width}rem * var(--words))` }
+              }
+            >
+              {c.ids.map((k) => (
+                <div key={k} className="min-w-0">
+                  {draw[k]()}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
@@ -585,6 +688,7 @@ function SoundSection({
       colOf(mine.find((t) => colOf(t).name === b)!).place,
   );
   const twins = mine.some((t) => t.twin !== undefined);
+  const allStreamed = mine.length > 1 && mine.every((t) => shownOf(t)?.segmented);
   const head = (q: Part) => x.joined([nameOf(q.language), ...tagsOf(q)]);
   const trigger = shown
     ? ticked.length > 1
@@ -619,80 +723,80 @@ function SoundSection({
     ].filter((w): w is string => w !== undefined);
   };
   return (
-    <div
-      role="group"
-      aria-label={x.t("formats.sound")}
-      className="flex flex-col gap-2 border-t pt-3"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div role="group" aria-label={x.t("formats.sound")} className="flex flex-col gap-2">
+      <div className="flex min-h-7 items-center justify-between gap-2">
         <h4 className="text-xs font-semibold">
           <PartTitle kind="sound" />
         </h4>
         {sounds.length > 1 ? (
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <span className="text-xs text-muted-foreground">
-              {x.t("picker.sound.languages", { count: sounds.length })}
-            </span>
-            <Popover>
-              <PopoverTrigger
-                render={<Button variant="outline" size="sm" className="max-w-full min-w-0" />}
-              >
-                <span className="sr-only">{x.t("picker.sound.menu")}: </span>
-                <span className="truncate">{trigger}</span>
-                <ChevronDown aria-hidden />
-              </PopoverTrigger>
-              <PopoverContent align="end" className="w-72 max-w-[calc(100vw-2rem)] gap-1 p-1.5">
-                {sounds.length > findSounds ? (
-                  <Input
-                    type="search"
-                    placeholder={x.t("picker.find")}
-                    aria-label={x.t("picker.find")}
-                    className="h-8"
-                    value={find}
-                    onChange={(ev) => setFind(ev.target.value)}
-                  />
-                ) : null}
-                <div
-                  role="group"
-                  aria-label={x.t("picker.sound.menu")}
-                  className="flex max-h-64 flex-col overflow-auto"
-                >
-                  {options.map((q) => {
-                    const on = ticked.includes(q.id);
-                    // The last one ticked stays: the download takes some sound.
-                    const last = on && ticked.length === 1;
-                    return (
-                      <Label
-                        row
-                        key={q.id}
-                        className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted has-disabled:cursor-default"
-                      >
-                        <Checkbox
-                          checked={on}
-                          disabled={last}
-                          onCheckedChange={(v) => onTick(q.id, v === true)}
-                        />
-                        <span className="flex-1">{nameOf(q.language)}</span>
-                        {tagsOf(q).map((t) => (
-                          <span
-                            key={t}
-                            className="rounded-full border px-1.5 text-2xs text-muted-foreground"
-                          >
-                            {t}
-                          </span>
-                        ))}
-                      </Label>
-                    );
-                  })}
-                </div>
-                <p className="px-2 py-1 text-xs text-muted-foreground">
-                  {x.t("picker.sound.several")}
-                </p>
-              </PopoverContent>
-            </Popover>
-          </div>
+          <span className="text-xs text-muted-foreground">
+            {x.t("picker.sound.languages", { count: sounds.length })}
+          </span>
         ) : null}
       </div>
+      {sounds.length > 1 ? (
+        <Popover>
+          <PopoverTrigger
+            render={
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full max-w-[calc(18rem*var(--words))] min-w-0 justify-between"
+              />
+            }
+          >
+            <span className="sr-only">{x.t("picker.sound.menu")}: </span>
+            <span className="truncate">{trigger}</span>
+            <ChevronDown aria-hidden />
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-72 max-w-[calc(100vw-2rem)] gap-1 p-1.5">
+            {sounds.length > findSounds ? (
+              <Input
+                type="search"
+                placeholder={x.t("picker.find")}
+                aria-label={x.t("picker.find")}
+                className="h-8"
+                value={find}
+                onChange={(ev) => setFind(ev.target.value)}
+              />
+            ) : null}
+            <div
+              role="group"
+              aria-label={x.t("picker.sound.menu")}
+              className="flex max-h-64 flex-col overflow-auto"
+            >
+              {options.map((q) => {
+                const on = ticked.includes(q.id);
+                // The last one ticked stays: the download takes some sound.
+                const last = on && ticked.length === 1;
+                return (
+                  <Label
+                    row
+                    key={q.id}
+                    className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted has-disabled:cursor-default"
+                  >
+                    <Checkbox
+                      checked={on}
+                      disabled={last}
+                      onCheckedChange={(v) => onTick(q.id, v === true)}
+                    />
+                    <span className="flex-1">{nameOf(q.language)}</span>
+                    {tagsOf(q).map((t) => (
+                      <span
+                        key={t}
+                        className="rounded-full border px-1.5 text-2xs text-muted-foreground"
+                      >
+                        {t}
+                      </span>
+                    ))}
+                  </Label>
+                );
+              })}
+            </div>
+            <p className="px-2 py-1 text-xs text-muted-foreground">{x.t("picker.sound.several")}</p>
+          </PopoverContent>
+        </Popover>
+      ) : null}
       {shown && mine.length ? (
         <>
           <RadioGroup
@@ -702,11 +806,11 @@ function SoundSection({
               const t = mine.find((m) => shownOf(m)?.id === id);
               if (t) onTile(t);
             }}
-            className="flex w-auto flex-wrap gap-4"
+            className="flex w-auto flex-wrap gap-1.5"
           >
             {cols.map((c) => (
-              <div key={c} className="flex w-36 flex-col gap-1.5">
-                <span className="text-xs text-muted-foreground">{c}</span>
+              <div key={c} className="flex w-[calc(6rem*var(--words))] flex-col gap-1.5">
+                <span className="ps-[9px] text-xs text-muted-foreground">{c}</span>
                 {mine
                   .filter((t) => colOf(t).name === c)
                   .toSorted((a, b) => kbps(byId(b.format)) - kbps(byId(a.format)))
@@ -723,6 +827,7 @@ function SoundSection({
                             : (fileTypeWords(f.container) ?? f.id)
                         }
                         sub={x.joined([...unusualWords(f), sizeOf(f)])}
+                        said={allStreamed}
                         picked={t === picked}
                         suggested={t === dot}
                         // A levelled copy with no plain twin says so itself.
@@ -733,6 +838,7 @@ function SoundSection({
               </div>
             ))}
           </RadioGroup>
+          {allStreamed ? <AllStreamed /> : null}
           {others.length ? (
             <p className="text-xs text-muted-foreground">
               {x.t("picker.sound.others", {
@@ -742,11 +848,13 @@ function SoundSection({
             </p>
           ) : null}
           {twins ? (
-            <Label row className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
-              <Switch checked={stable} onCheckedChange={(v) => onStable(v === true)} />
-              {x.t("picker.stable.name")}
-              <span className="text-xs text-muted-foreground">{x.t("picker.stable.hint")}</span>
-            </Label>
+            <div className="flex items-center gap-1">
+              <Label row className="flex items-center gap-2 text-sm">
+                <Switch checked={stable} onCheckedChange={(v) => onStable(v === true)} />
+                {x.t("picker.stable.name")}
+              </Label>
+              <MoreHint text={x.t("picker.stable.hint")} />
+            </div>
           ) : null}
         </>
       ) : shown === undefined ? (
@@ -788,11 +896,16 @@ function SubtitlesSection({
   const people = tracks.filter((t) => !t.automatic);
   const automatic = tracks.filter((t) => t.automatic);
   const choosable = places.inside !== undefined || places.files !== undefined;
+  // Each column holds the longest name on one line, a Chinese or Japanese character counted as two.
+  const widest = Math.max(
+    0,
+    ...tracks.map((t) => [...nameOf(t.language)].reduce((n, c) => n + (c > "\u2e7f" ? 2 : 1), 0)),
+  );
   const row = (t: (typeof tracks)[number]) => (
     <Label
       row
       key={t.part}
-      className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-muted"
+      className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-muted"
     >
       <Checkbox
         checked={ticked.includes(t.part)}
@@ -800,12 +913,9 @@ function SubtitlesSection({
           onTick(v === true ? [...ticked, t.part] : ticked.filter((p) => p !== t.part))
         }
       />
-      <span>{nameOf(t.language)}</span>
-      {t.automatic ? (
-        <span className="rounded-full border px-1.5 text-2xs text-muted-foreground">
-          {x.t("picker.subtitles.automaticTag")}
-        </span>
-      ) : null}
+      <span className="min-w-0">{nameOf(t.language)}</span>
+      {/* The heading over them says it to the eye; a language can stand under both. */}
+      {t.automatic ? <span className="sr-only">{x.t("picker.subtitles.automaticTag")}</span> : null}
     </Label>
   );
   const group = (heading: string, of: typeof tracks) =>
@@ -815,7 +925,10 @@ function SubtitlesSection({
         <div
           role="group"
           aria-label={heading}
-          className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,calc(9rem*var(--words))),1fr))] gap-x-2"
+          className="grid gap-x-1 text-sm"
+          style={{
+            gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, calc(${widest}ch + 2.4rem)), 1fr))`,
+          }}
         >
           {of.filter(match).map(row)}
         </div>
@@ -857,11 +970,8 @@ function SubtitlesSection({
   );
   return (
     // Named apart from the download's choices' Subtitles group, so each landmark has its own name.
-    <section
-      aria-label={x.t("picker.subtitles.region")}
-      className="flex flex-col gap-2 border-t pt-3"
-    >
-      <div className="flex items-center justify-between gap-2">
+    <section aria-label={x.t("picker.subtitles.region")} className="flex flex-col gap-2">
+      <div className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1">
         <h4 className="text-xs font-semibold">
           <PartTitle kind="subtitle" />{" "}
           <span className="font-normal text-muted-foreground">
@@ -877,19 +987,19 @@ function SubtitlesSection({
             {x.t("picker.subtitles.none")}
           </Button>
         ) : null}
+        {tracks.length > findSubtitles ? (
+          <Input
+            type="search"
+            placeholder={x.t("picker.find")}
+            aria-label={x.t("picker.subtitles.find")}
+            className="ms-auto h-7 w-[calc(11rem*var(--words))] max-w-full"
+            value={find}
+            onChange={(ev) => setFind(ev.target.value)}
+          />
+        ) : null}
       </div>
       {tracks.length ? (
         <>
-          {tracks.length > findSubtitles ? (
-            <Input
-              type="search"
-              placeholder={x.t("picker.find")}
-              aria-label={x.t("picker.subtitles.find")}
-              className="h-8"
-              value={find}
-              onChange={(ev) => setFind(ev.target.value)}
-            />
-          ) : null}
           {group(x.t("picker.subtitles.people", { count: people.length }), people)}
           {group(x.t("picker.subtitles.automatic", { count: automatic.length }), automatic)}
           {ticked.length && places.inside && places.files ? (

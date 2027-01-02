@@ -20,94 +20,91 @@ export const howManyPresets: ReadonlyArray<number> = [50, 100, 250, 500, 1000];
 
 /** A group of choices, titled by each client. */
 export type ChoiceGroup = {
-  readonly id: string;
+  readonly id: ChoiceGroupId;
   readonly keys: ReadonlyArray<Key>;
 };
 
 const names = nameLevels.map((l) => `names.${l}` as const);
 
-export const choiceGroups: ReadonlyArray<ChoiceGroup> = (
+const grouped = [
   [
+    "what",
+    ["kind", "quality.height", "quality.formats", "soundTracks", "itemOrList", "duplicates"],
+  ],
+  [
+    "subtitles",
     [
-      "what",
-      ["kind", "quality.height", "quality.formats", "soundTracks", "itemOrList", "duplicates"],
+      "subtitles.languages",
+      // The three that say where subtitles go, which a client may show as one.
+      "extras.subtitles",
+      "embed.subtitles",
+      "extras.subtitleText",
+      "embed.showSubtitles",
+      "subtitles.sources",
+      "subtitles.format",
+      "subtitles.place",
     ],
+  ],
+  ["where", ["folder", "fileName", ...names]],
+  [
+    "lists",
     [
-      "subtitles",
-      [
-        "subtitles.languages",
-        // The three that say where subtitles go, which a client may show as one.
-        "extras.subtitles",
-        "embed.subtitles",
-        "extras.subtitleText",
-        "embed.showSubtitles",
-        "subtitles.sources",
-        "subtitles.format",
-        "subtitles.place",
-      ],
+      "entries",
+      "howMany",
+      "order",
+      "filter.position",
+      "filter.title",
+      "filter.live",
+      "filter.duration",
+      "filter.date",
+      "filter.views",
+      "filter.language",
+      "filter.tab",
+      "filter.media",
+      "filter.size",
     ],
-    ["where", ["folder", "fileName", ...names]],
+  ],
+  [
+    "picture",
     [
-      "lists",
-      [
-        "entries",
-        "howMany",
-        "order",
-        "filter.position",
-        "filter.title",
-        "filter.live",
-        "filter.duration",
-        "filter.date",
-        "filter.views",
-        "filter.language",
-        "filter.tab",
-        "filter.media",
-        "filter.size",
-      ],
+      "quality.frameRate",
+      "quality.hdr",
+      "quality.codec",
+      "convert.missing",
+      "convert.quality",
+      "convert.speed",
+      "quality.aiUpscaled",
     ],
+  ],
+  ["sound", ["quality.sound", "quality.channels", "audioBitrate"]],
+  ["fileTypes", ["container.video", "container.audio", "container.images", "container.documents"]],
+  [
+    "extras",
     [
-      "picture",
-      [
-        "quality.frameRate",
-        "quality.hdr",
-        "quality.codec",
-        "convert.missing",
-        "convert.quality",
-        "convert.speed",
-        "quality.aiUpscaled",
-      ],
+      "embed.chapters",
+      "embed.tags",
+      "embed.cover",
+      "cover.shape",
+      "extras.lyrics",
+      "loudness",
+      "extras.thumbnail",
+      "extras.description",
+      "extras.nfo",
+      "extras.listFiles",
+      "extras.playlist",
+      "extras.transcript",
     ],
-    ["sound", ["quality.sound", "quality.channels", "audioBitrate"]],
-    [
-      "fileTypes",
-      ["container.video", "container.audio", "container.images", "container.documents"],
-    ],
-    [
-      "extras",
-      [
-        "embed.chapters",
-        "embed.tags",
-        "embed.cover",
-        "cover.shape",
-        "extras.lyrics",
-        "loudness",
-        "extras.thumbnail",
-        "extras.description",
-        "extras.nfo",
-        "extras.listFiles",
-        "extras.playlist",
-        "extras.transcript",
-      ],
-    ],
-    // What cuts the video, How to cut last, as it decides each of them.
-    [
-      "sponsorBlock",
-      ["sponsorBlock.mode", "sponsorBlock.categories", "split.chapters", "split.keepWhole", "cut"],
-    ],
-    ["library", ["libraryType"]],
-    ["torrents", ["seedLimit"]],
-  ] as const
-).map(([id, keys]) => ({ id, keys }));
+  ],
+  // What cuts the video, How to cut last, as it decides each of them.
+  [
+    "sponsorBlock",
+    ["sponsorBlock.mode", "sponsorBlock.categories", "split.chapters", "split.keepWhole", "cut"],
+  ],
+  ["library", ["libraryType"]],
+  ["torrents", ["seedLimit"]],
+] as const;
+export type ChoiceGroupId = (typeof grouped)[number][0];
+export const choiceGroups: ReadonlyArray<ChoiceGroup> = grouped.map(([id, keys]) => ({ id, keys }));
 
 /**
  * The four choices shown first among those a paste changes, in this order,

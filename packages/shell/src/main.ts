@@ -47,6 +47,7 @@ import { appImageFile } from "@arroxy/os/appImage";
 import { inTurn, lockHeld } from "@arroxy/os/lock";
 import { runsTranslated } from "@arroxy/os/translated";
 import { APP_ID, PRODUCT_NAME } from "./identity.ts";
+import { applyBrowsers } from "./browsers.ts";
 import { appFolder, serveCommand } from "./command.ts";
 import { holdQuitDuringStart } from "./startQuit.ts";
 import { windowButtons } from "./buttons.ts";
@@ -68,6 +69,7 @@ import { live, servesAgain, type Started } from "./life.ts";
 import { answerDialogs } from "./dialogs.ts";
 import { displayThere } from "./display.ts";
 import { installCommandOf, openInstallTerminal, thisComputer } from "./installTerminal.ts";
+import { pageHost, storePage } from "./storePage.ts";
 import {
   applyLoginItem,
   configHome,
@@ -86,6 +88,7 @@ import { type Explore, explore, windowMenus } from "./explore.ts";
 import { follow } from "./follow.ts";
 import { oldSignIns } from "./oldSignIns.ts";
 import { windowGone } from "./windowGone.ts";
+import { atDownload } from "./atDownload.ts";
 import { clipboardWatch } from "./clipboard.ts";
 import { appMenu, takesFeedback } from "./menu.ts";
 import { say, speak } from "./say.ts";
@@ -108,7 +111,7 @@ import { explained, questions } from "./question.ts";
 import { type Holdable, sessionEnd } from "./sessionEnd.ts";
 import { SESSION_MODULE, shutdownBlocker } from "./sessionBlock.ts";
 import { quitLosses } from "./stopLosses.ts";
-import { commandArgs, runCommand } from "./appImageCommand.ts";
+import { commandArgs, runCommand, startsBrowserHost } from "./appImageCommand.ts";
 import { appImageUpdater, clearBeside, openAppImage } from "./appImageUpdater.ts";
 import { clearUpdaterCache, makeUpdater, type Updater, WHOLE_INSTALL } from "./updater.ts";
 import {
@@ -129,8 +132,18 @@ const flag = (name: string) => {
 const here = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
 const entryOf = (bundled: string, source: string) =>
   checkout === undefined ? here(`./${bundled}.js`) : fileURLToPath(import.meta.resolve(source));
-// An AppImage started as the `arroxy` command (`commandArgs` says when) is
-// the CLI, which runs before anything of the app's.
+// An AppImage a browser started is the browser host, and one started as the
+// `arroxy` command (`commandArgs` says when) the CLI; each runs before anything
+// of the app's.
+if (startsBrowserHost(process.env, process.execPath))
+  process.exit(
+    runCommand({
+      runtime: process.execPath,
+      entry: entryOf("browser-host", "@arroxy/browser-host/main"),
+      args: [],
+      env: process.env,
+    }),
+  );
 const asCommand = commandArgs(process.env, process.argv, process.execPath);
 if (asCommand !== undefined)
   process.exit(
@@ -205,10 +218,10 @@ const start = startDaemon({
   ],
 });
 // Where the OS shows no tray, closing the window is Quit and a hidden
-// start shows the window.  A Linux desktop is asked at start and again at
-// each close (`linuxShowsTray`), since its tray host may come later, such
-// as an extension that loads after the login started the app; its tray is
-// made either way.
+// start leaves the window minimised, in the task bar.  A Linux desktop is
+// asked at start and again at each close (`linuxShowsTray`), since its tray
+// host may come later, such as an extension that loads after the login started
+// the app; its tray is made either way.
 let hasTray = process.platform !== "linux";
 const showsTray = async () =>
   process.platform === "linux" ? (hasTray = await linuxShowsTray()) : hasTray;
@@ -276,6 +289,9 @@ let followLook:
       readonly zoom: number;
     }) => void)
   | undefined;
+// The download a start of the app names, for the window to show.
+const download = atDownload((task) => tellRenderer(window, "arroxy:at-download", task));
+download.asks(process.argv);
 // The clipboard watch, on while the device's record has it on.
 const watch = clipboardWatch({
   read: () => clipboard.readText(),
@@ -314,11 +330,7 @@ const putAway = () => {
   window?.setFullScreen(false);
 };
 
-const show = () => {
-  hidesNext = false;
-  // Closed for good while a Quit still runs, which an update's install can
-  // hold for minutes.
-  if (window?.isDestroyed() === true) return;
+const makeWindow = () => {
   if (window === undefined) {
     window = rendererWindow(appIcon, buttons.options());
     opensMaximised(window, path.join(app.getPath("userData"), "maximised"));
@@ -346,8 +358,17 @@ const show = () => {
       visible: () => window?.isVisible() === true,
     });
     window.webContents.on("render-process-gone", (_e, d) => gone?.gone(d));
-    window.on("focus", () => void watch.focus());
-    window.webContents.on("did-navigate", () => void watch.load());
+    window.on("focus", () => {
+      void watch.focus();
+      // A browser that first ran since the last time is told now: the
+      // extension's first page sends its person here.  Windows' registry keys
+      // name every browser from the start.
+      if (browsersMay && process.platform !== "win32") applyBrowserExtension(true);
+    });
+    window.webContents.on("did-navigate", () => {
+      void watch.load();
+      download.load();
+    });
     window.on("close", (e) => {
       if (quitting) return;
       e.preventDefault();
@@ -362,11 +383,27 @@ const show = () => {
       });
     });
   }
+  return window;
+};
+const show = () => {
+  hidesNext = false;
+  // Closed for good while a Quit still runs, which an update's install can
+  // hold for minutes.
+  if (window?.isDestroyed() === true) return;
+  const its = makeWindow();
   inDock(true);
   // Shown alone, a minimised window that was maximised would come back smaller.
-  if (window.isMinimized()) window.restore();
-  window.show();
-  window.focus();
+  if (its.isMinimized()) its.restore();
+  its.show();
+  its.focus();
+  // Windows lets only the program in front put another there, and keeps ours
+  // behind, its taskbar button flashing, where a press in a browser asks for
+  // it.  A window that was on top of all others stays above them, and takes no
+  // keys.
+  if (process.platform === "win32") {
+    its.setAlwaysOnTop(true);
+    its.setAlwaysOnTop(false);
+  }
   gone?.shown();
 };
 // Shows the window over the app in front, which `show` alone doesn't do on a
@@ -608,6 +645,33 @@ const applyAppMenuEntry = (on: boolean) => {
   );
 };
 
+// What tells the browsers here where Arroxy is, as the core's setting says
+// (browsers.ts), one change after another.
+let browsersTold: Promise<void> = Promise.resolve();
+let browsersMay = false;
+const applyBrowserExtension = (on: boolean) => {
+  browsersMay = on;
+  browsersTold = browsersTold
+    .then(() =>
+      applyBrowsers(
+        {
+          packaged: app.isPackaged,
+          install: thisInstall(),
+          runtime: process.execPath,
+          entry: entryOf("browser-host", "@arroxy/browser-host/main"),
+          launcher: path.join(process.resourcesPath, "arroxy.exe"),
+          dataFolder,
+          folder: app.getPath("userData"),
+          env: process.env,
+          home: os.homedir(),
+          platform: process.platform,
+        },
+        on,
+      ),
+    )
+    .catch((e: unknown) => console.error("The browsers couldn't be told:", e));
+};
+
 // The `arroxy` command on the PATH: put there or pointed at this app
 // at each start, and Settings' state, Install and Remove.
 const answerCommand = () => {
@@ -742,6 +806,8 @@ const answerInstallTool = () =>
     if (command === undefined) throw new Error(say("update.noToolInstall", { tool: String(tool) }));
     return openInstallTerminal(command, thisComputer());
   });
+const answerStorePage = () =>
+  answerMembers("arroxy:store-page", storePage(pageHost((url) => shell.openExternal(url))));
 
 // Takes Electron's single-instance lock.  An older app whose daemon was
 // just stopped, by this app or another client, ends on its own a moment
@@ -850,6 +916,10 @@ const session = Effect.scoped(
     yield* follow(s, { _tag: "setting", key: "app_menu_entry" }, (r) => {
       const v = (r["spec"] as { readonly value?: unknown } | undefined)?.value ?? r["shipped"];
       applyAppMenuEntry(v === true);
+    });
+    yield* follow(s, { _tag: "setting", key: "browser_extension" }, (r) => {
+      const v = (r["spec"] as { readonly value?: unknown } | undefined)?.value ?? r["shipped"];
+      applyBrowserExtension(v === true);
     });
     // After the follows, which the window waits on: building the record
     // gathers the diagnostics.
@@ -1033,7 +1103,9 @@ const main = async () => {
   const open = () => (opens ? show() : void (asked = true));
   app.on("second-instance", (_e, argv, _cwd, data) => {
     const retry = (data as { readonly retry?: boolean } | null)?.retry === true;
-    if (!quitting && !retry && !argv.includes(HIDDEN)) open();
+    if (quitting || retry || argv.includes(HIDDEN)) return;
+    download.asks(argv);
+    open();
   });
   app.on("before-quit", (e) => {
     // A quit that follows the OS's word the session ends, as Linux's
@@ -1124,6 +1196,7 @@ const main = async () => {
   answerApp();
   answerDialogs(() => window, dataFolder);
   answerInstallTool();
+  answerStorePage();
   answerRenderer("arroxy:tray", showsTray);
   answerRenderer("arroxy:capture", () => captureWindow(window));
   answerRenderer("arroxy:login-off", async () => {
@@ -1147,6 +1220,7 @@ const main = async () => {
   );
   answerRenderer("arroxy:playing", (plays) => tray.playing("window", plays === true));
   answerRenderer("arroxy:clipboard-listen", watch.listen);
+  answerRenderer("arroxy:at-download-listen", async () => download.listen());
   answerRenderer("arroxy:versions", () => ({
     electron: process.versions.electron,
     chrome: process.versions.chrome,
@@ -1157,7 +1231,9 @@ const main = async () => {
   if (own.kind === "installer") void sweepLeftovers(process.execPath, { temp: os.tmpdir() });
   opens = true;
   if (asked && !quitting) show();
-  if (!(await startsHidden) || !hasTray) show();
+  if (!(await startsHidden)) show();
+  // No icon to open it by: it waits in the task bar, over nothing the person does.
+  else if (!hasTray && window === undefined) makeWindow().minimize();
   // Started hidden, it leaves in front the app it found there: macOS makes
   // an app it launches active unless the launch says not to, which a login
   // item's launch says at only some logins.  Not once a window shows, as

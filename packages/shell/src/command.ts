@@ -63,6 +63,7 @@ import { spawn } from "@arroxy/os/spawn";
 import { MAC_COMMAND } from "./identity.ts";
 import { configHome } from "./loginItem.ts";
 import { say } from "./say.ts";
+import { launched, removeShim, replace, sh, sideOf, sweepAside } from "./shimFiles.ts";
 
 /** Where a terminal looks for `arroxy`, and where this app may put it. */
 export interface CommandPlace {
@@ -244,12 +245,6 @@ const writeChoice = (s: Setup, choice: "added" | "removed") => {
 // shim and Remove takes away nothing else.
 const MARK = "arroxy-app-command";
 
-// A word for /bin/sh, quoted whole.
-const sh = (word: string) => `'${word.replaceAll("'", "'\\''")}'`;
-// A Windows command is the launcher, whose side file names what it runs.
-const launched = (file: string) => file.toLowerCase().endsWith(".exe");
-const sideOf = (file: string) => `${file.slice(0, -".exe".length)}.shim`;
-
 // The shim: the CLI on the app's binary as Node, the user's arguments
 // passed on as they are, its exit code the command's, with `ARROXY_COMMAND`
 // naming the shim's own file, which the CLI shows as the command an agent
@@ -355,31 +350,6 @@ const bundled = (s: Setup, file: string) => {
 const ours = (s: Setup) =>
   s.place.folders.map((f) => path.join(f, s.place.file)).filter((f) => isOurs(s, f));
 
-// Writes `data` at `file` when it differs, through a file renamed into
-// place, so a terminal running the command never reads half of it.  A
-// running launcher can't be renamed over, but can be renamed away: the
-// copy left behind goes at a later write.
-const replace = (file: string, data: Buffer | string) => {
-  try {
-    if (fs.readFileSync(file).equals(Buffer.from(data))) return;
-  } catch {
-    // Not there yet.
-  }
-  const temp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(temp, data, { mode: 0o755 });
-  fs.chmodSync(temp, 0o755);
-  try {
-    fs.renameSync(temp, file);
-  } catch (e) {
-    if (!launched(file) || !fs.existsSync(file)) throw e;
-    fs.renameSync(file, aside(file));
-    fs.renameSync(temp, file);
-  }
-};
-
-// A name to move a running launcher to, which a later write deletes.
-const aside = (file: string) => `${file}.${randomUUID()}.old`;
-
 // Puts the shim into `folder`; on Windows the launcher and its side file.
 const writeShim = (s: Setup, folder: string) => {
   const file = path.join(folder, s.place.file);
@@ -388,34 +358,11 @@ const writeShim = (s: Setup, folder: string) => {
     replace(file, shimText(s, file));
     return file;
   }
-  for (const old of fs.readdirSync(folder))
-    if (old.endsWith(".old"))
-      try {
-        fs.rmSync(path.join(folder, old));
-      } catch {
-        // Still running.
-      }
+  sweepAside(folder);
   // The side file first: a launcher never runs with no side file.
   replace(sideOf(file), shimText(s, file));
   replace(file, fs.readFileSync(s.launcher));
   return file;
-};
-
-// Takes this app's shim away.  A launcher still running, such as an MCP
-// host's, is moved aside, and its side file goes first, so Remove never
-// stops short of taking the folder off the PATH.
-const removeShim = (file: string) => {
-  if (!launched(file)) return fs.rmSync(file, { force: true });
-  try {
-    fs.rmSync(sideOf(file), { force: true });
-    fs.rmSync(file, { force: true });
-  } catch {
-    try {
-      fs.renameSync(file, aside(file));
-    } catch {
-      // Without its side file it runs nothing of the app's.
-    }
-  }
 };
 
 /**

@@ -13,6 +13,7 @@
     "@arroxy/contract": "workspace:*",
     "@base-ui/react": "catalog:",
     "@fontsource-variable/inter": "catalog:",
+    "@t3tools/shared": "workspace:*",
     "@tanstack/hotkeys": "catalog:",
     "@tanstack/react-table": "catalog:",
     "@tanstack/react-virtual": "catalog:",

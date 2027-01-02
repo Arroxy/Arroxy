@@ -1,4 +1,5 @@
 import * as fs from "node:fs";
+import { STARTING_PROFILE } from "../src/shipped.ts";
 import * as os from "node:os";
 import * as path from "node:path";
 import { callDeletes, namingTask } from "../src/deletes.ts";
@@ -23,6 +24,7 @@ import {
   Queue,
   Result,
   Scheduler,
+  type Scope,
   Stream,
 } from "effect";
 import { TestClock } from "effect/testing";
@@ -84,7 +86,7 @@ import {
 } from "../src/model.ts";
 import { serversOf } from "../src/servers.ts";
 import { type Item, makeSettings } from "../src/settings.ts";
-import { type BrowserRead, makeSignIns } from "../src/signins.ts";
+import { type BrowserRead, makeSignIns, pushedKey } from "../src/signins.ts";
 import type { ToolRow } from "../src/tools.ts";
 import {
   type FetchData,
@@ -106,6 +108,7 @@ import {
   savedKey,
   profileSiteOfWord,
 } from "../src/sites.ts";
+import { askedKey, makeSpending } from "../src/spending.ts";
 import { rules, siteKeys } from "./rules.ts";
 import type { AppUpdate, UpdateState } from "../src/update.ts";
 import { makeTasks, type TaskPatch, type Tasks, type TaskWhere } from "../src/tasks.ts";
@@ -161,6 +164,11 @@ const releaseNotes = "https://github.com/antonio-orionus/arroxy/releases/tag/v0.
 const LocksHere = Context.Reference<boolean>("tasks.test/LocksHere", {
   defaultValue: () => false,
 });
+/** Where the browser extension's downloads and sign-ins of a test are from. */
+const HOME = "home-profile-0001";
+/** One life of the browser it is in. */
+const LIFE = "first-life-000001";
+
 const setup = Effect.gen(function* () {
   const dir = yield* Effect.acquireRelease(
     Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-tasks-"))),
@@ -312,6 +320,9 @@ const setup = Effect.gen(function* () {
     noApp: false,
     noDisplay: false,
   };
+  // What the system's resolver gives a name, where it isn't a public address.
+  const addresses: Record<string, ReadonlyArray<string>> = {};
+  const ownAddresses: Array<string> = [];
   const recycle = async (file: string) => {
     const bin = path.join(dir, "home", "Recycle Bin");
     fs.mkdirSync(bin, { recursive: true });
@@ -619,6 +630,8 @@ const setup = Effect.gen(function* () {
   // Each running step's progress as Sites or Media reports it, which a test
   // sets.
   const progress = new Map<string, { [k: string]: unknown }>();
+  // The size the site of each running fetch named, which a test sets.
+  const served = new Map<string, number>();
   // As Sites does, a step runs from its start until its end is reported.
   const running = new Set<string>();
   // Since when each running probe has been quiet, and its site, as Sites
@@ -648,6 +661,8 @@ const setup = Effect.gen(function* () {
   const toolVersions = new Map<string, string>();
   // The tasks a yes to their account was told Sites for, with the sites it is for.
   const asAccount: Array<readonly [string, ReadonlyArray<string>]> = [];
+  // The tasks the person had go on without their account.
+  const signedOut: Array<string> = [];
   // Each item Get it signed in sent to Sites, with the epoch it applies from.
   const signedIn: Array<{ task: string; epoch: number; item: { site: string; id: string } }> = [];
   // The work folders whose drive still takes what a fetch left in them.
@@ -667,6 +682,8 @@ const setup = Effect.gen(function* () {
     room?: string;
     inLine?: Deferred.Deferred<void>;
     slow?: Effect.Effect<void>;
+    // The site every probe goes out as the person's account at, as Spending lets it.
+    signedInAt?: string;
   } = {};
   const track =
     <E>(step: StepRef, end: (e: E) => Effect.Effect<void>) =>
@@ -716,6 +733,13 @@ const setup = Effect.gen(function* () {
           return { _tag: "hold", hold } as const;
         }
         if (probeHolds.each !== undefined) return { _tag: "hold", hold: probeHolds.each } as const;
+        if (probeHolds.signedInAt !== undefined) {
+          const site = probeHolds.signedInAt;
+          const st = yield* signIns.credential(site);
+          const asks = yield* spending.holds(step.task, site, st, yield* now);
+          if (asks !== undefined) return { _tag: "hold", hold: asks } as const;
+          if (st._tag === "signed_in") yield* spending.goesOut(step.task, site, st.credential);
+        }
         running.add(stepId(step));
         if (extra > 0) past.add(stepId(step));
         yield* Queue.offer(probes, {
@@ -859,6 +883,7 @@ const setup = Effect.gen(function* () {
         if (stopGate.value !== undefined) yield* Deferred.await(stopGate.value);
       }),
     progressOf: (step: StepRef) => progress.get(stepId(step)),
+    servedOf: (step: StepRef) => served.get(stepId(step)),
     savingIn: (folder: string) => Effect.sync(() => saving.has(folder)),
     // As a downloader does, which names each file by its format.
     goesOnFrom: (_d: FetchData, picks: ReadonlyArray<Pick>, names: ReadonlyArray<string>) =>
@@ -887,6 +912,7 @@ const setup = Effect.gen(function* () {
     versionOf: (engine: string) => Effect.succeed(toolVersions.get(engine)),
     tryAsAccount: ({ task }: { task: string }, _at: number, at: ReadonlyArray<string>) =>
       Effect.sync(() => void asAccount.push([task, at])),
+    goSignedOut: (step: StepRef) => Effect.sync(() => void signedOut.push(step.task)),
     goSignedIn: (task: string, epoch: number, item: { site: string; id: string }) =>
       Effect.sync(() => void signedIn.push({ task, epoch, item })),
     madeBy: (_step: StepRef, _site: string, d: FetchData) =>
@@ -1552,7 +1578,7 @@ const setup = Effect.gen(function* () {
     // The harness's own site, which no rule names, is one a core knows.
     sites: [...rules.signInSites, "fake"],
     profiled: Effect.orDie(Effect.map(settings.sitePlaces(), (ps) => ps.map((p) => p.key))),
-    onKey: () => Effect.void,
+    onKey: wake,
     onMode: (site) => Effect.suspend(() => tasks.signInModeChanged(site)),
     readBrowser: () => Effect.sync(() => browser.read),
     browsers: browserProfiles(
@@ -1566,6 +1592,13 @@ const setup = Effect.gen(function* () {
       Effect.provide(NodeFileSystem.layer),
       Effect.ensuring(Deferred.succeed(browsersLooked, undefined)),
     ),
+  });
+  const spending = makeSpending({
+    cameFrom: (task) => tasks.cameFrom(task),
+    keyOf: rules.keyOf,
+    ruled: rules.ruled,
+    freshen: signIns.freshen,
+    sql: db.sql,
   });
   // The next look at whether `signInGate.site` is signed in, which the
   // record of a task asking a question of that site makes, waits: it puts
@@ -1673,7 +1706,7 @@ const setup = Effect.gen(function* () {
           }),
         itemFailed: (code) => Effect.sync(() => void failedCodes.push(code)),
         holdProgress: (hold) => holdProgress.get(hold.code),
-        waitsForTerms: (added) => waitsForTerms(terms.asked, added),
+        waitsForTerms: (client, added) => waitsForTerms(terms.asked, client, added),
         driveIs: (p) =>
           Effect.sync(() =>
             under(writing, p) ? "writing" : under(quiet, p) ? "silent" : "answers",
@@ -1760,6 +1793,8 @@ const setup = Effect.gen(function* () {
       tools: () => toolRows,
       retryTool: (tool) => Effect.sync(() => void toolsRetried.push(tool)),
       open: host.open,
+      addressesOf: async (name) => addresses[name] ?? ["93.184.216.34"],
+      ownAddresses: () => ownAddresses,
       folders: persons,
       encoders: () => encoderRows,
       testEncoder: (encoder) => Effect.sync(() => void encodersTested.push(encoder)),
@@ -2225,6 +2260,7 @@ const setup = Effect.gen(function* () {
     agains,
     tries,
     progress,
+    served,
     running,
     stalls,
     get tasks() {
@@ -2290,6 +2326,7 @@ const setup = Effect.gen(function* () {
     setupLines,
     imported,
     probeHolds,
+    spending,
     passHolds,
     passRooms,
     passWaits,
@@ -2342,6 +2379,7 @@ const setup = Effect.gen(function* () {
     stopping,
     ended,
     asAccount,
+    signedOut,
     signedIn,
     homes,
     dir,
@@ -2351,6 +2389,8 @@ const setup = Effect.gen(function* () {
     device,
     callFromPhone,
     callAs,
+    addresses,
+    ownAddresses,
     phone,
     foundTools,
     installCommands,
@@ -2391,8 +2431,1198 @@ const formatsOf = (picks: ReadonlyArray<Pick>) => picks.map((p) => p.format).sor
 
 // ---- The add: profile, language, pin.
 
-// The bar's Remember box and `--remember` travel in the add's own call, so
-// the add and its sites never disagree halfway.
+// ---- The browser extension (extensionMay.ts).
+
+it.effect("an extension sees only what it added and the quick profiles, and no path or call", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const ext = (method: string, payload: unknown) => h.callAs("extension", method, payload);
+    const mine = yield* ext("add", { inputs: [{ _tag: "link", url: "https://fake.test/one" }] });
+    const its = mine["tasks"][0].ref;
+    const other = (yield* h.call("add", {
+      inputs: [{ _tag: "link", url: "https://fake.test/two" }],
+    }))["tasks"][0].ref;
+    expect((yield* ext("get", { ref: other }))["_tag"]).toBe("absent");
+    const all = { of: { _tag: "task", where: {} } };
+    const found = yield* ext("find", all);
+    expect(found["records"].map((r: Rec) => r["ref"])).toEqual([its]);
+    expect(
+      (yield* ext("find", { of: { _tag: "task", where: { ids: [other.id] } } }))["records"],
+    ).toEqual([]);
+    const said = JSON.stringify([mine, found, yield* ext("get", { ref: its })]);
+    for (const k of ["path", "folder", "message", "call", "resolved", "spec"])
+      expect(said).not.toContain(`"${k}":`);
+    // Those the person chose on its own device, and not the one Arroxy ships.
+    const own = yield* h.settings.thisDevice;
+    const here = (method: string, payload: unknown) => h.callAs("extension", method, payload, own);
+    const device = here("get", { ref: { _tag: "device" } });
+    expect(yield* device).toEqual({ _tag: "device", spec: {} });
+    const ref = { _tag: "device", id: own };
+    const pins = (quickProfiles: ReadonlyArray<string>) => ({
+      batch: [{ ref, patch: { quickProfiles, zoom: 110 } }],
+    });
+    const quickProfiles = ["builtin.720p", "builtin.audio"];
+    yield* h.callAs("shell", "edit", pins(quickProfiles), own);
+    expect(yield* device).toEqual({ _tag: "device", spec: { quickProfiles } });
+    for (const [method, payload] of [
+      ["get", { ref }],
+      ["find", { of: { _tag: "device", where: {} } }],
+      ["watch", { of: { _tag: "device", where: {} } }],
+      ["edit", pins([])],
+    ] as const)
+      expect((yield* Effect.flip(here(method, payload)))["problems"][0].code, method).toBe(
+        "not_for_extensions",
+      );
+  }),
+);
+
+it.effect("an extension is told why its download waits, and until when, as the app is", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const at = (yield* Clock.currentTimeMillis) * 1000;
+    h.probeHolds.next = {
+      code: "cooldown",
+      params: { site: "fake.test" },
+      since: at,
+      until: at + 3_600_000_000,
+      keys: [],
+      startNow: false,
+      tryNow: true,
+    } as Hold;
+    const ref = (yield* h.callAs("extension", "add", {
+      inputs: [{ _tag: "link", url: "https://fake.test/one" }],
+    }))["tasks"][0].ref;
+    yield* h.until(ref.id, (r) => r["state"]["wait"]?.["_tag"] === "held");
+    const wait = (r: Rec) => {
+      const { _tag, hold } = r["state"]["wait"];
+      return { _tag, code: hold.code, until: hold.until, movedBy: hold.movedBy };
+    };
+    const app = yield* h.call("get", { ref });
+    expect(wait(yield* h.callAs("extension", "get", { ref }))).toEqual(wait(app));
+  }),
+);
+
+it.effect("an extension presses what its download offers, as it stands, and no one else's", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const ext = (method: string, payload: unknown) => h.callAs("extension", method, payload);
+    const add = { inputs: [{ _tag: "link", url: "https://fake.test/one" }] };
+    const ref = (yield* ext("add", add))["tasks"][0].ref;
+    const read = () => ext("get", { ref });
+    const press = (r: Rec, code: string, of: unknown = ref) =>
+      ext("edit", { batch: [{ ref: of, revision: r["revision"], patch: { press: { code } } }] });
+    const first = yield* read();
+    const offers = (r: Rec) => r["actions"].map((x: Rec) => x["code"]);
+    expect(offers(first)).toEqual(expect.arrayContaining(["pause", "cancel"]));
+    expect((yield* press(first, "pause"))["results"][0].outcome).toBe("changed");
+    // Pressed on what it no longer is, or what it never offered.
+    expect((yield* Effect.flip(press(first, "pause")))["_tag"]).toBe("stale");
+    const paused = yield* read();
+    expect(paused["want"]).toBe("paused");
+    expect((yield* Effect.flip(press(paused, "start_over")))["_tag"]).toBe("stale");
+    // A Cancel deletes what was downloaded so far, as the person means it to.
+    expect((yield* press(paused, "cancel"))["results"][0].outcome).toBe("changed");
+    expect((yield* read())["state"]["_tag"]).toBe("cancelled");
+
+    const other = (yield* h.call("add", {
+      inputs: [{ _tag: "link", url: "https://fake.test/two" }],
+    }))["tasks"][0].ref;
+    const theirs = yield* h.call("get", { ref: other });
+    expect((yield* Effect.flip(press(theirs, "cancel", other)))["problems"][0].code).toBe(
+      "not_for_extensions",
+    );
+  }),
+);
+
+it.effect(
+  "a press for one video downloads that video alone, and nothing of a list or a file; without that word an extension's link may be a file, and still no list",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const own = yield* h.settings.thisDevice;
+      const ext = (method: string, payload: unknown) => h.callAs("extension", method, payload, own);
+      const added = (url: string, facts: Rec = { oneVideo: true }) =>
+        Effect.map(
+          ext("add", { inputs: [{ _tag: "link", url }], facts }),
+          (r) => r["tasks"][0].ref as { readonly id: string },
+        );
+      const press = (ref: { readonly id: string }, code: string) =>
+        Effect.flatMap(ext("get", { ref }), (r) =>
+          ext("edit", { batch: [{ ref, revision: r["revision"], patch: { press: { code } } }] }),
+        );
+      const zip = partOfFile(fileOfName("os.zip")!, 10);
+      const several: ReadonlyArray<SiteOffer> = [
+        {
+          ...separate,
+          list: { kind: "playlist", link: "https://fake.test/one", newestFirst: false },
+        },
+        {
+          link: "https://fake.test/one",
+          file: fileOfName("os.zip")!,
+          catalog: { title: "os.zip" },
+          parts: [zip],
+          formats: [{ id: "0", carries: [zip.id], container: "zip", size: 10 }],
+          outputs: ["media"],
+        },
+      ];
+      // A list hands its entries over while it is still being read.
+      const looked = (offer: SiteOffer) =>
+        Effect.gen(function* () {
+          const c = yield* Queue.take(h.probes);
+          if (offer.list !== undefined) {
+            yield* c.walk!.list({ site: "fake", id: "PL" }, offer.list);
+            const rows = [1, 2].map((n) => ({
+              leadsTo: { site: "fake", id: `v${n}` },
+              isList: false,
+              position: n,
+              link: `https://fake.test/v${n}`,
+            }));
+            expect(yield* c.walk!.entries(rows, null, [], 0)).toBe("enough");
+          }
+          yield* probedAs(c, "one", offer);
+        });
+      for (const offer of several) {
+        const ref = yield* added("https://fake.test/one");
+        yield* looked(offer);
+        const failed = (r: Rec) => r["state"]["failure"]?.code === "not_one_video";
+        yield* h.until(ref.id, failed);
+        // Tried again, it still asks for one video.
+        yield* press(ref, "retry");
+        yield* looked(offer);
+        yield* h.until(ref.id, failed);
+      }
+      // As from the browser's own menu, which no page can press, in a private window.
+      const list = yield* added("https://fake.test/one", { privately: true });
+      yield* looked(several[0]!);
+      yield* h.until(list.id, (r) => r["state"]["failure"]?.code === "not_one_video");
+      expect((yield* ext("get", { ref: list }))["privately"]).toBe(true);
+      const all = yield* ext("find", { of: { _tag: "task", where: {} } });
+      expect(all["total"]).toBe(several.length + 1);
+      expect([yield* Queue.size(h.probes), yield* Queue.size(h.fetches)]).toEqual([0, 0]);
+
+      yield* added("https://fake.test/one", {});
+      yield* looked(several[1]!);
+      yield* Queue.take(h.fetches);
+
+      const ref = yield* added("https://fake.test/two");
+      yield* h.probe(separate, "fake", "two");
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(ref.id, (r) => r["state"]["_tag"] === "done");
+      expect((yield* press(ref, "show_folder"))["results"][0].outcome).toBe("changed");
+      expect([h.opener.started.length, h.opener.revealed.length]).toEqual([0, 1]);
+    }),
+);
+
+it.effect(
+  "an extension hands over one site's cookies and nothing else of a sign-in, learns only what became of them, and its Stop ends no running download",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const own = yield* h.settings.thisDevice;
+      const as = (client: string) => (method: string, payload: unknown) =>
+        h.callAs(client, method, payload, own);
+      const ext = as("extension");
+      const cookie = (domain: string, more: object = {}) => ({
+        name: "session",
+        value: "throwaway",
+        domain,
+        path: "/",
+        ...more,
+      });
+      let order = 0;
+      const push = (site: string, cookies: ReadonlyArray<unknown>, more: object = {}) => ({
+        batch: [
+          {
+            ref: { _tag: "signin", site },
+            patch: {
+              push: {
+                source: "extension",
+                place: HOME,
+                life: LIFE,
+                order: (order += 1),
+                cookies,
+                ...more,
+              },
+            },
+          },
+        ],
+      });
+      const pressed = { pressed: true };
+      const seen = (site: string, place = HOME) =>
+        Effect.map(
+          ext("find", {
+            of: {
+              _tag: "signin",
+              where: { ids: [site], places: [place], life: LIFE, order: (order += 1) },
+            },
+          }),
+          (r) => r["records"][0] as Rec,
+        );
+      const mine = [cookie("fake.test"), cookie(".bank.example"), cookie(".test")];
+
+      // Only the extension pushes as itself, and only it says that the person pressed.
+      const asExplore = {
+        batch: [
+          {
+            ref: { _tag: "signin", site: "fake.test" },
+            patch: { push: { source: "explore", cookies: mine } },
+          },
+        ],
+      };
+      for (const client of ["mcp", "phone", "renderer"])
+        expect(
+          (yield* as(client)("edit", {
+            batch: [
+              {
+                ref: { _tag: "signin", site: "fake.test" },
+                patch: { push: { source: "extension", cookies: mine } },
+              },
+            ],
+          }))["results"][0],
+          client,
+        ).toMatchObject({ outcome: "refused", skipped: [{ code: "not_settable" }] });
+      expect((yield* seen("fake.test"))["state"]).toBeUndefined();
+
+      const item = push("fake.test", mine, pressed).batch[0]!;
+      const refused: ReadonlyArray<readonly [string, unknown]> = [
+        ["a suffix", push("com", [cookie("com")], pressed)],
+        ["a shared host's suffix", push("github.io", [cookie("github.io")], pressed)],
+        ["an address", push("127.0.0.1", [cookie("127.0.0.1")], pressed)],
+        ["another source", asExplore],
+        ["a mode", { batch: [{ ...item, patch: { ...item.patch, mode: "extension" } }] }],
+        ["two sites", { batch: [item, item] }],
+        ["a set", { batch: [{ ...item, ref: { _tag: "signin", where: {} } }] }],
+        ["too many", push("fake.test", Array(1_001).fill(cookie("fake.test")), pressed)],
+        [
+          "too long",
+          push("fake.test", [cookie("fake.test", { value: "x".repeat(9_000) })], pressed),
+        ],
+        ["no place", push("fake.test", mine, { ...pressed, place: undefined })],
+        [
+          "a place that says something",
+          push("fake.test", mine, { ...pressed, place: "my Firefox" }),
+        ],
+        ["an agent's line", push("fake.test", mine, { ...pressed, userAgent: "a\r\nb: c" })],
+      ];
+      for (const [what, payload] of refused) {
+        const r = yield* Effect.flip(ext("edit", payload));
+        expect(r["problems"][0].code, what).toBe("not_for_extensions");
+        expect(JSON.stringify(r), what).not.toMatch(/session|throwaway|bank/);
+      }
+
+      const sent = yield* ext("edit", push("fake.test", mine, pressed));
+      expect(sent["results"][0].outcome).toBe("changed");
+      const jar = yield* h.sql<{ cookies: string }>`
+        SELECT cookies FROM signins_extension`;
+      expect(JSON.parse(jar[0]!.cookies).map((c: Rec) => c["domain"])).toEqual(["fake.test"]);
+      // No rule says which cookies are a sign-in there.
+      const its = { _tag: "signin", domains: ["fake.test"], unsure: true, ref: item.ref };
+      expect(yield* seen("fake.test")).toEqual({ ...its, state: "kept" });
+      expect(yield* seen("fake.test", "work-profile-0001")).toEqual(its);
+      expect(yield* ext("get", { ref: item.ref })).toEqual(its);
+      // Whether another source signs a site in stays Arroxy's.
+      yield* h.signIns.write(
+        "other.test",
+        { push: { source: "explore", cookies: [cookie("other.test")] } },
+        undefined,
+        false,
+        (path, code) => ({ path, code }),
+        true,
+      );
+      expect((yield* seen("other.test"))["state"]).toBeUndefined();
+
+      // The person turned the site off there; what runs goes on to its end.
+      const running = yield* ext("add", {
+        inputs: [{ _tag: "link", url: "https://fake.test/one" }],
+      });
+      yield* h.probe(separate, "fake", "one");
+      const fetch = yield* Queue.take(h.fetches);
+      yield* ext("edit", push("fake.test", [], { stop: true }));
+      yield* h.fetched(fetch);
+      yield* h.until(running["tasks"][0].ref.id, (r) => r["state"]["_tag"] === "done");
+      expect((yield* seen("fake.test"))["state"]).toBeUndefined();
+    }),
+);
+
+// An agent's `write` sends every call so, and its `delete`, which asks the person, without.
+it.effect(
+  "a pick of another source at a site the browser's sign-in holds is refused in a call that may delete nothing, once no browser has it too, and the person's own pick goes through",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const own = yield* h.settings.thisDevice;
+      const site = "fake.test";
+      const ref = { _tag: "signin", site };
+      const pick = (mode: string | null, more: object = {}) =>
+        h.call("edit", { batch: [{ ref, patch: { mode } }], ...more });
+      const agents = { noDelete: true };
+      const presses = (life: string, order: number) =>
+        h.callAs(
+          "extension",
+          "edit",
+          {
+            batch: [
+              {
+                ref,
+                patch: {
+                  push: {
+                    source: "extension",
+                    place: HOME,
+                    life,
+                    order,
+                    pressed: true,
+                    cookies: [{ name: "session", value: "v", domain: site, path: "/" }],
+                  },
+                },
+              },
+            ],
+          },
+          own,
+        );
+      // Nothing is lost where nothing holds it.
+      expect((yield* pick("explore", agents))["results"][0].outcome).toBe("changed");
+      yield* pick(null);
+      yield* presses(LIFE, 10);
+      const refused = Effect.gen(function* () {
+        for (const mode of ["auto", "explore", "file", "browser", "off", null])
+          expect(yield* Effect.flip(pick(mode, agents)), String(mode)).toMatchObject({
+            problems: [{ path: ["batch", 0, "patch", "mode"], code: "would_delete" }],
+          });
+        // What a record offers that lets go of it says so.
+        const r = yield* h.call("get", { ref });
+        const file = (r["actions"] as ReadonlyArray<Rec>).find((a) =>
+          String(a["code"]).endsWith("_cookies_file"),
+        );
+        expect(file).toMatchObject({ deletes: true });
+        expect(r["spec"]).toEqual({ mode: "extension" });
+      });
+      yield* refused;
+      expect((yield* pick("extension", agents))["results"][0].outcome).toBe("unchanged");
+      // Another browser by its name, and it again: no browser has it, and it is held all the same.
+      yield* h.signIns.meets({ places: [HOME], life: "another-life-0001", order: 20 });
+      yield* h.signIns.meets({ places: [HOME], life: LIFE, order: 30 });
+      yield* refused;
+      expect((yield* pick("auto"))["results"][0].outcome).toBe("changed");
+      expect((yield* h.call("get", { ref }))["spec"]).toEqual({ mode: "auto" });
+    }),
+);
+
+it.effect(
+  "a download the extension offers from the browser is said to be its file before any of it comes, and is kept as its site serves it, several at once",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const session = { device: "d_as", client: "extension", id: "s1" };
+      const ext = (method: string, payload: unknown) =>
+        h.front.call(method, payload, session) as Effect.Effect<Rec, Rec>;
+      yield* h.call("edit", {
+        batch: [{ ref: { _tag: "defaults" }, patch: { choices: { kind: "audio" } } }],
+      });
+      const offered = (name: string, size: number) =>
+        Effect.map(
+          ext("add", {
+            inputs: [{ _tag: "link", url: `https://fake.test/${name}` }],
+            choices: { "*": "ask" },
+            facts: {
+              lookUp: true,
+              tookOver: true,
+              browserFile: { size, ending: name.split(".")[1] ?? "mp4" },
+            },
+          }),
+          (r) => r["tasks"][0].ref as { readonly id: string },
+        );
+      const asks = (ref: { readonly id: string }) =>
+        h
+          .until(ref.id, (r) => {
+            const q = r["state"]["question"];
+            return q !== undefined && q["pending"] === undefined;
+          })
+          .pipe(Effect.andThen(ext("get", { ref })));
+      const zip = partOfFile(fileOfName("os.zip")!, 10);
+      const film = yield* offered("film", 1_000);
+      const file = yield* offered("os.zip", 10);
+      const offers: { readonly [link: string]: SiteOffer } = {
+        "https://fake.test/film": combined("both", 1080),
+        "https://fake.test/os.zip": {
+          link: "https://fake.test/os.zip",
+          file: fileOfName("os.zip")!,
+          catalog: { title: "os.zip" },
+          parts: [zip],
+          formats: [{ id: "0", carries: [zip.id], container: "zip", size: 10 }],
+          outputs: ["media"],
+        },
+      };
+      for (const _ of [film, file]) {
+        const c = yield* Queue.take(h.probes);
+        yield* probedAs(c, c.link.split("/").at(-1)!, offers[c.link]!);
+      }
+      const zipped = yield* asks(file);
+      expect(zipped["tookOver"]).toBe("same_file");
+      const press = (ref: unknown, r: Rec, code: string) =>
+        ext("edit", { batch: [{ ref, revision: r["revision"], patch: { press: { code } } }] });
+      // Let go of, as where the browser keeps it, it leaves nothing behind.
+      yield* press(file, zipped, "discard");
+      expect((yield* h.call("find", { of: { _tag: "task", where: {} } }))["total"]).toBe(1);
+      const shown = yield* asks(film);
+      expect(yield* Queue.size(h.fetches)).toBe(0);
+      // Its choices alone, each preselected, so the extension may go on with it.
+      for (const r of [zipped, shown])
+        expect(new Set(r["state"]["question"]["prompts"].map((p: Rec) => p["_tag"]))).toEqual(
+          new Set(["choice"]),
+        );
+      yield* press(film, shown, "accept");
+      const c = yield* Queue.take(h.fetches);
+      expect(formatsOf(c.picks)).toEqual(["both"]);
+      // Picture and sound stay, though the person's defaults keep the sound alone.
+      const going = yield* h.call("get", { ref: film });
+      expect(going["resolved"]["kind"]).toMatchObject({ value: "as_served" });
+    }),
+);
+
+it.effect(
+  "a download the extension added says on its own question why it asks, whatever fact of its add makes it ask",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const own = yield* h.settings.thisDevice;
+      const ext = (method: string, payload: unknown) => h.callAs("extension", method, payload, own);
+      yield* ext("edit", {
+        batch: [
+          {
+            ref: { _tag: "signin", site: "fake.test" },
+            patch: {
+              push: {
+                source: "extension",
+                place: HOME,
+                life: LIFE,
+                order: 1,
+                pressed: true,
+                cookies: [{ name: "session", value: "throwaway", domain: "fake.test", path: "/" }],
+              },
+            },
+          },
+        ],
+      });
+      const page = "https://fake.test/";
+      const own_ = { page, place: HOME };
+      const rows: ReadonlyArray<readonly [object, string | undefined]> = [
+        [own_, undefined],
+        [{ ...own_, privately: true }, "private"],
+        [{ ...own_, lookUp: true, tookOver: true, browserFile: { size: 10 } }, "took_over"],
+        [{ place: HOME, page: "https://blog.test/" }, "elsewhere"],
+        [{ place: HOME }, "elsewhere"],
+        [{ page, place: "work-profile-0001" }, "container"],
+        [{ page }, "container"],
+      ];
+      const add = (n: number, facts: object, life = LIFE) =>
+        ext("add", {
+          inputs: [{ _tag: "link", url: `https://fake.test/v${n}` }],
+          facts: { ...facts, ...("place" in facts ? { life, order: n + 2 } : {}) },
+        });
+      for (const [n, [facts, because]] of rows.entries()) {
+        const r = yield* add(n, facts);
+        const { id } = r["tasks"][0].ref;
+        const state = yield* h.signIns.credential("fake.test");
+        const hold = yield* h.spending.holds(id, "fake.test", state, 0);
+        expect(hold?.code === "sign_in" ? hold.params.because : hold, JSON.stringify(facts)).toBe(
+          because,
+        );
+        // Where it came from is the core's alone to know.
+        const everywhere = [
+          r,
+          yield* h.call("get", { ref: r["tasks"][0].ref }),
+          yield* h.call("find", { of: { _tag: "add", where: {} } }),
+        ];
+        expect(JSON.stringify(everywhere)).not.toMatch(/-profile-|-life-/);
+      }
+      // Another browser adds by the same name, and then the first again: it is neither's.
+      yield* add(10, own_, "another-life-0001");
+      expect(yield* h.signIns.credential("fake.test")).toMatchObject({ _tag: "signed_in" });
+      const { id } = (yield* add(11, own_))["tasks"][0].ref;
+      expect(yield* h.signIns.credential("fake.test")).toMatchObject({ _tag: "expired" });
+      expect(yield* h.tasks.cameFrom(id)).not.toHaveProperty("place");
+    }),
+);
+
+it.effect(
+  "an add and a press from the browser a sign-in is from have it asked for fresh cookies, before it listens for that",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const own = yield* h.settings.thisDevice;
+      const ext = (method: string, payload: unknown) => h.callAs("extension", method, payload, own);
+      let order = 0;
+      const speaks = () => ({ place: HOME, life: LIFE, order: (order += 1) });
+      const cookies = [{ name: "session", value: "throwaway", domain: "fake.test", path: "/" }];
+      const push = { source: "extension", pressed: true, cookies, ...speaks() };
+      const site = { _tag: "signin", site: "fake.test" };
+      yield* ext("edit", { batch: [{ ref: site, patch: { push } }] });
+      const isAsked = Effect.map(
+        h.signIns.freshen("fake.test"),
+        (heard) => typeof heard === "number",
+      );
+      const quiet = TestClock.adjust("2 minutes");
+      yield* h.signIns.reachable;
+      yield* quiet;
+      expect(yield* isAsked).toBe(false);
+      const added = yield* ext("add", {
+        inputs: [{ _tag: "link", url: "https://fake.test/one" }],
+        facts: { page: "https://fake.test/", ...speaks() },
+      });
+      expect(yield* isAsked).toBe(true);
+      const { ref } = added["tasks"][0];
+      for (const code of ["pause", "resume"]) {
+        yield* quiet;
+        expect(yield* isAsked, code).toBe(false);
+        const { revision } = yield* ext("get", { ref });
+        yield* ext("edit", {
+          batch: [{ ref, revision, patch: { press: { code, ...speaks() } } }],
+        });
+        expect(yield* isAsked, code).toBe(true);
+      }
+    }),
+);
+
+it.effect(
+  "a download added from elsewhere asks before it uses a sign-in: the person's yes names the very sign-in it was asked for and holds for its whole add, and a no has it go on without; neither answers a closed site's risk",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const own = yield* h.settings.thisDevice;
+      const ext = (method: string, payload: unknown) => h.callAs("extension", method, payload, own);
+      const held = {
+        since: 0,
+        startNow: false,
+        tryNow: false,
+        tryAsAccount: true,
+      } as const;
+      const waits = (r: Rec) => r["state"]["wait"]?.["hold"] !== undefined;
+      const added = (key: string, ...names: ReadonlyArray<string>) =>
+        Effect.gen(function* () {
+          const inputs = names.map((n) => ({ _tag: "link", url: `https://fake.test/${n}` }));
+          const refs = (yield* ext("add", { key, inputs }))["tasks"].map((t: Rec) => t["ref"]);
+          for (const { id } of refs) yield* h.until(id, waits);
+          return refs as ReadonlyArray<{ readonly id: string }>;
+        });
+      const press = (ref: { readonly id: string }, code: string, params?: object) =>
+        Effect.gen(function* () {
+          const { revision } = yield* ext("get", { ref });
+          const pressed = { code, ...(params === undefined ? {} : { params }) };
+          return yield* ext("edit", { batch: [{ ref, revision, patch: { press: pressed } }] });
+        });
+      const offers = (ref: unknown) =>
+        Effect.map(ext("get", { ref }), (r) => r["actions"].map((a: Rec) => a["code"]));
+      const yes = { site: "fake.test", source: "explore", account: "ann's" } as const;
+      h.probeHolds.each = {
+        ...held,
+        keys: ["never"],
+        code: "cooldown",
+        params: { site: "fake.test" },
+      };
+      const [closed] = yield* added("closed", "closed");
+      expect(yield* offers(closed)).not.toContain("try_with_account");
+      expect(yield* offers(closed)).not.toContain("try_without_account");
+      expect((yield* Effect.flip(press(closed!, "try_with_account", yes)))["_tag"]).toBe("stale");
+
+      h.probeHolds.each = {
+        ...held,
+        keys: [askedKey("list", "fake.test")],
+        code: "sign_in",
+        params: { ...yes, why: "ask_first", tried: [], because: "private" },
+      };
+      const [one, two] = yield* added("list", "one", "two");
+      const full = yield* h.call("get", { ref: one });
+      const { call } = full["actions"].find((a: Rec) => a["code"] === "try_with_account");
+      const [dry] = (yield* h.call("edit", { batch: call["batch"], dryRun: true }))["results"];
+      expect(dry["notices"].map((n: Rec) => n["code"])).toEqual(["account_from_elsewhere"]);
+      const { accountOk: _, ...bare } = call["batch"][0]["patch"];
+      const [no] = (yield* h.call("edit", { batch: [{ ...call["batch"][0], patch: bare }] }))[
+        "results"
+      ];
+      expect(no["skipped"]).toMatchObject([
+        { code: "account_unconfirmed", params: { elsewhere: true, account: yes.account } },
+      ]);
+      const wrong = { ...call["batch"][0], patch: { ...call["batch"][0]["patch"], accounts: [] } };
+      const [stays] = (yield* h.call("edit", { batch: [wrong] }))["results"];
+      expect(stays["outcome"]).toBe("refused");
+      // A yes to what it asks no more, or to nothing named.
+      for (const params of [
+        undefined,
+        { ...yes, site: "other.test" },
+        { ...yes, source: "file" },
+        { ...yes, account: "ben's" },
+      ])
+        expect((yield* Effect.flip(press(one!, "try_with_account", params)))["_tag"]).toBe("stale");
+      expect((yield* h.tasks.cameFrom(one!.id))?.yes).toEqual([]);
+      delete h.probeHolds.each;
+      yield* press(one!, "try_with_account", yes);
+      expect((yield* h.tasks.cameFrom(two!.id))?.yes).toEqual([yes.account]);
+      const probed = [yield* Queue.take(h.probes), yield* Queue.take(h.probes)];
+      expect(probed.map((c) => c.step.task).toSorted()).toEqual([one!.id, two!.id].toSorted());
+      expect([h.asAccount, h.signedOut]).toEqual([[], []]);
+
+      h.probeHolds.next = {
+        ...held,
+        keys: ["never"],
+        code: "sign_in",
+        params: { ...yes, why: "ask_first", tried: [], because: "private" },
+      };
+      const [three] = yield* added("without", "three");
+      // No is the answer to what they were shown too.
+      expect((yield* Effect.flip(press(three!, "try_without_account")))["_tag"]).toBe("stale");
+      yield* press(three!, "try_without_account", yes);
+      expect((yield* Queue.take(h.probes)).step.task).toBe(three!.id);
+      expect(h.signedOut).toEqual([three!.id]);
+      expect((yield* h.tasks.cameFrom(three!.id))?.yes).toEqual([]);
+    }),
+);
+
+it.effect(
+  "a question about a sign-in stands until the person answers it, whatever an agent or Arroxy does with the download meanwhile, and a yes is to the very sign-in it showed",
+  () =>
+    Effect.gen(function* () {
+      const SITE = "fake.test";
+      type Ref = { readonly id: string };
+      type H = Effect.Success<typeof setup>;
+      const asAgent = (h: H, ref: Ref, patch: object) =>
+        h.callAs("mcp", "edit", { batch: [{ ref, patch }] }, h.device);
+      const lostBy: ReadonlyArray<
+        readonly [string, (h: H, ref: Ref) => Effect.Effect<unknown, unknown, Scope.Scope>]
+      > = [
+        [
+          "a pause and a resume",
+          (h, ref) =>
+            Effect.andThen(
+              asAgent(h, ref, { want: "paused" }),
+              Effect.andThen(
+                h.until(ref.id, (r) => r["want"] === "paused"),
+                asAgent(h, ref, { want: "go" }),
+              ),
+            ),
+        ],
+        ["Start now", (h, ref) => asAgent(h, ref, { want: "now" })],
+        ["the end of a hold that took its place", (h) => h.wake("room")],
+        ["a restart", (h) => h.restart],
+      ];
+      const holdOf = (r: Rec) => r["state"]["wait"]?.["hold"];
+      /** Two downloads of one add ask about Alice, whose browser says nothing. */
+      const asking = Effect.gen(function* () {
+        const h = yield* setup;
+        const own = yield* h.settings.thisDevice;
+        let order = 0;
+        const speaks = () => ({ place: HOME, life: LIFE, order: (order += 1) });
+        const ext = (method: string, payload: unknown) =>
+          h.callAs("extension", method, payload, own);
+        const pushes = (value: string, more: object = {}) => {
+          const cookies = [{ name: "session", value, domain: SITE, path: "/" }];
+          const push = { source: "extension", cookies, ...speaks(), ...more };
+          return ext("edit", { batch: [{ ref: { _tag: "signin", site: SITE }, patch: { push } }] });
+        };
+        yield* pushes("alice", { pressed: true });
+        yield* h.signIns.reachable;
+        yield* TestClock.adjust("2 minutes");
+        h.probeHolds.signedInAt = SITE;
+        const inputs = ["one", "two"].map((n) => ({ _tag: "link", url: `https://${SITE}/${n}` }));
+        const refs: ReadonlyArray<Ref> = (yield* ext("add", {
+          inputs,
+          facts: { page: `https://${SITE}/`, ...speaks() },
+        }))["tasks"].map((t: Rec) => t["ref"]);
+        for (const { id } of refs)
+          yield* h.until(id, (r) => holdOf(r)?.["code"] === "browser_sign_in");
+        yield* TestClock.adjust("10 seconds");
+        /** What it asks once it asks for this reason. */
+        const asks = (ref: Ref, because: string) =>
+          Effect.map(
+            h.until(ref.id, (r) => holdOf(r)?.["params"]?.["because"] === because),
+            (r) => holdOf(r)["params"] as { readonly account: string },
+          );
+        const says = (ref: Ref, { account }: { readonly account: string }) =>
+          Effect.gen(function* () {
+            const params = { site: SITE, source: "extension", account };
+            const { revision } = yield* ext("get", { ref });
+            const press = { code: "try_with_account", params, ...speaks() };
+            return yield* ext("edit", { batch: [{ ref, revision, patch: { press } }] });
+          });
+        const alice = yield* asks(refs[0]!, "unheard");
+        yield* asks(refs[1]!, "unheard");
+        const none = Effect.gen(function* () {
+          expect(yield* Queue.size(h.probes)).toBe(0);
+        });
+        return { h, refs, pushes, asks, says, alice, none };
+      });
+
+      for (const [, loses] of lostBy)
+        for (const then of ["another's cookies", "a closed browser"])
+          yield* Effect.scoped(
+            Effect.gen(function* () {
+              const { h, refs, pushes, asks, none } = yield* asking;
+              const [one] = refs as [Ref, Ref];
+              if (then === "a closed browser") yield* TestClock.adjust("2 minutes");
+              // Another hold takes its place, as it is looked at again.
+              h.probeHolds.each = { ...noSlot, keys: ["room"] };
+              yield* then === "a closed browser" ? h.wake(pushedKey(SITE)) : pushes("bob");
+              for (const { id } of refs) yield* h.until(id, (r) => holdOf(r)?.["code"] === "slot");
+              delete h.probeHolds.each;
+              yield* loses(h, one);
+              yield* asks(one, then === "a closed browser" ? "unheard" : "changed");
+              yield* none;
+            }),
+          );
+
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const { h, refs, pushes, asks, says, alice, none } = yield* asking;
+          const [one] = refs as [Ref, Ref];
+          yield* pushes("bob");
+          const bob = yield* asks(one, "changed");
+          // A press that was on its way is to Alice still.
+          expect((yield* Effect.flip(says(one, alice)))["_tag"]).toBe("stale");
+          yield* TestClock.adjust("2 minutes");
+          yield* says(one, bob);
+          yield* h.until(one.id, (r) => holdOf(r)?.["code"] === "browser_sign_in");
+          // The browser, asked once more after the yes, answers with a third.
+          yield* pushes("carol");
+          const carol = yield* asks(one, "changed");
+          yield* none;
+          yield* says(one, carol);
+          const went = [yield* Queue.take(h.probes), yield* Queue.take(h.probes)];
+          expect(went.map((c) => c.step.task).toSorted()).toEqual(refs.map((r) => r.id).toSorted());
+          // It went out on that yes, so cookies the site renews ask nothing more.
+          yield* pushes("carol, renewed");
+          const st = yield* h.signIns.credential(SITE);
+          expect(yield* h.spending.holds(one.id, SITE, st, 0)).toBeUndefined();
+        }),
+      );
+    }),
+);
+
+it.effect(
+  "a download the browser had begun is its very file by size and ending, in part once its site named that size as it came, and whole while the file is there",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const session = { device: "d_as", client: "extension", id: "s1" };
+      const ext = (method: string, payload: unknown) =>
+        h.front.call(method, payload, session) as Effect.Effect<Rec, Rec>;
+      const SIZE = 80_000_000;
+      const link = (n: number | string) => ({ _tag: "link", url: `https://fake.test/f${n}` });
+      const facts = {
+        lookUp: true,
+        tookOver: true,
+        browserFile: { size: SIZE, ending: "zip" } as {
+          readonly size: number;
+          readonly ending?: string;
+        },
+      };
+      const behind = (name: string, size?: number): SiteOffer => {
+        const file = fileOfName(name)!;
+        const part = partOfFile(file, size);
+        return {
+          link: "https://fake.test/f",
+          file,
+          catalog: { title: name },
+          parts: [part],
+          formats: [
+            {
+              id: "0",
+              carries: [part.id],
+              container: file.ending,
+              ...(size === undefined ? {} : { size }),
+            },
+          ],
+          outputs: ["media"],
+        };
+      };
+      const looked = (n: number, its: typeof facts.browserFile, offer: SiteOffer) =>
+        Effect.gen(function* () {
+          const r = yield* ext("add", {
+            inputs: [link(n)],
+            choices: { "*": "ask" },
+            facts: { ...facts, browserFile: its },
+          });
+          const { ref } = r["tasks"][0];
+          yield* probedAs(yield* Queue.take(h.probes), `f${n}`, offer);
+          yield* h.until(ref.id, (x) => {
+            const q = x["state"]["question"];
+            return q !== undefined && q["pending"] === undefined;
+          });
+          return yield* ext("get", { ref });
+        });
+      const zip = { size: SIZE, ending: "zip" };
+      const cases: ReadonlyArray<
+        readonly [string, typeof facts.browserFile, SiteOffer, "same_file" | undefined]
+      > = [
+        ["the file", zip, behind("plans.zip", SIZE), "same_file"],
+        ["the file, its ending in capitals", zip, behind("PLANS.ZIP", SIZE), "same_file"],
+        ["a name without an ending", { size: SIZE }, behind("plans.zip", SIZE), "same_file"],
+        ["another size", zip, behind("plans.zip", SIZE - 1), undefined],
+        ["a size nobody named", zip, behind("plans.zip"), undefined],
+        ["another sort of file", zip, behind("plans.pdf", SIZE), undefined],
+        ["a program in its place", zip, behind("plans.exe", SIZE), undefined],
+        [
+          "a program in place of an ending nobody knows",
+          { size: SIZE, ending: "photos" },
+          behind("plans.exe", SIZE),
+          undefined,
+        ],
+        [
+          "a program in place of no ending at all",
+          { size: SIZE },
+          behind("plans.exe", SIZE),
+          undefined,
+        ],
+      ];
+      for (const [n, [what, its, offer, is]] of cases.entries())
+        expect([what, (yield* looked(n, its, offer))["tookOver"]]).toEqual([what, is]);
+
+      const task = yield* looked(99, zip, behind("plans.zip", SIZE));
+      const { ref } = task;
+      yield* ext("edit", {
+        batch: [{ ref, revision: task["revision"], patch: { press: { code: "accept" } } }],
+      });
+      const c = yield* Queue.take(h.fetches);
+      const now = Effect.map(ext("get", { ref }), (r) => r["tookOver"]);
+      const step = stepId(c.step);
+      // The whole size its look-up knew, over the first bytes of a page.
+      h.progress.set(step, { done: 4_096, total: SIZE, unit: "bytes" });
+      expect(yield* now).toBe("same_file");
+      h.served.set(step, 4_096);
+      expect(yield* now).toBe("same_file");
+      h.served.set(step, SIZE);
+      expect(yield* now).toBe("has_part");
+
+      // Paused since the browser goes on, it says so until it goes on here.
+      const press = (code: string, more = {}) =>
+        Effect.flatMap(ext("get", { ref }), (r) =>
+          ext("edit", {
+            batch: [{ ref, revision: r["revision"], patch: { press: { code, ...more } } }],
+          }),
+        );
+      const why = { browserGoesOn: "turned_off" };
+      const says = Effect.map(h.call("get", { ref }), (r) => [
+        r["state"]["wait"]?.["_tag"],
+        ...r["notices"].map((n: Rec) => [n["code"], n["params"]]),
+      ]);
+      expect(yield* Effect.flip(press("cancel", why))).toMatchObject({
+        problems: [{ code: "not_for_extensions" }],
+      });
+      yield* press("pause", why);
+      expect(yield* says).toEqual(["paused", ["browser_goes_on", { why: "turned_off" }]]);
+      yield* press("resume");
+      expect(yield* says).not.toContainEqual(["browser_goes_on", { why: "turned_off" }]);
+
+      const again = yield* Queue.take(h.fetches);
+      const file = `${again.work}/0.part-file`;
+      fs.writeFileSync(file, "");
+      fs.truncateSync(file, SIZE);
+      const [pick] = again.picks as ReadonlyArray<Pick>;
+      yield* again.end({
+        _tag: "done",
+        value: [{ format: pick!.format, parts: pick!.parts, path: file }],
+      });
+      const done = yield* h.until(ref.id, (r) => r["state"]["_tag"] === "done");
+      expect(yield* now).toBe("whole");
+      fs.rmSync(done["outputs"][0]["files"][0] as string);
+      // Gone, as opening it finds out.
+      const [made] = (yield* h.call("find", { of: { _tag: "result", where: {} } }))["records"];
+      yield* h.call("edit", { batch: [{ ref: made.ref, patch: { open: true } }] });
+      expect(yield* now).not.toBe("whole");
+
+      // Nothing but a look-up of one link, with what the browser says, may come so.
+      const { browserFile, ...bare } = facts;
+      for (const no of [
+        { inputs: [link("a")], facts: bare },
+        { inputs: [link("a")], facts: { tookOver: true, browserFile } },
+        { inputs: [link("a")], facts: { lookUp: true, browserFile } },
+        { inputs: [link("a"), link("b")], facts },
+      ])
+        expect(yield* Effect.flip(ext("add", { choices: { "*": "ask" }, ...no }))).toMatchObject({
+          problems: [{ code: "not_for_extensions" }],
+        });
+    }),
+);
+
+it.effect(
+  "a download the browser began never uses a sign-in by itself: the core asks first, never says that the browser may give its own up, and lets go of it unused",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const own = yield* h.settings.thisDevice;
+      const ext = (method: string, payload: unknown) => h.callAs("extension", method, payload, own);
+      h.probeHolds.next = {
+        code: "sign_in",
+        params: { site: "fake.test", why: "ask_first", tried: [] },
+        since: 0,
+        keys: ["never"],
+        startNow: false,
+        tryNow: false,
+        tryAsAccount: true,
+      };
+      // From a page of the site's own, which spends its sign-in unasked for any other add.
+      const added = yield* ext("add", {
+        inputs: [{ _tag: "link", url: "https://fake.test/plans.zip" }],
+        choices: { "*": "ask" },
+        facts: {
+          page: "https://fake.test/plans",
+          lookUp: true,
+          tookOver: true,
+          browserFile: { size: 80_000_000, ending: "zip" },
+        },
+      });
+      const { ref } = added["tasks"][0];
+      yield* h.until(ref.id, (x) => x["state"]["wait"]?.["hold"] !== undefined);
+      // What the question goes by (spending.ts).
+      expect(yield* h.tasks.cameFrom(ref.id)).toMatchObject({ tookOver: true, yes: [] });
+      const held = yield* ext("get", { ref });
+      expect(held["tookOver"]).toBeUndefined();
+      expect(held["state"]["wait"]["hold"]).toMatchObject({
+        code: "sign_in",
+        params: { why: "ask_first" },
+      });
+      // As the extension lets go of it, the browser's own going on.
+      const code = held["state"]["question"]["actions"][0]["code"];
+      expect(code).toBe("discard");
+      yield* ext("edit", {
+        batch: [{ ref, revision: held["revision"], patch: { press: { code } } }],
+      });
+      expect((yield* h.call("get", { ref }))["_tag"]).toBe("absent");
+      expect((yield* h.tasks.cameFrom(ref.id))?.yes ?? []).toEqual([]);
+      expect([h.asAccount, yield* Queue.size(h.fetches)]).toEqual([[], 0]);
+    }),
+);
+
+it.effect("an extension learns what its download comes to under a profile, and no one else's", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const ext = (method: string, payload: unknown) => h.callAs("extension", method, payload);
+    const add = (call: typeof ext, url: string) =>
+      Effect.map(
+        call("add", {
+          inputs: [{ _tag: "link", url }],
+          choices: { "*": "ask" },
+          facts: { lookUp: true },
+        }),
+        (r) => r["tasks"][0].ref as { readonly id: string },
+      );
+    const under = (ref: unknown, ...profiles: ReadonlyArray<string>) =>
+      ext("plan", {
+        of: { _tag: "edit", batch: profiles.map((profile) => ({ ref, patch: { profile } })) },
+      });
+    const its = yield* add(ext, "https://fake.test/one");
+    yield* h.probe(separate);
+    // It only looks: nothing it holds is settled by a start.
+    yield* h.until(its.id, (r) => r["state"]["question"]?.["offer"] !== undefined);
+    const plan = yield* under(its, STARTING_PROFILE, "builtin.audio", "builtin.images");
+    expect(plan["planned"]).toEqual([
+      { offer: "task", size: expect.objectContaining({ bytes: 20 }) },
+      { offer: "task", size: expect.objectContaining({ bytes: 10 }) },
+      { offer: "task", lacks: "images" },
+    ]);
+    const theirs = yield* add(h.call, "https://fake.test/two");
+    expect((yield* Effect.flip(under(theirs, STARTING_PROFILE)))["problems"]).toMatchObject([
+      { path: ["of", "batch", 0, "ref"], code: "not_for_extensions" },
+    ]);
+  }),
+);
+
+it.effect("an extension picks from a list it added, and reads no one else's entries", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const ext = (method: string, payload: unknown) => h.callAs("extension", method, payload);
+    // A list of two, looked up, its question open.
+    const asking = (call: typeof ext, id: string, choices: Rec, facts: Rec) =>
+      Effect.gen(function* () {
+        const link = `https://fake.test/${id}`;
+        const ref = (yield* call("add", { inputs: [{ _tag: "link", url: link }], choices, facts }))[
+          "tasks"
+        ][0].ref;
+        const c = yield* Queue.take(h.probes);
+        const header: ListHeader = { link, kind: "playlist", newestFirst: false };
+        yield* c.walk!.list({ site: "fake", id }, header);
+        const rows = [1, 2].map((n) => ({
+          leadsTo: { site: "fake", id: `${id}v${n}` },
+          isList: false,
+          position: n,
+          link: `https://fake.test/${id}v${n}`,
+          title: `Video ${n}`,
+          duration: 60_000,
+        }));
+        yield* c.walk!.entries(rows, null, [], 0);
+        yield* probedAs(c, id, video([], { link, parts: [], outputs: [], list: header }));
+        const asks = (r: Rec) =>
+          r["state"]["question"] !== undefined && r["state"]["question"]["pending"] === undefined;
+        yield* h.until(ref.id, asks);
+        const of = (yield* h.call("get", { ref }))["state"]["question"]["prompts"].find(
+          (p: Rec) => p["_tag"] === "entries",
+        )["listed"]["of"];
+        return { ref, of };
+      });
+    const theirs = yield* asking(h.call, "PL1", { entries: "ask" }, {});
+    expect((yield* Effect.flip(ext("find", { of: theirs.of })))["problems"][0].code).toBe(
+      "not_for_extensions",
+    );
+
+    const { ref, of } = yield* asking(ext, "PL2", { "*": "ask" }, { lookUp: true });
+    // Another window of the browser asks what another list holds.
+    yield* asking(ext, "PL3", { "*": "ask" }, { lookUp: true });
+    const shown = yield* ext("get", { ref });
+    const question = shown["state"]["question"];
+    expect(question["prompts"].find((p: Rec) => p["_tag"] === "entries")).toMatchObject({
+      listed: { count: 2, of },
+    });
+    expect(question["answer"].code).toBe("answer");
+    const entries = (yield* ext("find", { of }))["records"] as ReadonlyArray<Rec>;
+    expect(entries.map((e) => e["title"])).toEqual(["Video 1", "Video 2"]);
+    expect(JSON.stringify([question, entries])).not.toMatch(/"(path|call|message)":/);
+    const press = { code: "answer", slots: { keep: [entries[1]!["ref"]["entry"]] } };
+    const report = yield* ext("edit", {
+      batch: [{ ref, revision: shown["revision"], patch: { press } }],
+    });
+    expect(report["results"][0].outcome).toBe("changed");
+    yield* h.until(ref.id, (r) => r["state"]["question"] === undefined);
+    const its = (yield* ext("find", { of: { _tag: "task", where: {} } }))[
+      "records"
+    ] as ReadonlyArray<Rec>;
+    expect(its.flatMap((r) => r["summary"]?.["title"] ?? [])).toContain("Video 2");
+    expect(its.flatMap((r) => r["summary"]?.["title"] ?? [])).not.toContain("Video 1");
+  }),
+);
+
+it.effect("an extension is turned away once browsers are, or for a name of the home network", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const as = { device: "d_as", client: "extension" };
+    const ext = (method: string, payload: unknown) => h.callAs("extension", method, payload);
+    const link = (url: string, page = url) => ({
+      inputs: [{ _tag: "link", url }],
+      facts: { page },
+    });
+    h.addresses["router.example.com"] = ["93.184.216.34", "192.168.0.1"];
+    // A device of a home network has a public IPv6 address too, beside this computer's.
+    h.ownAddresses.push("2001:db8:1:2::10");
+    h.addresses["nas.example.com"] = ["2001:db8:1:2:aa::1"];
+    for (const url of [
+      "https://router.example.com/a",
+      "https://nas.example.com/a",
+      "http://[2001:db8:1:2:aa::1]/a",
+    ])
+      expect(
+        (yield* Effect.flip(ext("add", link(url, "https://fake.test/"))))["problems"],
+      ).toMatchObject([{ path: ["inputs", 0], code: "not_for_extensions" }]);
+    yield* ext("add", link("https://fake.test/one"));
+
+    const seen = yield* Effect.forkChild(
+      Stream.runDrain(
+        h.front.watch({ of: { _tag: "task", where: {} } }, as) as Stream.Stream<Rec, Rec>,
+      ),
+    );
+    const setTo = (value: boolean) =>
+      h.call("edit", {
+        batch: [{ ref: { _tag: "setting", key: "browser_extension" }, patch: { value } }],
+      });
+    yield* Effect.yieldNow;
+    yield* setTo(false);
+    yield* Fiber.join(seen);
+    for (const [method, payload] of [
+      ["add", link("https://fake.test/two")],
+      ["find", { of: { _tag: "task", where: {} } }],
+    ] as const)
+      expect((yield* Effect.flip(ext(method, payload)))["problems"]).toEqual([
+        { path: [], code: "extensions_off" },
+      ]);
+    yield* setTo(true);
+    yield* ext("add", link("https://fake.test/two"));
+  }),
+);
+
+it.effect("an extension adds no more than its limits, however many calls it sends at once", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const ext = (method: string, payload: unknown) => h.callAs("extension", method, payload);
+    const some = (call: number) => ({
+      inputs: Array.from({ length: 500 }, (_, n) => ({
+        _tag: "link",
+        url: `https://fake.test/${call}-${n}`,
+      })),
+    });
+    const said = yield* Effect.all(
+      [1, 2, 3, 4, 5].map((n) => Effect.result(ext("add", some(n)))),
+      { concurrency: "unbounded" },
+    );
+    expect(
+      said.flatMap((r) => (r._tag === "Failure" ? [r.failure["problems"][0].code] : [])),
+    ).toEqual(["extension_full"]);
+    const all = { of: { _tag: "task", where: {} } };
+    expect((yield* ext("find", all))["total"]).toBe(2_000);
+  }),
+);
+
+it.effect("an extension's call is refused whole for anything that isn't its to send", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const inputs = [{ _tag: "link", url: "https://fake.test/one" }];
+    const link = (url: string, page?: string) => ({
+      inputs: [{ _tag: "link", url }],
+      ...(page === undefined ? {} : { facts: { page } }),
+    });
+    const task = { _tag: "task", id: "01890000-0000-7000-8000-000000000001" };
+    const refused: ReadonlyArray<readonly [string, unknown, ReadonlyArray<string | number>]> = [
+      ["add", { inputs, choices: { folder: "/tmp" } }, ["choices", "folder"]],
+      ["add", { inputs, choices: { fileName: "x" } }, ["choices", "fileName"]],
+      ["add", { inputs, remember: true }, ["remember"]],
+      ["add", { inputs, again: true, facts: { oneVideo: true } }, ["again"]],
+      ["add", { inputs: [...inputs, ...inputs], again: true }, ["again"]],
+      ["add", { inputs, schedule: { _tag: "once" } }, ["schedule"]],
+      ["add", { inputs, facts: { holder: "watch" } }, ["facts", "holder"]],
+      ["add", { inputs: [{ _tag: "file", path: "/etc/hosts" }] }, ["inputs", 0, "path"]],
+      ["add", { inputs: Array(501).fill(inputs[0]) }, ["inputs"]],
+      ["add", link("file:///etc/hosts"), ["inputs", 0]],
+      ["add", link("http://192.168.0.1/backup.cfg"), ["inputs", 0]],
+      ["add", link("http://[::ffff:127.0.0.1]/a"), ["inputs", 0]],
+      ["add", link("http://2130706433/a"), ["inputs", 0]],
+      ["add", link("http://router/a", "https://fake.test/"), ["inputs", 0]],
+      ["add", JSON.parse('{"inputs":[],"__proto__":{"want":"go"}}'), ["__proto__"]],
+      [
+        "plan",
+        { of: { _tag: "edit", batch: [{ ref: task, patch: { want: "go" } }] } },
+        ["of", "batch", 0, "patch", "want"],
+      ],
+      ["get", { ref: { _tag: "diagnostics" } }, ["ref", "_tag"]],
+      ["find", { of: { _tag: "signin", where: {} } }, ["of", "where", "ids"]],
+      ["find", { of: { _tag: "task", where: { client: ["cli"] } } }, ["of", "where", "client"]],
+      ["watch", { of: { _tag: "queue" } }, ["of", "_tag"]],
+      ["edit", { batch: [{ ref: task, patch: { want: "go" } }] }, ["batch", 0, "patch", "want"]],
+      [
+        "edit",
+        { batch: [{ ref: { _tag: "setting", key: "route" }, patch: { value: null } }] },
+        ["batch", 0, "ref", "key"],
+      ],
+      ["remove", { batch: [{ ref: task }] }, []],
+      ["wait", { ref: task }, []],
+    ];
+    for (const [method, payload, path] of refused) {
+      const r = yield* Effect.flip(
+        method === "watch"
+          ? Stream.runDrain(
+              h.front.watch(payload, { device: "d_as", client: "extension" }) as Stream.Stream<
+                Rec,
+                Rec
+              >,
+            )
+          : h.callAs("extension", method, payload),
+      );
+      expect([method, (r as Rec)["problems"][0]]).toMatchObject([
+        method,
+        { code: "not_for_extensions", path },
+      ]);
+    }
+    expect((yield* h.call("find", { of: { _tag: "task", where: {} } }))["records"]).toEqual([]);
+    // A page on a device of the person's own network may give that device's links.
+    const own = link("http://192.168.0.9/talk.mp4", "http://192.168.0.9/");
+    expect((yield* h.callAs("extension", "add", own))["outcome"]).toBe("created");
+  }),
+);
+
 it.effect(
   "remember keeps the profile each link gets as its site's, in the add's call or its edit's",
   () =>
@@ -6665,13 +7895,15 @@ it.effect(
         SET value = '{"pinned":["quality.hdr","quality.smell"],"unpinned":["folder"]}'
         WHERE key = 'pinned_choices'`;
       expect(yield* pins).toEqual({ pinned: ["quality.hdr"], unpinned: ["folder"] });
-      yield* write({ pinned: ["quality.hdr", "duplicates"] });
-      expect(yield* pins).toEqual({ pinned: ["quality.hdr", "duplicates"] });
+      const ours = { pinned: ["quality.hdr", "duplicates"], order: ["duplicates", "kind"] };
+      yield* write(ours);
+      expect(yield* pins).toEqual(ours);
       const kept = yield* h.sql<{
         value: string;
       }>`SELECT value FROM settings_values WHERE key = 'pinned_choices'`;
       expect(JSON.parse(kept[0]!.value)).toEqual({
-        pinned: ["quality.hdr", "duplicates", "quality.smell"],
+        ...ours,
+        pinned: [...ours.pinned, "quality.smell"],
       });
     }),
 );
@@ -25533,7 +26765,7 @@ it.effect(
 );
 
 it.effect(
-  "while nobody has read what Arroxy is for, a new download is looked up and waits for a person whatever Start now or its start time says, as does a link pasted before and downloaded after, one added before goes on, and the answer starts them",
+  "while nobody has read what Arroxy is for, a new download added in the window or by the app is looked up and waits for a person whatever Start now or its start time says, as does a link pasted before and downloaded after, one added before or by any other client goes on, and the answer starts them",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -25560,17 +26792,23 @@ it.effect(
       });
       // A person looks at the paste, so it is looked up first.
       yield* h.probe(rich({ link: "https://fake.test/three" }), "fake", "three");
-      // A script's look-up, beside the person's paste.
-      const looked = yield* h.tasks.add(
-        {
-          inputs: [{ _tag: "link", url: "https://fake.test/four" }],
-          choices: { folder, "embed.cover": false },
-          facts: { lookUp: true },
-        } as never,
-        { ...h.session, client: "cli", id: "script" } as never,
-      );
-      const answered = (looked as Rec)["tasks"][0]["id"] as string;
-      yield* h.probe(rich({ link: "https://fake.test/four" }), "fake", "four");
+      // The app's look-ups, beside the window's paste.
+      const lookUp = (name: string) =>
+        Effect.gen(function* () {
+          const link = `https://fake.test/${name}`;
+          const r = (yield* h.tasks.add(
+            {
+              inputs: [{ _tag: "link", url: link }],
+              choices: { folder, "embed.cover": false },
+              facts: { lookUp: true },
+            } as never,
+            { ...h.session, client: "shell", id: name } as never,
+          )) as Rec;
+          yield* h.probe(rich({ link }), "fake", name);
+          return { key: r["key"] as string, id: r["tasks"][0]["id"] as string };
+        });
+      const answered = (yield* lookUp("four")).id;
+      const scripts = yield* lookUp("five");
       yield* TestClock.adjust("1 second");
       h.terms.asked = { since: (yield* now) - 1 };
 
@@ -25597,6 +26835,25 @@ it.effect(
       yield* TestClock.adjust("2 hours");
       yield* unread(later);
       expect(yield* Queue.size(h.fetches)).toBe(0);
+
+      // No page is shown there, one of a kind still to come included.
+      for (const client of ["cli", "mcp", "extension", "telegram"]) {
+        const link = `https://fake.test/${client}`;
+        const r = (yield* h.tasks.add(
+          {
+            inputs: [{ _tag: "link", url: link }],
+            choices: { folder, "embed.cover": false },
+          } as never,
+          { ...h.session, client, id: client } as never,
+        )) as Rec;
+        yield* h.probe(rich({ link }), "fake", client);
+        expect((yield* Queue.take(h.fetches)).step.task).toBe(r["tasks"][0]["id"]);
+      }
+      // Nor does what the app only looked up, once a script downloads it.
+      const script = { ...h.session, client: "cli", id: "script" } as never;
+      yield* h.tasks.writeAdd(scripts.key, { accept: {} }, undefined, script, false);
+      expect((yield* Queue.take(h.fetches)).step.task).toBe(scripts.id);
+      yield* unread(later);
 
       h.terms.asked = undefined;
       yield* h.dispatcher.wake(termsKey);
@@ -26448,6 +27705,26 @@ it.effect(
       // Nothing of it stays.
       expect(yield* h.sql`SELECT id FROM tasks_tasks WHERE of_result IS NOT NULL`).toEqual([]);
       expect(yield* h.sql`SELECT key FROM tasks_adds`).toHaveLength(1);
+    }),
+);
+
+it.effect(
+  "getting the text of a file later asks about the person's account as the download that made the file did, and a yes to that one counts",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const ref = yield* withoutTranscript(h, { folder: path.join(h.dir, "out") }, separate);
+      yield* h.sql`UPDATE tasks_adds SET client = 'extension', facts = '{"privately": true}',
+        account_yes = '["ann"]'`;
+      yield* transcriptAct(h, ref, "get");
+      const [text] = yield* h.sql<{ id: string; add_key: string }>`
+        SELECT id, add_key FROM tasks_tasks WHERE of_result IS NOT NULL`;
+      expect(yield* h.tasks.cameFrom(text!.id)).toEqual({
+        add: text!.add_key,
+        client: "extension",
+        privately: true,
+        yes: ["ann"],
+      });
     }),
 );
 

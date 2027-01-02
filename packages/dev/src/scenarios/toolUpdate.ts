@@ -105,6 +105,7 @@ const listing =
         expires: "2999-01-01T00:00:00Z",
         hosts: [toolsLink("").slice(0, -1)],
         consentRegions: [],
+        extensionStores: [],
         tools: { [tool]: { versions } },
         refused: [],
         orders: {},
