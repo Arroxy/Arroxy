@@ -15,7 +15,6 @@ import {
 
 it("a launcher is read by its own exit: a file no app takes rejects, a launcher that can't start rejects", async () => {
   const node = process.execPath;
-  const ownFile = import.meta.filename;
   await expect(
     runLaunch({ command: node, args: ["-e", "process.exit(0)"], reads: true }),
   ).resolves.toBeUndefined();
@@ -29,13 +28,8 @@ it("a launcher is read by its own exit: a file no app takes rejects, a launcher 
   // A window that asks is up once it says so, while its program goes on, and
   // isn't once that has left without a word.
   const says = (body: string) =>
-    runLaunch({ command: node, args: ["-e", body], reads: true, asks: "says", hands: ownFile });
-  // The file it asks about is its own file 3, open for it to read.
-  await expect(
-    says(
-      "if (fs.readFileSync(3, 'utf8').includes('hands: ownFile')) console.log('up'); else process.exit(1); setInterval(() => {}, 1000)",
-    ),
-  ).resolves.toBeUndefined();
+    runLaunch({ command: node, args: ["-e", body], reads: true, asks: "says" });
+  await expect(says("console.log('up'); setInterval(() => {}, 1000)")).resolves.toBeUndefined();
   await expect(says("process.exit(93)")).rejects.toMatchObject({ code: 93 });
   await expect(
     runLaunch({ command: "arroxy-no-such-launcher", args: [], reads: true }),
@@ -74,9 +68,10 @@ it("Windows is asked which app opens a file by its path as written, never quoted
 // answers each call, or refuses the second, the portal's, as a desktop with no
 // chooser does, and tells the answer as the portal's signal, 2 where a chooser
 // failed.  Node can't read the file handed over, only that the call says it
-// brings one.
+// brings one.  In the Flatpak the portal may take a file of a picked folder for
+// a deleted one and answer 2 (seen there, by its own log), then not the next time.
 it.skipIf(process.platform === "win32")(
-  "a Linux desktop's portal is asked with the file open, and its window is up once the portal took the call; refused or failed, no window came",
+  "a Linux desktop's portal is asked with the file open, again where it took the file for a deleted one, and its window is up once the portal took the call; refused or failed, no window came",
   async () => {
     const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-ask-")));
     const file = path.join(dir, "Título [id].mp4");
@@ -89,8 +84,10 @@ it.skipIf(process.platform === "win32")(
       const body = answer === undefined ? [] : [Buffer.from([answer, 0, 0, 0])];
       return Buffer.concat([head, field, Buffer.alloc(-field.length & 7), ...body]);
     };
-    // What the portal does: refuses the call, or takes it and tells this answer.
+    // What the portal does: refuses the call, or takes it and tells this answer,
+    // after 2 for as many as it `loses`.
     let portal: "refuses" | 0 | 2 = 0;
+    let loses = 0;
     const calls: Array<string> = [];
     const bus = net.createServer((s) => {
       s.on("data", (d) => {
@@ -100,7 +97,7 @@ it.skipIf(process.platform === "win32")(
         if (said.includes("Hello")) return void s.write(message(2));
         if (portal === "refuses") return void s.write(message(3));
         s.write(message(2));
-        s.write(message(4, "Response", portal));
+        s.write(message(4, "Response", loses-- > 0 ? 2 : portal));
       });
     });
     await new Promise<void>((up) => bus.listen(path.join(dir, "bus"), up));
@@ -113,6 +110,8 @@ it.skipIf(process.platform === "win32")(
       // The header's count of files, 1, and the option by which the person is asked.
       expect(asked).toContain("\x09\x01u\0\x01\0\0\0");
       expect(asked).toContain("ask\0\x01b\0\0\x01\0\0\0");
+      loses = 2;
+      await ask();
       for (portal of ["refuses", 2] as const) await expect(ask()).rejects.toThrow("exited 1");
     } finally {
       vi.unstubAllEnvs();

@@ -68,8 +68,6 @@ export interface Launch {
    * up once it `starts`, or once it `says` a line.
    */
   readonly asks?: "starts" | "says";
-  /** A file the command is handed open, as its file 3. */
-  readonly hands?: string;
 }
 
 const hasDisplay = (env: NodeJS.ProcessEnv) =>
@@ -192,14 +190,19 @@ function run([file, title, open, cancel]) {
 }`;
 
 // Asks the desktop's portal (`OpenURI.OpenFile` with `ask`), which takes the
-// file, its own file 3, only as an open one: Node can't hand one over, so this
-// speaks D-Bus itself in Python's standard library, all that the Flatpak's
-// runtime and every desktop have in common.  The portal takes the call before
-// it has a window, and answers 2 at once where the desktop then shows none, so
-// a line says the window is up only half a second later.  It stays on the bus
-// until the person has answered, since a portal may take back what a caller
-// that left had asked.  The Flatpak's proxy drops a caller that sends a file
-// before its greeting is answered.
+// file only as an open one: Node can't hand one over, so this speaks D-Bus
+// itself in Python's standard library, all that the Flatpak's runtime and every
+// desktop have in common.  The portal takes the call before it has a window, and
+// answers 2 at once where the desktop then shows none, so a line says the window
+// is up only half a second later.  It stays on the bus until the person has
+// answered, since a portal may take back what a caller that left had asked.  The
+// Flatpak's proxy drops a caller that sends a file before its greeting is
+// answered.
+// A file in a folder picked in the Flatpak is opened only as it is sent, and
+// sent again where the answer is 2: the document portal has the system drop a
+// file's name 10 ms after it was looked up, or sooner, and the desktop's takes
+// an open file without its name for a deleted one (xdg-desktop-portal 1.21.1,
+// `verify_proc_self_fd`).
 // Ruled out: `busctl`, which hands over files only from systemd 257 on (Ubuntu
 // 24.04 has 255), and `xdg-open --ask`, which the Flatpak's runtime 25.08 lacks.
 const portalChooser = `import os, socket, struct, sys, threading, urllib.parse
@@ -241,19 +244,25 @@ def answered():
 name = "org.freedesktop.DBus"
 bus.sendall(b"BEGIN\\r\\n" + call(1, name, "/org/freedesktop/DBus", name, "Hello"))
 answered()
-# No window of ours, the first file handed over, and one option: ask.
+# No window of ours, the first file sent, and one option: ask.
 body = bytes(12) + struct.pack("<II", 16, 3) + b"ask\\0\\1b\\0\\0" + struct.pack("<I", 1)
 to = "org.freedesktop.portal."
-bus.sendmsg([call(2, to + "Desktop", "/org/freedesktop/portal/desktop", to + "OpenURI", "OpenFile", body, "sha{sv}", 1)],
-            [(socket.SOL_SOCKET, socket.SCM_RIGHTS, struct.pack("i", 3))])
-answered()
-up = threading.Timer(0.5, print, ["up"], {"flush": True})
-up.daemon = True
-up.start()
-while True:
-    _, fields, body, order = heard()
-    if b"Response\\0" in fields:
-        sys.exit(struct.unpack(order + "I", body[:4])[0] == 2)`;
+for serial in range(2, 12):
+    asks = call(serial, to + "Desktop", "/org/freedesktop/portal/desktop", to + "OpenURI", "OpenFile", body, "sha{sv}", 1)
+    file = os.open(sys.argv[1], os.O_RDONLY)
+    bus.sendmsg([asks], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, struct.pack("i", file))])
+    os.close(file)
+    answered()
+    up = threading.Timer(0.5, print, ["up"], {"flush": True})
+    up.daemon = True
+    up.start()
+    fields = b""
+    while b"Response\\0" not in fields:
+        _, fields, said_so, order = heard()
+    if up.finished.is_set() or struct.unpack(order + "I", said_so[:4])[0] != 2:
+        sys.exit(0)
+    up.cancel()
+sys.exit(1)`;
 
 /**
  * The command that has `platform` ask the person which app opens `target`,
@@ -293,9 +302,8 @@ export const chooserFor = (
   return hasDisplay(env)
     ? {
         command: "python3",
-        args: ["-I", "-c", portalChooser],
+        args: ["-I", "-c", portalChooser, target],
         reads: true,
-        hands: target,
         asks: "says",
       }
     : new NoDisplay();
@@ -305,41 +313,31 @@ export const chooserFor = (
 export const runLaunch = async (launch: Launch | Error): Promise<void> => {
   if (launch instanceof Error) throw launch;
   const { BROWSER: _ignored, ...env } = process.env;
-  const file = launch.hands === undefined ? undefined : await fs.promises.open(launch.hands);
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const child = spawn(launch.command, launch.args, {
-        stdio: [
-          "ignore",
-          launch.asks === "says" ? "pipe" : "ignore",
-          "ignore",
-          ...(file === undefined ? [] : [file.fd]),
-        ],
-        windowsVerbatimArguments: launch.verbatim === true,
-        env,
-      });
-      const up = () => {
-        clearTimeout(timer);
-        child.unref();
-        resolve();
-      };
-      const late = () => {
-        child.kill();
-        reject(new Error(`${launch.command} showed nothing in time`));
-      };
-      const timer = launch.asks ? setTimeout(late, ASK_MS) : setTimeout(up, LAUNCH_MS);
-      if (launch.asks === "starts") child.once("spawn", up);
-      child.stdout?.once("data", () => (child.stdout?.destroy(), up()));
-      child.once("error", (e) => (clearTimeout(timer), reject(e)));
-      child.once("close", (code) => {
-        clearTimeout(timer);
-        if (code === 0 || !launch.reads) resolve();
-        else reject(new NotTaken(launch.command, code));
-      });
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn(launch.command, launch.args, {
+      stdio: ["ignore", launch.asks === "says" ? "pipe" : "ignore", "ignore"],
+      windowsVerbatimArguments: launch.verbatim === true,
+      env,
     });
-  } finally {
-    await file?.close();
-  }
+    const up = () => {
+      clearTimeout(timer);
+      child.unref();
+      resolve();
+    };
+    const late = () => {
+      child.kill();
+      reject(new Error(`${launch.command} showed nothing in time`));
+    };
+    const timer = launch.asks ? setTimeout(late, ASK_MS) : setTimeout(up, LAUNCH_MS);
+    if (launch.asks === "starts") child.once("spawn", up);
+    child.stdout?.once("data", () => (child.stdout?.destroy(), up()));
+    child.once("error", (e) => (clearTimeout(timer), reject(e)));
+    child.once("close", (code) => {
+      clearTimeout(timer);
+      if (code === 0 || !launch.reads) resolve();
+      else reject(new NotTaken(launch.command, code));
+    });
+  });
 };
 
 // The desktop xdg-utils' `xdg-open` and `xdg-mime` take this session for, by
