@@ -82,7 +82,9 @@ const hasDisplay = (env: NodeJS.ProcessEnv) =>
  * which reads `[` and `]` in a name such as `Title [id].mp4` as a character
  * class, and url.dll's FileProtocolHandler, which takes only letters of the
  * computer's own code page, so a Japanese or Cyrillic name on an English
- * Windows opened nothing.  On a Linux computer
+ * Windows opened nothing.  An address of an app's own (`obsidian://…`, percent-encoded,
+ * so in plain letters) goes the other way round: FileProtocolHandler opens
+ * it, and ShellExec_RunDLL does nothing and says nothing.  On a Linux computer
  * with no display, `xdg-open` falls back to `$BROWSER` or a text browser on
  * this computer, so there is none.
  */
@@ -113,7 +115,12 @@ export const launchFor = (
         }
       : {
           command: `${root}\\System32\\rundll32.exe`,
-          args: ["shell32.dll,ShellExec_RunDLL", target],
+          args: [
+            /^[a-z][a-z\d+.-]+:\/\//i.test(target)
+              ? "url.dll,FileProtocolHandler"
+              : "shell32.dll,ShellExec_RunDLL",
+            target,
+          ],
           reads: false,
         };
   }
