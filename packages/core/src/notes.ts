@@ -183,9 +183,10 @@ export const stemOf = (title: string, folder: string, platform: NodeJS.Platform)
 /** The person's own words at a moment, as `momentsIn` reads them: `text` has no empty line, and `picture` is a file beside the note. */
 const ownWords = (at: number, text: string, picture: string | undefined) =>
   `*${clock(at)}* ${text}\n${picture === undefined ? "" : `![](${addressOf(picture)})\n`}`;
-// A bracket in it could end the address early.
-const addressOf = (name: string) =>
-  encodeURIComponent(name).replaceAll("(", "%28").replaceAll(")", "%29");
+// Obsidian reads back only what `encodeURI` writes: `%26` or `%2C` stays as it is,
+// and it finds no such file.  `#` and `?`, which would end the name, are in none
+// (`stemOf`).  A bracket in it could end the address early.
+const addressOf = (name: string) => encodeURI(name).replaceAll("(", "%28").replaceAll(")", "%29");
 const AT = String.raw`[*_](${time})[*_]`;
 const OWN = new RegExp(String.raw`^${AT}[ \t]*([\s\S]*)$`, "u");
 const SAID = new RegExp(String.raw`^([\s\S]*)${AT}$`, "u");

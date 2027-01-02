@@ -229,7 +229,7 @@ it.effect(
   "the person's own words at a moment go to the note with the picture shown there, and the note as it is in their folder says what the page shows: what they changed, added or took out there, and the lines they saved, but no answer and no file that isn't the note's picture",
   () =>
     Effect.gen(function* () {
-      const title = "Brushes (and) paper";
+      const title = "Brushes (and) paper, pen & ink + 2 = $5 @ home; 100%";
       const { notes, save, line, folder, read, at } = yield* setup(title);
       const item = { site: "youtube", id: "a" };
       const name = `${title}.md`;
@@ -242,8 +242,8 @@ it.effect(
       yield* save("a", { at: 4000, text: "Cold-pressed, 300 g" });
       yield* save("a", line(second));
       yield* save("a", { answer: "said" });
-      expect(read(name).slice(top.length + 2)).toMatch(
-        /^\*0:09\* Hold it \*\*far\*\* from the tip\nand relax\n!\[\]\(Brushes%20%28and%29%20paper%200-09\.jpg\)\n\n\*0:04\* Cold-pressed, 300 g\n/,
+      expect(read(name).split("\n---\n\n")[1]).toMatch(
+        /^\*0:09\* Hold it \*\*far\*\* from the tip\nand relax\n!\[\]\(Brushes%20%28and%29%20paper,%20pen%20&%20ink%20\+%202%20=%20\$5%20@%20home;%20100%25%200-09\.jpg\)\n\n\*0:04\* Cold-pressed, 300 g\n/,
       );
       expect(yield* notes.of(item)).toEqual({
         path: at(name),
