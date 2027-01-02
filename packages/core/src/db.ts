@@ -593,6 +593,11 @@ const roomToWriteBack = (sql: SqlClient.SqlClient, file: string) =>
     if (typeof free === "number" && free < needs)
       return yield* new DriveFull({ missing: needs - free });
   });
+
+// Whether SQLite found the file damaged: SQLITE_CORRUPT or SQLITE_NOTADB.
+const isDamaged = (cause: Cause.Cause<unknown>) =>
+  [11, 26].includes(sqliteCode(Cause.squash(cause)) ?? 0);
+
 // What an upgrade needs beside the room its copy and its log take, for what
 // the core writes as it starts.
 const SPARE = 10_000_000;
@@ -772,11 +777,15 @@ export const openDatabase = (
         Effect.catchCause((cause) =>
           Effect.andThen(
             Effect.logError("migration_failed", `from schema ${schema}: ${Cause.pretty(cause)}`),
-            Effect.map(
-              noRoom(cause, file, sql, backup),
-              (full): BootFailure =>
-                full ?? { code: "migration_failed", params: { schema, backup } },
-            ),
+            // A damaged database is the boot's to name (`failureOf`): the
+            // update isn't at fault, and the copy holds the same damage.
+            isDamaged(cause)
+              ? Effect.failCause(cause)
+              : Effect.map(
+                  noRoom(cause, file, sql, backup),
+                  (full): BootFailure =>
+                    full ?? { code: "migration_failed", params: { schema, backup } },
+                ),
           ),
         ),
       );
