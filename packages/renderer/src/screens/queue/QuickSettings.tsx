@@ -1,7 +1,7 @@
 // The profile and what a paste changes from it: Watch's settings line
 // (`QuickSettings`), with a line under it saying why the profile applies
-// (`SiteProfile.tsx`), and the add bar's two tiles, the profile's
-// (`ProfilePicker`) and Just this once under it. The line holds the profile's
+// (`SiteProfile.tsx`), and on the add bar the profile's row (`ProfilePicker`,
+// with the quick profiles of `QuickProfiles.tsx`) and Just this once. The line holds the profile's
 // picker and, beside it, Just this once; then only what the paste changes from
 // the profile, each value a link that opens its options and the way back, then
 // Save ▾. On the add bar Just this once itself shows the values, so the bar is
@@ -74,6 +74,7 @@ import {
 } from "@/view/choices";
 import { profileGives } from "@/view/paste";
 import { usePins } from "@/view/pins";
+import { useQuickProfiles } from "@/view/quickProfiles";
 import { activeProfileOf, profileName } from "@/view/profile";
 import { useLineText } from "@/view/refused";
 import type { LineId, PasteSite, ProfileLine } from "@/view/siteProfile";
@@ -91,6 +92,7 @@ import {
 } from "@/view/subtitlesWhere";
 import { choiceNames } from "@/view/value";
 import { rowTile } from "./AddTiles";
+import { QuickProfiles } from "./QuickProfiles";
 import { PerSitePicker, ProfileWhy, useChip, useScope, useYours } from "./SiteProfile";
 
 type Choices = Plan["planned"][number]["choices"];
@@ -288,6 +290,10 @@ function useSetting(
  */
 type PasteProfile = {
   readonly line: ProfileLine;
+  /** The one picked, from the press on, while `line` is still the last plan's. */
+  readonly named?: string | undefined;
+  /** The pick was just taken back, while `line` still names it. */
+  readonly wentBack?: boolean | undefined;
   /** Where the one pasted page's media is embedded from, when it is. */
   readonly embeddedFrom?:
     | { readonly host: string; readonly entryWord: string; readonly page: string }
@@ -434,14 +440,19 @@ export function useShownProfile(line: ProfileLine) {
   return line.kind === "one" ? (line.profile ?? yours) : undefined;
 }
 
-/** The picker of a paste's profile, or of each site's where its links get different ones; `tile`: the add bar's tile. */
+/**
+ * The picker of a paste's profile, or of each site's where its links get
+ * different ones.  `tile`: the add bar's row, the device's own profile and the
+ * quick ones, each picked with one press, before the arrow that opens it; with
+ * no quick one, a tile of the profile alone that does.
+ */
 export function ProfilePicker({
   profile,
   downloads,
   tile,
   onOpenChange,
 }: {
-  profile: Pick<PasteProfile, "line" | "onPick" | "onSite">;
+  profile: Pick<PasteProfile, "line" | "named" | "wentBack" | "onPick" | "onBack" | "onSite">;
   /** Which downloads a pick reaches. */
   downloads: number | "list";
   tile?: boolean | undefined;
@@ -451,27 +462,67 @@ export function ProfilePicker({
   const shown = useShownProfile(line);
   const chip = useChip();
   const scope = useScope();
-  return line.kind === "perSite" ? (
-    <PerSitePicker
-      tile={tile}
-      line={line}
-      downloads={downloads}
-      onSite={profile.onSite}
-      onPick={profile.onPick}
-      onOpenChange={onOpenChange}
-    />
-  ) : (
-    <ProfileSwitcher
-      grouped
-      tile={tile}
-      own={{
-        value: shown ?? "",
-        onPick: profile.onPick,
-        ...(downloads === "list" ? {} : { downloads }),
-        ...(line.sites.length === 0 && line.from === "yours" ? {} : { chip: chip(line) }),
-        ...scope(downloads),
+  const usual = useStore().prefs.activeProfile;
+  const pinned = useQuickProfiles()?.keys ?? [];
+  // As it was while the menu is open, whose pins change it: the menu hangs from it.
+  const [open, setOpen] = useState(false);
+  const quick = useHeld(
+    pinned.some((key) => key !== usual),
+    open,
+  );
+  const heard = (now: boolean) => {
+    setOpen(now);
+    onOpenChange(now);
+  };
+  const button = tile !== true ? undefined : quick && usual !== undefined ? "arrow" : "whole";
+  const picker =
+    line.kind === "perSite" ? (
+      <PerSitePicker
+        tile={button}
+        line={line}
+        downloads={downloads}
+        onSite={profile.onSite}
+        onPick={profile.onPick}
+        onOpenChange={heard}
+      />
+    ) : (
+      <ProfileSwitcher
+        grouped
+        tile={button}
+        own={{
+          value: shown ?? "",
+          onPick: profile.onPick,
+          ...(downloads === "list" ? {} : { downloads }),
+          ...(line.sites.length === 0 && line.from === "yours" ? {} : { chip: chip(line) }),
+          ...scope(downloads),
+        }}
+        onOpenChange={heard}
+      />
+    );
+  if (tile !== true) return picker;
+  const named = line.kind === "one" ? profile.named : undefined;
+  const picked = named !== undefined || (line.kind === "one" && line.from === "download");
+  // What they get with no pick: before any link, which has no line yet, the device's own.
+  const gets =
+    line.kind !== "one"
+      ? undefined
+      : line.from !== "download"
+        ? shown
+        : (line.gets ?? (line.sites.length === 0 ? usual : undefined));
+  // Lit from the press on, either way.
+  const now = named ?? (profile.wentBack === true ? gets : undefined) ?? shown;
+  return (
+    <QuickProfiles
+      usual={quick ? usual : undefined}
+      pinned={pinned}
+      now={now}
+      site={line.kind === "perSite" || (line.from === "site" && now === shown)}
+      onPick={(key) => {
+        // The lit one pressed again, or the one they get anyway, is the way back from a pick.
+        if (key !== undefined && key !== gets) profile.onPick(key);
+        else if (picked) profile.onBack();
       }}
-      onOpenChange={onOpenChange}
+      menu={picker}
     />
   );
 }

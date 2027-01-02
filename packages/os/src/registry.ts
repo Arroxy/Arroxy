@@ -42,7 +42,7 @@ export const registryValue = (lines: string, name: string): string | undefined =
 
 /**
  * The text values of the first key in a `reg export` file's text, in the
- * lines `reg query` prints.  REG_SZ is quoted with `\\` and `\"` escaped, or
+ * lines `reg query` prints, its default value named `(Default)`.  REG_SZ is quoted with `\\` and `\"` escaped, or
  * `hex(1):` when its data has no single string; REG_EXPAND_SZ is `hex(2):`;
  * both hex forms are UTF-16LE bytes ending in NULs, wrapped over lines that
  * end in `\`.  Values of other types are left out.
@@ -59,9 +59,9 @@ export const registryLines = (text: string): string => {
     }
     while (line.endsWith("\\") && i + 1 < lines.length)
       line = line.slice(0, -1) + lines[++i]!.trim();
-    const m = /^"((?:[^"\\]|\\.)*)"=(.*)$/.exec(line);
+    const m = /^(?:"((?:[^"\\]|\\.)*)"|@)=(.*)$/.exec(line);
     if (m === null) continue;
-    const name = m[1]!.replace(/\\(.)/g, "$1");
+    const name = (m[1] ?? "(Default)").replace(/\\(.)/g, "$1");
     const raw = m[2]!;
     const sz = /^"((?:[^"\\]|\\.)*)"$/.exec(raw);
     if (sz !== null) out.push(`    ${name}    REG_SZ    ${sz[1]!.replace(/\\(.)/g, "$1")}`);

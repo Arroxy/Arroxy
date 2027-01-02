@@ -1,0 +1,58 @@
+/* The app's own styles on the extension's pages. */
+@import "../../../renderer/src/index.css";
+@source "./*.tsx";
+@source "../../../renderer/src/components/ui";
+
+html,
+body {
+  min-height: 0;
+  height: auto;
+}
+/* A frame in a page is see-through around what it shows. */
+:is([data-view="menu"], [data-view="hide"], [data-view="card"]) {
+  overflow: clip;
+  /* Its body lets the shadow of what it holds out. */
+  &,
+  body {
+    background: transparent;
+  }
+}
+[data-view="popup"] body {
+  width: 400px;
+  background: var(--popover);
+}
+[data-view="window"] body,
+[data-view="window"] #root {
+  height: 100vh;
+  background: var(--popover);
+}
+/* The first page's answers come in one after another, then each shows what it does. */
+@media (prefers-reduced-motion: no-preference) {
+  .first-card {
+    animation: first-card 0.35s ease-out backwards;
+  }
+  .first-pop {
+    animation: first-pop 0.3s ease-out backwards;
+  }
+  .first-nudge {
+    animation: first-nudge 0.7s ease-in-out infinite alternate;
+  }
+}
+@keyframes first-card {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@keyframes first-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+@keyframes first-nudge {
+  to {
+    transform: scale(1.5);
+    opacity: 0.5;
+  }
+}

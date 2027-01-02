@@ -10,7 +10,13 @@ import { type Beside, makeTips } from "../src/tips.ts";
 import type { Downloaded } from "../src/uses.ts";
 import { openFresh } from "./fresh.ts";
 
-const quiet: Beside = { needPerson: 0, notices: [], downloads: true, inLine: false };
+const quiet: Beside = {
+  needPerson: 0,
+  notices: [],
+  downloads: true,
+  inLine: false,
+  extension: false,
+};
 const plain: Downloaded = { choices: {}, ownProfile: false, fromList: false, ofResult: false };
 
 // The tips over the database in `dir`, started as version `version` starts;
@@ -142,5 +148,34 @@ it.effect(
       expect(yield* due()).toBeUndefined();
       setting.on = true;
       expect(yield* due()).toBe("file");
+    }),
+);
+
+it.effect(
+  "the browser extension's tip comes only where a browser here can have it, New once one can, and never to who used it",
+  () =>
+    Effect.gen(function* () {
+      const update = (used: boolean) =>
+        Effect.gen(function* () {
+          const dir = tempFolder("tips");
+          yield* noon(1);
+          yield* Effect.scoped(open(dir, "1.4.0"));
+          yield* noon(2);
+          const { tips, due } = yield* open(dir, "1.4.1");
+          expect(yield* due()).toBe("file");
+          // As the extension sends a download the person pressed for.
+          if (used) {
+            yield* tips.called({
+              method: "add",
+              client: "extension",
+              payload: { inputs: [{ _tag: "link", url: "https://a.example/1" }] },
+              answer: { outcome: "changed" },
+            });
+            expect(yield* tips.used("person")).toEqual(["extension"]);
+          }
+          return yield* due({ extension: true });
+        });
+      expect(yield* update(false)).toBe("extension (new)");
+      expect(yield* update(true)).toBe("file");
     }),
 );

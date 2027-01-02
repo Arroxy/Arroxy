@@ -53,6 +53,14 @@ import { feedbackSend, feedbackText, noAddress } from "./feedback.ts";
 import { lineValueWords } from "./links.ts";
 import { askCommand, voteFeature, voteLanguage, voteText } from "./vote.ts";
 import { aiCommands } from "./ai.ts";
+import {
+  telegramCommands,
+  telegramLines,
+  telegramState,
+  webhookCommands,
+  webhookLines,
+  webhookState,
+} from "./telegram.ts";
 import { resetCommand } from "./reset.ts";
 import { importBring, importedParts, importText, noQuestion } from "./import.ts";
 import { goBackText, noWayBack } from "./go-back.ts";
@@ -673,6 +681,11 @@ const specialVerbs: { readonly [type: string]: { readonly [code: string]: string
     remove_folder: "take-out",
   },
   text_model: { get_model: "get", stop_model: "stop", remove_model: "remove" },
+  telegram_bot: {
+    new_telegram_code: "code", // a command of its own, which waits too (telegram.ts)
+    telegram_try_now: "try-now",
+    disconnect_telegram: "disconnect",
+  },
   ai_service: {
     check_service: "check",
     sign_in_service: "sign-in",
@@ -726,10 +739,12 @@ const translateSet = (where: Obj): Obj => ({
 });
 const aboutSubtitles =
   /^(subtitles\.(languages|sources|format|place)|extras\.subtitle.*|embed\.subtitles)$/;
+// Of one record each, which `show` prints.
+const alone: ReadonlySet<string> = new Set(["queue", "telegram_bot", "webhook"]);
 const ownSubcommands = (t: TypeInfo): ReadonlySet<string> =>
   new Set([
     ...(t.gets ? ["show"] : []),
-    ...(t.filters !== undefined && t.type !== "queue" ? ["list"] : []),
+    ...(t.filters !== undefined && !alone.has(t.type) ? ["list"] : []),
     ...(t.filters !== undefined && t.watches ? ["watch"] : []),
     ...(t.variants.some((v) => v.spec.length > 0) ? ["set"] : []),
     ...(t.type === "task" ? ["wait"] : []),
@@ -1960,7 +1975,7 @@ const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
   // are found, never got or watched.
   const commands: Array<Built> = t.gets ? [show] : [];
 
-  if (t.filters !== undefined && t.type !== "queue") {
+  if (t.filters !== undefined && !alone.has(t.type)) {
     const flags = fieldFlags(filters, listFixed);
     commands.push(
       Command.make(
@@ -2575,6 +2590,8 @@ const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
   if (t.type === "vote") commands.push(voteFeature, voteLanguage);
   if (t.type === "own_folder") commands.push(folderAdd);
   if (t.type === "ai_service") commands.push(...aiCommands);
+  if (t.type === "telegram_bot") commands.push(...telegramCommands);
+  if (t.type === "webhook") commands.push(...webhookCommands);
   if (t.type === "gate") commands.push(limitsSet, limitsReset);
   if (shelf !== undefined) commands.push(...shelf.more({ ref: refArg, refJson: refFlag, pick }));
   // The import's answer names groups and profiles, which `bring` takes.
@@ -2593,6 +2610,8 @@ const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
     if (a.code === "report_download") continue;
     // I understand is `arroxy terms`, which shows what is understood first.
     if (a.code === "understand") continue;
+    // `arroxy telegram code` makes it and waits for it.
+    if (a.code === "new_telegram_code") continue;
     // Its paths are for a player of the session that asks, which a command has none of.
     if (a.code === "play_file") continue;
     if (t.type === "profile" && a.code === "place_profile") {
@@ -3512,7 +3531,11 @@ const recordText = (
     return [`${named(noun, r["ref"] as Obj)}:`, ...passageLines(r)].join("\n");
   if (r["_tag"] === "lyrics") return lyricsLines(r).join("\n");
   const acts = placesOf(r);
-  const lines = [`${named(noun, r["ref"] as Obj)}: ${recordName(r, w)}`];
+  const lines = [
+    r["_tag"] === "telegram_bot" || r["_tag"] === "webhook"
+      ? headline(r, w)
+      : `${named(noun, r["ref"] as Obj)}: ${recordName(r, w)}`,
+  ];
   // A site page: who made it and when, then its first rows, or why the site
   // gave none, and the command that lists the rest.
   if (r["_tag"] === "site_page") {
@@ -3558,8 +3581,16 @@ const recordText = (
   else if (r["_tag"] === "own_folder") lines.push(...folderLines(r, w));
   else if (r["_tag"] === "text_model") lines.push(...modelLines(r, w));
   else if (r["_tag"] === "ai_service") lines.push(...aiLines(r, w));
+  else if (r["_tag"] === "telegram_bot") lines.push(...telegramLines(r));
+  else if (r["_tag"] === "webhook") lines.push(...webhookLines(r));
   else if (state.name !== undefined && r["maybeVisit"] !== true)
     lines.push(`  state: ${state.name}`);
+  if (r["_tag"] === "signin" && r["source"] === "extension")
+    lines.push(
+      `  ${say("signin.fromExtension", {
+        command: commandLine(["arroxy", "signin", "remove", String((r["ref"] as Obj)["site"])]),
+      })}`,
+    );
   if (typeof r["want"] === "string") lines.push(`  want: ${r["want"]}`);
   // What it offers isn't known yet, so its actions below may change.
   if (r["pending"] === true)
@@ -3969,6 +4000,10 @@ const recordText = (
   // How this computer goes out now, which the route's `system` value follows.
   const computer = r["computer"] as Obj | undefined;
   if (computer !== undefined) lines.push(`  this computer: ${computerWords(computer)}`);
+  // Where Arroxy's extension can be added, once a browser can reach this Arroxy.
+  const extension = r["extension"] as Obj | undefined;
+  if (extension !== undefined && typeof r["unsupported"] !== "string")
+    lines.push(...extensionLines(extension, r, w).map((l) => `  ${l}`));
   // Whom `set` reaches on a task's own choices.
   const reach = r["choicesReach"];
   if (typeof reach === "string") lines.push(`  set reaches: ${w.value("ChoicesReach", reach)}`);
@@ -4288,6 +4323,62 @@ const computerWords = (c: Obj) =>
     : c["_tag"] === "script"
       ? say("tree.computerScript", { command: "arroxy setting set route --value-url <address>" })
       : say("tree.computerDirect");
+// The feature a vote names to have the extension in a browser it hasn't come to.
+const browserWishes: { readonly [browser: string]: string } = {
+  edge: "extensionInEdge",
+  opera: "extensionInOpera",
+};
+// What the `browser_extension` record's `extension` says: each browser here,
+// with the page to open in it or why there is none, under what comes first.
+const extensionLines = (e: Obj, r: Obj, w: Wording) => {
+  const browsers = e["browsers"] as ReadonlyArray<Obj>;
+  const limit = e["limit"];
+  const on = ((r["spec"] as Obj | undefined)?.["value"] ?? r["shipped"]) !== false;
+  return [
+    ...(on
+      ? []
+      : [say("tree.extensionOff", { command: "arroxy setting set browser_extension true" })]),
+    ...(browsers.length === 0 ? [say("tree.extensionNoBrowser")] : []),
+    ...(typeof limit === "string" ? [w.value("ExtensionLimit", limit)] : []),
+    ...browsers.map((b) => {
+      const name = w.value("ExtensionBrowser", String(b["browser"]));
+      const sandbox = b["sandbox"];
+      const browser =
+        typeof sandbox === "string" ? `${name} (${w.value("BrowserSandbox", sandbox)})` : name;
+      const page = b["page"];
+      const reach = String(b["reach"]);
+      const share = b["share"] as Obj | undefined;
+      const wish = browserWishes[String(b["browser"])];
+      const otherStore =
+        b["otherStore"] === true ? [`  ${say("tree.extensionOtherStore", { browser: name })}`] : [];
+      if (share !== undefined)
+        return [
+          say(typeof page === "string" ? "tree.extensionShare" : "tree.extensionNoPage", {
+            browser,
+            files: (share["files"] as ReadonlyArray<string>).join(", "),
+            command: String(share["command"]),
+            page,
+          }),
+          ...otherStore,
+        ].join("\n  ");
+      return [
+        typeof page === "string"
+          ? say(b["unsure"] === true ? "tree.extensionUnsure" : "tree.extensionAdd", {
+              browser,
+              page,
+            })
+          : `${browser}: ${reach === "sandboxed" || reach === "coming" ? w.value("BrowserReach", reach) : say("tree.extensionNoPage")}`,
+        ...(typeof page === "string" && reach === "asks"
+          ? [`  ${w.value("BrowserReach", reach)}`]
+          : []),
+        ...otherStore,
+        ...(typeof page === "string" || reach === "sandboxed" || wish === undefined
+          ? []
+          : [`  ${say("tree.extensionVote", { command: `arroxy vote feature ${wish}` })}`]),
+      ].join("\n  ");
+    }),
+  ];
+};
 // What Arroxy tried, a line for each turn, the first labelled.
 const triedLines = (turns: ReadonlyArray<string>) =>
   turns.map((t, i) => (i === 0 ? `  tried: ${t}` : `         ${t}`));
@@ -4476,7 +4567,11 @@ export const headline = (r: Obj, w: Wording) =>
     ? gateLimits(r)[0]!
     : r["_tag"] === "ai_service"
       ? `${recordName(r, w)}: ${aiState(r, w)}`
-      : `${recordName(r, w)}${r["_tag"] === "setting" ? `: ${settingValueOf(r, w)}` : ""}`;
+      : r["_tag"] === "telegram_bot"
+        ? `${recordName(r, w)}: ${telegramState(r)}`
+        : r["_tag"] === "webhook"
+          ? `${recordName(r, w)}: ${webhookState(r)}`
+          : `${recordName(r, w)}${r["_tag"] === "setting" ? `: ${settingValueOf(r, w)}` : ""}`;
 
 // One command per record type the core serves.
 export const fromSchema = (view: SchemaView): ReadonlyArray<Built> =>

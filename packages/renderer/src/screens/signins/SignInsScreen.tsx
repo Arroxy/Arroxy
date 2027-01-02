@@ -59,6 +59,7 @@ import { NoticeLine } from "@/components/notice";
 import { SettingRow, settingValue } from "@/screens/settings/SettingsScreen";
 import { useAct, useActionText } from "@/view/action";
 import { useEdit } from "@/view/edit";
+import { isFromExtension } from "@/view/extension";
 import { reportNotices } from "@/view/report";
 import { useGo } from "@/view/nav";
 import { ExploreData } from "./ExploreData";
@@ -559,6 +560,9 @@ function SignInRow({ r, shown }: { r: SignIn; shown: boolean }) {
               <span className="text-xs text-muted-foreground">{x.t("signIns.useTitle")}</span>
               <UsePicker r={r} site={site} />
             </div>
+            {isFromExtension(r) ? (
+              <p className="text-xs text-muted-foreground">{x.t("signIns.fromExtension")}</p>
+            ) : null}
             <div className="flex flex-wrap gap-2 border-t pt-3">
               <SignInActions r={r} site={site} size="sm" after={() => setOpen(false)} />
             </div>

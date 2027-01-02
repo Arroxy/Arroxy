@@ -38,7 +38,14 @@ interface Item {
   readonly revision?: string;
 }
 
-export const ownedTypes = ["text_model", "ai_service", "ai_chat", "ai_answer"] as const;
+export const ownedTypes = [
+  "text_model",
+  "ai_service",
+  "ai_chat",
+  "ai_answer",
+  "telegram_bot",
+  "webhook",
+] as const;
 export type OwnedType = (typeof ownedTypes)[number];
 export const isOwned = (tag: unknown): tag is OwnedType =>
   (ownedTypes as ReadonlyArray<unknown>).includes(tag);
@@ -88,6 +95,8 @@ export const makeOwnedFront = (deps: {
     ai_service: parts.ai.records,
     ai_chat: parts.ask.chats,
     ai_answer: parts.ask.answers,
+    telegram_bot: parts.telegram.records,
+    webhook: parts.webhook.records,
   };
 
   // An offer as the record's action.
@@ -127,12 +136,13 @@ export const makeOwnedFront = (deps: {
     });
   // Its revision is of what a list says of it, so `get`, `find` and a watch give
   // the same one, and a write that names it is checked against that.  An agent's
-  // lacks what is the person's, and has the same revision.
+  // lacks what is the person's, and its revision is of what is left, or it could
+  // try guesses of the rest against it.
   const record = (type: OwnedType, key: string, whole: boolean, agent: boolean) =>
     Effect.gen(function* (): Effect.fn.Return<Obj | undefined, SqlError> {
-      const listed = yield* read(type, key, false);
+      const listed = yield* read(type, key, false, agent);
       if (listed === undefined) return undefined;
-      const said = whole || agent ? yield* read(type, key, whole, agent) : listed;
+      const said = whole ? yield* read(type, key, whole, agent) : listed;
       const digest = createHash("sha256").update(JSON.stringify(listed)).digest("hex");
       return said && { ...said, revision: digest.slice(0, 16) };
     });
@@ -408,7 +418,7 @@ export const makeOwnedFront = (deps: {
       if (type === "ai_service" && item.ref["id"] === undefined)
         return yield* it.write(undefined, patch, by, dryRun);
       const key = it.keyOf(item.ref);
-      const before = yield* record(type, key, false, false);
+      const before = yield* record(type, key, false, by.agent === true);
       if (before === undefined) return { _tag: "skipped", code: "not_found", params: {} } as Did;
       if (item.revision !== undefined && item.revision !== before["revision"])
         return { _tag: "skipped", code: "changed_since", params: {} } as Did;
@@ -612,6 +622,12 @@ export const makeOwnedFront = (deps: {
       }),
     /** What Reset Arroxy's sign-ins part takes of theirs (ai.ts). */
     accounts: { held: parts.ai.held, forget: parts.ai.forget },
+    /** And of the Telegram bot's (telegram.ts). */
+    bot: { held: parts.telegram.held, forget: parts.telegram.forget },
+    /** What the bot tells the person on the queue's record. */
+    botNotice: { now: parts.telegram.notice, dismiss: parts.telegram.dismiss },
+    /** And of the web address the core calls (webhook.ts). */
+    webhook: { held: parts.webhook.held, forget: parts.webhook.forget },
     settled: texts.settled,
     fileAt: files.fileAt,
     busy: () => texts.busy(),

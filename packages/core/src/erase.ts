@@ -34,8 +34,8 @@ interface Work {
   readonly does: "log" | "whole" | "copy";
   readonly whole: boolean;
 }
-// Explore's cookies, the only ones the database holds, are the rows of
-// `signins_pushed` (signins.ts).
+// The cookies the database holds are the rows of `signins_pushed` (signins.ts)
+// and `signins_extension` (extensionSignIns.ts).
 const script = `
 const { workerData: { file, does, whole }, parentPort } = require("node:worker_threads");
 const { DatabaseSync } = require("node:sqlite");
@@ -48,15 +48,18 @@ const room = (needs) => {
   const { bavail, bsize } = fs.statfsSync(file);
   if (bavail * bsize < needs * fs.statSync(file).size) throw new Error("the drive has no room");
 };
-const holds = (db) =>
-  db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'signins_pushed'").get() !== undefined &&
-  db.prepare("SELECT 1 FROM signins_pushed").get() !== undefined;
+const holding = (db) =>
+  ["signins_pushed", "signins_extension"].filter(
+    (table) =>
+      db.prepare("SELECT 1 FROM sqlite_master WHERE name = ?").get(table) !== undefined &&
+      db.prepare("SELECT 1 FROM " + table).get() !== undefined,
+  );
 const copy = () => {
   fs.chmodSync(file, 0o600);
   const made = file + ".new";
   fs.rmSync(made, { force: true });
   const needed = using(file, (db) => {
-    if (!whole && !holds(db)) return false;
+    if (!whole && holding(db).length === 0) return false;
     room(1.1);
     db.prepare("VACUUM INTO ?").run(made);
     return true;
@@ -64,7 +67,7 @@ const copy = () => {
   if (!needed) return;
   using(made, (db) => {
     db.exec("PRAGMA secure_delete = ON");
-    if (holds(db)) db.exec("DELETE FROM signins_pushed");
+    for (const table of holding(db)) db.exec("DELETE FROM " + table);
   });
   fs.chmodSync(made, 0o600);
   const fd = fs.openSync(made, "r+");

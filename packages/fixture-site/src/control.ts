@@ -19,6 +19,7 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import * as http from "node:http";
 import type * as net from "node:net";
+import type { Telegram } from "./telegram.ts";
 import { HOST, ownHost, SIBLINGS, type SessionCookie, type Site } from "./site.ts";
 
 export interface Lever {
@@ -28,13 +29,18 @@ export interface Lever {
   // What pulling it answers; throws `Refused` for arguments it doesn't take.
   // `accounts`: the sessions the `sign-in` lever opened, by own host and
   // account (`accountKey`).  `host`: the own host `--host` named, else `HOST`.
+  // `telegram`: the stand-in of Telegram beside the site, where there is one.
   readonly pull: (
     site: Site,
     args: ReadonlyArray<string>,
     accounts: Map<string, Array<SessionCookie>>,
     host: string,
+    telegram: Telegram | undefined,
   ) => unknown;
 }
+
+/** Who writes to the bot by the `telegram` lever. */
+const SAM = { id: 5_000_000_001, first_name: "Sam", username: "sam_w" };
 
 const accountKey = (host: string, account: string) => JSON.stringify([host, account]);
 
@@ -166,6 +172,32 @@ export const levers: Readonly<Record<string, Lever>> = {
       if (mode !== "answers" && mode !== "none" && mode !== "down")
         throw new Refused("answers, none or down");
       site.lrclib(mode);
+    },
+  },
+  telegram: {
+    usage: "(key | new-key | says <text> | stops | messages | taken (on | off))",
+    doc: "the stand-in of Telegram: gives the bot's key, or makes another; Sam writes to the bot, or stops it; what it wrote to him; and another program takes its messages",
+    pull: (_site, args, _accounts, _host, telegram) => {
+      if (telegram === undefined) throw new Refused("no Telegram runs beside this site");
+      const sam = telegram.person(SAM);
+      const [what, said] = taking(args, 1, 2);
+      switch (what) {
+        case "key":
+          return telegram.key();
+        case "new-key":
+          return telegram.newKey();
+        case "says":
+          return sam.says(named(said, "text"));
+        case "stops":
+          return sam.stops();
+        case "messages":
+          return sam.messages().map((m) => m.text);
+        case "taken":
+          if (said !== "on" && said !== "off") throw new Refused("taken: on or off");
+          return telegram.trouble(said === "on" ? "webhook" : "none");
+        default:
+          throw new Refused("one of those");
+      }
     },
   },
   "feedback-received": {
@@ -301,7 +333,7 @@ export interface Control {
 }
 
 /** Serves `site`'s levers on a loopback port of their own, for `controlClient`. */
-export const serveControl = async (site: Site): Promise<Control> => {
+export const serveControl = async (site: Site, telegram?: Telegram): Promise<Control> => {
   const accounts = new Map<string, Array<SessionCookie>>();
   const token = randomBytes(32).toString("hex");
   const expected = Buffer.from(`Bearer ${token}`);
@@ -338,7 +370,7 @@ export const serveControl = async (site: Site): Promise<Control> => {
         }
         try {
           const { rest, host } = hostIn(args, lever.hosted === true);
-          json(res, 200, { result: lever.pull(site, rest, accounts, host) ?? null });
+          json(res, 200, { result: lever.pull(site, rest, accounts, host, telegram) ?? null });
         } catch (e) {
           if (e instanceof Refused)
             json(res, 400, { error: `${String(asked.lever)} ${lever.usage}: ${e.message}`.trim() });

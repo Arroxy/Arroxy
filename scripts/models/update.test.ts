@@ -20,6 +20,7 @@ it("lists every file each language's engine asks for, in a list a core reads who
       refused: [],
       orders: {},
       consentRegions: [],
+      extensionStores: [],
     }),
   );
   expect(decoded._tag === "ok" && decoded.list.models).toEqual(models);
@@ -43,6 +44,7 @@ it("lists the programs that run the models for the Arroxys that have a use for t
     refused: [],
     orders: {},
     consentRegions: [],
+    extensionStores: [],
   } as const;
   const file = (archive: string) => ({ archive, size: 1, sha256: "0".repeat(64) });
   const after = withPrograms(before, {

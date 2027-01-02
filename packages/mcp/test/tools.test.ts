@@ -1300,6 +1300,30 @@ it("asks the person before downloads are tried again as their account, naming ev
   expect(edits(sent).at(-1)!.payload.batch).toEqual([
     { ref, patch: { tryAt: "now", accountOk: ["youtube", "vimeo"] } },
   ]);
+  // For what was added in the browser it says why it asks, and whose sign-in, and the yes is to that one.
+  const asked = { elsewhere: true, source: "extension", account: "ann's" };
+  const { core: browser, sent: later } = recording(({ payload }) => ({
+    results: payload.batch.map((item: any) =>
+      item.patch.accounts?.includes("ann's") === true
+        ? { ref: item.ref, outcome: "changed", skipped: [] }
+        : {
+            ref: item.ref,
+            outcome: "refused",
+            skipped: ["container", "private"].map((because) => ({
+              code: "account_unconfirmed",
+              params: { site: "youtube", command: "c", ...asked, because },
+            })),
+          },
+    ),
+  }));
+  const own = { tryAt: "now", accountOk: ["youtube"], accounts: ["ben's"] };
+  const from = { edit: { batch: [{ ref, patch: own }] } };
+  const why = await asks(from, browser, forms, "write");
+  expect(patchOf(later)).toEqual({ tryAt: "now", accountOk: [] });
+  expect(why.form.message).toMatch(/another profile.*private window.*from your browser/);
+  const yes = { action: "accept", content: { try_with_account: "change" } };
+  await run("write", from, browser, response(why.state, yes as never));
+  expect(edits(later).at(-1)!.payload.batch[0].patch).toEqual({ ...own, accounts: ["ann's"] });
   const two = ["1", "2"].map((id) => ({ ref: { _tag: "task", id }, patch: { tryAt: "now" } }));
   const both = await run("write", { edit: { batch: two } }, c, forms);
   expect(both.result.structuredContent.results).toHaveLength(2);

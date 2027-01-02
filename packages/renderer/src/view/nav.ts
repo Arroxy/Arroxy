@@ -22,7 +22,7 @@ export type Screen =
   // A checkout's app's contact sheet (dev/Scenarios.tsx), never in a package's.
   | "scenarios";
 /** Where on a screen to land, such as the profile a pencil edits. */
-/** `settings`: `about`, `updates`, `appearance`, `sidebar`, `ai` and `speed`, the pages that hold them; `hotkey` and `command`, the rows of the shortcut and of the `arroxy` command; `choice.<key>`, that one of the user's defaults; `route`, the proxy's row; `encoders`, the row that converts on the graphics card; `asks.vote`, the switch of a vote's question; `links`, Profiles for links; `site_key.<site>`, that site's own key's row. */
+/** `settings`: `about`, `updates`, `appearance`, `sidebar`, `ai`, `extension` and `speed`, the pages that hold them; `hotkey` and `command`, the rows of the shortcut and of the `arroxy` command; `choice.<key>`, that one of the user's defaults; `route`, the proxy's row; `encoders`, the row that converts on the graphics card; `asks.vote`, the switch of a vote's question; `links`, Profiles for links; `site_key.<site>`, that site's own key's row. */
 /** `coming`: the id of the coming entry (view/coming.ts) whose page shows. */
 export type At = {
   readonly profile?: string;
@@ -84,8 +84,10 @@ export type SettingsAt =
   | "links"
   | "ai"
   | "updates"
+  | "telegram"
   | "appearance"
   | "sidebar"
+  | "extension"
   | "speed"
   | "limits"
   | "hotkey"

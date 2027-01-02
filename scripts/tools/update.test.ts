@@ -46,6 +46,7 @@ const list = (versions: ReadonlyArray<string>, more: Partial<Manifest> = {}): Ma
   expires: "2027-01-20T00:00:00Z",
   hosts: ["https://a.test"],
   consentRegions: [],
+  extensionStores: [],
   tools: { "yt-dlp": { versions: versions.map(at) } },
   refused: [],
   orders: {},
@@ -325,8 +326,9 @@ describe("who is given a new version", () => {
       refused: ["example\\.org"],
       orders: { "a.test": 1 },
       consentRegions: ["BR", "JP"],
+      extensionStores: ["edge"] as const,
     };
-    const before = list([OLD], { consentRegions: ["BR"] });
+    const before = list([OLD], { consentRegions: ["BR"], extensionStores: ["firefox", "edge"] });
     expect(withSettings(before, main)).toEqual({ ...before, ...main });
     expect(() => withSettings(before, { ...main, consentRegions: ["JP"] })).toThrow("asks in BR");
   });

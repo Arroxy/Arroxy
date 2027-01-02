@@ -34,13 +34,13 @@ type ViewTip = Exclude<View, "cards">;
 /** Whether the tip is of another view of Downloads, which its button turns on. */
 const isViewTip = (id: Tip): id is ViewTip => id === "line" || id === "table";
 
-/** Told only where Arroxy's own window is: a browser has no Explore, no shortcut for every app and no Sleep when done. */
-const inApp: ReadonlySet<Tip> = new Set(["explore", "shortcut", "sleep"]);
+/** Told only where Arroxy's own window is: a browser has no Explore, no shortcut for every app and no Sleep when done, and may be on another computer than the one the extension reaches. */
+const inApp: ReadonlySet<Tip> = new Set(["explore", "extension", "shortcut", "sleep"]);
 
 const tried = { line: readLineSeen, table: readHinted } as const;
 
 /** Those whose words say less where the bubble's arrow shows the control they are of. */
-const shorter = ["sound", "several_links", "start_time", "agent", "sleep"] as const;
+const shorter = ["sound", "several_links", "start_time", "agent", "sleep", "extension"] as const;
 const isShorter = (id: Tip): id is (typeof shorter)[number] =>
   (shorter as ReadonlyArray<Tip>).includes(id);
 

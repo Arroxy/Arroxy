@@ -7,6 +7,7 @@ import { Page } from "@/components/page";
 import { useText } from "@/i18n";
 import { useOff } from "@/store";
 import { COMING, comingOf, stillComing } from "@/view/coming";
+import { useOffersExtension } from "@/view/extension";
 import type { At, Screen } from "@/view/nav";
 import { WantThis } from "./WantThis";
 
@@ -44,7 +45,9 @@ export function ComingPage({
   const x = useText();
   const entry = (id === undefined ? undefined : comingOf(id)) ?? COMING[0];
   const off = useOff();
-  const others = stillComing(off).filter((c) => c.stage === entry.stage && c.id !== entry.id);
+  const others = stillComing(off, useOffersExtension()).filter(
+    (c) => c.stage === entry.stage && c.id !== entry.id,
+  );
   const name = x.t(`coming.${entry.id}.name`);
   return (
     <Page title={name}>

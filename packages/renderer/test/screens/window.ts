@@ -5,6 +5,7 @@
 import { existsSync } from "node:fs";
 import { type Browser, chromium, type Locator, type Page } from "playwright";
 import { expect as playwrightExpect } from "playwright/test";
+import { withoutBanners } from "../../../../scripts/mac-banners.ts";
 
 /**
  * How long a screen check, a journey's action (journey.ts) and a wait on the
@@ -40,7 +41,11 @@ export async function launch(more: ReadonlyArray<string> = []): Promise<Browser>
   if (process.platform === "linux" && existsSync("/usr/bin/chromium"))
     return chromium.launch({ executablePath: "/usr/bin/chromium", args });
   if (process.platform === "win32") return chromium.launch({ channel: "msedge", args });
-  if (process.platform === "darwin") return chromium.launch({ channel: "chrome", args });
+  if (process.platform === "darwin")
+    return chromium.launch({
+      channel: "chrome",
+      args: [...args, ...(await withoutBanners(chromium))],
+    });
   throw new Error(
     "The screen checks need Chromium: run `pnpm exec playwright install chromium` in packages/renderer",
   );

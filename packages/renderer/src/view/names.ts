@@ -2,7 +2,7 @@
 // site has got with them.
 import type { PastedName } from "@arroxy/client/pasted-names";
 import type { Add, Task } from "../store.ts";
-import { momentary } from "./siteWait.ts";
+import { momentary } from "@arroxy/client/status";
 import { questionOf, waitOf } from "./task.ts";
 
 /** What a paste holds, which words it: links alone, or names with any links beside them. */

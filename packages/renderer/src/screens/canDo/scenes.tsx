@@ -15,7 +15,7 @@
 // The videos, their makers and what is said in them are the loops' own
 // (`canDo.play`).
 import type { ReactNode } from "react";
-import { Copy, Download, ExternalLink, type LucideIcon, Wand2 } from "lucide-react";
+import { Check, Copy, Download, ExternalLink, type LucideIcon, Wand2 } from "lucide-react";
 import { lengthText } from "@arroxy/client/length";
 import { startTimeTyped } from "@arroxy/client/startTime";
 import type { Feature } from "@arroxy/contract/features";
@@ -139,7 +139,6 @@ const aims = {
   download: "[data-aim=download] button",
   /** The Download's ▾. */
   more: "[data-aim=download] button + button",
-  profile: "[data-add-bar] [data-names]",
   chooseFirst: "[data-aim=choose] button",
   several: "[data-aim=several] button",
   /** The picked item of another app's menu. */
@@ -410,6 +409,53 @@ export const scenes: Record<Feature, Scene> = {
       };
     },
   },
+  extension: {
+    length: 9000,
+    still: 2600,
+    play: (t, x) => {
+      const { bread } = things(x);
+      const here = share(t, 2600, 6800);
+      return {
+        above: {
+          name: "video.example",
+          body: (
+            <div className="flex h-36 items-center gap-4 px-5">
+              <span className="relative shrink-0">
+                <img
+                  src={pictureOf(bread.id)}
+                  alt=""
+                  className="aspect-video h-28 rounded-md object-cover"
+                />
+                {/* The extension's own button, in its own colours (packages/extension/src/frame/button.css). */}
+                <span
+                  data-aim="web"
+                  className="absolute end-2 top-2 flex h-7 items-center gap-1.5 rounded-full bg-[#2a55cf] px-2.5 text-xs font-semibold text-white shadow-md ring-1 ring-white/20"
+                >
+                  {t < 6800 ? <Download className="size-3.5" /> : <Check className="size-3.5" />}
+                  {t < 2600
+                    ? x.code("action", { code: "download", message: "Download" })
+                    : t < 6800
+                      ? x.percent(here)
+                      : x.code("action", { code: "open", message: "Open" })}
+                </span>
+              </span>
+              <span className="flex min-w-0 flex-col gap-1">
+                <span className="font-semibold">
+                  <bdi>{bread.title}</bdi>
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  <bdi>{bread.by}</bdi>
+                </span>
+              </span>
+            </div>
+          ),
+        },
+        aim: t < 3600 ? aims.web : undefined,
+        press: during(t, 2200, 2600),
+        rows: runs(t, bread, 2600, 6800),
+      };
+    },
+  },
   shortcut: {
     length: 8500,
     still: 3200,
@@ -470,25 +516,21 @@ export const scenes: Record<Feature, Scene> = {
     },
   },
   sound: {
-    length: 10_000,
+    length: 8500,
     still: 2200,
     play: (t, x) => {
       const { train } = things(x);
-      const audio = x.t("code.value.BuiltInCode.audio");
       return {
-        box: t < 6000 ? train : undefined,
-        ...(during(t, 3100, 6000) ? { profile: "audio" as const } : {}),
-        open: during(t, 1200, 3400) ? aims.profile : undefined,
+        box: t < 4500 ? train : undefined,
+        ...(during(t, 1700, 4500) ? { profile: "audio" as const } : {}),
         aim:
-          t < 1700
-            ? aims.profile
-            : t < 3500
-              ? inPopup(audio)
-              : during(t, 3800, 6000)
-                ? aims.download
-                : undefined,
-        press: during(t, 900, 1200) || during(t, 2900, 3200) || during(t, 5700, 6000),
-        rows: runs(t, { ...train, size: 9.4e6 }, 6000, 8300),
+          t < 2200
+            ? { in: "[data-add-bar]", says: x.t("code.value.BuiltInCode.audio") }
+            : during(t, 2500, 4500)
+              ? aims.download
+              : undefined,
+        press: during(t, 1400, 1700) || during(t, 4200, 4500),
+        rows: runs(t, { ...train, size: 9.4e6 }, 4500, 6800),
       };
     },
   },

@@ -129,7 +129,7 @@ export const makeInFlight = async (
     await set("slots.network", 1);
     await set("slots.probe", 8);
 
-    // From 1.4 on, nothing downloads until a person has read what Arroxy is for.
+    // 1.4.0 holds every download until a person has read what Arroxy is for.
     const had = await add(link("had"), {}, (r) => state("done")(r) || held("terms_unread")(r));
     const read = (await call("get", { ref: had }))["state"]["wait"]?.["hold"]?.["actions"].find(
       (a: Obj) => a["code"] === "understand",

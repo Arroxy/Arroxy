@@ -119,7 +119,7 @@ const staged = path.join(root, "out", "app");
 const out = path.resolve(values.out);
 // The build itself, its Flatpaks signed with flatpak's options `flatpakSigning`.
 const make = async (flatpakSigning: ReadonlyArray<string>) => {
-  await bundle(staged, values.version, reporting);
+  await bundle(staged, values.version, reporting, values.release);
   const tools = values.tools === undefined ? path.join(out, "tools") : path.resolve(values.tools);
   if (values.tools === undefined) writeTools(tools);
   const launcher = platform === "win" ? path.join(out, "arroxy.exe") : undefined;

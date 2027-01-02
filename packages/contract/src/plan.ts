@@ -539,8 +539,14 @@ export const Planned = annotate(
     // sound track, the subtitle tracks and a section's share included:
     // `estimate`, some figure is the site's estimate or a section's share
     // ("about"); `partial`, a picked picture or sound format says no size,
-    // so it is at least this.
-    size: opt(struct({ bytes: Bytes, estimate: opt(Yes), partial: opt(Yes) })),
+    // so it is at least this; `another`, what is fetched isn't the file the
+    // choices name: its picture is of another size or codec than they ask for, or
+    // the file is made from it, as a sound out of a video, so these bytes aren't
+    // that file's.
+    size: opt(struct({ bytes: Bytes, estimate: opt(Yes), partial: opt(Yes), another: opt(Yes) })),
+    // The item has no such part, so the kind its choices name can't be made of
+    // it: a download under them asks what to make instead.
+    lacks: opt(Kind),
     // Under Convert, once the offer is known: the file each height and
     // range gives in the codec Convert makes, which the picker shows in
     // place of the site's streams.  A card's height is its picture size, so

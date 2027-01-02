@@ -25,6 +25,8 @@
     "figureFinishing": "Finalizando · {size}",
     "figurePaused": "En pausa · {figure}",
     "canDo": "Qué puede hacer Arroxy",
+    "telegram": "Bot de Telegram",
+    "telegramStuck": "Bot de Telegram, no funciona en este momento",
     "entry": {
       "up": "Subir",
       "down": "Bajar",
@@ -1425,7 +1427,6 @@
       "fileNoProfile": "El archivo se guarda tal cual en {folder}. El perfil “{profile}” no se usa para este archivo.",
       "fileRestarts": "Este sitio no permite reanudar una descarga interrumpida, así que una pausa la hace empezar de nuevo.",
       "inDownloads": "Ya está en Descargas: «Descargar de nuevo» agrega otra copia",
-      "allHad": "Ya tienes toda esta lista. Para descargar de nuevo algo de ella, abre «Elegir primero…».",
       "list": "Descargar: {does}",
       "topResult": "el primer resultado",
       "listFirstOf": "los primeros {kept, number} de {total, number} («Todos ({total, number})» en el menú ▾)",
@@ -2369,7 +2370,9 @@
       "updates": "Actualizaciones y herramientas",
       "logs": "Registros",
       "about": "Información y privacidad",
-      "links": "Perfiles para enlaces"
+      "links": "Perfiles para enlaces",
+      "telegram": "Bot de Telegram",
+      "webhooks": "Webhooks"
     },
     "themes": {
       "system": "Como el sistema",
@@ -2741,7 +2744,9 @@
       "answer_length": "ia ai resumen respuesta corta breve larga detallada extensión longitud largo",
       "ready_questions": "ia ai chat prompt plantilla pregunta rápida botón resumen capítulos cuestionario quiz",
       "translator": "ia ai traducción traducir traductor idioma",
-      "play_in": "reproductor abrir vlc doble clic ver escuchar reproducir"
+      "play_in": "reproductor abrir vlc doble clic ver escuchar reproducir",
+      "telegram": "celular teléfono mensaje mensajería chat remoto avisar aviso notificación notificaciones botfather",
+      "webhooks": "webhook url post http api home assistant n8n automatización automatizar script avisar notificar dirección web"
     },
     "pinnedHint": "El botón de fijar junto a una opción la mantiene en esta página, en «Solo esta vez» y en la parte superior de cada perfil y descarga.",
     "pinnedNone": "No hay nada fijado.",
@@ -2967,6 +2972,87 @@
         "delete": "Eliminar {name}",
         "deleted": "Se eliminó «{name}»"
       }
+    },
+    "telegram": {
+      "connect": "Conectar un bot de Telegram",
+      "connectHint": "Envíale un enlace desde tu celular y este equipo lo descarga. El bot te escribe cuando termina. Es tu propio bot y solo te responde a ti.",
+      "make": "Crea un bot",
+      "makeHint": "En Telegram, pídele un bot nuevo a BotFather: envíale /newbot o presiona «Create a New Bot» en su aplicación. Te dará una clave.",
+      "botFather": "Abrir BotFather",
+      "key": "Pega su clave",
+      "keyHint": "Se parece a 8123456789:AAH… Quien la tenga controla el bot, así que no la compartas con nadie.",
+      "keyKept": "{name} · la clave se guarda en este equipo",
+      "change": "Cambiar",
+      "choose": "Elige cómo quieres usarlo",
+      "chooseHint": "Qué hace el bot con un enlace y cuándo te escribe.",
+      "chosen": "Listo. Las opciones quedan en esta página para cambiarlas cuando quieras.",
+      "next": "Listo",
+      "anyTime": "Puedes cambiar todo esto en cualquier momento, aquí o en el chat del bot.",
+      "start": {
+        "title": "Presiona «Iniciar» en tu bot",
+        "why": "Para que Arroxy sepa quién eres en Telegram.",
+        "how": "Escanea esto con tu celular o abre el bot en este equipo. Luego presiona «Iniciar» allí.",
+        "qr": "Código QR que abre tu bot",
+        "orSend": "O envíale esto al bot:",
+        "waiting": "Esperándote. El código sirve una sola vez, durante 10 minutos.",
+        "passed": "El último código ya no sirve.",
+        "again": "Crear un código nuevo"
+      },
+      "openNamed": "Abrir {name}",
+      "open": "Abrir",
+      "there": "Conecta o desconecta el bot en el equipo donde se ejecuta Arroxy.",
+      "reads": "Telegram puede leer lo que tú y un bot se escriben: tus enlaces, los títulos que el bot te envía y el nombre de la carpeta donde está un archivo. Tus archivos e inicios de sesión nunca se envían allí.",
+      "yours": "Tu bot",
+      "works": "Conectado. Solo te responde a ti, {name}{username, select, none {} other { ({username})}}.",
+      "stuck": "No funciona en este momento. Los enlaces que envías esperan en Telegram durante un día.",
+      "useHere": "Usar este bot aquí",
+      "tryNow": "Intentar ahora",
+      "newKey": "Pegar una clave nueva",
+      "disconnect": {
+        "open": "Desconectar…",
+        "title": "¿Desconectar el bot?",
+        "body": "Arroxy olvida su clave y deja de responder. Las descargas que inició el bot continúan. El bot en sí permanece en Telegram hasta que lo elimines en BotFather.",
+        "yes": "Desconectar"
+      },
+      "how": "Cómo lo usas",
+      "howHint": "Las mismas opciones están en el chat del bot.",
+      "profile": {
+        "line": "{what}: {profile}",
+        "one": "Cada enlace que envías usa este perfil, sin importar lo que diga «Perfiles para enlaces»."
+      },
+      "night": {
+        "from": "Desde",
+        "to": "Hasta"
+      },
+      "chats": "Tus propios chats",
+      "chatsHint": "Videos y archivos que te envían en Telegram.",
+      "signIn": "Iniciar sesión en Telegram"
+    },
+    "webhooks": {
+      "there": "Cambia, prueba o quita la dirección en el equipo donde se ejecuta Arroxy.",
+      "title": "Enviar solicitudes a una dirección web",
+      "hint": "Para tus propios programas, como Home Assistant o n8n: Arroxy envía una solicitud a una dirección tuya cuando termina una descarga. No se ejecuta ningún programa en este equipo.",
+      "address": "Dirección",
+      "none": "También sirve una dirección de tu red doméstica.",
+      "saved": "Dirección guardada. Arroxy le envía solicitudes a partir de ahora.",
+      "last": {
+        "taken": "La última solicitud llegó, {when}: la dirección respondió {status}.",
+        "refused": "La última solicitud fue rechazada, {when}: la dirección respondió {status}. Arroxy reintenta las solicitudes sobre descargas durante un día.",
+        "unreachable": "Nadie respondió en esa dirección, {when}. Arroxy reintenta las solicitudes sobre descargas durante un día."
+      },
+      "waiting": "{count, plural, one {# solicitud pendiente de entrega.} many {# de solicitudes pendientes de entrega.} other {# solicitudes pendientes de entrega.}}",
+      "unencrypted": "Esta dirección empieza con http, no con https, así que otros pueden leer en el camino lo que Arroxy envía allí.",
+      "notOne": "Arroxy no puede enviar solicitudes a esta dirección web. Debe empezar con http:// o https:// y no contener nombre ni contraseña.",
+      "test": "Enviar una prueba",
+      "remove": "Quitar",
+      "save": "Guardar",
+      "when": "Enviar una solicitud cuando",
+      "done": "Una descarga termina",
+      "failed": "Una descarga falla",
+      "needsYou": "Una descarga te necesita",
+      "needsYouHint": "Hace una pregunta o requiere un inicio de sesión.",
+      "sends": "Qué envía",
+      "events": "El evento es done, failed, needs_you o test. Si una descarga falló, why contiene el motivo."
     }
   },
   "sites": {
@@ -3717,7 +3803,7 @@
     "automations": {
       "name": "Automatizaciones",
       "heading": "Haz algo después de una descarga",
-      "body": "Ejecuta tu propio programa o llama a una dirección web cuando una descarga termine o falle, o cuando lleguen videos nuevos a una lista que sigues.",
+      "body": "Ejecuta tu propio programa cuando una descarga termine o falle, o cuando lleguen videos nuevos a una lista que sigues.",
       "point1": "Se configuran en el equipo que ejecuta Arroxy",
       "point2": "Tu programa muestra el progreso y un registro, como cualquier otro paso de una descarga"
     },
@@ -3956,6 +4042,13 @@
       "body": "AVI, WMV y otros formatos se reproducen en Arroxy, que los convierte mientras los ves.",
       "point1": "Tus archivos se quedan como están",
       "point2": "Hasta entonces, se abren en tu propio reproductor"
+    },
+    "telegramChats": {
+      "name": "Chats de Telegram",
+      "heading": "Descargar de tus propios chats de Telegram",
+      "body": "Arroxy iniciaría sesión en tu cuenta de Telegram, con acceso a toda ella, para guardar videos y archivos de tus chats. Telegram vigila las cuentas que inician sesión desde otras aplicaciones y ya bloqueó algunas. Todavía no está decidido: tu voto ayuda.",
+      "point1": "Archivos de cualquier tamaño, a diferencia de lo que permite un bot",
+      "point2": "Tu inicio de sesión permanecería en tu equipo"
     }
   },
   "canDo": {

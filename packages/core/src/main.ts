@@ -35,16 +35,22 @@
 // the release notes the JSON holds (release-notes.ts) in place of the
 // ones the build ships; `--login-ok`, a fourth, on which Start at login
 // applies as it does for a packaged app on the user's own data folder;
-// `--reports-pace <ms>`, a fifth, the wait between two hits of a day's usage
-// report.  The core is the same without them.
+// `--extension <json>`, a fifth, on which the browser extension is in the
+// stores and the browsers the JSON holds (extensionOffer.ts) are here, as for
+// an installed app;
+// `--reports-pace <ms>`, a sixth, the wait between two hits of a day's usage
+// report; `--telegram-url <url>`, a seventh, where the person's Telegram bot goes
+// in place of Telegram.  The core is the same without them.
 // `ARROXY_TERMS=understood` in its environment is how whoever runs it as a
-// server says they have read what Arroxy is for (terms.ts), before the first
-// download or before an update to a version that asks.
+// server may say they have read what Arroxy is for (terms.ts), once for every
+// client; nothing added there waits for it.
 
 import * as path from "node:path";
 import { Clock, Effect } from "effect";
 import type { Install } from "@arroxy/os/installKind";
 import { oldArroxyPlaces } from "@arroxy/os/oldArroxy";
+// The one client the core starts itself, as it starts here (telegram.ts).
+import { makeBot } from "@arroxy/telegram/bot";
 import { runDaemon } from "./daemon.ts";
 import { exitStopped } from "./exit.ts";
 import { shiftedClock } from "./clock.ts";
@@ -93,6 +99,7 @@ const clockShift = flag("--clock-shift");
 const notesFlag = flag("--notes");
 const notes =
   notesFlag === undefined ? undefined : plainNotes(decodeReleases(JSON.parse(notesFlag)));
+const extensionFlag = flag("--extension");
 const loginApplies = args.includes("--login-ok");
 const oldArroxy = args.includes("--old-arroxy")
   ? oldArroxyPlaces(process.platform, process.env)
@@ -139,10 +146,12 @@ const daemon = runDaemon(
     fixtureSite: args.includes("--fixture-site"),
     allAreas: args.includes("--all-areas"),
     ownLog: args.includes("--own-log"),
+    bot: makeBot(flag("--telegram-url")),
     ...(appUpdate === undefined ? {} : { appUpdate }),
     ...(install === undefined ? {} : install),
     ...(oldArroxy === undefined ? {} : { oldArroxy }),
     ...(loginApplies ? { loginApplies } : {}),
+    ...(extensionFlag === undefined ? {} : { extension: JSON.parse(extensionFlag) }),
     ...(notes === undefined ? {} : { notes }),
     ...(toolSearch === undefined ? {} : { toolSearch }),
     ...(reportsUrl === undefined

@@ -1,5 +1,5 @@
 // What Arroxy is for and what is up to the person, which a person has to have
-// read before anything new downloads: first start's last step before Done, and
+// read before anything added here downloads: first start's last step before Done, and
 // a page of its own over the window for a person whose first start is over, as
 // after an update (DESIGN.md, "What Arroxy is for").  Its one button is the
 // answer; closing the window answers nothing, so the page is there again at the

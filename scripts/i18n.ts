@@ -21,7 +21,7 @@ import * as path from "node:path";
 import { plainOf, type Source } from "../packages/client/src/catalogSource.ts";
 
 /** The packages that hold English words, each with its `src/locales` folder. */
-export const PACKAGES = ["client", "renderer", "core"] as const;
+export const PACKAGES = ["client", "renderer", "core", "extension"] as const;
 
 const root = path.join(import.meta.dirname, "..");
 export const localesOf = (pkg: string, base = root) =>

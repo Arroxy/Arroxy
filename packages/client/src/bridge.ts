@@ -260,6 +260,16 @@ export type ShellBridge = {
    * false when no terminal could start; rejects when the core offers none now.
    */
   readonly installTool: (tool: string) => Promise<boolean>;
+  /**
+   * The page a browser adds Arroxy's extension from, by the browser's and its
+   * sandbox's name as the `browser_extension` setting's record has them.
+   */
+  readonly storePage: {
+    /** Whether the app can open it in that browser itself; else it opens in the default one. */
+    readonly opensItself: (browser: string, sandbox?: string) => Promise<boolean>;
+    /** Opens it, answering in which of the two; rejects where no store has the extension for it. */
+    readonly open: (browser: string, sandbox?: string) => Promise<"browser" | "default">;
+  };
   /** Start at login as the system holds it, for Settings beside its switch. */
   readonly login: {
     /**
@@ -357,6 +367,13 @@ export type ShellBridge = {
    */
   readonly menu: {
     readonly on: (f: (go: "about" | "settings" | "feedback" | "notes") => void) => () => void;
+  };
+  /**
+   * The download the window is to show, as another program opened Arroxy at
+   * it: one asked for before the page first listened comes as it does.
+   */
+  readonly atDownload: {
+    readonly on: (f: (task: string) => void) => () => void;
   };
   /** Whether this desktop shows the tray icon; where it doesn't, closing the window quits. */
   readonly tray: () => Promise<boolean>;

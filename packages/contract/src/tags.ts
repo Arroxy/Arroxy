@@ -64,11 +64,15 @@ export const tagMessages: { readonly [tag: string]: string } = {
   import: "What old Arroxy's settings and profiles would become here",
   rollback: "How to go back to old Arroxy from this install",
   reset_arroxy: "What Reset Arroxy would put back",
+  telegram_bot: "The person's own Telegram bot, which takes links and writes back",
+  webhook: "The web address the core calls as downloads end",
   notes:
     "What changed in the running version and in each release since the one last seen, and what an offered update brings",
   absent: "No record has this key",
   // values
   ask: "The person at the computer Arroxy runs on is asked, on its screen",
+  folder: "Only show it, in its folder",
+  extension: "The browser Arroxy's extension is in",
   link: "A link",
   file: "A file on the core's machine",
   explore: "Explore, the desktop app's browser",

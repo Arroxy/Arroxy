@@ -44,6 +44,11 @@ export interface Progress {
   // the fragments so far or from a bitrate, which moves as the download
   // runs, rather than a size the site gave.
   readonly estimated?: true;
+  // On a fetch of one whole file: the bytes its site itself said the file has,
+  // in an answer to this very fetch of which some bytes came.  Never what the
+  // offer said, as `total` may be, so a page that came in the file's place
+  // never passes for it; absent where the site gave no size.
+  readonly served?: number;
 }
 export interface DownloaderReport extends Report {
   readonly strategy: (s: string) => Effect.Effect<void>; // such as yt-dlp's player client
@@ -146,6 +151,9 @@ export interface Instance {
     // A link a person gave, not a list's entry: where its site refused it,
     // the downloader may ask the site once more, for why.
     readonly given?: true;
+    // The offer is to name the size of a file the link leads straight to, where
+    // its site says it: the downloader asks the site itself if its tool didn't.
+    readonly sized?: true;
     readonly run: Run;
     readonly report: ProbeReport;
   }) => Effect.Effect<Probe, DownloaderError, Scope.Scope>;

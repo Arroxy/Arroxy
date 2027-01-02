@@ -28,6 +28,12 @@ export type WritePath = ReadonlyArray<string | number>;
 export interface DeleteFacts {
   readonly remaking?: ReadonlySet<number>;
   readonly remakes?: ReadonlySet<number>;
+  /**
+   * The positions in an edit's batch that pick another source at a site the browser
+   * extension's sign-in holds (Sign-ins' `letsGo`): it goes, and only the person
+   * can have the browser give it again.
+   */
+  readonly lettingGo?: ReadonlySet<number>;
   /** An edit's Try again for the videos left without some subtitles asks for some inside their files. */
   readonly againInside?: boolean;
 }
@@ -43,6 +49,7 @@ const patchDeletes = (
   ref: Obj,
   patch: Obj,
   remakes: boolean,
+  lettingGo: boolean,
   againInside: boolean,
 ): ReadonlyArray<WritePath> => {
   // Get subtitles that puts them inside a finished file makes it again.
@@ -68,7 +75,7 @@ const patchDeletes = (
     case "signin":
       return [
         // Off clears the site's cookies from Explore, as a removal does.
-        ...(patch["mode"] === "off" ? [["mode"]] : []),
+        ...(patch["mode"] === "off" || lettingGo ? [["mode"]] : []),
         // A push replaces the whole jar and drops the cookies it leaves out.
         ...(patch["push"] !== undefined ? [["push"]] : []),
       ];
@@ -118,6 +125,7 @@ export const deletingParts = (
           (item["ref"] as Obj | undefined) ?? {},
           (item["patch"] as Obj | undefined) ?? {},
           facts.remaking?.has(n) === true,
+          facts.lettingGo?.has(n) === true,
           facts.againInside === true,
         ).map((p) => ["batch", n, "patch", ...p]),
       );

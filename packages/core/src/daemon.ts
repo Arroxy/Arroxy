@@ -6,7 +6,7 @@
 import * as os from "node:os";
 import * as path from "node:path";
 import * as net from "node:net";
-import type { Duplex } from "node:stream";
+import { type Duplex, duplexPair } from "node:stream";
 import { NodeSocket } from "@effect/platform-node";
 import {
   Cause,
@@ -43,7 +43,7 @@ import { makeDispatcher } from "./dispatcher.ts";
 import { isRefusal, makeFront, type Front } from "./front.ts";
 import { makeFullDisk } from "./full-disk.ts";
 import { english } from "./english.ts";
-import { refusals } from "@arroxy/contract/codes";
+import { notices, refusals } from "@arroxy/contract/codes";
 import { type DaemonState, handshake } from "./handshake.ts";
 import {
   homes,
@@ -78,6 +78,7 @@ import { checkout, isUserDataFolder } from "@arroxy/os/dataFolder";
 import {
   appFolder,
   appMenuUnsupported,
+  browsersUnsupported,
   type Install,
   loginUnsupported,
   thisInstall,
@@ -96,6 +97,7 @@ import { readBuiltIn, toolKey } from "./tools.ts";
 import { makeMedia, type Media } from "./media.ts";
 import { oldSignIns } from "./old-sign-ins.ts";
 import { makeSignIns, siteOfSignInKey } from "./signins.ts";
+import { makeSpending } from "./spending.ts";
 import {
   browserLook,
   browserReader,
@@ -110,8 +112,10 @@ import { makeLog } from "./log.ts";
 import { machineEnv, makeTasks, type Session, unansweredHolds } from "./tasks.ts";
 import { now, rfc3339 } from "./time.ts";
 import { cachedComputerProxy } from "./computerProxy.ts";
+import { type ExtensionOffer, extensionOffer, lookForBrowsers } from "./extensionOffer.ts";
 import { inAccountHome, readSystemProxy, type SystemProxy } from "@arroxy/os/systemProxy";
 import { installChannel } from "./reports.ts";
+import type { Bot } from "./telegram.ts";
 import { installUpdateFile, makeUpdateCheck } from "./update.ts";
 import type { Dispatcher } from "./dispatcher.ts";
 
@@ -319,12 +323,19 @@ export const runDaemon = (
     // packaged app on their own data folder, which a checkout's core and a
     // test's data folder never are.
     readonly loginApplies?: boolean;
+    // A test core of an installed app whose browser extension is in the
+    // stores, beside these browsers: no store's page and no browser of the
+    // machine's is then looked at.
+    readonly extension?: NonNullable<ExtensionOffer>;
     // A test core's release notes in place of the ones the build ships.
     readonly notes?: NotesData;
-    // What whoever runs this core as a server set to say, once and for every
+    // What whoever runs this core as a server may set to say, once and for every
     // client, that they have read what Arroxy is for (`TERMS_VARIABLE`).
     readonly terms?: string;
     readonly script?: string;
+    // What speaks in the person's Telegram chat, a client the core starts
+    // itself (telegram.ts), so whoever starts the core brings it.
+    readonly bot?: Bot;
     // Whether the core's own log lines go to a file of their own (`logged`).
     readonly ownLog?: boolean;
   } = {},
@@ -355,8 +366,10 @@ export const runDaemon = (
       allAreas,
       oldArroxy,
       loginApplies,
+      extension: extensionGiven,
       terms: termsSaid,
       script,
+      bot,
       ownLog: _ownLog,
       ...osMounts
     } = machine;
@@ -385,6 +398,12 @@ export const runDaemon = (
     // Why the app beside this core adds no app-menu entry of its own.
     const appMenu = appMenuUnsupported({
       ownDataFolder: isUserDataFolder(dataFolder),
+      install,
+    });
+    const browsers = browsersUnsupported({
+      packaged: packaged || extensionGiven !== undefined,
+      serverCore: unknown,
+      ownDataFolder: isUserDataFolder(dataFolder) || extensionGiven !== undefined,
       install,
     });
     // Inside the Flatpak, what its sandbox shares, which a browser read
@@ -497,6 +516,38 @@ export const runDaemon = (
     // Read before the first connection, which no start of the OS's should wait on.
     const handshakeMs = startSeconds(runsTranslated()) * 1000;
 
+    // Answers a session's calls on `conn` until either side closes it, and then
+    // ends what it had going.
+    const serveSession = (
+      conn: Duplex,
+      front: Front,
+      session: Session & { readonly id: string },
+    ) => {
+      const fiber = runFork(serveRpc(conn, front, session, watches));
+      sessions.add(fiber);
+      // Before `gone` below can run, so a session is never left counted.
+      const served = runPromise(Effect.exit(front.sessionServed(session)));
+      // Either way the client is gone: a WebSocket's stream closes only
+      // once both its sides finished.
+      const gone = () => {
+        if (!sessions.delete(fiber)) return;
+        runFork(
+          // What it plays ends at once, not after a long write of its that can't be
+          // interrupted, and again after them all, for a play among them.
+          Effect.sync(() => playback.endSession(session.id)).pipe(
+            Effect.andThen(Fiber.interrupt(fiber)),
+            Effect.andThen(playing?.endSession(session.id) ?? Effect.void),
+            // And the files it plays from the disk (file-play.ts).
+            Effect.andThen(Effect.sync(() => playback.endSession(session.id))),
+            Effect.andThen(Effect.promise(() => served)),
+            Effect.andThen(front.sessionClosed(session)),
+          ),
+        );
+      };
+      conn.once("end", gone);
+      conn.once("close", gone);
+    };
+
     // One listener's connection: the handshake, then a session or a stop.
     // `places`: that listener's connections still proving themselves, or
     // refused and not closed yet, which hold what they sent.
@@ -579,29 +630,7 @@ export const runDaemon = (
                   }),
                 );
               conn.write(encodeFrame({ _tag: "session", device: current.device }));
-              const fiber = runFork(serveRpc(conn, current.front, session, watches));
-              sessions.add(fiber);
-              // Before `gone` below can run, so a session is never left counted.
-              const served = runPromise(Effect.exit(current.front.sessionServed(session)));
-              // Either way the client is gone: a WebSocket's stream closes only
-              // once both its sides finished.
-              const gone = () => {
-                if (!sessions.delete(fiber)) return;
-                runFork(
-                  // What it plays ends at once, not after a long write of its that can't be
-                  // interrupted, and again after them all, for a play among them.
-                  Effect.sync(() => playback.endSession(session.id)).pipe(
-                    Effect.andThen(Fiber.interrupt(fiber)),
-                    Effect.andThen(playing?.endSession(session.id) ?? Effect.void),
-                    // And the files it plays from the disk (file-play.ts).
-                    Effect.andThen(Effect.sync(() => playback.endSession(session.id))),
-                    Effect.andThen(Effect.promise(() => served)),
-                    Effect.andThen(current.front.sessionClosed(session)),
-                  ),
-                );
-              };
-              conn.once("end", gone);
-              conn.once("close", gone);
+              serveSession(conn, current.front, session);
             });
           },
           () => conn.destroy(),
@@ -663,6 +692,8 @@ export const runDaemon = (
     const core = yield* Scope.make();
     // Stops what the core's steps run, once tasks may have started any.
     let drain: Effect.Effect<void> = Effect.void;
+    // Ends the Telegram bot, a client of this process's own.
+    let endBot: Effect.Effect<void> = Effect.void;
     const start = Effect.gen(function* () {
       const hub = yield* makeHub;
       let dispatcher: Dispatcher | undefined;
@@ -726,6 +757,19 @@ export const runDaemon = (
         hub,
         devicesChanged: Effect.suspend(() => settings.votesChanged),
       });
+      // Host is made below; the stores are read only once a record asks.
+      const offerFrom = (look: ReturnType<typeof lookForBrowsers>) =>
+        extensionGiven === undefined
+          ? // One run from source, which no browser can reach, looks at none of
+            // the browsers of whoever works on it.
+            checkout === undefined
+            ? extensionOffer(install, () => host.extensionStores(), look)
+            : Effect.undefined
+          : Effect.succeed(extensionGiven);
+      const look = lookForBrowsers(flatpak);
+      const extension = offerFrom(look);
+      // Only the look is a minute old, so a store taken out is gone at once.
+      const extensionLately = offerFrom(yield* Effect.cachedWithTTL(look, "1 minute"));
       const settings = makeSettings(sql, hub, {
         off: () => offParts,
         // A dev or test core, under a home of its own, follows no proxy of
@@ -745,6 +789,9 @@ export const runDaemon = (
         offered: (key, revision) => Effect.suspend(() => signIns.offered(key, revision)),
         ...login,
         ...(appMenu === undefined ? {} : { appMenuUnsupported: appMenu }),
+        ...(browsers === undefined ? {} : { browsersUnsupported: browsers }),
+        extension,
+        extensionLately,
         usageReportsOnByDefault: () => host.reportsOnByDefault(),
         // Host is made below; read only once a device's record or write asks.
         firstStartFacts: () => Effect.suspend(() => host.firstStartFacts),
@@ -798,8 +845,7 @@ export const runDaemon = (
       // one, so it would act on the values from before a later write.
       //
       // The answer whoever runs the server gave beforehand, written as any
-      // client's is, once.  While there is none, the log says why new
-      // downloads wait and how to answer, since such a core has no window.
+      // client's is, once.
       if (termsSaid === UNDERSTOOD)
         yield* settings
           .write([{ ref: { _tag: "setting", key: "terms" }, patch: { value: UNDERSTOOD } }], {
@@ -808,12 +854,6 @@ export const runDaemon = (
             at: yield* now,
           })
           .pipe(Effect.orDie);
-      if ((yield* settings.read("terms").pipe(Effect.orDie)).value !== UNDERSTOOD)
-        yield* log("terms_unanswered", {
-          waits: "new downloads",
-          answer: `open Arroxy, run "arroxy terms", or start the core with ${TERMS_VARIABLE}=${UNDERSTOOD}`,
-          ...(termsSaid === undefined ? {} : { ignored: `${TERMS_VARIABLE}=${termsSaid}` }),
-        });
       const host = makeHost(
         wake,
         {
@@ -861,6 +901,8 @@ export const runDaemon = (
           ),
           // The setting's record shows what it ships as.
           onReportsDefault: hub.publish({ type: "setting", key: "usage_reports" }),
+          // So that the offer comes, or goes, in a window that is open.
+          onExtensionStores: hub.publish({ type: "setting", key: "browser_extension" }),
           tell: activity.tell,
         },
         {
@@ -936,6 +978,11 @@ export const runDaemon = (
       const reaped = yield* host.start.pipe(Scope.provide(core));
       const watching = yield* Effect.forkIn(host.watch, core);
       yield* log("reaped", { leftovers: reaped.killed, forgotten: reaped.forgotten });
+      // A server has no window: whoever runs it reads the note here.
+      for (const n of yield* host.termsTold("log"))
+        yield* log(n.code, { says: english(notices.terms_note, n.params) });
+      if (termsSaid !== undefined && termsSaid !== UNDERSTOOD)
+        yield* log("terms_ignored", { said: termsSaid, takes: `${TERMS_VARIABLE}=${UNDERSTOOD}` });
       const library = makeLibrary(
         sql,
         {
@@ -1057,6 +1104,7 @@ export const runDaemon = (
           itemDone: host.itemDone,
           tell: activity.tell,
           itemFailed: host.itemFailed,
+          told: (end) => Effect.suspend(() => parts?.news.ended(end) ?? Effect.void),
           playing: () => playing!,
           feedback: host.feedback !== undefined,
           ...(oldFiles === undefined ? {} : { oldFiles }),
@@ -1064,7 +1112,7 @@ export const runDaemon = (
         // Sign-ins is made after Tasks; nothing asks before then.
         {
           signedIn: (site) => Effect.suspend(() => signIns.signedIn(site)),
-          isOff: (site) => Effect.suspend(() => signIns.isOff(site)),
+          turnsOnBy: (site) => Effect.suspend(() => signIns.turnsOnBy(site)),
           unused: (site) => Effect.suspend(() => signIns.unused(site)),
           withAccount: (site) => Effect.suspend(() => signIns.withAccount(site)),
           fixSourceOf: (site) => Effect.suspend(() => signIns.fixSourceOf(site)),
@@ -1173,6 +1221,13 @@ export const runDaemon = (
         stamp,
         pictures,
         signIns,
+        spending: makeSpending({
+          cameFrom: tasks.cameFrom,
+          keyOf: rules.keyOf,
+          ruled: rules.ruled,
+          freshen: signIns.freshen,
+          sql,
+        }),
         rules,
         itemChanged: (item) => Effect.asVoid(hub.publish({ type: "item", key: itemKeyOf(item) })),
       }).pipe(Scope.provide(core));
@@ -1221,7 +1276,7 @@ export const runDaemon = (
       const device = yield* settings.thisDevice;
       routeChanged = Effect.andThen(
         Effect.andThen(host.routeChanged, tasks.routeChanged),
-        Effect.suspend(() => sites!.routeChanged),
+        Effect.suspend(() => Effect.andThen(sites!.routeChanged, parts!.telegram.routeChanged)),
       );
       // What reads left out, each once while it stands: a watch meets the
       // same part again at every change of its record.
@@ -1239,7 +1294,10 @@ export const runDaemon = (
         folders: personFolders,
         off: offParts.areas,
         dataFolder,
+        bot,
       }).pipe(Scope.provide(core));
+      const { telegram, webhook } = parts;
+      const asCore = { device, client: "core" };
       const front = makeFront({
         parts,
         log: activity,
@@ -1293,6 +1351,7 @@ export const runDaemon = (
         routeOffers: host.routeOffers,
         installs: () => host.installs(),
         notices: host.notices,
+        termsTold: host.termsTold,
         releaseNotes: host.releaseNotes,
         notes: host.notes,
         dismiss: host.dismiss,
@@ -1404,9 +1463,32 @@ export const runDaemon = (
       yield* Effect.forkIn(dropFiles, core);
       if (personFolders !== undefined)
         yield* Effect.forkIn(Effect.ignoreCause(personFolders.goOn, { log: true }), core);
+      yield* signIns.reachable;
       become({ code: "ready", front, device });
       yield* activity.tell({ of: "start", version: APP_VERSION });
       yield* log("ready");
+      yield* webhook.begin({
+        get: (ref) =>
+          Effect.map(front.call("get", { ref }, asCore), (r) =>
+            (r as { readonly _tag?: string })._tag === "absent" ? undefined : (r as never),
+          ),
+        watch: (payload) => front.watch(payload, asCore) as never,
+      });
+      endBot = telegram.end;
+      yield* telegram.begin((device) =>
+        Effect.acquireRelease(
+          Effect.sync(() => {
+            const [its, ours] = duplexPair();
+            serveSession(ours, front, { device, client: "telegram", id: randomId("s") });
+            return { its, ours };
+          }),
+          // Ended, never destroyed while the session's last answers are on their
+          // way: a write to an end that is gone is never answered, and the core's
+          // stop would wait for it.
+          ({ its, ours }) =>
+            Effect.sync(() => void (its.destroyed ? ours.destroy() : its.resume().end())),
+        ).pipe(Effect.map(({ its }) => its)),
+      );
       // Behind the clients, in this fiber still, so a drain ends it before it
       // stops any step: the downloads that wait, then a paste's look-ups.
       for (const rest of [bringInLine, tasks.resumeLookUps])
@@ -1458,6 +1540,7 @@ export const runDaemon = (
     // end, so a client tells a clean stop from a crash; a client
     // that doesn't ack its last message holds the stop no longer than this.
     if (was.code === "ready") {
+      yield* endBot;
       yield* was.front.stopping;
       yield* Effect.timeoutOption(watches.ended, TELL);
     }

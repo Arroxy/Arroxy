@@ -140,6 +140,7 @@ const IMAGE_EXT = new Set([
   "heic",
   "bmp",
   "jxl",
+  "svg",
 ]);
 const VIDEO_EXT = new Set(["mp4", "m4v", "mov", "mkv", "webm", "ogv"]);
 const DOCUMENT_EXT = new Set(["pdf", "zip", "cbz", "epub"]);
@@ -2176,10 +2177,16 @@ export const postLinkOf = (k: Obj): string | undefined => {
       const id = at("id");
       return id === undefined ? undefined : `https://imgur.com/${id}`;
     }
+    // A wiki's page lists its pictures, each of which has a page of its own.
     default:
-      return at("post_url");
+      return at("post_url") ?? at("descriptionurl");
   }
 };
+// The page of a wiki a listing is of, as people read it; `""` for a whole
+// wiki's files, and none where the site is no wiki, whose every message says
+// where its pictures are kept.
+const wikiPage = (k: Obj): string | undefined =>
+  str(k, "imagerepository") === undefined ? undefined : (str(k, "page") ?? "").replaceAll("_", " ");
 
 // The site's own id for the account whose page a listing is (see docs/adr/0010-items-keyed-by-site-id.md), from
 // a post's data or a profile's own (`info`), on the sites that let an
@@ -2460,9 +2467,11 @@ const probeList = (
           SEARCH_LISTINGS.has(`${str(k, "category")}:${str(k, "subcategory")}`)
             ? "search"
             : "gallery",
-        // A profile lists its newest posts first; a manga its chapters in
-        // order, a tag or a search as the site ranks them.
-        newestFirst: str(k, "category") !== "mangadex" && !rankedList(k, link),
+        // A profile lists its newest posts first; a manga its chapters and a
+        // wiki's page its pictures in order, a tag or a search as the site
+        // ranks them.
+        newestFirst:
+          str(k, "category") !== "mangadex" && wikiPage(k) === undefined && !rankedList(k, link),
         ...(rankedList(k, link) ? { changes: true } : {}),
         ...(account === undefined ? {} : { account }),
         ...(title === undefined ? {} : { title }),
@@ -2506,7 +2515,7 @@ const probeList = (
           xTabTitle(k, link) ??
           uploaderOf(k) ??
           str(k, "manga") ??
-          str(k, "title");
+          (wikiPage(k) === undefined ? str(k, "title") : wikiPage(k) || undefined);
         // An account's page names its account by its first message, else
         // by the profile's own data.
         const account =

@@ -111,6 +111,25 @@ const limits: PersonSetting = {
   answers: () => ["Change them", "Keep them as they are"],
 };
 
+// Why a download added in the browser asks, and whose sign-in it would use, by
+// the contract's words for each (codes.ts, `ask_first`).
+const becauseWords = {
+  elsewhere: "It wasn't added from a page there.",
+  private: "It was added in a private window.",
+  took_over: "It came from your browser's own downloads.",
+  container:
+    "It was added in another browser, or in another profile or container of it, than the sign-in is from.",
+  unheard: "Your browser didn't say whether you're still signed in there.",
+  changed:
+    "Your sign-in there changed in your browser since you were asked, so it may be another account.",
+};
+const sourceWords = {
+  explore: "The sign-in is the one you made in Arroxy's Explore.",
+  extension: "The sign-in is the one you let Arroxy use from your browser.",
+  file: "The sign-in is the one in your cookies file.",
+  browser: "The sign-in is the one Arroxy reads from your browser.",
+};
+
 const settings: { readonly [key: string]: PersonSetting } = {
   "tools.yt-dlp": tool,
   "tools.gallery-dl": tool,
@@ -138,6 +157,16 @@ const settings: { readonly [key: string]: PersonSetting } = {
     doing: "try a download again with the person's account",
     asks: (_patch, params) => {
       const sites = params["sites"] as ReadonlyArray<string>;
+      if (params["elsewhere"] === true) {
+        const named = (k: string, words: Obj) =>
+          [...new Set(params[k] as ReadonlyArray<string>)].flatMap((x) => words[x] ?? []).join(" ");
+        return [
+          `An AI agent asks to download this with your account at ${sites.join(", ")}.`,
+          named("becauses", becauseWords),
+          named("sources", sourceWords),
+          "Say yes only if you want it.",
+        ].join(" ");
+      }
       const [them, accounts] = sites.length > 1 ? ["they are", "accounts"] : ["it is", "account"];
       return `An AI agent asks to try again now with your ${accounts} at ${sites.join(", ")}, though ${them} turning downloads away for now. Asking sooner may get your ${accounts} locked, or make the wait longer.`;
     },
@@ -151,8 +180,8 @@ const settings: { readonly [key: string]: PersonSetting } = {
     doing: "say that the person has read what Arroxy is for",
     asks: (patch) =>
       patch["value"] === "understood"
-        ? termsPlain(translator("en", catalogs), false)
-        : "An AI agent asks to forget that you have read what Arroxy is for. New downloads then wait until you say so again.",
+        ? termsPlain(translator("en", catalogs))
+        : "An AI agent asks to forget that you have read what Arroxy is for. Downloads you add in Arroxy's window then wait until you say so again.",
     title: "Your answer",
     answers: (patch) =>
       patch["value"] === "understood"
@@ -199,7 +228,13 @@ export const noOwnSettingYes = (payload: Obj): Obj =>
             ...item,
             patch: Object.fromEntries(
               Object.entries(patch).flatMap(([k, v]) =>
-                k !== yes ? [[k, v]] : bySite === true ? [[k, []]] : [],
+                k === "accounts" && key === TASK
+                  ? []
+                  : k !== yes
+                    ? [[k, v]]
+                    : bySite === true
+                      ? [[k, []]]
+                      : [],
               ),
             ),
           };
@@ -247,7 +282,22 @@ export const settingSkip = (report: Obj): Skipped | undefined => {
     ? undefined
     : {
         key,
-        params: { ...said[0], sites: [...new Set(said.map((x) => x["site"]))] },
+        params: {
+          ...said[0],
+          sites: [...new Set(said.map((x) => x["site"]))],
+          // All of them, or what a closed site risks is said.
+          ...(said.every((x) => x["elsewhere"] === true) ? { elsewhere: true } : {}),
+          ...(key === TASK
+            ? {
+                becauses: said.flatMap((x) => x["because"] ?? []),
+                sources: said.flatMap((x) => x["source"] ?? []),
+                // A yes to what a closed site risks is none to these, which it didn't name.
+                accounts: said.every((x) => x["elsewhere"] === true)
+                  ? [...new Set(said.flatMap((x) => x["account"] ?? []))]
+                  : [],
+              }
+            : {}),
+        },
         revision: r["revision"],
       };
 };
@@ -290,7 +340,9 @@ export const settingForm = (
       ref: batchOf(payload)[0]!["ref"],
       patch,
       revision,
-      ...(settings[key]!.bySite === true ? { sites: params["sites"] } : {}),
+      ...(settings[key]!.bySite === true
+        ? { sites: params["sites"], accounts: params["accounts"] }
+        : {}),
     },
   ];
 };
@@ -314,18 +366,24 @@ export const answeredSetting = (payload: Obj, state: unknown, r: Response): Obj 
     patch,
     revision,
     sites = true,
+    accounts = [],
   } = state as {
     readonly setting: string;
     readonly ref: Obj;
     readonly patch: Obj;
     readonly revision?: unknown;
     readonly sites?: ReadonlyArray<string>;
+    readonly accounts?: ReadonlyArray<string>;
   };
   if (r.action !== "accept" || r.content?.[fieldOf(setting)] !== "change") return undefined;
   const change = {
     ref,
     ...(revision === undefined ? {} : { revision }),
-    patch: { ...patch, [settings[setting]!.yes]: sites },
+    patch: {
+      ...patch,
+      [settings[setting]!.yes]: sites,
+      ...(accounts.length > 0 ? { accounts } : {}),
+    },
   };
   return { ...payload, batch: [change] };
 };

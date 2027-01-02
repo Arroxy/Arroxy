@@ -39,6 +39,7 @@
 //   number of `WORDS` (consent.ts) and its own line in `wordsOf`; what holds a
 //   person's own words, a link or a setting's value is no mark at all.
 
+import { isExtension } from "./clientKind.ts";
 import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
 import { type Area, partsOff } from "@arroxy/contract/areas";
@@ -74,6 +75,12 @@ const things = [
   "window",
   "cli",
   "mcp",
+  // The browser extension added a download or changed one.
+  "extension",
+  // A press there gave Arroxy the browser's sign-in at a site.
+  "extension_sign_in",
+  // It offered Arroxy a big download the browser had begun.
+  "extension_takeover",
   "hotkey",
   "tray",
   "clipboard",
@@ -125,6 +132,11 @@ const things = [
   "ai_answer",
   "note",
   "own_file",
+  // Something was done in the chat with the person's own Telegram bot; such a
+  // bot was connected; and a web address of theirs was given to be called.
+  "telegram",
+  "telegram_bot",
+  "webhook",
   // A document beside a lesson of a person's own course was opened or shown.
   "lesson_file",
   // The person went on with something from the Library: never with what.
@@ -242,8 +254,10 @@ const deviceNames = {
   downloadsPosition: "downloads_position",
   sidebarOrder: "sidebar_order",
   sidebarHidden: "sidebar_hidden",
+  chooseOrder: "choose_order",
   searchOn: "search_on",
   namesOn: "names_on",
+  quickProfiles: "quick_profiles",
 } as const satisfies { readonly [K in DevicePref]: string };
 
 /** One thing's name, and a short fingerprint of the value it stands at, which tells a later value from it and is too short to tell the value by. */
@@ -454,7 +468,19 @@ export const usesOf = (c: Call): ReadonlyArray<string> => {
     ? ["own_file"]
     : [];
   const besides = did.some((i) => objOf(i["ref"])["_tag"] === "beside_file") ? ["lesson_file"] : [];
+  const connected = did.some(
+    (i) => objOf(i["ref"])["_tag"] === "telegram_bot" && objOf(i["patch"])["key"] !== undefined,
+  )
+    ? ["telegram_bot"]
+    : [];
+  const hooked = did.some(
+    (i) => objOf(i["ref"])["_tag"] === "webhook" && objOf(i["patch"])["address"] != null,
+  )
+    ? ["webhook"]
+    : [];
   const features = [
+    ...connected,
+    ...hooked,
     ...besides,
     ...chose,
     ...searched,
@@ -470,6 +496,21 @@ export const usesOf = (c: Call): ReadonlyArray<string> => {
   ];
   if (c.client === "cli") return ["used", "cli", ...features];
   if (c.client === "mcp") return ["used", "mcp", `agent.${agentOf(c.agent)}`, ...features];
+  if (isExtension(c.client)) {
+    const pushes = did.flatMap((i) => objOf(i["patch"])["push"] ?? []).map(objOf);
+    const pressed = pushes.filter((x) => x["pressed"] === true);
+    // A sign-in the core asked for is sent by itself, and one taken back is no use of it.
+    if (c.method !== "add" && (c.method !== "edit" || pushes.length > pressed.length)) return [];
+    return [
+      "used",
+      "extension",
+      ...(pressed.length ? ["extension_sign_in"] : []),
+      ...(facts["tookOver"] === true ? ["extension_takeover"] : []),
+      ...features,
+    ];
+  }
+  if (c.client === "telegram")
+    return c.method === "add" || did.length > 0 ? ["used", "telegram", ...features] : [];
   const window = c.client === "renderer" ? ["window"] : [];
   if (c.method === "add") {
     const from = String(facts["from"] ?? "");

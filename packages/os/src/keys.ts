@@ -1,4 +1,5 @@
-// The person's own keys for AI services: where they lie, and who reads them.
+// The person's own keys for other services, such as an AI's: where they lie,
+// and who reads them.
 //
 // Each lies in a file of its own in a folder of the data folder, which only
 // its user may read (on Windows by the rights the user's profile gives it),
@@ -8,8 +9,8 @@
 //
 // In memory a key is a `Secret`, which prints as `<key>` however it is
 // written out, so no log line, error or crash report can hold one by
-// accident.  model.ts alone opens it, and takes it out of a service's errors
-// and its list of models, where one may quote it.
+// accident.  Only what sends it to its service opens it, and answers for what
+// that service says back, where one may quote it.
 
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs/promises";
@@ -21,7 +22,7 @@ export class Secret {
   constructor(value: string) {
     this.#value = value;
   }
-  /** The key itself, for the request that needs it; called here to keep it, and in model.ts. */
+  /** The key itself, for the request that needs it. */
   open(): string {
     return this.#value;
   }

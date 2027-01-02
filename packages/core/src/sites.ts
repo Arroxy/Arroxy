@@ -195,6 +195,7 @@ import {
   requestsAs,
   type SignInState,
 } from "./signins.ts";
+import type { Spending } from "./spending.ts";
 import { codeOf, dataFolderFiles as files, refusedByOs } from "./files.ts";
 import { onceEach, type PictureCache } from "./picture-cache.ts";
 import { holdsIn } from "./holds.ts";
@@ -2163,6 +2164,20 @@ export const timeMs = (t: string | null | undefined): number | undefined => {
     : ms;
 };
 const DAY_MS = 86_400_000;
+// The name yt-dlp puts before its notes to its next extractor (`smuggle_url`).
+const SMUGGLED = /__youtubedl_smuggle/i;
+// Whether `text` holds such notes, however often it is encoded: what unwraps a
+// link decodes it once more each time.
+const carriesNotes = (text: string): boolean => {
+  for (let t = text, was = ""; t !== was;) {
+    if (SMUGGLED.test(t)) return true;
+    was = t;
+    t = t.replace(/(?:%[0-9a-f]{2})+/gi, (coded) =>
+      Buffer.from(coded.replaceAll("%", ""), "hex").toString("utf8"),
+    );
+  }
+  return false;
+};
 // Where a link starts playing by its site's own query parameters.
 const linkStart = (u: URL, params: ReadonlyArray<string> = []): number | undefined => {
   for (const p of params) {
@@ -2383,6 +2398,11 @@ const readerOf = (o: { readonly fixture: boolean }) => {
           };
     const fragment = new URLSearchParams(u.hash.replace(/^#/, "")).get("t");
     u.hash = "";
+    // A link yt-dlp unwraps from a parameter would bring its notes along.
+    if (carriesNotes(u.search))
+      u.search = new URLSearchParams(
+        Array.from(u.searchParams).filter((p) => !p.some(carriesNotes)),
+      ).toString();
     const host = u.hostname.replace(/^www\./, "");
     const rule = ruleOfHost(rules, host);
     // A link no known site claims names an item of the generic site for its
@@ -2486,19 +2506,20 @@ const readerOf = (o: { readonly fixture: boolean }) => {
             entryWord: entryWordFor(rule, named.list.kind),
             ...(named.list.byName === true ? {} : { key: { site, id: named.list.id } }),
           };
-    // A media fragment's start stays on the cleaned link, which a task
-    // keeps as its input; it keys nothing.
+    // A media fragment's start and end stay on the cleaned link, which a task
+    // keeps as its input; they key nothing.  Only what reads as a time is
+    // written back: yt-dlp takes JSON behind its own name in a fragment for its
+    // notes to itself, and some of them name a server to ask.
     // Only a link naming an item starts somewhere in it.
     const names = list === undefined ? "item" : named.item === undefined ? "list" : "both";
     const fragment = names === "list" ? null : read.fragment;
-    const kept = fragment !== null && timeMs(fragment.split(",")[0]) !== undefined;
-    const start =
-      names === "list"
-        ? undefined
-        : (linkStart(u, rule?.start) ?? (kept ? timeMs(fragment.split(",")[0]) : undefined));
+    const [from, to] = (fragment ?? "").split(",").map((t) => t.trim());
+    const at = timeMs(from);
+    const kept = at === undefined ? "" : `#t=${from}${timeMs(to) === undefined ? "" : `,${to}`}`;
+    const start = names === "list" ? undefined : (linkStart(u, rule?.start) ?? at);
     return {
       _tag: "link",
-      cleaned: kept ? `${u.href}#t=${fragment}` : u.href,
+      cleaned: `${u.href}${kept}`,
       site,
       profileSite: rule?.profileHosts?.[host] === undefined ? site : host,
       names,
@@ -3489,6 +3510,8 @@ export const probeAlone = (a: {
             source: "file" as const,
             cookies: parseCookiesTxt(a.cookies.text),
             hash: "",
+            account: "",
+            surely: "",
           } satisfies Credential);
     const floor = Math.max(rule.pause[0], credential === undefined ? 0 : rule.account.pause[0]);
     const proof =
@@ -4194,7 +4217,7 @@ const limitsNetwork = (e: DownloaderError) =>
   e.class.limit === true;
 // The holds a look-up meets between its requests and goes on from by itself:
 // its site's spacing or hourly allowance, a slot, a tool being set up, another's
-// look-up of the item, or a try again after an error.  Most pass in moments; a
+// look-up of the item, the browser's cookies, or a try again after an error.  Most pass in moments; a
 // turn of the account's kept through a longer one lapses (`LEASE`).
 const onTheWay: ReadonlySet<Hold["code"]> = new Set([
   "pacing",
@@ -4204,6 +4227,7 @@ const onTheWay: ReadonlySet<Hold["code"]> = new Set([
   "tool_retry",
   "backoff",
   "failing",
+  "browser_sign_in",
 ] as const);
 // Why a ladder's answers ask for a sign-in: the wall's reason where the site
 // said one, `connection` where it turned the connection away, else `unknown`.
@@ -5028,6 +5052,8 @@ export const makeSites = Effect.fn(function* (deps: {
   /** Where the pictures it fetches for clients are kept. */
   readonly pictures: PictureCache;
   readonly signIns: SitesSignIns;
+  // Asked before any attempt goes out signed in: what holds it first (spending.ts).
+  readonly spending: Spending;
   readonly rules: SiteRules;
   readonly engines?: ReadonlyArray<Downloader>;
   readonly freshBudget?: number;
@@ -5165,6 +5191,9 @@ export const makeSites = Effect.fn(function* (deps: {
   // or one that counts in another unit, shows none after a restart until it
   // runs again.
   const progress = new Map<string, Progress>();
+  // The size each fetch's site named as it began to send (`Progress.served`),
+  // by the step's last attempt, kept past the step's end until its task ends.
+  const servedBy = new Map<string, number>();
   // The running attempts whose own speed limit may change, until each ends.
   // `changed`: open once it may be another.  `later`: it holds from the next
   // start, as last told (`limitedLater`).
@@ -5940,7 +5969,7 @@ export const makeSites = Effect.fn(function* (deps: {
   // signed out is fetched signed out, `always` or not.
   const fetchWho = (step: StepRef, site: string, d: FetchData): Effect.Effect<Who> =>
     d.identity === "signed_in" && !oneAccount(d.signedInAt ?? siteOfWho(d.who), site)
-      ? whoFor(step, site, whoKeyOf(d.link))
+      ? Effect.flatMap(whoFor(step, site, whoKeyOf(d.link)), (who) => unlessAsked(step, site, who))
       : Effect.map(
           sql`SELECT 1 FROM sites_identities
             WHERE task = ${step.task} AND epoch = ${step.epoch} AND item = ${d.who}`.pipe(
@@ -6034,6 +6063,20 @@ export const makeSites = Effect.fn(function* (deps: {
     who.switched
       ? dropWho(step, who.key).pipe(Effect.orDie, Effect.asVoid)
       : keepWho(step, who.key, "anonymous", at, { why: "chosen", tried: [] });
+  // The item each step asked the person about (`spending.ts`), by `Who.key`,
+  // for the one they have go without their account.
+  const askedAbout = new Map<string, string>();
+  // Who an item goes out as where the account is no more than preferred, as
+  // the site's use says: signed out, rather than ask the person for it.
+  const unlessAsked = (step: StepRef, site: string, who: Who) =>
+    Effect.gen(function* () {
+      if (who.starts !== true || who.identity !== "signed_in") return who;
+      if ((yield* signIns.useOf(site)) !== "always") return who;
+      if (!(yield* deps.spending.asks(step.task, site, yield* signIns.credential(site))))
+        return who;
+      yield* withoutSignIn(step, who, yield* now);
+      return { key: who.key, identity: "anonymous", switched: false } satisfies Who as Who;
+    });
   // The offers made without the sign-in whose step went on signed in
   // because the user chose a better file (`sign_in_use`): if the signed-in
   // attempt fails, the signed-out offer stands.
@@ -6929,6 +6972,7 @@ export const makeSites = Effect.fn(function* (deps: {
     let last: number | undefined;
     let began: number | undefined;
     let comes = came;
+    servedBy.delete(stepId(step));
     return {
       progress: (p) =>
         Effect.flatMap(now, (at) => {
@@ -6943,7 +6987,9 @@ export const makeSites = Effect.fn(function* (deps: {
             reached.set(id, { unit: p.unit, done });
             backToSignedOut.delete(id);
           }
-          const { estimated, ...shown } = p;
+          const { estimated, served, ...shown } = p;
+          if (served === undefined) servedBy.delete(id);
+          else servedBy.set(id, served);
           const estimate = estimated === true ? ({ estimate: true } as const) : {};
           progress.set(id, { ...shown, ...estimate, ...endsAt(shown, at) });
           // The most the step had, which a later attempt that goes on from
@@ -7671,10 +7717,13 @@ export const makeSites = Effect.fn(function* (deps: {
           if (asks && check === undefined) return yield* backoff();
           if (check === false) {
             const st = yield* signedOutBySite(credential);
+            // The browser it came from may have a newer one.
             if (st._tag !== "signed_in")
               return {
                 _tag: "hold",
-                hold: signInHold(site, at, st, { why: "expired", tried: [] }),
+                hold:
+                  (yield* deps.spending.holds(step.task, site, st, at)) ??
+                  signInHold(site, at, st, { why: "expired", tried: [] }),
               } as const;
             // Another source has a working one: the next attempt takes it.
             return { _tag: "again", who };
@@ -8663,13 +8712,14 @@ export const makeSites = Effect.fn(function* (deps: {
         let credential: Credential | undefined;
         if (identity._tag === "signed_in") {
           const st = yield* signIns.credential(site);
+          const first = yield* deps.spending.holds(step.task, site, st, at);
           // No sign-in, the site's turned Off included, which only the
           // user's mode change brings back: the step waits for one.
-          if (st._tag !== "signed_in") {
+          if (st._tag !== "signed_in" || first?.code === "sign_in") {
             // A fetch goes out as its data's probe did, so where a probe
             // would now go out signed out, as once signed-in downloads are no
-            // longer chosen, its item is probed again.  An extra's would take
-            // its download with it.
+            // longer chosen, or the person had it go without their account, its
+            // item is probed again.  An extra's would take its download with it.
             if (
               request !== "probe" &&
               opts.role !== "extra" &&
@@ -8684,6 +8734,12 @@ export const makeSites = Effect.fn(function* (deps: {
                 return { _tag: "ended" } as const;
               }
             }
+          }
+          if (first !== undefined) {
+            if (first.code === "sign_in" && who !== undefined) askedAbout.set(id, who.key);
+            return { _tag: "hold", hold: first } as const;
+          }
+          if (st._tag !== "signed_in") {
             const held = yield* signInHeld(step, who, st);
             if (!signInStamps.has(id)) signInStamps.set(id, yield* stamped);
             return {
@@ -9139,6 +9195,7 @@ export const makeSites = Effect.fn(function* (deps: {
         // The user's own key, for the downloader that takes one.
         const siteKey = yield* siteKeyOf(site, runner.engine);
         const work = Effect.gen(function* () {
+          if (credential !== undefined) yield* deps.spending.goesOut(step.task, site, credential);
           // The minter's too, which may start at any ask for a proof.
           yield* host.inUse([...Object.values(tools.tools), ...Object.values(minterTools ?? {})]);
           const connections = yield* settings.connections.pipe(Effect.orDie);
@@ -10584,10 +10641,12 @@ export const makeSites = Effect.fn(function* (deps: {
       fromList,
       retriedAt,
       named,
+      sized,
     }: {
       readonly fromList?: string;
       readonly retriedAt?: Micros;
       readonly named?: boolean;
+      readonly sized?: boolean;
     },
     // The probe's `watching`: a live stream answers with its live offer.
     watching: boolean,
@@ -10862,6 +10921,7 @@ export const makeSites = Effect.fn(function* (deps: {
                   ...(ownId === undefined ? {} : { own: ownId }),
                   ...(watching ? { watching: true as const } : {}),
                   ...(givenLink(step, fromList) ? { given: true as const } : {}),
+                  ...(sized === true ? { sized: true as const } : {}),
                   ...(walk === undefined
                     ? {}
                     : {
@@ -11101,6 +11161,8 @@ export const makeSites = Effect.fn(function* (deps: {
         // A look-up's own probe, which a person waits on (`Ask.click`).  Never
         // a list's entries': a person waits on none of them alone.
         readonly lookUp?: boolean;
+        // The downloader's probe's `sized`.
+        readonly sized?: boolean;
       },
       onEnd_: (e: Ended<Probed>) => Effect.Effect<void>,
       extra = 0,
@@ -11199,7 +11261,7 @@ export const makeSites = Effect.fn(function* (deps: {
             // key its data keeps, so a fetch's switch reaches its next probe.
             const whoKey = whoKeyOf(link, within);
             asked = { site, key: whoKey };
-            let who = yield* whoFor(step, site, whoKey);
+            let who = yield* unlessAsked(step, site, yield* whoFor(step, site, whoKey));
             asked.starts = who.starts === true;
             const named = what.named === true;
             // Waiting for a newer downloader, or since its site turned it away:
@@ -11576,10 +11638,10 @@ export const makeSites = Effect.fn(function* (deps: {
             // Switches the item to the sign-in for it, or answers false.
             const goesBetter = (value: Probed, as: Who) =>
               Effect.gen(function* () {
-                if (
-                  (yield* signIns.useOf(site)) !== "better" ||
-                  (yield* signIns.credential(site))._tag !== "signed_in"
-                )
+                if ((yield* signIns.useOf(site)) !== "better") return false;
+                const st = yield* signIns.credential(site);
+                // A better file is worth no question either.
+                if (st._tag !== "signed_in" || (yield* deps.spending.asks(step.task, site, st)))
                   return false;
                 betterKept.set(id, value);
                 yield* keepWho(step, as.key, "signed_in", yield* now, {
@@ -11696,7 +11758,7 @@ export const makeSites = Effect.fn(function* (deps: {
               return yield* from(share.link, inFiber, carried);
             const shareKey = JSON.stringify(["link", share.link]);
             asked = { site: read.site, key: shareKey };
-            let who = yield* whoFor(step, read.site, shareKey);
+            let who = yield* unlessAsked(step, read.site, yield* whoFor(step, read.site, shareKey));
             if (carried !== undefined && !who.switched) {
               yield* keepWho(step, shareKey, carried, yield* now);
               who = { key: shareKey, identity: carried, switched: true };
@@ -12441,6 +12503,9 @@ export const makeSites = Effect.fn(function* (deps: {
         ? { ...p, done: most.done }
         : p;
     },
+    // The size the site named in its answer to the step's last fetch, once
+    // some of its bytes came.
+    servedOf: (step: StepRef) => servedBy.get(stepId(step)),
     // Since when the step's probe, running now, has been quiet, silent past
     // its spacing and its announced waits (`ceilinged`), and its site.
     quietOf: (step: StepRef) => quietSteps.get(stepId(step)),
@@ -12452,6 +12517,7 @@ export const makeSites = Effect.fn(function* (deps: {
     // until that run's first line.
     forgetRun: (step: StepRef) => {
       sized.delete(stepId(step));
+      servedBy.delete(stepId(step));
       progress.delete(stepId(step));
       shownMost.delete(stepId(step));
     },
@@ -12687,11 +12753,13 @@ export const makeSites = Effect.fn(function* (deps: {
             accountChecks,
             silent,
             sized,
+            servedBy,
             versions,
             betterKept,
             reached,
             progress,
             backToSignedOut,
+            askedAbout,
             shownMost,
             videosAt,
           ])
@@ -12735,6 +12803,19 @@ export const makeSites = Effect.fn(function* (deps: {
           },
         ),
       ),
+    /**
+     * The person had a step that asked about their account go without it: its
+     * item goes out signed out, and comes back to the question only where the
+     * site shows it to no one so.
+     */
+    goSignedOut: (step: StepRef): Effect.Effect<void> =>
+      Effect.gen(function* () {
+        const key = askedAbout.get(stepId(step));
+        if (key === undefined) return;
+        askedAbout.delete(stepId(step));
+        trailEnded(stepId(step));
+        yield* keepWho(step, key, "anonymous", yield* now, { why: "chosen", tried: [] });
+      }),
     // Stops every running step, reporting no end, and starts no new one: a
     // drain, after which each resumes from what it wrote at the next start.
     drain: Effect.suspend(() => {

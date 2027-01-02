@@ -155,6 +155,9 @@ case "${1:-}" in
         # window's player tests play: the screen tests get its Chrome instead.
         /opt/google/chrome/chrome --version
         sudo ln -sfn /opt/google/chrome/chrome /usr/bin/chromium
+        # Its Firefox, under the name Debian gives the project's runners' one.
+        firefox --version
+        sudo ln -sfn "$(command -v firefox)" /usr/bin/firefox-esr
         ;;
       MINGW* | MSYS*)
         # The image's TEMP is a short name (RUNNER~1), which Windows gives

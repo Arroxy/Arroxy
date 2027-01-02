@@ -1,0 +1,2 @@
+Choose formats in a tidier panel.
+Picture, sound and subtitles stand side by side, on smaller cards, and a closed section shows what is set inside. Press Arrange blocks to put the panel in your own order: drag a block, or use its handle. Settings has the same view, on the page Choose first panel.

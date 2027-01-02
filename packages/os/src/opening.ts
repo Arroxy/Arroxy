@@ -7,6 +7,7 @@ import { spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { pathToFileURL } from "node:url";
 
 /**
  * What starting the system's opener needs: `start` hands `target`, a file,
@@ -20,6 +21,9 @@ import * as path from "node:path";
  * is never told.  It rejects when no app opens the file (`NotTaken`), when
  * there is no display (`NoDisplay`), and for any other reason where nothing on
  * this computer asks.
+ * On Windows what `start` and `reveal` open comes up behind the program the
+ * person is in, unless that is Arroxy's own window: only the program in front
+ * may put another there, so a press in a browser leaves its file behind it.
  * `systemOpener` is the real one, a test's is a stand-in.
  */
 export interface Opener {
@@ -522,13 +526,50 @@ export const xdgType = async (
 };
 
 /**
+ * The command that has a Linux desktop's file manager show `target`'s folder
+ * with the file itself marked, by the one call the file managers share; none
+ * with no display.  The address holds no quote, which would end the call's
+ * text.  Where no file manager takes the call, or `gdbus` isn't there, it
+ * fails, and the folder alone is opened (`launchFor`).
+ */
+const markerFor = (target: string, env: NodeJS.ProcessEnv): Launch | undefined => {
+  if (!hasDisplay(env)) return undefined;
+  const uri = pathToFileURL(target).href.replaceAll("'", "%27");
+  const to = "org.freedesktop.FileManager1";
+  return {
+    command: "/usr/bin/gdbus",
+    args: [
+      "call",
+      "--session",
+      "--timeout=5",
+      `--dest=${to}`,
+      "--object-path=/org/freedesktop/FileManager1",
+      `--method=${to}.ShowItems`,
+      `['${uri}']`,
+      "",
+    ],
+    reads: true,
+  };
+};
+const reveal = async (target: string): Promise<void> => {
+  const marker = process.platform === "linux" ? markerFor(target, process.env) : undefined;
+  if (marker !== undefined)
+    try {
+      return await runLaunch(marker);
+    } catch {
+      // No file manager marks it: its folder is opened below.
+    }
+  await runLaunch(launchFor(process.platform, "reveal", target, process.env));
+};
+
+/**
  * The computer's own opener.  Success is the launcher's own exit: a file no
  * app takes makes `start` reject where the `open` package would resolve once
  * the launcher started.
  */
 export const systemOpener: Opener = {
   start: (target) => runLaunch(launchFor(process.platform, "start", target, process.env)),
-  reveal: (target) => runLaunch(launchFor(process.platform, "reveal", target, process.env)),
+  reveal,
   ask: (target, words) =>
     runLaunch(chooserFor(process.platform, target, words, process.env)).catch((e: unknown) => {
       // Any other exit says that nothing asks, not that no app opens the file.
@@ -712,7 +753,12 @@ const isShown = (type: string) =>
  * kinds alone.  The type the opener would give it isn't asked then,
  * since nothing starts by it.
  */
-export const openFile = async (given: unknown, to: Opener, ask?: AskWords): Promise<Opened> => {
+export const openFile = async (
+  given: unknown,
+  to: Opener,
+  how?: AskWords | "folder",
+): Promise<Opened> => {
+  const ask = how === "folder" ? undefined : how;
   const file = localPath(given);
   if (file === undefined) return "refused";
   let real: string;
@@ -725,7 +771,7 @@ export const openFile = async (given: unknown, to: Opener, ask?: AskWords): Prom
   }
   if (localPath(real) === undefined) return "refused";
   let notTaken = false;
-  if (isFile && opensInApp(real)) {
+  if (how !== "folder" && isFile && opensInApp(real)) {
     try {
       if (ask !== undefined) {
         await to.ask(real, ask);

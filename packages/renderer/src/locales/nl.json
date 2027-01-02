@@ -25,6 +25,8 @@
     "figureFinishing": "Afronden · {size}",
     "figurePaused": "Gepauzeerd · {figure}",
     "canDo": "Wat Arroxy kan",
+    "telegram": "Telegram-bot",
+    "telegramStuck": "Telegram-bot, werkt nu niet",
     "entry": {
       "up": "Omhoog verplaatsen",
       "down": "Omlaag verplaatsen",
@@ -1425,7 +1427,6 @@
       "fileNoProfile": "Een bestand wordt ongewijzigd opgeslagen in {folder}. Het profiel “{profile}” wordt daarvoor niet gebruikt.",
       "fileRestarts": "Deze site kan een gestopte download niet hervatten, dus na een pauze begint de download weer van voren af aan.",
       "inDownloads": "Staat al in Downloads: ‘Opnieuw downloaden’ voegt nog een kopie toe",
-      "allHad": "Je hebt deze hele lijst al. Open “Eerst kiezen…” om er iets van opnieuw te downloaden.",
       "list": "Downloaden: {does}",
       "topResult": "het bovenste zoekresultaat",
       "listFirstOf": "de eerste {kept, number} van {total, number} (alle {total, number} via ▾)",
@@ -2369,7 +2370,9 @@
       "updates": "Updates en hulpprogramma's",
       "logs": "Logboek",
       "about": "Info en privacy",
-      "links": "Profielen voor links"
+      "links": "Profielen voor links",
+      "telegram": "Telegram-bot",
+      "webhooks": "Webhooks"
     },
     "themes": {
       "system": "Zoals het systeem",
@@ -2741,7 +2744,9 @@
       "answer_length": "ai samenvatting antwoord kort lang uitgebreid beknopt lengte",
       "ready_questions": "ai chat prompt sjabloon template snelle vraag knop samenvatting hoofdstukken quiz overhoren",
       "translator": "ai vertaling vertalen vertaler taal",
-      "play_in": "speler player openen vlc dubbelklikken dubbelklik kijken luisteren afspelen"
+      "play_in": "speler player openen vlc dubbelklikken dubbelklik kijken luisteren afspelen",
+      "telegram": "telefoon mobiel bericht messenger chat op afstand melding notificatie botfather",
+      "webhooks": "webhook url webadres post http api home assistant n8n automatisering script melding koppeling hook"
     },
     "pinnedHint": "Met de punaise naast een keuze blijft die op deze pagina staan, in “Voor deze keer” en bovenaan elk profiel en elke download.",
     "pinnedNone": "Er is niets vastgezet.",
@@ -2967,6 +2972,87 @@
         "delete": "{name} verwijderen",
         "deleted": "“{name}” verwijderd"
       }
+    },
+    "telegram": {
+      "connect": "Een Telegram-bot koppelen",
+      "connectHint": "Stuur de bot een link vanaf je telefoon en deze computer downloadt hem. De bot stuurt je een bericht als het klaar is. Het is je eigen bot, en hij reageert alleen op jou.",
+      "make": "Een bot maken",
+      "makeHint": "Vraag BotFather in Telegram om een nieuwe bot: stuur /newbot, of druk op “Create a New Bot” in de app van BotFather. Je krijgt dan een sleutel.",
+      "botFather": "BotFather openen",
+      "key": "De sleutel plakken",
+      "keyHint": "Die ziet eruit als 8123456789:AAH… Wie de sleutel heeft, heeft de controle over de bot, dus deel hem met niemand.",
+      "keyKept": "{name} · de sleutel wordt op deze computer bewaard",
+      "change": "Wijzigen",
+      "choose": "Kiezen hoe je de bot wilt gebruiken",
+      "chooseHint": "Wat de bot met een link doet, en wanneer hij je een bericht stuurt.",
+      "chosen": "Gekozen. De instellingen blijven op deze pagina staan en je kunt ze altijd wijzigen.",
+      "next": "Gereed",
+      "anyTime": "Je kunt dit allemaal op elk moment wijzigen, hier of in de chat van de bot.",
+      "start": {
+        "title": "Op “Begin” drukken in je bot",
+        "why": "Zodat Arroxy weet wie je bent in Telegram.",
+        "how": "Scan dit met je telefoon, of open de bot op deze computer. Druk daar op “Begin”.",
+        "qr": "QR-code die je bot opent",
+        "orSend": "Of stuur de bot dit:",
+        "waiting": "Wachten op jou. De code werkt één keer en is 10 minuten geldig.",
+        "passed": "De laatste code werkt niet meer.",
+        "again": "Nieuwe code maken"
+      },
+      "openNamed": "{name} openen",
+      "open": "Openen",
+      "there": "Koppel of ontkoppel de bot op de computer waarop Arroxy draait.",
+      "reads": "Telegram kan lezen wat jij en een bot elkaar schrijven: je links, de titels die de bot terugstuurt en de naam van de map waarin een bestand staat. Je bestanden en aanmeldingen gaan er nooit heen.",
+      "yours": "Je bot",
+      "works": "Gekoppeld. De bot reageert alleen op jou, {name}{username, select, none {} other { ({username})}}.",
+      "stuck": "Werkt nu niet. Links die je stuurt, wachten een dag in Telegram.",
+      "useHere": "Deze bot hier gebruiken",
+      "tryNow": "Nu proberen",
+      "newKey": "Nieuwe sleutel plakken",
+      "disconnect": {
+        "open": "Ontkoppelen…",
+        "title": "De bot ontkoppelen?",
+        "body": "Arroxy vergeet de sleutel en antwoordt niet meer. Downloads die via de bot zijn gestart, gaan door. De bot zelf blijft in Telegram tot je hem in BotFather verwijdert.",
+        "yes": "Ontkoppelen"
+      },
+      "how": "Hoe je de bot gebruikt",
+      "howHint": "Dezelfde instellingen staan in de chat van de bot.",
+      "profile": {
+        "line": "{what}: {profile}",
+        "one": "Elke link die je stuurt, krijgt dit profiel, wat er ook bij “Profielen voor links” staat."
+      },
+      "night": {
+        "from": "Van",
+        "to": "Tot"
+      },
+      "chats": "Je eigen chats",
+      "chatsHint": "Video's en bestanden die mensen je in Telegram sturen.",
+      "signIn": "Aanmelden bij Telegram"
+    },
+    "webhooks": {
+      "there": "Wijzig, test of verwijder het adres op de computer waarop Arroxy draait.",
+      "title": "Een webadres aanroepen",
+      "hint": "Voor je eigen programma's, zoals Home Assistant of n8n: Arroxy roept een adres van jou aan als een download eindigt. Er wordt geen programma uitgevoerd op deze computer.",
+      "address": "Adres",
+      "none": "Een adres in je thuisnetwerk werkt ook.",
+      "saved": "Opgeslagen. Arroxy roept het vanaf nu aan.",
+      "last": {
+        "taken": "De laatste aanroep is aangekomen, {when}: het antwoord was {status}.",
+        "refused": "De laatste aanroep is geweigerd, {when}: het antwoord was {status}. Arroxy probeert de aanroep voor een download een dag lang opnieuw.",
+        "unreachable": "Er kwam daar geen antwoord, {when}. Arroxy probeert de aanroep voor een download een dag lang opnieuw."
+      },
+      "waiting": "{count, plural, one {# aanroep is nog niet aangekomen.} other {# aanroepen zijn nog niet aangekomen.}}",
+      "unencrypted": "Dit adres begint met http, niet met https, dus anderen kunnen onderweg meelezen wat Arroxy daarheen stuurt.",
+      "notOne": "Dit is geen webadres dat Arroxy kan aanroepen. Het moet beginnen met http:// of https:// en mag geen gebruikersnaam of wachtwoord bevatten.",
+      "test": "Test versturen",
+      "remove": "Verwijderen",
+      "save": "Opslaan",
+      "when": "Wanneer het wordt aangeroepen",
+      "done": "Een download is klaar",
+      "failed": "Een download is mislukt",
+      "needsYou": "Een download heeft je nodig",
+      "needsYouHint": "Er is een vraag voor je, of je moet je aanmelden.",
+      "sends": "Wat er wordt verstuurd",
+      "events": "De gebeurtenis is done, failed, needs_you of test. Bij een mislukte download staat de reden in why."
     }
   },
   "sites": {
@@ -3717,7 +3803,7 @@
     "automations": {
       "name": "Automatiseringen",
       "heading": "Iets doen na een download",
-      "body": "Voer je eigen programma uit of roep een webadres aan wanneer een download klaar is of mislukt, of wanneer er nieuwe video's binnenkomen in een lijst die je volgt.",
+      "body": "Voer je eigen programma uit wanneer een download klaar is of mislukt, of wanneer er nieuwe video's binnenkomen in een lijst die je volgt.",
       "point1": "In te stellen op de computer waarop Arroxy draait",
       "point2": "Je programma toont voortgang en een logboek, net als elke andere stap van een download"
     },
@@ -3956,6 +4042,13 @@
       "body": "AVI, WMV en andere formaten speel je af in Arroxy, geconverteerd terwijl je kijkt.",
       "point1": "Je bestanden blijven zoals ze zijn",
       "point2": "Tot die tijd gaan ze open in je eigen speler"
+    },
+    "telegramChats": {
+      "name": "Telegram-chats",
+      "heading": "Downloaden uit je eigen Telegram-chats",
+      "body": "Arroxy zou zich aanmelden bij je hele Telegram-account om video's en bestanden uit je chats op te slaan. Telegram houdt accounts in de gaten die zich via andere apps aanmelden, en heeft er een aantal geblokkeerd. Er is nog niets besloten: jouw stem helpt.",
+      "point1": "Bestanden van elke grootte, anders dan via een bot",
+      "point2": "Je aanmelding zou op je computer blijven"
     }
   },
   "canDo": {

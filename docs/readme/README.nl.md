@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 0cb384145afe19eb0dd476faa1ba272de9cf4c3d. -->
+<!-- Translated from README.md at d5e8cd774b6d48778cc8b67eff8e5653c6d27d32. -->
 
 <div align="center">
 
@@ -859,7 +859,7 @@ Je bent zelf verantwoordelijk voor wat je downloadt en wat je ermee doet, en voo
 
 Arroxy is vrije software en komt zonder garantie. Voor zover de wet dat toestaat, zijn de ontwikkelaars niet aansprakelijk voor hoe je het gebruikt. In de [licentie](../../LICENSE) (AGPL, artikelen 15 tot en met 17) staat dit volledig.
 
-Vóór de eerste download laat Arroxy je dit in het kort zien en vraagt het je op **Ik begrijp het** te klikken; tot je dat doet, wachten nieuwe downloads. In een terminal toont `arroxy terms` het en kun je meteen antwoorden. Op een server stel je `ARROXY_TERMS=understood` in op de plek waar Arroxy draait; dat kan al voordat je bijwerkt.
+Vóór de eerste download in het venster laat Arroxy je dit in het kort zien en vraagt het je op **Ik begrijp het** te klikken; tot je dat doet, wachten downloads die je daar toevoegt. Downloads die in een terminal, door een script, op een server of door een AI-agent worden toegevoegd, starten meteen, en een korte melding herinnert je één keer aan deze voorwaarden. `arroxy terms` toont de tekst in een terminal.
 
 Arroxy is gebouwd op [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl) en [FFmpeg](https://ffmpeg.org). Arroxy gebruikt ideeën van [spotDL](https://github.com/spotDL/spotify-downloader) om de juiste video's bij een lijst met titels te vinden. Er zit geen code van spotDL in Arroxy.
 

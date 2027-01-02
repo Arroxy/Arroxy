@@ -25,6 +25,8 @@
     "figureFinishing": "正在收尾 · {size}",
     "figurePaused": "已暂停 · {figure}",
     "canDo": "Arroxy 能做什么",
+    "telegram": "Telegram 机器人",
+    "telegramStuck": "Telegram 机器人，目前无法工作",
     "entry": {
       "up": "上移",
       "down": "下移",
@@ -1425,7 +1427,6 @@
       "fileNoProfile": "文件将按原样保存到 {folder}。此文件不使用预设“{profile}”。",
       "fileRestarts": "此网站无法从中断处继续下载，因此暂停后会从头开始。",
       "inDownloads": "已在“下载”中：“重新下载”会再添加一份副本",
-      "allHad": "你已拥有此列表中的全部内容。如需再次下载其中任何内容，请打开“先选择…”。",
       "list": "下载：{does}",
       "topResult": "第一个搜索结果",
       "listFirstOf": "前 {kept, number} 个，共 {total, number} 个（点击 ▾ 可选全部 {total, number} 个）",
@@ -2369,7 +2370,9 @@
       "updates": "更新和工具",
       "logs": "日志",
       "about": "关于和隐私",
-      "links": "链接的预设"
+      "links": "链接的预设",
+      "telegram": "Telegram 机器人",
+      "webhooks": "Webhook 通知"
     },
     "themes": {
       "system": "跟随系统",
@@ -2741,7 +2744,9 @@
       "answer_length": "ai 摘要 总结 回答 简短 详细 长短 字数 篇幅",
       "ready_questions": "ai 对话 聊天 提示词 prompt 模板 快捷 常用问题 按钮 摘要 章节 测验",
       "translator": "ai 翻译 译文 机翻 语言",
-      "play_in": "播放器 打开 vlc 双击 观看 收听 默认播放器"
+      "play_in": "播放器 打开 vlc 双击 观看 收听 默认播放器",
+      "telegram": "手机 聊天 远程 遥控 通知 推送 提醒 电报 tg bot botfather",
+      "webhooks": "webhook 回调 钩子 网址 接口 url post http api 自动化 脚本 通知 推送 home assistant n8n"
     },
     "pinnedHint": "点击选项旁的图钉，可将它保留在此页面、“仅限本次”中，以及每个预设和下载的顶部。",
     "pinnedNone": "没有置顶任何选项。",
@@ -2967,6 +2972,87 @@
         "delete": "删除“{name}”",
         "deleted": "已删除“{name}”"
       }
+    },
+    "telegram": {
+      "connect": "连接 Telegram 机器人",
+      "connectHint": "用手机给它发送链接，这台电脑就会下载。下载完成后，机器人会通知你。这是你自己的机器人，只回复你。",
+      "make": "创建机器人",
+      "makeHint": "在 Telegram 中向 BotFather 申请一个新机器人：向它发送 /newbot，或在它的应用中按“Create a New Bot”。它会给你一个密钥。",
+      "botFather": "打开 BotFather",
+      "key": "粘贴它的密钥",
+      "keyHint": "密钥的样子类似 8123456789:AAH… 谁拿到它，谁就能控制机器人，因此不要分享给任何人。",
+      "keyKept": "{name} · 密钥保存在这台电脑上",
+      "change": "更改",
+      "choose": "选择你想怎样使用它",
+      "chooseHint": "机器人收到链接后做什么，以及何时通知你。",
+      "chosen": "已选好。这些设置会留在此页面，可随时更改。",
+      "next": "完成",
+      "anyTime": "你可以随时在这里或机器人的聊天中更改这些设置。",
+      "start": {
+        "title": "在你的机器人中按“Start”",
+        "why": "这样 Arroxy 就能知道你在 Telegram 中是谁。",
+        "how": "用手机扫描此二维码，或在这台电脑上打开机器人，然后在那里按“Start”。",
+        "qr": "用于打开你的机器人的二维码",
+        "orSend": "或者向机器人发送：",
+        "waiting": "正在等待你。连接码只能使用一次，10 分钟内有效。",
+        "passed": "上一个连接码已失效。",
+        "again": "生成新的连接码"
+      },
+      "openNamed": "打开“{name}”",
+      "open": "打开",
+      "there": "请在运行 Arroxy 的电脑上连接机器人或断开连接。",
+      "reads": "Telegram 可以看到你和机器人互相发送的内容：你的链接、机器人发回的标题，以及文件所在文件夹的名称。你的文件和登录信息绝不会发送到那里。",
+      "yours": "你的机器人",
+      "works": "已连接。它只回复你：{name}{username, select, none {} other {（{username}）}}。",
+      "stuck": "目前无法工作。你发送的链接会在 Telegram 中保留一天。",
+      "useHere": "在这里使用此机器人",
+      "tryNow": "立即重试",
+      "newKey": "粘贴新密钥",
+      "disconnect": {
+        "open": "断开连接…",
+        "title": "要断开与机器人的连接吗？",
+        "body": "Arroxy 会清除它的密钥，并停止回复。由它开始的下载会继续。机器人本身会留在 Telegram 中，直到你在 BotFather 中将它删除。",
+        "yes": "断开连接"
+      },
+      "how": "使用方式",
+      "howHint": "机器人的聊天中也有同样的设置。",
+      "profile": {
+        "line": "{what}：{profile}",
+        "one": "无论“链接的预设”如何设置，你发送的每个链接都使用它。"
+      },
+      "night": {
+        "from": "从",
+        "to": "到"
+      },
+      "chats": "你自己的聊天",
+      "chatsHint": "别人在 Telegram 中发给你的视频和文件。",
+      "signIn": "登录 Telegram"
+    },
+    "webhooks": {
+      "there": "请在运行 Arroxy 的电脑上更改、测试或移除此地址。",
+      "title": "调用网址",
+      "hint": "供你自己的程序使用，例如 Home Assistant 或 n8n：下载结束时，Arroxy 会调用你提供的地址。这台电脑上不会运行任何程序。",
+      "address": "地址",
+      "none": "也可以使用你家庭网络中的地址。",
+      "saved": "已保存。从现在起，Arroxy 会调用它。",
+      "last": {
+        "taken": "上次调用已送达（{when}）：对方返回 {status}。",
+        "refused": "上次调用被拒绝（{when}）：对方返回 {status}。与下载有关的调用，Arroxy 会在一天内持续重试。",
+        "unreachable": "该地址没有响应（{when}）。与下载有关的调用，Arroxy 会在一天内持续重试。"
+      },
+      "waiting": "{count, plural, other {# 次调用正在等待送达。}}",
+      "unencrypted": "此地址以 http 而不是 https 开头，因此传输途中的其他人可以看到 Arroxy 发送到那里的内容。",
+      "notOne": "这不是 Arroxy 可以调用的网址。网址应以 http:// 或 https:// 开头，且不含用户名和密码。",
+      "test": "发送测试",
+      "remove": "移除",
+      "save": "保存",
+      "when": "在以下情况调用",
+      "done": "下载完成",
+      "failed": "下载失败",
+      "needsYou": "下载需要你处理",
+      "needsYouHint": "它提出了问题，或需要登录。",
+      "sends": "发送的内容",
+      "events": "事件为 done、failed、needs_you 或 test。下载失败时，原因写在 why 中。"
     }
   },
   "sites": {
@@ -3717,7 +3803,7 @@
     "automations": {
       "name": "自动化",
       "heading": "下载后自动执行操作",
-      "body": "当下载完成或失败，或你关注的列表中出现新视频时，运行你自己的程序或调用一个网址。",
+      "body": "当下载完成或失败，或你关注的列表中出现新视频时，运行你自己的程序。",
       "point1": "在运行 Arroxy 的电脑上设置",
       "point2": "你的程序会像下载的其他步骤一样显示进度和日志"
     },
@@ -3956,6 +4042,13 @@
       "body": "AVI、WMV 和其他格式将可以在 Arroxy 中播放，边看边转换。",
       "point1": "你的文件保持不变",
       "point2": "在此之前，它们会在你自己的播放器中打开"
+    },
+    "telegramChats": {
+      "name": "Telegram 聊天",
+      "heading": "从你自己的 Telegram 聊天中下载",
+      "body": "如果推出此功能，Arroxy 需要登录你的整个 Telegram 账号，才能保存你聊天中的视频和文件。Telegram 会监控通过其他应用登录的账号，并且已经封禁了一些。是否开发尚未决定，你的投票有助于做出决定。",
+      "point1": "文件大小不限，不像通过机器人那样受限",
+      "point2": "你的登录信息会留在你的电脑上"
     }
   },
   "canDo": {

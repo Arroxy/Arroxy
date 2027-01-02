@@ -79,7 +79,7 @@ test("a pasted list's pane keeps only the list's own, its profile and choices th
   const core = await routeCore(page);
   await pasteLinks(page, "http://fixture.test/list/playlist");
   await expect(pasteRow(page, "Fixture playlist")).toContainText("5 videos");
-  await page.getByRole("button", { name: "Choose first…" }).click();
+  await page.getByRole("button", { name: "Choose videos…" }).click();
   const details = page.getByRole("complementary", { name: /^Choose from the / });
   await expect(details.getByRole("grid", { name: "Which videos?" })).toBeVisible();
   // One for all is the bar's profile: the pane has no profile, quality or folder of its own.

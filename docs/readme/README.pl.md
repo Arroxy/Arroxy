@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 0cb384145afe19eb0dd476faa1ba272de9cf4c3d. -->
+<!-- Translated from README.md at d5e8cd774b6d48778cc8b67eff8e5653c6d27d32. -->
 
 <div align="center">
 
@@ -859,7 +859,7 @@ Odpowiadasz za to, co pobierasz i co z tym robisz, oraz za przestrzeganie warunk
 
 Arroxy to wolne oprogramowanie, udostępniane bez gwarancji. W zakresie, na jaki pozwala prawo, jego twórcy nie ponoszą odpowiedzialności za to, jak z niego korzystasz. Pełną treść tych zasad zawiera [licencja](../../LICENSE) (AGPL, punkty 15–17).
 
-Przed pierwszym pobieraniem Arroxy pokazuje Ci to w skrócie i prosi o naciśnięcie **Rozumiem**; dopóki tego nie zrobisz, nowe pobierania czekają. W terminalu polecenie `arroxy terms` pokazuje to samo i przyjmuje Twoją odpowiedź. Na serwerze ustaw `ARROXY_TERMS=understood` tam, gdzie działa Arroxy; możesz to zrobić jeszcze przed aktualizacją.
+Przed pierwszym pobieraniem w swoim oknie Arroxy pokazuje Ci to w skrócie i prosi o naciśnięcie **Rozumiem**; dopóki tego nie zrobisz, pobierania dodane w oknie czekają. Pobierania dodane w terminalu, przez skrypt, na serwerze lub przez agenta AI zaczynają się od razu, a krótka informacja jeden raz przypomina o tych warunkach. Polecenie `arroxy terms` pokazuje ten tekst w terminalu.
 
 Arroxy korzysta z [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl) i [FFmpeg](https://ffmpeg.org). Dopasowywanie filmów do listy tytułów opiera się na pomysłach ze [spotDL](https://github.com/spotDL/spotify-downloader), ale Arroxy nie zawiera jego kodu.
 

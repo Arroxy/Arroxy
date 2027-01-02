@@ -244,6 +244,32 @@ export const appMenuUnsupported = (h: {
 };
 
 /**
+ * Why no browser can reach this install, or undefined where one can: run from
+ * source, whose place no browser's file may name; from a Mac's disk image, a
+ * path that ends with this run; on another data folder than the user's own, the
+ * one Arroxy a browser finds; or, as the core alone can tell (`serverCore`), a
+ * core with no app, which is what writes the browsers' files.  The one answer the app writes the browsers'
+ * files by and the core reports on the `browser_extension` setting's record.
+ */
+export type BrowsersUnsupported =
+  | "browsers_checkout"
+  | "browsers_no_app"
+  | "browsers_not_moved"
+  | "browsers_data_folder";
+
+export const browsersUnsupported = (h: {
+  readonly packaged: boolean;
+  readonly serverCore?: boolean;
+  readonly ownDataFolder: boolean;
+  readonly install: Install;
+}): BrowsersUnsupported | undefined => {
+  if (!h.packaged) return "browsers_checkout";
+  if (h.serverCore === true) return "browsers_no_app";
+  if (!h.ownDataFolder) return "browsers_data_folder";
+  return h.install.kind === "mac_not_moved" ? "browsers_not_moved" : undefined;
+};
+
+/**
  * The folder the app itself lies in: the bundle on macOS, else the binary's
  * folder, for the portable and the AppImage the one they unpack or mount to
  * run, never where the file the user starts is kept.  None where no package

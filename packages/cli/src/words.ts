@@ -43,7 +43,6 @@ import {
   formatDateTime,
   formatLeft,
   formatPercent,
-  formatDue,
   formatRelative,
   formatTime,
   timeParams,
@@ -57,6 +56,7 @@ import {
   statusOf,
   statusText,
   troubleStatus,
+  wordsAt,
 } from "@arroxy/client/status";
 import { codecWords, fileTypeWords, leadOf, leadWords } from "@arroxy/client/formats";
 import { answerTyped, flagHint, flagName } from "./flags.ts";
@@ -207,26 +207,8 @@ export const wordingOf = (
   // A status as the window words it, in this terminal's language; none for
   // a record shaped as no client here knows.
   const line = (status: () => Status) => {
-    const lang = language();
-    const now = Date.now();
     try {
-      const words = statusText(
-        {
-          t: en,
-          has: (key, values) => en(key, { ...values, defaultValue: "" }) !== "",
-          bytes: (n) => formatBytes(lang, n),
-          relative: (iso) => formatRelative(lang, iso, now),
-          due: (iso) => formatDue(lang, iso, now),
-          left: (iso) => formatLeft(lang, iso, now),
-          percent: (ratio) => formatPercent(lang, ratio),
-          timeOfDay: (iso) => formatTime(lang, iso, Date.parse(iso)),
-          dateTime: (iso) => formatDateTime(lang, iso),
-          code: (kind, c) =>
-            text(en, kind, c, timeParams(language(), Date.now(), c.params), named()),
-        },
-        status(),
-        "relative",
-      );
+      const words = statusText(wordsAt(en, language(), named(), Date.now()), status(), "relative");
       return words === "" ? undefined : words;
     } catch {
       return undefined;

@@ -1,7 +1,8 @@
-// Shows: canDo, explore.
+// Shows: canDo, explore, settings.
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
 import { journey } from "./journey.ts";
+import { storePages } from "./shell.ts";
 import { expect, launch } from "./window.ts";
 
 let browser: Browser;
@@ -20,8 +21,12 @@ const buttonsIn = (page: Page, bar: string) =>
     .locator(`${bar} button`)
     .evaluateAll((all) => all.map((b) => b.getAttribute("aria-label") ?? b.textContent ?? ""));
 
-test("every feature on What Arroxy can do plays its loop to the end with its pointer on a control the app still has, and Explore's loop shows the app's own toolbar", async () => {
-  const { page } = await journey(browser, "fresh", { shell: true, width: 1100, height: 800 });
+test("every feature on What Arroxy can do plays its loop to the end with its pointer on a control the app still has, Explore's loop shows the app's own toolbar, and the browser extension's leads to the button that opens the store in the browser pressed", async () => {
+  const { page, a11y } = await journey(browser, "extension", {
+    shell: true,
+    width: 1100,
+    height: 800,
+  });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.getByRole("button", { name: "Explore" }).first().click();
   await page.getByRole("button", { name: "Show Downloads" }).click();
@@ -51,4 +56,10 @@ test("every feature on What Arroxy can do plays its loop to the end with its poi
   // Those it leaves out, such as the view's switch, which only some sites have, are no other order.
   expect(drawn.length).toBeGreaterThan(8);
   expect(toolbar.filter((b) => drawn.includes(b))).toEqual(drawn);
+  await page.getByRole("button", { name: "From your own browser" }).click();
+  await page.getByRole("button", { name: "Add it to your browser" }).click();
+  await page.getByRole("button", { name: "Add to Chrome" }).click();
+  await expect(page.getByText("Opening its page in Chrome.")).toBeVisible();
+  expect(await storePages(page)).toEqual(["chrome"]);
+  await a11y("Settings, Browser extension");
 });

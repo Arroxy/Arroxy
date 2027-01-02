@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 0cb384145afe19eb0dd476faa1ba272de9cf4c3d. -->
+<!-- Translated from README.md at d5e8cd774b6d48778cc8b67eff8e5653c6d27d32. -->
 
 <div align="center">
 
@@ -859,7 +859,7 @@ Sie sind dafür verantwortlich, was Sie herunterladen und was Sie damit tun, und
 
 Arroxy ist freie Software und kommt ohne Gewährleistung. Soweit gesetzlich zulässig, haften die Entwickler nicht dafür, wie Sie es nutzen. Den vollen Wortlaut finden Sie in der [Lizenz](../../LICENSE) (AGPL, Abschnitte 15 bis 17).
 
-Vor dem ersten Download zeigt Arroxy Ihnen das in Kurzform und bittet Sie, auf **Ich habe verstanden** zu klicken; bis dahin warten neue Downloads. Im Terminal zeigt `arroxy terms` die Kurzform an und nimmt Ihre Antwort entgegen. Auf einem Server setzen Sie `ARROXY_TERMS=understood` dort, wo Arroxy läuft; das können Sie schon vor dem Update tun.
+Vor dem ersten Download im Fenster zeigt Arroxy Ihnen das in Kurzform und bittet Sie, auf **Ich habe verstanden** zu klicken; bis dahin warten Downloads, die Sie dort hinzufügen. Downloads, die im Terminal, durch ein Skript, auf einem Server oder durch einen KI-Agenten hinzugefügt werden, starten sofort; ein kurzer Hinweis erinnert Sie einmal an diese Nutzungsbedingungen. `arroxy terms` zeigt den Text im Terminal an.
 
 Arroxy baut auf [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl) und [FFmpeg](https://ffmpeg.org) auf. Die Zuordnung einer Titelliste zu Videos greift Ideen von [spotDL](https://github.com/spotDL/spotify-downloader) auf, enthält aber nichts von dessen Code.
 

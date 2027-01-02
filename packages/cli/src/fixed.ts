@@ -21,6 +21,7 @@ import {
   type LineType,
   stderr,
   stdinText,
+  withoutSecret,
 } from "./out.ts";
 import { updateLines } from "./report.ts";
 import { inEnglish, language, say } from "./say.ts";
@@ -292,7 +293,7 @@ export const refused = (r: Refused, renames: Renames = {}, typed: ReadonlyArray<
 // Whether a call's payload gives a site's own key (`site_key.<site>`) a value, or an AI its key.
 type KeyItem = {
   readonly ref?: { readonly _tag?: unknown; readonly key?: unknown };
-  readonly patch?: { readonly value?: unknown; readonly key?: unknown };
+  readonly patch?: { readonly value?: unknown; readonly key?: unknown; readonly address?: unknown };
 };
 const setsKey = (method: string, payload: unknown): boolean => {
   const batch = (payload as { readonly batch?: unknown } | null)?.batch;
@@ -304,7 +305,9 @@ const setsKey = (method: string, payload: unknown): boolean => {
         (typeof i?.ref?.key === "string" &&
           i.ref.key.startsWith("site_key.") &&
           i.patch?.value != null) ||
-        (i?.ref?._tag === "ai_service" && i.patch?.key != null),
+        ((i?.ref?._tag === "ai_service" || i?.ref?._tag === "telegram_bot") &&
+          i.patch?.key != null) ||
+        (i?.ref?._tag === "webhook" && i.patch?.address != null),
     )
   );
 };
@@ -328,7 +331,7 @@ const call = Command.make(
         return yield* usageSay("fixed.keyOnCommandLine", { command: `arroxy call ${method} -` });
       const answer = yield* core.call(method, sent);
       yield* emit(answerType[method] ?? "record", answer, () =>
-        escapeRawControls(pretty(exact(answer))),
+        escapeRawControls(pretty(withoutSecret(exact(answer)))),
       );
     }).pipe(Effect.catchTag("Refused", refused)),
 ).pipe(
@@ -352,7 +355,7 @@ const watch = Command.make(
         .watch(yield* jsonArg(payload))
         .pipe(
           Stream.runForEach((e) =>
-            emit("event", e, () => escapeRawControls(JSON.stringify(exact(e)))),
+            emit("event", e, () => escapeRawControls(JSON.stringify(withoutSecret(exact(e))))),
           ),
         );
       // A watch ends only when its core stops.

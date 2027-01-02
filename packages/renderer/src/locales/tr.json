@@ -25,6 +25,8 @@
     "figureFinishing": "Tamamlanıyor · {size}",
     "figurePaused": "Duraklatıldı · {figure}",
     "canDo": "Arroxy neler yapabilir",
+    "telegram": "Telegram botu",
+    "telegramStuck": "Telegram botu, şu anda çalışmıyor",
     "entry": {
       "up": "Yukarı taşı",
       "down": "Aşağı taşı",
@@ -1425,7 +1427,6 @@
       "fileNoProfile": "Dosya, olduğu gibi {folder} klasörüne kaydedilir. “{profile}” profili bu dosya için kullanılmaz.",
       "fileRestarts": "Bu site durdurulan bir indirmeyi devam ettiremiyor, bu yüzden duraklatılan indirme baştan başlar.",
       "inDownloads": "Zaten İndirmeler ekranında: “Yeniden indir” bir kopya daha ekler",
-      "allHad": "Bu listenin tamamı zaten sizde var. İçinden bir şeyi yeniden indirmek için “Önce seç…” seçeneğini açın.",
       "list": "İndir: {does}",
       "topResult": "ilk sonuç",
       "listFirstOf": "{total, number} içinden ilk {kept, number} (▾ içinde tümü: {total, number})",
@@ -2369,7 +2370,9 @@
       "updates": "Güncellemeler ve araçlar",
       "logs": "Günlükler",
       "about": "Hakkında ve gizlilik",
-      "links": "Bağlantılar için profiller"
+      "links": "Bağlantılar için profiller",
+      "telegram": "Telegram botu",
+      "webhooks": "Webhook'lar"
     },
     "themes": {
       "system": "Sistemle aynı",
@@ -2741,7 +2744,9 @@
       "answer_length": "yapay zeka ai özet yanıt cevap kısa uzun ayrıntılı detaylı uzunluk",
       "ready_questions": "yapay zeka ai sohbet prompt istem şablon hızlı soru düğme buton özet bölümler test quiz",
       "translator": "yapay zeka ai çeviri çevir tercüme çevirmen dil",
-      "play_in": "oynatıcı player aç vlc çift tıklama tıkla izle dinle"
+      "play_in": "oynatıcı player aç vlc çift tıklama tıkla izle dinle",
+      "telegram": "telefon cep mesaj mesajlaşma sohbet uzaktan bildirim haber ver botfather",
+      "webhooks": "webhook url web adresi post http api home assistant n8n otomasyon betik script bildirim hook"
     },
     "pinnedHint": "Bir seçeneğin yanındaki raptiye, onu bu sayfada, “Bu seferlik” bölümünde ve her profilin ve her indirmenin en üstünde tutar.",
     "pinnedNone": "Sabitlenmiş bir şey yok.",
@@ -2967,6 +2972,87 @@
         "delete": "{name} sorusunu sil",
         "deleted": "“{name}” silindi"
       }
+    },
+    "telegram": {
+      "connect": "Telegram botu bağlayın",
+      "connectHint": "Bota telefonunuzdan bir bağlantı gönderin, bu bilgisayar onu indirsin. İndirme bitince bot size yazar. Bu sizin kendi botunuzdur ve yalnızca size yanıt verir.",
+      "make": "Bot oluşturun",
+      "makeHint": "Telegram'da BotFather'dan yeni bir bot isteyin: ona /newbot gönderin veya uygulamasında “Create a New Bot” düğmesine basın. Size bir anahtar verir.",
+      "botFather": "BotFather'ı aç",
+      "key": "Anahtarını yapıştırın",
+      "keyHint": "8123456789:AAH… gibi görünür. Anahtar kimdeyse botu o yönetir, bu yüzden kimseyle paylaşmayın.",
+      "keyKept": "{name} · anahtar bu bilgisayarda saklanıyor",
+      "change": "Değiştir",
+      "choose": "Nasıl kullanmak istediğinizi seçin",
+      "chooseHint": "Botun bir bağlantıyla ne yapacağı ve size ne zaman yazacağı.",
+      "chosen": "Seçildi. Bu ayarlar bu sayfada kalır, istediğiniz zaman değiştirebilirsiniz.",
+      "next": "Bitti",
+      "anyTime": "Bunların tümünü istediğiniz zaman burada veya botun sohbetinde değiştirebilirsiniz.",
+      "start": {
+        "title": "Botunuzda “Başlat” düğmesine basın",
+        "why": "Böylece Arroxy, Telegram'da kim olduğunuzu bilir.",
+        "how": "Bunu telefonunuzla tarayın veya botu bu bilgisayarda açın. Ardından orada “Başlat” düğmesine basın.",
+        "qr": "Botunuzu açan QR kodu",
+        "orSend": "Ya da bota şunu gönderin:",
+        "waiting": "Sizi bekliyor. Kod yalnızca bir kez kullanılabilir ve 10 dakika geçerlidir.",
+        "passed": "Son kod artık geçerli değil.",
+        "again": "Yeni kod oluştur"
+      },
+      "openNamed": "Aç: {name}",
+      "open": "Aç",
+      "there": "Botu, Arroxy'nin çalıştığı bilgisayarda bağlayabilir veya bağlantısını orada kesebilirsiniz.",
+      "reads": "Telegram, bir botla birbirinize yazdıklarınızı okuyabilir: bağlantılarınızı, botun size gönderdiği başlıkları ve dosyanın bulunduğu klasörün adını. Dosyalarınız ve oturumlarınız asla oraya gitmez.",
+      "yours": "Botunuz",
+      "works": "Bağlı. Yalnızca size yanıt verir, {name}{username, select, none {} other { ({username})}}.",
+      "stuck": "Şu anda çalışmıyor. Gönderdiğiniz bağlantılar Telegram'da bir gün bekler.",
+      "useHere": "Bu botu burada kullan",
+      "tryNow": "Şimdi dene",
+      "newKey": "Yeni anahtar yapıştır",
+      "disconnect": {
+        "open": "Bağlantıyı kes…",
+        "title": "Botun bağlantısı kesilsin mi?",
+        "body": "Arroxy, botun anahtarını unutur ve yanıt vermeyi bırakır. Botun başlattığı indirmeler devam eder. Bot ise siz onu BotFather'da silene kadar Telegram'da kalır.",
+        "yes": "Bağlantıyı kes"
+      },
+      "how": "Botu nasıl kullanacağınız",
+      "howHint": "Aynı ayarlar botun sohbetinde de var.",
+      "profile": {
+        "line": "{what}: {profile}",
+        "one": "“Bağlantılar için profiller” sayfasında ne yazarsa yazsın, gönderdiğiniz her bağlantı bu profili alır."
+      },
+      "night": {
+        "from": "Başlangıç",
+        "to": "Bitiş"
+      },
+      "chats": "Kendi sohbetleriniz",
+      "chatsHint": "Telegram'da size gönderilen videolar ve dosyalar.",
+      "signIn": "Telegram'da oturum aç"
+    },
+    "webhooks": {
+      "there": "Adresi, Arroxy'nin çalıştığı bilgisayarda değiştirebilir, test edebilir veya kaldırabilirsiniz.",
+      "title": "Bir web adresini çağırın",
+      "hint": "Home Assistant veya n8n gibi kendi programlarınız için: bir indirme sona erdiğinde Arroxy size ait bir adresi çağırır. Bu bilgisayarda hiçbir program çalıştırılmaz.",
+      "address": "Adres",
+      "none": "Ev ağınızdaki bir adres de olur.",
+      "saved": "Kaydedildi. Arroxy bundan sonra bu adresi çağırır.",
+      "last": {
+        "taken": "Son çağrı ulaştı ({when}): gelen yanıt {status}.",
+        "refused": "Son çağrı reddedildi ({when}): gelen yanıt {status}. Arroxy, bir indirmenin çağrısını bir gün boyunca yeniden dener.",
+        "unreachable": "O adresten yanıt gelmedi ({when}). Arroxy, bir indirmenin çağrısını bir gün boyunca yeniden dener."
+      },
+      "waiting": "{count, plural, one {# çağrı ulaşmayı bekliyor.} other {# çağrı ulaşmayı bekliyor.}}",
+      "unencrypted": "Bu adres https ile değil http ile başlıyor; bu yüzden Arroxy'nin oraya gönderdiklerini yoldaki başkaları okuyabilir.",
+      "notOne": "Bu, Arroxy'nin çağırabileceği bir web adresi değil. Adres http:// veya https:// ile başlamalı, kullanıcı adı ve parola içermemelidir.",
+      "test": "Test gönder",
+      "remove": "Kaldır",
+      "save": "Kaydet",
+      "when": "Ne zaman çağrılsın",
+      "done": "Bir indirme tamamlandığında",
+      "failed": "Bir indirme başarısız olduğunda",
+      "needsYou": "Bir indirme sizi beklediğinde",
+      "needsYouHint": "Bir soru sorduğunda veya oturum açmanız gerektiğinde.",
+      "sends": "Neler gönderilir",
+      "events": "Olay done, failed, needs_you veya test olur. Başarısız bir indirmenin nedeni why alanında yazar."
     }
   },
   "sites": {
@@ -3717,7 +3803,7 @@
     "automations": {
       "name": "Otomasyonlar",
       "heading": "Bir indirmenin ardından bir işlem yapın",
-      "body": "Bir indirme bittiğinde veya başarısız olduğunda ya da takip ettiğiniz bir listeye yeni videolar geldiğinde kendi programınızı çalıştırın veya bir web adresini çağırın.",
+      "body": "Bir indirme bittiğinde veya başarısız olduğunda ya da takip ettiğiniz bir listeye yeni videolar geldiğinde kendi programınızı çalıştırın.",
       "point1": "Arroxy'yi çalıştıran bilgisayarda ayarlanır",
       "point2": "İndirmenin diğer adımlarında olduğu gibi programınızın ilerlemesi ve günlüğü de görünür"
     },
@@ -3956,6 +4042,13 @@
       "body": "AVI, WMV ve diğer biçimlerdeki videolar, siz izlerken dönüştürülerek Arroxy'de oynatılır.",
       "point1": "Dosyalarınız olduğu gibi kalır",
       "point2": "O zamana kadar kendi oynatıcınızda açılırlar"
+    },
+    "telegramChats": {
+      "name": "Telegram sohbetleri",
+      "heading": "Kendi Telegram sohbetlerinizden indirin",
+      "body": "Bu özellik eklenirse Arroxy, sohbetlerinizdeki videoları ve dosyaları kaydetmek için Telegram hesabınızın tamamına erişecek şekilde oturum açar. Telegram, başka uygulamalar üzerinden oturum açan hesapları izliyor ve bazılarını engelledi. Henüz karar verilmedi: oyunuz karar vermemize yardımcı olur.",
+      "point1": "Bottan farklı olarak her boyutta dosya",
+      "point2": "Eklenirse oturumunuz bilgisayarınızda kalır"
     }
   },
   "canDo": {

@@ -12,6 +12,8 @@ export interface ResetPart {
   readonly unfinished?: number;
   readonly settings?: number;
   readonly services?: number;
+  readonly telegram?: true;
+  readonly webAddress?: true;
 }
 
 /** The order the question lists them in: the harmless first.  One a newer core has and this client has no words for is left out, so it is never reset unasked. */
@@ -35,7 +37,9 @@ export const resetPartText = (
 ): { readonly label: string; readonly hint: string } => {
   const settings = p.settings ?? 0;
   const services = p.services ?? 0;
-  const sites = p.count - settings - services;
+  const telegram = p.telegram === true;
+  const webAddress = p.webAddress === true;
+  const sites = p.count - settings - services - Number(telegram) - Number(webAddress);
   return {
     label: resetText(t, `part.${p.part}`, { count: sites, services }),
     hint: resetText(t, p.count === 0 ? "hint.none" : `hint.${p.part}`, {
@@ -44,6 +48,8 @@ export const resetPartText = (
       settings,
       services,
       sites,
+      telegram: String(telegram),
+      webAddress: String(webAddress),
     }).trim(),
   };
 };
