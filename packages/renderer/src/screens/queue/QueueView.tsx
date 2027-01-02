@@ -167,7 +167,7 @@ const Row = memo(function Row({
 /** What holds the first of a site's line, by its gate; none where the gate doesn't, and the download's own status says it. */
 const holdsNext = (s: QueueSite, next: Queued): Holds | undefined => {
   if (s.site === HERE || next.looking || next.halted || next.is !== "waiting") return undefined;
-  const held = heldBy(s.gate, next.looked);
+  const held = heldBy(s.gate, next);
   if (held !== undefined) return { by: held.by, until: held.until && String(held.until) };
   return next.hold === "slot" ? { by: "slot" } : undefined;
 };

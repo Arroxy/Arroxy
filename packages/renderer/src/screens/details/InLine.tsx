@@ -59,8 +59,7 @@ export function InLine({ t }: { t: Task }) {
   );
   if (q === undefined) return null;
   const account = lineOf(t);
-  const held =
-    q.is === "waiting" && !q.looking && !q.halted ? heldBy(gate, q.looked, account) : undefined;
+  const held = q.is === "waiting" && !q.looking && !q.halted ? heldBy(gate, q, account) : undefined;
   const holds: Holds | undefined = held && {
     by: held.by,
     until: held.until && String(held.until),

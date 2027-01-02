@@ -4,6 +4,7 @@ import { expect, it } from "vitest";
 import type { Task } from "../src/store.ts";
 import {
   type Gate,
+  heldBy,
   HERE,
   placesIn,
   queuedOf,
@@ -78,4 +79,26 @@ it("the downloads at a site stand in the order and at the places the core gives,
   const [site] = queueSites(waits, [gate]);
   expect(site!.waiting.map((q) => q.id)).toEqual(["c", "a", "b"]);
   expect(site!.waiting.map((q) => placesIn(site!.gate).get(q.id))).toEqual([1, 2, undefined]);
+});
+
+it("a download that waits for a free slot isn't said to wait for a pause between requests, but for a closed site it is", () => {
+  const said = (code: string, by: string) => {
+    const q = queuedOf({
+      ...task("a", "inLine", "tube", [{ kind: "probe", state: "waiting" }]),
+      state: { _tag: "active", wait: { _tag: "held", hold: { code } } },
+    } as unknown as Task)!;
+    const held = { by, since: "2026-12-31T10:00:00Z" };
+    const lines = ["look_up", "download"].map((kind) => ({
+      kind,
+      account: "anonymous",
+      waiting: 1,
+      held,
+    }));
+    return heldBy({ connections: [{ current: true, lines }] } as unknown as Gate, q)?.by;
+  };
+  expect([said("slot", "pause"), said("pacing", "pause"), said("slot", "closed")]).toEqual([
+    undefined,
+    "pause",
+    "closed",
+  ]);
 });

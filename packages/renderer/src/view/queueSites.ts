@@ -186,18 +186,21 @@ type Line = Gate["connections"][number]["lines"][number];
 /**
  * What the site's gate holds a download by, for the step it is at: the line of
  * its kind, and of `account` where given. Of several, the one that is held the
- * least, as the first to move. None where its line may go.
+ * least, as the first to move. None where its line may go, nor for a pause where
+ * the core says that the download waits for a free slot: pauses between
+ * requests pass in moments, and come and go while it waits.
  */
 export const heldBy = (
   g: Gate | undefined,
-  looked: boolean,
+  q: Pick<Queued, "looked" | "hold">,
   account?: string,
 ): Line["held"] | undefined => {
-  const kind = looked ? "download" : "look_up";
+  const kind = q.looked ? "download" : "look_up";
   const lines = (inUse(g)?.lines ?? []).filter(
     (l) => l.kind === kind && (account === undefined || l.account === account),
   );
   if (lines.length === 0 || lines.some((l) => l.held === undefined)) return undefined;
   const ends = (l: Line) => (l.held?.until === undefined ? Infinity : Date.parse(l.held.until));
-  return lines.toSorted((a, b) => ends(a) - ends(b))[0]!.held;
+  const held = lines.toSorted((a, b) => ends(a) - ends(b))[0]!.held;
+  return held?.by === "pause" && q.hold === "slot" ? undefined : held;
 };
