@@ -26,6 +26,8 @@
     "figureFinishing": "Finishing · {size}",
     "figurePaused": "Paused · {figure}",
     "canDo": "What Arroxy can do",
+    "telegram": "Telegram bot",
+    "telegramStuck": "Telegram bot, not working now",
     "entry": {
       "up": "Move up",
       "down": "Move down",
@@ -1417,6 +1419,8 @@
       "anyNumber": "Any number",
       "howManyLabel": "How many {word, select, tracks {tracks} posts {posts} items {items} other {videos}}",
       "chooseFirst": "Choose first…",
+      "chooseFormats": "Choose formats…",
+      "chooseFrom": "Choose {word, select, tracks {tracks} posts {posts} items {items} other {videos}}…",
       "openListHint": "Go back to the list this came from, and choose from it. Nothing starts yet.",
       "chooseFirstHint": "Pick what to download, its formats and files, before anything starts. Enter in the box does it too.",
       "itsFormats": "This {word, select, tracks {track} posts {post} items {item} other {video}}'s formats",
@@ -1430,7 +1434,7 @@
       "fileNoProfile": "A file is saved as it is, in {folder}. The profile “{profile}” isn't used for it.",
       "fileRestarts": "This site can't continue a stopped download, so a pause starts it over.",
       "inDownloads": "Already in Downloads: Download again adds another copy",
-      "allHad": "You already have this whole list. To download any of it again, open “Choose first…”.",
+      "allHad": "You already have this whole list. To download any of it again, open “{button}”.",
       "list": "Download: {does}",
       "topResult": "the top result",
       "listFirstOf": "the first {kept, number} of {total, number} (All {total, number} in its ▾)",
@@ -2351,6 +2355,7 @@
     "found": "Found settings",
     "section": {
       "appearance": "Appearance",
+      "choose": "Choose first panel",
       "sidebar": "Sidebar",
       "computer": "This computer",
       "library": "Library",
@@ -2370,7 +2375,9 @@
       "updates": "Updates and tools",
       "logs": "Logs",
       "about": "About and privacy",
-      "links": "Profiles for links"
+      "links": "Profiles for links",
+      "telegram": "Telegram bot",
+      "webhooks": "Webhooks"
     },
     "themes": {
       "system": "Like the system",
@@ -2709,6 +2716,7 @@
       "searchEngine": "search web",
       "downloadsSide": "queue list sidebar beside dock position",
       "downloadsPosition": "overlay cover float squeeze width layout",
+      "choose": "arrange order reorder rearrange move layout blocks sections pins panel formats",
       "profile": "template",
       "fileFolder": "path directory location save where",
       "version": "update upgrade release changelog",
@@ -2754,7 +2762,9 @@
       "answer_length": "ai summary answer short long detailed brief length",
       "ready_questions": "ai chat prompt template quick question button summary chapters quiz",
       "translator": "ai translation translate language",
-      "play_in": "player open vlc double click watch listen"
+      "play_in": "player open vlc double click watch listen",
+      "telegram": "phone message messenger chat remote notify notification botfather",
+      "webhooks": "webhook url post http api home assistant n8n automation script notify hook"
     },
     "pinnedHint": "The pin beside a choice keeps it on this page, in Just this once, and at the top of every profile and download.",
     "pinnedNone": "Nothing is pinned.",
@@ -2980,6 +2990,91 @@
         "delete": "Delete {name}",
         "deleted": "Deleted “{name}”"
       }
+    },
+    "telegram": {
+      "connect": "Connect a Telegram bot",
+      "connectHint": "Send it a link from your phone, and this computer downloads it. The bot writes to you when it's done. It is your own bot, and it answers only you.",
+      "make": "Make a bot",
+      "makeHint": "In Telegram, ask BotFather for a new bot: send it /newbot, or press Create a New Bot in its app. It gives you a key.",
+      "botFather": "Open BotFather",
+      "key": "Paste its key",
+      "keyHint": "It looks like 8123456789:AAH… Whoever has it controls the bot, so share it with nobody.",
+      "keyKept": "{name} · the key is kept on this computer",
+      "change": "Change",
+      "choose": "Choose how you want to use it",
+      "chooseHint": "What the bot does with a link, and when it writes to you.",
+      "chosen": "Chosen. It stays on this page, to change at any time.",
+      "next": "Done",
+      "anyTime": "You can change all of this at any time, here or in the bot's chat.",
+      "start": {
+        "title": "Press Start in your bot",
+        "why": "So that Arroxy knows who you are in Telegram.",
+        "how": "Scan this with your phone, or open the bot on this computer. Then press Start there.",
+        "qr": "QR code that opens your bot",
+        "orSend": "Or send the bot this:",
+        "waiting": "Waiting for you. The code works once, for 10 minutes.",
+        "passed": "The last code no longer works.",
+        "again": "Make a new code"
+      },
+      "openNamed": "Open {name}",
+      "open": "Open",
+      "there": "Connect or disconnect the bot on the computer Arroxy runs on.",
+      "reads": "Telegram can read what you and a bot write to each other: your links, the titles the bot sends back, and the name of the folder a file is in. Your files and sign-ins never go there.",
+      "yours": "Your bot",
+      "works": "Connected. It answers only you, {name}{username, select, none {} other { ({username})}}.",
+      "stuck": "Not working now. Links you send wait in Telegram for a day.",
+      "useHere": "Use this one here",
+      "tryNow": "Try now",
+      "newKey": "Paste a new key",
+      "disconnect": {
+        "open": "Disconnect…",
+        "title": "Disconnect the bot?",
+        "body": "Arroxy forgets its key and stops answering. Downloads it started go on. The bot itself stays in Telegram until you delete it in BotFather.",
+        "yes": "Disconnect"
+      },
+      "how": "How you use it",
+      "howHint": "The same settings are in the bot's chat.",
+      "profile": {
+        "line": "{what}: {profile}",
+        "one": "Every link you send gets it, whatever Profiles for links says."
+      },
+      "night": {
+        "from": "From",
+        "to": "To"
+      },
+      "chats": "Your own chats",
+      "chatsHint": "Videos and files people send you in Telegram.",
+      "signIn": "Sign in to Telegram"
+    },
+    "webhooks": {
+      "there": "Change, test or remove the address on the computer Arroxy runs on.",
+      "title": "Call a web address",
+      "hint": "For your own programs, such as Home Assistant or n8n: Arroxy calls an address of yours when a download ends. No program runs on this computer.",
+      "address": "Address",
+      "none": "An address on your home network works too.",
+      "saved": "Saved. Arroxy calls it from now on.",
+      "last": {
+        "taken": "The last call arrived, {when}: it answered {status}.",
+        "refused": "The last call was refused, {when}: it answered {status}. Arroxy tries a download's call again for a day.",
+        "unreachable": "Nothing answered there, {when}. Arroxy tries a download's call again for a day."
+      },
+      "waiting": "{count, plural, one {# call waits to arrive.} other {# calls wait to arrive.}}",
+      "unencrypted": "This address starts with http, not https, so others on the way can read what Arroxy sends there.",
+      "notOne": "This isn't a web address Arroxy can call. It starts with http:// or https:// and holds no name and password.",
+      "test": "Send a test",
+      "remove": "Remove",
+      "save": "Save",
+      "when": "Call it when",
+      "done": "A download is done",
+      "failed": "A download failed",
+      "needsYou": "A download needs you",
+      "needsYouHint": "It asks a question or wants a sign-in.",
+      "sends": "What it sends",
+      "events": "The event is done, failed, needs_you or test. A failed download has its reason in why."
+    },
+    "choose": {
+      "title": "Order of the blocks",
+      "hint": "The panel that {first} and {formats} open. Drag a block, or press its handle; each stands here where it will stand there. Every download's and profile's choices follow this order too."
     }
   },
   "sites": {
@@ -3325,6 +3420,12 @@
     "downloadCopied": "Download the copied link",
     "quit": "Quit Arroxy"
   },
+  "quick": {
+    "add": "Keep {profile} on the download bar",
+    "remove": "Take {profile} off the download bar",
+    "full": "The download bar has room for {most}. Take one off first.",
+    "hint": "Pin up to {most} to keep them on the download bar."
+  },
   "switcher": {
     "label": "Profile: {profile}. Switch profile",
     "labelNone": "Switch profile",
@@ -3423,11 +3524,11 @@
     "both": "Picture and sound together",
     "suggested": "Suggested by your profile",
     "sizeUnknown": "Size unknown",
-    "sizeApprox": "~{size}",
     "channels": "{n} channels",
     "id": "format {id}",
     "codecHint": "AV1 makes the smallest files; H.264 plays on every device and TV.",
     "segmented": "Streamed",
+    "allSegmented": "All are streamed",
     "noPart": "Whole only",
     "segmentedHint": "Streamed copies come in pieces: a direct file of the same picture usually downloads faster.",
     "marked": "{what} ({marks})",
@@ -3442,7 +3543,6 @@
     "audioDescription": "Audio description",
     "vr": "360° / VR",
     "heightUnknown": "Height unknown",
-    "convertedSize": "~{size}",
     "convertedFrom": "from {codec}, converted",
     "image": "Image",
     "document": "Document",
@@ -3509,6 +3609,31 @@
       "on": "{makes, select, rate {Every file ends up at {fps} fps or less: where the site has only a higher frame rate, the card says so and Arroxy converts after the download, which takes time and loses a little quality.} both {Every file ends up in {codec} at {fps} fps or less: where the site has no such file, the card says so and Arroxy converts after the download, which takes time and loses a little quality.} other {Every file ends up in {codec}: where the site has no such file, the card says so and Arroxy converts after the download, which takes time and loses a little quality.}}",
       "slow": "The processor converts this one, which can take longer than the video itself."
     }
+  },
+  "arrange": {
+    "button": "Arrange blocks",
+    "short": "Arrange",
+    "title": "Arrange this panel",
+    "hint": "Drag a block, or press its handle. Each stands here where it will stand in the panel.",
+    "saved": "Saved as you move them.",
+    "back": "Back to the usual order",
+    "done": "Done",
+    "move": "Move {name}",
+    "moveKeys": "Arrow keys move it",
+    "moved": "{name}, {at} of {count}",
+    "block": {
+      "first": "To the top",
+      "earlier": "Move up",
+      "later": "Move down"
+    },
+    "pin": {
+      "first": "Make it first",
+      "earlier": "Move earlier",
+      "later": "Move later"
+    },
+    "picture_choices": "Picture choices",
+    "sound_choices": "Sound choices",
+    "subtitle_choices": "Subtitle choices"
   },
   "codec": {
     "av1": "Smallest files at the same quality; needs a recent device to play",
@@ -3740,7 +3865,7 @@
     "automations": {
       "name": "Automations",
       "heading": "Do something after a download",
-      "body": "Run your own program, or call a web address, when a download finishes or fails, or when new videos arrive in a list you follow.",
+      "body": "Run your own program when a download finishes or fails, or when new videos arrive in a list you follow.",
       "point1": "Set up on the computer that runs Arroxy",
       "point2": "Your program shows progress and a log, like any other step of a download"
     },
@@ -3981,6 +4106,13 @@
       "body": "AVI, WMV and other formats play in Arroxy, converted while you watch.",
       "point1": "Your files stay as they are",
       "point2": "Until then, they open in your own player"
+    },
+    "telegramChats": {
+      "name": "Telegram chats",
+      "heading": "Download from your own Telegram chats",
+      "body": "Arroxy would sign in to your whole Telegram account to save videos and files from your chats. Telegram watches accounts that sign in through other apps, and has blocked some. It isn't decided yet: your vote helps.",
+      "point1": "Files of any size, unlike through a bot",
+      "point2": "Your sign-in would stay on your computer"
     }
   },
   "canDo": {
@@ -4014,7 +4146,7 @@
     },
     "part": {
       "name": "Only a part of a video",
-      "what": "Press Choose first, then set where the part starts and ends, or pick chapters."
+      "what": "Press Choose formats, then set where the part starts and ends, or pick chapters."
     },
     "start_time": {
       "name": "Start at night",
@@ -4124,7 +4256,7 @@
     },
     "part": {
       "lead": "Need only a part of a video?",
-      "text": "Paste its link, press Choose first and set where it starts and ends."
+      "text": "Paste its link, press Choose formats and set where it starts and ends."
     },
     "explore": {
       "lead": "You don't have to open a video.",

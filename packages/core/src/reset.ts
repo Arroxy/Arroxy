@@ -79,6 +79,17 @@ export const makeReset = (deps: {
     /** Gives the name of each account whose sign-in stays. */
     readonly forget: Effect.Effect<ReadonlyArray<string>, unknown>;
   };
+  /** The person's Telegram bot, its key with it, which goes with the sign-ins (telegram.ts). */
+  readonly bot?: {
+    /** Names it, or nothing where there is none. */
+    readonly held: Effect.Effect<ReadonlyArray<string>, unknown>;
+    readonly forget: Effect.Effect<void, unknown>;
+  };
+  /** The web address the core calls, which goes with the sign-ins too, as it often holds a secret (webhook.ts). */
+  readonly webhook?: {
+    readonly held: Effect.Effect<boolean, unknown>;
+    readonly forget: Effect.Effect<void, unknown>;
+  };
   /** An edit, or a removal, as a client's. */
   readonly write: (
     payload: { readonly batch: ReadonlyArray<object> },
@@ -115,6 +126,8 @@ export const makeReset = (deps: {
       const sites = new Set([...signedIn, ...set]).size;
       const ofAccounts = accounts.sources.length + accounts.rest.length;
       const services = yield* deps.services?.held ?? Effect.succeed([]);
+      const bot = yield* deps.bot?.held ?? Effect.succeed([]);
+      const webhook = yield* deps.webhook?.held ?? Effect.succeed(false);
       const edit = (batch: ReadonlyArray<object>) => ({ removing: false, batch });
       const remove = (batch: ReadonlyArray<object>) => ({ removing: true, batch });
       const signin = (site: string) => ({ _tag: "signin", site });
@@ -122,9 +135,11 @@ export const makeReset = (deps: {
         { part: "downloads", count, running },
         {
           part: "sign_ins",
-          count: sites + ofAccounts + services.length,
+          count: sites + ofAccounts + services.length + bot.length + (webhook ? 1 : 0),
           settings: ofAccounts,
           ...(services.length === 0 ? {} : { services: services.length }),
+          ...(bot.length === 0 ? {} : { telegram: true }),
+          ...(webhook ? { webAddress: true } : {}),
         },
         { part: "profiles", count: profiles.length },
         { part: "settings", count: shipped.length },
@@ -137,6 +152,8 @@ export const makeReset = (deps: {
           ...set.map((site) => nameOf("set", site, as(site))),
           ...[...accounts.sources, ...accounts.rest].flatMap(choicesOf),
           ...services.map((name) => nameOf("service", name)),
+          ...bot.map((name) => nameOf("bot", name)),
+          ...(webhook ? [nameOf("webhook", "")] : []),
         ],
         profiles: profiles.map(({ ref, was }) => nameOf(ref, was)),
         settings: shipped.flatMap(choicesOf),
@@ -226,6 +243,8 @@ export const makeReset = (deps: {
         yield* deps.forgetAccounts;
         for (const name of yield* deps.services?.forget ?? Effect.succeed([]))
           tell(yield* stays(name));
+        yield* deps.bot?.forget ?? Effect.void;
+        yield* deps.webhook?.forget ?? Effect.void;
       }
       return whole ? undefined : failed;
     }).pipe(

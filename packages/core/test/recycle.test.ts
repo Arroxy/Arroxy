@@ -92,7 +92,7 @@ describe.runIf(process.platform === "win32")("Windows' Recycle Bin", () => {
 
   // With this policy the shell deletes the file for good and reports success.
   // On GitHub's own machines alone: Windows lets only an administrator set the
-  // policy, as their user is, and each is thrown away afterwards, while a test
+  // policy, and there the user may too (scripts/ci-hosted.sh), and each is thrown away afterwards, while a test
   // killed halfway elsewhere would leave the policy on, and what a person then
   // deletes would be gone for good.
   it.runIf(process.env["RUNNER_ENVIRONMENT"] === "github-hosted")(

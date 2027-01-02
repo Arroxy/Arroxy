@@ -218,8 +218,8 @@ const takeEverything = (dataFolder: string) =>
 // on; `fixtureSite: false` starts one without the site, and `allAreas:
 // false` one that turns off what a release does, as a user's core is.  Its home is a temp
 // folder of its own, or `home`, which a test fills first.  Whoever runs it has
-// said they read what Arroxy is for, as a server's owner does, or every
-// download would wait; `terms: false` starts one nobody has.
+// said they read what Arroxy is for, as a server's owner may, or every download
+// a window's session adds would wait; `terms: false` starts one nobody has.
 export const startDaemon = (
   dataFolder: string,
   args: ReadonlyArray<string> = [],

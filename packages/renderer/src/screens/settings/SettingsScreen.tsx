@@ -43,9 +43,12 @@ import {
   Rocket,
   ScrollText,
   Search,
+  Send,
   Signpost,
   Sparkles,
   Undo2,
+  LayoutDashboard,
+  Webhook,
 } from "lucide-react";
 import { servesLinks } from "@/view/links";
 import { type At, type SettingsAt, useGo, useGoBackPane } from "@/view/nav";
@@ -117,6 +120,7 @@ import { UnsavedLine } from "@/view/said";
 import { FolderField } from "@/screens/choices/FolderField";
 import { useReveal } from "@/screens/choices/openSections";
 import { activeProfileOf, profileName } from "@/view/profile";
+import { showsPage } from "@/view/settingsPage";
 import { TopRow } from "@/view/topRow";
 import { usePrefReset, useRestorable } from "./device";
 import { Questions } from "./Questions";
@@ -138,7 +142,10 @@ import { Models } from "./models/Models";
 import { Reset } from "./Reset";
 import { SidebarPage } from "./Sidebar";
 import { TitleLanguage } from "./TitleLanguage";
+import { TelegramPage } from "./telegram/TelegramPage";
+import { WebhooksPage } from "./telegram/WebhooksPage";
 import { Tools } from "./Tools";
+import { ChooseFirst } from "./ChooseFirst";
 import { LibrarySection } from "./Library";
 import { LinksPage } from "./Links";
 import { type LedSite, SiteLimitsPage } from "./SiteLimitsPage";
@@ -146,11 +153,14 @@ import { type LedSite, SiteLimitsPage } from "./SiteLimitsPage";
 const icons: Record<Page, LucideIcon> = {
   appearance: Palette,
   sidebar: PanelLeft,
+  choose: LayoutDashboard,
   computer: Monitor,
   library: LibraryIcon,
   explore: Compass,
   ai: Sparkles,
   voice: Mic,
+  telegram: Send,
+  webhooks: Webhook,
   downloads: Download,
   links: Signpost,
   speed: Gauge,
@@ -236,6 +246,7 @@ export function SettingsScreen({
   const s = useStore();
   const [at, setAt] = useState<Page>(() => landing(open).page);
   const [find, setFind] = useState("");
+  useLayoutEffect(() => showsPage(at), [at]);
   // In less room, whether the page covers the list; while finding, the found rows do.
   const [opened, setOpened] = useState(open !== undefined);
   // The lines a link here marks, the first of which takes the focus: once, then forgotten, or a
@@ -277,7 +288,9 @@ export function SettingsScreen({
         (k !== "links" || servesLinks(s)) &&
         (k !== "ai" || aiServed) &&
         // Still to come, and then a part of what hears speech.
-        (k !== "voice" || off?.has("speech") === false),
+        (k !== "voice" || off?.has("speech") === false) &&
+        (k !== "telegram" || off?.has("telegram") === false) &&
+        (k !== "webhooks" || off?.has("webhooks") === false),
     ),
   }));
   const pages = listed.flatMap((h) => h.pages);
@@ -593,12 +606,18 @@ function PageOf({
       return <Computer />;
     case "library":
       return <LibrarySettings />;
+    case "choose":
+      return <ChooseFirst />;
     case "explore":
       return <ExploreSettings />;
     case "ai":
       return <Ai />;
     case "voice":
       return <Voice />;
+    case "telegram":
+      return <TelegramPage />;
+    case "webhooks":
+      return <WebhooksPage />;
     case "downloads":
       return <Downloads go={go} />;
     case "links":

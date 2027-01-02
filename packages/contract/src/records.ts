@@ -14,6 +14,15 @@
 // `get` of a ref that names nothing answers `absent`, never an error: one
 // place for "not found", with the nearest keys.
 
+import {
+  AsksFirst,
+  ProgressMessage,
+  QuietHours,
+  TelegramState,
+  TelegramTrouble,
+  WebhookOutcome,
+  WritesAbout,
+} from "./telegram.ts";
 import { Schema } from "effect";
 import {
   AddKey,
@@ -158,6 +167,8 @@ import {
   ImportOne,
   GoBackOne,
   ResetOne,
+  TelegramBotOne,
+  WebhookOne,
   NotesOne,
   VoteOne,
   SignInOne,
@@ -302,39 +313,49 @@ export const strayActions = (answer: unknown) =>
       !((actionOn as { readonly [c: string]: ReadonlyArray<string> })[code] ?? [on]).includes(on),
   );
 
+type Sent = { readonly [k: string]: unknown };
 /**
- * `answer` without the actions whose codes `drop` holds, wherever an action
- * stands: in a record's, notice's, failure's or hold's `actions`, in
- * `profileActions`, or as a question's composed answer.  Nothing else is
- * touched, so a code that only names an action (a schema's catalog) stays.
- * Returns `answer` itself when it held none of them.
+ * `answer` with each action as `as` gives it, left out where that is none,
+ * wherever an action stands: in a record's, notice's, failure's or hold's
+ * `actions`, in `profileActions`, or as a question's composed answer, for which
+ * `composed` is true.  Nothing else is touched, so a code that only names an
+ * action (a schema's catalog) stays.  Returns `answer` itself when `as` gave
+ * each action back as it was.
  */
-export const withoutActions = (answer: unknown, drop: ReadonlySet<string>): unknown => {
+export const withActions = (
+  answer: unknown,
+  as: (action: Sent, composed: boolean) => Sent | undefined,
+): unknown => {
   if (Array.isArray(answer)) {
-    const out = answer.map((x) => withoutActions(x, drop));
+    const out = answer.map((x) => withActions(x, as));
     return out.some((y, i) => y !== answer[i]) ? out : answer;
   }
   if (typeof answer !== "object" || answer === null) return answer;
-  const o = answer as { readonly [k: string]: unknown };
-  const dropped = (a: unknown) =>
-    drop.has((a as { readonly code?: unknown } | null)?.code as string);
+  const o = answer as Sent;
+  const given = (a: unknown, composed: boolean) =>
+    typeof a === "object" && a !== null ? as(a as Sent, composed) : a;
   let changed = false;
   const out: { [k: string]: unknown } = {};
   for (const [k, x] of Object.entries(o)) {
     let y = x;
     if ((k === "actions" || k === "profileActions") && Array.isArray(x)) {
-      if (x.some(dropped)) y = x.filter((a) => !dropped(a));
+      const all = x.map((a) => given(a, false));
+      if (all.some((a, i) => a !== x[i])) y = all.filter((a) => a !== undefined);
     } else if (k === "answer" && "prompts" in o) {
-      if (dropped(x)) {
+      y = given(x, true);
+      if (y === undefined) {
         changed = true;
         continue;
       }
-    } else y = withoutActions(x, drop);
+    } else y = withActions(x, as);
     if (y !== x) changed = true;
     out[k] = y;
   }
   return changed ? out : answer;
 };
+/** `answer` without the actions `drop` says so of (`withActions`). */
+export const withoutActions = (answer: unknown, drop: (action: Sent) => boolean): unknown =>
+  withActions(answer, (a) => (drop(a) ? undefined : a));
 
 // `message` is `SiteText` where the core makes a record's message from a
 // site's text, such as a task's title, and `OwnText` where it is the core's
@@ -573,7 +594,7 @@ const OlderLayer = struct({
 // them), so a row says "you have M" without an open question. The item's key and whether it is live
 // stay the record's own fields, which a task has whether or not a row
 // shows them. `named`: on a list's row whose link also names an item in it
-// (a video in a playlist), that item: its key, whose thumbnail ref gives its
+// (a video in a playlist), before the list could be read too, that item: its key, whose thumbnail ref gives its
 // picture, and its title, who made it and how long it runs, as Library knows
 // them or a listing of the list gave them, each once known.
 // `embeddedFrom`: where the media's own link is at another site than the
@@ -1907,6 +1928,7 @@ export const DeviceRecord = record("device", OwnText, DeviceOne, {
   activeProfileStamp: opt(Stamp), // who last changed its active profile, and when
   thisSession: Schema.Boolean,
   paired: Schema.Boolean,
+  bot: opt(Yes), // the Telegram bot's, no computer or phone of the person's
   lastSeen: opt(Instant),
   // The language this device's person asked for that Arroxy has no words
   // for, by the rule that picks the language shown (language.ts): its
@@ -2745,8 +2767,9 @@ export const NotesRecord = record("notes", OwnText, NotesOne, {
 // Of the downloads, `running`, those that would stop, and `unfinished`, those
 // whose files so far would go with them.  Of the sign-ins, `settings`, the
 // settings of theirs that go too, such as where they come from or a site's
-// key, and `services`, the AI services set up, with their keys; the rest of the
-// count is sites.  Its `revision` stands for exactly what
+// key, `services`, the AI services set up, with their keys, and `telegram`, that
+// the person's bot is one of them, its key with it, and `webAddress`, that the
+// address the core calls is; the rest of the count is sites.  Its `revision` stands for exactly what
 // it counts, which a yes names (writes.ts, `ResetAnswer`).
 export const ResetRecord = record("reset_arroxy", OwnText, ResetOne, {
   parts: arr(
@@ -2757,8 +2780,40 @@ export const ResetRecord = record("reset_arroxy", OwnText, ResetOne, {
       unfinished: opt(Tallied),
       settings: opt(Tallied),
       services: opt(Tallied),
+      telegram: opt(Yes),
+      webAddress: opt(Yes),
     }),
   ),
+});
+
+// The person's own Telegram bot.  Never with its key.
+export const TelegramBotRecord = record("telegram_bot", OwnText, TelegramBotOne, {
+  state: TelegramState,
+  trouble: opt(TelegramTrouble),
+  username: opt(OwnText), // the bot's own, which opens it as `t.me/<username>`
+  // Who it answers, by the name and the username they have at Telegram.
+  person: opt(struct({ name: OwnText, username: opt(OwnText) })),
+  // `connecting`: what the person's Start must carry, which works once, until
+  // then.  Whoever sends it is who the bot answers, so no agent is told it over MCP.
+  code: opt(struct({ code: OwnText, until: Instant })),
+  asksFirst: AsksFirst,
+  about: WritesAbout,
+  progress: ProgressMessage,
+  night: QuietHours,
+});
+
+// The web address the core calls, a JSON body by POST, as a download ends or
+// needs the person.
+export const WebhookRecord = record("webhook", OwnText, WebhookOne, {
+  hasAddress: Schema.Boolean,
+  address: opt(OwnText), // it often holds a secret, so no agent is told it over MCP
+  // What goes there is readable on the way: another computer's, over plain http.
+  unencrypted: opt(Yes),
+  done: Schema.Boolean,
+  failed: Schema.Boolean,
+  needsYou: Schema.Boolean,
+  waiting: Tallied, // calls that are still to arrive, each tried for a day
+  last: opt(struct({ at: Instant, outcome: WebhookOutcome, status: opt(Schema.Int) })),
 });
 
 export const Absent = tagged("absent", {
@@ -2807,6 +2862,8 @@ const known = [
   ImportRecord,
   GoBackRecord,
   ResetRecord,
+  TelegramBotRecord,
+  WebhookRecord,
   NotesRecord,
 ] as const;
 export const AnyRecord = annotate(oneOf([...known, Absent]), { identifier: "AnyRecord" });
@@ -2858,6 +2915,8 @@ export const VoteField = fieldsOf("VoteField", VoteRecord);
 export const ImportField = fieldsOf("ImportField", ImportRecord);
 export const GoBackField = fieldsOf("GoBackField", GoBackRecord);
 export const ResetField = fieldsOf("ResetField", ResetRecord);
+export const TelegramBotField = fieldsOf("TelegramBotField", TelegramBotRecord);
+export const WebhookField = fieldsOf("WebhookField", WebhookRecord);
 export const NotesField = fieldsOf("NotesField", NotesRecord);
 
 export const recordTypes = {
@@ -2896,6 +2955,8 @@ export const recordTypes = {
   import: [ImportRecord],
   rollback: [GoBackRecord],
   reset_arroxy: [ResetRecord],
+  telegram_bot: [TelegramBotRecord],
+  webhook: [WebhookRecord],
   notes: [NotesRecord],
 } as const;
 export const RecordType = enumOf("RecordType", {
@@ -2934,6 +2995,8 @@ export const RecordType = enumOf("RecordType", {
   import: "What old Arroxy's data would bring over",
   rollback: "How to go back to old Arroxy",
   reset_arroxy: "What Reset Arroxy would put back",
+  telegram_bot: "The person's own Telegram bot",
+  webhook: "The web address the core calls as downloads end",
   notes: "The release notes",
 } satisfies { readonly [K in keyof typeof recordTypes]: string });
 

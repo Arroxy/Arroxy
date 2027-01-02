@@ -13,6 +13,7 @@ import {
   failingFiles,
   idleQueue,
   join,
+  renew,
   PARK_MS,
   outcomeLine,
   record,
@@ -1353,6 +1354,21 @@ describe("join", () => {
     now: NOW,
   });
 
+  it("a mark of not public yet stays when the branch joins again, from its newest entry wherever the list has it, and --public for a newer commit leaves it on the one under test", () => {
+    const outcome = { kind: "withdrawn", at: NOW, by: "request" } as const;
+    const left = [entry(3, "b", { outcome, notPublic: "a hole" }), entry(1, "b", { outcome })];
+    const again = join({ ...state(left), seq: 3 }, j("b", "b-3"));
+    expect(again.state.entries.find((e) => e.id === again.id)?.notPublic).toBe("a hole");
+
+    const tested = { sha: "s", ids: [1], tips: ["b-1"], pushed: NOW };
+    const marked = state([entry(1, "b", { notPublic: "a hole" })], [tested]);
+    const cleared = join(marked, { ...j("b", "b-2"), notPublic: null }).state;
+    expect(cleared.entries[0]).toMatchObject({ vetted: "b-1", notPublic: "a hole" });
+    const renewed = renew(cleared, []).state.entries[0];
+    expect(renewed?.vetted).toBe("b-2");
+    expect(renewed?.notPublic).toBeUndefined();
+  });
+
   it("--closes items ride with the entry: a new entry takes them, joining again adds to them and says so, and its landing's log line names them", () => {
     const first = join(state([entry(1, "a")]), { ...j("b", "b-1"), closes: ["item-7"] });
     expect(first.state.entries.map((e) => [e.branch, e.closes])).toEqual([
@@ -1467,7 +1483,7 @@ describe("record: rerun of a red that named no test", () => {
       pushed: NOW,
       probe: { at: NOW, tips: [], rerun: { at: NOW, run: 7 }, noVerdict: { failures: [] } },
     });
-    expect(r.lines.join("\n")).toMatch(/^run check\.yml on queue again for a .*no failing test/);
+    expect(r.lines.join("\n")).toMatch(/^run a .*again: .*no failing test/);
     expect(
       record(
         r.state,

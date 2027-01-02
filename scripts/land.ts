@@ -9,6 +9,8 @@
 //   node scripts/land.ts                    make sure a driver moves the queue (--resume-gone: the same)
 //   node scripts/land.ts --withdraw <branch>  withdraw a landing that waits
 //   node scripts/land.ts --stop <why> | --go  hold the queue, or let it move again
+//   node scripts/land.ts --decides github|home   which side's run decides the stacks pushed from now on
+//   node scripts/land.ts --main hold <why> | --main go   keep GitHub's main where it is, or let it follow next
 //   node scripts/land.ts --group [<branch>]   open a held queue for the branches waiting now, or one, then hold it again
 //   node scripts/land.ts --drive            the driver itself, which the others start
 //   node scripts/land.ts --help             print the usage
@@ -204,8 +206,10 @@
 // one that ended otherwise, a success included, when a job of it recorded a
 // failure; without one, success passes and a cancelled run says nothing.
 // `queue` is pushed only while no run on it is going, nor one of its last
-// push or dispatch may still show (3 minutes), since a push cancels that
-// run: a stack closes when its run starts.  It is never pushed with a
+// push or dispatch may still show (3 minutes), since a new stack's run cancels that
+// run: a stack closes when its run starts.  The push starts nothing by itself:
+// the driver then dispatches `check.yml` on `queue`, unless GitHub decides the
+// stack (queue/stack-test.ts).  It is never pushed with a
 // commit that had a `queue` run: a red commit stays red.  A pushed tip whose
 // run doesn't show within 3 minutes, or ended with nothing tested (cancelled
 // with no failure, or skipped), gets one dispatch of `check.yml` on `queue`;
@@ -413,6 +417,26 @@
 // log line for the landing ends `; closes <item>, …`, and whoever keeps the
 // tracker closes them from there.  Landing again adds to them.
 //
+// Every landed commit is public in the end, on GitHub, so a join asks two things.
+// --link "<url> <why>", once per link: why a link the branch's commits add
+// may be public, for each whose host isn't a made-up one (queue/added-links.ts).
+// One not answered for refuses the join (3), which lists them; so does one to
+// somebody's own post or page, whatever is said for it.  The answers stay with
+// the branch when it joins again.
+// --not-public "<why>": the branch may not go public yet, such as a fix for a
+// security hole before its release.  Home alone then tests its stacks, and
+// nothing that lands after it goes out until a person moves GitHub's `main`
+// past it.  The mark stays when the branch joins again; --public takes it off.
+//
+// --decides github|home: the side whose run decides the stacks pushed from now
+// on (queue/stack-test.ts).  While home does, GitHub runs each stack beside it;
+// while GitHub does, home runs only one that comes back to it.  The release gate
+// reads home's run of its candidate, so home must decide before that is pushed.
+// A stack under test keeps its side.
+// --main hold "<why>" keeps GitHub's `main` where it is, whatever lands, as
+// around a release; --main go lets it follow `next` again.  The queue itself
+// is not held by it.
+//
 // --status prints, one item a line, after making sure a driver runs:
 //   next <sha>, queue <sha>|none
 //   (a checkout whose land lacks a change next made to land's own files runs next's copy of --status in its place, or refuses with the command to update)
@@ -421,11 +445,14 @@
 //   starting:                               an older `land` waiting for its branch's own run (none now)
 //     <branch> <commit>, waiting for its own run since <time>, caller <pid> running|gone: pnpm land <branch> resumes it
 //   in flight: <tip> (<branches>) on queue: <no run yet|going|passed|red|cancelled> [<link>]
-//     none of its jobs runs; waiting for a runner: <job> (<label>), ...   also of a red one: whoever waits for its last job waits for a runner
+//     home decides[ (<why GitHub gives no verdict>)]; GitHub: <what it says> [<link>]   or: GitHub decides; home: ...   what the link above is the run of, and the other side
+//     none of home's jobs runs; waiting for a runner: <job> (<label>), ...   also of a red one: whoever waits for its last job waits for a runner
 //   red: <tip> (<branches>): <link>          each failed prefix still queued
 //     <file>: <who it points at>            each failing test of a red one
 //   stopped: <why>                          the queue can't move on its own, and what to do
 //   held: <why>; pnpm land --go moves it again   the queue moves nothing until --go (--stop, or a run it never pushed)
+//   GitHub decides the stacks pushed from now on   after --decides github
+//   GitHub's main is held since <time>: <why>; ...  after --main hold; or "GitHub's main: <why it doesn't follow next>"
 //   open for: <branches>; the queue is held again once they have left it: <why>   the rest of a --group
 //   drivers:                                (or "drivers: none recorded")
 //     <machine> pid <pid>, started <time>: running|gone   each driver the state records
@@ -437,6 +464,7 @@
 //     <time> unreviewed <branch> at <commit>: <why>
 //   failed join checks, last day:           each test that failed a branch's check, which refused the join or took the branch out of the queue
 //     [triage today: ]<file> > <test>: <n> branches (<names>)   "triage today" when it failed two or more branches' checks
+//   slow tests below: from home's runs alone, so none of a stack GitHub decides   after --decides github
 //   headroom: tests past 40% of their budget, and slow files that start late, in the queue run of next's tip
 //     <time> of <limit>: <test> (<job>); <who last changed its file>
 //     <time>, not on vitest.config.ts's slowestFirst: <file> (<job>); <who last changed it>
@@ -513,20 +541,20 @@ import { dirname, join, posix, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import {
-  isRunning,
-  type OpenJob,
-  OUTAGE_MS,
-  outageClock,
-  POLL_MS,
-  Refused,
-  type Run,
-} from "./ci-wait.ts";
+import { type OpenJob, OUTAGE_MS, outageClock, POLL_MS, Refused } from "./ci-wait.ts";
 import { recentSeen, type Seen } from "./headroom-history.ts";
 import { KEPT_MARK } from "./queue/kept-journeys.ts";
 import { diffNames, git, gitOk } from "./git.ts";
 import { pnpmSync } from "./launch.ts";
 import { realWorld, take } from "./heavy.ts";
+import {
+  gitHub,
+  hostedCheck,
+  landingQueue,
+  type MainMove,
+  newLinks,
+  STACK_MOST,
+} from "./hosted-check.ts";
 import {
   FAILING_RUNS,
   jobOfHeadroom,
@@ -593,7 +621,6 @@ import {
   namesNoTest,
   redIn,
   aloneFirst,
-  type StackVerdict,
   stackOf,
   pinned,
   leftParent,
@@ -619,15 +646,24 @@ import {
   probeVerdict,
   push,
   QUEUE,
-  queueRun,
   REMOTE,
   remoteHeads,
-  stackVerdict,
   windowsRunCommand,
-  WORKFLOW,
 } from "./queue/forgejo.ts";
 import { importsOf, RENDERER_SOURCE_SCANS, screensTest } from "./queue/imports.ts";
 import { publicScan, type ScanResult } from "./queue/public-scan.ts";
+import { landingOf } from "./queue/public-twin.ts";
+import {
+  begun,
+  foundPrivate,
+  type Hosted,
+  type Judged,
+  judge,
+  askGitHub,
+  runAgain,
+  start,
+  startHome,
+} from "./queue/stack-test.ts";
 import { replay } from "./queue/replay.ts";
 import { driverArgs, ensureDriver } from "./i18n/merge.ts";
 import {
@@ -669,6 +705,7 @@ import {
   probeLabel,
   readState,
   STATE_REF,
+  type Side,
   type State,
   transact,
   VersionMismatch,
@@ -1145,6 +1182,8 @@ const awaitParent = async (
 /** What a landing reads and writes beyond git: Forgejo's API, the process table, the terminal. */
 export interface LandDeps {
   readonly forgejo: Forgejo;
+  /** GitHub's side of a stack's test, and of moving its `main`; none of its calls throws. */
+  readonly github: Hosted & { readonly moveMain: () => Promise<MainMove> };
   /** Whether a process other than this one, its parents and an idle shell runs from `folder`. */
   readonly busy: (folder: string) => boolean;
   /** The removed-test guard's verdict on `branch`, checked out in `folder`, and what it printed. */
@@ -1499,6 +1538,43 @@ export const lacksReview = (
 };
 
 /**
+ * Why `branch` can't join for the links `from..local` adds: each that nobody
+ * answered for, now or when the branch joined before, or that no answer lets
+ * in.  Undefined when there are none.
+ */
+const linkGap = (
+  main: string,
+  branch: string,
+  from: string,
+  local: string,
+  state: State,
+  answers: NonNullable<Entry["links"]>,
+): string | undefined => {
+  const known = new Set(
+    [...answers, ...state.entries.flatMap((e) => (e.branch === branch ? (e.links ?? []) : []))].map(
+      (l) => l.link,
+    ),
+  );
+  const open = newLinks(main, from, local).filter((l) => l.never === true || !known.has(l.link));
+  if (open.length === 0) return undefined;
+  const never = open.filter((l) => l.never === true);
+  const asked = open.filter((l) => l.never !== true);
+  return [
+    `${branch}'s commits add links, which are public for good once they land:`,
+    ...never.map(
+      (l) => `  ${l.link} (${l.where}): somebody's own post or page; use a made-up host instead`,
+    ),
+    ...asked.map((l) => `  ${l.link} (${l.where})`),
+    ...(asked.length === 0
+      ? []
+      : [
+          "say why each may be public, or use a made-up host:",
+          `  pnpm land ${branch} ${asked.map((l) => `--link "${l.link} <why>"`).join(" ")}`,
+        ]),
+  ].join("\n");
+};
+
+/**
  * The review gate: undefined when `branch`, `base..local`, needs no review it
  * lacks (`lacksReview`); the reason it was asked to land unreviewed anyway,
  * one line; else the refusal's code.
@@ -1555,6 +1631,10 @@ export const land = async (
     readonly front?: boolean;
     readonly after?: string;
     readonly closes?: ReadonlyArray<string>;
+    /** Why each link it adds may be public (`Entry.links`). */
+    readonly links?: Entry["links"];
+    /** Why it may not go public yet; null takes the mark off (decide.ts, `join`). */
+    readonly notPublic?: string | null;
     /** Lands a branch no review is recorded for, saying why; it is logged. */
     readonly unreviewed?: string;
     /** Where the real-tool and screens tests passed on the branch's very files (`--tested`). */
@@ -1739,6 +1819,8 @@ export const land = async (
     return refuse(
       `${branch}'s commits would publish what may not go public once they land:\n${leaks.hits.map((l) => `  ${l}`).join("\n")}\namend or reword those commits (a message names a review or a cause in words), push and land again`,
     );
+  const unanswered = linkGap(main, branch, from, local, state, opts.links ?? []);
+  if (unanswered !== undefined) return refuse(unanswered);
   const unreviewed = waits
     ? undefined
     : reviewGap(branch, from, local, next, holder.path, opts.unreviewed, d);
@@ -2240,6 +2322,8 @@ export const land = async (
     ...(behind ? { after: opts.after } : {}),
     ...(behind && from !== base ? { on: from } : {}),
     ...(opts.closes === undefined || opts.closes.length === 0 ? {} : { closes: opts.closes }),
+    ...(opts.links === undefined ? {} : { links: opts.links }),
+    ...(opts.notPublic === undefined ? {} : { notPublic: opts.notPublic }),
   };
   let joined: { readonly id: number; readonly followed: boolean; readonly checks: boolean };
   let joinedState: State = state;
@@ -3180,12 +3264,6 @@ const explain = (
   }
 };
 
-/** A tip's verdict and the run it comes from. */
-interface Judged {
-  readonly verdict: StackVerdict;
-  readonly run: Run | undefined;
-}
-
 /** A move's plan: the waiting entries, the prefixes they make, the decision, and each prefix's red run. */
 interface Planned {
   readonly waiting: ReadonlyArray<Entry>;
@@ -3248,15 +3326,7 @@ export const noRunnerLine = (jobs: ReadonlyArray<OpenJob>, going: boolean): stri
   if (waiting.length === 0 || own.some((j) => j.status === "running")) return undefined;
   // `check (2, windows packaged, package, ...)`: a matrix job's values, its own name the second.
   const name = (j: OpenJob) => /^check \(\d+, ([^,]+),/.exec(j.name)?.[1] ?? j.name;
-  return `  none of its jobs runs; waiting for a runner: ${waiting.map((j) => `${name(j)} (${j.runs_on?.join(", ")})`).join(", ")}`;
-};
-
-/** A tip's `queue` run and verdict, asking for the jobs' records only where the run's own status leaves them to say (`stackVerdict`). */
-const judge = async (forgejo: Forgejo, sha: string): Promise<Judged> => {
-  const run = queueRun(await forgejo.runs(sha));
-  const statuses =
-    run?.status === "cancelled" || run?.status === "success" ? await forgejo.statuses(sha) : [];
-  return { verdict: stackVerdict(run, statuses), run };
+  return `  none of home's jobs runs; waiting for a runner: ${waiting.map((j) => `${name(j)} (${j.runs_on?.join(", ")})`).join(", ")}`;
 };
 
 /**
@@ -3375,6 +3445,8 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
           {
             skipped,
             takes: (e) => takes(state, e),
+            fits: (tip) =>
+              Number(git(["rev-list", "--count", `${next}..${tip}`], main)) <= STACK_MOST,
             ...(search === undefined ? {} : { search }),
           },
         );
@@ -3382,7 +3454,23 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
           ...prefixes.map((p) => p.sha),
           ...(queueTip === undefined ? [] : [queueTip]),
         ])
-          if (!judged.has(sha)) judged.set(sha, await judge(d.forgejo, sha));
+          if (!judged.has(sha)) {
+            const st = state.stacks.find((x) => x.sha === sha);
+            const j = await judge(d, sha, st, {
+              now,
+              held: sha === queueTip,
+              // `queue`'s tip may be another's push, which is home's to judge.
+              ...(prefixes.some((p) => p.sha === sha) ? { decides: state.decides } : {}),
+            });
+            judged.set(sha, j);
+            if (j.changed === undefined) continue;
+            const { test } = j.changed;
+            state = {
+              ...state,
+              stacks: state.stacks.map((x) => (x.sha === sha ? { ...x, test } : x)),
+            };
+            lines.push(...j.changed.lines);
+          }
         // Each red prefix's run is recorded once, with who its failing tests
         // point at; so is the run of the stack `queue` holds when the order
         // changed under it, which no prefix is any more (`View.stale`).
@@ -3391,8 +3479,9 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
             st.sha === queueTip && st.ids.length > 0 && !prefixes.some((p) => p.sha === st.sha),
         );
         for (const p of [...prefixes, ...(held === undefined ? [] : [held])]) {
-          const run = judged.get(p.sha)?.run;
-          if (judged.get(p.sha)?.verdict !== "red" || run === undefined) continue;
+          const j = judged.get(p.sha);
+          const run = j?.run;
+          if (j?.verdict !== "red" || run === undefined) continue;
           // Until a rerun shows, the newest run is the one already noted.
           const here = state.stacks.find((st) => st.sha === p.sha);
           const known = here?.failed;
@@ -3402,12 +3491,12 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
             (known.run === run.id || (known.run === undefined && here?.probe?.rerun === undefined))
           )
             continue;
-          const failures = failuresOf(run, await d.forgejo.statuses(p.sha));
+          const failures = await j.failures();
           const red = { sha: p.sha, ids: p.ids, failures };
           const n = noteRed(
             state,
             p,
-            { link: run.html_url, failures, run: run.id },
+            { link: run.link, failures, run: run.id },
             explain(main, state, next, red, now).lines,
             (id, file) => {
               const e = state.entries.find((x) => x.id === id);
@@ -3465,10 +3554,7 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
           prefixes: prefixes.map((p) => p.sha),
           verdictOf: (sha) => judged.get(sha)?.verdict ?? "none",
           runOf: (sha) => judged.get(sha)?.run?.id,
-          runningOf: (sha) => {
-            const run = judged.get(sha)?.run;
-            return run !== undefined && isRunning(run);
-          },
+          runningOf: (sha) => judged.get(sha)?.run?.running === true,
           queueTip,
           stackAt: (sha) => state.stacks.find((st) => st.sha === sha),
           parkable: (sha) => {
@@ -3624,7 +3710,7 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
         const link =
           first === undefined
             ? undefined
-            : (judged.get(first.sha)?.run?.html_url ?? failedOf(first.sha)?.link);
+            : (judged.get(first.sha)?.run?.link ?? failedOf(first.sha)?.link);
         const entry = waiting.find(
           (e) => e.id === (action.kind === "eject" ? (action.id ?? first?.ids[0]) : first?.ids[0]),
         );
@@ -3682,18 +3768,35 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
         const named = (ids: ReadonlyArray<number>) =>
           ids.map((id) => state.entries.find((e) => e.id === id)?.branch ?? `#${id}`).join(", ");
         lines.push(
-          `${short(queueTip)} (${named(passedAside.ids)}) passed on queue, but its entries no longer make a prefix of the waiting ones (${named(prefixes.at(-1)?.ids ?? [])}), so next doesn't move to it: ${judged.get(queueTip ?? "")?.run?.html_url ?? "its run"}`,
+          `${short(queueTip)} (${named(passedAside.ids)}) passed on queue, but its entries no longer make a prefix of the waiting ones (${named(prefixes.at(-1)?.ids ?? [])}), so next doesn't move to it: ${judged.get(queueTip ?? "")?.run?.link ?? "its run"}`,
         );
       }
       const advanceTo = action.kind === "advance" ? prefixes[action.count - 1] : undefined;
       const linked = advanceTo?.sha ?? (action.kind === "wait" ? action.sha : undefined);
-      const link = linked === undefined ? undefined : judged.get(linked)?.run?.html_url;
+      const link = linked === undefined ? undefined : judged.get(linked)?.run?.link;
       const r = record(state, action, prefixes, now, {
         ...(link === undefined ? {} : { link }),
         ...(ejection === undefined ? {} : { ejection }),
       });
+      const target =
+        action.kind === "push" || action.kind === "dispatch" || action.kind === "advance"
+          ? r.state.stacks.find((st) => st.sha === prefixes[action.count - 1]?.sha)
+          : undefined;
+      const written =
+        target === undefined
+          ? r.state
+          : action.kind === "advance"
+            ? landed(main, r.state, target, next, now)
+            : {
+                ...r.state,
+                stacks: r.state.stacks.map((st) =>
+                  st !== target || (action.kind === "dispatch" && st.test !== undefined)
+                    ? st
+                    : { ...st, test: begun(state.decides) },
+                ),
+              };
       return {
-        state: r.state,
+        state: written,
         lines: [...lines, ...r.lines],
         result: {
           action,
@@ -3703,7 +3806,7 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
           queueTip,
           red: told,
           // The probes of red stacks whose runs ended: their branches go.
-          ended: r.state.stacks.flatMap((st) =>
+          ended: written.stacks.flatMap((st) =>
             st.probe !== undefined &&
             planned.prefixes.some((p) => p.sha === st.sha) &&
             probeOver(
@@ -3758,6 +3861,7 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
     ...(red === undefined ? {} : { red }),
   };
   const tip = (count: number): string => prefixes[count - 1]?.sha ?? "";
+  const stackAt = (sha: string | undefined) => t.state.stacks.find((st) => st.sha === sha);
   if (action.kind === "advance") {
     d.trace?.("before pushing next");
     const refused = await surely(() => push(main, tip(action.count), "next"));
@@ -3785,10 +3889,16 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
             result: undefined,
           })),
         );
+    } else {
+      const st = stackAt(tip(action.count));
+      if (st !== undefined) await surely(() => start(d, st));
+      d.trace?.("after starting its test");
     }
   } else if (action.kind === "dispatch" || action.kind === "rerun") {
     d.trace?.("before dispatching");
-    await surely(() => d.forgejo.dispatch(WORKFLOW, QUEUE));
+    const st = stackAt(tip(action.count));
+    if (action.kind === "rerun" && st !== undefined) await surely(() => runAgain(d, st));
+    else await surely(() => startHome(d.forgejo));
     d.trace?.("after dispatching");
   } else if (action.kind === "probe") {
     // Each tip on a branch of its own, the failing test dispatched on it.  A
@@ -3816,8 +3926,53 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
       }
     }
   }
+  // One a driver pushed and died before it asked, or that GitHub couldn't be
+  // asked about: `queue` holds it still.
+  const held = stackAt(queueTip);
+  if (action.kind !== "push" && action.kind !== "advance" && held !== undefined)
+    if (judged.get(held.sha)?.unasked === true) await askGitHub(d.github, held);
   if (ended.length > 0) endProbes(main, ended);
   return moved;
+};
+
+/** How long a landing's record is kept: longer than GitHub's `main` may stay behind `next`. */
+const LANDINGS_MS = 90 * 24 * 60 * 60_000;
+
+/** `s` with the record of `next`'s move from `from` to stack `st`'s tip (`State.landings`), once. */
+const landed = (
+  main: string,
+  s: State,
+  st: State["stacks"][number],
+  from: string,
+  now: number,
+): State => {
+  const known = (s.landings ?? []).filter((l) => now - l.at < LANDINGS_MS);
+  if (known.some((l) => l.next === st.sha)) return s;
+  const landing = landingOf(main, st, s.entries, { from, at: now, found: foundPrivate(st) });
+  return { ...s, landings: [...known, landing] };
+};
+
+/**
+ * Has GitHub's `main` follow `next`, and keeps what it said for `--status`,
+ * unless it moved; whether to call again.  Nothing waits for it, and nothing
+ * it meets stops the queue.
+ */
+const mainFollows = async (main: string, d: LandDeps): Promise<boolean> => {
+  try {
+    const r = await d.github.moveMain();
+    const said = r.main === "moved" || r.main === "there" || r.main === "off" ? undefined : r.said;
+    await transact(main, d.now, d.sleep, ({ mainSaid, ...s }) => ({
+      state: said === undefined ? s : { ...s, mainSaid: said },
+      lines: said === mainSaid ? [] : [`GitHub's main: ${r.said}`],
+      result: undefined,
+    }));
+    return r.main === "later";
+  } catch (e) {
+    d.err(
+      `GitHub's main didn't follow next: ${(e as Error).message.trim()}: the next landing tries again`,
+    );
+    return false;
+  }
 };
 
 /** Deletes the probe `branches` of probes that ended or left the state; one that stays is swept by the next move. */
@@ -3895,8 +4050,8 @@ const describe = (m: Moved): string => {
       return `${short(p(a.count)?.sha)} (${branches(p(a.count))}) failed in ${fileList(a.file)}: running it alone${a.runner === undefined ? "" : ` on ${a.runner}`} on ${a.counts.length} of its ${a.count} tips${a.base === undefined ? "" : " and on next's"}, to find the entry that breaks it${searching}`;
     case "rerun":
       if (a.unnamed === true)
-        return `${short(p(a.count)?.sha)} (${branches(p(a.count))}) failed with no failing test named (cut short, or its runners lost), which says nothing of any branch: ejecting no one and dispatching check.yml on queue for it again, once`;
-      return `${short(p(a.count)?.sha)} (${branches(p(a.count))}) failed in a test that passed alone on its own tip: no entry breaks it, so ejecting no one and dispatching check.yml on queue for it again, once`;
+        return `${short(p(a.count)?.sha)} (${branches(p(a.count))}) failed with no failing test named (cut short, or its runners lost), which says nothing of any branch: ejecting no one and running it again, once`;
+      return `${short(p(a.count)?.sha)} (${branches(p(a.count))}) failed in a test that passed alone on its own tip: no entry breaks it, so ejecting no one and running it again, once`;
     case "dispatch":
       return `no run of ${short(p(a.count)?.sha)} showed: dispatching check.yml on queue`;
     case "wait": {
@@ -3905,7 +4060,7 @@ const describe = (m: Moved): string => {
       const what = pr === undefined ? "" : ` (${branches(pr)})`;
       if (a.probing === true)
         return `waiting for the failing test of ${short(a.sha)}${what}, run alone on its tips and on next's${searching}`;
-      return `waiting for the run of ${short(a.sha)}${what} on queue${run === undefined ? "" : `: ${run.html_url}`}${searching}`;
+      return `waiting for the run of ${short(a.sha)}${what} on queue${run === undefined ? "" : `: ${run.link}`}${searching}`;
     }
     case "stop":
       return `the queue stopped: ${a.why}`;
@@ -3936,10 +4091,15 @@ const follow = async (main: string, d: LandDeps, each: (m: Moved) => boolean): P
   let last = "";
   let brokeWith: Strikes | undefined;
   const told = new Set<string>();
+  // Whether GitHub's `main` is still to follow: before the next stack starts,
+  // so that its public copy needn't hold what landed.
+  let mainBehind = false;
   for (;;) {
     let m: Moved;
     try {
+      if (mainBehind) mainBehind = await mainFollows(main, d);
       m = await moveOnce(main, d);
+      if (m.action.kind === "advance" && m.refused === undefined) mainBehind = true;
       if (outage.down()) d.out("Forgejo answers again");
       outage.answered();
       brokeWith = undefined;
@@ -4345,7 +4505,12 @@ export const status = async (cwd: string, d: LandDeps): Promise<number> => {
   }
   const judged = async (sha: string): Promise<Judged | undefined> => {
     try {
-      return await judge(d.forgejo, sha);
+      return await judge(
+        d,
+        sha,
+        state.stacks.find((st) => st.sha === sha),
+        { now: d.now(), held: heads === undefined || heads.get(QUEUE) === sha },
+      );
     } catch {
       return undefined;
     }
@@ -4375,7 +4540,7 @@ export const status = async (cwd: string, d: LandDeps): Promise<number> => {
     d.out("waiting:");
     waiting.forEach((e, i) =>
       d.out(
-        `  ${i + 1}. ${e.branch} ${short(e.vetted)}${e.newer === undefined ? "" : ` (then ${short(e.newer.vetted)})`}, joined ${clock(e.joined)}${e.front === true ? `, front, asked by ${asked.get(e.branch) ?? "an earlier land"}: goes first once no stack's run is under way and no red stack is being searched` : ""}${e.tools === undefined ? "" : e.tools === "passed" ? ", real-tool tests passed" : ", real-tool tests gave no verdict"}${e.after === undefined ? "" : `, after ${e.after}`}${((h) => (h === undefined ? "" : `, ${h}`))(heldForParent(state.entries, e))}${e.parked === undefined ? "" : `, parked since ${clock(e.parked.at)} until next moves: ${short(e.parked.sha)} failed in ${e.parked.files.join(", ")}, which no branch of its stack changed`}${queueCode(e) ? ", queue code" : ""}`,
+        `  ${i + 1}. ${e.branch} ${short(e.vetted)}${e.newer === undefined ? "" : ` (then ${short(e.newer.vetted)})`}, joined ${clock(e.joined)}${e.front === true ? `, front, asked by ${asked.get(e.branch) ?? "an earlier land"}: goes first once no stack's run is under way and no red stack is being searched` : ""}${e.tools === undefined ? "" : e.tools === "passed" ? ", real-tool tests passed" : ", real-tool tests gave no verdict"}${e.after === undefined ? "" : `, after ${e.after}`}${e.notPublic === undefined ? "" : `, not public yet: ${e.notPublic}`}${((h) => (h === undefined ? "" : `, ${h}`))(heldForParent(state.entries, e))}${e.parked === undefined ? "" : `, parked since ${clock(e.parked.at)} until next moves: ${short(e.parked.sha)} failed in ${e.parked.files.join(", ")}, which no branch of its stack changed`}${queueCode(e) ? ", queue code" : ""}`,
       ),
     );
   }
@@ -4389,13 +4554,9 @@ export const status = async (cwd: string, d: LandDeps): Promise<number> => {
   /** Who each failing test of red stack `st` points at, a line each, when `next` is known. */
   const pointed = async (st: (typeof state.stacks)[number], j: Judged | undefined) => {
     if (next === undefined) return;
-    const run = j?.run;
-    let failures = st.failed?.failures;
-    if (failures === undefined && run !== undefined)
-      failures = await d.forgejo.statuses(st.sha).then(
-        (x) => failuresOf(run, x),
-        () => undefined,
-      );
+    const failures =
+      st.failed?.failures ??
+      (j?.run === undefined ? undefined : await j.failures().catch(() => undefined));
     if (failures === undefined) return;
     for (const l of explain(main, state, next, { sha: st.sha, ids: st.ids, failures }, d.now())
       .lines)
@@ -4416,8 +4577,9 @@ export const status = async (cwd: string, d: LandDeps): Promise<number> => {
     const j = await judged(inFlight.sha);
     const word = j === undefined ? "unknown" : j.verdict === "none" ? "no run yet" : j.verdict;
     d.out(
-      `in flight: ${short(inFlight.sha)} (${branches(inFlight.ids)}) on queue: ${word}${j?.run === undefined ? "" : ` ${j.run.html_url}`}`,
+      `in flight: ${short(inFlight.sha)} (${branches(inFlight.ids)}) on queue: ${word}${j?.run === undefined ? "" : ` ${j.run.link}`}`,
     );
+    if (j?.sides !== undefined) d.out(`  ${j.sides}`);
     if (j?.verdict === "going" || j?.verdict === "red") {
       const stuck = noRunnerLine(await d.forgejo.openJobs().catch(() => []), j.verdict === "going");
       if (stuck !== undefined) d.out(stuck);
@@ -4428,7 +4590,7 @@ export const status = async (cwd: string, d: LandDeps): Promise<number> => {
     if (st === inFlight) continue;
     const j = await judged(st.sha);
     if (j?.verdict === "red") {
-      d.out(`red: ${short(st.sha)} (${branches(st.ids)}): ${j.run?.html_url ?? ""}`);
+      d.out(`red: ${short(st.sha)} (${branches(st.ids)}): ${j.run?.link ?? ""}`);
       await pointed(st, j);
     }
   }
@@ -4438,6 +4600,12 @@ export const status = async (cwd: string, d: LandDeps): Promise<number> => {
         ? `held: ${state.stopped.why}; pnpm land --go moves it again`
         : `stopped: ${state.stopped.why}`,
     );
+  if (state.decides === "github") d.out("GitHub decides the stacks pushed from now on");
+  if (state.mainHeld !== undefined)
+    d.out(
+      `GitHub's main is held since ${clock(state.mainHeld.at)}: ${state.mainHeld.why}; pnpm land --main go lets it follow next again`,
+    );
+  else if (state.mainSaid !== undefined) d.out(`GitHub's main: ${state.mainSaid}`);
   if (state.group !== undefined)
     d.out(
       `open for: ${branches(state.group.ids.filter((id) => ids.has(id)))}; the queue is held again once they have left it: ${state.group.why}`,
@@ -4483,6 +4651,8 @@ export const status = async (cwd: string, d: LandDeps): Promise<number> => {
         `  ${r.branches.length >= 2 ? "triage today: " : ""}${r.test}: ${r.branches.length} branch${r.branches.length === 1 ? "" : "es"} (${r.branches.join(", ")})`,
       );
   }
+  if (state.decides === "github")
+    d.out("slow tests below: from home's runs alone, so none of a stack GitHub decides");
   if (next !== undefined) for (const l of await headroomOn(main, next, d)) d.out(l);
   if (next !== undefined) for (const l of await slowForGood(main, next, d)) d.out(l);
   return 0;
@@ -4569,7 +4739,7 @@ const slowForGood = async (
         job,
         await recentSeen(
           job,
-          { pushRuns: (page) => d.forgejo.pushRuns(page), statuses: read },
+          { queueRuns: (page) => d.forgejo.queueRuns(page), statuses: read },
           { count: RECENT_RUNS, failed: () => {} },
         ),
       );
@@ -4710,6 +4880,41 @@ export const groupQueue = (cwd: string, branch: string | undefined, d: LandDeps)
       return REFUSED;
     }
     for (const l of t.result.lines) d.out(l);
+    return LANDED;
+  });
+
+/** `land --decides <side>`. */
+const decides = (cwd: string, side: Side, d: LandDeps): Promise<number> =>
+  onState(d, async () => {
+    const said =
+      side === "github"
+        ? "GitHub decides the stacks pushed from now on; home runs and decides only one GitHub won't judge"
+        : "home decides the stacks pushed from now on; GitHub tests them too";
+    await transact(mainOf(cwd), d.now, d.sleep, ({ decides: was, ...s }) => ({
+      state: side === "home" ? s : { ...s, decides: side },
+      lines: side === (was ?? "home") ? [] : [said],
+      result: undefined,
+    }));
+    d.out(said);
+    return LANDED;
+  });
+
+/** `land --main hold <why>` with `why`, `land --main go` without. */
+const holdMain = (cwd: string, why: string | undefined, d: LandDeps): Promise<number> =>
+  onState(d, async () => {
+    await transact(mainOf(cwd), d.now, d.sleep, ({ mainHeld: was, ...s }) => ({
+      state: why === undefined ? s : { ...s, mainHeld: { at: d.now(), why } },
+      lines:
+        why === was?.why
+          ? []
+          : [why === undefined ? "GitHub's main follows next again" : `GitHub's main held: ${why}`],
+      result: undefined,
+    }));
+    d.out(
+      why === undefined
+        ? "GitHub's main is held no longer: it follows with the next landing"
+        : `GitHub's main is held: ${why}; pnpm land --main go lets it follow next again`,
+    );
     return LANDED;
   });
 
@@ -4949,7 +5154,7 @@ const UNREACHABLE_STATE =
   "Forgejo, which holds the landing queue's state, is out of reach, so nothing changed: run it again once Forgejo answers";
 
 const USAGE =
-  "usage: pnpm land <branch> [--keep] [--front | --after <parent>] [--closes <item>]... [--unreviewed <why>] [--tested <where>] [--hold] | pnpm land --verdict <branch> | pnpm land --wait <branch> | pnpm land --status | pnpm land | pnpm land --withdraw <branch> | pnpm land --stop <why> | pnpm land --go | pnpm land --group [<branch>] | pnpm land --help";
+  "usage: pnpm land <branch> [--keep] [--front | --after <parent>] [--closes <item>]... [--unreviewed <why>] [--tested <where>] [--link <url and why>]... [--not-public <why> | --public] [--hold] | pnpm land --verdict <branch> | pnpm land --wait <branch> | pnpm land --status | pnpm land | pnpm land --withdraw <branch> | pnpm land --stop <why> | pnpm land --go | pnpm land --group [<branch>] | pnpm land --decides github|home | pnpm land --main hold <why> | pnpm land --main go | pnpm land --help";
 
 /** A command of the header's usage, as `parseCommand` reads it from the arguments. */
 export type Command =
@@ -4966,7 +5171,9 @@ export type Command =
   | { readonly kind: "wait"; readonly branch: string }
   | { readonly kind: "withdraw"; readonly branch: string }
   | { readonly kind: "hold"; readonly stop: string | undefined }
-  | { readonly kind: "group"; readonly branch: string | undefined };
+  | { readonly kind: "group"; readonly branch: string | undefined }
+  | { readonly kind: "decides"; readonly side: Side }
+  | { readonly kind: "main"; readonly why: string | undefined };
 
 /** The command `args` names; `usage` for arguments the header's usage doesn't allow. */
 const parseCommand = (args: ReadonlyArray<string>): Command => {
@@ -4975,6 +5182,25 @@ const parseCommand = (args: ReadonlyArray<string>): Command => {
   } catch (e) {
     return { kind: "usage", message: (e as Error).message };
   }
+};
+
+/** `--decides <side>` and `--main hold <why>`, `--main go`, each a command of its own. */
+const sideCommand = (args: ReadonlyArray<string>): Command => {
+  const [option, what, why, ...rest] = args;
+  if (option === "--decides" && (what === "github" || what === "home") && why === undefined)
+    return { kind: "decides", side: what };
+  if (option === "--main" && what === "go" && why === undefined)
+    return { kind: "main", why: undefined };
+  if (option === "--main" && what === "hold" && why !== undefined && why.trim() !== "")
+    if (rest.length === 0) return { kind: "main", why };
+  throw new Error(USAGE);
+};
+
+/** The link and the reason of a `--link`. */
+const answered = (said: string): { readonly link: string; readonly why: string } => {
+  const m = /^(https?:\/\/\S+)\s+(\S.*)$/s.exec(said.trim());
+  if (m === null) throw new Error(`--link takes "<url> <why it may be public>"\n${USAGE}`);
+  return { link: m[1] ?? "", why: m[2] ?? "" };
 };
 
 const parsed = (args: ReadonlyArray<string>): Command => {
@@ -4988,6 +5214,11 @@ const parsed = (args: ReadonlyArray<string>): Command => {
       closes: { type: "string", multiple: true },
       unreviewed: { type: "string" },
       tested: { type: "string" },
+      link: { type: "string", multiple: true },
+      "not-public": { type: "string" },
+      public: { type: "boolean", default: false },
+      decides: { type: "string" },
+      main: { type: "string" },
       status: { type: "boolean", default: false },
       withdraw: { type: "boolean", default: false },
       wait: { type: "boolean", default: false },
@@ -5001,6 +5232,7 @@ const parsed = (args: ReadonlyArray<string>): Command => {
     },
     allowPositionals: true,
   });
+  if (values.main !== undefined || values.decides !== undefined) return sideCommand(args);
   const [branch] = positionals;
   const resumeGone = values["resume-gone"];
   const holding = values.stop !== undefined || values.go;
@@ -5024,6 +5256,17 @@ const parsed = (args: ReadonlyArray<string>): Command => {
   )
     throw new Error(
       `--closes takes one item a time, with no space, comma or semicolon, and only with a branch to land\n${USAGE}`,
+    );
+  const links = (values.link ?? []).map(answered);
+  const notPublic = values["not-public"];
+  if (
+    ((links.length > 0 || notPublic !== undefined || values.public) &&
+      (branch === undefined || alone > 0)) ||
+    notPublic?.trim() === "" ||
+    (notPublic !== undefined && values.public)
+  )
+    throw new Error(
+      `--link, --not-public <why> and --public go only with a branch to land, and only one of the last two\n${USAGE}`,
     );
   if (
     values.tested !== undefined &&
@@ -5070,6 +5313,9 @@ const parsed = (args: ReadonlyArray<string>): Command => {
       front: values.front,
       ...(values.after === undefined ? {} : { after: values.after }),
       ...(closes.length === 0 ? {} : { closes }),
+      ...(links.length === 0 ? {} : { links }),
+      ...(notPublic === undefined ? {} : { notPublic }),
+      ...(values.public ? { notPublic: null } : {}),
       ...(values.unreviewed === undefined ? {} : { unreviewed: values.unreviewed }),
       ...(values.tested === undefined ? {} : { tested: values.tested }),
       ...(values.hold ? { hold: true } : {}),
@@ -5131,6 +5377,10 @@ export const runCommand = async (c: Command, cwd: string, d: LandDeps): Promise<
       ensure();
       return code;
     }
+    case "decides":
+      return decides(cwd, c.side, e);
+    case "main":
+      return holdMain(cwd, c.why, e);
     case "ensure":
       return ensureCommand(cwd, e);
     case "verdict":
@@ -5224,6 +5474,7 @@ const main = async (): Promise<number> => {
   const forgejo = forgejoApi(cwd);
   const deps: LandDeps = {
     forgejo,
+    github: hostedCheck(gitHub(undefined, cwd), landingQueue(cwd)),
     busy: busyFolder,
     testsRemoved: removedTestGuard,
     reviews: reviewTrailers,

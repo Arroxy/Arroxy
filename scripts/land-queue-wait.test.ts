@@ -193,7 +193,8 @@ describe("pnpm land: a stack with no verdict", () => {
     expect(await waitFor("part", main, { ...f.caller(7).deps, until: T0 + 60 * MINUTE })).toBe(
       STILL_WAITING,
     );
-    expect(f.dispatches).toEqual(["check.yml on queue"]);
+    const twice = ["check.yml on queue", "check.yml on queue again"];
+    expect(f.dispatches).toEqual(twice);
     expect(remoteRef("refs/heads/next")).toBe(before);
     expect(readState(main).state.entries[0]?.outcome).toBeUndefined();
     const look = f.caller(4);
@@ -204,7 +205,7 @@ describe("pnpm land: a stack with no verdict", () => {
 
     expect(await holdQueue(main, undefined, f.caller(5).deps)).toBe(LANDED);
     expect(await waitFor("part", main, f.caller(6).deps)).toBe(LANDED);
-    expect(f.dispatches).toEqual(["check.yml on queue", "check.yml on queue"]);
+    expect(f.dispatches).toHaveLength(twice.length + 1);
     expect(f.violations()).toEqual([]);
   });
 });

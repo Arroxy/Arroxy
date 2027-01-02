@@ -188,7 +188,6 @@
     "star_ask": "喜歡 Arroxy 嗎？在 GitHub 上為它加上星號，能幫助其他人找到它。",
     "tip": "關於 Arroxy 某項功能的小提示",
     "usage_reports_on": "匿名使用情況報告已開啟。Arroxy 會傳送其版本、安裝方式和時間、您的系統和語言、各網站上下載成功的頻率、部分下載失敗的原因類別和您當時是否已登入該網站、網站如何回應、Arroxy 是否有網站所要求的內容，以及 Arroxy 工具的準備結果。它也會傳送使用情況，但只列出名稱：您使用過的功能和按鈕（包括命令列和 AI 代理應用程式），您是否下載過影片、音訊、圖片或其他檔案（以及這些其他檔案的類型，例如 ZIP 或 PDF，但絕不包含檔案名稱），您變更過的設定，以及 Arroxy 向您提出的請求（例如在 GitHub 上加星號或提供意見回饋）是否顯示過、您是否同意。我們的伺服器也會統計您所在的國家/地區。使用情況報告絕不包含您的連結、檔案、登入資料或設定的值",
-    "terms_unanswered": "在您讀完 Arroxy 的用途和需要您自行負責的事之前，新的下載會一直等待{updated, select, true {。您先前加入的下載會繼續進行} other {}}",
     "download_folder_unanswered": "下載內容要儲存到哪裡？在您回答之前，各項下載會依類型存到您平常使用的資料夾，例如影片或音樂資料夾",
     "start_at_login_unanswered": "登入時開啟 Arroxy 嗎？這樣即使您沒有手動開啟 Arroxy，您的下載也會繼續。在您回答之前，它不會在登入時啟動",
     "profile_removed_active": "{count, plural, other {# 台裝置原本使用此預設集，現在改用「{profile}」}}",
@@ -233,7 +232,10 @@
     "switches_everywhere": "{name} 在這台電腦上的所有地方都會改用新帳戶，包括您的終端機",
     "sign_in_stays": "無法登出 {name}，因此它的登入資訊仍在這台電腦上。等該程式恢復正常後，請重新啟動 Arroxy，屆時會將它登出",
     "in_own_folder": "已在您的資料夾中，檔案名稱為 {file}，因此未下載",
-    "note_saved": "已儲存到您的筆記：{path}"
+    "note_saved": "已儲存到您的筆記：{path}",
+    "telegram_key_gone": "您的 Telegram 機器人已停止運作：Telegram 不再接受它的金鑰。",
+    "telegram_bot_taken": "您的 Telegram 機器人已停止運作：另一個程式正在使用它。",
+    "telegram_bot_stopped": "您在 Telegram 中停用了您的機器人，所以它無法傳訊息給您。"
   },
   "hold": {
     "slot": "正在等待可用的{resource, select, network {下載} probe {查詢} cpu { CPU } gpu { GPU } upload {上傳} other { {resource} }}名額",
@@ -599,7 +601,13 @@
     "remove_folder": "移出媒體櫃；檔案會保留",
     "save_note": "儲存到您的筆記",
     "open_note": "開啟您的筆記",
-    "play_file": "在 Arroxy 中播放"
+    "play_file": "在 Arroxy 中播放",
+    "new_telegram_code": "產生新的連線碼",
+    "telegram_try_now": "立即重試",
+    "disconnect_telegram": "中斷連線",
+    "test_webhook": "傳送測試",
+    "remove_webhook": "移除這個網址",
+    "show_telegram": "查看處理方式"
   },
   "action_on": {
     "add": {
@@ -692,6 +700,8 @@
     "size_unconfirmed": "{paused, select, true {{known, select, true {這會以暫停狀態新增 {count, number} 個下載} other {這會以暫停狀態新增大量或數量不明的下載}}} other {{known, select, true {這會開始 {count, number} 個下載} other {這會開始大量或數量不明的下載}}}}：請先確認",
     "rework_refused": "無法以原有檔案重新製作：{why, select, not_found {檔案不在 Arroxy 放置的位置} deleted {其結果已被移除} changed {檔案自製作後已有變更} unread {檔案中有 Arroxy 不了解的內容，重新製作會遺失這些內容} cut {檔案已經剪輯過} nothing {沒有可重新製作的內容} other_task {該檔案是由另一個下載工作產生的} split {它已依章節分割} one_track {所選的檔案類型只能容納一條音軌，而此檔案有多條，請選擇能容納全部音軌的類型，例如 M4A} other {{why}}}",
     "not_settable": "無法在此設定",
+    "telegram_key_refused": "Telegram 不認得這個金鑰。請從 BotFather 的訊息中完整複製金鑰。",
+    "telegram_unreachable": "目前無法連上 Telegram。",
     "no_answer_through": "透過 {address} 連線，{site} 同樣沒有回應。未做任何變更",
     "want_in_batch": "managedBy 批次永遠不會寫入下載意願",
     "with_add_only": "只能隨建立它的那次新增一併移除",
@@ -794,7 +804,7 @@
     "hint": {
       "settings": "設定和內建預設集會回到 Arroxy 的初始狀態。您的資料夾、Proxy、「一律用同一個預設集」、對使用情況報告的選擇以及「登入時開啟 Arroxy」會保留。無法復原。",
       "profiles": "您建立的預設集。之後可以逐一還原。",
-      "sign_ins": "{sites, plural, =0 {{settings, plural, =0 {} other {您的登入設定和網站金鑰不會保留。}}} other {Arroxy 會登出每個網站，並清除這些登入資訊。{settings, plural, =0 {} other {您的登入設定和網站金鑰也不會保留。}}}}{services, plural, =0 {} other {您設定的 AI 服務會連同金鑰一併移除。}}無法復原。",
+      "sign_ins": "{sites, plural, =0 {{settings, plural, =0 {} other {您的登入設定和網站金鑰不會保留。}}} other {Arroxy 會登出每個網站，並清除這些登入資訊。{settings, plural, =0 {} other {您的登入設定和網站金鑰也不會保留。}}}}{services, plural, =0 {} other {您設定的 AI 服務會連同金鑰一併移除。}}{telegram, select, true {您的 Telegram 機器人會中斷連線，金鑰也會一併移除。} other {}}{webAddress, select, true {接收 Arroxy 請求的網址會移除。} other {}}無法復原。",
       "downloads": "整個清單會清空。{running, plural, =0 {} other {# 個進行中的下載會停止。}}{unfinished, plural, =0 {} other {# 個未完成的檔案會被刪除。}}無法復原。",
       "none": "這裡沒有可重設的內容。"
     },
@@ -845,7 +855,6 @@
     "title": "開始之前",
     "title_updated": "繼續之前",
     "lead": "Arroxy 的用途，以及需要您自行負責的事。",
-    "lead_updated": "此版本新增：Arroxy 的用途，以及需要您自行負責的事。您先前加入的下載會繼續進行，新的下載則會等待。",
     "point": {
       "for": "用於下載您有權下載的內容",
       "for_text": "您自己的內容、任何人都可以複製的內容，以及內容擁有者、網站或法律允許您下載的內容。請不要將 Arroxy 用於其他用途。",
@@ -1685,6 +1694,7 @@
       "searchEngine": "搜尋引擎",
       "searchOn": "用來搜尋的網站",
       "downloadsSide": "「下載」面板的左右位置",
+      "quickProfiles": "下載工具列上的預設集",
       "downloadsPosition": "「下載」面板的顯示方式",
       "sidebarOrder": "側邊欄條目",
       "notifications": "Arroxy 需要我處理時通知我",
@@ -2389,7 +2399,7 @@
       "olderCore": "正在執行的 Arroxy 核心比這個指令舊：請結束 Arroxy 後再次開啟，讓核心與指令的版本一致。"
     },
     "fixed": {
-      "keyOnCommandLine": "網站的金鑰絕不能放在命令列上，因為 shell 的歷史記錄和處理程序清單會保留它：請改從 stdin 傳送這次呼叫的 JSON：{command}",
+      "keyOnCommandLine": "金鑰或 Webhook 的網址絕不能放在命令列上，因為 shell 的歷史記錄和處理程序清單會保留它：請改從 stdin 傳送這次呼叫的 JSON：{command}",
       "notJson": "這不是有效的 JSON：在第 {line} 行第 {column} 欄出錯",
       "notJsonNested": "這不是有效的 JSON，而且巢狀層數太深，無法指出在哪裡出錯",
       "emptyJson": "沒有可傳送的 JSON：內容是空的",
@@ -2508,11 +2518,6 @@
     "reset": {
       "commands": "使用對應的旗標重設某個部分：--settings、--profiles、--sign-ins 或 --downloads。",
       "needsYes": "未重設任何內容。若要不經詢問直接重設，請加上 --yes"
-    },
-    "terms": {
-      "started": "謝謝。新的下載現在開始。",
-      "standing": "您已表示了解，因此新的下載會開始。",
-      "unread": "在您表示了解之前，新的下載會一直等待：請執行 {command}"
     },
     "goBack": {
       "noWayBack": "這個 Arroxy 不是安裝在較早版本之上，因此沒有可以返回的版本。",
@@ -2676,7 +2681,8 @@
       "updateDownload": "{intro, select, no {} other {{version} 版已推出。}}若要更新，請從 {link} 下載",
       "updateOther": "{intro, select, no {} other {{version} 版已推出。}}{how}",
       "updatePortable": "{state, select, downloading {正在下載 {version} 版。} ready {{version} 版的安裝程式已下載完成。若要安裝，請從 Arroxy 本身的視窗重新啟動 Arroxy。} saved {Arroxy {version} 已在執行 Arroxy 的電腦的「下載」資料夾中。請在那裡開啟新檔案，然後刪除舊檔案。} other {{intro, select, no {} other {{version} 版已推出。}}可攜版不會自行更新。請切換至安裝版，或下載新檔案。}}",
-      "folderFilesStay": "媒體櫃不再顯示它；其中的檔案和您的筆記仍在原處。Arroxy 已清除那裡的播放記錄"
+      "folderFilesStay": "媒體櫃不再顯示它；其中的檔案和您的筆記仍在原處。Arroxy 已清除那裡的播放記錄",
+      "showTelegram": "查看處理方式：{command}"
     },
     "follow": {
       "leftByList": "{titled, select, true {「{title}」} other {它}}已被所屬清單略過{known, select, true {：{why}} other {}}",
@@ -2887,6 +2893,39 @@
       "second": "{ai} 的另一個帳戶",
       "elsewhere": "{address}，在另一台電腦上",
       "cloud": "{model}，在雲端：可能需要付費"
+    },
+    "telegram": {
+      "none": "尚未連線到機器人。請先在 Telegram 的 BotFather（{page}）建立一個，然後執行：{command}",
+      "connecting": "{name} 正在等您在聊天中按下「Start」。請為此產生連線碼：{command}",
+      "works": "{name} 已連線，而且只回覆您（{person}）",
+      "connected": "已連線。{name} 只回覆您（{person}）。",
+      "newKey": "提供新的金鑰給它：{command}",
+      "open": "在手機或這台電腦上開啟這個連結，然後按下「Start」：{link}\n或是傳送這段文字給機器人：{text}\n連線碼只能使用一次，10 分鐘內有效。正在等您…",
+      "passed": "沒有人及時按下「Start」。重新產生連線碼：{command}",
+      "keyPrompt": "請輸入 BotFather（{page}）給您機器人的金鑰（輸入時不會顯示）：",
+      "badNight": "請為 --night 指定一天中的兩個整點，例如 22-8，或指定 off",
+      "nothingSet": "未指定要變更的項目。查看有哪些項目：{command}",
+      "noBot": "尚未連線過任何機器人。請先連線到一個：{command}",
+      "oneProfile": "您傳給它的每個連結都使用 {profile}",
+      "byLink": "{command} 中列出的連結使用各自的預設集，其他所有連結使用 {profile}"
+    },
+    "webhook": {
+      "none": "尚未設定要接收請求的網址。設定一個：{command}",
+      "noCall": "從現在起會向它發出請求",
+      "last": {
+        "taken": "上次的請求已送達：對方回應 {status}",
+        "refused": "上次的請求遭到拒絕：對方回應 {status}。與下載有關的請求會在一天內持續重試。",
+        "unreachable": "該網址沒有回應。與下載有關的請求會在一天內持續重試。"
+      },
+      "waiting": "{count, plural, other {# 個請求正在等待送達}}",
+      "unencrypted": "這個網址以 http 開頭，而不是 https，因此傳輸途中的其他人可以讀取 Arroxy 傳到那裡的內容",
+      "done": "下載完成時：{on, select, on {開啟} other {關閉}}",
+      "failed": "下載失敗時：{on, select, on {開啟} other {關閉}}",
+      "needsYou": "下載需要您處理時：{on, select, on {開啟} other {關閉}}",
+      "prompt": "請輸入要接收請求的網址（輸入時不會顯示）：",
+      "nothing": "未提供網址：請在提示處輸入，或用 --stdin 以管道傳入",
+      "fromStdin": "從 stdin 讀取網址，而不詢問",
+      "onCommandLine": "網址通常含有機密資料，因此絕不能放在命令列上，因為 shell 的歷史記錄和處理程序清單會保留它：請以管道傳入，或在提示處輸入：{command}"
     }
   },
   "refusal": {
@@ -2914,6 +2953,7 @@
     "bytes": "位元組數，不可為負數",
     "bytes_per_second": "大於 0 的每秒位元組數",
     "count_one_or_more": "1 以上的數量",
+    "hour": "一天中的某個整點，0 到 23",
     "count": "數量，不可為負數",
     "sequence_number": "版本序號，不可為負數",
     "number_above_zero": "大於 0 的數字",
@@ -2941,6 +2981,7 @@
     "contact_at_most_characters": "最多 {max} 個字元的聯絡方式",
     "search_words": "以單一空格分隔的字詞，開頭和結尾沒有空格",
     "search_words_at_most_characters": "總長不超過 {max} 個字元的搜尋字詞",
+    "quick_profiles": "最多含 {most} 個預設集的清單",
     "at_most_screenshots": "最多 {max} 張螢幕截圖",
     "at_most_one_of": "{names} 中最多一個",
     "field_or_part": "{fields} 之一，或以點分隔路徑指定其中一部分，例如 {example}",
@@ -2956,5 +2997,179 @@
     "pictures": "{profile}，因為只有圖片",
     "sound": "{profile}，因為只有音訊",
     "every": "{profile}，您為所有連結設定的預設集"
+  },
+  "telegram": {
+    "connected": "已連線到您電腦上的 Arroxy。",
+    "connected_how": "傳連結給我，或把連結分享到這個聊天，我就會在電腦上下載。\n\nArroxy 關閉時，您的連結會先等著，最多一天。\n除了您，我不會回覆任何人。",
+    "code_passed": "這個連線碼已過期。請在電腦上開啟 Arroxy 的「Telegram 機器人」頁面，產生新的連線碼，再用它開啟這個聊天。",
+    "help": "傳連結給我，或把連結分享到這個聊天，我就會在您的電腦上下載。",
+    "did_you_mean": "您是要輸入 {command} 嗎？",
+    "looking": "正在查看連結…",
+    "failed": "❌ {title} 下載失敗",
+    "cancelled": "已取消。",
+    "have": "您已經有 {title} 了。",
+    "have_copy": "您已經有了。再下載一次會多出一份副本。",
+    "try_again": "再試一次",
+    "after_all": "還是要下載",
+    "again": "重新下載",
+    "drop": "取消這項下載",
+    "sign_in_there": "請在電腦上操作：開啟 Arroxy 的「網站」，選擇「{site}」。切勿在這裡傳送密碼。\n{count, plural, =1 {這項下載會等待} other {這些下載會等待}}，在您登入後自動開始。",
+    "sign_in_may_help": "登入 {site} 或許有幫助。請在電腦上操作：開啟 Arroxy 的「網站」，選擇「{site}」。切勿在這裡傳送密碼。",
+    "tries_at": "{why}。Arroxy 會自動重試：{at}。",
+    "if_it_keeps": "如果一直發生，請在電腦上：",
+    "keeps": {
+      "network": "• 關閉 VPN，或換個網路試試",
+      "sign_in": "• 登入 {site} 一次：開啟 Arroxy 的「網站」，選擇「{site}」。之後 {site} 要求登入時，Arroxy 就會自動使用這次登入",
+      "use_sign_in": "• 查看 Arroxy 如何使用您的登入：開啟 Arroxy 的「網站」，選擇「{site}」",
+      "other": "• 在 Arroxy 中：{what}"
+    },
+    "at_its_site": "請在電腦上操作：開啟 Arroxy 的「網站」，選擇「{site}」。",
+    "there": "在電腦上的 Arroxy 中：{what}",
+    "share_there": "Arroxy 的 Flatpak 無法存取資料夾「{folder}」。電腦上的 Arroxy 會說明如何共用它。",
+    "proxy_there": "Arroxy 無法透過 Proxy 連線。請在電腦上的 Arroxy 中處理。",
+    "terms_there": "請在電腦上開啟 Arroxy，並在那裡閱讀。{count, plural, =1 {這項下載會等待，之後自動開始。} other {這些下載會等待，之後自動開始。}}",
+    "already": "它已經在「下載」中，所以不會重複下載。",
+    "already_asks": "您之前傳過這個連結。它正在等您回答：",
+    "and_more": "{count, plural, other {那則訊息中另外 # 個連結也在「下載」中。}}",
+    "gone": "現在已經無法這麼做了。",
+    "removed": "已不在「下載」中。",
+    "done": "✅ {title} 已完成",
+    "done_in": "在您電腦的「{folder}」資料夾中",
+    "done_inside": "在「{folder}」資料夾中",
+    "list_done": "{failed, plural, =0 {{done, plural, =1 {已在您的電腦上。} other {全部 # 個都在您的電腦上了。}}} other {{done, plural, other {# 個已在您的電腦上}}，# 個下載失敗。}}",
+    "many_done": "✅ {count, plural, other {# 項下載}}已完成",
+    "many_failed": "❌ {count, plural, other {# 項下載}}失敗",
+    "show_them": "查看這些下載",
+    "more": "還有 {count, number} 個",
+    "menu": {
+      "status": "下載",
+      "profile": "預設集",
+      "settings": "設定",
+      "pause": "全部暫停",
+      "resume": "繼續"
+    },
+    "not_downloaded": "未下載。",
+    "not_now": "以後再說",
+    "back": "返回",
+    "which": "要用哪個預設集？",
+    "which_again": "要用哪個預設集？下載會以您選擇的預設集重新開始。",
+    "which_for_all": "全部要用哪個預設集？",
+    "which_copy": "這份副本要用哪個預設集？",
+    "which_for_every": "您傳送的每個連結都要用哪個預設集？",
+    "which_for_rest": "其他所有連結要用哪個預設集？",
+    "nothing_more": "沒有再下載。",
+    "profile_is": "預設集：{profile}",
+    "another_profile": "其他預設集",
+    "all_profiles": "所有預設集…",
+    "change_rest": "變更「其他所有連結」",
+    "with_another": "用其他預設集下載",
+    "always_for": "{site} 一律用這個預設集",
+    "from_now": "從現在起，{site} 的連結都會使用 {title}，在 Arroxy 的視窗中也一樣。",
+    "undo": "復原",
+    "undone": "已復原。{site} 的連結會使用原本的預設集。",
+    "asks": "需要您選擇：{what}",
+    "opened_at": "您的連結指向其中一個：{title}",
+    "just_that": "僅此影片",
+    "choose": "挑選…",
+    "choose_how": "點一下您想要的項目。",
+    "choose_rest": "{count, plural, other {這裡只有前 # 個。}}若要從其餘的挑選，請在電腦上開啟 Arroxy。",
+    "have_it": "已有",
+    "download_chosen": "{count, plural, =1 {下載這個} other {下載這 # 個}}",
+    "asks_there": "它的提問無法在聊天中顯示：{what}。請在電腦上的 Arroxy 中回答。下載會等待。",
+    "these": "使用這些",
+    "all_of_it": "全部",
+    "first": "前 {count} 個",
+    "only_first": "僅前 {count} 個",
+    "download_as": "下載：{as}",
+    "download_all": "全部下載",
+    "download_these": "{count, plural, =1 {下載} other {下載全部 # 個}}",
+    "download_other": "{count, plural, =1 {下載剩下的一個} other {下載其餘 # 個}}",
+    "have_some": "{count, plural, other {其中 # 個您已經有了。}}",
+    "have_all": "{count, plural, =1 {您已經有了。} other {全部 # 個您都已經有了。}}",
+    "none_fits": "其中沒有任何一個含有「{profile}」需要的內容。請選擇其他預設集。",
+    "items": "{count, plural, other {# {entryWord, select, videos {部影片} tracks {首曲目} posts {則貼文} other {個項目}}}}",
+    "so_many": "{count, plural, other {這會開始 # 項下載。要繼續嗎？}}",
+    "so_many_unknown": "這份清單沒有說明有多長，可能有好幾千個項目。要繼續嗎？",
+    "start_them": "是，全部下載",
+    "try_those": "{count, plural, =1 {重試這個} other {重試這 # 個}}",
+    "trying": "{count, plural, other {正在重試 # 項下載。}}",
+    "many_wait": "{count, plural, other {# 項下載正在等待}}",
+    "many_need": "{count, plural, other {# 件事需要您處理}}",
+    "paused_now": "⏸ 下載已暫停。",
+    "nothing_sent": "您傳送的連結都沒有未完成的下載。",
+    "groups": {
+      "needs_you": "需要您處理",
+      "downloading": "正在下載",
+      "paused": "已暫停",
+      "tries_again": "會自動重試",
+      "in_line": "排隊中"
+    },
+    "entry": "• {name}：{how}",
+    "others": "{count, plural, other {另有 # 項是在 Arroxy 的其他地方加入的。}}",
+    "paused_all": "⏸ 所有下載都已暫停，包括在電腦上加入的。",
+    "resumed": "▶ 下載繼續進行。",
+    "settings_how": "點一下要變更的項目。",
+    "is": "{what}：{value}",
+    "option": "• {name}：{says}",
+    "asksFirst": {
+      "title": "下載前詢問",
+      "short": "下載前詢問",
+      "says": "機器人會告訴您使用的預設集和影片數量，並等您點一下確認。",
+      "lists": "僅播放清單",
+      "always": "總是",
+      "never": "從不",
+      "never_says": "這時，播放清單會依「播放清單與頻道」中設定的數量下載影片。"
+    },
+    "about": {
+      "title": "通知範圍",
+      "sent": "我傳送的連結",
+      "all": "所有下載",
+      "all_says": "也包括在電腦上加入的下載。這樣 Telegram 會看到它們的所有標題。"
+    },
+    "progress": {
+      "title": "進度訊息",
+      "says": "下載完成後。",
+      "delete": "刪除",
+      "keep": "保留"
+    },
+    "night": {
+      "title": "夜間",
+      "off": "有提示音",
+      "on": "無提示音",
+      "on_says": "以執行 Arroxy 的電腦的時鐘為準。"
+    },
+    "night_between": "{from} 到 {to} 無提示音",
+    "from": "從 {at} 開始",
+    "until": "到 {at} 為止",
+    "quiet_from": "從幾點開始無提示音…",
+    "quiet_until": "到幾點為止無提示音…",
+    "profile": "預設集",
+    "by_link": "依連結選擇",
+    "by_link_again": "恢復依連結選擇",
+    "one_profile": "一律用同一個預設集",
+    "profile_every": "您傳送的每個連結都使用 {title}。",
+    "profile_by_link": "您傳送的連結會使用 Arroxy 為它們設定的預設集：",
+    "profile_line": "• {what}：{title}",
+    "kind_music": "音樂",
+    "kind_podcasts": "Podcast 節目",
+    "everything_else": "其他所有連結",
+    "trouble": {
+      "key": {
+        "title": "Telegram 不再接受這個機器人的金鑰",
+        "body": "金鑰已更換，或機器人已刪除。請貼上 BotFather 提供的新金鑰；您會保持連線。"
+      },
+      "taken": {
+        "title": "另一個程式正在使用這個機器人",
+        "body": "可能是另一台電腦上的 Arroxy。一個機器人一次只能為一個 Arroxy 服務，因此請為這裡的 Arroxy 再建立一個機器人。"
+      },
+      "stopped": {
+        "title": "您在 Telegram 中停用了機器人",
+        "body": "它無法傳訊息給您。請在 Telegram 中開啟它，然後按下「Restart」。"
+      },
+      "unreachable": {
+        "title": "無法連上 Telegram",
+        "body": "Arroxy 會繼續嘗試。有些國家/地區和網路會封鎖 Telegram；這時可以在「設定」的「網路」中設定 Proxy。"
+      }
+    }
   }
 }

@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 0cb384145afe19eb0dd476faa1ba272de9cf4c3d. -->
+<!-- Translated from README.md at 130f3fd38927a2113f59fbe2653fc7b0194ed1d8. -->
 
 <div align="center">
 
@@ -859,7 +859,7 @@ Eres responsable de lo que descargas y de lo que haces con ello, de cumplir los 
 
 Arroxy es software libre y viene sin garantía. En la medida en que la ley lo permita, sus desarrolladores no son responsables del uso que le des. La [licencia](../../LICENSE) (AGPL, secciones 15 a 17) lo explica por completo.
 
-Antes de la primera descarga, Arroxy te muestra esto en resumen y te pide que hagas clic en **Lo entiendo**; hasta entonces, las descargas nuevas esperan. En una terminal, `arroxy terms` lo muestra y recibe tu respuesta. En un servidor, define `ARROXY_TERMS=understood` donde se ejecuta Arroxy; puedes hacerlo antes de actualizar.
+Antes de la primera descarga en su ventana, Arroxy te muestra esto en resumen y te pide que hagas clic en **Lo entiendo**; hasta entonces, las descargas que agregues allí esperan. A partir de la versión 1.4.1, las que se agregan en una terminal, con un script, en un servidor o mediante un agente de IA empiezan enseguida, y una nota breve te recuerda estos términos una sola vez; en la 1.4.0, define antes `ARROXY_TERMS=understood` donde se ejecuta Arroxy. `arroxy terms` muestra el texto en una terminal.
 
 Arroxy se basa en [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl) y [FFmpeg](https://ffmpeg.org). Para asociar los nombres de una lista con los videos correspondientes, Arroxy se inspira en ideas de [spotDL](https://github.com/spotDL/spotify-downloader), sin usar su código.
 

@@ -352,7 +352,7 @@ describe("the queue's state", () => {
     },
   );
 
-  it("an entry that left the queue a day ago is dropped with the next change, unless it is the newest of a branch a waiting entry joined after, and a waiting one stays", async () => {
+  it("an entry that left the queue a day ago is dropped with the next change, unless it is the newest of a branch a waiting entry joined after or may not go public yet, and a waiting one stays", async () => {
     const caller = { pid: 1, start: null };
     await transact(
       repo,
@@ -391,6 +391,16 @@ describe("the queue's state", () => {
               joined: NOW,
               outcome: { kind: "withdrawn", at: NOW, by: "request" },
             },
+            {
+              id: 6,
+              branch: "hole",
+              base: "b",
+              vetted: "v",
+              caller,
+              joined: NOW,
+              notPublic: "a hole",
+              outcome: { kind: "withdrawn", at: NOW, by: "request" },
+            },
           ],
         },
         lines: ["two"],
@@ -403,7 +413,7 @@ describe("the queue's state", () => {
       pause,
       (s) => bump(s),
     );
-    expect(readState(repo).state.entries.map((e) => e.id)).toEqual([2, 5, 4]);
+    expect(readState(repo).state.entries.map((e) => e.id)).toEqual([2, 5, 4, 6]);
   });
 
   it("two processes changing it at once lose none of each other's changes", async () => {

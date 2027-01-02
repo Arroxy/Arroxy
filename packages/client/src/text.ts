@@ -60,6 +60,7 @@ export const english = en;
  */
 export type CodeKind =
   | keyof typeof catalog
+  | "telegram"
   | "value"
   | "choice"
   | "format"

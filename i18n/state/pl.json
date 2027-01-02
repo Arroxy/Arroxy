@@ -9596,14 +9596,14 @@
       "back": "With ARROXY_DATA={data}, {command}."
     },
     "cli.fixed.keyOnCommandLine": {
-      "hash": "40129fd6709df81f",
-      "meaning": "a8c77a971c7a4d7e",
+      "hash": "de5e307c2e2f2179",
+      "meaning": "a52be1b9868e42ae",
       "terms": {
         "list": "lista",
         "command line": "wiersz polecenia"
       },
       "review": "ok",
-      "back": "Never put a site's key on the command line, where shell history and process lists retain it. Send the call JSON to stdin instead: {command}"
+      "back": ""
     },
     "cli.fixed.notJson": {
       "hash": "967e522288972689",
@@ -14987,13 +14987,13 @@
       "back": "The profiles you created. You can restore each of them later."
     },
     "reset.hint.sign_ins": {
-      "hash": "a2f9ad89769edea1",
-      "meaning": "63d6c9e28b2aa12b",
+      "hash": "228a82d32fe16d47",
+      "meaning": "3e0350359a0ecdd9",
       "terms": {
         "sign-in": "logowanie"
       },
       "review": "ok",
-      "back": "If there are sites, Arroxy signs out and forgets them; if there are sign-in settings, those and site keys go too; any configured AI services and keys go as well. It can't be undone, with zero, one and multiple service/site cases."
+      "back": ""
     },
     "reset.hint.downloads": {
       "hash": "8eb47715c06a3f44",
@@ -19584,6 +19584,1451 @@
       "review": "ok",
       "back": "a note of up to {max} characters"
     },
+    "notice.telegram_key_gone": {
+      "hash": "9471809f36524fce",
+      "meaning": "8956187f4a15ea48",
+      "review": "ok",
+      "back": "Your Telegram bot stopped working: Telegram no longer accepts its key."
+    },
+    "notice.telegram_bot_taken": {
+      "hash": "4b7f4b68e59c1a90",
+      "meaning": "c12f5149a2cc3843",
+      "review": "ok",
+      "back": "Your Telegram bot stopped working: another program uses it."
+    },
+    "notice.telegram_bot_stopped": {
+      "hash": "bb52fd450a94bcda",
+      "meaning": "faeba530f83b4fa3",
+      "review": "ok",
+      "back": "Your bot was stopped by you in Telegram, so it can't write to you."
+    },
+    "action.new_telegram_code": {
+      "hash": "d8c72bde26f3c1e6",
+      "meaning": "8b88de2aab98e54d",
+      "review": "ok",
+      "back": "Create a new code"
+    },
+    "action.telegram_try_now": {
+      "hash": "9c408d10a3fe94d9",
+      "meaning": "3b40cbb2b87d7591",
+      "review": "ok",
+      "back": "Try now"
+    },
+    "action.disconnect_telegram": {
+      "hash": "f6bec5d8133d54a6",
+      "meaning": "e80191d799fe8672",
+      "review": "ok",
+      "back": "Disconnect"
+    },
+    "action.test_webhook": {
+      "hash": "3c14489c14f363b2",
+      "meaning": "af72e00dcb57a1bd",
+      "review": "ok",
+      "back": "Send a test"
+    },
+    "action.remove_webhook": {
+      "hash": "46791fdd812f06ff",
+      "meaning": "03b52ea4b949b50e",
+      "review": "ok",
+      "back": "Remove the address"
+    },
+    "action.show_telegram": {
+      "hash": "932fe0da721e4cfa",
+      "meaning": "7635860d85c3b835",
+      "review": "ok",
+      "back": "See what to do"
+    },
+    "skip.telegram_key_refused": {
+      "hash": "418bd2b476611c22",
+      "meaning": "722f631bd837b651",
+      "terms": {
+        "message": "wiadomość"
+      },
+      "review": "ok",
+      "back": "Telegram doesn't know this key. Copy it whole from BotFather's message."
+    },
+    "skip.telegram_unreachable": {
+      "hash": "b9db992366d1d60a",
+      "meaning": "85c2d4f346038763",
+      "review": "ok",
+      "back": "Can't connect to Telegram now."
+    },
+    "cli.report.showTelegram": {
+      "hash": "3480378491d859c2",
+      "meaning": "5b474ab4763317af",
+      "review": "ok",
+      "back": "See what to do: {command}"
+    },
+    "cli.telegram.none": {
+      "hash": "6133a19a80b2f980",
+      "meaning": "bb8d95ed5c64f0a4",
+      "review": "ok",
+      "back": "No bot is connected. Create one in Telegram at BotFather ({page}), and then: {command}"
+    },
+    "cli.telegram.connecting": {
+      "hash": "c3ed810261735422",
+      "meaning": "e2101cfa44425171",
+      "review": "ok",
+      "back": "{name} waits until you press \"Start\" in the chat with it. Create a code for that: {command}"
+    },
+    "cli.telegram.works": {
+      "hash": "7f612094aab89e6d",
+      "meaning": "60f3579db35f91cb",
+      "terms": {
+        "answer": "odpowiedź"
+      },
+      "review": "ok",
+      "back": "{name} is connected and answers only you: {person}"
+    },
+    "cli.telegram.connected": {
+      "hash": "4b28b9e7d4ebbf92",
+      "meaning": "d9b1478732739e9b",
+      "terms": {
+        "answer": "odpowiedź"
+      },
+      "review": "ok",
+      "back": "Connected. {name} answers only you: {person}."
+    },
+    "cli.telegram.newKey": {
+      "hash": "ae108da12ae7dd50",
+      "meaning": "001860afc57d89e3",
+      "review": "ok",
+      "back": "Give the new key: {command}"
+    },
+    "cli.telegram.open": {
+      "hash": "a5e13d984d6a66dc",
+      "meaning": "9ac55ca081b99009",
+      "review": "ok",
+      "back": ""
+    },
+    "cli.telegram.passed": {
+      "hash": "ff2d4bd9135572aa",
+      "meaning": "eaa6ccbce8d5458b",
+      "review": "ok",
+      "back": "Nobody pressed \"Start\" in time. Create another code: {command}"
+    },
+    "cli.telegram.keyPrompt": {
+      "hash": "80d6388985f8f40c",
+      "meaning": "f586467e53b633c9",
+      "review": "ok",
+      "back": "The key that BotFather ({page}) gave your bot (typed characters aren't visible): "
+    },
+    "cli.telegram.badNight": {
+      "hash": "ec9c5e1e9609f08a",
+      "meaning": "08b2b3bcbca215ea",
+      "review": "ok",
+      "back": "Give --night two hours of the day, e.g. 22-8, or off"
+    },
+    "cli.telegram.nothingSet": {
+      "hash": "fdb5e374d24983c9",
+      "meaning": "32dcf4814b9d62b1",
+      "review": "ok",
+      "back": "It wasn't given what to change. See what is available: {command}"
+    },
+    "cli.telegram.noBot": {
+      "hash": "e69832790e20a77d",
+      "meaning": "5a3497eafcb90039",
+      "review": "ok",
+      "back": "No bot has been connected yet. Connect a bot first: {command}"
+    },
+    "cli.telegram.oneProfile": {
+      "hash": "ff398afa37752e2d",
+      "meaning": "3bde88f7636bca64",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Every link you send it gets {profile}"
+    },
+    "cli.telegram.byLink": {
+      "hash": "49ce60579170b092",
+      "meaning": "27bc4358d6c45e0a",
+      "terms": {
+        "profile": "profil",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Each link gets the profile that {command} shows, and every other link {profile}"
+    },
+    "cli.webhook.none": {
+      "hash": "ddad0b1d541d2dd6",
+      "meaning": "45643aece7030a05",
+      "review": "ok",
+      "back": "No address is called. Give one: {command}"
+    },
+    "cli.webhook.noCall": {
+      "hash": "0464272190e31656",
+      "meaning": "2980b465973fc44d",
+      "review": "ok",
+      "back": "It will be called from now on"
+    },
+    "cli.webhook.last.taken": {
+      "hash": "d8400758e098686c",
+      "meaning": "69884abccc658e00",
+      "review": "ok",
+      "back": "The last call arrived: answer {status}"
+    },
+    "cli.webhook.last.refused": {
+      "hash": "f2e3d8166e19f0eb",
+      "meaning": "6efab437c976a2fc",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "The last call was refused: answer {status}. The call about a download is retried for a day."
+    },
+    "cli.webhook.last.unreachable": {
+      "hash": "fbd034e6029f1d39",
+      "meaning": "af5813b13359d00e",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Nothing answered there. The call about a download is retried for a day."
+    },
+    "cli.webhook.waiting": {
+      "hash": "84ff37e90315f5e0",
+      "meaning": "483ff907c5412527",
+      "review": "ok",
+      "back": "# call(s) waiting for delivery"
+    },
+    "cli.webhook.unencrypted": {
+      "hash": "700431a77fa831be",
+      "meaning": "a7a3639384a510a2",
+      "review": "ok",
+      "back": "The address starts with http, not https, so others can read on the way what Arroxy sends there"
+    },
+    "cli.webhook.done": {
+      "hash": "a59416bcc5cf5ae1",
+      "meaning": "eda53c2f658c3237",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "When a download is completed: on / off"
+    },
+    "cli.webhook.failed": {
+      "hash": "10cab8625f2fc2b3",
+      "meaning": "8c3d5d16db8a6093",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "When a download fails: on / off"
+    },
+    "cli.webhook.needsYou": {
+      "hash": "98b25984b0d532ff",
+      "meaning": "9d3bfbd570c1068f",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "When a download needs your attention: on / off"
+    },
+    "cli.webhook.prompt": {
+      "hash": "cecfcd83b872497d",
+      "meaning": "b5c3e4a545f4ee16",
+      "review": "ok",
+      "back": "The web address to call (typed characters aren't visible): "
+    },
+    "cli.webhook.nothing": {
+      "hash": "a2ef07352bfff6b3",
+      "meaning": "b984a41635726efd",
+      "review": "ok",
+      "back": "No address was given: type it after the prompt or pass it through --stdin"
+    },
+    "cli.webhook.fromStdin": {
+      "hash": "4a53b4ac67bc8b48",
+      "meaning": "ff9e4b9d4c6431f7",
+      "review": "ok",
+      "back": "Read the address from stdin instead of asking"
+    },
+    "cli.webhook.onCommandLine": {
+      "hash": "499b84891788c40d",
+      "meaning": "fb83a6a996cbad4d",
+      "terms": {
+        "list": "lista",
+        "command line": "wiersz polecenia"
+      },
+      "review": "ok",
+      "back": "The address often contains a secret, so it is never given on the command line, because shell history and process lists remember it: pass it through a pipe or type it after the prompt: {command}"
+    },
+    "takes.hour": {
+      "hash": "d0e15998790fe165",
+      "meaning": "1d64090266169507",
+      "review": "ok",
+      "back": "an hour of the day, from 0 to 23"
+    },
+    "telegram.connected": {
+      "hash": "86fee23f878c563b",
+      "meaning": "8589e98a6fda33a6",
+      "terms": {
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "Connected to Arroxy on your computer."
+    },
+    "telegram.connected_how": {
+      "hash": "73320131516e5b2c",
+      "meaning": "5edf670c85c8b4ce",
+      "terms": {
+        "download": "pobieranie",
+        "link": "link",
+        "answer": "odpowiedź"
+      },
+      "review": "ok",
+      "back": "Send me a link or share it in this chat, and I'll start the download on the computer.\n\nWhen Arroxy is closed, your links wait, a day at most.\nI answer only you."
+    },
+    "telegram.code_passed": {
+      "hash": "0e561cb01965b44c",
+      "meaning": "98eab468788568c0",
+      "terms": {
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": ""
+    },
+    "telegram.help": {
+      "hash": "5369cb85c5877350",
+      "meaning": "41e78c55a8ce7924",
+      "terms": {
+        "download": "pobieranie",
+        "link": "link",
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "Send me a link or share it in this chat, and I'll start the download on your computer."
+    },
+    "telegram.did_you_mean": {
+      "hash": "3486ac0472cfbe68",
+      "meaning": "4af77e0e90a3fef2",
+      "review": "ok",
+      "back": "Did you mean {command}?"
+    },
+    "telegram.looking": {
+      "hash": "8d367a97c1be5d33",
+      "meaning": "ba1fa8d00008e6a9",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Checking the link…"
+    },
+    "telegram.failed": {
+      "hash": "dbb2c19a63fba048",
+      "meaning": "ab1a4e8993af2eb7",
+      "review": "ok",
+      "back": "❌ Couldn't download: {title}"
+    },
+    "telegram.cancelled": {
+      "hash": "b95a03782e6131fb",
+      "meaning": "c26c0ea2306afba6",
+      "review": "ok",
+      "back": "Cancelled."
+    },
+    "telegram.have": {
+      "hash": "60eee2bce4d80224",
+      "meaning": "450f6f35acfca1a5",
+      "review": "ok",
+      "back": "You already have {title}."
+    },
+    "telegram.have_copy": {
+      "hash": "a156275400aa7fb7",
+      "meaning": "2d81d4e093dcd819",
+      "review": "ok",
+      "back": "You already have this. It would be a second copy."
+    },
+    "telegram.try_again": {
+      "hash": "78fe8c8876370feb",
+      "meaning": "b4597e1024ea2cf7",
+      "review": "ok",
+      "back": "Try again"
+    },
+    "telegram.after_all": {
+      "hash": "dad91290b0abdaa1",
+      "meaning": "5cffc92a0f962bd4",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Download after all"
+    },
+    "telegram.again": {
+      "hash": "6a5a1f37fcfcd079",
+      "meaning": "5fc8e63611cf0ec2",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Download again"
+    },
+    "telegram.drop": {
+      "hash": "c88c938e793720ef",
+      "meaning": "7bb498f959c6d3bc",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Cancel this download"
+    },
+    "telegram.sign_in_there": {
+      "hash": "046088acbedb267a",
+      "meaning": "00272ce1360b1a00",
+      "terms": {
+        "download": "pobieranie",
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "This is done on the computer: Arroxy › Sites › {site}. Never send a password here.\nThe download waits and will start by itself / The downloads wait and will start by themselves when you sign in."
+    },
+    "telegram.sign_in_may_help": {
+      "hash": "afc4d618d932c204",
+      "meaning": "124ef34eb5de1c6c",
+      "terms": {
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "Signing in to {site} may help. This is done on the computer: Arroxy › Sites › {site}. Never send a password here."
+    },
+    "telegram.tries_at": {
+      "hash": "4d1c4783ba6c7b8e",
+      "meaning": "e600b75c41be45e3",
+      "review": "ok",
+      "back": "{why}. Arroxy will try again by itself: {at}."
+    },
+    "telegram.if_it_keeps": {
+      "hash": "da50d6196fa030bb",
+      "meaning": "0e166071a9a7fda4",
+      "terms": {
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "If this repeats, on the computer:"
+    },
+    "telegram.keeps.network": {
+      "hash": "c460c08c1112f841",
+      "meaning": "ccfce51d85c650d7",
+      "review": "ok",
+      "back": "• turn off the VPN or try another network"
+    },
+    "telegram.keeps.sign_in": {
+      "hash": "46f7a7647388e911",
+      "meaning": "0208192144d9d952",
+      "review": "ok",
+      "back": "• sign in to {site} once: Arroxy › Sites › {site}. After that Arroxy itself will use this sign-in when {site} asks for it"
+    },
+    "telegram.keeps.use_sign_in": {
+      "hash": "e57ee266d0e90206",
+      "meaning": "56b858fd798edac7",
+      "terms": {
+        "sign-in": "logowanie"
+      },
+      "review": "ok",
+      "back": "• see how Arroxy uses your sign-in: Arroxy › Sites › {site}"
+    },
+    "telegram.keeps.other": {
+      "hash": "0a1f036e73e55f1b",
+      "meaning": "07c60870304ab247",
+      "review": "ok",
+      "back": "• in Arroxy: {what}"
+    },
+    "telegram.at_its_site": {
+      "hash": "0d22c40ee3792ce2",
+      "meaning": "0ef42124a3836b3d",
+      "terms": {
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "This is done on the computer: Arroxy › Sites › {site}."
+    },
+    "telegram.there": {
+      "hash": "780d0dd1e8bf514e",
+      "meaning": "863358d63b0e62ff",
+      "terms": {
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "On the computer, in Arroxy: {what}"
+    },
+    "telegram.share_there": {
+      "hash": "1245f8fa1de17d4d",
+      "meaning": "9e4e5f2494178101",
+      "terms": {
+        "folder": "folder",
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "Arroxy's Flatpak has no access to the folder \"{folder}\". Arroxy on the computer will show how to share it."
+    },
+    "telegram.proxy_there": {
+      "hash": "33244d18cd0b165b",
+      "meaning": "9ea16bfdda32b7a7",
+      "terms": {
+        "proxy": "serwer proxy",
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "Arroxy can't connect through its proxy. See to this in Arroxy on the computer."
+    },
+    "telegram.terms_there": {
+      "hash": "973409219bc1379b",
+      "meaning": "7ba1f8af9209ef06",
+      "terms": {
+        "download": "pobieranie",
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "Open Arroxy on the computer and read it there. The download waits, and then will start by itself. / The downloads wait, and then will start by themselves."
+    },
+    "telegram.already": {
+      "hash": "913e0f7f75eaff84",
+      "meaning": "dfe576acea6d0f12",
+      "terms": {
+        "download": "pobieranie",
+        "Downloads": "Pobieranie"
+      },
+      "review": "ok",
+      "back": "This is already on the \"Downloads\" list, so it isn't downloaded a second time."
+    },
+    "telegram.already_asks": {
+      "hash": "912a7daea6e083a0",
+      "meaning": "25a725ff7a8b0f41",
+      "terms": {
+        "answer": "odpowiedź"
+      },
+      "review": "ok",
+      "back": "This link was already sent. The download waits for your answer:"
+    },
+    "telegram.and_more": {
+      "hash": "19f585c857eb86c1",
+      "meaning": "798b1f2d2a68f1f4",
+      "terms": {
+        "download": "pobieranie",
+        "link": "link",
+        "message": "wiadomość",
+        "Downloads": "Pobieranie"
+      },
+      "review": "ok",
+      "back": "# more link(s) from this message are also on the \"Downloads\" list."
+    },
+    "telegram.gone": {
+      "hash": "00e32571ec2995f0",
+      "meaning": "133099a814918463",
+      "review": "ok",
+      "back": "This is no longer possible."
+    },
+    "telegram.removed": {
+      "hash": "c320fb75cf6287bf",
+      "meaning": "a10329792000c4f4",
+      "terms": {
+        "download": "pobieranie",
+        "Downloads": "Pobieranie"
+      },
+      "review": "ok",
+      "back": "It is no longer on the \"Downloads\" list."
+    },
+    "telegram.done": {
+      "hash": "c22592b0fb2fe380",
+      "meaning": "c3bd61def2f63a0b",
+      "review": "ok",
+      "back": "✅ Done: {title}"
+    },
+    "telegram.done_in": {
+      "hash": "5f7420ad9cf646ab",
+      "meaning": "402c6556fdbb2755",
+      "terms": {
+        "folder": "folder",
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "On your computer, in the folder \"{folder}\""
+    },
+    "telegram.done_inside": {
+      "hash": "6e8330478ef51b91",
+      "meaning": "ab509708bebaa06e",
+      "terms": {
+        "folder": "folder"
+      },
+      "review": "ok",
+      "back": "In the folder \"{folder}\""
+    },
+    "telegram.list_done": {
+      "hash": "8645e0458e158413",
+      "meaning": "42f2e195625b3065",
+      "terms": {
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "None failed: You already have it on the computer. / You have all # on the computer. Some failed: you have # on the computer, # couldn't be downloaded."
+    },
+    "telegram.many_done": {
+      "hash": "95ee6e1ea6e8da63",
+      "meaning": "9a71dd318e828ea9",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "✅ # download(s) completed"
+    },
+    "telegram.many_failed": {
+      "hash": "c7fb00e7acb9d1ad",
+      "meaning": "0ff1ef12ba9d02e0",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "❌ # download(s) failed"
+    },
+    "telegram.show_them": {
+      "hash": "080e605170382703",
+      "meaning": "f6ec234f30ef6f28",
+      "review": "ok",
+      "back": "Show them"
+    },
+    "telegram.more": {
+      "hash": "1a4f63b2bfa31e24",
+      "meaning": "c39f5535b5316d51",
+      "review": "ok",
+      "back": "and {count} more"
+    },
+    "telegram.menu.status": {
+      "hash": "57464598061cb534",
+      "meaning": "aff810645a16966b",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Downloading / Downloads"
+    },
+    "telegram.menu.profile": {
+      "hash": "31adbd374f9f25e6",
+      "meaning": "1f32e5bec5d54398",
+      "terms": {
+        "profile": "profil"
+      },
+      "review": "ok",
+      "back": "Profile"
+    },
+    "telegram.menu.settings": {
+      "hash": "f61fea10a921ae81",
+      "meaning": "794bd89198036b3c",
+      "review": "ok",
+      "back": "Settings"
+    },
+    "telegram.menu.pause": {
+      "hash": "8dc27eee3d776230",
+      "meaning": "7efc9f5d8f4499d7",
+      "review": "ok",
+      "back": ""
+    },
+    "telegram.menu.resume": {
+      "hash": "2c8bad7ded66d52e",
+      "meaning": "f0d2c4252b8ffaf6",
+      "terms": {
+        "resume": "wznów"
+      },
+      "review": "ok",
+      "back": "Resume"
+    },
+    "telegram.not_downloaded": {
+      "hash": "3a8be2c550becd1a",
+      "meaning": "19c316a2d355f53e",
+      "review": "ok",
+      "back": "Not downloaded."
+    },
+    "telegram.not_now": {
+      "hash": "289d6340394903ca",
+      "meaning": "efec2f56096b1f4a",
+      "review": "ok",
+      "back": "Not now"
+    },
+    "telegram.back": {
+      "hash": "01cad757f3461e03",
+      "meaning": "54e3d3a7dd674392",
+      "review": "ok",
+      "back": "Back"
+    },
+    "telegram.which": {
+      "hash": "1820e45ad520e38b",
+      "meaning": "a1589ecd29f1f147",
+      "terms": {
+        "profile": "profil"
+      },
+      "review": "ok",
+      "back": "Which profile?"
+    },
+    "telegram.which_again": {
+      "hash": "199584ce7a1f1a94",
+      "meaning": "92b29f55e001a14e",
+      "terms": {
+        "profile": "profil"
+      },
+      "review": "ok",
+      "back": "Which profile? The download will start over with the one you choose."
+    },
+    "telegram.which_for_all": {
+      "hash": "cbb74935bf8387f6",
+      "meaning": "76e5ca9121b74a72",
+      "terms": {
+        "profile": "profil"
+      },
+      "review": "ok",
+      "back": "Which profile for them all?"
+    },
+    "telegram.which_copy": {
+      "hash": "746d7581ed230200",
+      "meaning": "bf26b2e61854aa78",
+      "terms": {
+        "profile": "profil"
+      },
+      "review": "ok",
+      "back": "Which profile for the second copy?"
+    },
+    "telegram.which_for_every": {
+      "hash": "d374e29333d4f73d",
+      "meaning": "b70b5252d358725e",
+      "terms": {
+        "profile": "profil",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Which profile for every link you send?"
+    },
+    "telegram.which_for_rest": {
+      "hash": "ae91a4c24b69b77e",
+      "meaning": "f33677b5967832b9",
+      "terms": {
+        "profile": "profil"
+      },
+      "review": "ok",
+      "back": "Which profile for everything else?"
+    },
+    "telegram.nothing_more": {
+      "hash": "ac30b4f2d87bc17d",
+      "meaning": "99674e636ccdc37f",
+      "review": "ok",
+      "back": "Nothing more was downloaded."
+    },
+    "telegram.profile_is": {
+      "hash": "85ee826f40edc7cd",
+      "meaning": "64e200503e758c7a",
+      "terms": {
+        "profile": "profil"
+      },
+      "review": "ok",
+      "back": "Profile: {profile}"
+    },
+    "telegram.another_profile": {
+      "hash": "82c864da2993a983",
+      "meaning": "ced661fe9a7bfb1b",
+      "terms": {
+        "profile": "profil"
+      },
+      "review": "ok",
+      "back": "Another profile"
+    },
+    "telegram.all_profiles": {
+      "hash": "3e1caca384a7a5bf",
+      "meaning": "aa12de6eb94344db",
+      "terms": {
+        "profile": "profil"
+      },
+      "review": "ok",
+      "back": "All profiles…"
+    },
+    "telegram.change_rest": {
+      "hash": "26542ce78f37281b",
+      "meaning": "eae1c6efdcf64282",
+      "review": "ok",
+      "back": "Change \"Everything else\""
+    },
+    "telegram.with_another": {
+      "hash": "844f988a765f92f5",
+      "meaning": "8b398c592b052f13",
+      "terms": {
+        "download": "pobieranie",
+        "profile": "profil"
+      },
+      "review": "ok",
+      "back": "Download with another profile"
+    },
+    "telegram.always_for": {
+      "hash": "49c2e6b292b32148",
+      "meaning": "39350a050ab38d4a",
+      "review": "ok",
+      "back": "Always use for {site}"
+    },
+    "telegram.from_now": {
+      "hash": "9d2ccb16fc7f7ffd",
+      "meaning": "d30533f8aa58ca0b",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "From now on links to {site} get the profile {title}, also in Arroxy's window."
+    },
+    "telegram.undo": {
+      "hash": "8275f12188d26474",
+      "meaning": "62d715416466e10b",
+      "review": "ok",
+      "back": "Undo"
+    },
+    "telegram.undone": {
+      "hash": "11bdc26d8bdbaed3",
+      "meaning": "552320ab984b918e",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Undone. Links to {site} get what they got before."
+    },
+    "telegram.asks": {
+      "hash": "eb800eae6a01273d",
+      "meaning": "0d4126210c98a2bf",
+      "terms": {
+        "choice": "opcja"
+      },
+      "review": "ok",
+      "back": "Your choice is needed: {what}"
+    },
+    "telegram.opened_at": {
+      "hash": "61f7ae424eadd16c",
+      "meaning": "d56c71de2aaf8d1c",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Your link leads to one of them: {title}"
+    },
+    "telegram.just_that": {
+      "hash": "7b23fe5892bf498a",
+      "meaning": "61fc9390ec85bd0d",
+      "terms": {
+        "video": "film"
+      },
+      "review": "ok",
+      "back": "Only this video"
+    },
+    "telegram.choose": {
+      "hash": "7b8a89ff6a5662a2",
+      "meaning": "927b83c6bf6540c4",
+      "review": "ok",
+      "back": "Choose which…"
+    },
+    "telegram.choose_how": {
+      "hash": "95ba2787cf65e3a5",
+      "meaning": "f09f0b83581af8b9",
+      "review": "ok",
+      "back": ""
+    },
+    "telegram.choose_rest": {
+      "hash": "13c9e448bab72b0f",
+      "meaning": "b355861246e13b38",
+      "terms": {
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "Only the first item is / the first # are seen here. To choose among the rest, open Arroxy on the computer."
+    },
+    "telegram.have_it": {
+      "hash": "c81bd2fcd438d8df",
+      "meaning": "995d00ac46560880",
+      "review": "ok",
+      "back": "you already have"
+    },
+    "telegram.download_chosen": {
+      "hash": "e67d169fd02f36e1",
+      "meaning": "88a2628fca2201e6",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Download this one / Download these #"
+    },
+    "telegram.asks_there": {
+      "hash": "986ed2f0ed8ef013",
+      "meaning": "1ca1bc4966121864",
+      "terms": {
+        "download": "pobieranie",
+        "answer": "odpowiedź",
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "There is a question that can't be shown in a chat: {what}. Answer it in Arroxy on the computer. The download is waiting."
+    },
+    "telegram.these": {
+      "hash": "59a898b3e2941b9d",
+      "meaning": "92681a148fd0666b",
+      "review": "ok",
+      "back": "Use these"
+    },
+    "telegram.all_of_it": {
+      "hash": "bcaea7e267d712b8",
+      "meaning": "9d66136639f17c4d",
+      "review": "ok",
+      "back": "All"
+    },
+    "telegram.first": {
+      "hash": "b2c79ac46b1d50cb",
+      "meaning": "b47d58890ab4b63e",
+      "review": "ok",
+      "back": "First {count}"
+    },
+    "telegram.only_first": {
+      "hash": "033d4a87bb8f037a",
+      "meaning": "c7df281f5de64c59",
+      "review": "ok",
+      "back": "Only the first {count}"
+    },
+    "telegram.download_as": {
+      "hash": "3f1a41e43203abb8",
+      "meaning": "9943802ba2014193",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Download: {as}"
+    },
+    "telegram.download_all": {
+      "hash": "56828aab00fff81d",
+      "meaning": "6b3b4c238d3efe87",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Download all"
+    },
+    "telegram.download_these": {
+      "hash": "f4ed3195957897ab",
+      "meaning": "6b77c4eaaeb7be6b",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Download / Download all #"
+    },
+    "telegram.download_other": {
+      "hash": "b123bef2c0b75afc",
+      "meaning": "c1c3f240d51e1b0c",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Download the remaining one / Download the remaining #"
+    },
+    "telegram.have_some": {
+      "hash": "be8f23714045091c",
+      "meaning": "c1027e18487c007f",
+      "review": "ok",
+      "back": "You already have # of them."
+    },
+    "telegram.have_all": {
+      "hash": "8a9e027acfb1902a",
+      "meaning": "f2c80023ea24921d",
+      "review": "ok",
+      "back": "You already have it. / You already have all #."
+    },
+    "telegram.none_fits": {
+      "hash": "7712394ad6e29f97",
+      "meaning": "d71216319aa92b24",
+      "terms": {
+        "profile": "profil"
+      },
+      "review": "ok",
+      "back": "None of them has in it what the profile {profile} needs. Choose another profile."
+    },
+    "telegram.items": {
+      "hash": "9fb479b4e19f5b93",
+      "meaning": "11bb43e610bf25b9",
+      "terms": {
+        "item": "element",
+        "video": "film",
+        "track": "utwór",
+        "post": "post"
+      },
+      "review": "ok",
+      "back": "# video(s) / track(s) / post(s) / item(s)"
+    },
+    "telegram.so_many": {
+      "hash": "10a3a7686836b332",
+      "meaning": "86d7ffcaa5fd2738",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "# download(s) will start. Continue?"
+    },
+    "telegram.so_many_unknown": {
+      "hash": "02ef352fa3575ef3",
+      "meaning": "afc97588a04ce683",
+      "terms": {
+        "list": "lista"
+      },
+      "review": "ok",
+      "back": ""
+    },
+    "telegram.start_them": {
+      "hash": "5581133ce50f3823",
+      "meaning": "ba63c9eedc639117",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Yes, download"
+    },
+    "telegram.try_those": {
+      "hash": "5dae204865737172",
+      "meaning": "8f567ed5ba73e57e",
+      "review": "ok",
+      "back": ""
+    },
+    "telegram.trying": {
+      "hash": "0948ed63cc2cefe2",
+      "meaning": "3d7dafddc0353b44",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Retrying # download(s)."
+    },
+    "telegram.many_wait": {
+      "hash": "4547e4dfaa83e6d4",
+      "meaning": "b4912055cfd58111",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "# download(s) waiting"
+    },
+    "telegram.many_need": {
+      "hash": "44ef982bce6d3654",
+      "meaning": "ffaa09b320966209",
+      "review": "ok",
+      "back": "# download(s) waiting for you"
+    },
+    "telegram.paused_now": {
+      "hash": "f70c50a29a6c2356",
+      "meaning": "dc967ea676dbb0a3",
+      "terms": {
+        "download": "pobieranie",
+        "paused": "wstrzymane"
+      },
+      "review": "ok",
+      "back": "⏸ Downloads are paused."
+    },
+    "telegram.nothing_sent": {
+      "hash": "5f34b7706c047009",
+      "meaning": "95bd311c7591d90c",
+      "review": "ok",
+      "back": "There are no uncompleted downloads from your links."
+    },
+    "telegram.groups.needs_you": {
+      "hash": "ee577261d09d2118",
+      "meaning": "2300578667319bba",
+      "review": "ok",
+      "back": "Waiting for you"
+    },
+    "telegram.groups.downloading": {
+      "hash": "475ae1b271271374",
+      "meaning": "ae13c442d598df0a",
+      "review": "ok",
+      "back": "Downloading"
+    },
+    "telegram.groups.paused": {
+      "hash": "ec4242c15cca032f",
+      "meaning": "6e1674756d601e06",
+      "terms": {
+        "paused": "wstrzymane"
+      },
+      "review": "ok",
+      "back": "Paused"
+    },
+    "telegram.groups.tries_again": {
+      "hash": "2cf5f90bd40fb08d",
+      "meaning": "0a1505af2a18554d",
+      "review": "ok",
+      "back": "Will retry by itself"
+    },
+    "telegram.groups.in_line": {
+      "hash": "fc76b07b727cba13",
+      "meaning": "a719a10deeda22af",
+      "terms": {
+        "in line": "w kolejce"
+      },
+      "review": "ok",
+      "back": "In line"
+    },
+    "telegram.entry": {
+      "hash": "046856494a10e5fd",
+      "meaning": "55af242b327b490a",
+      "review": "ok",
+      "back": "• {name}: {how}"
+    },
+    "telegram.others": {
+      "hash": "77b206381b6e50b2",
+      "meaning": "3470268ec4709c30",
+      "review": "ok",
+      "back": "# more download(s) were added in Arroxy outside the bot."
+    },
+    "telegram.paused_all": {
+      "hash": "06c431001652c812",
+      "meaning": "89b7522d3a243efd",
+      "terms": {
+        "download": "pobieranie",
+        "paused": "wstrzymane",
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "⏸ All downloads are paused, also those added at the computer."
+    },
+    "telegram.resumed": {
+      "hash": "8f35050abd8e2af5",
+      "meaning": "2bcd0fd194d68ce2",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "▶ Downloads go on."
+    },
+    "telegram.settings_how": {
+      "hash": "d9ae042f29884b47",
+      "meaning": "326e28dcd56a9a78",
+      "review": "ok",
+      "back": "Press a setting to change it."
+    },
+    "telegram.is": {
+      "hash": "99d524ab82e76010",
+      "meaning": "b0e10c0e070632c6",
+      "review": "ok",
+      "back": "{what}: {value}"
+    },
+    "telegram.option": {
+      "hash": "f531d9b22e1b646b",
+      "meaning": "5a95bee8e47ecdd5",
+      "review": "ok",
+      "back": "• {name}: {says}"
+    },
+    "telegram.asksFirst.title": {
+      "hash": "506627ec27d93e14",
+      "meaning": "5e8af83220db3985",
+      "review": "ok",
+      "back": "Ask before downloading"
+    },
+    "telegram.asksFirst.short": {
+      "hash": "b42fb7e44ee1f663",
+      "meaning": "e80c178f1345c405",
+      "review": "ok",
+      "back": "Ask"
+    },
+    "telegram.asksFirst.says": {
+      "hash": "af9e744e6948a83c",
+      "meaning": "ecf3230ceb0d2072",
+      "terms": {
+        "profile": "profil",
+        "video": "film"
+      },
+      "review": "ok",
+      "back": "The bot gives the profile and the number of videos and waits for your press."
+    },
+    "telegram.asksFirst.lists": {
+      "hash": "d47ee1770973978d",
+      "meaning": "9a990c0a8bf803db",
+      "terms": {
+        "playlist": "playlista"
+      },
+      "review": "ok",
+      "back": "Only with playlists"
+    },
+    "telegram.asksFirst.always": {
+      "hash": "6b2e4adbd996028d",
+      "meaning": "f1a57780bc3e1585",
+      "review": "ok",
+      "back": "Always"
+    },
+    "telegram.asksFirst.never": {
+      "hash": "360e827f148b7c6a",
+      "meaning": "49477ff1766301b4",
+      "review": "ok",
+      "back": "Never"
+    },
+    "telegram.asksFirst.never_says": {
+      "hash": "da9a8e503c7a8311",
+      "meaning": "00cbdafef9291eb9",
+      "terms": {
+        "download": "pobieranie",
+        "playlist": "playlista",
+        "channel": "kanał",
+        "video": "film"
+      },
+      "review": "ok",
+      "back": "Then as many videos are downloaded from a playlist as set on the page \"Playlists and channels\"."
+    },
+    "telegram.about.title": {
+      "hash": "eec6a01f3b18cb10",
+      "meaning": "d9cad9e38a15ea75",
+      "review": "ok",
+      "back": "What to write about"
+    },
+    "telegram.about.sent": {
+      "hash": "db9d51c62e9e9c0c",
+      "meaning": "732f2ba6b7a3f327",
+      "review": "ok",
+      "back": "About what I send"
+    },
+    "telegram.about.all": {
+      "hash": "503ff12b8ec9133c",
+      "meaning": "5cbbf03e02c0d5e0",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "About every download"
+    },
+    "telegram.about.all_says": {
+      "hash": "4a65cdd0f0547059",
+      "meaning": "01f520684bdae0af",
+      "terms": {
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "Also about those added at the computer. Telegram then sees all their titles."
+    },
+    "telegram.progress.title": {
+      "hash": "55798f0fa668ff58",
+      "meaning": "eae4617a93236dec",
+      "terms": {
+        "message": "wiadomość"
+      },
+      "review": "ok",
+      "back": "Message about progress"
+    },
+    "telegram.progress.says": {
+      "hash": "120c3341336eca3d",
+      "meaning": "69ba13e56fda6014",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "When the download is completed."
+    },
+    "telegram.progress.delete": {
+      "hash": "ff8b2c442b1d6159",
+      "meaning": "b97a11a66ef7ce18",
+      "review": "ok",
+      "back": "Delete"
+    },
+    "telegram.progress.keep": {
+      "hash": "b23a53858d5f5086",
+      "meaning": "bca0ba911a25f8af",
+      "review": "ok",
+      "back": "Keep"
+    },
+    "telegram.night.title": {
+      "hash": "3c73310820286672",
+      "meaning": "9d444f8839c144dd",
+      "review": "ok",
+      "back": "At night"
+    },
+    "telegram.night.off": {
+      "hash": "86b7d908216acdb5",
+      "meaning": "22687eb005da6839",
+      "terms": {
+        "sound": "dźwięk"
+      },
+      "review": "ok",
+      "back": "With sound"
+    },
+    "telegram.night.on": {
+      "hash": "824af9dd5e9eb72e",
+      "meaning": "de287d958cbaa724",
+      "terms": {
+        "sound": "dźwięk"
+      },
+      "review": "ok",
+      "back": "Without sound"
+    },
+    "telegram.night.on_says": {
+      "hash": "3f19767e06d7d555",
+      "meaning": "5e6b5d3cc308e434",
+      "terms": {
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "By the clock of the computer Arroxy works on."
+    },
+    "telegram.night_between": {
+      "hash": "e0c6fcfcc56ae33e",
+      "meaning": "2d53bcf553456ad8",
+      "terms": {
+        "sound": "dźwięk"
+      },
+      "review": "ok",
+      "back": "without sound from {from} to {to}"
+    },
+    "telegram.from": {
+      "hash": "ba1235b8c5e27532",
+      "meaning": "8c3cd495eb3ec31a",
+      "review": "ok",
+      "back": "From {at}"
+    },
+    "telegram.until": {
+      "hash": "5e90ef90f8d447e9",
+      "meaning": "6748f67bdf2a998d",
+      "review": "ok",
+      "back": "Until {at}"
+    },
+    "telegram.quiet_from": {
+      "hash": "db4e2b4b5622d383",
+      "meaning": "27abbe4304189964",
+      "terms": {
+        "sound": "dźwięk"
+      },
+      "review": "ok",
+      "back": "Without sound from…"
+    },
+    "telegram.quiet_until": {
+      "hash": "5ef361f3a3df96c7",
+      "meaning": "0ae06223c4c964e0",
+      "terms": {
+        "sound": "dźwięk"
+      },
+      "review": "ok",
+      "back": "Without sound until…"
+    },
+    "telegram.profile": {
+      "hash": "e2bc0b135948540e",
+      "meaning": "1f32e5bec5d54398",
+      "terms": {
+        "profile": "profil"
+      },
+      "review": "ok",
+      "back": "Profile"
+    },
+    "telegram.by_link": {
+      "hash": "80f11834058471e4",
+      "meaning": "50c4e4378ae7352b",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Depending on the link"
+    },
+    "telegram.by_link_again": {
+      "hash": "645e66c13009d726",
+      "meaning": "179cf3391070cb7f",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Depending on the link again"
+    },
+    "telegram.one_profile": {
+      "hash": "11140f258a01baa0",
+      "meaning": "74822940a495e47e",
+      "terms": {
+        "profile": "profil"
+      },
+      "review": "ok",
+      "back": "Always one profile"
+    },
+    "telegram.profile_every": {
+      "hash": "326c04091f65f404",
+      "meaning": "665fbdab72d66d09",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Every link you send gets the profile {title}."
+    },
+    "telegram.profile_by_link": {
+      "hash": "82a0c917d487db25",
+      "meaning": "359e9a1a2d6fa411",
+      "terms": {
+        "profile": "profil",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": ""
+    },
+    "telegram.profile_line": {
+      "hash": "e2e04fb9ee18355a",
+      "meaning": "03f3466ed3ca2cc1",
+      "review": "ok",
+      "back": "• {what}: {title}"
+    },
+    "telegram.kind_music": {
+      "hash": "3cc51e3d3b1aac09",
+      "meaning": "c211f4ddc4d120ab",
+      "review": "ok",
+      "back": "Music"
+    },
+    "telegram.kind_podcasts": {
+      "hash": "137db80165f9ef70",
+      "meaning": "59ac71da1d3a0b0e",
+      "review": "ok",
+      "back": "Podcasts"
+    },
+    "telegram.everything_else": {
+      "hash": "bee7f34871a74d5c",
+      "meaning": "7e6e9e705ca1f015",
+      "review": "ok",
+      "back": "Everything else"
+    },
+    "telegram.trouble.key.title": {
+      "hash": "a146ba0aa44bc0a6",
+      "meaning": "d1c5bef50f0a779b",
+      "review": "ok",
+      "back": "Telegram no longer accepts this bot's key"
+    },
+    "telegram.trouble.key.body": {
+      "hash": "a2be619e97d81dbe",
+      "meaning": "fe30050082f5022b",
+      "review": "ok",
+      "back": "The key was changed or the bot was deleted. Paste the new key from BotFather; the connection with you will be kept."
+    },
+    "telegram.trouble.taken.title": {
+      "hash": "27f3c46aa1906b1d",
+      "meaning": "634bd733fc14682e",
+      "review": "ok",
+      "back": "Another program uses this bot"
+    },
+    "telegram.trouble.taken.body": {
+      "hash": "fd4d7fae43366f03",
+      "meaning": "4cd55e1cdf037c5f",
+      "terms": {
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": ""
+    },
+    "telegram.trouble.stopped.title": {
+      "hash": "23da67d790e48a79",
+      "meaning": "f6e0bfd7ec8a14e0",
+      "review": "ok",
+      "back": "The bot was stopped by you in Telegram"
+    },
+    "telegram.trouble.stopped.body": {
+      "hash": "fe183f35ac3e7d79",
+      "meaning": "0d9915975497d57d",
+      "review": "ok",
+      "back": "It can't write to you. Open it in Telegram and press \"Restart\"."
+    },
+    "telegram.trouble.unreachable.title": {
+      "hash": "d5394835520625e2",
+      "meaning": "3839140b495daf6f",
+      "review": "ok",
+      "back": "Can't connect to Telegram"
+    },
+    "telegram.trouble.unreachable.body": {
+      "hash": "eb49c819ae9a87b3",
+      "meaning": "e421413833d70c45",
+      "terms": {
+        "proxy": "serwer proxy",
+        "Settings": "Ustawienia"
+      },
+      "review": "ok",
+      "back": "Arroxy keeps trying. Some countries and networks block Telegram; a proxy set in the section \"Settings › Network\" helps then."
+    },
     "value.DevicePref.sidebarOrder": {
       "hash": "663ae731828d9b8e",
       "meaning": "f5dbfd58c663a2b1",
@@ -19592,6 +21037,26 @@
       },
       "review": "ok",
       "back": "Items of the side bar"
+    },
+    "value.DevicePref.quickProfiles": {
+      "hash": "42cf77625e221527",
+      "meaning": "53443c0bea392684",
+      "terms": {
+        "download": "pobieranie",
+        "profile": "profil"
+      },
+      "review": "ok",
+      "back": "Profiles on the bar for adding links"
+    },
+    "takes.quick_profiles": {
+      "hash": "821e713e06dea117",
+      "meaning": "1d51444328dee331",
+      "terms": {
+        "profile": "profil",
+        "list": "lista"
+      },
+      "review": "ok",
+      "back": "a list of profiles (at most {most})"
     }
   },
   "renderer": {
@@ -31389,13 +32854,13 @@
       "back": "The commands “Trim”, “Extract audio” and “Convert” are already in the “…” menu of a finished download"
     },
     "coming.automations.name": {
-      "hash": "a175f2f5fefcb697",
+      "hash": "0c9c4bd0f3c82de4",
       "meaning": "f3038ce6d511915f",
       "review": "ok",
       "back": "Automations."
     },
     "coming.automations.heading": {
-      "hash": "7dccef5074c14bcc",
+      "hash": "9e27e5a30bc3ce5d",
       "meaning": "471667aa18a3a53e",
       "terms": {
         "download": "pobieranie"
@@ -31404,18 +32869,18 @@
       "back": "Do something once the download has finished."
     },
     "coming.automations.body": {
-      "hash": "c37ebae37cf3559f",
-      "meaning": "11da1c0e0702d3dc",
+      "hash": "1d6d3d9b5af72c3d",
+      "meaning": "c0e145bfad3017ab",
       "terms": {
         "download": "pobieranie",
         "list": "lista",
         "video": "film"
       },
       "review": "ok",
-      "back": "Run your own program or call a web address when the download finishes or fails, or when new videos appear in a list you follow."
+      "back": "Run your own program when a download finishes or fails, or when new videos appear on a followed list."
     },
     "coming.automations.point1": {
-      "hash": "63a4c7063d29627a",
+      "hash": "6725b0537ef57e08",
       "meaning": "3b62613723a6876e",
       "terms": {
         "computer": "komputer"
@@ -31424,7 +32889,7 @@
       "back": "Set up on the computer running Arroxy."
     },
     "coming.automations.point2": {
-      "hash": "5d1f584448425d63",
+      "hash": "c42d00f69d07d99a",
       "meaning": "73ff7d6211f3f89b",
       "terms": {
         "download": "pobieranie",
@@ -47332,6 +48797,563 @@
       "review": "ok",
       "back": "Open the note"
     },
+    "nav.telegram": {
+      "hash": "e0d5e7c122d4b136",
+      "meaning": "abaf43a33ea5beeb",
+      "review": "ok",
+      "back": "Telegram's bot"
+    },
+    "nav.telegramStuck": {
+      "hash": "f757795575a72e9a",
+      "meaning": "08c196a88654cb2a",
+      "review": "ok",
+      "back": "Telegram's bot, doesn't work now"
+    },
+    "settings.section.telegram": {
+      "hash": "1087350d265626d4",
+      "meaning": "97d667dd3be599f4",
+      "review": "ok",
+      "back": "Telegram's bot"
+    },
+    "settings.section.webhooks": {
+      "hash": "c951c93259d205a2",
+      "meaning": "fae79e5bfa84659f",
+      "review": "ok",
+      "back": "Webhooks"
+    },
+    "settings.also.telegram": {
+      "hash": "f1bd742c71139c4f",
+      "meaning": "0b27f2c9ea44eada",
+      "terms": {
+        "message": "wiadomość"
+      },
+      "review": "ok",
+      "back": "telegram bot phone mobile message messages messenger chat remotely notify notifications botfather"
+    },
+    "settings.also.webhooks": {
+      "hash": "f871b92c224a8d5e",
+      "meaning": "52a13b182d2a5c75",
+      "terms": {
+        "post": "post"
+      },
+      "review": "ok",
+      "back": "webhook url address post http api home assistant n8n automation smart home script notify integration hook"
+    },
+    "settings.telegram.connect": {
+      "hash": "ce302129b737436b",
+      "meaning": "b42a744b91be54a6",
+      "review": "ok",
+      "back": "Connect a Telegram bot"
+    },
+    "settings.telegram.connectHint": {
+      "hash": "ce3a0d086cdd1901",
+      "meaning": "1794353ca7e11efc",
+      "terms": {
+        "download": "pobieranie",
+        "link": "link",
+        "answer": "odpowiedź",
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "Send it a link from your phone, and this computer will download everything. When the download is completed, the bot will write to you. It is your own bot and answers only you."
+    },
+    "settings.telegram.make": {
+      "hash": "41fb93b9a4ad04cb",
+      "meaning": "48a0eb19d4c21452",
+      "review": "ok",
+      "back": "Create a bot"
+    },
+    "settings.telegram.makeHint": {
+      "hash": "a44cdc777815104f",
+      "meaning": "0abe2f3d9b5c287b",
+      "terms": {
+        "app": "aplikacja"
+      },
+      "review": "ok",
+      "back": "In Telegram ask BotFather for a new bot: send it /newbot or press Create a New Bot in its app. You will get a key from it."
+    },
+    "settings.telegram.botFather": {
+      "hash": "0497211f8d110806",
+      "meaning": "1fa4352919716e06",
+      "review": "ok",
+      "back": "Open BotFather"
+    },
+    "settings.telegram.key": {
+      "hash": "1c99853e472f5e4b",
+      "meaning": "57937d376687cefa",
+      "review": "ok",
+      "back": "Paste its key"
+    },
+    "settings.telegram.keyHint": {
+      "hash": "bd94c01db73874b0",
+      "meaning": "b20601c235918f51",
+      "review": "ok",
+      "back": "It looks like this: 8123456789:AAH… Whoever has it controls the bot, so don't share it with anyone."
+    },
+    "settings.telegram.keyKept": {
+      "hash": "b951489e67aced48",
+      "meaning": "1dc497463c473c56",
+      "terms": {
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "{name} · the key is kept on this computer"
+    },
+    "settings.telegram.change": {
+      "hash": "443deef099a29685",
+      "meaning": "b29d8d05cc49fc51",
+      "review": "ok",
+      "back": "Change"
+    },
+    "settings.telegram.choose": {
+      "hash": "65baeeda49d9e760",
+      "meaning": "1ad0b4f71777bd84",
+      "review": "ok",
+      "back": "Choose how you want to use it"
+    },
+    "settings.telegram.chooseHint": {
+      "hash": "2f14146b21013721",
+      "meaning": "5ebb72612e1d6e27",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "What the bot does with a link and when it writes to you."
+    },
+    "settings.telegram.chosen": {
+      "hash": "66a64acd325bfc72",
+      "meaning": "ecfa75c8b3e04f8d",
+      "review": "ok",
+      "back": "Chosen. These settings stay on this page and you can change them at any moment."
+    },
+    "settings.telegram.next": {
+      "hash": "4ec99a0982da1037",
+      "meaning": "9f02ae1b0c27414b",
+      "review": "ok",
+      "back": "Done"
+    },
+    "settings.telegram.anyTime": {
+      "hash": "0179a20109ba0b08",
+      "meaning": "2fdd7d3309bdca3d",
+      "review": "ok",
+      "back": "You can change all of this at any moment, here or in the chat with the bot."
+    },
+    "settings.telegram.start.title": {
+      "hash": "efd4f121291845cd",
+      "meaning": "80d10d63e5eb85ca",
+      "review": "ok",
+      "back": "Press \"Start\" in your bot"
+    },
+    "settings.telegram.start.why": {
+      "hash": "01d5af05bfe20e0e",
+      "meaning": "351417d60048a606",
+      "review": "ok",
+      "back": "So that Arroxy knows who you are in Telegram."
+    },
+    "settings.telegram.start.how": {
+      "hash": "bdd9176481f0a3ce",
+      "meaning": "3cefd78d0ffdbe87",
+      "terms": {
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "Scan this code with your phone or open the bot on this computer. Then press \"Start\" there."
+    },
+    "settings.telegram.start.qr": {
+      "hash": "00cd771659242483",
+      "meaning": "1e8582bc93c6bce8",
+      "review": "ok",
+      "back": "QR code that opens your bot"
+    },
+    "settings.telegram.start.orSend": {
+      "hash": "17f7ceaa488c284a",
+      "meaning": "e7e37124ce458798",
+      "review": "ok",
+      "back": "Or send the bot this:"
+    },
+    "settings.telegram.start.waiting": {
+      "hash": "8ac41f5175711f40",
+      "meaning": "d37e1ea017f4eee6",
+      "review": "ok",
+      "back": ""
+    },
+    "settings.telegram.start.passed": {
+      "hash": "19e96ab41af551f7",
+      "meaning": "c0c21aebfa898365",
+      "review": "ok",
+      "back": "The previous code no longer works."
+    },
+    "settings.telegram.start.again": {
+      "hash": "082cd580e21294ae",
+      "meaning": "3868c2e1a142bd2b",
+      "review": "ok",
+      "back": "Create a new code"
+    },
+    "settings.telegram.openNamed": {
+      "hash": "8b14930e22cfddf7",
+      "meaning": "b86d5c9a38448c09",
+      "review": "ok",
+      "back": "Open {name}"
+    },
+    "settings.telegram.open": {
+      "hash": "181cc009a0cdb752",
+      "meaning": "7b2f30f9b224c5a9",
+      "review": "ok",
+      "back": "Open"
+    },
+    "settings.telegram.there": {
+      "hash": "cabfa1bf9d7a4cd5",
+      "meaning": "47fea137756e3474",
+      "terms": {
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "Connect or disconnect the bot on the computer on which Arroxy runs."
+    },
+    "settings.telegram.reads": {
+      "hash": "83b4c63eb842e546",
+      "meaning": "cf4bfac2fc7fac3d",
+      "terms": {
+        "sign-in": "logowanie",
+        "folder": "folder",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Telegram can read what you and the bot write to each other: your links, the titles the bot sends back, and the name of the folder a file is in. Your files and sign-in data never get there."
+    },
+    "settings.telegram.yours": {
+      "hash": "c76bc693805022a9",
+      "meaning": "ea0c5cd5410acb55",
+      "review": "ok",
+      "back": "Your bot"
+    },
+    "settings.telegram.works": {
+      "hash": "009c701cf10d4e95",
+      "meaning": "385036686ef98ff1",
+      "terms": {
+        "answer": "odpowiedź"
+      },
+      "review": "ok",
+      "back": "Connected. Answers only you: {name} ({username})."
+    },
+    "settings.telegram.stuck": {
+      "hash": "a9fad86aec649f7a",
+      "meaning": "ab4f91ced2907970",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Not working now. Links you send wait in Telegram for a day."
+    },
+    "settings.telegram.useHere": {
+      "hash": "d94c93b97e188348",
+      "meaning": "4c6b77aea14ae3ef",
+      "review": "ok",
+      "back": "Use it here"
+    },
+    "settings.telegram.tryNow": {
+      "hash": "70b3fa40dd9a106e",
+      "meaning": "65feda83d6715d7f",
+      "review": "ok",
+      "back": "Try now"
+    },
+    "settings.telegram.newKey": {
+      "hash": "7ee6857cec026849",
+      "meaning": "76351b12b0c149ea",
+      "review": "ok",
+      "back": "Paste a new key"
+    },
+    "settings.telegram.disconnect.open": {
+      "hash": "424e7bbb98ec7e71",
+      "meaning": "37fac1c0219c56bc",
+      "review": "ok",
+      "back": "Disconnect…"
+    },
+    "settings.telegram.disconnect.title": {
+      "hash": "8ec47cb4afe5f176",
+      "meaning": "18d532102030d15a",
+      "review": "ok",
+      "back": "Disconnect the bot?"
+    },
+    "settings.telegram.disconnect.body": {
+      "hash": "a9eb6a24ed05b3df",
+      "meaning": "5c01407116a96573",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Arroxy will forget its key and stop answering. Downloads started by the bot will go on. The bot itself will stay in Telegram until you delete it in BotFather."
+    },
+    "settings.telegram.disconnect.yes": {
+      "hash": "ddf4c567535632cc",
+      "meaning": "4e72467662d30b49",
+      "review": "ok",
+      "back": "Disconnect"
+    },
+    "settings.telegram.how": {
+      "hash": "51cbde0f30c22c7f",
+      "meaning": "131af9fe82ce5386",
+      "review": "ok",
+      "back": "How you use it"
+    },
+    "settings.telegram.howHint": {
+      "hash": "4abd50b4ddc354d1",
+      "meaning": "738634b1dfbe56ec",
+      "review": "ok",
+      "back": "The same settings are in the chat with the bot."
+    },
+    "settings.telegram.profile.line": {
+      "hash": "87ac0c08a2a8693a",
+      "meaning": "aa2e19a951dcff3d",
+      "review": "ok",
+      "back": "{what}: {profile}"
+    },
+    "settings.telegram.profile.one": {
+      "hash": "5d9b17ee6f0a2116",
+      "meaning": "1faf542131d131cb",
+      "terms": {
+        "profile": "profil",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Every link you send gets it, regardless of the settings on the page \"Profiles for links\"."
+    },
+    "settings.telegram.night.from": {
+      "hash": "e51c9131649c860a",
+      "meaning": "4de05169a2572947",
+      "review": "ok",
+      "back": "From"
+    },
+    "settings.telegram.night.to": {
+      "hash": "83b2dc6c4f9d0af6",
+      "meaning": "aa8c285ff4304360",
+      "review": "ok",
+      "back": "To"
+    },
+    "settings.telegram.chats": {
+      "hash": "9a8a655ab1a441f6",
+      "meaning": "c9bfb28c3634bbb7",
+      "review": "ok",
+      "back": "Your own chats"
+    },
+    "settings.telegram.chatsHint": {
+      "hash": "ae004bdb74761e26",
+      "meaning": "35ec287479a5b777",
+      "terms": {
+        "video": "film"
+      },
+      "review": "ok",
+      "back": "Videos and files that people send you in Telegram."
+    },
+    "settings.telegram.signIn": {
+      "hash": "3cef8cfe53a85e88",
+      "meaning": "4c85b78fa05c6f61",
+      "review": "ok",
+      "back": "Sign in to Telegram"
+    },
+    "settings.webhooks.there": {
+      "hash": "7bbe0b8a90acb32a",
+      "meaning": "3b9f99980b2a97b7",
+      "terms": {
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "Change, test or remove the address on the computer on which Arroxy runs."
+    },
+    "settings.webhooks.title": {
+      "hash": "8d4ea87d26aebf57",
+      "meaning": "58fd3b2ab49f314e",
+      "review": "ok",
+      "back": "Call a web address"
+    },
+    "settings.webhooks.hint": {
+      "hash": "168c0915ac23df5e",
+      "meaning": "9697501b32b9ee5c",
+      "terms": {
+        "download": "pobieranie",
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "For your own programs, such as Home Assistant or n8n: when a download ends, Arroxy calls your address. No program is started on this computer."
+    },
+    "settings.webhooks.address": {
+      "hash": "1e88a3e473d95bf0",
+      "meaning": "3948eef5e836b50a",
+      "review": "ok",
+      "back": "Address"
+    },
+    "settings.webhooks.none": {
+      "hash": "b0786963ef06772d",
+      "meaning": "210ab6f3c9d31a2a",
+      "review": "ok",
+      "back": "It can also be an address on your home network."
+    },
+    "settings.webhooks.saved": {
+      "hash": "1e4854266d40d57c",
+      "meaning": "d99a071adaa73260",
+      "review": "ok",
+      "back": "Saved. From now on Arroxy will call it."
+    },
+    "settings.webhooks.last.taken": {
+      "hash": "d73ecdc0dd478e20",
+      "meaning": "4ab38b85850a2759",
+      "review": "ok",
+      "back": ""
+    },
+    "settings.webhooks.last.refused": {
+      "hash": "9163873a16bcb185",
+      "meaning": "a0d125254f6a911a",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": ""
+    },
+    "settings.webhooks.last.unreachable": {
+      "hash": "7f64e16f9da4eac0",
+      "meaning": "ed230a8ce034f90c",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": ""
+    },
+    "settings.webhooks.waiting": {
+      "hash": "b8827501f93bcb83",
+      "meaning": "391d6133a9066e49",
+      "review": "ok",
+      "back": "# call(s) waiting for delivery."
+    },
+    "settings.webhooks.unencrypted": {
+      "hash": "8fa6e66e92b45d82",
+      "meaning": "5cdae846cd43a623",
+      "review": "ok",
+      "back": "This address starts with http, not https, so others can read on the way what Arroxy sends there."
+    },
+    "settings.webhooks.notOne": {
+      "hash": "6f986aaac8fbf2bc",
+      "meaning": "d9dfcb7802db4863",
+      "review": "ok",
+      "back": "Arroxy can't call such a web address. The address must start with http:// or https:// and can't contain a user name or password."
+    },
+    "settings.webhooks.test": {
+      "hash": "a8e63481067496fb",
+      "meaning": "ce72ac8a5de0130f",
+      "review": "ok",
+      "back": "Send a test"
+    },
+    "settings.webhooks.remove": {
+      "hash": "4a1537ae96a10816",
+      "meaning": "af6a363b0d7807de",
+      "review": "ok",
+      "back": "Remove"
+    },
+    "settings.webhooks.save": {
+      "hash": "2895c990256d2633",
+      "meaning": "eb740e4e244b114e",
+      "review": "ok",
+      "back": "Save"
+    },
+    "settings.webhooks.when": {
+      "hash": "bc35978272b66ffb",
+      "meaning": "eb3d33683df4f365",
+      "review": "ok",
+      "back": "Call it when"
+    },
+    "settings.webhooks.done": {
+      "hash": "26884d221a9a22d1",
+      "meaning": "87e37497c6708166",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "A download is completed"
+    },
+    "settings.webhooks.failed": {
+      "hash": "ac95c28bf306e8d7",
+      "meaning": "b111b552cc4943d4",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "A download fails"
+    },
+    "settings.webhooks.needsYou": {
+      "hash": "0f0aafa196ba4131",
+      "meaning": "77494b35ad651cd2",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "A download needs your attention"
+    },
+    "settings.webhooks.needsYouHint": {
+      "hash": "c188643dc4f83b23",
+      "meaning": "87f473defc952004",
+      "terms": {
+        "sign-in": "logowanie",
+        "question": "pytanie"
+      },
+      "review": "ok",
+      "back": "It asks a question or requires signing in."
+    },
+    "settings.webhooks.sends": {
+      "hash": "ec404bddd5dcf3b1",
+      "meaning": "83e8e8c13c46e0af",
+      "review": "ok",
+      "back": "What is sent"
+    },
+    "settings.webhooks.events": {
+      "hash": "f710c352c7e1bbad",
+      "meaning": "0caeb8de883570c2",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "The event is done, failed, needs_you or test. A failed download has its reason given in why."
+    },
+    "coming.telegramChats.name": {
+      "hash": "50923984f243593f",
+      "meaning": "d07edc789b12bd4e",
+      "review": "ok",
+      "back": "Chats in Telegram"
+    },
+    "coming.telegramChats.heading": {
+      "hash": "8eda23cdaa3666b2",
+      "meaning": "5fb737dd5b2953cf",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Downloading from your own chats in Telegram"
+    },
+    "coming.telegramChats.body": {
+      "hash": "c01e533e4b5260c7",
+      "meaning": "64d1a4ef1451ed40",
+      "terms": {
+        "video": "film",
+        "app": "aplikacja",
+        "account": "konto"
+      },
+      "review": "ok",
+      "back": ""
+    },
+    "coming.telegramChats.point1": {
+      "hash": "c233ce7a7f22f2fa",
+      "meaning": "a989ab664e4cee3c",
+      "review": "ok",
+      "back": "Files of any size, unlike through a bot"
+    },
+    "coming.telegramChats.point2": {
+      "hash": "7d4b5b5fc527166b",
+      "meaning": "cbf74321c76829d0",
+      "terms": {
+        "sign-in": "logowanie",
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "Your sign-in data would stay on your computer"
+    },
     "nav.entry.up": {
       "hash": "07d9088177df9a77",
       "meaning": "f468aeb9d79ad88e",
@@ -47440,6 +49462,42 @@
       },
       "review": "ok",
       "back": "menu navigation order change order layout move shift rearrange hide put away show remove items tabs left panel side sidebar"
+    },
+    "quick.add": {
+      "hash": "99bb6344ed4da78e",
+      "meaning": "c710f6eee7a1919e",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Pin profile {profile} to the bar for adding links"
+    },
+    "quick.remove": {
+      "hash": "d6b4c2bc5ff2bde9",
+      "meaning": "03b74872b447a7e1",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Unpin profile {profile} from the bar for adding links"
+    },
+    "quick.full": {
+      "hash": "3a5ffe380d67c484",
+      "meaning": "8a9bcd2334fd7733",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Limit of profiles on the bar for adding links: {most}. Unpin one of them first."
+    },
+    "quick.hint": {
+      "hash": "d063fbc6cd22830c",
+      "meaning": "b77d703b35db54de",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Pin profiles ({most} at most) to have them on the bar for adding links."
     }
   },
   "core": {
@@ -48955,16 +51013,6 @@
       "meaning": "ee3eb6e02cd8772b",
       "review": "ok",
       "back": "Cancel"
-    },
-    "notes.v1_4_0.before-you-start": {
-      "hash": "643b0a9d852c27dc",
-      "meaning": "f54c71e809c394d0",
-      "terms": {
-        "download": "pobieranie",
-        "update": "aktualizacja"
-      },
-      "review": "ok",
-      "back": "After this update Arroxy starts no new downloads on a server or in scripts until someone confirms once that they understand what it is for. Run arroxy terms or in a script arroxy terms --yes, or set ARROXY_TERMS=understood where Arroxy runs, even before updating. A separate page asks once in the win"
     },
     "notes.v1_4_0.new-queue_lead": {
       "hash": "71bb4da684201c5b",

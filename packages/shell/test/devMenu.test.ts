@@ -57,6 +57,7 @@ const AREAS = [
   "Downloads",
   "Finished downloads",
   "Library",
+  "Telegram",
   "Questions",
   "Lists",
   "Tools",

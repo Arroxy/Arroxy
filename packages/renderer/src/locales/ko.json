@@ -25,6 +25,8 @@
     "figureFinishing": "마무리 중 · {size}",
     "figurePaused": "일시 중지됨 · {figure}",
     "canDo": "Arroxy로 할 수 있는 일",
+    "telegram": "Telegram 봇",
+    "telegramStuck": "Telegram 봇, 현재 작동하지 않음",
     "entry": {
       "up": "위로 이동",
       "down": "아래로 이동",
@@ -1425,7 +1427,6 @@
       "fileNoProfile": "파일은 있는 그대로 {folder}에 저장됩니다. “{profile}” 프로필은 이 파일에 사용되지 않습니다.",
       "fileRestarts": "이 사이트에서는 중지된 다운로드를 이어받을 수 없으므로 일시 중지하면 처음부터 다시 다운로드합니다.",
       "inDownloads": "이미 “다운로드”에 있음: “다시 다운로드”를 누르면 사본을 하나 더 추가합니다",
-      "allHad": "이 목록 전체를 이미 보유하고 있습니다. 일부를 다시 다운로드하려면 “먼저 선택…”을 여세요.",
       "list": "다운로드: {does}",
       "topResult": "첫 번째 검색 결과",
       "listFirstOf": "{total, number}개 중 처음 {kept, number}개 (전체 {total, number}개는 ▾에서)",
@@ -2369,7 +2370,9 @@
       "updates": "업데이트 및 도구",
       "logs": "로그",
       "about": "정보 및 개인정보 보호",
-      "links": "링크별 프로필"
+      "links": "링크별 프로필",
+      "telegram": "Telegram 봇",
+      "webhooks": "웹훅"
     },
     "themes": {
       "system": "시스템 설정과 동일",
@@ -2741,7 +2744,9 @@
       "answer_length": "ai 요약 답변 짧게 길게 자세히 간단히 길이 분량",
       "ready_questions": "ai 채팅 프롬프트 템플릿 빠른 질문 버튼 요약 챕터 퀴즈",
       "translator": "ai 번역 번역기 번역하기 언어",
-      "play_in": "플레이어 재생기 열기 vlc 더블클릭 보기 시청 듣기"
+      "play_in": "플레이어 재생기 열기 vlc 더블클릭 보기 시청 듣기",
+      "telegram": "텔레그램 텔레 휴대폰 핸드폰 스마트폰 폰 메시지 메신저 채팅 원격 알림 푸시 연동 bot botfather",
+      "webhooks": "webhook 웹후크 훅 url post http api 자동화 연동 스마트홈 home assistant n8n 스크립트 알림"
     },
     "pinnedHint": "옵션 옆의 핀을 누르면 이 페이지와 “이번만”, 그리고 모든 프로필 및 다운로드의 맨 위에 고정됩니다.",
     "pinnedNone": "고정된 옵션이 없습니다.",
@@ -2967,6 +2972,87 @@
         "delete": "{name} 삭제",
         "deleted": "삭제했습니다: “{name}”"
       }
+    },
+    "telegram": {
+      "connect": "Telegram 봇 연결",
+      "connectHint": "휴대폰에서 봇에게 링크를 보내면 이 컴퓨터가 다운로드합니다. 완료되면 봇이 메시지를 보냅니다. 나만의 봇이며 나에게만 응답합니다.",
+      "make": "봇 만들기",
+      "makeHint": "Telegram에서 BotFather에게 새 봇을 요청하세요. /newbot을 보내거나 BotFather 앱에서 “Create a New Bot”을 누르면 됩니다. 그러면 키를 받게 됩니다.",
+      "botFather": "BotFather 열기",
+      "key": "봇의 키 붙여넣기",
+      "keyHint": "8123456789:AAH… 같은 형식입니다. 이 키를 가진 사람은 누구나 봇을 제어할 수 있으므로 아무에게도 공유하지 마세요.",
+      "keyKept": "{name} · 키는 이 컴퓨터에 보관됩니다",
+      "change": "변경",
+      "choose": "봇 사용 방식 선택",
+      "chooseHint": "봇이 링크를 받으면 무엇을 할지, 언제 메시지를 보낼지 정합니다.",
+      "chosen": "선택했습니다. 이 페이지에서 언제든지 변경할 수 있습니다.",
+      "next": "완료",
+      "anyTime": "모두 여기나 봇의 채팅에서 언제든지 변경할 수 있습니다.",
+      "start": {
+        "title": "봇에서 “시작” 누르기",
+        "why": "Telegram에서 내가 누구인지 Arroxy가 알 수 있도록 하기 위해서입니다.",
+        "how": "휴대폰으로 스캔하거나 이 컴퓨터에서 봇을 여세요. 그런 다음 봇에서 “시작”을 누르세요.",
+        "qr": "봇을 여는 QR 코드",
+        "orSend": "또는 봇에게 다음 내용을 보내세요:",
+        "waiting": "기다리는 중입니다. 코드는 한 번만 사용할 수 있으며 10분 동안 유효합니다.",
+        "passed": "이전 코드는 더 이상 사용할 수 없습니다.",
+        "again": "새 코드 만들기"
+      },
+      "openNamed": "{name} 열기",
+      "open": "열기",
+      "there": "봇 연결과 연결 해제는 Arroxy가 실행되는 컴퓨터에서 하세요.",
+      "reads": "Telegram은 나와 봇이 주고받는 내용을 읽을 수 있습니다. 보낸 링크, 봇이 알려 주는 제목, 파일이 있는 폴더의 이름이 여기에 해당합니다. 파일과 로그인 정보는 절대 Telegram으로 전송되지 않습니다.",
+      "yours": "내 봇",
+      "works": "연결되었습니다. {name}{username, select, none {} other { ({username})}} 님에게만 응답합니다.",
+      "stuck": "현재 작동하지 않습니다. 보낸 링크는 Telegram에서 하루 동안 기다립니다.",
+      "useHere": "이 봇을 여기서 사용",
+      "tryNow": "지금 시도",
+      "newKey": "새 키 붙여넣기",
+      "disconnect": {
+        "open": "연결 해제…",
+        "title": "봇 연결을 해제하시겠습니까?",
+        "body": "Arroxy가 봇의 키를 지우고 봇은 더 이상 응답하지 않습니다. 봇으로 시작한 다운로드는 계속됩니다. 봇 자체는 BotFather에서 삭제할 때까지 Telegram에 남아 있습니다.",
+        "yes": "연결 해제"
+      },
+      "how": "봇 사용 방식",
+      "howHint": "봇의 채팅에도 같은 설정이 있습니다.",
+      "profile": {
+        "line": "{what}: {profile}",
+        "one": "“링크별 프로필” 설정과 관계없이 보내는 모든 링크에 사용합니다."
+      },
+      "night": {
+        "from": "시작 시각",
+        "to": "종료 시각"
+      },
+      "chats": "내 채팅",
+      "chatsHint": "Telegram에서 다른 사람이 나에게 보낸 동영상과 파일입니다.",
+      "signIn": "Telegram에 로그인"
+    },
+    "webhooks": {
+      "there": "주소 변경, 테스트, 제거는 Arroxy가 실행되는 컴퓨터에서 하세요.",
+      "title": "웹 주소 호출",
+      "hint": "Home Assistant나 n8n처럼 직접 사용하는 프로그램을 위한 기능입니다. 다운로드가 끝나면 Arroxy가 지정한 주소를 호출합니다. 이 컴퓨터에서 프로그램이 실행되지는 않습니다.",
+      "address": "주소",
+      "none": "홈 네트워크에 있는 주소도 사용할 수 있습니다.",
+      "saved": "저장되었습니다. 이제부터 Arroxy가 이 주소를 호출합니다.",
+      "last": {
+        "taken": "마지막 호출이 도착했습니다({when}): 응답 {status}.",
+        "refused": "마지막 호출이 거부되었습니다({when}): 응답 {status}. 다운로드에 관한 호출은 Arroxy가 하루 동안 다시 시도합니다.",
+        "unreachable": "해당 주소에서 응답이 없었습니다({when}). 다운로드에 관한 호출은 Arroxy가 하루 동안 다시 시도합니다."
+      },
+      "waiting": "{count, plural, other {아직 도착하지 않은 호출이 #개 있습니다.}}",
+      "unencrypted": "이 주소는 https가 아닌 http로 시작하므로, Arroxy가 그 주소로 보내는 내용을 중간에서 다른 사람이 읽을 수 있습니다.",
+      "notOne": "Arroxy가 호출할 수 있는 웹 주소가 아닙니다. http:// 또는 https://로 시작하고 사용자 이름과 비밀번호가 없는 주소여야 합니다.",
+      "test": "테스트 보내기",
+      "remove": "제거",
+      "save": "저장",
+      "when": "호출 시점",
+      "done": "다운로드가 완료될 때",
+      "failed": "다운로드가 실패할 때",
+      "needsYou": "다운로드에 사용자의 조치가 필요할 때",
+      "needsYouHint": "질문에 대한 답변이나 로그인이 필요한 경우입니다.",
+      "sends": "전송되는 내용",
+      "events": "이벤트는 done, failed, needs_you, test 중 하나입니다. 실패한 다운로드의 이유는 why에 들어 있습니다."
     }
   },
   "sites": {
@@ -3308,6 +3394,12 @@
     "open": "Arroxy 열기",
     "downloadCopied": "복사한 링크 다운로드",
     "quit": "Arroxy 종료"
+  },
+  "quick": {
+    "add": "“{profile}” 프로필을 링크 입력 바에 고정",
+    "remove": "링크 입력 바에서 “{profile}” 프로필 고정 해제",
+    "full": "링크 입력 바에는 프로필을 {most}개까지 고정할 수 있습니다. 먼저 하나를 고정 해제하세요.",
+    "hint": "프로필을 최대 {most}개까지 링크 입력 바에 고정할 수 있습니다."
   },
   "switcher": {
     "label": "프로필: {profile}. 프로필 전환",
@@ -3717,7 +3809,7 @@
     "automations": {
       "name": "자동화",
       "heading": "다운로드 후 작업 실행",
-      "body": "다운로드가 완료되거나 실패할 때, 또는 구독 중인 목록에 새 동영상이 올라올 때 원하는 프로그램을 실행하거나 웹 주소를 호출할 수 있습니다.",
+      "body": "다운로드가 완료되거나 실패할 때, 또는 구독 중인 목록에 새 동영상이 올라올 때 원하는 프로그램을 실행할 수 있습니다.",
       "point1": "Arroxy를 실행하는 컴퓨터에서 설정합니다",
       "point2": "프로그램의 진행률과 로그가 다운로드의 다른 단계처럼 표시됩니다"
     },
@@ -3956,6 +4048,13 @@
       "body": "AVI, WMV 등 다른 형식도 시청하는 동안 변환하여 Arroxy에서 재생합니다.",
       "point1": "파일은 그대로 유지됩니다",
       "point2": "그때까지는 내 플레이어에서 열립니다"
+    },
+    "telegramChats": {
+      "name": "Telegram 채팅",
+      "heading": "내 Telegram 채팅에서 다운로드",
+      "body": "Arroxy가 Telegram 계정 전체에 로그인하여 채팅의 동영상과 파일을 저장하는 기능을 검토하고 있습니다. Telegram은 다른 앱을 통해 로그인하는 계정을 감시하며, 실제로 일부 계정을 차단했습니다. 아직 만들기로 결정된 것은 아니며, 투표해 주시면 도움이 됩니다.",
+      "point1": "이 기능이 생긴다면 봇과 달리 파일 크기에 제한이 없습니다",
+      "point2": "이 기능이 생긴다면 로그인 정보는 내 컴퓨터에만 보관됩니다"
     }
   },
   "canDo": {

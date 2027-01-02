@@ -2,8 +2,9 @@
 # FFmpeg included, on the project's isolated runners:
 # Linux in a container, Windows 11 on the host of its own VM. A work
 # branch's push runs nothing: only the run on `queue` gates a landing.
-# It runs on a push to `queue`, once for all the branches that land together,
-# and on a run started by hand, on Linux and Windows.  Nothing runs on `next`:
+# It runs when the landing queue asks for it on `queue`, once for all the
+# branches that land together, and by hand, on Linux and Windows.  A stack
+# GitHub's machines decide gets no run here.  Nothing runs on `next`:
 # landing moves it only to a commit whose run on `queue` passed.  Each runner
 # resets before every job, so each run installs its packages and builds a tools
 # cache of its own (scripts/ci-prepare.sh).
@@ -13,10 +14,12 @@
 # Mac's Tart runner, for the release gate's step 1 (scripts/gate/gate.ts).
 # By hand, on any runner (macOS included), whole or one test: manual.yml.
 on:
-  push:
-    branches: [queue]
   workflow_dispatch:
     inputs:
+      landing:
+        description: "Set by the landing queue for the run that judges the stack it just put on queue: it ends an older stack's run there"
+        type: boolean
+        default: false
       system:
         description: "Where the suite runs: Linux and Windows, on the runners work branches take; macOS alone, for the release gate; or the queue's own jobs on its runners, to prove a change to this file or repeat a red run of a release's candidate"
         type: choice
@@ -25,11 +28,11 @@ on:
 # A dispatch on a work branch cancels any older run on that branch, whatever
 # its commit or system: a macOS dispatch cancels a Linux and Windows one.  A
 # group could tell them apart, but would make dispatches on `queue` wait for
-# each other.  A push cancels as Forgejo does by default; a dispatch
-# on `queue` (land's, or the release gate's) or on a commit by its hash (the
-# gate's) cancels nothing.
+# each other.  On `queue`, only the run that judges a new stack (`landing`)
+# cancels an older one; any other there (a red stack's second run, or the
+# release gate's) or on a commit by its hash (the gate's) cancels nothing.
 concurrency:
-  cancel-in-progress: ${{ github.event_name == 'push' || (startsWith(github.ref, 'refs/heads/') && github.ref_name != 'queue') }}
+  cancel-in-progress: ${{ inputs.landing == true || inputs.landing == 'true' || (startsWith(github.ref, 'refs/heads/') && github.ref_name != 'queue') }}
 jobs:
   # What check runs, decided before it starts.
   # On `queue`, when every file the stack changed is one the app can't read,
@@ -39,7 +42,7 @@ jobs:
   # means the full suite runs.
   # Else which runners: Linux and Windows on `queue` and on a dispatch; macOS
   # alone on a dispatch that asks for it, except on `queue`, where a dispatch
-  # is `pnpm land`'s or the release gate's and stands for a push.
+  # is `pnpm land`'s or the release gate's.
   # Forgejo expands a matrix written in the workflow before the `github`
   # context has the ref, and a job skipped by its `if` still waits for a
   # runner of its kind to skip it; a matrix from this job's output gives a
@@ -340,6 +343,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           JOB_STATUS: ${{ job.status }}
           JOB_NAME: ${{ matrix.job }}
+          LANDING: ${{ inputs.landing }}
         run: |
           export CHECKS_RAN="${RUNNER_TEMP:-/tmp}/checks-ran"
           node scripts/ci-gate.ts report "${RUNNER_TEMP:-/tmp}/removed.log" \

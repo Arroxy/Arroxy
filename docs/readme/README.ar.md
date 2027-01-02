@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 0cb384145afe19eb0dd476faa1ba272de9cf4c3d. -->
+<!-- Translated from README.md at 130f3fd38927a2113f59fbe2653fc7b0194ed1d8. -->
 
 <div align="center" dir="rtl">
 
@@ -1383,7 +1383,7 @@ tar xzf Arroxy-linux-x64.tar.gz
 
 إنّ Arroxy برنامج حر، ويأتي دون ضمان. وفي الحدود التي يسمح بها القانون، لا يتحمل مطوّروه المسؤولية عن كيفية استخدامك له. وتجد النص الكامل لذلك في [الترخيص](../../LICENSE) (رخصة AGPL، الأقسام من 15 إلى 17).
 
-قبل أول تنزيل، يعرض لك Arroxy هذا باختصار ويطلب منك الضغط على **فهمت ذلك**؛ وإلى أن تفعل، تنتظر التنزيلات الجديدة. وفي الطرفية، يعرضه الأمر <code dir="ltr">arroxy terms</code> ويتلقى إجابتك. أما على خادم، فاضبط <code dir="ltr">ARROXY_TERMS=understood</code> حيث يعمل Arroxy، ويمكنك فعل ذلك قبل التحديث.
+قبل أول تنزيل من نافذته، يعرض لك Arroxy هذا باختصار ويطلب منك الضغط على **فهمت ذلك**؛ وإلى أن تفعل، تنتظر التنزيلات التي تضيفها من النافذة. وبدءًا من الإصدار 1.4.1، تبدأ على الفور التنزيلات المضافة من الطرفية أو من نص برمجي أو على خادم أو عبر وكيل ذكاء اصطناعي، وتذكّرك ملاحظة قصيرة بهذه الشروط مرة واحدة؛ أما في الإصدار 1.4.0، فاضبط أولًا <code dir="ltr">ARROXY_TERMS=understood</code> حيث يعمل Arroxy. ويعرض الأمر <code dir="ltr">arroxy terms</code> النص في الطرفية.
 
 يعتمد Arroxy على [yt-dlp](https://github.com/yt-dlp/yt-dlp) و[gallery-dl](https://github.com/mikf/gallery-dl) و[FFmpeg](https://ffmpeg.org). ويستفيد Arroxy من أفكار [spotDL](https://github.com/spotDL/spotify-downloader) في مطابقة الأسماء في القائمة مع الفيديوهات، من دون استخدام أي جزء من شفرته البرمجية.
 

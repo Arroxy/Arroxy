@@ -1,4 +1,4 @@
-// A pasted link's Choose first…: its file's name, typed in the side pane.
+// A pasted link's Choose formats…: its file's name, typed in the side pane.
 // Shows: details, queue.
 import type { Browser } from "playwright";
 import { Effect } from "effect";
@@ -25,11 +25,11 @@ const fileNames = (data: string): Promise<ReadonlyArray<unknown>> =>
     ),
   );
 
-test("a pasted video's Choose first… pane has its file's name under the title, Arroxy's until one is typed: a name typed is the file's, a line saying what it is saved as where no file can be called that, and emptied it is Arroxy's again", async () => {
+test("a pasted video's Choose formats… pane has its file's name under the title, Arroxy's until one is typed: a name typed is the file's, a line saying what it is saved as where no file can be called that, and emptied it is Arroxy's again", async () => {
   const { page, a11y, scenario } = await journey(browser, "fresh");
   await pasteLinks(page, "http://fixture.test/item/video");
   await expect(pasteRow(page, "Fixture")).toContainText("Looked up, ready to download");
-  await page.getByRole("button", { name: "Choose first…", disabled: false }).click();
+  await page.getByRole("button", { name: "Choose formats…", disabled: false }).click();
   const pane = page.getByRole("complementary", {
     name: /^(Download details|Choose from the |Download this)/,
   });

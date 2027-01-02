@@ -3,8 +3,8 @@
 
 import { decodeSeen, seenContext } from "./headroom.ts";
 
-/** A push's workflow run as `GET /repos/{owner}/{repo}/actions/runs?event=push` lists it. */
-export interface PushedRun {
+/** A workflow run as `GET /repos/{owner}/{repo}/actions/runs` lists it. */
+export interface ListedRun {
   readonly index_in_repo: number;
   readonly prettyref: string;
   readonly workflow_id: string;
@@ -20,8 +20,8 @@ export interface Seen {
 
 /** Forgejo's answers `recentSeen` reads; each throws when it can't answer. */
 export interface SeenSource {
-  /** A page of 50 runs of pushes, the newest first, from page 1. */
-  readonly pushRuns: (page: number) => Promise<ReadonlyArray<PushedRun>>;
+  /** A page of 50 runs of the gate on `queue`, the newest first, from page 1. */
+  readonly queueRuns: (page: number) => Promise<ReadonlyArray<ListedRun>>;
   /** The latest status of each context on commit `sha`. */
   readonly statuses: (
     sha: string,
@@ -54,9 +54,9 @@ export const recentSeen = async (
   const commits = new Set<string>();
   const found: Array<Seen> = [];
   for (let page = 1; page <= PAGES && found.length < count; page++) {
-    let runs: ReadonlyArray<PushedRun>;
+    let runs: ReadonlyArray<ListedRun>;
     try {
-      runs = await source.pushRuns(page);
+      runs = await source.queueRuns(page);
     } catch (e) {
       failed(
         `the earlier queue runs can't be listed past page ${page - 1}: ${(e as Error).message}`,

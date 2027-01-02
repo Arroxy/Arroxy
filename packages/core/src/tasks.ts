@@ -154,6 +154,7 @@ import {
 } from "./host.ts";
 import { barOf } from "./start-places.ts";
 import { type Change, type Hub, isBehind, itemKeyOf, itemOfKey } from "./hub.ts";
+import type { NewsDesk } from "./news.ts";
 import { textGoing } from "./owned.ts";
 import { meant, randomId } from "./ids.ts";
 import {
@@ -780,9 +781,13 @@ export interface TasksEnv {
   // included, but no look-up still waiting for its Download, which nobody
   // asked to have yet.
   readonly itemFailed?: (code: Failed["code"]) => Effect.Effect<void>;
-  // Whether a download asked for then waits for a person to read what
-  // Arroxy is for (terms.ts); none waits where this is left out.
-  readonly waitsForTerms?: (added: Micros) => boolean;
+  // Writes down, in the same transaction, a download's end that the person may
+  // be told of elsewhere (news.ts): none of a duplicate, a cancel, a remake or a
+  // look-up nobody asked to have yet.
+  readonly told?: NewsDesk["ended"];
+  // Whether a download this kind of client asked for then waits for a person to
+  // read what Arroxy is for (terms.ts); none waits where this is left out.
+  readonly waitsForTerms?: (client: string, added: Micros) => boolean;
   // How far a hold has come where its owner shows any, as a tool being
   // set up does, read each time the task's view is built.
   readonly holdProgress?: (hold: Hold) => Progress | undefined;
@@ -1131,6 +1136,7 @@ interface AddRow {
   readonly client: string;
   readonly added: number;
   readonly taken: Micros | null; // when what it had only looked up was last downloaded
+  readonly taken_client: string | null; // by which client
   readonly want: string | null;
   readonly want_at: number | null;
   readonly want_device: string | null;
@@ -1362,6 +1368,8 @@ export const isTaskGroupKey = (k: unknown): k is TaskGroupKey =>
 export interface TaskWhere {
   readonly ids?: ReadonlyArray<string>;
   readonly add?: ReadonlyArray<string>;
+  // The kind of client that added it.
+  readonly client?: ReadonlyArray<string>;
   readonly state?: ReadonlyArray<string>;
   readonly want?: ReadonlyArray<string>;
   readonly pausedBy?: ReadonlyArray<string>;
@@ -1410,6 +1418,7 @@ export const taskWhereFields = new Set([
   "under",
   "number",
   "add",
+  "client",
   "state",
   "want",
   "pausedBy",
@@ -7708,6 +7717,37 @@ export const makeTasks = (
         ),
       );
     });
+  const endedAsHad = (t: Pick<LightRow, "id" | "epoch">) =>
+    Effect.map(
+      sql`SELECT 1 FROM tasks_notices
+        WHERE task = ${t.id} AND epoch = ${t.epoch} AND code IN (${DUPLICATE}) LIMIT 1`,
+      (rows) => rows.length > 0,
+    );
+  // What whoever tells of an end needs of it, as the download may be gone by then.
+  const toldOf = (t: TaskFacts, state: "done" | "failed", code: string | undefined) =>
+    Effect.gen(function* () {
+      const named = (x: TaskFacts) => {
+        const offer = parse<Offer>(x.offer);
+        const link = offer?.link ?? parse<{ readonly url?: string }>(x.input)?.url;
+        const site = siteOfTask(x);
+        return {
+          task: x.id,
+          epoch: x.epoch,
+          name: taskNameOf(offer?.catalog, x),
+          ...(site === undefined ? {} : { site }),
+          ...(link === undefined ? {} : { link }),
+        };
+      };
+      const tops = (yield* lists.outermostOver([t.id])).get(t.id) ?? [];
+      const over = yield* Effect.forEach([...tops], taskRow);
+      return {
+        ...named(t),
+        state,
+        ...(code === undefined ? {} : { code }),
+        client: (yield* addRow(t.add_key))?.client ?? "core",
+        lists: over.flatMap((l) => (l === undefined ? [] : [named(l)])),
+      };
+    });
   const judgeSoon = (id: string): Effect.Effect<void> =>
     Effect.gen(function* () {
       if ((yield* taskRow(id))?.to_judge !== 1) return;
@@ -8349,9 +8389,7 @@ export const makeTasks = (
             t.of_result === null &&
             !isListTask(t)
           ) {
-            const [dup] = yield* sql`SELECT 1 FROM tasks_notices
-              WHERE task = ${id} AND epoch = ${t.epoch} AND code IN (${DUPLICATE}) LIMIT 1`;
-            if (dup === undefined) {
+            if (!(yield* endedAsHad(t))) {
               const counted = yield* sql`UPDATE tasks_tasks SET counted = 1
                 WHERE id = ${id} AND counted = 0 RETURNING id`;
               if (counted.length > 0) yield* env.itemDone?.(madeWith(t)) ?? Effect.void;
@@ -8365,6 +8403,16 @@ export const makeTasks = (
             Object.hasOwn(failures, failure.code)
           )
             yield* env.itemFailed?.(failure.code as Failed["code"]) ?? Effect.void;
+          if (
+            (state === "done" || state === "failed") &&
+            !rework &&
+            t !== undefined &&
+            t.quiet === 0 &&
+            t.of_result === null &&
+            !isListTask(t) &&
+            !(state === "done" && (yield* endedAsHad(t)))
+          )
+            yield* env.told?.(toldOf(t, state, failure?.code)) ?? Effect.void;
           if (t !== undefined && state !== "done" && !carries)
             yield* writeStarted(id, t.epoch, undefined);
           if (t?.of_result != null && failure !== undefined)
@@ -12885,14 +12933,15 @@ export const makeTasks = (
       tryNow: false,
     }) satisfies Hold;
   // Until a person has read what Arroxy is for, each such step of a new
-  // download waits too, and nothing but that answer passes it: neither Start
-  // now nor its start time coming.  Tasks answers it, so the step never reaches
-  // its site's gate (ARCHITECTURE.md, What Arroxy asks by itself, "One question
-  // holds new downloads").  What works on a file the person has is no new
-  // download.
+  // download added in the window waits too, and nothing but that answer passes
+  // it: neither Start now nor its start time coming.  Tasks answers it, so the
+  // step never reaches its site's gate (ARCHITECTURE.md, What Arroxy asks by
+  // itself, "One question holds what the window adds").  What works on a file
+  // the person has is no new download.
   const termsUnread = (t: TaskFacts, a: AddRow) =>
     Effect.gen(function* () {
-      if (env.waitsForTerms?.(a.taken ?? a.added) !== true) return undefined;
+      if (env.waitsForTerms?.(a.taken_client ?? a.client, a.taken ?? a.added) !== true)
+        return undefined;
       if (t.of_result !== null || resultOf(t) !== undefined) return undefined;
       if (stateOf(t) !== "queued" && !isListTask(t)) return undefined;
       return {
@@ -15837,6 +15886,11 @@ export const makeTasks = (
         }
       };
       if (w.add !== undefined) among("t.add_key", w.add);
+      if (w.client !== undefined) {
+        where.push(`t.add_key IN (SELECT key FROM tasks_adds
+          WHERE client IN (SELECT value FROM json_each(?)))`);
+        params.push(JSON.stringify(w.client));
+      }
       if (w.state !== undefined) among(`(${STATE})`, w.state);
       if (w.failure !== undefined) among("t.failure_code", w.failure);
       if (w.notice !== undefined) {
@@ -21308,6 +21362,7 @@ export const makeTasks = (
                   // answer that decides a look-up takes it as Download does.
                   const taken = undecided && decided ? yield* stamp : null;
                   yield* sql`UPDATE tasks_adds SET taken = coalesce(${taken}, taken),
+                    taken_client = coalesce(${taken === null ? null : session.client}, taken_client),
                     revision = revision + 1 WHERE key = ${a.key}`;
                   // The how many it answered, whose size it asked: the walk
                   // bounds the list no further while that is the how many in
@@ -22599,7 +22654,8 @@ export const makeTasks = (
         const yes = p.accept?.sizeOk;
         const by = { device: session.device, client: session.client };
         if (!dry)
-          yield* sql`UPDATE tasks_adds SET taken = ${yield* stamp}, revision = revision + 1
+          yield* sql`UPDATE tasks_adds SET taken = ${yield* stamp}, taken_client = ${session.client},
+            revision = revision + 1
             WHERE key = ${key}`;
         for (const c of covered) {
           const { t } = c;
@@ -23997,15 +24053,21 @@ export const makeTasks = (
   // is listing, as soon as its first header names it, so a list whose
   // question opened before the probe ended is named by it.  An item
   // Library never recorded has none.
-  const summaryOfTask = (t: TaskRow, o: SiteOffer | undefined) =>
+  const summaryOfTask = (t: TaskFacts, o: SiteOffer | undefined) =>
     Effect.gen(function* () {
       const s = yield* ownSummaryOf(t, o);
-      if (s?.list === undefined) return s;
+      if (s !== undefined && s.list === undefined) return s;
       // A list's row whose link names an item in it says which: the item,
       // with its title, who made it and its length as Library knows them,
       // else as an entry of that list gives them, which a listing records.
       const r = sites().rules.recognize(inputUrl(t));
       if (r._tag !== "link" || r.names !== "both" || r.item === undefined) return s;
+      // Before its list could be read, as one that needs a sign-in, that is all
+      // there is to say of it.
+      if (s === undefined) {
+        const a = yield* addRow(t.add_key);
+        if (a === undefined || !takesList((yield* planOf(t, a)).choices, r.names)) return s;
+      }
       const item = r.item;
       const catalog = (yield* library.known(item))?.catalog;
       const entry = (yield* library.entriesLeadingTo(item)).find(
@@ -24014,7 +24076,7 @@ export const makeTasks = (
       const title = catalog?.title ?? entry?.title;
       const by = makerOf(catalog) ?? makerOf(entry?.catalog);
       return {
-        ...s,
+        ...(s ?? { link: inputUrl(t) }),
         named: {
           item,
           ...(title === undefined ? {} : { title }),
@@ -29970,6 +30032,16 @@ export const makeTasks = (
     // each task that waits to write tries now, once, and then as before.  Only
     // those that wait as it begins, since one refused again sleeps anew at
     // once, and one at a time, so others get their turn between.
+    // For news.ts (`NewsTasks`).
+    listsGoing: (ids: ReadonlyArray<string>) =>
+      Effect.gen(function* () {
+        const there = yield* lightOf([...ids]);
+        const ended = new Set(there.filter((t) => t.ended !== null).map((t) => t.id));
+        const going = yield* goingOver(ended);
+        return new Map(there.map((t) => [t.id, !ended.has(t.id) || going.has(t.id)]));
+      }),
+    epochsOf: (ids: ReadonlyArray<string>) =>
+      Effect.map(lightOf([...ids]), (ts) => new Map(ts.map((t) => [t.id, t.epoch]))),
     diskHasRoom: Effect.suspend(() =>
       Effect.forEach(
         [...sleeping.values()],

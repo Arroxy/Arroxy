@@ -53,6 +53,14 @@ import { feedbackSend, feedbackText, noAddress } from "./feedback.ts";
 import { lineValueWords } from "./links.ts";
 import { askCommand, voteFeature, voteLanguage, voteText } from "./vote.ts";
 import { aiCommands } from "./ai.ts";
+import {
+  telegramCommands,
+  telegramLines,
+  telegramState,
+  webhookCommands,
+  webhookLines,
+  webhookState,
+} from "./telegram.ts";
 import { resetCommand } from "./reset.ts";
 import { importBring, importedParts, importText, noQuestion } from "./import.ts";
 import { goBackText, noWayBack } from "./go-back.ts";
@@ -673,6 +681,11 @@ const specialVerbs: { readonly [type: string]: { readonly [code: string]: string
     remove_folder: "take-out",
   },
   text_model: { get_model: "get", stop_model: "stop", remove_model: "remove" },
+  telegram_bot: {
+    new_telegram_code: "code", // a command of its own, which waits too (telegram.ts)
+    telegram_try_now: "try-now",
+    disconnect_telegram: "disconnect",
+  },
   ai_service: {
     check_service: "check",
     sign_in_service: "sign-in",
@@ -726,10 +739,12 @@ const translateSet = (where: Obj): Obj => ({
 });
 const aboutSubtitles =
   /^(subtitles\.(languages|sources|format|place)|extras\.subtitle.*|embed\.subtitles)$/;
+// Of one record each, which `show` prints.
+const alone: ReadonlySet<string> = new Set(["queue", "telegram_bot", "webhook"]);
 const ownSubcommands = (t: TypeInfo): ReadonlySet<string> =>
   new Set([
     ...(t.gets ? ["show"] : []),
-    ...(t.filters !== undefined && t.type !== "queue" ? ["list"] : []),
+    ...(t.filters !== undefined && !alone.has(t.type) ? ["list"] : []),
     ...(t.filters !== undefined && t.watches ? ["watch"] : []),
     ...(t.variants.some((v) => v.spec.length > 0) ? ["set"] : []),
     ...(t.type === "task" ? ["wait"] : []),
@@ -1960,7 +1975,7 @@ const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
   // are found, never got or watched.
   const commands: Array<Built> = t.gets ? [show] : [];
 
-  if (t.filters !== undefined && t.type !== "queue") {
+  if (t.filters !== undefined && !alone.has(t.type)) {
     const flags = fieldFlags(filters, listFixed);
     commands.push(
       Command.make(
@@ -2575,6 +2590,8 @@ const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
   if (t.type === "vote") commands.push(voteFeature, voteLanguage);
   if (t.type === "own_folder") commands.push(folderAdd);
   if (t.type === "ai_service") commands.push(...aiCommands);
+  if (t.type === "telegram_bot") commands.push(...telegramCommands);
+  if (t.type === "webhook") commands.push(...webhookCommands);
   if (t.type === "gate") commands.push(limitsSet, limitsReset);
   if (shelf !== undefined) commands.push(...shelf.more({ ref: refArg, refJson: refFlag, pick }));
   // The import's answer names groups and profiles, which `bring` takes.
@@ -2593,6 +2610,8 @@ const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
     if (a.code === "report_download") continue;
     // I understand is `arroxy terms`, which shows what is understood first.
     if (a.code === "understand") continue;
+    // `arroxy telegram code` makes it and waits for it.
+    if (a.code === "new_telegram_code") continue;
     // Its paths are for a player of the session that asks, which a command has none of.
     if (a.code === "play_file") continue;
     if (t.type === "profile" && a.code === "place_profile") {
@@ -3512,7 +3531,11 @@ const recordText = (
     return [`${named(noun, r["ref"] as Obj)}:`, ...passageLines(r)].join("\n");
   if (r["_tag"] === "lyrics") return lyricsLines(r).join("\n");
   const acts = placesOf(r);
-  const lines = [`${named(noun, r["ref"] as Obj)}: ${recordName(r, w)}`];
+  const lines = [
+    r["_tag"] === "telegram_bot" || r["_tag"] === "webhook"
+      ? headline(r, w)
+      : `${named(noun, r["ref"] as Obj)}: ${recordName(r, w)}`,
+  ];
   // A site page: who made it and when, then its first rows, or why the site
   // gave none, and the command that lists the rest.
   if (r["_tag"] === "site_page") {
@@ -3558,6 +3581,8 @@ const recordText = (
   else if (r["_tag"] === "own_folder") lines.push(...folderLines(r, w));
   else if (r["_tag"] === "text_model") lines.push(...modelLines(r, w));
   else if (r["_tag"] === "ai_service") lines.push(...aiLines(r, w));
+  else if (r["_tag"] === "telegram_bot") lines.push(...telegramLines(r));
+  else if (r["_tag"] === "webhook") lines.push(...webhookLines(r));
   else if (state.name !== undefined && r["maybeVisit"] !== true)
     lines.push(`  state: ${state.name}`);
   if (typeof r["want"] === "string") lines.push(`  want: ${r["want"]}`);
@@ -4476,7 +4501,11 @@ export const headline = (r: Obj, w: Wording) =>
     ? gateLimits(r)[0]!
     : r["_tag"] === "ai_service"
       ? `${recordName(r, w)}: ${aiState(r, w)}`
-      : `${recordName(r, w)}${r["_tag"] === "setting" ? `: ${settingValueOf(r, w)}` : ""}`;
+      : r["_tag"] === "telegram_bot"
+        ? `${recordName(r, w)}: ${telegramState(r)}`
+        : r["_tag"] === "webhook"
+          ? `${recordName(r, w)}: ${webhookState(r)}`
+          : `${recordName(r, w)}${r["_tag"] === "setting" ? `: ${settingValueOf(r, w)}` : ""}`;
 
 // One command per record type the core serves.
 export const fromSchema = (view: SchemaView): ReadonlyArray<Built> =>

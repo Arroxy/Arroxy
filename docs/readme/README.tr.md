@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 0cb384145afe19eb0dd476faa1ba272de9cf4c3d. -->
+<!-- Translated from README.md at 130f3fd38927a2113f59fbe2653fc7b0194ed1d8. -->
 
 <div align="center">
 
@@ -859,7 +859,7 @@ Arroxy, ona gösterdiğiniz şeyi indirir. İndirme hakkınız olan içerikler i
 
 Arroxy özgür bir yazılımdır ve garanti verilmeden sunulur. Yasaların izin verdiği ölçüde, geliştiricileri onu nasıl kullandığınızdan sorumlu değildir. Bunların tamamı [lisansta](../../LICENSE) yazar (AGPL, 15-17. maddeler).
 
-İlk indirmeden önce Arroxy bunu size kısaca gösterir ve **Anladım** düğmesine basmanızı ister; siz basana kadar yeni indirmeler bekler. Terminalde `arroxy terms` komutu bunu gösterir ve yanıtınızı alır. Sunucuda, Arroxy'nin çalıştığı yerde `ARROXY_TERMS=understood` değişkenini ayarlayın; bunu güncellemeden önce de yapabilirsiniz.
+Penceredeki ilk indirmeden önce Arroxy bunu size kısaca gösterir ve **Anladım** düğmesine basmanızı ister; siz basana kadar pencerede eklediğiniz indirmeler bekler. Terminalde, bir betikle, sunucuda veya bir yapay zekâ ajanıyla eklenen indirmeler 1.4.1 sürümünden itibaren hemen başlar ve kısa bir not size bu koşulları bir kez hatırlatır; 1.4.0 sürümünde önce Arroxy'nin çalıştığı yerde `ARROXY_TERMS=understood` değişkenini ayarlayın. `arroxy terms` komutu metni terminalde gösterir.
 
 Arroxy; [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl) ve [FFmpeg](https://ffmpeg.org) üzerine kuruludur. Bir listedeki adları videolarla eşleştirme yöntemi [spotDL](https://github.com/spotDL/spotify-downloader) projesindeki fikirlerden yararlanır, ancak projenin kodunu kullanmaz.
 

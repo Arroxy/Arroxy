@@ -3,6 +3,7 @@
 // one, and its Notifications pane is where a "Don't Allow" is undone.
 // Windows and Linux ask no permission, so there is no pane to open.
 
+import { execFile } from "node:child_process";
 import * as fs from "node:fs";
 
 const MAC_PANE = "x-apple.systempreferences:com.apple.Notifications-Settings.extension";
@@ -16,6 +17,38 @@ export const openNotificationSettings = async (
   await open(MAC_PANE);
   return true;
 };
+
+// How long the service has to come up, which is what the bus gives one.
+const SERVICE_COMES_IN = 25_000;
+
+/**
+ * Whether this Linux desktop's notification service runs, started first where
+ * the session bus knows how.  Ask before each notification: Electron shows one
+ * by calls that hold up the whole app until the bus answers, and for a service
+ * that is registered but never comes up, as Plasma's is in a session without
+ * Plasma, each of several calls waits 10 to 25 seconds.  True too where it
+ * can't be asked, as with no `dbus-send`, whose full path keeps any folder on
+ * the PATH from standing in for it.  Not for the Flatpak, whose notifications
+ * go through the desktop's portal and need no such service.
+ */
+export const linuxNotifies = () =>
+  new Promise<boolean>((resolve) =>
+    execFile(
+      "/usr/bin/dbus-send",
+      [
+        "--session",
+        "--print-reply",
+        `--reply-timeout=${SERVICE_COMES_IN}`,
+        "--dest=org.freedesktop.DBus",
+        "/org/freedesktop/DBus",
+        "org.freedesktop.DBus.StartServiceByName",
+        "string:org.freedesktop.Notifications",
+        "uint32:0",
+      ],
+      { timeout: SERVICE_COMES_IN + 1000 },
+      (e) => resolve(e === null || e.code === "ENOENT"),
+    ),
+  ).catch(() => true);
 
 /** One notification as the OS shows it (Electron's `Notification`). */
 export interface Shown {

@@ -20,6 +20,7 @@
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, posix, sep } from "node:path";
+import { spread } from "../shares.ts";
 import { outOfReach } from "./short.ts";
 
 /** Where the screens test files are, from the checkout's root. */
@@ -289,24 +290,6 @@ export const sharesOf = (
     HEAD_START.c,
   ]);
   return { a, b, c };
-};
-
-/** `files` split as `sharesOf` says between as many jobs as `starts` has, each one's head start. */
-const spread = (
-  files: ReadonlyArray<string>,
-  weight: (file: string) => number,
-  starts: ReadonlyArray<number>,
-): ReadonlyArray<ReadonlyArray<string>> => {
-  const weights = new Map(files.map((f) => [f, weight(f)]));
-  const w = (f: string) => weights.get(f) ?? 0;
-  const all = files.reduce((t, f) => t + w(f), 0);
-  const jobs = starts.map((start) => ({ work: start * all, files: [] as Array<string> }));
-  for (const f of files.toSorted((x, y) => w(y) - w(x) || x.localeCompare(y))) {
-    const least = jobs.reduce((l, j) => (j.work < l.work ? j : l));
-    least.files.push(f);
-    least.work += w(f);
-  }
-  return jobs.map((j) => j.files);
 };
 
 /**

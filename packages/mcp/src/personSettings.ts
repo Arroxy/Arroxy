@@ -151,8 +151,8 @@ const settings: { readonly [key: string]: PersonSetting } = {
     doing: "say that the person has read what Arroxy is for",
     asks: (patch) =>
       patch["value"] === "understood"
-        ? termsPlain(translator("en", catalogs), false)
-        : "An AI agent asks to forget that you have read what Arroxy is for. New downloads then wait until you say so again.",
+        ? termsPlain(translator("en", catalogs))
+        : "An AI agent asks to forget that you have read what Arroxy is for. Downloads you add in Arroxy's window then wait until you say so again.",
     title: "Your answer",
     answers: (patch) =>
       patch["value"] === "understood"

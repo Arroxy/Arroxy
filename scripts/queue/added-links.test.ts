@@ -3,9 +3,9 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
-import { addedLinks } from "./added-links.ts";
+import { newLinks } from "./added-links.ts";
 
-it("lists each link a stack's commits add in a line or a message, one a later commit takes out too, but none to an example or fixture host or that main holds", () => {
+it("lists each link a stack's commits add in a line or a message, one a later commit takes out too, but none to an example or fixture host or that the base holds", () => {
   const root = mkdtempSync(join(tmpdir(), "added-links-"));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const git = (...args: ReadonlyArray<string>) =>
@@ -23,9 +23,9 @@ it("lists each link a stack's commits add in a line or a message, one a later co
   const own = `"https://photos.site/p/12"; // http://jo:pw@fixture.test:80/a https://www.example.org/b http://127.0.0.1:1/c,https://photos.site/a_(2)`;
   commit("add", `see https://photos.site/p/1 again\n${own}\n`);
   const tip = commit("fix: as in https://forum.site/t/7, gone\n", "nothing\n");
-  expect(addedLinks(root, base, tip)).toEqual([
-    "https://photos.site/p/12  (a.ts)",
-    "https://photos.site/a_(2  (a.ts)",
-    `https://forum.site/t/7  (${git("rev-parse", "--short", tip)}'s message)`,
+  expect(newLinks(root, base, tip)).toEqual([
+    { link: "https://photos.site/p/12", where: "a.ts:2" },
+    { link: "https://photos.site/a_(2", where: "a.ts:2" },
+    { link: "https://forum.site/t/7", where: `message of ${git("rev-parse", "--short", tip)}` },
   ]);
 });

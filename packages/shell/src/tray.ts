@@ -131,6 +131,9 @@ export const presence = (opts: {
   // Whether the X server the app draws on is XWayland, where it could be asked (xserver.ts).
   readonly xwayland?: boolean | undefined;
   readonly balloons: boolean;
+  // Whether a notification can show now, asked before each, where the OS can
+  // hold up the app over one (`linuxNotifies`); absent where it can't.
+  readonly notifies?: (() => Promise<boolean>) | undefined;
 }): Presence => {
   const tray =
     opts.icon === undefined ? undefined : new Tray(nativeImage.createFromPath(opts.icon));
@@ -155,15 +158,23 @@ export const presence = (opts: {
     make: (title, body) => new Notification({ title, body }),
   });
   const notified = happened(opts.everNotified);
-  const notify = (title: string, body: string) => {
+  // One ask serves all that wait for it, so they show in the order they came.
+  let asking: Promise<boolean> | undefined;
+  // `unseen` is called where no notification can show.
+  const notify = (title: string, body: string, unseen?: () => void) => {
     // Windows shows no balloon whose text is empty.
     if (opts.balloons)
       return tray?.displayBalloon(
         body === "" ? { title: "", content: title } : { title, content: body },
       );
-    if (!Notification.isSupported()) return;
-    toast.notify(title, body);
-    notified.now();
+    if (!Notification.isSupported()) return unseen?.();
+    const showIt = () => {
+      toast.notify(title, body);
+      notified.now();
+    };
+    if (opts.notifies === undefined) return showIt();
+    asking ??= opts.notifies().finally(() => (asking = undefined));
+    void asking.then((can) => (can ? showIt() : unseen?.()));
   };
 
   // Holds off idle sleep, never the display's, while the core says to.
@@ -192,9 +203,11 @@ export const presence = (opts: {
       const front = BrowserWindow.getFocusedWindow();
       const ours = front !== null && windows.has(front);
       if (ours && !front.isFullScreen()) return;
-      const told = opts.balloons || Notification.isSupported();
-      if (!ours && (process.platform === "darwin" || !told)) opts.showOver();
-      notify(say("notice.sleepSoon"), say("notice.sleepSoonBody"));
+      if (!ours && process.platform === "darwin") opts.showOver();
+      notify(say("notice.sleepSoon"), say("notice.sleepSoonBody"), () => {
+        // Cancelled while the OS was asked: nothing is left to show.
+        if (!ours && queueSeen.sleepAt != null) opts.showOver();
+      });
     },
     wentOff: () => notify(say("notice.sleepOff"), ""),
   });

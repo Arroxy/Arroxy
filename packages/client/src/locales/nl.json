@@ -188,7 +188,6 @@
     "star_ask": "Bevalt Arroxy je? Een ster op GitHub helpt anderen het te vinden.",
     "tip": "Een tip over iets wat Arroxy kan",
     "usage_reports_on": "Anonieme gebruiksrapporten staan aan. Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer de app is geïnstalleerd, hoe vaak downloads per site zijn gelukt, waarom sommige zijn mislukt, of je er was aangemeld, hoe de site antwoordde, of Arroxy had waar de site om vroeg en hoe het klaarzetten van zijn hulpprogramma's verliep. Arroxy geeft ook door hoe je de app gebruikt en vermeldt daarbij alleen namen: de functies en knoppen die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents), of je video's, audio, afbeeldingen of andere bestanden hebt gedownload (en het type van die andere bestanden, zoals ZIP of PDF, nooit hun namen), de instellingen die je hebt gewijzigd en of je een verzoek van Arroxy te zien kreeg, bijvoorbeeld om een ster op GitHub of om feedback, en of je daarop ja hebt gezegd. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldgegevens of de waarden van instellingen",
-    "terms_unanswered": "Nieuwe downloads wachten totdat je hebt gelezen waar Arroxy voor bedoeld is en waar je zelf verantwoordelijk voor bent{updated, select, true {. Downloads die je al had toegevoegd, lopen gewoon door} other {}}",
     "download_folder_unanswered": "Waar moeten downloads heen? Totdat je antwoordt, gaat elke download naar je gebruikelijke map voor dat soort bestand, zoals je map voor video's of muziek",
     "start_at_login_unanswered": "Arroxy openen wanneer je inlogt? Je downloads gaan dan verder zonder dat je Arroxy opent. Totdat je antwoordt, start het niet bij het inloggen",
     "profile_removed_active": "{count, plural, one {# apparaat gebruikte dit profiel en gebruikt nu {profile}} other {# apparaten gebruikten dit profiel en gebruiken nu {profile}}}",
@@ -233,7 +232,10 @@
     "switches_everywhere": "{name} gebruikt het nieuwe account overal op deze computer, ook in je terminal",
     "sign_in_stays": "{name} kon niet worden afgemeld, dus de aanmelding staat nog op deze computer. Start Arroxy opnieuw zodra het programma weer werkt, dan meldt Arroxy het account alsnog af",
     "in_own_folder": "Staat al in je map als {file}: niet gedownload",
-    "note_saved": "Opgeslagen in je notities: {path}"
+    "note_saved": "Opgeslagen in je notities: {path}",
+    "telegram_key_gone": "Je Telegram-bot werkt niet meer: Telegram accepteert de sleutel niet meer.",
+    "telegram_bot_taken": "Je Telegram-bot werkt niet meer: een ander programma gebruikt hem.",
+    "telegram_bot_stopped": "Je hebt je bot in Telegram gestopt, dus hij kan je geen berichten sturen."
   },
   "hold": {
     "slot": "Wachten op een vrije plek ({resource, select, network {download} probe {opzoeken} cpu {CPU} gpu {GPU} upload {upload} other {{resource}}})",
@@ -599,7 +601,13 @@
     "remove_folder": "Uit de bibliotheek halen; de bestanden blijven staan",
     "save_note": "Opslaan in je notities",
     "open_note": "Je notities openen",
-    "play_file": "Afspelen in Arroxy"
+    "play_file": "Afspelen in Arroxy",
+    "new_telegram_code": "Nieuwe code maken",
+    "telegram_try_now": "Nu proberen",
+    "disconnect_telegram": "Ontkoppelen",
+    "test_webhook": "Test versturen",
+    "remove_webhook": "Adres verwijderen",
+    "show_telegram": "Bekijken wat je kunt doen"
   },
   "action_on": {
     "add": {
@@ -692,6 +700,8 @@
     "size_unconfirmed": "{paused, select, true {{known, select, true {Dit voegt {count, number} downloads gepauzeerd toe} other {Dit voegt veel downloads gepauzeerd toe, of een onbekend aantal}}} other {{known, select, true {Dit start {count, number} downloads} other {Dit start veel downloads, of een onbekend aantal}}}}: bevestig het eerst",
     "rework_refused": "Kan het niet opnieuw maken uit het gedownloade bestand: {why, select, not_found {het bestand staat niet waar Arroxy het heeft neergezet} deleted {het resultaat ervan is verwijderd} changed {het bestand is sindsdien gewijzigd} unread {Arroxy weet niet wat er allemaal in zit, en wat het niet kent, zou verloren gaan} cut {het bestand is al ingekort} nothing {er is niets om opnieuw te maken} other_task {een andere download heeft dat bestand gemaakt} split {het is in hoofdstukken gesplitst} one_track {het gekozen bestandstype kan maar één audiospoor bevatten en dit bestand heeft er meer, dus kies een type dat ze allemaal kan bevatten, zoals M4A} other {{why}}}",
     "not_settable": "Hier niet in te stellen",
+    "telegram_key_refused": "Telegram kent deze sleutel niet. Kopieer de hele sleutel uit het bericht van BotFather.",
+    "telegram_unreachable": "Telegram is nu niet bereikbaar.",
     "no_answer_through": "Ook via {address} geen antwoord van {site}. Er is niets gewijzigd",
     "want_in_batch": "Een managedBy-batch schrijft nooit wensen",
     "with_add_only": "Alleen samen met de toevoeging te verwijderen",
@@ -794,7 +804,7 @@
     "hint": {
       "settings": "Terug naar de standaardwaarden van Arroxy, ook voor de ingebouwde profielen. Je mappen, de proxy, “Altijd één profiel”, je keuze over gebruiksrapporten en “Arroxy openen wanneer je inlogt” blijven zoals ze zijn. Kan niet ongedaan worden gemaakt.",
       "profiles": "De profielen die je zelf hebt gemaakt. Je kunt ze later stuk voor stuk herstellen.",
-      "sign_ins": "{sites, plural, =0 {{settings, plural, =0 {} one {Je aanmeldinstellingen en sitesleutels verdwijnen.} other {Je aanmeldinstellingen en sitesleutels verdwijnen.}}} one {Arroxy meldt zich af bij de site en vergeet die.{settings, plural, =0 {} one { Ook je aanmeldinstellingen en sitesleutels verdwijnen.} other { Ook je aanmeldinstellingen en sitesleutels verdwijnen.}}} other {Arroxy meldt zich af bij alle sites en vergeet ze.{settings, plural, =0 {} one { Ook je aanmeldinstellingen en sitesleutels verdwijnen.} other { Ook je aanmeldinstellingen en sitesleutels verdwijnen.}}}}{services, plural, =0 {} one { De AI-dienst die je hebt ingesteld, verdwijnt, samen met de sleutel.} other { De AI-diensten die je hebt ingesteld, verdwijnen, samen met hun sleutels.}} Kan niet ongedaan worden gemaakt.",
+      "sign_ins": "{sites, plural, =0 {{settings, plural, =0 {} one {Je aanmeldinstellingen en sitesleutels verdwijnen.} other {Je aanmeldinstellingen en sitesleutels verdwijnen.}}} one {Arroxy meldt zich af bij de site en vergeet die.{settings, plural, =0 {} one { Ook je aanmeldinstellingen en sitesleutels verdwijnen.} other { Ook je aanmeldinstellingen en sitesleutels verdwijnen.}}} other {Arroxy meldt zich af bij alle sites en vergeet ze.{settings, plural, =0 {} one { Ook je aanmeldinstellingen en sitesleutels verdwijnen.} other { Ook je aanmeldinstellingen en sitesleutels verdwijnen.}}}}{services, plural, =0 {} one { De AI-dienst die je hebt ingesteld, verdwijnt, samen met de sleutel.} other { De AI-diensten die je hebt ingesteld, verdwijnen, samen met hun sleutels.}}{telegram, select, true { Je Telegram-bot wordt ontkoppeld en de sleutel ervan verdwijnt.} other {}}{webAddress, select, true { Het webadres dat Arroxy aanroept, verdwijnt.} other {}} Kan niet ongedaan worden gemaakt.",
       "downloads": "Alle rijen verdwijnen uit de lijst.{running, plural, =0 {} one { # lopende download stopt.} other { # lopende downloads stoppen.}}{unfinished, plural, =0 {} one { # onvoltooid bestand wordt verwijderd.} other { # onvoltooide bestanden worden verwijderd.}} Kan niet ongedaan worden gemaakt.",
       "none": "Er is hier niets te resetten."
     },
@@ -845,7 +855,6 @@
     "title": "Voordat je begint",
     "title_updated": "Voordat je verdergaat",
     "lead": "Waar Arroxy voor bedoeld is, en waar je zelf verantwoordelijk voor bent.",
-    "lead_updated": "Nieuw in deze versie: waar Arroxy voor bedoeld is, en waar je zelf verantwoordelijk voor bent. Downloads die je al had toegevoegd, lopen gewoon door; nieuwe wachten.",
     "point": {
       "for": "Voor materiaal dat je mag downloaden",
       "for_text": "Je eigen materiaal, materiaal dat iedereen mag kopiëren, en materiaal waarvan de eigenaar, de site of de wet toestaat dat je het downloadt. Gebruik Arroxy alsjeblieft niet voor iets anders.",
@@ -1685,6 +1694,7 @@
       "searchEngine": "Zoekmachine",
       "searchOn": "Zoeken op",
       "downloadsSide": "Kant van het paneel Downloads",
+      "quickProfiles": "Profielen in de downloadbalk",
       "downloadsPosition": "Positie van het paneel Downloads",
       "sidebarOrder": "Items in de zijbalk",
       "notifications": "Laat het me weten als Arroxy me nodig heeft",
@@ -2389,7 +2399,7 @@
       "olderCore": "De actieve kern van Arroxy is ouder dan deze opdracht: sluit Arroxy af en open de app opnieuw, zodat de versies van de kern en de opdracht overeenkomen."
     },
     "fixed": {
-      "keyOnCommandLine": "De sleutel van een site hoort nooit op de opdrachtregel, waar de shellgeschiedenis en proceslijsten hem bewaren: stuur de JSON van de aanroep in plaats daarvan via stdin: {command}",
+      "keyOnCommandLine": "Een sleutel of het adres van een webhook hoort nooit op de opdrachtregel, waar de shellgeschiedenis en proceslijsten die bewaren: stuur de JSON van de aanroep in plaats daarvan via stdin: {command}",
       "notJson": "Dat is geen geldige JSON: het gaat mis op regel {line}, kolom {column}",
       "notJsonNested": "Dat is geen geldige JSON, en het is te diep genest om te zeggen waar het misgaat",
       "emptyJson": "Er is geen JSON om te verzenden: de payload is leeg",
@@ -2508,11 +2518,6 @@
     "reset": {
       "commands": "Geef aan welk onderdeel je wilt resetten: --settings, --profiles, --sign-ins of --downloads.",
       "needsYes": "Er is niets gereset. Voeg --yes toe om zonder bevestigingsvraag te resetten"
-    },
-    "terms": {
-      "started": "Bedankt. Nieuwe downloads starten nu.",
-      "standing": "Je hebt al aangegeven dat je het begrijpt, dus nieuwe downloads starten gewoon.",
-      "unread": "Nieuwe downloads wachten totdat je aangeeft dat je het begrijpt: voer {command} uit"
     },
     "goBack": {
       "noWayBack": "Deze Arroxy is niet over een eerdere Arroxy heen geïnstalleerd, dus er is niets om naar terug te gaan.",
@@ -2676,7 +2681,8 @@
       "updateDownload": "{intro, select, no {} other {Versie {version} is uit. }}Om bij te werken download je het via {link}",
       "updateOther": "{intro, select, no {} other {Versie {version} is uit. }}{how}",
       "updatePortable": "{state, select, downloading {Versie {version} wordt gedownload.} ready {Het installatieprogramma van versie {version} is gedownload. Herstart Arroxy vanuit het eigen venster om deze versie te installeren.} saved {Arroxy {version} staat in de map Downloads op de computer waarop Arroxy draait. Open daar het nieuwe bestand en verwijder daarna het oude.} other {{intro, select, no {} other {Versie {version} is uit. }}De draagbare versie werkt zichzelf niet bij. Stap over op de geïnstalleerde versie of download het nieuwe bestand.}}",
-      "folderFilesStay": "De bibliotheek toont deze map niet meer; de bestanden en je notities blijven waar ze zijn. Arroxy is vergeten wat daar is afgespeeld"
+      "folderFilesStay": "De bibliotheek toont deze map niet meer; de bestanden en je notities blijven waar ze zijn. Arroxy is vergeten wat daar is afgespeeld",
+      "showTelegram": "Bekijken wat je kunt doen: {command}"
     },
     "follow": {
       "leftByList": "{titled, select, true {“{title}” is} other {Het item is}} weggelaten uit de lijst{known, select, true {: {why}} other {}}",
@@ -2887,6 +2893,39 @@
       "second": "Nog een account van {ai}",
       "elsewhere": "{address}, op een andere computer",
       "cloud": "{model}, in de cloud: kan geld kosten"
+    },
+    "telegram": {
+      "none": "Er is geen bot gekoppeld. Maak er een bij BotFather in Telegram ({page}) en voer daarna uit: {command}",
+      "connecting": "{name} wacht tot je daar op “Begin” drukt. Maak daar een code voor: {command}",
+      "works": "{name} is gekoppeld en reageert alleen op jou, {person}",
+      "connected": "Gekoppeld. {name} reageert alleen op jou, {person}.",
+      "newKey": "Geef de bot de nieuwe sleutel: {command}",
+      "open": "Open dit op je telefoon of hier en druk op “Begin”: {link}\nOf stuur de bot: {text}\nDe code werkt één keer en is 10 minuten geldig. Wachten op jou…",
+      "passed": "Niemand heeft op tijd op “Begin” gedrukt. Maak een nieuwe code: {command}",
+      "keyPrompt": "De sleutel die BotFather ({page}) aan je bot heeft gegeven (er wordt niets getoond terwijl je typt): ",
+      "badNight": "Geef bij --night twee uren van de dag op, zoals 22-8, of off",
+      "nothingSet": "Er is niet opgegeven wat er moet worden gewijzigd. Bekijk wat er kan: {command}",
+      "noBot": "Er is nog geen bot gekoppeld. Koppel er eerst een: {command}",
+      "oneProfile": "Elke link die je de bot stuurt, krijgt {profile}",
+      "byLink": "Links krijgen het profiel dat {command} ervoor toont, en alle andere links {profile}"
+    },
+    "webhook": {
+      "none": "Er wordt geen adres aangeroepen. Geef er een op: {command}",
+      "noCall": "Wordt vanaf nu aangeroepen",
+      "last": {
+        "taken": "De laatste aanroep is aangekomen: het antwoord was {status}",
+        "refused": "De laatste aanroep is geweigerd: het antwoord was {status}. De aanroep voor een download wordt een dag lang opnieuw geprobeerd.",
+        "unreachable": "Er kwam daar geen antwoord. De aanroep voor een download wordt een dag lang opnieuw geprobeerd."
+      },
+      "waiting": "{count, plural, one {# aanroep is nog niet aangekomen} other {# aanroepen zijn nog niet aangekomen}}",
+      "unencrypted": "Het adres begint met http, niet met https, dus anderen kunnen onderweg meelezen wat Arroxy daarheen stuurt",
+      "done": "Als een download klaar is: {on, select, on {aan} other {uit}}",
+      "failed": "Als een download is mislukt: {on, select, on {aan} other {uit}}",
+      "needsYou": "Als een download je nodig heeft: {on, select, on {aan} other {uit}}",
+      "prompt": "Het webadres dat moet worden aangeroepen (er wordt niets getoond terwijl je typt): ",
+      "nothing": "Er is geen adres opgegeven: typ het bij de prompt, of geef het via een pipe door met --stdin",
+      "fromStdin": "Het adres van stdin lezen in plaats van ernaar te vragen",
+      "onCommandLine": "Het adres bevat vaak een geheim en hoort daarom nooit op de opdrachtregel, waar de shellgeschiedenis en proceslijsten het bewaren: geef het door via een pipe, of typ het bij de prompt: {command}"
     }
   },
   "refusal": {
@@ -2914,6 +2953,7 @@
     "bytes": "bytes, niet negatief",
     "bytes_per_second": "bytes per seconde, boven 0",
     "count_one_or_more": "een aantal van één of meer",
+    "hour": "een uur van de dag, 0 tot en met 23",
     "count": "een aantal, niet negatief",
     "sequence_number": "een versievolgnummer, niet negatief",
     "number_above_zero": "een getal boven 0",
@@ -2941,6 +2981,7 @@
     "contact_at_most_characters": "contactgegevens van maximaal {max} tekens",
     "search_words": "woorden met telkens één spatie ertussen, zonder spatie aan het begin of eind",
     "search_words_at_most_characters": "woorden van samen hoogstens {max} tekens",
+    "quick_profiles": "een lijst van maximaal {most} profielen",
     "at_most_screenshots": "hoogstens {max} schermafbeeldingen",
     "at_most_one_of": "hoogstens één van {names}",
     "field_or_part": "een van {fields}, of een deel daarvan via een pad met punten, zoals {example}",
@@ -2956,5 +2997,179 @@
     "pictures": "{profile}, omdat er alleen afbeeldingen zijn",
     "sound": "{profile}, omdat er alleen audio is",
     "every": "{profile}, je profiel voor alle links"
+  },
+  "telegram": {
+    "connected": "Gekoppeld aan Arroxy op je computer.",
+    "connected_how": "Stuur me een link, of deel er een in deze chat, en ik download hem daar.\n\nZolang Arroxy gesloten is, wachten je links, maximaal een dag.\nIk reageer op niemand behalve jou.",
+    "code_passed": "Deze code is verlopen. Maak een nieuwe in Arroxy op je computer, op de pagina Telegram-bot, en open mij daarmee.",
+    "help": "Stuur me een link, of deel er een in deze chat, en ik download hem op je computer.",
+    "did_you_mean": "Bedoelde je {command}?",
+    "looking": "De link wordt bekeken…",
+    "failed": "❌ {title} kon niet worden gedownload",
+    "cancelled": "Geannuleerd.",
+    "have": "Je hebt {title} al.",
+    "have_copy": "Je hebt dit al. Dit zou een tweede kopie zijn.",
+    "try_again": "Opnieuw proberen",
+    "after_all": "Toch downloaden",
+    "again": "Opnieuw downloaden",
+    "drop": "Deze download schrappen",
+    "sign_in_there": "Dat doe je op je computer: Arroxy, Sites, {site}. Stuur hier nooit een wachtwoord.\n{count, plural, one {De download wacht en begint vanzelf} other {De downloads wachten en beginnen vanzelf}} zodra je bent aangemeld.",
+    "sign_in_may_help": "Aanmelden bij {site} kan helpen. Dat doe je op je computer: Arroxy, Sites, {site}. Stuur hier nooit een wachtwoord.",
+    "tries_at": "{why}. Arroxy probeert het vanzelf opnieuw: {at}.",
+    "if_it_keeps": "Als dit blijft gebeuren, op je computer:",
+    "keeps": {
+      "network": "• zet je VPN uit of probeer een ander netwerk",
+      "sign_in": "• meld je één keer aan bij {site}: Arroxy, Sites, {site}. Arroxy gebruikt die aanmelding daarna vanzelf als {site} erom vraagt",
+      "use_sign_in": "• bekijk hoe Arroxy je aanmelding gebruikt: Arroxy, Sites, {site}",
+      "other": "• in Arroxy: {what}"
+    },
+    "at_its_site": "Dat doe je op je computer: Arroxy, Sites, {site}.",
+    "there": "Op je computer, in Arroxy: {what}",
+    "share_there": "De Flatpak van Arroxy heeft geen toegang tot de map {folder}. Arroxy op je computer laat zien hoe je die deelt.",
+    "proxy_there": "Arroxy komt niet door zijn proxy heen. Los dit op in Arroxy op je computer.",
+    "terms_there": "Open Arroxy op je computer en lees het daar. {count, plural, one {De download wacht en begint daarna vanzelf.} other {De downloads wachten en beginnen daarna vanzelf.}}",
+    "already": "Dit staat al in Downloads, dus het wordt niet twee keer gedownload.",
+    "already_asks": "Dit heb je al eerder gestuurd. Het wacht op je antwoord:",
+    "and_more": "{count, plural, one {Nog # link uit dat bericht staat ook in Downloads.} other {Nog # links uit dat bericht staan ook in Downloads.}}",
+    "gone": "Dat kan niet meer.",
+    "removed": "Staat niet meer in Downloads.",
+    "done": "✅ {title} is klaar",
+    "done_in": "Op je computer, in de map {folder}",
+    "done_inside": "In de map {folder}",
+    "list_done": "{failed, plural, =0 {{done, plural, one {Alles staat op je computer.} other {Alle # staan op je computer.}}} one {{done, plural, one {# staat op je computer} other {# staan op je computer}}, # kon niet worden gedownload.} other {{done, plural, one {# staat op je computer} other {# staan op je computer}}, # konden niet worden gedownload.}}",
+    "many_done": "✅ {count, plural, one {# download is} other {# downloads zijn}} klaar",
+    "many_failed": "❌ {count, plural, one {# download kon} other {# downloads konden}} niet worden gedownload",
+    "show_them": "Tonen",
+    "more": "en nog {count, number}",
+    "menu": {
+      "status": "Downloads",
+      "profile": "Profiel",
+      "settings": "Instellingen",
+      "pause": "Alles pauzeren",
+      "resume": "Hervatten"
+    },
+    "not_downloaded": "Niet gedownload.",
+    "not_now": "Niet nu",
+    "back": "Terug",
+    "which": "Welk profiel?",
+    "which_again": "Welk profiel? De download begint opnieuw met het profiel dat je kiest.",
+    "which_for_all": "Welk profiel voor allemaal?",
+    "which_copy": "Welk profiel voor de tweede kopie?",
+    "which_for_every": "Welk profiel voor elke link die je stuurt?",
+    "which_for_rest": "Welk profiel voor al het andere?",
+    "nothing_more": "Verder niets gedownload.",
+    "profile_is": "Profiel: {profile}",
+    "another_profile": "Ander profiel",
+    "all_profiles": "Alle profielen…",
+    "change_rest": "“Al het andere” wijzigen",
+    "with_another": "Downloaden met ander profiel",
+    "always_for": "Altijd gebruiken voor {site}",
+    "from_now": "Vanaf nu krijgen links van {site} het profiel {title}, ook in het venster van Arroxy.",
+    "undo": "Ongedaan maken",
+    "undone": "Ongedaan gemaakt. Links van {site} krijgen weer wat ze eerst kregen.",
+    "asks": "Je moet iets kiezen: {what}",
+    "opened_at": "Je link gaat naar één ervan: {title}",
+    "just_that": "Alleen die video",
+    "choose": "Kiezen welke…",
+    "choose_how": "Tik op wat je wilt hebben.",
+    "choose_rest": "{count, plural, one {Alleen het eerste item (#) staat hier.} other {Alleen de eerste # staan hier.}} Open Arroxy op je computer om uit de andere te kiezen.",
+    "have_it": "heb je al",
+    "download_chosen": "{count, plural, one {Deze downloaden} other {Deze # downloaden}}",
+    "asks_there": "Er is een vraag die een chat niet kan tonen: {what}. Beantwoord die in Arroxy op je computer. De download wacht.",
+    "these": "Deze gebruiken",
+    "all_of_it": "Allemaal",
+    "first": "Eerste {count}",
+    "only_first": "Alleen de eerste {count}",
+    "download_as": "Downloaden: {as}",
+    "download_all": "Alles downloaden",
+    "download_these": "{count, plural, one {Downloaden} other {Alle # downloaden}}",
+    "download_other": "{count, plural, one {De andere downloaden} other {De andere # downloaden}}",
+    "have_some": "{count, plural, one {Je hebt er al #.} other {Je hebt er al #.}}",
+    "have_all": "{count, plural, one {Je hebt dit al.} other {Je hebt ze alle # al.}}",
+    "none_fits": "Geen enkel item heeft wat {profile} nodig heeft. Kies een ander profiel.",
+    "items": "{count, plural, one {# {entryWord, select, videos {video} tracks {nummer} posts {post} other {item}}} other {# {entryWord, select, videos {video's} tracks {nummers} posts {posts} other {items}}}}",
+    "so_many": "{count, plural, one {Hiermee start je # download. Doorgaan?} other {Hiermee start je # downloads. Doorgaan?}}",
+    "so_many_unknown": "Deze lijst geeft niet aan hoe lang hij is, en het kunnen er duizenden zijn. Doorgaan?",
+    "start_them": "Ja, downloaden",
+    "try_those": "{count, plural, one {Die opnieuw proberen} other {Die # opnieuw proberen}}",
+    "trying": "{count, plural, one {# download wordt opnieuw geprobeerd.} other {# downloads worden opnieuw geprobeerd.}}",
+    "many_wait": "{count, plural, one {# download wacht} other {# downloads wachten}}",
+    "many_need": "{count, plural, one {# download heeft je nodig} other {# downloads hebben je nodig}}",
+    "paused_now": "⏸ Downloads zijn gepauzeerd.",
+    "nothing_sent": "Van wat je hebt gestuurd, staat niets meer open.",
+    "groups": {
+      "needs_you": "Wacht op jou",
+      "downloading": "Bezig met downloaden",
+      "paused": "Gepauzeerd",
+      "tries_again": "Wordt vanzelf opnieuw geprobeerd",
+      "in_line": "In de rij"
+    },
+    "entry": "• {name}: {how}",
+    "others": "{count, plural, one {Nog # is ergens anders in Arroxy toegevoegd.} other {Nog # zijn ergens anders in Arroxy toegevoegd.}}",
+    "paused_all": "⏸ Alle downloads zijn gepauzeerd, ook die op de computer zijn toegevoegd.",
+    "resumed": "▶ Downloads gaan verder.",
+    "settings_how": "Tik op een instelling om die te wijzigen.",
+    "is": "{what}: {value}",
+    "option": "• {name}: {says}",
+    "asksFirst": {
+      "title": "Vragen vóór het downloaden",
+      "short": "Eerst vragen",
+      "says": "De bot noemt het profiel en het aantal video's, en wacht tot je tikt.",
+      "lists": "Alleen bij lijsten",
+      "always": "Altijd",
+      "never": "Nooit",
+      "never_says": "Van een afspeellijst worden dan zoveel video's gedownload als is ingesteld bij “Afspeellijsten en kanalen”."
+    },
+    "about": {
+      "title": "Berichten over",
+      "sent": "Wat ik stuur",
+      "all": "Elke download",
+      "all_says": "Ook downloads die op de computer zijn toegevoegd. Telegram ziet dan de titels van al je downloads."
+    },
+    "progress": {
+      "title": "Voortgangsbericht",
+      "says": "Zodra de download klaar is.",
+      "delete": "Verwijderen",
+      "keep": "Bewaren"
+    },
+    "night": {
+      "title": "'s Nachts",
+      "off": "Met geluid",
+      "on": "Zonder geluid",
+      "on_says": "Volgens de klok van de computer waarop Arroxy draait."
+    },
+    "night_between": "stil, {from} tot {to}",
+    "from": "Vanaf {at}",
+    "until": "Tot {at}",
+    "quiet_from": "Zonder geluid vanaf…",
+    "quiet_until": "Zonder geluid tot…",
+    "profile": "Profiel",
+    "by_link": "Op basis van de link",
+    "by_link_again": "Weer op basis van de link",
+    "one_profile": "Altijd één profiel",
+    "profile_every": "Elke link die je stuurt, krijgt {title}.",
+    "profile_by_link": "Links die je stuurt, krijgen het profiel dat Arroxy ervoor heeft:",
+    "profile_line": "• {what}: {title}",
+    "kind_music": "Muziek",
+    "kind_podcasts": "Podcasts",
+    "everything_else": "Al het andere",
+    "trouble": {
+      "key": {
+        "title": "Telegram accepteert de sleutel van deze bot niet meer",
+        "body": "De sleutel is vervangen, of de bot is verwijderd. Plak de nieuwe sleutel van BotFather; je blijft gekoppeld."
+      },
+      "taken": {
+        "title": "Een ander programma gebruikt deze bot",
+        "body": "Misschien Arroxy op een andere computer. Een bot werkt met maar één Arroxy tegelijk, dus maak voor Arroxy op deze computer een tweede bot."
+      },
+      "stopped": {
+        "title": "Je hebt de bot in Telegram gestopt",
+        "body": "Hij kan je geen berichten sturen. Open de bot in Telegram en druk op “Herstart”."
+      },
+      "unreachable": {
+        "title": "Telegram is niet bereikbaar",
+        "body": "Arroxy blijft het proberen. Sommige landen en netwerken blokkeren Telegram; daar helpt een proxy via Instellingen, Netwerk."
+      }
+    }
   }
 }

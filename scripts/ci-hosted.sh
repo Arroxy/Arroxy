@@ -6,7 +6,10 @@
 #   bash scripts/ci-hosted.sh setup            once, before ci-prepare.sh: what
 #                                              the image lacks
 #   bash scripts/ci-hosted.sh run <command>…   runs the command with no network
-#                                              but the machine's own
+#                                              but the machine's own, on
+#                                              Windows as a standard user;
+#                                              after `--administrator`, with
+#                                              the runner's rights
 #   bash scripts/ci-hosted.sh open             gives the network back after a
 #                                              `run` that was killed
 #
@@ -21,14 +24,17 @@
 # are let out, since a job whose runner goes quiet is lost.  Windows still
 # answers names, through its own DNS service; no connection follows.
 #
-# On Windows `run` also puts the console at code page 437, a user's, which the
-# tests need (ci-windows-paths.ts): GitHub's runner sets UTF-8 in every step.
+# On Windows `run` also takes an administrator's rights from the command
+# (ci-standard-user.ps1), and proves that as it does the block: GitHub's runner
+# has them, while most people and the project's own runners don't.  And it puts
+# the console at code page 437, a user's, which the tests need
+# (ci-windows-paths.ts): GitHub's runner sets UTF-8 in every step.
 set -euo pipefail
 
 NS=offline
 
-# Exits 0 when Node, which runs the tests, gets out: by address, so an answer
-# to a name never decides, then by name.
+# Exits 0 when Node, which runs the tests, gets out and 3 when it doesn't: by
+# address, so an answer to a name never decides, then by name.
 probe='
   const net = require("node:net");
   const out = (host) => new Promise((done) => {
@@ -36,7 +42,7 @@ probe='
     const end = (r) => () => (s.destroy(), done(r));
     s.on("connect", end(true)).on("error", end(false)).on("timeout", end(false));
   });
-  (async () => process.exit((await out("1.1.1.1")) || (await out("github.com")) ? 0 : 1))();
+  (async () => process.exit((await out("1.1.1.1")) || (await out("github.com")) ? 0 : 3))();
 '
 
 inside() {
@@ -47,6 +53,33 @@ inside() {
   sudo nsenter --net="/run/netns/$NS" \
     setpriv --reuid="$(id -u)" --regid="$(id -g)" --init-groups \
     env -i "${vars[@]}" "$@"
+}
+
+# Exits 0 when this user may make a file link and 3 when not: it takes an
+# administrator or Windows' developer mode.
+linking='
+  const { mkdtempSync, rmSync, symlinkSync } = require("node:fs");
+  const dir = mkdtempSync(require("node:path").join(require("node:os").tmpdir(), "link-"));
+  try { symlinkSync("nowhere", `${dir}/link`, "file"); } catch (e) {
+    if (e.code !== "EPERM") throw e;
+    process.exitCode = 3;
+  } finally { rmSync(dir, { recursive: true }); }
+'
+
+# Its command goes through a file, so no quoting of Windows' stands between.
+# By the image's own PowerShell 7, which compiles C# itself: for Windows'
+# PowerShell a compiler is started, which fails there.
+standard() {
+  local script="$RUNNER_TEMP/standard-user.sh"
+  # PowerShell 7 puts its own modules on this path, and the Windows
+  # PowerShell some tests start would take them for its own.  Its policy for
+  # scripts would hold in theirs too.
+  {
+    printf 'export PSModulePath=%q\nunset PSExecutionPolicyPreference\nexec ' "${PSModulePath:-}"
+    printf '%q ' "$@"
+  } >"$script" || return
+  pwsh.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass \
+    -File "$(cygpath -w "$(dirname "$0")/ci-standard-user.ps1")" "$(cygpath -w "$BASH")" "$(cygpath -w "$script")"
 }
 
 # Runs a PowerShell script, encoded, so its quotes survive the command line.
@@ -167,6 +200,18 @@ case "${1:-}" in
         mkdir -p "$temp"
         printf 'TEMP=%s\nTMP=%s\n' "$temp" "$temp" >>"$GITHUB_ENV"
         echo "temp folder: $temp"
+        # `run` takes the administrators' group away, which all the job makes
+        # would belong to: what the runner works in is this user's too.
+        icacls "$(cygpath -w "$RUNNER_WORKSPACE/..")" //grant "$USERNAME:(OI)(CI)F" //q >/dev/null
+        # As is the key of its policies, one of which a test sets: Windows lets
+        # only an administrator write there.
+        powershell_run '
+          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies"
+          if (-not (Test-Path $key)) { New-Item $key -Force | Out-Null }
+          $me = [Security.Principal.WindowsIdentity]::GetCurrent().User
+          $acl = Get-Acl $key
+          $acl.AddAccessRule((New-Object Security.AccessControl.RegistryAccessRule($me, "FullControl", "ContainerInherit", "None", "Allow")))
+          Set-Acl $key $acl'
         # The tools' build unpacks zips with `bsdtar`, which is Windows' own
         # tar under its other name; Git's, first on PATH, reads no zip.
         mkdir -p "$RUNNER_TEMP/bin"
@@ -183,6 +228,8 @@ case "${1:-}" in
     ;;
   run)
     shift
+    cut=standard
+    [ "$1" != --administrator ] || { shift && cut=env; }
     # A `run` that was killed may have left the network shut.
     open
     node -e "$probe" ||
@@ -196,18 +243,28 @@ case "${1:-}" in
         # test makes its own, so tests would share one folder.
         unset XDG_CONFIG_HOME
         ;;
-      *) cut="env" && chcp.com 437 >/dev/null ;;
+      *) chcp.com 437 >/dev/null ;;
     esac
-    if "$cut" node -e "$probe"; then
-      echo "ci-hosted: a program still gets out: the block doesn't work" >&2
-      exit 1
+    if [ "$cut" = standard ]; then
+      # The image has developer mode on, which lets anyone make a link.
+      reg.exe add 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock' \
+        //v AllowDevelopmentWithoutDevLicense //t REG_DWORD //d 0 //f >/dev/null
+      links=0
+      "$cut" node -e "$linking" || links=$?
+      # Any other code says nothing of the right.
+      [ "$links" = 3 ] ||
+        { echo "ci-hosted: the tests would have an administrator's rights, or that can't be told ($links)" >&2; exit 1; }
     fi
+    reached=0
+    "$cut" node -e "$probe" || reached=$?
+    [ "$reached" = 3 ] ||
+      { echo "ci-hosted: a program still gets out, or that can't be told ($reached)" >&2; exit 1; }
     echo "ci-hosted: the network is cut off"
     "$cut" "$@"
     ;;
   open) open ;;
   *)
-    echo "usage: ci-hosted.sh setup | run <command>… | open" >&2
+    echo "usage: ci-hosted.sh setup | run [--administrator] <command>… | open" >&2
     exit 2
     ;;
 esac

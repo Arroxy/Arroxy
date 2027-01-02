@@ -146,7 +146,8 @@ export const queueTipRefusal = (o: {
 }): string | undefined => {
   if (o.commit !== o.tip)
     return `${o.commit} isn't on next, nor is it the queue's tip (${o.tip ?? "none"})`;
-  if (o.verdict === "none") return `${o.commit} has no run of its own on queue yet`;
+  if (o.verdict === "none")
+    return `${o.commit} has no run of its own on queue yet, and gets none if GitHub decides it: pnpm land --decides home goes before a candidate's push`;
   if (o.verdict === "cancelled") return `${o.commit}'s run on queue was cancelled`;
   return o.verdict === "red" || o.failed.length > 0
     ? `${o.commit}'s run on queue is red${o.failed.length === 0 ? "" : ` (${o.failed.join(", ")})`}`
@@ -167,7 +168,7 @@ export const landingLacks = (o: {
 }): string | undefined => {
   if (o.onRelease) return undefined;
   const run = {
-    none: "it has no run of its own on queue",
+    none: "it has no run of its own on queue, as one pushed while GitHub decides (pnpm land --decides home goes before a candidate's push)",
     going: "its run on queue is still going",
     cancelled: "its run on queue was cancelled",
     red: "its run on queue is red",

@@ -11,6 +11,7 @@ import path from "node:path";
 import { configDefaults, defineConfig } from "vitest/config";
 import { BaseSequencer, type TestSpecification, type VitestPluginContext } from "vitest/node";
 import { notRun, windowShut } from "./scripts/app-window.ts";
+import { secondsOf, spread } from "./scripts/shares.ts";
 
 // The test files that take longest on the gate's runners, longest first, by
 // their median time in the queue's Windows jobs, the slower OS (2026-11-21).
@@ -26,6 +27,7 @@ export const slowestFirst = [
   "scripts/land-queue-callers.test.ts",
   "scripts/land.test.ts",
   "scripts/land-queue.test.ts",
+  "scripts/land-github.test.ts",
   "scripts/land-queue-blame.test.ts",
   "scripts/land-queue-next.test.ts",
   "packages/dev/test/scenarios.test.ts",
@@ -62,13 +64,16 @@ type Spec = Pick<TestSpecification, "moduleId"> & {
   };
 };
 
+const fileOf = (s: Spec) =>
+  path.relative(s.project.config.root, s.moduleId).replaceAll("\\", "/");
+
 /** `specs` with `list`'s files first, in its order, each kept within its group. */
 export const listedFirst = <S extends Spec>(
   specs: ReadonlyArray<S>,
   list: ReadonlyArray<string>,
 ): Array<S> => {
   const rank = (s: S) => {
-    const i = list.indexOf(path.relative(s.project.config.root, s.moduleId).replaceAll("\\", "/"));
+    const i = list.indexOf(fileOf(s));
     return i === -1 ? list.length : i;
   };
   return specs.toSorted(
@@ -81,15 +86,22 @@ export const listedFirst = <S extends Spec>(
 /**
  * A run's files: `slowestFirst`'s first, and without those that open Arroxy's
  * window where it stays shut (scripts/app-window.ts).  Vitest hands over the
- * files the run's filters matched, so it holds however they were named.
+ * files the run's filters matched, so it holds however they were named.  A
+ * `--shard` is an even share of their time (scripts/shares.ts), where
+ * Vitest's own takes them by a hash of their names.
  */
 class RunFiles extends BaseSequencer {
+  override async shard(files: Array<TestSpecification>): Promise<Array<TestSpecification>> {
+    const { index, count } = this.ctx.config.shard!;
+    const all = [...new Set(files.map(fileOf))];
+    const mine = new Set(spread(all, secondsOf, Array<number>(count).fill(0))[index - 1]);
+    return files.filter((s) => mine.has(fileOf(s)));
+  }
+
   override async sort(files: Array<TestSpecification>): Promise<Array<TestSpecification>> {
-    const name = (s: TestSpecification) =>
-      path.relative(s.project.config.root, s.moduleId).replaceAll("\\", "/");
     const shut = (s: TestSpecification) =>
-      windowShut && [...packaged, ...journeys].some((g) => path.matchesGlob(name(s), g));
-    const left = files.filter(shut).map(name).sort();
+      windowShut && [...packaged, ...journeys].some((g) => path.matchesGlob(fileOf(s), g));
+    const left = files.filter(shut).map(fileOf).sort();
     if (left.length > 0) {
       const say = () => console.error(`\n${notRun(left)}`);
       // Last, whatever the reporter, where whoever reads only a run's end sees

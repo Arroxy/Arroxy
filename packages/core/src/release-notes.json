@@ -3,10 +3,6 @@
     "version": "1.4.0",
     "notes": [
       {
-        "slug": "before-you-start",
-        "kind": "intro"
-      },
-      {
         "slug": "library",
         "kind": "highlight"
       },

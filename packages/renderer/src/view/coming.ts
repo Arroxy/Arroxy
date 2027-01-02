@@ -35,6 +35,7 @@ import {
   FileType,
   FileVideo,
   ListChecks,
+  MessageCircle,
   Languages,
   Phone,
   Mic,
@@ -43,7 +44,6 @@ import {
   FolderSync,
   Heart,
   Import,
-  MessageCircle,
   MicVocal,
   type LucideIcon,
 } from "lucide-react";
@@ -104,6 +104,7 @@ export const COMING = [
   { id: "themes", stage: "later", icon: Palette },
   { id: "videoDetails", stage: "later", icon: FileText },
   { id: "editByAsking", stage: "later", icon: TextCursorInput },
+  { id: "telegramChats", stage: "later", icon: MessageCircle, placed: true },
   { id: "fileHosts", stage: "later", icon: HardDriveDownload },
   { id: "usenet", stage: "later", icon: Newspaper },
   { id: "listen", stage: "soon", icon: Headphones, placed: true },
@@ -137,6 +138,7 @@ const broughtBy: { readonly [id: string]: Area } = {
   library: "library",
   textSearch: "search",
   musicServices: "search",
+  telegram: "telegram",
 };
 /** The entries the Coming list shows, in its order, by the areas the core turns off; one whose area isn't known yet stays. */
 export const stillComing = (off: ReadonlySet<string> | undefined): ReadonlyArray<Coming> =>

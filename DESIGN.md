@@ -466,21 +466,25 @@ Light amber is dark enough (lightness 0.54) for amber words, such as the Needs y
 `warning-foreground` is the text on an amber fill, such as the Needs you count: white on light amber (5:1), near-black on the dark theme's bright amber (8.9:1).
 
 **The choices editor is calm: the pinned choices, then sections that fold.**
-It leads with the choices pinned to its top, under the heading Pinned, one line each: the name, whose value it is, its control, "…", and its pin.
+It leads with the choices pinned to its top, under the heading Pinned.
+In a pane each choice is a field: its name, whose value it is, "…" and its pin over its control, as many side by side as fit, so the four starting pins take one line of a wide pane.
+In Settings, whose pages are one narrow column, it is a row, the same parts on one line.
+Why: on a wide window a row's name stood at one end and its narrow control at the other, and nothing told the eye they belonged together.
 It starts with the three or four most people change, by what the download makes, so an audio download leads with its file type; a person adds and takes away their own, and the same pins hold in every editor, on every device.
 A pin at a row's end, blue and filled while it holds, moves the row to the top, a starting one to its place there and any other after them, or back to its section; the focus goes with the row.
 Once any pin is changed, a small button beside the heading goes back to the starting ones.
 Under them stands every other choice in its section, such as Picture or Library (Settings has pages for these, below), with nothing to open before the sections themselves.
 A section folds, and stays open or closed as the person left it, in every editor of that window (Settings remembers its own, below) and over a restart; one never touched is closed.
 Why: all open, some forty rows take too long to scroll past; behind one door, no one saw what lay there; and which few matter differs from person to person.
-Closed, its heading says what is set inside: the word of its layer in that layer's colour, then the names.
+Closed, its line in a pane says each choice and its value, as many as fit, then "+N"; those someone set come first, in their layer's colour, so few sections need opening. In Settings it says only what is set: the layer's word, then the names.
+In a wide pane the sections stand in two columns, each read down, so one that opens moves only those under it.
 A choice that can't matter here has no row, pinned or not: a video's download has no choices about lists, unless one of those is set on it, which then reads dimmed with its reason.
 The filters on kind of media, size and language judge a video's own parts too, so one that is set shows undimmed.
 The line of the layers, lowest first, is the key to the rows' colours: it stands under the search, over the rows it explains, and stays there while they scroll or the search narrows them.
 A search stands on top, but where the screen has one of its own, such as Settings: it finds a choice by its name, a value or another word people use for it, one that does nothing now too, and shows the live row.
 A question with one answer is one row, however many choices the core keeps for it: where subtitles go (as separate files, inside the video, both, or only in Transcripts) stands under Subtitles, which alone says that none come, and is gone while they are off.
 Ruled out: a switch for each place, which read as able to contradict each other, and with both off left a language that downloads nothing.
-A value that takes more than a menu (a range, a name pattern, languages) opens from the value, so every row stays one line high, and every control has one width, so their edges make one column.
+A value that takes more than a menu (a range, a name pattern, languages) opens from the value, so every control stays one line high, and has one width, so their edges line up.
 Why: a person who came to change the quality met sixty rows, each with a sentence and links of its own, and couldn't tell which mattered.
 
 **Where a choice's value comes from.**
@@ -491,10 +495,10 @@ Three new hues because none of the download states' colours may stand for a laye
 The words always come with the colour, never the colour alone.
 Automatic, which most rows are, is said by no mark at all, so the rows someone set stand out.
 The whole sentence ("Replaces Built in: 1080p", "Built into 1080p video") and what to do about it are in the row's "…" and in what a screen reader says of its control; a row with nothing to say or do has no "…".
-Each layer colour reaches 4.5:1 as text on the page in both themes, so the same token colours the source words and the 1 px stripe at a row's start.
+Each layer colour reaches 4.5:1 as text on the page in both themes, so the same token colours the source words and the stripe at the start of a row (1 px) or a field (2 px).
 
 **A site's profile is violet.**
-Where the profile shown is a site's, the add bar's profile tile, Watch's picker with its chip naming the site, the Per link button and the profile the Sites screen names for a site wear `site`, a violet ring and words.
+Where the profile shown is a site's, the add bar's profile row, Watch's picker with its chip naming the site, the Per link button and the profile the Sites screen names for a site wear `site`, a violet ring and words.
 Violet is the hue of your changes to a profile: both are a profile you chose to keep, while the primary blue marks this download and the actions, and a pick for this download only stays grey.
 It is a token of its own holding `layer-profile`'s values, so the two can part without a search through every violet.
 The words always come with it: the chip names the site, and so does the line under the add bar.
@@ -910,6 +914,23 @@ Its border drags, moves with the arrow keys when focused, and resets on a double
 Beside a list's own page in the Library the pane holds the main thing, a large video: there it takes all but 440 px, where that is more than 320, and has a remembered width of its own.
 What the pane holds fits its width: a grid shrinks its cells before it scrolls.
 
+**A question's sections stand side by side where they fit.**
+Under the switch between Video and Audio only come the picture's formats, the sound's, those that hold both, the subtitles and the part to download, in that order until the person sets another.
+Each goes under the one before it while that column is no taller than the picture's, else into a new column while there is room, else below them all; a wide pane has three columns, one of 576 px two, a phone one (`view/columns.ts`).
+Where a section stands follows from what the site offers and the pane's width, never from what is picked, so no press moves what it pressed.
+A format is a small card, its size over its file type. A size the site only estimates looks like any other, since a "~" on most cards was noise: the whole download's size beside Download says "about".
+What holds for every card of a section, such as that all are streamed, its heading says once; so a language under the heading Automatic wears no mark of its own.
+Why: in a wide window everything stood in one column at its start, and with an ordinary video's 27 formats the sound was out of sight.
+
+**The blocks of a question are the person's to arrange, in the panel and in Settings.**
+A block is a kind of format, the pinned choices, or a section of the others: all stand in one order, formats among choices where the person wants them, and every choices editor follows it; the switch between Video and Audio only stays over them all, the search and the layers' line over the first of the choices.
+Arrange blocks, in the pane's header, is in the accent and stays while the panel scrolls: as a quiet icon beside Why this pick? nobody saw it.
+It folds the panel into one line a block, each standing where the block will stand, since whole blocks are taller than the screen they would be dragged over. Settings' page Choose first panel is the same view, so nobody has to look up a link to change it.
+Nothing moves while a line is held: a bar shows where it lands, so lines of different heights never swap back and forth under the pointer. Its handle moves it by the arrow keys too, and, pressed or tapped, opens a menu that does.
+Each move is kept at once, and one press brings back the usual order, the pinned choices' own included. A block a later version brings stands after the one it usually follows, whatever the person moved.
+The order is this device's, as a wide window and a small one want different ones; the pinned choices and theirs are the same everywhere.
+Ruled out: a handle beside every heading, always in sight, where a far move passes the screen's edge.
+
 **In less room a pane is a page with Back**, over the main area, as a split view collapses into a navigation stack on a phone: Back sits before the title where close was, and Back or Escape leads one level up and returns focus to the row the page opened from.
 The main area waits beneath it as it was, its scroll, filters and selection, and a pane moving between beside and page keeps what it holds and where focus was in it.
 A list beside what it shows (Profiles, Settings' sections) does the same: where the list and a 320 px page don't both fit, the list shows alone and a row opens its page with Back.
@@ -945,6 +966,10 @@ over the page, a header saying where it is (`Settings / Appearance`, the page's 
 the page a centred column of titled groups, each a rounded card of rows divided by lines, a row its name, what it does under it and its control at the end.
 A row the user set, where Arroxy ships a value, has a reset mark beside its name.
 The header repeats the picked page on purpose: it is where the person is, and in less room the only one shown.
+
+**The Telegram bot's page stands in the sidebar too**, under the screens, lit there in place of Settings while it shows.
+A dot at the entry's end says that the bot doesn't work, amber where that needs the person, and its hint says it in words.
+Why: a bot used from a phone is forgotten in Settings, and a link sent to one that stopped is lost after a day.
 
 **Settings has many short pages, each for one question a person comes with**, such as where files go, why it is slow or which subtitles, and none is much longer than a screen and a half, but the two that are lists, Logs and Site limits.
 Site limits has a row for each site with limits of its own, then All other sites, and under it, folded, the sites that go by its numbers: a person may have asked hundreds.
@@ -990,7 +1015,7 @@ Why: when fields, selects and toggles took the buttons' pill too (the `base-rhea
 - Every item of a ⋯ menu starts with its verb's icon, the one that verb has wherever it shows, an action's button and a row's own button included (`components/action-icon.tsx`, by the action's code): a column of marks lets the eye find a verb without reading the list, and one icon per verb is learned once.
 - A row's ⋯ menu begins with what it acts on, small and on one line: the download's or the list's name, or how many downloads.
   Why: the menu covers part of its row, and in the table the name is at the other end of a wide line, while Remove and Move to trash are in it.
-- Making a value your default, or several, is a bookmark, wherever it stands: the pin is a pinned choice's alone, so each means one thing.
+- Making a value your default, or several, is a bookmark, wherever it stands: a pin keeps something within reach, a choice in every editor or a profile on the add bar, and never changes what a download makes.
 - The one exception is a service's or app's own mark, where a row or a button is about that service or app (About's GitHub, Discord and Telegram, the sidebar's Discord and Telegram, the browser tab of first start's demonstration, drawn as a browser draws one, and Agents' Add to an app buttons and its list of coding agents):
   Lucide has no glyph for a brand, so it is the single-colour mark, 16 px, in the text's colour: muted in a row, the label's on a button.
 
@@ -1016,9 +1041,9 @@ A status never looks like a button, and an editable field never looks disabled.
 Why: a file has no picture to wait for, and the icon says what it is before its name is read.
 
 **The add bar's tiles are the one place a button grows.**
-Under the paste box, the buttons that start a download (Download; or This video and The playlist; or One video and A playlist) are 48 px tiles with an 8 px radius, sharing the bar's width with the profile's tile, which is as tall and opens its picker from anywhere on it.
-It shows "Profile" in small words over the profile's name, inside a field's border, so it reads as what the download is made with, never as one more way to download.
-Choose first…, Several links and Just this once are 32 px outlined tiles with a chevron, sharing the row beneath them whatever the box holds, so no link moves them; where the profile's tile stands beside Download, Just this once is under it and as wide; for a finger it is 36 px.
+Under the paste box, the buttons that start a download (Download; or This video and The playlist; or One video and A playlist) are 48 px tiles with an 8 px radius, sharing the bar's width.
+Choose first…, Several links and Just this once are 32 px outlined tiles with a chevron, sharing the row beneath them whatever the box holds, so no link moves them; for a finger they are 36 px.
+The first says what it opens once the link is known, Choose formats… for a video and Choose videos… for a list, in the same place and as wide.
 In a narrow bar the three give up their chevrons together, and in a narrower one their icons, so their words stay whole.
 A tile holds its icon, its title and, when it has a menu, its ▾.
 Words typed in place of a link turn the box's link icon into a magnifier and the Download tile into Search, which names the site and the words; its ▾ picks another site, which is searched at once.
@@ -1028,9 +1053,19 @@ which part of a list it takes, that it makes another copy of what you have, or l
 For one plain video, or a list taken whole, there is none.
 Every other button keeps the 32 px and the full rounding of Layout and Shapes.
 Why: adding a link is the app's one everyday job and the bar its front door, so its first press gets the biggest target, in the shape old Arroxy's users know; two tiles of one size side by side read as two ways to take the link, a video or its list, not an action and an extra; and a tile keeps its place and size while late facts change only its label (No button waits).
-The profile is picked for most links and decides what Download makes, so it is the one other thing as tall.
+The profile is picked for most links and decides what Download makes, so its row is the one other thing as tall.
 While the box is empty, Download is grey (`foreground` at 7%, `muted-foreground` words) and not a faded blue, and turns blue as a link comes: the bar's one colour is on the next step.
 Ruled out: the profile and Just this once in one box beside Download, 24 px each, where the button used daily was no bigger than the one used now and then, and most of the box took no press.
+
+**The profile has a row of its own**, under the download tiles at every width and as tall, inside a field's border, so it reads as what the download is made with, never as one more way to download.
+It holds this device's own profile first, then up to three quick profiles the person pins, and the arrow that opens the picker with every other; the one in force is lit.
+A press picks for the links at hand, as the picker does; the lit one pressed again goes back to what they had, and the next links start at the own profile again.
+A profile in force that has no place, such as a site's or one picked in the picker, takes the last place while it is, so no place moves.
+The pin stands beside each profile in the picker and in Profiles' list, lit where it is on and otherwise shown as the row is pointed at, or always to a finger; the own profile, which is always there, needs none, and neither has Per link's picker, which lists sites.
+With no quick profile the row is one tile, "Profile" in small words over the name, which opens the picker from anywhere on it.
+Where the bar is narrow the places give up their icons, and in a narrower one their words are smaller; a long name takes two lines.
+Why: most people move between two or three profiles, and the picker makes each change three presses.
+Ruled out: the quick profiles beside Download, whose row holds one, two or no tiles as the link asks, so they would move or shrink with each link; a download button for each, which makes the bar's one blue action several; and the last ones used in place of pinned ones, whose places change under the hand.
 
 **The add bar's box is where a new person starts, so it reads as a box at first sight.**
 It has a field's frame, 44 px tall with an 8 px radius, `background` inside it and the focus ring round the whole of it, and its hint is in `foreground`.
@@ -1065,7 +1100,7 @@ What has no place kept, such as a link copied elsewhere, waits while a button of
 **Compact state markers are an icon with a hint**, not a text pill: the hint opens on hover and on keyboard focus, and the icon's accessible name carries the meaning.
 On a phone, where nothing hovers, a marker that matters shows its words.
 Inside a control the user picks, such as a format's card in the quality grid, a marker is short words instead, since no hint can open inside a control the keyboard is on.
-Where words don't fit, the marker stays: in a list row, such as a profile's, the row's own hint names it; in a grid, such as the quality grid's dot, a line above the grid says what it marks.
+Where words don't fit, the marker stays: in a list row, such as a profile's, the row's own hint names it; in a grid, such as the quality grid's dot, Why this pick? over the grid says what it marks.
 
 **Labels say what happens.**
 Delete on what the user made, Hide on what Arroxy ships.

@@ -1398,6 +1398,56 @@ it.effect(
     }),
 );
 
+it.effect(
+  "the download bar keeps Audio only beside a video profile until the person picks their own up to three, each device's apart, and a hidden one is back in its place once shown again",
+  () =>
+    Effect.gen(function* () {
+      const { settings, device, one, profile, remove, setActive, sql } = yield* setup;
+      yield* sql`INSERT INTO settings_devices (id, name, active_profile) VALUES ('d_phone', 'Phone', 'builtin.1080p')`;
+      const pick = (keys: ReadonlyArray<string> | null, id = device) =>
+        one([{ ref: { _tag: "device", id }, patch: { quickProfiles: keys } as never }]);
+      const quick = (id = device) =>
+        Effect.map(settings.deviceRecord(id, device), (r) => {
+          expect(Result.isSuccess(decodeStrict(AnyRecord, r))).toBe(true);
+          const at = (k: "spec" | "shipped") =>
+            (r![k] as { readonly quickProfiles?: ReadonlyArray<string> }).quickProfiles;
+          return at("spec") ?? at("shipped");
+        });
+      expect(yield* quick()).toEqual(["builtin.audio"]);
+      yield* setActive("builtin.audio");
+      expect(yield* quick()).toEqual(["builtin.1080p"]);
+      yield* setActive("builtin.1080p");
+
+      yield* profile("mine", { new: true, name: "Mine" });
+      expect(yield* pick(["builtin.2160p", "mine", "builtin.audio"])).toMatchObject({
+        outcome: "changed",
+        changed: [["quickProfiles"]],
+      });
+      expect(yield* quick()).toEqual(["builtin.2160p", "mine", "builtin.audio"]);
+
+      expect(yield* quick("d_phone")).toEqual(["builtin.audio"]);
+
+      yield* remove("mine");
+      expect(yield* quick()).toEqual(["builtin.2160p", "builtin.audio"]);
+      expect(yield* pick(["mine"])).toMatchObject({
+        outcome: "refused",
+        skipped: [{ code: "profile_removed", params: { key: "mine" } }],
+      });
+      yield* profile("mine", { restore: true });
+      expect(yield* quick()).toEqual(["builtin.2160p", "mine", "builtin.audio"]);
+      // One unpinned meanwhile takes no removed one with it, which the client can't see.
+      yield* remove("mine");
+      yield* pick(["builtin.audio"]);
+      yield* profile("mine", { restore: true });
+      expect(yield* quick()).toEqual(["builtin.audio", "mine"]);
+
+      yield* pick([]);
+      expect(yield* quick()).toEqual([]);
+      yield* pick(null);
+      expect(yield* quick()).toEqual(["builtin.audio"]);
+    }),
+);
+
 it.effect("keeps a device's preferences and locale, and the language an add resolves", () =>
   Effect.gen(function* () {
     const { settings, device, one, sql } = yield* setup;
@@ -1419,6 +1469,7 @@ it.effect("keeps a device's preferences and locale, and the language an add reso
           downloadsPosition: "over",
           sidebarOrder: ["explore", "downloads"],
           sidebarHidden: ["agents", "community"],
+          chooseOrder: ["pinned", "picture", "pinned"],
           accent: 293,
           font: "Georgia",
           textSize: 16,
@@ -1457,6 +1508,7 @@ it.effect("keeps a device's preferences and locale, and the language an add reso
         downloadsPosition: "over",
         sidebarOrder: ["explore", "downloads"],
         sidebarHidden: ["agents", "community"],
+        chooseOrder: ["pinned", "picture"],
         accent: 293,
         font: "Georgia",
         textSize: 16,
@@ -1470,10 +1522,13 @@ it.effect("keeps a device's preferences and locale, and the language an add reso
     // An entry only a newer Arroxy has, left by it in the same database, is skipped: sent, it
     // would have the whole record refused, every other preference with it.
     yield* sql`
-      UPDATE settings_devices SET sidebar_order = '["smell","explore"]', sidebar_hidden = '["smell"]'
+      UPDATE settings_devices SET sidebar_order = '["smell","explore"]', sidebar_hidden = '["smell"]',
+        choose_order = '["smell","pinned"]'
       WHERE id = ${device}`;
     const newer = yield* settings.deviceRecord(device, "other");
-    expect(newer).toMatchObject({ spec: { theme: "dark", sidebarOrder: ["explore"] } });
+    expect(newer).toMatchObject({
+      spec: { theme: "dark", sidebarOrder: ["explore"], chooseOrder: ["pinned"] },
+    });
     expect(newer).not.toHaveProperty("spec.sidebarHidden");
     expect(Result.isSuccess(decodeStrict(AnyRecord, newer))).toBe(true);
   }),

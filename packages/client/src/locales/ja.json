@@ -188,7 +188,6 @@
     "star_ask": "Arroxyを気に入っていただけていますか？GitHubでスターを付けていただくと、ほかの人が見つけやすくなります。",
     "tip": "Arroxy でできることについてのヒント",
     "usage_reports_on": "匿名の使用状況レポートはオンです。Arroxy は、自身のバージョン、インストールの方法と時期、お使いのシステムと言語、各サイトでのダウンロードの成功頻度、失敗した場合の理由、ログインの有無、サイトがどう応答したか、サイトが求めたものを Arroxy が持っていたかどうか、ツールのセットアップの結果を送信します。使い方については、機能や設定などの名称だけを送信します。対象は、使用した機能とボタン（コマンドラインや AI エージェントアプリを含む）、ダウンロードしたものの種類（動画、音声、画像、その他のファイル。その他のファイルについては ZIP や PDF などの形式も送信しますが、ファイル名は決して送信しません）、変更した設定、Arroxy からのお願い（GitHub でスターを付ける、フィードバックを送るなど）が表示されたかどうかと、それに応じたかどうかです。Arroxy のサーバーでは、ご利用の国も国別の集計に含めます。使用状況レポートに、リンク、ファイル、ログイン情報、設定の値が含まれることは一切ありません",
-    "terms_unanswered": "Arroxy の用途と、ご自身の責任となることについての説明を読むまで、新しいダウンロードは待機します{updated, select, true {。すでに追加したダウンロードは引き続き実行されます} other {}}",
     "download_folder_unanswered": "ダウンロードの保存先はどこにしますか？回答するまで、各ダウンロードは種類に応じて普段使うフォルダー（ビデオやミュージックなど）に保存されます",
     "start_at_login_unanswered": "ログイン時に Arroxy を開きますか？有効にすると、自分で開かなくてもダウンロードが続行されます。回答するまで、ログイン時には起動しません",
     "profile_removed_active": "{count, plural, other {このプロファイルを使っていた#台のデバイスは、現在{profile}を使用しています}}",
@@ -233,7 +232,10 @@
     "switches_everywhere": "{name} は、ターミナルも含め、このコンピューターのすべての場所で新しいアカウントを使うようになります",
     "sign_in_stays": "{name} からログアウトできなかったため、ログイン情報がまだこのコンピューターに残っています。プログラムが再び動作するようになってから Arroxy を起動し直すと、ログアウトされます",
     "in_own_folder": "自分のフォルダーに {file} としてすでにあるため、ダウンロードしませんでした",
-    "note_saved": "メモに保存しました：{path}"
+    "note_saved": "メモに保存しました：{path}",
+    "telegram_key_gone": "Telegram ボットが動作しなくなりました：Telegram がボットのキーを受け付けなくなりました。",
+    "telegram_bot_taken": "Telegram ボットが動作しなくなりました：別のプログラムがこのボットを使用しています。",
+    "telegram_bot_stopped": "Telegram でボットを停止したため、ボットからメッセージを送れません。"
   },
   "hold": {
     "slot": "{resource, select, network {ダウンロード} probe {解析} cpu {CPU} gpu {GPU} upload {アップロード} other {{resource}}}の枠が空くのを待っています",
@@ -599,7 +601,13 @@
     "remove_folder": "ライブラリから外す（ファイルは残ります）",
     "save_note": "メモに保存",
     "open_note": "メモを開く",
-    "play_file": "Arroxy で再生"
+    "play_file": "Arroxy で再生",
+    "new_telegram_code": "新しいコードを作成",
+    "telegram_try_now": "今すぐ再試行",
+    "disconnect_telegram": "接続を解除",
+    "test_webhook": "テストを送信",
+    "remove_webhook": "アドレスを削除",
+    "show_telegram": "対処方法を見る"
   },
   "action_on": {
     "add": {
@@ -692,6 +700,8 @@
     "size_unconfirmed": "{paused, select, true {{known, select, true {{count, number} 件のダウンロードが一時停止状態で追加されます} other {多数または件数不明のダウンロードが一時停止状態で追加されます}}} other {{known, select, true {{count, number} 件のダウンロードが開始されます} other {多数または件数不明のダウンロードが開始されます}}}}：先に確認してください",
     "rework_refused": "元のファイルから再作成できません：{why, select, not_found {Arroxy が保存した場所にファイルがありません} deleted {出力ファイルは削除されています} changed {ファイルがその後変更されています} unread {ファイルに Arroxy が把握していない内容が含まれており、再作成するとその内容が失われます} cut {ファイルはすでにカットされています} nothing {再作成するものがありません} other_task {そのファイルは別のダウンロードが作成したものです} split {チャプターごとに分割されています} one_track {選んだファイルの種類には音声トラックを 1 本しか保存できませんが、このファイルには複数あります。M4A など、すべてのトラックを保存できる種類を選んでください} other {{why}}}",
     "not_settable": "ここでは設定できません",
+    "telegram_key_refused": "Telegram はこのキーを認識できません。BotFather のメッセージからキー全体をコピーしてください。",
+    "telegram_unreachable": "現在 Telegram に接続できません。",
     "no_answer_through": "{address} 経由でも {site} から応答がありませんでした。何も変更していません",
     "want_in_batch": "managedBy バッチは wants を書き込みません",
     "with_add_only": "作成元の追加と一緒にしか削除できません",
@@ -794,7 +804,7 @@
     "hint": {
       "settings": "設定と組み込みプロファイルが Arroxy の初期状態になります。フォルダー、プロキシ、「常に 1 つのプロファイル」、使用状況レポートの選択、「ログイン時に Arroxy を開く」は残ります。この操作は元に戻せません。",
       "profiles": "自分で作成したプロファイルです。後で 1 つずつ復元できます。",
-      "sign_ins": "{sites, plural, =0 {{settings, plural, =0 {} other {ログインに関する設定とサイトのキーは失われます。}}} other {Arroxy は各サイトからログアウトし、そのログイン情報を破棄します。{settings, plural, =0 {} other {ログインに関する設定とサイトのキーも失われます。}}}}{services, plural, =0 {} other {設定した AI サービスは、キーも含めて失われます。}}この操作は元に戻せません。",
+      "sign_ins": "{sites, plural, =0 {{settings, plural, =0 {} other {ログインに関する設定とサイトのキーは失われます。}}} other {Arroxy は各サイトからログアウトし、そのログイン情報を破棄します。{settings, plural, =0 {} other {ログインに関する設定とサイトのキーも失われます。}}}}{services, plural, =0 {} other {設定した AI サービスは、キーも含めて失われます。}}{telegram, select, true {Telegram ボットは接続が解除され、キーも失われます。} other {}}{webAddress, select, true {Arroxy が呼び出す Web アドレスは失われます。} other {}}この操作は元に戻せません。",
       "downloads": "リストは空になります。{running, plural, =0 {} other {実行中のダウンロード # 件が停止します。}}{unfinished, plural, =0 {} other {未完了のファイル # 件が削除されます。}}この操作は元に戻せません。",
       "none": "リセットする内容はありません。"
     },
@@ -845,7 +855,6 @@
     "title": "はじめる前に",
     "title_updated": "続ける前に",
     "lead": "Arroxy の用途と、ご自身の責任となることについて。",
-    "lead_updated": "このバージョンでは、Arroxy の用途と、ご自身の責任となることについての説明が加わりました。すでに追加したダウンロードは引き続き実行され、新しいダウンロードは待機します。",
     "point": {
       "for": "ダウンロードする権利があるコンテンツのためのアプリです",
       "for_text": "ご自身のコンテンツ、誰でもコピーできるもの、そして権利者、サイト、または法律によってダウンロードが認められているものが対象です。それ以外のものには Arroxy を使わないでください。",
@@ -1685,6 +1694,7 @@
       "searchEngine": "検索エンジン",
       "searchOn": "検索に使うサイト",
       "downloadsSide": "「ダウンロード」パネルの左右の位置",
+      "quickProfiles": "リンク入力バーのプロファイル",
       "downloadsPosition": "「ダウンロード」パネルの表示方法",
       "sidebarOrder": "サイドバーの項目",
       "notifications": "Arroxy が確認や対応を求めるときに通知する",
@@ -2389,7 +2399,7 @@
       "olderCore": "実行中の Arroxy のコアはこのコマンドより古いバージョンです。Arroxy を終了してからもう一度開き、コアのバージョンをこのコマンドとそろえてください。"
     },
     "fixed": {
-      "keyOnCommandLine": "サイトのキーはコマンドラインに書かないでください。シェル履歴やプロセス一覧に残ります。代わりに呼び出しの JSON を stdin で渡してください：{command}",
+      "keyOnCommandLine": "キーや Webhook のアドレスはコマンドラインに書かないでください。シェル履歴やプロセス一覧に残ります。代わりに呼び出しの JSON を stdin で渡してください：{command}",
       "notJson": "有効な JSON ではありません：{line} 行目、{column} 列目に構文エラーがあります",
       "notJsonNested": "有効な JSON ではありません。入れ子が深すぎるため、構文エラーの位置を特定できません",
       "emptyJson": "送信する JSON がありません：ペイロードが空です",
@@ -2508,11 +2518,6 @@
     "reset": {
       "commands": "リセットする内容をフラグで指定してください：--settings、--profiles、--sign-ins、--downloads。",
       "needsYes": "何もリセットされていません。確認なしでリセットするには --yes を付けてください"
-    },
-    "terms": {
-      "started": "ありがとうございます。新しいダウンロードを開始します。",
-      "standing": "理解したと回答済みのため、新しいダウンロードは開始されます。",
-      "unread": "理解したと回答するまで、新しいダウンロードは待機します。次を実行してください：{command}"
     },
     "goBack": {
       "noWayBack": "この Arroxy は以前の Arroxy に上書きしてインストールされていないため、戻せるバージョンはありません。",
@@ -2676,7 +2681,8 @@
       "updateDownload": "{intro, select, no {} other {バージョン {version} が公開されました。}}アップデートするには、{link} からダウンロードしてください",
       "updateOther": "{intro, select, no {} other {バージョン {version} が公開されました。}}{how}",
       "updatePortable": "{state, select, downloading {バージョン {version} をダウンロードしています。} ready {バージョン {version} のインストーラーをダウンロードしました。インストールするには、Arroxy のウィンドウから Arroxy を再起動してください。} saved {Arroxy {version} は、Arroxy が動作しているコンピューターの「ダウンロード」フォルダーにあります。そのコンピューターで開いてから、古いファイルを削除してください。} other {{intro, select, no {} other {バージョン {version} が公開されました。}}ポータブル版は自動ではアップデートされません。インストール版に切り替えるか、新しいファイルをダウンロードしてください。}}",
-      "folderFilesStay": "ライブラリには表示されなくなりました。ファイルとメモは元の場所にそのまま残っています。このフォルダーの再生の記録は、Arroxy から消去されました"
+      "folderFilesStay": "ライブラリには表示されなくなりました。ファイルとメモは元の場所にそのまま残っています。このフォルダーの再生の記録は、Arroxy から消去されました",
+      "showTelegram": "対処方法を見る：{command}"
     },
     "follow": {
       "leftByList": "{titled, select, true {「{title}」は} other {このダウンロードは}}リストの対象外になりました{known, select, true {：{why}} other {}}",
@@ -2887,6 +2893,39 @@
       "second": "{ai} の別のアカウント",
       "elsewhere": "{address}（別のコンピューター）",
       "cloud": "{model}（クラウド、料金がかかる場合あり）"
+    },
+    "telegram": {
+      "none": "接続しているボットはありません。Telegram の BotFather（{page}）でボットを作成してから、次を実行してください：{command}",
+      "connecting": "{name} は、ボットのチャットで「開始」が押されるのを待っています。そのためのコードを作成するには：{command}",
+      "works": "{name} は接続済みで、{person} さん以外には応答しません",
+      "connected": "接続しました。{name} は {person} さん以外には応答しません。",
+      "newKey": "新しいキーを設定するには：{command}",
+      "open": "スマートフォンまたはこのコンピューターで次を開き、「開始」を押してください：{link}\nまたは、ボットに次を送信してください：{text}\nコードは 1 回限り、10 分間有効です。操作を待っています…",
+      "passed": "時間内に「開始」が押されませんでした。別のコードを作成するには：{command}",
+      "keyPrompt": "BotFather（{page}）が発行したボットのキー（入力内容は表示されません）： ",
+      "badNight": "--night には、22-8 のように 1 日のうちの 2 つの時刻を指定するか、off を指定してください",
+      "nothingSet": "変更する項目が指定されていません。指定できる項目を確認するには：{command}",
+      "noBot": "まだボットが接続されていません。先に接続してください：{command}",
+      "oneProfile": "ボットに送ったリンクには、すべて {profile} を使います",
+      "byLink": "各リンクには {command} で表示されるプロファイルを使い、それ以外のリンクにはすべて {profile} を使います"
+    },
+    "webhook": {
+      "none": "呼び出すアドレスが設定されていません。指定するには：{command}",
+      "noCall": "今後、このアドレスを呼び出します",
+      "last": {
+        "taken": "前回の呼び出しは届きました：応答は {status} でした",
+        "refused": "前回の呼び出しは拒否されました：応答は {status} でした。ダウンロードに関する呼び出しは、1 日の間再試行されます。",
+        "unreachable": "アドレスから応答がありませんでした。ダウンロードに関する呼び出しは、1 日の間再試行されます。"
+      },
+      "waiting": "{count, plural, other {まだ届いていない呼び出しが # 件あります}}",
+      "unencrypted": "https ではなく http で始まるため、Arroxy がそこに送る内容を通信経路上の第三者が読み取れます",
+      "done": "ダウンロードが完了したとき：{on, select, on {オン} other {オフ}}",
+      "failed": "ダウンロードに失敗したとき：{on, select, on {オン} other {オフ}}",
+      "needsYou": "ダウンロードで操作が必要なとき：{on, select, on {オン} other {オフ}}",
+      "prompt": "呼び出す Web アドレス（入力内容は表示されません）： ",
+      "nothing": "アドレスが指定されていません。プロンプトで入力するか、--stdin でパイプしてください",
+      "fromStdin": "入力を求めずに、標準入力（stdin）からアドレスを読み取る",
+      "onCommandLine": "アドレスには秘密の情報が含まれることが多いため、コマンドラインに書かないでください。シェル履歴やプロセス一覧に残ります。パイプで渡すか、プロンプトで入力してください：{command}"
     }
   },
   "refusal": {
@@ -2914,6 +2953,7 @@
     "bytes": "0 以上のバイト数",
     "bytes_per_second": "0 より大きい 1 秒あたりのバイト数",
     "count_one_or_more": "1 以上の個数",
+    "hour": "時刻（0～23 時）",
     "count": "0 以上の個数",
     "sequence_number": "0 以上のバージョン連番",
     "number_above_zero": "0 より大きい数値",
@@ -2941,6 +2981,7 @@
     "contact_at_most_characters": "{max} 文字以内の連絡先",
     "search_words": "半角スペース 1 つずつで区切った語句（前後にスペースなし）",
     "search_words_at_most_characters": "全体で {max} 文字以内の検索語句",
+    "quick_profiles": "{most} 件以下のプロファイルのリスト",
     "at_most_screenshots": "最大 {max} 枚のスクリーンショット",
     "at_most_one_of": "{names} のうち 1 つまで",
     "field_or_part": "{fields}のいずれか、またはそのいずれかの一部を示すドット区切りのパス（例：{example}）",
@@ -2956,5 +2997,179 @@
     "pictures": "{profile}（画像しかないため）",
     "sound": "{profile}（音声しかないため）",
     "every": "{profile}（すべてのリンク用のプロファイル）"
+  },
+  "telegram": {
+    "connected": "コンピューターの Arroxy に接続しました。",
+    "connected_how": "リンクを送るか、このチャットに共有してください。コンピューターにダウンロードします。\n\nArroxy が終了している間、リンクは最長 1 日待機します。\nこのボットは、あなた以外には応答しません。",
+    "code_passed": "このコードは期限切れです。コンピューターの Arroxy で「Telegram ボット」のページを開いて新しいコードを作成し、そのコードでこのボットを開いてください。",
+    "help": "リンクを送るか、このチャットに共有してください。コンピューターにダウンロードします。",
+    "did_you_mean": "もしかして：{command}",
+    "looking": "リンクを解析中…",
+    "failed": "❌ {title} をダウンロードできませんでした",
+    "cancelled": "キャンセルしました。",
+    "have": "{title} はすでに入手済みです。",
+    "have_copy": "すでに入手済みです。ダウンロードすると 2 つ目のコピーになります。",
+    "try_again": "再試行",
+    "after_all": "やっぱりダウンロード",
+    "again": "もう一度ダウンロード",
+    "drop": "このダウンロードをキャンセル",
+    "sign_in_there": "ログインはコンピューターで行います：Arroxy の「サイト」› {site}。パスワードは絶対にここに送らないでください。\n{count, plural, other {待機中のダウンロードは、ログインすると自動的に始まります。}}",
+    "sign_in_may_help": "{site} にログインすると解決するかもしれません。ログインはコンピューターで行います：Arroxy の「サイト」› {site}。パスワードは絶対にここに送らないでください。",
+    "tries_at": "{why}。Arroxy が自動で再試行します：{at}。",
+    "if_it_keeps": "何度も続く場合は、コンピューターで次をお試しください：",
+    "keeps": {
+      "network": "• VPN をオフにするか、別のネットワークを試す",
+      "sign_in": "• {site} に一度ログインする：Arroxy の「サイト」› {site}。その後は、{site} でログインを求められると、Arroxy がそのログイン情報を自動で使います",
+      "use_sign_in": "• Arroxy でのログイン情報の使い方を確認する：Arroxy の「サイト」› {site}",
+      "other": "• Arroxy で：{what}"
+    },
+    "at_its_site": "この操作はコンピューターで行います：Arroxy の「サイト」› {site}。",
+    "there": "コンピューターの Arroxy で：{what}",
+    "share_there": "Arroxy の Flatpak 版は「{folder}」フォルダーにアクセスできません。共有する方法は、コンピューターの Arroxy に表示されます。",
+    "proxy_there": "Arroxy はプロキシ経由で接続できません。コンピューターの Arroxy で確認してください。",
+    "terms_there": "コンピューターで Arroxy を開いて、説明を読んでください。{count, plural, other {待機中のダウンロードは、その後自動的に始まります。}}",
+    "already": "すでに「ダウンロード」にあるため、二重にはダウンロードしません。",
+    "already_asks": "このリンクは前にも送信されています。回答を待っています：",
+    "and_more": "{count, plural, other {そのメッセージのほかのリンク # 件も「ダウンロード」にあります。}}",
+    "gone": "この操作はもうできません。",
+    "removed": "「ダウンロード」にはもうありません。",
+    "done": "✅ {title} のダウンロードが完了しました",
+    "done_in": "コンピューターの「{folder}」フォルダーにあります",
+    "done_inside": "保存先は「{folder}」フォルダーです",
+    "list_done": "{failed, plural, =0 {{done, plural, =1 {コンピューターにあります。} other {# 件すべてがコンピューターにあります。}}} other {{done, plural, other {コンピューターにあるのは # 件}}、ダウンロードできなかったのは # 件です。}}",
+    "many_done": "✅ {count, plural, other {# 件のダウンロード}}が完了しました",
+    "many_failed": "❌ {count, plural, other {# 件}}をダウンロードできませんでした",
+    "show_them": "一覧を表示",
+    "more": "ほか {count, number} 件",
+    "menu": {
+      "status": "ダウンロード",
+      "profile": "プロファイル",
+      "settings": "設定",
+      "pause": "すべて一時停止",
+      "resume": "再開"
+    },
+    "not_downloaded": "ダウンロードしませんでした。",
+    "not_now": "今はしない",
+    "back": "戻る",
+    "which": "どのプロファイルを使いますか？",
+    "which_again": "どのプロファイルを使いますか？選んだプロファイルで最初からやり直します。",
+    "which_for_all": "すべてのダウンロードにどのプロファイルを使いますか？",
+    "which_copy": "2 つ目のコピーにどのプロファイルを使いますか？",
+    "which_for_every": "送るリンクすべてにどのプロファイルを使いますか？",
+    "which_for_rest": "「その他すべて」にどのプロファイルを使いますか？",
+    "nothing_more": "追加のダウンロードはしませんでした。",
+    "profile_is": "プロファイル：{profile}",
+    "another_profile": "別のプロファイル",
+    "all_profiles": "すべてのプロファイル…",
+    "change_rest": "「その他すべて」を変更",
+    "with_another": "別のプロファイルでダウンロード",
+    "always_for": "{site} では常にこれを使う",
+    "from_now": "今後、{site} のリンクには {title} を使います。Arroxy のウィンドウでも同じです。",
+    "undo": "元に戻す",
+    "undone": "元に戻しました。{site} のリンクには、以前と同じプロファイルを使います。",
+    "asks": "選択が必要です：{what}",
+    "opened_at": "送ったリンクは、この中の 1 本です：{title}",
+    "just_that": "その動画のみ",
+    "choose": "個別に選ぶ…",
+    "choose_how": "ダウンロードしたいものをタップしてください。",
+    "choose_rest": "{count, plural, other {ここに表示されるのは先頭の # 件だけです。}}ほかのものから選ぶには、コンピューターで Arroxy を開いてください。",
+    "have_it": "入手済み",
+    "download_chosen": "{count, plural, =1 {これをダウンロード} other {選んだ # 件をダウンロード}}",
+    "asks_there": "チャットでは表示できない質問があります：{what}。コンピューターの Arroxy で回答してください。ダウンロードは待機します。",
+    "these": "選んだものを使う",
+    "all_of_it": "すべて",
+    "first": "先頭 {count} 件",
+    "only_first": "先頭の {count} 件のみ",
+    "download_as": "ダウンロード：{as}",
+    "download_all": "すべてダウンロード",
+    "download_these": "{count, plural, =1 {ダウンロード} other {# 件すべてダウンロード}}",
+    "download_other": "{count, plural, other {残りの # 件をダウンロード}}",
+    "have_some": "{count, plural, other {このうち # 件はすでに入手済みです。}}",
+    "have_all": "{count, plural, =1 {すでに入手済みです。} other {# 件すべて入手済みです。}}",
+    "none_fits": "この中に、{profile} でダウンロードできるアイテムはありません。別のプロファイルを選んでください。",
+    "items": "{count, plural, other {# {entryWord, select, videos {本の動画} tracks {曲} posts {件の投稿} other {件のアイテム}}}}",
+    "so_many": "{count, plural, other {# 件のダウンロードを開始します。続行しますか？}}",
+    "so_many_unknown": "このリストは件数がわからず、数千件になる可能性もあります。続行しますか？",
+    "start_them": "はい、ダウンロードする",
+    "try_those": "{count, plural, other {その # 件を再試行}}",
+    "trying": "{count, plural, other {# 件のダウンロードを再試行しています。}}",
+    "many_wait": "{count, plural, other {# 件のダウンロードが待機中です}}",
+    "many_need": "{count, plural, other {対応が必要なものが # 件あります}}",
+    "paused_now": "⏸ ダウンロードは一時停止中です。",
+    "nothing_sent": "送ったリンクに、未完了のものはありません。",
+    "groups": {
+      "needs_you": "要対応",
+      "downloading": "ダウンロード中",
+      "paused": "一時停止中",
+      "tries_again": "自動で再試行",
+      "in_line": "順番待ち"
+    },
+    "entry": "• {name}：{how}",
+    "others": "{count, plural, other {ほかに、Arroxy の別の場所で追加されたものが # 件あります。}}",
+    "paused_all": "⏸ コンピューターで追加したものも含め、すべてのダウンロードを一時停止しました。",
+    "resumed": "▶ ダウンロードを再開しました。",
+    "settings_how": "変更したい設定をタップしてください。",
+    "is": "{what}：{value}",
+    "option": "• {name}：{says}",
+    "asksFirst": {
+      "title": "ダウンロード前に確認",
+      "short": "事前に確認",
+      "says": "ボットがプロファイルと動画の本数を示し、タップされるまで待ちます。",
+      "lists": "再生リストのみ",
+      "always": "常に",
+      "never": "しない",
+      "never_says": "その場合、再生リストからは「再生リストとチャンネル」で設定した数の動画をダウンロードします。"
+    },
+    "about": {
+      "title": "通知の対象",
+      "sent": "自分が送ったもの",
+      "all": "すべてのダウンロード",
+      "all_says": "コンピューターで追加したものも含みます。その場合、すべてのタイトルが Telegram 側からも見えるようになります。"
+    },
+    "progress": {
+      "title": "進行状況のメッセージ",
+      "says": "ダウンロードが完了した後の扱いです。",
+      "delete": "削除",
+      "keep": "残す"
+    },
+    "night": {
+      "title": "夜間",
+      "off": "通知音あり",
+      "on": "通知音なし",
+      "on_says": "Arroxy が動作しているコンピューターの時計に従います。"
+    },
+    "night_between": "通知音なし（{from}～{to}）",
+    "from": "{at} から",
+    "until": "{at} まで",
+    "quiet_from": "何時から通知音を消しますか？",
+    "quiet_until": "何時まで通知音を消しますか？",
+    "profile": "プロファイル",
+    "by_link": "リンクに応じて",
+    "by_link_again": "「リンクに応じて」に戻す",
+    "one_profile": "常に 1 つのプロファイル",
+    "profile_every": "送ったリンクすべてに {title} を使います。",
+    "profile_by_link": "送ったリンクには、Arroxy でそのリンクに設定されているプロファイルを使います：",
+    "profile_line": "• {what}：{title}",
+    "kind_music": "音楽",
+    "kind_podcasts": "ポッドキャスト",
+    "everything_else": "その他すべて",
+    "trouble": {
+      "key": {
+        "title": "Telegram がこのボットのキーを受け付けなくなりました",
+        "body": "キーが新しいものに変わったか、ボットが削除されています。BotFather で発行された新しいキーを貼り付けてください。接続は維持されます。"
+      },
+      "taken": {
+        "title": "別のプログラムがこのボットを使用しています",
+        "body": "別のコンピューターの Arroxy かもしれません。1 つのボットを同時に使える Arroxy は 1 つだけなので、この Arroxy 用に 2 つ目のボットを作成してください。"
+      },
+      "stopped": {
+        "title": "ボットは Telegram で停止されています",
+        "body": "ボットからメッセージを送れません。Telegram でボットを開き、「再開」を押してください。"
+      },
+      "unreachable": {
+        "title": "Telegram に接続できません",
+        "body": "Arroxy は接続の試行を続けます。一部の国やネットワークでは Telegram がブロックされています。その場合は、「設定 › ネットワーク」でプロキシを設定するのが有効です。"
+      }
+    }
   }
 }

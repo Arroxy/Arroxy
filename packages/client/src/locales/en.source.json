@@ -691,8 +691,12 @@
       "note": "Notice confirming anonymous usage reports are on. It says what is sent: the version; how and when Arroxy was installed (the way, such as an installer or a package manager, and roughly how long ago); the system and language; for each site roughly how often downloads worked there, why some of them failed (only the sort of reason, such as the connection or a needed sign-in), and whether the person was signed in there; how the site answered (the same site: for example, it served the download, asked Arroxy to slow down or refused it), and whether Arroxy had what the site asked it for (programs exchange it: the person never sees it or gives it); and how setting up Arroxy's own tools (the programs it runs, such as yt-dlp) went. Then how the person uses Arroxy, where \"by name only\" covers all that follows: only names are sent, of the features and buttons they used (the command line and AI agent apps such as Claude or Cursor count as features), of the sorts of things they downloaded (video, sound, pictures, or any other files, and of those other files alone their type, such as ZIP or PDF, never which ones), of the settings they changed, and of the requests Arroxy itself makes of the person: whether one came up in the window, and whether the person said yes to it (\"got a yes\"). The server the reports reach also counts countries, from the connection. Keep it short. The reports never hold links, files, sign-ins or a setting's value: say it of the reports, not of Arroxy, since feedback can carry links."
     },
     "terms_unanswered": {
-      "text": "New downloads wait until you have read what Arroxy is for and what is up to you{updated, select, true {. Downloads you already added keep running} other {}}",
-      "note": "Notice in the list of messages while nobody has read the page that says what Arroxy is for and what is up to the person, which must be read once before anything new downloads. {updated} is true for someone who used Arroxy before this page existed. The button beside it, or a command, shows the page."
+      "text": "Downloads you add in Arroxy's window wait until you have read what Arroxy is for and what is up to you{updated, select, true {. Downloads you already added keep running} other {}}",
+      "note": "Notice in the window's list of messages while nobody has read the page that says what Arroxy is for and what is up to the person, which must be read once before anything added in the window downloads. {updated} is true for someone who used Arroxy before this page existed. The button beside it shows the page."
+    },
+    "terms_note": {
+      "text": "By using Arroxy, you agree to download only what you have the right to. Full terms: {page}",
+      "note": "Shown once, in a terminal or by an AI agent, under the first download added there. It asks nothing. {page} is a web address and stays as it is."
     },
     "download_folder_unanswered": {
       "text": "Where should downloads go? Until you answer, each goes to your usual folder for its kind, such as your videos or music folder",
@@ -873,6 +877,18 @@
     "note_saved": {
       "text": "Saved in your notes: {path}",
       "note": "Notice after words, a picture or a part of a video were saved to the person's notes. {path} is the note's file."
+    },
+    "telegram_key_gone": {
+      "text": "Your Telegram bot stopped working: Telegram no longer takes its key.",
+      "note": "Notice at the top of the downloads, about the person's own Telegram bot, which takes links and writes back: they made another key for it or deleted it in Telegram. A button beside it leads to what to do."
+    },
+    "telegram_bot_taken": {
+      "text": "Your Telegram bot stopped working: another program uses it.",
+      "note": "Notice at the top of the downloads, about the person's own Telegram bot, which takes links and writes back: another program, such as Arroxy on another computer, now receives its messages. A button beside it leads to what to do."
+    },
+    "telegram_bot_stopped": {
+      "text": "You stopped your bot in Telegram, so it can't write to you.",
+      "note": "Notice at the top of the downloads, about the person's own Telegram bot, which takes links and writes back: they pressed Stop or blocked it in Telegram. A button beside it leads to what to do."
     }
   },
   "hold": {
@@ -2288,6 +2304,30 @@
     "play_file": {
       "text": "Play in Arroxy",
       "note": "Button or menu line on a video or a sound file; plays it in Arroxy's own window, not in another app."
+    },
+    "new_telegram_code": {
+      "text": "Make a new code",
+      "note": "Action on the person's own Telegram bot, which takes links they send it and writes back. The code is what the person sends the bot to connect; the one before stops working."
+    },
+    "telegram_try_now": {
+      "text": "Try now",
+      "note": "Action on the person's own Telegram bot, which takes links they send it and writes back. Asks Telegram again at once, after it couldn't be reached or another program used the bot."
+    },
+    "disconnect_telegram": {
+      "text": "Disconnect",
+      "note": "Action on the person's own Telegram bot, which takes links they send it and writes back. Arroxy forgets the bot and its key; the bot itself stays in Telegram."
+    },
+    "test_webhook": {
+      "text": "Send a test",
+      "note": "Action on a web address of the person's own that Arroxy calls when a download ends. Calls it once now."
+    },
+    "remove_webhook": {
+      "text": "Remove the address",
+      "note": "Action on a web address of the person's own that Arroxy calls when a download ends. Arroxy forgets it and calls it no more."
+    },
+    "show_telegram": {
+      "text": "See what to do",
+      "note": "Button on a notice that the person's own Telegram bot stopped working. Opens its page in Settings, which says what happened and how to put it right."
     }
   },
   "action_on": {
@@ -2596,6 +2636,14 @@
     "not_settable": {
       "text": "Not settable here",
       "note": "Reason a setting change was refused: that setting cannot be changed from this place."
+    },
+    "telegram_key_refused": {
+      "text": "Telegram doesn't know this key. Copy it whole from BotFather's message.",
+      "note": "Why a Telegram bot wasn't connected: the secret key the person pasted is wrong. BotFather is the name of Telegram's own bot that gives keys, and stays as it is."
+    },
+    "telegram_unreachable": {
+      "text": "Telegram can't be reached now.",
+      "note": "Why a Telegram bot wasn't connected: Telegram gave no answer."
     },
     "no_answer_through": {
       "text": "No answer from {site} through {address} either. Nothing was changed",
@@ -2980,8 +3028,8 @@
         "note": "Line under the My own profiles checkbox in the question that resets the app: the profiles go, and each can be brought back from the profiles screen."
       },
       "sign_ins": {
-        "text": "{sites, plural, =0 {{settings, plural, =0 {} other {Your sign-in settings and site keys go.}}} other {Arroxy signs out of each and forgets it.{settings, plural, =0 {} other { Your sign-in settings and site keys go too.}}}}{services, plural, =0 {} one { The AI service you set up goes, its key with it.} other { The AI services you set up go, their keys with them.}} Can't be undone.",
-        "note": "Line under the Sign-ins checkbox in the question that resets the app. {sites} is how many sites it is signed in to; each: every one of them. {settings} is how many settings about sign-ins the person changed, such as the browser or cookies file they come from or a site's own key; that sentence is left out at 0. {services} is how many AI services the person set up, such as OpenAI with their own key; that sentence is left out at 0. Keep the space at the start of each sentence that has one."
+        "text": "{sites, plural, =0 {{settings, plural, =0 {} other {Your sign-in settings and site keys go.}}} other {Arroxy signs out of each and forgets it.{settings, plural, =0 {} other { Your sign-in settings and site keys go too.}}}}{services, plural, =0 {} one { The AI service you set up goes, its key with it.} other { The AI services you set up go, their keys with them.}}{telegram, select, true { Your Telegram bot is disconnected, its key with it.} other {}}{webAddress, select, true { The web address Arroxy calls goes.} other {}} Can't be undone.",
+        "note": "Line under the Sign-ins checkbox in the question that resets the app. {sites} is how many sites it is signed in to; each: every one of them. {settings} is how many settings about sign-ins the person changed, such as the browser or cookies file they come from or a site's own key; that sentence is left out at 0. {services} is how many AI services the person set up, such as OpenAI with their own key; that sentence is left out at 0. {telegram} is true where the person connected a Telegram bot of their own, and {webAddress} where they gave a web address that Arroxy calls as downloads end; each sentence is left out otherwise. Keep the space at the start of each sentence that has one."
       },
       "downloads": {
         "text": "Every row goes.{running, plural, =0 {} one { # running download stops.} other { # running downloads stop.}}{unfinished, plural, =0 {} one { # unfinished file is deleted.} other { # unfinished files are deleted.}} Can't be undone.",
@@ -3127,8 +3175,8 @@
       "note": "Line under the heading Before you start."
     },
     "lead_updated": {
-      "text": "New in this version: what Arroxy is for, and what is up to you. Downloads you already added keep running; new ones wait.",
-      "note": "Line under the heading Before you go on, for someone who already used Arroxy and has just updated it."
+      "text": "New in this version: what Arroxy is for, and what is up to you. Downloads you already added keep running; new ones you add here wait.",
+      "note": "Line under the heading Before you go on, for someone who already used Arroxy and has just updated it. 'Here' is Arroxy's window: downloads added in a terminal or by an AI agent don't wait."
     },
     "point": {
       "for": {
@@ -5923,9 +5971,17 @@
         "text": "Side of the Downloads panel",
         "note": "Name of the option that says on which side of the built-in browser's page, right or left, the list of downloads stands. Shown in a list of settings to put back, and in a button's hint."
       },
+      "quickProfiles": {
+        "text": "Profiles on the download bar",
+        "note": "Name of the option that holds the profiles (saved sets of download settings, such as Audio only) a person keeps on the bar where they paste a link, beside their usual one, each picked with one press. Shown in a list of settings to put back, and in a button's hint."
+      },
       "downloadsPosition": {
         "text": "Position of the Downloads panel",
         "note": "Name of the option that says whether the list of downloads stands beside the site shown in the built-in browser or over it. Shown in a list of settings to put back, and in a button's hint."
+      },
+      "chooseOrder": {
+        "text": "Order of the Choose first panel's blocks",
+        "note": "Name of the option that holds the order of the blocks (Picture, Sound, Subtitles and so on) in the panel where a person chooses a download's formats and options before it starts. Shown in a list of settings to put back, and in a button's hint."
       },
       "sidebarOrder": {
         "text": "Entries of the sidebar",
@@ -8345,8 +8401,8 @@
     },
     "fixed": {
       "keyOnCommandLine": {
-        "text": "A site's key never goes on the command line, where shell history and process lists keep it: send the call's JSON on stdin instead: {command}",
-        "note": "Usage error on the command line when a raw call to the core carries a secret key for a website in the command itself. {command} is the same call reading its JSON from standard input, such as arroxy call edit -."
+        "text": "A key, or a webhook's address, never goes on the command line, where shell history and process lists keep it: send the call's JSON on stdin instead: {command}",
+        "note": "Usage error on the command line when a raw call to the core carries a secret, such as a key for a website or a Telegram bot, or the web address Arroxy calls as downloads end, in the command itself. {command} is the same call reading its JSON from standard input, such as arroxy call edit -."
       },
       "notJson": {
         "text": "That isn't valid JSON: it breaks at line {line}, column {column}",
@@ -8769,15 +8825,15 @@
     },
     "terms": {
       "started": {
-        "text": "Thank you. New downloads start now.",
+        "text": "Thank you. Arroxy won't ask you this again.",
         "note": "Answer of the command `arroxy terms` once the person said that they understand."
       },
       "standing": {
-        "text": "You have said that you understand, so new downloads start.",
+        "text": "You have said that you understand.",
         "note": "Last line of the command `arroxy terms` when the person had already said it."
       },
       "unread": {
-        "text": "New downloads wait until you say that you understand: run {command}",
+        "text": "To say that you understand, run {command}",
         "note": "Last line of the command `arroxy terms` where it can't ask, as in a script. {command} is a shell command and stays as it is."
       }
     },
@@ -9387,6 +9443,10 @@
       "folderFilesStay": {
         "text": "The Library no longer shows it; its files and your notes stay where they are. Arroxy forgot what was played there",
         "note": "Printed by the command line under a folder of the person's own that they took out of the Library."
+      },
+      "showTelegram": {
+        "text": "See what to do: {command}",
+        "note": "On the command line, about the person's own Telegram bot, which takes links from their phone and writes back. Under a notice that the bot stopped working. {command} is a command to copy."
       }
     },
     "follow": {
@@ -10196,6 +10256,120 @@
         "text": "{model}, in the cloud: may cost money",
         "note": "Line of a model on the command line: an app such as Ollama offers it, but it runs on the servers of the app's maker, who may charge for it. {model} is its name."
       }
+    },
+    "telegram": {
+      "none": {
+        "text": "No bot is connected. Make one at BotFather in Telegram ({page}), then: {command}",
+        "note": "On the command line, about the person's own Telegram bot, which takes links from their phone and writes back. BotFather is Telegram's own bot that makes bots; {page} its address; {command} a command to copy."
+      },
+      "connecting": {
+        "text": "{name} waits for you to press Start in it. Make a code for that: {command}",
+        "note": "On the command line, about the person's own Telegram bot, which takes links from their phone and writes back. {name} is the bot's name, such as @sams_arroxy_bot; Start is the button in Telegram; {command} a command to copy."
+      },
+      "works": {
+        "text": "{name} is connected and answers only you, {person}",
+        "note": "On the command line, about the person's own Telegram bot, which takes links from their phone and writes back. {name} is the bot's name; {person} the person's name at Telegram with their username."
+      },
+      "connected": {
+        "text": "Connected. {name} answers only you, {person}.",
+        "note": "On the command line, about the person's own Telegram bot, which takes links from their phone and writes back. Said once the person pressed Start. {name} is the bot's name; {person} the person's name at Telegram with their username."
+      },
+      "newKey": {
+        "text": "Give it the new key: {command}",
+        "note": "On the command line, about the person's own Telegram bot, which takes links from their phone and writes back. Under why it doesn't work: Telegram no longer takes its key. {command} is a command to copy."
+      },
+      "open": {
+        "text": "Open this on your phone or here, and press Start: {link}\nOr send the bot: {text}\nThe code works once, for 10 minutes. Waiting for you…",
+        "note": "On the command line, about the person's own Telegram bot, which takes links from their phone and writes back. {link} is an address, {text} a line to send, such as /start k7qf29mx0a. Start is the button in Telegram."
+      },
+      "passed": {
+        "text": "Nobody pressed Start in time. Make another code: {command}",
+        "note": "On the command line, about the person's own Telegram bot, which takes links from their phone and writes back. {command} is a command to copy."
+      },
+      "keyPrompt": {
+        "text": "The key that BotFather ({page}) gave your bot (nothing shows as you type): ",
+        "note": "On the command line, about the person's own Telegram bot, which takes links from their phone and writes back. Prompt for a secret; the typed characters are not shown. BotFather is Telegram's own bot that makes bots; {page} its address."
+      },
+      "badNight": {
+        "text": "Give --night two hours of the day, such as 22-8, or off",
+        "note": "On the command line, about the person's own Telegram bot, which takes links from their phone and writes back. Usage error. Keep --night, 22-8 and off as they are."
+      },
+      "nothingSet": {
+        "text": "Nothing to change was named. See what there is: {command}",
+        "note": "Usage error on the command line, of a command that changes settings by flags and was given none. {command} is a command to copy."
+      },
+      "noBot": {
+        "text": "No bot has been connected yet. Connect one first: {command}",
+        "note": "On the command line, about the person's own Telegram bot, which takes links from their phone and writes back. Usage error. {command} is a command to copy."
+      },
+      "oneProfile": {
+        "text": "Every link you send it gets {profile}",
+        "note": "On the command line, about the person's own Telegram bot, which takes links from their phone and writes back. {profile} is a profile (saved set of download settings) with its key in brackets."
+      },
+      "byLink": {
+        "text": "Each link gets the profile that {command} shows, and every other link {profile}",
+        "note": "On the command line, about the person's own Telegram bot, which takes links from their phone and writes back. {command} is a command to copy, which lists which links get which profile (saved set of download settings); {profile} is a profile with its key in brackets."
+      }
+    },
+    "webhook": {
+      "none": {
+        "text": "No address is called. Give one: {command}",
+        "note": "On the command line, about the web address of the person's that Arroxy calls as downloads end. {command} is a command to copy."
+      },
+      "noCall": {
+        "text": "Called from now on",
+        "note": "On the command line, about the web address of the person's that Arroxy calls as downloads end. No call has been made yet."
+      },
+      "last": {
+        "taken": {
+          "text": "The last call arrived: it answered {status}",
+          "note": "On the command line, about the web address of the person's that Arroxy calls as downloads end. {status} is the number a web server answers with, such as 200."
+        },
+        "refused": {
+          "text": "The last call was refused: it answered {status}. A download's call is tried again for a day.",
+          "note": "On the command line, about the web address of the person's that Arroxy calls as downloads end. {status} is the number a web server answers with, such as 404."
+        },
+        "unreachable": {
+          "text": "Nothing answered there. A download's call is tried again for a day.",
+          "note": "On the command line, about the web address of the person's that Arroxy calls as downloads end. "
+        }
+      },
+      "waiting": {
+        "text": "{count, plural, one {# call waits to arrive} other {# calls wait to arrive}}",
+        "note": "On the command line, about the web address of the person's that Arroxy calls as downloads end. "
+      },
+      "unencrypted": {
+        "text": "It starts with http, not https, so others on the way can read what Arroxy sends there",
+        "note": "On the command line, about the web address of the person's that Arroxy calls as downloads end. For an address outside the home network."
+      },
+      "done": {
+        "text": "When a download is done: {on, select, on {on} other {off}}",
+        "note": "On the command line, about the web address of the person's that Arroxy calls as downloads end. Whether it is called then."
+      },
+      "failed": {
+        "text": "When a download failed: {on, select, on {on} other {off}}",
+        "note": "On the command line, about the web address of the person's that Arroxy calls as downloads end. Whether it is called then."
+      },
+      "needsYou": {
+        "text": "When a download needs you: {on, select, on {on} other {off}}",
+        "note": "On the command line, about the web address of the person's that Arroxy calls as downloads end. Whether it is called then."
+      },
+      "prompt": {
+        "text": "The web address to call (nothing shows as you type): ",
+        "note": "On the command line, about the web address of the person's that Arroxy calls as downloads end. Prompt; the typed characters are not shown, since the address often holds a secret."
+      },
+      "nothing": {
+        "text": "No address was given: type it at the prompt, or pipe it in with --stdin",
+        "note": "On the command line, about the web address of the person's that Arroxy calls as downloads end. Usage error. Keep --stdin as it is."
+      },
+      "fromStdin": {
+        "text": "Read the address from stdin instead of asking",
+        "note": "On the command line, about the web address of the person's that Arroxy calls as downloads end. Description of a command-line flag."
+      },
+      "onCommandLine": {
+        "text": "The address often holds a secret, so it never goes on the command line, where shell history and process lists keep it: pipe it in, or type it at the prompt: {command}",
+        "note": "On the command line, about the web address of the person's that Arroxy calls as downloads end. Usage error. {command} is a command to copy."
+      }
     }
   },
   "refusal": {
@@ -10287,6 +10461,10 @@
     },
     "count_one_or_more": {
       "text": "a count of one or more",
+      "note": "What a field takes, said after the word takes in a refusal that lists the field (for example a flag that got a wrong value). A phrase, no capital, no final period; several can be joined as alternatives."
+    },
+    "hour": {
+      "text": "an hour of the day, 0 to 23",
       "note": "What a field takes, said after the word takes in a refusal that lists the field (for example a flag that got a wrong value). A phrase, no capital, no final period; several can be joined as alternatives."
     },
     "count": {
@@ -10397,6 +10575,10 @@
       "text": "words of at most {max} characters",
       "note": "What a field takes, said after the word takes in a refusal that lists the field (for example a flag that got a wrong value). A phrase, no capital, no final period; several can be joined as alternatives. {max} is the highest allowed value."
     },
+    "quick_profiles": {
+      "text": "a list of at most {most} profiles",
+      "note": "What a field takes, said after the word takes in a refusal that lists the field (for example a flag that got a wrong value). A phrase, no capital, no final period; several can be joined as alternatives. {most} is the highest allowed number, such as 3; a profile is a saved set of download settings, such as Audio only."
+    },
     "at_most_screenshots": {
       "text": "at most {max} screenshots",
       "note": "What a field takes, said after the word takes in a refusal that lists the field (for example a flag that got a wrong value). A phrase, no capital, no final period; several can be joined as alternatives. {max} is the highest allowed value."
@@ -10450,6 +10632,632 @@
     "every": {
       "text": "{profile}, your profile for every link",
       "note": "Why a link or a download has the profile (saved set of download settings) it has. {profile} is the profile's name, such as Audio only. The person chose one profile for every link."
+    }
+  },
+  "telegram": {
+    "connected": {
+      "text": "Connected to Arroxy on your computer.",
+      "note": "First line, in bold, of the message the person's own Telegram bot writes once it is connected."
+    },
+    "connected_how": {
+      "text": "Send me a link, or share one to this chat, and I'll download it there.\n\nWhile Arroxy is closed your links wait, for up to a day.\nI answer nobody but you.",
+      "note": "The rest of that message. \"I\" is the bot, \"there\" the computer."
+    },
+    "code_passed": {
+      "text": "This code has run out. Make a new one in Arroxy on your computer, on the page Telegram bot, and open me with it.",
+      "note": "What the person's own Telegram bot answers to Start with a code older than 10 minutes, before it is connected. \"me\" is the bot; Telegram bot is the name of a page in Arroxy."
+    },
+    "help": {
+      "text": "Send me a link, or share one to this chat, and I'll download it on your computer.",
+      "note": "What the person's own Telegram bot answers to a message with no link in it; four buttons stand under it."
+    },
+    "did_you_mean": {
+      "text": "Did you mean {command}?",
+      "note": "What the bot answers in Telegram to a mistyped command: {command} is the command it takes, such as /pause."
+    },
+    "title": {
+      "text": "{title}",
+      "note": "A download's title alone on the first line of its message, in bold."
+    },
+    "looking": {
+      "text": "Looking at the link…",
+      "note": "The first answer of the person's own Telegram bot to a link, until the site has said what it is."
+    },
+    "failed": {
+      "text": "❌ {title} couldn't be downloaded",
+      "note": "First line of a download's message in Telegram; the reason follows on the next line. {title} is in bold."
+    },
+    "cancelled": {
+      "text": "Cancelled.",
+      "note": "Second line of a download's message in Telegram, under its title."
+    },
+    "have": {
+      "text": "You have {title} already.",
+      "note": "Answer of the person's own Telegram bot to a link whose video or file the person has downloaded before."
+    },
+    "have_copy": {
+      "text": "You have it already. This would be a second copy.",
+      "note": "In Telegram, where the bot asks before it downloads a link the person has downloaded before."
+    },
+    "try_again": {
+      "text": "Try again",
+      "note": "Button under a download that failed, in Telegram."
+    },
+    "after_all": {
+      "text": "Download it after all",
+      "note": "Button under a download the person cancelled, in Telegram."
+    },
+    "again": {
+      "text": "Download it again",
+      "note": "Button under \"You have … already.\", in Telegram."
+    },
+    "drop": {
+      "text": "Drop this download",
+      "note": "Button under a download that waits for the person, in Telegram: it cancels the download."
+    },
+    "sign_in_there": {
+      "text": "That's done at your computer: Arroxy, Sites, {site}. Never send a password here.\n{count, plural, one {The download waits, and starts by itself} other {The downloads wait, and start by themselves}} once you're signed in.",
+      "note": "Under \"Waiting for a sign-in to {site}\", in Telegram. Sites is the name of a screen in Arroxy."
+    },
+    "sign_in_may_help": {
+      "text": "Signing in to {site} may help. That's done at your computer: Arroxy, Sites, {site}. Never send a password here.",
+      "note": "In Telegram, under why a download waits or failed, such as \"{site} didn't let us in\", where an account may get past it. Sites is the name of a screen in Arroxy."
+    },
+    "tries_at": {
+      "text": "{why}. Arroxy tries again by itself: {at}.",
+      "note": "In Telegram: {why} is what keeps a download waiting, such as YouTube didn't let us in; {at} is a time, such as 8:21 PM, or a day and a time."
+    },
+    "if_it_keeps": {
+      "text": "If it keeps happening, at your computer:",
+      "note": "In Telegram, over a few lines of what the person can do, each after a dot."
+    },
+    "keeps": {
+      "network": {
+        "text": "• turn your VPN off, or try another network",
+        "note": "One line of what to do at the computer when a site keeps refusing."
+      },
+      "sign_in": {
+        "text": "• sign in to {site} once: Arroxy, Sites, {site}. Arroxy then uses it by itself when {site} asks for it",
+        "note": "One line of what to do at the computer when a site keeps refusing. Sites is the name of a screen in Arroxy. \"It\" is the sign-in."
+      },
+      "use_sign_in": {
+        "text": "• see how Arroxy uses your sign-in: Arroxy, Sites, {site}",
+        "note": "One line of what to do at the computer when a site keeps refusing and Arroxy has the person's sign-in to it but may not use it. Sites is the name of a screen in Arroxy."
+      },
+      "other": {
+        "text": "• in Arroxy: {what}",
+        "note": "One line of what to do at the computer: {what} is a button's words in Arroxy that help there."
+      }
+    },
+    "at_its_site": {
+      "text": "That's done at your computer: Arroxy, Sites, {site}.",
+      "note": "In Telegram, under what to do about a download that waits, such as choosing to always use the sign-in to {site}. Sites is the name of a screen in Arroxy."
+    },
+    "there": {
+      "text": "At your computer, in Arroxy: {what}",
+      "note": "In Telegram, under why a download waits or failed: {what} is a button's words in Arroxy that help there, such as Pick a folder."
+    },
+    "share_there": {
+      "text": "Arroxy's Flatpak can't reach the folder {folder}. Arroxy on your computer shows how to share it.",
+      "note": "In Telegram, why a download failed, on Linux: Arroxy was installed as a Flatpak, which may use only the folders shared with it. {folder} is the folder's own name, never the path to it, since Telegram carries the message."
+    },
+    "proxy_there": {
+      "text": "Arroxy can't get through its proxy. See to it in Arroxy on your computer.",
+      "note": "In Telegram, in the message about a download that waits or failed: the proxy the person set takes no connection, or not its name and password. Its address is left out, since Telegram carries the message."
+    },
+    "terms_there": {
+      "text": "Open Arroxy on your computer and read it there. {count, plural, one {The download waits, and then starts by itself.} other {The downloads wait, and then start by themselves.}}",
+      "note": "Under \"Waiting for you to read what Arroxy is for\", in Telegram."
+    },
+    "not_added": {
+      "text": "❌ {title}\n{reason}",
+      "note": "A link the bot couldn't add, {title} being the link and {reason} a sentence saying why."
+    },
+    "already": {
+      "text": "It's in Downloads already, so it isn't downloaded twice.",
+      "note": "In Telegram, under the title of a download whose link the person sent again before it was done: this message shows that same download."
+    },
+    "already_asks": {
+      "text": "You sent this before. It waits for your answer:",
+      "note": "In Telegram, under the title of a download whose link the person sent again while it asks them something; the question follows."
+    },
+    "and_more": {
+      "text": "{count, plural, one {# more link of that message is in Downloads too.} other {# more links of that message are in Downloads too.}}",
+      "note": "Said after the first ten downloads of one Telegram message have a message each. Downloads is the name of a screen in Arroxy."
+    },
+    "gone": {
+      "text": "That's no longer possible.",
+      "note": "A short line over the chat after the person pressed an old button."
+    },
+    "removed": {
+      "text": "No longer in Downloads.",
+      "note": "Second line of a download's message in Telegram, once it was removed from Arroxy's Downloads."
+    },
+    "done": {
+      "text": "✅ {title} is done",
+      "note": "First line of the message the person's own Telegram bot writes once a download is finished. {title} is in bold."
+    },
+    "done_in": {
+      "text": "On your computer, in the folder {folder}",
+      "note": "Last line of that message. {folder} is the name of the folder the file is in, such as Videos."
+    },
+    "done_inside": {
+      "text": "In the folder {folder}",
+      "note": "Under a finished playlist in Telegram, after All 12 are on your computer. {folder} is the folder's own name."
+    },
+    "list_done": {
+      "text": "{failed, plural, =0 {{done, plural, one {It is on your computer.} other {All # are on your computer.}}} one {{done, plural, one {# is on your computer} other {# are on your computer}}, # couldn't be downloaded.} other {{done, plural, one {# is on your computer} other {# are on your computer}}, # couldn't be downloaded.}}",
+      "note": "Second line of the Telegram message that a playlist is done: how many of its videos the person has now, those they had before among them, and how many couldn't be downloaded."
+    },
+    "many_done": {
+      "text": "✅ {count, plural, one {# download is} other {# downloads are}} done",
+      "note": "First line of a message that tells of several downloads at once; their titles follow, one a line."
+    },
+    "many_failed": {
+      "text": "❌ {count, plural, one {# download} other {# downloads}} couldn't be downloaded",
+      "note": "As the line above, for those that failed."
+    },
+    "show_them": {
+      "text": "Show them",
+      "note": "Button in Telegram under a list of downloads that failed: it lists each with a button that opens it."
+    },
+    "more": {
+      "text": "and {count, number} more",
+      "note": "Last line of a long list of titles."
+    },
+    "menu": {
+      "status": {
+        "text": "Downloads",
+        "note": "Button of the menu under the message field in the chat with the person's own Telegram bot; an icon stands before it. Two stand beside each other on a phone, so keep it short. It shows what is downloading."
+      },
+      "profile": {
+        "text": "Profile",
+        "note": "Button of the menu under the message field in the chat with the person's own Telegram bot; an icon stands before it. Two stand beside each other on a phone, so keep it short. It shows which profile links get."
+      },
+      "settings": {
+        "text": "Settings",
+        "note": "Button of the menu under the message field in the chat with the person's own Telegram bot; an icon stands before it. Two stand beside each other on a phone, so keep it short. It opens how the bot works."
+      },
+      "pause": {
+        "text": "Pause all",
+        "note": "Button of the menu under the message field in the chat with the person's own Telegram bot; an icon stands before it. Two stand beside each other on a phone, so keep it short. It pauses all downloads."
+      },
+      "resume": {
+        "text": "Resume",
+        "note": "Button of the menu under the message field in the chat with the person's own Telegram bot; an icon stands before it. Two stand beside each other on a phone, so keep it short. It stands in place of Pause all while all downloads are paused."
+      }
+    },
+    "not_downloaded": {
+      "text": "Not downloaded.",
+      "note": "Second line of a download's message in Telegram, under its title, once the person pressed Not now."
+    },
+    "not_now": {
+      "text": "Not now",
+      "note": "Button that turns a download down before it starts, in Telegram."
+    },
+    "back": {
+      "text": "Back",
+      "note": "Button that closes a list of choices in a Telegram message and shows what was there before."
+    },
+    "which": {
+      "text": "Which profile?",
+      "note": "Over the list of profiles to pick from for one download, in Telegram."
+    },
+    "which_again": {
+      "text": "Which profile? It starts again with the one you pick.",
+      "note": "Over the list of profiles for a download that has begun already, in Telegram."
+    },
+    "which_for_all": {
+      "text": "Which profile for all of them?",
+      "note": "Over the list of profiles for a playlist's downloads, in Telegram."
+    },
+    "which_copy": {
+      "text": "Which profile for the second copy?",
+      "note": "Over the list of profiles for a download that is done and will be downloaded once more, in Telegram."
+    },
+    "which_for_every": {
+      "text": "Which profile for every link you send?",
+      "note": "Over the list of profiles for all links sent to the bot, in Telegram."
+    },
+    "which_for_rest": {
+      "text": "Which profile for everything else?",
+      "note": "In Telegram, over the profiles to pick from: for every link that no other line of the list is for."
+    },
+    "nothing_more": {
+      "text": "Nothing more downloaded.",
+      "note": "In place of the list of profiles for a second copy, once the person pressed Not now, in Telegram."
+    },
+    "profile_is": {
+      "text": "Profile: {profile}",
+      "note": "Button under a download in Telegram that names its profile and opens the list to pick another."
+    },
+    "another_profile": {
+      "text": "Another profile",
+      "note": "Button that opens the list of profiles, in Telegram."
+    },
+    "all_profiles": {
+      "text": "All profiles…",
+      "note": "Button in Telegram under the few profiles used most: it shows the rest."
+    },
+    "change_rest": {
+      "text": "Change “Everything else”",
+      "note": "Button in Telegram under the list of which profile links get, whose last line is Everything else: it picks the profile of that line."
+    },
+    "with_another": {
+      "text": "Download with another profile",
+      "note": "Button under the message that a download is done, in Telegram: it makes a second copy."
+    },
+    "always_for": {
+      "text": "Always use it for {site}",
+      "note": "Button under a download whose profile the person picked, in Telegram: every link of that site gets the profile from then on."
+    },
+    "from_now": {
+      "text": "From now on {site} links get {title}, in Arroxy's window too.",
+      "note": "Answer to Always use it for {site}, in Telegram. {title} is a profile's name, in bold."
+    },
+    "undo": {
+      "text": "Undo",
+      "note": "Button under \"From now on … links get …\", in Telegram."
+    },
+    "undone": {
+      "text": "Undone. {site} links get what they got before.",
+      "note": "In place of \"From now on {site} links get …\", once the person pressed Undo, in Telegram."
+    },
+    "asks": {
+      "text": "It needs your choice: {what}",
+      "note": "Under a download's title in Telegram, over buttons to pick from. {what} is what it asks, such as Sound, or what is in the way, such as This link has no video."
+    },
+    "opened_at": {
+      "text": "Your link is to one of them: {title}",
+      "note": "In Telegram, under a playlist's title and how many videos it has, where the link the person sent is to one video of it. {title} is that video's. Buttons follow: Just that video, Download all 12, First 10 and others."
+    },
+    "just_that": {
+      "text": "Just that video",
+      "note": "Button in Telegram under a playlist, where the link the person sent is to one video of it: it downloads that one alone. It stands beside Download all 12 on a phone, so keep it short."
+    },
+    "choose": {
+      "text": "Choose which…",
+      "note": "Button in Telegram under a playlist: it opens the list of its videos, to tick those to download."
+    },
+    "choose_how": {
+      "text": "Tap the ones you want.",
+      "note": "In Telegram, over the videos of a playlist, each a button that is ticked as it is tapped."
+    },
+    "choose_rest": {
+      "text": "{count, plural, one {Only the first # is here.} other {Only the first # are here.}} To choose among the others, open Arroxy on your computer.",
+      "note": "In Telegram, over the videos of a very long playlist, of which a chat shows only the first."
+    },
+    "have_it": {
+      "text": "have it",
+      "note": "In Telegram, after a video's title on its button, where the person has it already: 3. Shaping a loaf · have it. Keep it very short."
+    },
+    "download_chosen": {
+      "text": "{count, plural, one {Download this one} other {Download these #}}",
+      "note": "Button in Telegram under the videos of a playlist: it downloads those that are ticked."
+    },
+    "asks_there": {
+      "text": "It asks something a chat can't show: {what}. Answer it in Arroxy on your computer. The download waits.",
+      "note": "Under a download's title in Telegram. {what} is what it asks, such as Part of the video."
+    },
+    "these": {
+      "text": "Use these",
+      "note": "Button after several options were ticked in a Telegram message."
+    },
+    "all_of_it": {
+      "text": "All of them",
+      "note": "Button for how many of a playlist's videos to download, in Telegram."
+    },
+    "first": {
+      "text": "First {count}",
+      "note": "Button for how many of a playlist's videos to download, in Telegram: its first ones. Up to three stand side by side on a phone, as First 10, First 50 and First 100, so keep it short."
+    },
+    "only_first": {
+      "text": "Only the first {count}",
+      "note": "Button for how many of a playlist's videos to download, in Telegram."
+    },
+    "download_as": {
+      "text": "Download: {as}",
+      "note": "Button that starts a download, in Telegram. {as} is its profile and size, such as 1080p video · 212 MB."
+    },
+    "download_all": {
+      "text": "Download all",
+      "note": "Button that starts a playlist's downloads where their number isn't known, in Telegram."
+    },
+    "download_these": {
+      "text": "{count, plural, one {Download it} other {Download all #}}",
+      "note": "Button that starts a playlist's downloads, in Telegram."
+    },
+    "download_other": {
+      "text": "{count, plural, one {Download the other one} other {Download the other #}}",
+      "note": "Button that starts a playlist's downloads, without those the person has already, in Telegram."
+    },
+    "have_some": {
+      "text": "{count, plural, one {You have # of them already.} other {You have # of them already.}}",
+      "note": "Under a playlist's title in Telegram: how many of its videos the person has."
+    },
+    "have_all": {
+      "text": "{count, plural, one {You have it already.} other {You have all # already.}}",
+      "note": "In Telegram, under a playlist's title, when the person has every item of it."
+    },
+    "none_fits": {
+      "text": "None of these has what {profile} needs. Pick another profile.",
+      "note": "In Telegram, under a playlist's title: {profile} is the profile picked, such as Audio only, and no item has what it downloads, such as a sound."
+    },
+    "items": {
+      "text": "{count, plural, one {# {entryWord, select, videos {video} tracks {track} posts {post} other {item}}} other {# {entryWord, select, videos {videos} tracks {tracks} posts {posts} other {items}}}}",
+      "note": "How many a playlist has, after its site's name, in Telegram."
+    },
+    "so_many": {
+      "text": "{count, plural, one {This starts # download. Go ahead?} other {This starts # downloads. Go ahead?}}",
+      "note": "Asked before a very long playlist is downloaded, in Telegram."
+    },
+    "so_many_unknown": {
+      "text": "This list doesn't say how long it is, and it may be thousands. Go ahead?",
+      "note": "Asked before a playlist of unknown length is downloaded, in Telegram."
+    },
+    "start_them": {
+      "text": "Yes, download them",
+      "note": "Button that agrees to a very long playlist, in Telegram."
+    },
+    "try_those": {
+      "text": "{count, plural, one {Try that one again} other {Try those # again}}",
+      "note": "Button under the message that a playlist is done, in Telegram, where some of it couldn't be downloaded."
+    },
+    "trying": {
+      "text": "{count, plural, one {Trying # download again.} other {Trying # downloads again.}}",
+      "note": "Answer to Try those again, in Telegram."
+    },
+    "many_wait": {
+      "text": "{count, plural, one {# download waits} other {# downloads wait}}",
+      "note": "First line, in bold, of a Telegram message about downloads that all wait for one thing, such as a sign-in; the next line says for what."
+    },
+    "many_need": {
+      "text": "{count, plural, one {# thing needs you} other {# things need you}}",
+      "note": "First line of a Telegram message that lists downloads which each wait for the person."
+    },
+    "paused_now": {
+      "text": "⏸ Downloads are paused.",
+      "note": "First line of what is downloading, in Telegram."
+    },
+    "nothing_sent": {
+      "text": "Nothing you sent is still to come.",
+      "note": "What the button Downloads says in Telegram when no download sent to the bot is unfinished."
+    },
+    "groups": {
+      "needs_you": {
+        "text": "Needs you",
+        "note": "Heading in Telegram over the downloads that wait for the person or failed."
+      },
+      "downloading": {
+        "text": "Downloading",
+        "note": "Heading in Telegram over the downloads under way."
+      },
+      "paused": {
+        "text": "Paused",
+        "note": "Heading in Telegram over the paused downloads."
+      },
+      "tries_again": {
+        "text": "Tries again by itself",
+        "note": "Heading in Telegram over the downloads a site keeps waiting, which Arroxy tries again with nobody doing anything."
+      },
+      "in_line": {
+        "text": "In line",
+        "note": "Heading in Telegram over the downloads not begun yet."
+      }
+    },
+    "entry": {
+      "text": "• {name}: {how}",
+      "note": "A line of the list of downloads in Telegram: {name} is the download, {how} how far it is or what it waits for, such as 40% or Waiting for a sign-in to YouTube."
+    },
+    "others": {
+      "text": "{count, plural, one {# more was added elsewhere in Arroxy.} other {# more were added elsewhere in Arroxy.}}",
+      "note": "Last line of what is downloading, in Telegram: downloads that weren't sent to the bot."
+    },
+    "paused_all": {
+      "text": "⏸ All downloads are paused, the ones added at the computer too.",
+      "note": "Answer to the command /pause, in Telegram."
+    },
+    "resumed": {
+      "text": "▶ Downloads go on.",
+      "note": "Answer to the command /resume, in Telegram."
+    },
+    "settings_how": {
+      "text": "Tap one to change it.",
+      "note": "The bot's settings in Telegram; each is a button below."
+    },
+    "is": {
+      "text": "{what}: {value}",
+      "note": "A setting's button in Telegram, such as Ask before: Only playlists."
+    },
+    "option": {
+      "text": "• {name}: {says}",
+      "note": "One way a setting can be, in Telegram: its name and what it does."
+    },
+    "asksFirst": {
+      "title": {
+        "text": "Ask before downloading",
+        "note": "A setting of the person's own Telegram bot, in the chat and in Arroxy's window: for which links the bot asks first. The answers are Only playlists, Always and Never."
+      },
+      "short": {
+        "text": "Ask before",
+        "note": "The same setting on a button in Telegram, which has less room: Ask before: Only playlists."
+      },
+      "says": {
+        "text": "The bot names the profile and the number of videos, and waits for your tap.",
+        "note": "Under Ask before downloading: what asking is."
+      },
+      "lists": {
+        "text": "Only playlists",
+        "note": "Answer to Ask before downloading. Channels are meant too."
+      },
+      "always": {
+        "text": "Always",
+        "note": "Answer to Ask before downloading."
+      },
+      "never": {
+        "text": "Never",
+        "note": "Answer to Ask before downloading."
+      },
+      "never_says": {
+        "text": "A playlist then downloads as many videos as set in Playlists and channels.",
+        "note": "What Never means for a playlist. Playlists and channels is a page of Arroxy's Settings."
+      }
+    },
+    "about": {
+      "title": {
+        "text": "Write about",
+        "note": "A setting of the person's own Telegram bot, in the chat and in Arroxy's window: which downloads the bot writes about."
+      },
+      "sent": {
+        "text": "What I send",
+        "note": "Answer to Write about: only what the person sends the bot."
+      },
+      "all": {
+        "text": "Every download",
+        "note": "Which downloads the bot writes about."
+      },
+      "all_says": {
+        "text": "Also those added at the computer. Telegram then sees all their titles.",
+        "note": "Under Every download."
+      }
+    },
+    "progress": {
+      "title": {
+        "text": "Progress message",
+        "note": "A setting of the person's own Telegram bot, in the chat and in Arroxy's window: what becomes of the message that said how far a download is, once another message says that it is done."
+      },
+      "says": {
+        "text": "Once the download is done.",
+        "note": "Under Progress message: when the answer, Delete or Keep, is carried out."
+      },
+      "delete": {
+        "text": "Delete",
+        "note": "Answer to Progress message: the bot deletes that message from the chat. Nothing of the download is deleted."
+      },
+      "keep": {
+        "text": "Keep",
+        "note": "Answer to Progress message: that message stays in the chat."
+      }
+    },
+    "night": {
+      "title": {
+        "text": "At night",
+        "note": "A setting of the person's own Telegram bot: whether its messages make a sound at night."
+      },
+      "off": {
+        "text": "With sound",
+        "note": "Answer to At night: the bot's messages make a sound as by day."
+      },
+      "on": {
+        "text": "Without sound",
+        "note": "Answer to At night."
+      },
+      "on_says": {
+        "text": "By the clock of the computer Arroxy runs on.",
+        "note": "Under Without sound, beside the two hours it holds between."
+      }
+    },
+    "night_between": {
+      "text": "no sound, {from} to {to}",
+      "note": "After At night, on a setting's button in Telegram. {from} and {to} are times."
+    },
+    "from": {
+      "text": "From {at}",
+      "note": "Button for the hour the quiet begins, in Telegram."
+    },
+    "until": {
+      "text": "Until {at}",
+      "note": "Button for the hour the quiet ends, in Telegram."
+    },
+    "quiet_from": {
+      "text": "No sound from…",
+      "note": "Over the hours to pick from, in Telegram."
+    },
+    "quiet_until": {
+      "text": "No sound until…",
+      "note": "Over the hours to pick from, in Telegram."
+    },
+    "profile": {
+      "text": "Profile",
+      "note": "A setting of the bot in Telegram: what its links are downloaded as."
+    },
+    "by_link": {
+      "text": "By the link",
+      "note": "The setting Profile, in Telegram: each link gets the profile Arroxy has for it."
+    },
+    "by_link_again": {
+      "text": "By the link again",
+      "note": "Button that ends one profile for every link, in Telegram."
+    },
+    "one_profile": {
+      "text": "Always one profile",
+      "note": "Button that picks one profile for every link sent to the bot, in Telegram."
+    },
+    "profile_every": {
+      "text": "Every link you send gets {title}.",
+      "note": "Under Profile, in Telegram. {title} is a profile's name, in bold."
+    },
+    "profile_by_link": {
+      "text": "Links you send get the profile Arroxy has for them:",
+      "note": "Under Profile, in Telegram; a list of what gets which profile follows."
+    },
+    "profile_line": {
+      "text": "• {what}: {title}",
+      "note": "One line of that list: {what} is Music or a site, and {title} a profile's name, in bold."
+    },
+    "kind_music": {
+      "text": "Music",
+      "note": "In that list."
+    },
+    "kind_podcasts": {
+      "text": "Podcasts",
+      "note": "In that list."
+    },
+    "everything_else": {
+      "text": "Everything else",
+      "note": "Last in that list."
+    },
+    "trouble": {
+      "key": {
+        "title": {
+          "text": "Telegram no longer takes this bot's key",
+          "note": "Heading over why the person's own Telegram bot doesn't work."
+        },
+        "body": {
+          "text": "It was replaced, or the bot was deleted. Paste the new key from BotFather; you stay connected.",
+          "note": "Under \"Telegram no longer takes this bot's key\". BotFather is Telegram's own bot that makes bots and gives their keys."
+        }
+      },
+      "taken": {
+        "title": {
+          "text": "Another program uses this bot",
+          "note": "Heading over why the person's own Telegram bot doesn't work."
+        },
+        "body": {
+          "text": "Perhaps Arroxy on another computer. A bot serves one Arroxy at a time, so make a second bot for this one.",
+          "note": "Under \"Another program uses this bot\"."
+        }
+      },
+      "stopped": {
+        "title": {
+          "text": "You stopped the bot in Telegram",
+          "note": "Heading over why the person's own Telegram bot doesn't work."
+        },
+        "body": {
+          "text": "It can't write to you. Open it in Telegram and press Restart.",
+          "note": "Under \"You stopped the bot in Telegram\". Restart is the button Telegram itself shows in a stopped bot's chat: use the word Telegram has in your language."
+        }
+      },
+      "unreachable": {
+        "title": {
+          "text": "Telegram can't be reached",
+          "note": "Heading over why the person's own Telegram bot doesn't work."
+        },
+        "body": {
+          "text": "Arroxy goes on trying. Some countries and networks block Telegram; a proxy in Settings, Network helps there.",
+          "note": "Under \"Telegram can't be reached\". Settings and Network are names of a screen and its page."
+        }
+      }
     }
   }
 }

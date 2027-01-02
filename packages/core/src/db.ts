@@ -53,6 +53,7 @@ import { askMarks } from "./migrations/ask-marks.ts";
 import { betterTold } from "./migrations/better-told.ts";
 import { colours } from "./migrations/colours.ts";
 import { damagedWords, dropUnguarded } from "./migrations/damaged-words.ts";
+import { chooseOrder } from "./migrations/choose-order.ts";
 import { englishTitles } from "./migrations/english-titles.ts";
 import { unsaid } from "./migrations/unsaid.ts";
 import { failing } from "./migrations/failing.ts";
@@ -89,11 +90,16 @@ import { descriptions } from "./migrations/descriptions.ts";
 import { subtitleAsks } from "./migrations/subtitle-asks.ts";
 import { subtitleBatches } from "./migrations/subtitle-batches.ts";
 import { terms } from "./migrations/terms.ts";
+import { termsByClient } from "./migrations/terms-by-client.ts";
 import { tips } from "./migrations/tips.ts";
 import { folders } from "./migrations/folders.ts";
 import { gates } from "./migrations/gates.ts";
 import { listFiles } from "./migrations/list-files.ts";
+import { quickProfiles } from "./migrations/quick-profiles.ts";
+import { news } from "./migrations/news.ts";
 import { reading } from "./migrations/reading.ts";
+import { telegram } from "./migrations/telegram.ts";
+import { webhook } from "./migrations/webhook.ts";
 import { texts } from "./migrations/texts.ts";
 import { transcriptWork } from "./migrations/transcript-work.ts";
 import { unkeyed } from "./migrations/unkeyed.ts";
@@ -168,6 +174,12 @@ const shipped: ReadonlyArray<ReadonlyArray<string>> = [
   postTurns,
   reading,
   sidebar,
+  termsByClient,
+  quickProfiles,
+  chooseOrder,
+  telegram,
+  news,
+  webhook,
 ];
 /** What a core with every area on runs: a release's, then what no release keeps yet. */
 export const allMigrations: ReadonlyArray<ReadonlyArray<string>> = [...shipped, texts];

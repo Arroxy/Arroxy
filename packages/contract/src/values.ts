@@ -1416,8 +1416,9 @@ export const settingFields = {
   usage_reports: Schema.Boolean,
   // The person's word that they read what Arroxy is for and what is up to them
   // (the client package's terms.ts has the text).  Until it is given once, in
-  // any client, no download added since starts, and each waits as
-  // `terms_unread`.  It stays on the core's computer: nothing reports it.
+  // any client, no download added since in the window or the phone web app
+  // starts, and each waits as `terms_unread`; one any other client adds never
+  // does.  It stays on the core's computer: nothing reports it.
   terms: Terms,
   // A tool's own file on the core's computer, run instead of the version
   // Arroxy lists, untested and never updated, until unset.  Set
@@ -1452,7 +1453,12 @@ export const settingFields = {
   // (the client package's `pinnedFor`).  Unset, only those.  A choice this
   // core doesn't know, which a newer one stored, is kept until the setting is
   // unset, and never sent.
-  pinned_choices: vstruct({ pinned: opt(arr(ChoiceKey)), unpinned: opt(arr(ChoiceKey)) }),
+  pinned_choices: vstruct({
+    pinned: opt(arr(ChoiceKey)),
+    unpinned: opt(arr(ChoiceKey)),
+    // The pinned ones from the top; one it doesn't name stands after the one it usually follows.
+    order: opt(arr(ChoiceKey)),
+  }),
   // An AppImage's own app-menu entry and icon, which the app writes in the
   // user's XDG data folder so the desktop lists Arroxy and names its
   // notifications; a package or installer adds its own instead.
@@ -1524,7 +1530,7 @@ export const settingKeyMessages = {
   incoming_port: "The port torrents listen on",
   usage_reports: `Send anonymous usage reports. ${usageReportsSend}`,
   terms:
-    "Whether you have read what Arroxy is for and what is up to you; until you have, new downloads wait",
+    "Whether you have read what Arroxy is for and what is up to you; until you have, downloads you add in Arroxy's window wait",
   "tools.yt-dlp": ownToolMessage("yt-dlp"),
   "tools.gallery-dl": ownToolMessage("gallery-dl"),
   "tools.ffmpeg": ownToolMessage("ffmpeg"),
@@ -1533,7 +1539,7 @@ export const settingKeyMessages = {
   encoders: "What each Conversion quality and speed word means on this computer's encoders",
   "library.look_in": "Folders Arroxy looks in for moved files",
   pinned_choices:
-    "The choices pinned to the top of every choice editor, and the starting ones unpinned",
+    "The choices pinned to the top of every choice editor, the starting ones unpinned, and their order",
   app_menu_entry: "Show Arroxy in the app menu",
   music_profile: "The profile links to music get, unless their site has one",
   podcasts_profile: "The profile links to podcasts get, unless their site has one",

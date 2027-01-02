@@ -69,6 +69,7 @@ import { pasted } from "./scenarios/pasted.ts";
 import { queueAtScale } from "./scenarios/queueAtScale.ts";
 import { signInWall } from "./scenarios/signInWall.ts";
 import { noPackageManager, ownTools } from "./scenarios/ownTools.ts";
+import { telegramBot } from "./scenarios/telegramBot.ts";
 import { toolNotices } from "./scenarios/toolNotices.ts";
 import {
   pasteToolRetry,
@@ -127,6 +128,7 @@ export const scenarios: Readonly<Record<string, Scenario>> = {
   "terms-after-update": termsAfterUpdate,
   "feedback-intake": feedbackIntake,
   "feedback-failed": feedbackFailed,
+  "telegram-bot": telegramBot,
   "feedback-asked": feedbackAsked,
   "star-asked": starAsked,
   "item-question": itemQuestion,
@@ -238,6 +240,7 @@ export const areas: ReadonlyArray<readonly [area: string, names: ReadonlyArray<s
     ],
   ],
   ["Library", ["library"]],
+  ["Telegram", ["telegram-bot"]],
   [
     "Questions",
     [

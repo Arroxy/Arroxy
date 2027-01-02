@@ -23,6 +23,7 @@ import {
   RUN_MS,
   sharing,
   writeStateNow,
+  startRun,
 } from "./land.fake.ts";
 import { STATE_REF, transact } from "./queue/store.ts";
 repos();
@@ -53,6 +54,7 @@ describe("pnpm land --status", () => {
         (n, i) => () => land(n, { hold: n !== "c", keep: true }, dirs[i] ?? "", callers[i]!.deps),
       ),
     );
+    await startRun(f);
     const [whole, half] = f.queue();
     const stateBefore = git(["rev-parse", STATE_REF], main).trim();
 
@@ -119,6 +121,7 @@ describe("pnpm land --status", () => {
     );
     // Queue holds next's tip, as after a stack the search pushed landed.
     git(["push", "-q", "forgejo", `${remoteRef("refs/heads/next") ?? ""}:refs/heads/queue`], main);
+    await startRun(f);
     f.drives = false;
     const look = f.caller(3);
     expect(await status(main, look.deps)).toBe(0);
@@ -245,6 +248,7 @@ describe("pnpm land --status", () => {
     ] as const) {
       commitOnNext(file, text);
       git(["push", "-q", "--force", "forgejo", "next:queue"], main);
+      await startRun(f);
       f.pollMs = RUN_MS;
       await f.deps.sleep(RUN_MS);
     }
@@ -341,7 +345,7 @@ describe("pnpm land --status while pnpm land drives", () => {
   it("names the driver moving the queue, running, and starts no other while it drives", async () => {
     const dir = branchWith("part");
     const f = fake();
-    f.kill = (pid, point) => pid === 1 && point === "after pushing queue";
+    f.kill = (pid, point) => pid === 1 && point === "after starting its test";
     await expect(land("part", { hold: true, keep: false }, dir, f.deps)).rejects.toThrow(Crash);
     const look = f.caller(3);
     let looked: Promise<number> | undefined;
@@ -375,7 +379,7 @@ describe("pnpm land --status while pnpm land drives", () => {
       job("check (2, linux suite, checks, suite, docker, 50, 40)", "docker", "running"),
       job("manual", "windows-suite", "running"),
     ];
-    f.kill = (pid, point) => pid === 1 && point === "after pushing queue";
+    f.kill = (pid, point) => pid === 1 && point === "after starting its test";
     await expect(
       land("part", { hold: true, keep: false }, branchWith("part"), f.deps),
     ).rejects.toThrow(Crash);
@@ -388,7 +392,7 @@ describe("pnpm land --status while pnpm land drives", () => {
     };
 
     expect(await saying(3, [packaged, ...others])).toMatch(
-      /^in flight: .*\n {2}none of its jobs runs; waiting for a runner: windows packaged \(windows-screens\)$/m,
+      /^in flight: .*\n {2}home decides; .*\n {2}none of home's jobs runs; waiting for a runner: windows packaged \(windows-screens\)$/m,
     );
     const suite = job(
       "check (1, windows suite, suite, windows-suite, none, 40, 30)",

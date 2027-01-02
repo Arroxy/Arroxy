@@ -1,9 +1,10 @@
-import { existsSync } from "node:fs";
+import { existsSync, globSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import type { TestSpecification } from "vitest/node";
 import config, { listedFirst, slowestFirst } from "../vitest.config.ts";
+import { secondsOf } from "./shares.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -47,6 +48,24 @@ it("a run starts the slowest files first", async () => {
   const files = ["scripts/headroom.test.ts", ...slowestFirst.slice(0, 5), "scripts/red.test.ts"];
   const sorted = await new Sequencer(ctx as never).sort(files.map((f) => spec(f)));
   expect(names(sorted).slice(0, 5)).toEqual(slowestFirst.slice(0, 5));
+});
+
+it("jobs that split a run take each test file exactly once between them, and about as long as each other", async () => {
+  const Sequencer = config.test!.sequence!.sequencer!;
+  const files = ["packages/*/test/**/*.test.ts", "scripts/**/*.test.ts"].flatMap((g) =>
+    globSync(g, { cwd: root }).map((f) => f.replaceAll("\\", "/")),
+  );
+  const parts = await Promise.all(
+    [1, 2, 3].map(async (index) => {
+      // Each job finds the files for itself, in an order of its own.
+      const found = index === 2 ? files.toReversed() : files;
+      const ctx = { config: { shard: { index, count: 3 } } };
+      return names(await new Sequencer(ctx as never).shard(found.map((f) => spec(f))));
+    }),
+  );
+  expect(parts.flat().toSorted()).toEqual(files.toSorted());
+  const times = parts.map((p) => p.reduce((t, f) => t + secondsOf(f), 0));
+  expect(Math.max(...times) / Math.min(...times)).toBeLessThan(1.1);
 });
 
 it("every file vitest.config.ts starts first is one of the checkout's test files", () => {

@@ -9,6 +9,8 @@ import * as path from "node:path";
 import { noAi } from "../src/ai.ts";
 import { noAsk } from "../src/ask/ask.ts";
 import { noFilePlay } from "../src/file-play.ts";
+import { noTelegram } from "../src/telegram.ts";
+import { noWebhook } from "../src/webhook.ts";
 import { makeFront } from "../src/front.ts";
 import { makeHub } from "../src/hub.ts";
 import { noModels } from "../src/models.ts";
@@ -108,6 +110,8 @@ const opened = Effect.gen(function* () {
         of: () => Effect.succeed({ path: "/notes/A lesson.md", all: [{ at: 1000, text: "Mine" }] }),
       },
       play: noFilePlay,
+      telegram: noTelegram,
+      webhook: noWebhook,
       texts: {
         ...noTexts,
         make: (_of: unknown, what: Obj, by: Obj) =>

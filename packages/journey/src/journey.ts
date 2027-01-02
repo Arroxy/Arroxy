@@ -312,7 +312,7 @@ export const deliveredOf = (t: Task): Effect.Effect<ReadonlyArray<File>, Failed>
 // keeps the one to the test site it was made with, a proxy no longer there,
 // and the import step sets one that leads nowhere.  Then it
 // says that what Arroxy is for was read, as the person would in its window,
-// without which nothing new downloads, adds `link` and waits until the core says
+// without which what the window adds waits, adds `link` and waits until the core says
 // its task has settled: ended, or waiting on a person, which no one in the
 // journey is.
 const download = (data: string, link: string, wait: number, elsewhere: boolean) =>

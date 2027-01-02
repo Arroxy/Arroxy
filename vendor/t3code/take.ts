@@ -21,6 +21,8 @@ const entries = [
   "packages/provider-acp/src/server/AcpSessionRuntime.ts",
   // Codex, through its app server.
   "packages/effect-codex-app-server/src/client.ts",
+  // A QR code (Project Nayuki's), which the window draws.
+  "packages/shared/src/qrCode.ts",
 ];
 
 // Packages these files import for their types alone, or are handed by T3's app

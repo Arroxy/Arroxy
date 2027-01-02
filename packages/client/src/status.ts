@@ -5,8 +5,19 @@
 import type { Read } from "@arroxy/contract/codec";
 import { toldInRow } from "@arroxy/contract/order";
 import type { QueueRecord, TaskRecord } from "@arroxy/contract/records";
+import { formatBytes } from "./bytes.ts";
+import {
+  formatDateTime,
+  formatDue,
+  formatLeft,
+  formatPercent,
+  formatRelative,
+  formatTime,
+  timeParams,
+} from "./format.ts";
 import { codecWords } from "./formats.ts";
-import type { Coded, CodeKind, Translate } from "./text.ts";
+import type { Namer } from "./names.ts";
+import { type Coded, type CodeKind, text, type Translate } from "./text.ts";
 import en from "./locales/en.json" with { type: "json" };
 
 /** A task as the core sends it. */
@@ -640,6 +651,41 @@ export const troubleFixes = <A extends { readonly code: string }>(
   return [...new Set(leads)].flatMap((code) => actions.filter((a) => a.code === code));
 };
 
+// What a download's own actions offer besides for a wait: a try as the account its
+// site is closed to, and a new link for one that stopped working.
+const ownFixes = new Set(["try_with_account", "new_link"]);
+/**
+ * What the core offers for `t`'s own wait or failure, in the order the details
+ * lead with it (`troubleFixes`), then what the download itself offers for it.
+ */
+export const fixesOf = (t: Task): ReadonlyArray<Action> => {
+  const w = waitOf(t);
+  const fixes = troubleFixes(t, [
+    ...(t.state._tag === "failed" ? t.state.failure.actions : []),
+    ...(w?._tag === "held" ? w.hold.actions : []),
+    ...t.actions,
+  ]);
+  const had = new Set(fixes.map((a) => a.code));
+  return [...fixes, ...t.actions.filter((a) => ownFixes.has(a.code) && !had.has(a.code))];
+};
+
+type Held = Extract<ReturnType<typeof waitOf>, { readonly _tag: "held" }>["hold"];
+/**
+ * Whether a try waits on this for a moment, or as a part of it, as a newer
+ * downloader being set up.  Any other hold can last, a site's spacing too
+ * where it is an hourly budget or waits for another download to end, and has
+ * words and fixes of its own.
+ */
+export const momentary = (hold: Held): boolean =>
+  hold.code === "looking_up" ||
+  hold.code === "tool_setup" ||
+  (hold.code === "pacing" &&
+    hold.until !== undefined &&
+    Date.parse(hold.until) - Date.parse(hold.since) <= 60_000);
+/** Whether nothing is wrong: a turn in line, a site's spacing, the time a person set. */
+export const inOrder = (hold: { readonly code: string }): boolean =>
+  hold.code === "slot" || hold.code === "pacing" || hold.code === "starts_at";
+
 /** The queue as the core sends it. */
 export type Queue = Read<typeof QueueRecord>;
 
@@ -708,6 +754,20 @@ export type Words = {
   readonly dateTime: (iso: string) => string;
   readonly code: (kind: CodeKind, c: Coded) => string;
 };
+
+/** `Words` as they read at `now`, for a client with no window to keep them current. */
+export const wordsAt = (t: Translate, lang: string, name: Namer, now: number): Words => ({
+  t,
+  has: (key, values) => t(key, { ...values, defaultValue: "" }) !== "",
+  bytes: (n) => formatBytes(lang, n),
+  relative: (iso) => formatRelative(lang, iso, now),
+  due: (iso) => formatDue(lang, iso, now),
+  left: (iso) => formatLeft(lang, iso, now),
+  percent: (ratio) => formatPercent(lang, ratio),
+  timeOfDay: (iso) => formatTime(lang, iso, Date.parse(iso)),
+  dateTime: (iso) => formatDateTime(lang, iso),
+  code: (kind, c) => text(t, kind, c, timeParams(lang, now, c.params), name),
+});
 
 /** A size in words, marked "about" when it is an estimate, never shown as exact. */
 export const bytesText = (x: Pick<Words, "t" | "bytes">, n: number, estimate: boolean) =>

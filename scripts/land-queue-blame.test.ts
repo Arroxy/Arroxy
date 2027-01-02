@@ -337,7 +337,7 @@ describe("pnpm land: the queue", () => {
   it("a branch landed --after its parent joins at once, and waits, out of stacks, when the parent's stack fails and the parent is ejected, which --status says with the command, until the parent joins again and lands, then lands behind it", async () => {
     const f = fake();
     f.breaks = [{ files: ["p.test.ts"], test: "p.test.ts" }];
-    await heldRun();
+    await heldRun(f);
     f.pollMs = RUN_MS;
     const parent = branchWith("p", "p.test.ts", "p");
     const child = branchWith("c", "c.test.ts", "c");
@@ -377,7 +377,7 @@ describe("pnpm land: the queue", () => {
 
   it("a branch landed --after its parent that lands records the parent commit it was built on, and goes in once the parent has, rebased onto the new next, with the parent's commits landed once", async () => {
     const f = fake();
-    await heldRun();
+    await heldRun(f);
     f.pollMs = RUN_MS;
     const parent = branchWith("p");
     const builtOn = git(["rev-parse", "p"], main).trim();
@@ -426,7 +426,7 @@ describe("pnpm land: the queue", () => {
     };
     const started = async () => {
       const f = fake();
-      await heldRun();
+      await heldRun(f);
       f.pollMs = RUN_MS;
       return f;
     };
@@ -717,7 +717,7 @@ describe("pnpm land: the queue", () => {
       commit(child, "e.test.ts", "e");
       git(["push", "-q", "forgejo", "e"], child);
       const others = ["b", "c", "d"].map((n) => ({ n, dir: branchWith(n, `${n}.test.ts`, n) }));
-      await heldRun();
+      await heldRun(f);
       f.pollMs = RUN_MS;
       const ac = f.caller(10);
       const ec = f.caller(11);

@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { screensCommand } from "../ci-gate.ts";
+import { wholeRun } from "./hosted-run.ts";
 import {
   isShared,
   readShows,
@@ -149,13 +150,7 @@ describe("a queue run's three shares of the screens tests", () => {
 
   // A share or a part left out of the list would leave its tests unrun with every job green.
   it("are, on GitHub's machines, as many even ones as the check's jobs name, which hold every file once; the suite's too, and no part of the gate is left out", () => {
-    const workflow = readFileSync(join(root, ".github/workflows/check.yml"), "utf8");
-    const jobs = JSON.parse(/default: >-\n\s*(\[[^\]]*\])/.exec(workflow)![1]!) as ReadonlyArray<{
-      readonly runner: string;
-      readonly part: string;
-      readonly shard?: string;
-      readonly split?: string;
-    }>;
+    const jobs = wholeRun();
     const screens = jobs.filter((j) => j.part === "screens");
     const files = screens.map((j) => shareOf(every, j.shard, weight) ?? every);
     expect(files.flat().toSorted()).toEqual([...every].toSorted());

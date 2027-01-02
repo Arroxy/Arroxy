@@ -42,6 +42,8 @@ import type {
   SitePageRow,
   SiteRecord,
   TypeDefaultsRecord,
+  TelegramBotRecord,
+  WebhookRecord,
 } from "@arroxy/contract/records";
 import type { WriteReport as ReportDef } from "@arroxy/contract/calls";
 import type { Coded, CodeKind, Problem } from "@arroxy/client/text";
@@ -140,6 +142,9 @@ export type AiModel = NonNullable<AiService["models"]>[number];
 /** What was asked of an AI about one file, and its answers. */
 export type AiChat = Read<typeof AiChatRecord>;
 export type AiAnswer = Read<typeof AiAnswerRecord>;
+/** The person's own Telegram bot, and the web address the core calls. */
+export type TelegramBot = Read<typeof TelegramBotRecord>;
+export type Webhook = Read<typeof WebhookRecord>;
 /** A model that writes down speech or translates on the core's computer. */
 export type TextModel = Read<typeof TextModelRecord>;
 /** What an entry's own actions need of it. */
@@ -268,10 +273,14 @@ export type Prefs = {
   /** The sidebar's screens from the top, and the entries it hides, by the contract's ids (view/sidebarEntries.ts). */
   readonly sidebarOrder: ReadonlyArray<string>;
   readonly sidebarHidden: ReadonlyArray<string>;
+  /** The order the person put the blocks of a download's formats and choices in, by the contract's ids; empty while they set none (view/chooseOrder.ts). */
+  readonly chooseOrder: ReadonlyArray<string>;
   /** The search words typed in the add bar go to, by its key; nothing until the core says. */
   readonly searchOn: string | undefined;
   /** The same for a list of names. */
   readonly namesOn: string | undefined;
+  /** The profiles kept on the download bar beside its own, by key (`view/quickProfiles.ts`); undefined until the core says. */
+  readonly quickProfiles: ReadonlyArray<string> | undefined;
   /** The preferences the user set, which null puts back to what Arroxy ships. */
   readonly userSet: ReadonlySet<Pref>;
 };
@@ -735,6 +744,9 @@ export {
   useChat,
   useAiModels,
   useTextModels,
+  useTelegramBot,
+  useBotDevice,
+  useWebhook,
   useOfQueue,
   useListName,
   useHeldNow,

@@ -137,6 +137,10 @@ export const ByteRate = Schema.Int.check(
   Schema.isGreaterThan(0, takesNote("bytes_per_second")),
 ).annotate({ identifier: "ByteRate", description: "bytes per second" });
 // How many of something a user asks for: one or more.
+/** An hour of the day, 0 to 23. */
+export const Hour = Schema.Int.check(
+  Schema.isBetween({ minimum: 0, maximum: 23 }, takesNote("hour")),
+);
 export const Count = Schema.Int.check(Schema.isGreaterThan(0, takesNote("count_one_or_more")));
 // A point in the one sequence that numbers every version of every profile
 // and defaults layer: what a task reads each layer at, its latest version
@@ -421,6 +425,7 @@ export const ClientKind = annotate(
     mcp: "The MCP adapter",
     extension: "The browser extension",
     core: "The core itself, such as a check's go",
+    telegram: "The person's Telegram bot",
   }),
   { identifier: "ClientKind" },
 );

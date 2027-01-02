@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { type PlannedJob, wholeRun } from "../queue/hosted-run.ts";
 import { HOSTED_WORKFLOW, passedJobs } from "./hosted.fake.ts";
-import { type HostedJob, type HostedRun, judgeHosted, type Planned, planOf } from "./hosted.ts";
+import { type HostedJob, type HostedRun, judgeHosted } from "./hosted.ts";
 
 const TESTED = "a".repeat(40);
 const TREE = "7".repeat(40);
@@ -17,7 +18,7 @@ const RUN: HostedRun = {
   headTree: TREE,
 };
 const judge = (run: Partial<HostedRun> = {}, jobs = passedJobs(TESTED)) =>
-  judgeHosted({ ...RUN, ...run }, jobs, planOf(HOSTED_WORKFLOW), TREE);
+  judgeHosted({ ...RUN, ...run }, jobs, wholeRun(HOSTED_WORKFLOW), TREE);
 /** The passed jobs, with job `name` changed. */
 const but = (name: string, change: (j: HostedJob) => Partial<HostedJob>) =>
   passedJobs(TESTED).map((j) => (j.name === name ? { ...j, ...change(j) } : j));
@@ -37,32 +38,46 @@ describe("a run of the full suite on GitHub's machines", () => {
     expect(judge(again).run.created).toBe(again.run_started_at);
   });
 
-  const PLAN = planOf(HOSTED_WORKFLOW);
-  const without = (key: "shard", job: string) =>
-    PLAN.map((p) => {
-      const { [key]: _, ...rest } = p;
-      return p.job.startsWith(job) ? rest : p;
-    });
-  it.each<[string, ReadonlyArray<Planned>, ReadonlyArray<string>]>([
+  const PLAN = wholeRun(HOSTED_WORKFLOW);
+  const BOTH = ["linux", "windows"];
+  /** The plan with the jobs of `part` on Linux changed. */
+  const linux = (part: string, change: (p: PlannedJob) => ReadonlyArray<PlannedJob>) =>
+    PLAN.flatMap((p) => (p.job.startsWith("linux") && p.part === part ? change(p) : [p]));
+  const noShard = (p: PlannedJob) => {
+    const { shard: _, ...rest } = p;
+    return [rest];
+  };
+  it.each<[string, ReadonlyArray<PlannedJob>, ReadonlyArray<string>, ReadonlyArray<string>]>([
     [
-      "no screens job and the Linux suite in halves",
-      without("shard", "linux suite").flatMap((p) =>
-        p.part === "screens"
-          ? []
-          : p.job === "linux suite"
-            ? ["1/2", "2/2"].map((split) => ({ ...p, job: `${p.job} ${split}`, split }))
-            : [p],
-      ),
+      "leaves the window tests to halves of the Linux suite",
+      linux("suite", noShard).filter((p) => p.part !== "screens"),
+      BOTH,
       [],
     ],
-    ["one share of the screens tests missing", PLAN.filter((p) => p.shard !== "3/8"), []],
-    ["Windows' suite told of no share", without("shard", "windows suite"), ["linux"]],
+    [
+      "misses one share of the window tests",
+      linux("screens", (p) => [{ ...p, shard: "1/2" }]),
+      BOTH,
+      [],
+    ],
+    [
+      "tells Windows' suite of no share",
+      PLAN.flatMap((p) => (p.job.startsWith("windows suite") ? noShard(p) : [p])),
+      BOTH,
+      ["linux"],
+    ],
+    [
+      "misses one share of the Linux suite",
+      linux("suite", (p) => (p.split?.startsWith("1/") ? [p] : [])),
+      ["windows"],
+      ["linux"],
+    ],
   ])(
-    "whose workflow plans %s covers no screens test it can't show, and never Windows's",
-    (_, plan, screens) => {
+    "whose workflow %s covers only what it can show, and never Windows's window tests",
+    (_, plan, systems, screens) => {
       expect(judgeHosted(RUN, passedJobs(TESTED, plan), plan, TREE)).toMatchObject({
         verdict: "green",
-        systems: ["linux", "windows"],
+        systems,
         screens,
       });
     },
@@ -89,7 +104,7 @@ describe("a run of the full suite on GitHub's machines", () => {
     [
       "with a job given a smaller share of the tests under a planned name",
       {},
-      but("linux screens 1", (j) => ({ log: j.log.replace("1/8", "1/80") })),
+      but("linux suite 1", (j) => ({ log: j.log.replace("SPLIT: 1/2", "SPLIT: 1/20") })),
       "passed_over",
     ],
     [

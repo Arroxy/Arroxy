@@ -228,7 +228,12 @@ export interface Entry {
    * this entry was in a stack: it takes the entry's place once no stack
    * holding `vetted` can still land (decide.ts, `renew`).
    */
-  readonly newer?: { readonly vetted: string; readonly base: string };
+  readonly newer?: {
+    readonly vetted: string;
+    readonly base: string;
+    /** It may go public, though `vetted` may not (`notPublic`). */
+    readonly public?: true;
+  };
   /**
    * The entry whose place it took with a newer commit (`renew`): a new id,
    * in no stack yet, which the callers following that entry follow.
@@ -272,6 +277,15 @@ export interface Entry {
    * where whoever keeps the tracker reads what to close.
    */
   readonly closes?: ReadonlyArray<string>;
+  /** The links its commits add, each with why it may be public, as a person said at its join (added-links.ts). */
+  readonly links?: ReadonlyArray<{ readonly link: string; readonly why: string }>;
+  /**
+   * Why it may not go public yet, such as a security hole it fixes: GitHub
+   * never tests a stack that holds it, or commits of it (public-twin.ts).  It
+   * tells those by author, date and message, so a branch that joins with its
+   * commits made anew must be given the mark at its own join.
+   */
+  readonly notPublic?: string;
   /**
    * The clone it joined from: its machine (`HOST`) and main checkout.  Its
    * verdict and clean-up belong there (queue/verdicts.ts, `homeOf`).  Absent
@@ -280,6 +294,21 @@ export interface Entry {
   readonly clone?: { readonly host: string; readonly main: string };
   /** Absent while it waits. */
   readonly outcome?: Outcome;
+}
+
+/** Where a stack is tested: on the home server's runners, or on GitHub's (queue/stack-test.ts). */
+export type Side = "home" | "github";
+
+/** What is kept of a stack's test; read by queue/stack-test.ts alone. */
+export interface StackTest {
+  /** The side that decides it. */
+  readonly by: Side;
+  /** Why GitHub gives no verdict on it: hosted-check.ts's `Why`, or that it showed no run or was out of reach. */
+  readonly unjudged?: { readonly why: string; readonly said: string };
+  /** GitHub's last whole run of it that the log tells of. */
+  readonly told?: { readonly run: number; readonly answer: "passed" | "red" };
+  /** Since when, in ms, GitHub has said nothing of it, while it decides. */
+  readonly silent?: number;
 }
 
 /** A stack the queue tested or moved `next` to: its first entries replayed onto `next`. */
@@ -310,6 +339,8 @@ export interface Stack {
     readonly started?: number;
     readonly waiting?: number;
   };
+  /** Its test, from its push on; absent for a stack an older `land.ts` pushed, which home alone tests. */
+  readonly test?: StackTest;
   /** The `queue` run that passed it, once `next` is to move to it. */
   readonly link?: string;
   /** Its red `queue` run and what that run's jobs recorded, from the first move that saw it red. */
@@ -391,6 +422,19 @@ export interface Starting {
   readonly since: number;
 }
 
+/**
+ * One move of `next`, from `from` to `next`, and whether what it landed may go
+ * public: `held` says why not.  One with no record counts as held
+ * (public-twin.ts), so each move writes one.  `links` are those its entries
+ * were answered for (`Entry.links`), kept here as the entries go after a day.
+ */
+export type Landing = {
+  readonly from: string;
+  readonly next: string;
+  readonly at: number;
+  readonly links?: ReadonlyArray<string>;
+} & ({ readonly open: true } | { readonly held: string });
+
 export interface State {
   readonly version: number;
   /** The last entry id handed out. */
@@ -428,6 +472,14 @@ export interface State {
    * driver runs next's copy.
    */
   readonly group?: { readonly ids: ReadonlyArray<number>; readonly why: string };
+  /** The latest moves of `next`, far enough back to reach what GitHub's `main` has. */
+  readonly landings?: ReadonlyArray<Landing>;
+  /** The side that decides the stacks pushed from now on (`land --decides`); home's when absent. */
+  readonly decides?: Side;
+  /** What the last call to move GitHub's `main` said, but for a move. */
+  readonly mainSaid?: string;
+  /** Who keeps GitHub's `main` where it is and why; stacks are tested there all the same. */
+  readonly mainHeld?: { readonly at: number; readonly why: string };
 }
 
 export const emptyState: State = {
@@ -701,10 +753,13 @@ export const readState = (
 };
 
 const DAY_MS = 24 * 60 * 60_000;
+/** Longer than a fix waits for its release: a branch built on it may join until then. */
+const MARKED_MS = 90 * DAY_MS;
 
 /**
  * What a write keeps: an entry that left the queue more than a day ago goes
- * (the log still has it), unless it is the newest of a branch a waiting
+ * (the log still has it), after 90 for one that may not go public
+ * (`Entry.notPublic`), unless it is the newest of a branch a waiting
  * entry joined `--after`, which says whether that entry waits for its parent
  * to join again (decide.ts, `leftParent`); and so does every stack none of
  * the remaining waiting entries is in, but the last one pushed, whose push
@@ -719,7 +774,10 @@ const pruned = (s: State, now: number): State => {
     [...followed].map((b) => Math.max(...s.entries.filter((e) => e.branch === b).map((e) => e.id))),
   );
   const entries = s.entries.filter(
-    (e) => e.outcome === undefined || now - e.outcome.at < DAY_MS || parents.has(e.id),
+    (e) =>
+      e.outcome === undefined ||
+      now - e.outcome.at < (e.notPublic === undefined ? DAY_MS : MARKED_MS) ||
+      parents.has(e.id),
   );
   const waiting = new Set(entries.filter((e) => e.outcome === undefined).map((e) => e.id));
   const last = s.stacks.reduce<Stack | undefined>(

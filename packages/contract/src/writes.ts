@@ -11,6 +11,7 @@
 // construction, an export can't carry a want, and a client that writes back
 // what it read never restarts a task.
 
+import { AsksFirst, ProgressMessage, QuietHours, WritesAbout } from "./telegram.ts";
 import { Schema } from "effect";
 import { takesNote } from "./takes.ts";
 import {
@@ -99,6 +100,8 @@ import {
   FeedbackOne,
   ImportOne,
   ResetOne,
+  TelegramBotOne,
+  WebhookOne,
   VoteOne,
   ProfileGroupMany,
   ProfileGroupOne,
@@ -1101,8 +1104,10 @@ const sidebarScreenNames = {
   sites: "Sites",
   explore: "Explore",
   agents: "Agents",
+  telegram: "Telegram bot",
 } as const;
-// The screens a window's sidebar lists, by id, in the order Arroxy ships.
+// The screens a window's sidebar lists, by id, in the order Arroxy ships; the
+// Telegram bot's is its page in Settings.
 export const SidebarScreen = enumOf("SidebarScreen", sidebarScreenNames);
 export const sidebarScreens = Object.keys(sidebarScreenNames) as ReadonlyArray<
   typeof SidebarScreen.strict.Type
@@ -1117,8 +1122,40 @@ export const SidebarHideable = enumOf("SidebarHideable", {
   feedback: "Feedback",
   community: "Discord and Telegram",
 });
+const chooseBlockNames = {
+  picture: "The picture's formats",
+  sound: "The sound's formats",
+  together: "Formats with picture and sound together",
+  subtitles: "The subtitle tracks",
+  part: "Part to download",
+  pinned: "The pinned choices",
+  basics: "The choices under Basics",
+  subtitle_choices: "The choices about subtitles",
+  files: "The choices about where files go",
+  lists: "The choices about lists",
+  picture_choices: "The choices about the picture",
+  sound_choices: "The choices about the sound",
+  file_types: "The choices about file types",
+  extras: "The choices about extras",
+  sponsorblock: "The choices about SponsorBlock and cutting",
+  library: "The choices about the Library",
+  torrents: "The choices about torrents",
+} as const;
+// The blocks a window shows a download's formats and choices in, by id, in the
+// order Arroxy ships.
+export const ChooseBlock = enumOf("ChooseBlock", chooseBlockNames);
+export const chooseBlocks = Object.keys(chooseBlockNames) as ReadonlyArray<
+  typeof ChooseBlock.strict.Type
+>;
 const Zoom = Schema.Int.check(
   Schema.isBetween({ minimum: 50, maximum: 300 }, takesNote("zoom_percent", { min: 50, max: 300 })),
+);
+// The most a device keeps on the download bar: with its own that is four in a
+// row, as many names as a narrow window still shows.
+export const QUICK_PROFILES = 3;
+const QuickProfiles = checked(
+  arr(ProfileKey),
+  Schema.isMaxLength(QUICK_PROFILES, takesNote("quick_profiles", { most: QUICK_PROFILES })),
 );
 // What a device's preferences are when unset, as Arroxy ships them.
 export const DeviceShipped = struct({
@@ -1138,8 +1175,10 @@ export const DeviceShipped = struct({
   downloadsPosition: opt(DownloadsPosition),
   sidebarOrder: opt(arr(SidebarScreen)),
   sidebarHidden: opt(arr(SidebarHideable)),
+  chooseOrder: opt(arr(ChooseBlock)),
   searchOn: opt(SearchKey),
   namesOn: opt(SearchKey),
+  quickProfiles: opt(QuickProfiles),
 });
 
 // A device's own preferences; settings are only the core's.  Unset, each
@@ -1196,8 +1235,22 @@ export const DeviceW = writable(
     ),
     // A hidden one still opens from wherever something leads to it.
     sidebarHidden: unsettable(arr(SidebarHideable), "What its window's sidebar leaves out"),
+    // A block it doesn't name, such as one a later version brings, stands
+    // after the one it follows as Arroxy ships them.
+    chooseOrder: unsettable(
+      arr(ChooseBlock),
+      "The blocks its window shows a download's formats and choices in, from the top",
+    ),
     searchOn: unsettable(SearchKey, "The search its typed words go to"),
     namesOn: unsettable(SearchKey, "The search a list of names goes to"),
+    // The profiles the download bar shows beside its own, in this order, each
+    // picked with one press; empty for none.  A removed one is refused, and
+    // one removed later is left out until it is back.  Its own may be among
+    // them, for the day it has another.
+    quickProfiles: unsettable(
+      QuickProfiles,
+      "The profiles kept on the download bar beside its own, in order, at most 3",
+    ),
   },
   {
     ...dismiss,
@@ -1533,6 +1586,7 @@ export const ComingFeature = enumOf("ComingFeature", {
   torrents: "Torrents",
   cloudDrives: "Cloud drives",
   telegram: "Telegram",
+  telegramChats: "Downloads from Telegram chats",
   fileHosts: "File hosting sites",
   usenet: "Usenet",
   subtitleEditor: "Subtitle editor",
@@ -1736,6 +1790,37 @@ export const FoundFileAdd = vstruct({ path: Path });
 const ModelFiles = struct({ language: opt(OwnText) });
 const ModelNeeded = struct({ language: OwnText });
 export const TextModelW = writable({}, { get: ModelNeeded, stop: ModelFiles, remove: ModelFiles });
+// The person's Telegram bot.  `key` is the secret BotFather gives: kept in a
+// file only the person can read, never served back, and in no log, report or
+// diagnostics.  The write asks Telegram whose it is, and is skipped
+// `telegram_key_refused` or `telegram_unreachable` with the bot before it, if
+// any, as it was.  Another key of the same bot keeps the person it answers.
+// `newCode` makes the code the person's Start must carry, in place of the one
+// before; `tryNow` asks Telegram again at once, and takes the bot back from
+// another program; `disconnect` forgets the bot, its key and its person, and
+// keeps the settings.  These four are a person's alone, on the core's computer
+// (`person_only`, `this_device_only`), while the bot may write the settings.
+export const TelegramBotW = writable(
+  {
+    asksFirst: req(AsksFirst),
+    about: req(WritesAbout),
+    progress: req(ProgressMessage),
+    night: req(QuietHours),
+  },
+  { key: OwnText, newCode: Yes, tryNow: Yes, disconnect: Yes },
+);
+// The web address the core calls.  A person's alone, as the bot's key is;
+// `address` null forgets it, with the calls still to arrive.  `test` calls it
+// once now, and `last` says how that went.
+export const WebhookW = writable(
+  {
+    address: unsettable(OwnText),
+    done: req(Schema.Boolean),
+    failed: req(Schema.Boolean),
+    needsYou: req(Schema.Boolean),
+  },
+  { test: Yes },
+);
 // A service that answers.  `key` is a secret: kept in a file only the person
 // can read, never served back (`hasKey`), and in no log, report or
 // diagnostics; null forgets it.  The core sends it to the service's own address
@@ -1855,6 +1940,8 @@ export const EditItem = annotate(
     item(VoteOne, VoteSend),
     item(ImportOne, ImportAnswer),
     item(ResetOne, ResetAnswer),
+    item(TelegramBotOne, TelegramBotW.patch),
+    item(WebhookOne, WebhookW.patch),
     item(ItemMany, ItemsW.patch),
   ]),
   { identifier: "EditItem" },

@@ -68,6 +68,7 @@ import {
   type NotesRecord,
   queueCounted,
   strayActions,
+  withActions,
   withoutActions,
 } from "@arroxy/contract/records";
 import { enumInfos, served, servedInParts } from "@arroxy/contract/served";
@@ -96,6 +97,7 @@ import {
 import { isItemGroupKey, isItemSort, type ItemWhere } from "./library-page.ts";
 import { isLineSetting } from "./link-profiles.ts";
 import type { SizeOk } from "./lists.ts";
+import { actionFor, allows, allowsAction } from "./session-limits.ts";
 import { itemKeyOf, type Behind, type Change, type Hub, isBehind, type Logged } from "./hub.ts";
 import { madeKinds, uses } from "./kindUses.ts";
 import { type Log, sitesIn } from "./log.ts";
@@ -623,6 +625,8 @@ export const makeFront = (deps: {
   // `audience`: who reads them, which decides the asks only a person's
   // client is shown.
   readonly notices: (audience: Audience) => Effect.Effect<ReadonlyArray<HostNotice>>;
+  // What an add's report tells this kind of client of what Arroxy is for (Host's).
+  readonly termsTold?: (client: string) => Effect.Effect<ReadonlyArray<HostNotice>>;
   // The running version's release notes, the way back to What's new.
   readonly releaseNotes: { readonly version: string; readonly page: string };
   // The notes a person has not been told (release-notes.ts, `unreadNotes`),
@@ -1408,6 +1412,8 @@ export const makeFront = (deps: {
       case "ai_service":
       case "ai_chat":
       case "ai_answer":
+      case "telegram_bot":
+      case "webhook":
         return theirRecord(ref, false, session);
       case "gate":
         return gateRecord(ref.site);
@@ -1669,6 +1675,9 @@ export const makeFront = (deps: {
         ? []
         : [previewImportAction(), ...importAnswers(n.importAsk.second, n.importAsk.signIns, own)]),
       ...(n.firstStartAsk === undefined ? [] : firstStartActions(n.firstStartAsk)),
+      ...(n.showTelegram === true
+        ? [{ code: "show_telegram", message: actions.show_telegram.message }]
+        : []),
       ...(n.chooseSites === undefined ? [] : [chooseSitesAction(n.chooseSites)]),
       ...(n.look === undefined ? [] : [lookAction(n.look.device, n)]),
       ...(n.usageReports === "ask" || n.usageReports === "ask_uses"
@@ -1810,6 +1819,7 @@ export const makeFront = (deps: {
         tasks.transcript.all,
         tasks.transcript.ended,
         theirs?.onQueue ?? Effect.succeed(undefined),
+        theirs?.botNotice.now ?? Effect.succeed(undefined),
       ]),
       (read) => {
         const [q, told, , , , ofReset, , , textEnded] = read;
@@ -1847,8 +1857,13 @@ export const makeFront = (deps: {
           text,
           textEnded,
           making,
+          ofBot,
         ] = read;
-        const told: ReadonlyArray<HostNotice> = [...core, ...tip];
+        const told: ReadonlyArray<HostNotice> = [
+          ...core,
+          ...(ofBot === undefined ? [] : [ofBot]),
+          ...tip,
+        ];
         const enc = deps.encoders === undefined ? undefined : encoderView(numbers, q.revision);
         const need = needsYou(q, told);
         return {
@@ -2092,17 +2107,14 @@ export const makeFront = (deps: {
           contract: deps.contract,
           platform: host.platform,
           tools: deps.tools(),
-          // Whether a person read what Arroxy is for stays here (terms.ts).
-          told: told
-            .filter((n) => n.code !== "terms_unanswered")
-            .map((n) => ({
-              code: n.code,
-              ...((params) => (Object.keys(params).length === 0 ? {} : { params }))(
-                putIn(notices[n.code], n.params),
-              ),
-              message: english(notices[n.code], n.params),
-              at: rfc3339(n.at),
-            })),
+          told: told.map((n) => ({
+            code: n.code,
+            ...((params) => (Object.keys(params).length === 0 ? {} : { params }))(
+              putIn(notices[n.code], n.params),
+            ),
+            message: english(notices[n.code], n.params),
+            at: rfc3339(n.at),
+          })),
           setups: host.setups.map((l) => ({
             at: rfc3339(l.at),
             tool: l.tool,
@@ -2826,7 +2838,9 @@ export const makeFront = (deps: {
           signIns: deps.signIns,
           leave: (part) => deps.upgradeImport?.leave(part) ?? Effect.void,
           forgetAccounts: deps.forgetAccounts ?? Effect.void,
-          ...(theirs === undefined ? {} : { services: theirs.accounts }),
+          ...(theirs === undefined
+            ? {}
+            : { services: theirs.accounts, bot: theirs.bot, webhook: theirs.webhook }),
           write: (payload, session, removing): Effect.Effect<unknown, unknown> =>
             write(payload, session, removing, true),
           skip: (code, params) => skipEntry(code, params, undefined, 1, { _tag: "reset_arroxy" }),
@@ -3192,13 +3206,11 @@ export const makeFront = (deps: {
       );
       // The profile the add resolved, a removed one included.
       const used = yield* settings.used(r.profile, r.pin);
-      // New downloads wait until a person has read what Arroxy is for: said here
-      // too, since a script or an agent may never read the queue.  What works
-      // on a file the person has doesn't wait.
-      const unread =
-        acting >= 0
-          ? []
-          : (yield* deps.notices(audienceOf(session))).filter((n) => n.code === "terms_unanswered");
+      // Said here, since a script or an agent may never read the queue.  What
+      // works on a file the person has is no new download.
+      const terms = yield* acting >= 0 || deps.termsTold === undefined
+        ? Effect.succeed([])
+        : deps.termsTold(session.client);
       return {
         outcome: skipped.length > 0 ? "partial" : "created",
         add: { _tag: "add", key: r.key },
@@ -3214,7 +3226,7 @@ export const makeFront = (deps: {
             }
           : {}),
         skipped: limit === undefined ? skipped : groupSkips(skipped),
-        notices: unread.map((n) => noticeView(n, "0", false)),
+        notices: terms.map((n) => noticeView(n, "0", false)),
       };
     });
 
@@ -6009,7 +6021,10 @@ export const makeFront = (deps: {
               ? (yield* tasks.transcript.ended) !== undefined
               : false;
             if (batch && !dryRun) yield* tasks.transcript.forgetEnded;
-            const gone = (yield* deps.dismiss(x.ids, dryRun, audienceOf(session))) || mine || batch;
+            const ofBot =
+              (yield* theirs?.botNotice.dismiss(x.ids, dryRun) ?? Effect.succeed(false)) === true;
+            const gone =
+              (yield* deps.dismiss(x.ids, dryRun, audienceOf(session))) || mine || batch || ofBot;
             results.push({
               ref: x.item.ref,
               outcome: gone ? "changed" : "unchanged",
@@ -8149,6 +8164,8 @@ export const makeFront = (deps: {
       const read = asked(method, json);
       if (Result.isFailure(read)) return yield* refuse(read.failure);
       const { serverOk, ...p } = read.success;
+      if (!allows(session, method, p))
+        return yield* refuse(notBuilt([], "something this client may not ask for"));
       const servers = yield* serversAsked(method, p, session, serverOk as Servers);
       if (servers !== undefined) return yield* refuse(servers);
       switch (method) {
@@ -8205,10 +8222,19 @@ export const makeFront = (deps: {
     >;
 
   // What `session` is sent of `v`: all of it on the core's own computer,
-  // else without the actions only that computer is offered (`ownComputerOnly`);
-  // the device is read only when it matters.
-  const toSession = (v: unknown, session: Session) => {
-    const elsewhere = withoutActions(v, ownComputerOnly);
+  // else without the actions only that computer is offered (`ownComputerOnly`),
+  // and without the call of each that this session may not do
+  // (session-limits.ts); the device is read only when it matters.
+  const toSession = (all: unknown, session: Session) => {
+    const v =
+      session.client === "telegram"
+        ? withActions(all, (a, composed) =>
+            composed && !allowsAction(session, a) ? undefined : actionFor(session, a),
+          )
+        : all;
+    const elsewhere = withoutActions(v, (a) =>
+      ownComputerOnly.has(a["code"] as keyof typeof actions),
+    );
     return elsewhere === v
       ? Effect.succeed(v)
       : Effect.map(Effect.orDie(settings.thisDevice), (own) =>
@@ -8238,6 +8264,12 @@ export const makeFront = (deps: {
       const read = asked("watch", json);
       if (Result.isFailure(read))
         return Stream.fail(read.failure as unknown as { readonly [k: string]: unknown });
+      if (!allows(session, "watch", read.success))
+        return Stream.fail(
+          notBuilt([], "something this client may not ask for") as unknown as {
+            readonly [k: string]: unknown;
+          },
+        );
       return Stream.unwrap(
         Effect.as(
           called("watch", json, session),

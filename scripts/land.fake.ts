@@ -34,12 +34,12 @@ import { readVerdict } from "./queue/verdicts.ts";
 // A temporary repository with a bare remote standing in for `forgejo`, its
 // main checkout on `next`, and a fake Forgejo that sees every push to the
 // remote (from the remote's reflogs) as Forgejo would: a branch push
-// gets no run, a push to `queue` a run whose
+// gets no run, nor does one to `queue`, and a dispatch there a run whose
 // verdict is a function of the pushed tree, red when every file of a
 // `breaks` set is in it.  The fake records a violation when `next` moves to
 // a commit with no passed run on `queue`, when a commit gets a second
-// `queue` run after one that didn't end cancelled, and when a push to
-// `queue` cancels a run going on it.  Run and status shapes are
+// `queue` run after one that didn't end cancelled, and when a new stack's run
+// cancels one going on `queue`.  Run and status shapes are
 // hand-written, modeled on ci-wait.test.ts's captured ones.  Every caller
 // shares one clock, which moves only when every running caller sleeps.
 
@@ -363,6 +363,8 @@ export interface Fake extends Caller {
   readonly headroomSeen: Map<string, ReadonlyMap<string, string>>;
   /** Each commit's other statuses, such as a manual run's. */
   readonly statuses: Map<string, ReadonlyArray<Status>>;
+  /** GitHub's side; its runs never end unless a test sets another, so home's decide. */
+  github: LandDeps["github"];
   /** Called at each point a caller traces; true kills that caller there. */
   kill: ((pid: number, point: string) => boolean) | undefined;
   /**
@@ -403,7 +405,7 @@ export const fake = (): Fake => {
   let ids = 100;
   // Each watched ref's reflog in the remote as last read: its first line, which
   // tells a ref deleted and made again (a new reflog), and how many were read.
-  const seen = { queue: { first: "", read: 0 }, next: { first: "", read: 0 } };
+  const seen = { next: { first: "", read: 0 } };
   /** How many times each commit was pushed to or dispatched on `queue`. */
   const starts = new Map<string, number>();
   let backAt: number | undefined;
@@ -481,7 +483,7 @@ export const fake = (): Fake => {
   // Each commit a push moved `branch` to since the last look, read from the
   // remote's reflog: git writes it itself, where a hook would start a shell for
   // every push, slow on Windows.
-  const moves = (branch: "queue" | "next"): ReadonlyArray<string> => {
+  const moves = (branch: "next"): ReadonlyArray<string> => {
     let log = "";
     try {
       log = readFileSync(join(remote, "logs", "refs", "heads", branch), "utf8");
@@ -494,15 +496,7 @@ export const fake = (): Fake => {
     seen[branch] = { first: lines[0] ?? "", read: lines.length };
     return fresh.map((l) => l.split(" ")[1] ?? "").filter((sha) => !/^0+$/.test(sha));
   };
-  // Every push moves one ref, and a run started here can't pass before a later
-  // look, so reading `queue`'s moves before `next`'s judges each as reading
-  // them in push order would.
   const sync = () => {
-    for (const sha of moves("queue")) {
-      const going = runs.filter((r) => r.branch === "queue" && statusOf(r) === "running");
-      if (going.length > 0) violations.push(`a push to queue cancelled a going run`);
-      startQueueRun(sha);
-    }
     for (const sha of moves("next")) {
       const passed = runs.some(
         (r) => r.branch === "queue" && r.sha === sha && statusOf(r) === "success",
@@ -518,7 +512,7 @@ export const fake = (): Fake => {
     workflow_id: r.workflow ?? "check.yml",
     html_url: link(r.id),
     prettyref: r.branch,
-    trigger_event: r.workflow === undefined ? "push" : "workflow_dispatch",
+    trigger_event: "workflow_dispatch",
     created: new Date(r.created).toISOString(),
     // Each fake run's first job starts as it is created, and Forgejo keeps
     // this set while later jobs wait.
@@ -555,6 +549,11 @@ export const fake = (): Fake => {
       lines,
       errors,
       deps: {
+        github: {
+          ask: (...a) => f.github.ask(...a),
+          look: (...a) => f.github.look(...a),
+          moveMain: () => f.github.moveMain(),
+        },
         forgejo: {
           runs: async (sha) => {
             down();
@@ -565,7 +564,7 @@ export const fake = (): Fake => {
             }
             return runs.filter((r) => r.sha === sha && r.ending() !== "none").map(asRun);
           },
-          pushRuns: async (page) => {
+          queueRuns: async (page) => {
             down();
             sync();
             return page === 1
@@ -658,8 +657,11 @@ export const fake = (): Fake => {
               });
               return;
             }
-            dispatches.push(`${workflow} on ${branch}`);
-            startQueueRun(remoteRef(`refs/heads/${branch}`) ?? "", true);
+            const landing = inputs?.["landing"] === "true";
+            dispatches.push(`${workflow} on ${branch}${landing ? "" : " again"}`);
+            if (landing && runs.some((r) => r.branch === "queue" && statusOf(r) === "running"))
+              violations.push(`a new stack's run cancelled a going one`);
+            startQueueRun(remoteRef(`refs/heads/${branch}`) ?? "", !landing);
           },
         },
         busy: () => f.busy,
@@ -805,6 +807,11 @@ export const fake = (): Fake => {
     privateHits: () => ({ hits: [] }),
     staticCheck: () => ({ ok: true, text: "" }),
     heavySlot: async () => () => {},
+    github: {
+      ask: async () => ({ answer: "going", run: 1, link: "https://github.example/run/1" }),
+      look: async () => ({ answer: "going", run: 1, link: "https://github.example/run/1" }),
+      moveMain: async () => ({ main: "off", said: "no landing moves it" }),
+    },
     relatedTests: () => ({ ok: true, text: "" }),
     relatedCalls: [],
     relatedFolders: [],
@@ -1050,13 +1057,18 @@ export const sharing = (name: string): string => {
   return dir;
 };
 
+/** Starts the run on `queue` that a driver asks for once it has pushed a stack there. */
+export const startRun = (f: Fake): Promise<void> =>
+  f.deps.forgejo.dispatch("check.yml", "queue", { landing: "true" });
+
 /**
  * Puts `next` on `queue` as the queue's own earlier stack, whose run the fake
  * holds going: every run on queue is one of the queue's stacks, and one the
  * state never recorded is another driver's, which holds the queue.
  */
-export const heldRun = async (): Promise<void> => {
+export const heldRun = async (f: Fake): Promise<void> => {
   git(["push", "-q", "--force", "forgejo", "next:queue"], main);
+  await startRun(f);
   const held = git(["rev-parse", "next"], main).trim();
   await transact(
     main,
@@ -1084,7 +1096,7 @@ export const whileRunGoes = async (
   make: (name: string) => string = (n) => branchWith(n, `${n}.test.ts`, n),
 ) => {
   const dirs = new Map(names.map((n) => [n, make(n)]));
-  await heldRun();
+  await heldRun(f);
   // They join before the held run ends, so they join while it is going.
   // One look per run: every caller looking four times a run spends the
   // test on git processes, not on what the queue decides.

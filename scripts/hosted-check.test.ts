@@ -3,229 +3,264 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
-import {
-  branchOf,
-  clean,
-  hosted,
-  type Hosted,
-  hostedCheck,
-  type HostedRun,
-} from "./hosted-check.ts";
+import { type GitHub, gitHub, hostedCheck } from "./hosted-check.ts";
+import type { Twin } from "./queue/public-twin.ts";
 
 const STACK = "1234567890abcdef1234567890abcdef12345678";
+const OTHER = "2234567890abcdef1234567890abcdef12345678";
 const TIP = "feedfacefeedfacefeedfacefeedfacefeedface";
-/** The stack's branch for a check begun at 0, as `check` begins each. */
+const MAIN = "a".repeat(40);
 const BRANCH = "queue/1234567890ab-0";
-const MINE = { id: 7, workflow: "check.yml", event: "workflow_dispatch", branch: BRANCH };
-
-type Look = "going" | "passed" | "failed" | "cancelled" | "outage";
+const MINUTE = 60_000;
 
 /**
- * GitHub as the check sees it: it holds `branches` and `others`' runs, and
- * answers each look at the check's own run with the next of `looks`, the last
- * one again after it.  `release` starts once that many looks were taken.
+ * GitHub as the module sees it.  A push starts a run once `list` is called, as
+ * GitHub lists one some seconds later; `end` ends it.
  */
-const hub = ({
-  looks = ["passed"],
-  others = [],
-  branches = [],
-  failing = [],
-  release,
-  late = 0,
-  onLook,
-  deaf = 0,
-}: {
-  readonly looks?: ReadonlyArray<Look>;
-  readonly others?: ReturnType<Hosted["going"]>;
-  readonly branches?: ReadonlyArray<string>;
-  readonly failing?: ReadonlyArray<"push" | "start" | "cancel">;
-  readonly release?: number;
-  /** When GitHub first lists the check's own run, and its branch after a push that failed, in ms. */
-  readonly late?: number;
-  /** How many times GitHub fails to remove a branch before it does. */
-  readonly deaf?: number;
-  /** Another check's branch and run, there from the first look on. */
-  readonly onLook?: { readonly branch: string; readonly run: ReturnType<Hosted["going"]>[number] };
-} = {}) => {
-  const did: Array<string> = [];
-  const there = new Set(branches);
-  const runs = new Map(others.map((r) => [r.id, r]));
-  let look = 0;
-  let pushed = false;
-  let refusals = deaf;
-  const clock = { at: 0 };
-  const act = (what: "push" | "start" | "cancel", line: string) => {
-    did.push(line);
-    if (failing.includes(what)) throw new Error(`${what} timed out`);
+const world = ({ twin = { tip: TIP, onto: MAIN, commits: 2 } as Twin, movesMain = true } = {}) => {
+  const state = {
+    at: 0,
+    main: MAIN,
+    out: false,
+    busy: [] as Array<string>,
+    asks: 0,
+    deaf: false,
+    queue: undefined as string | undefined,
   };
-  const fake: Hosted = {
-    main: () => "a".repeat(40),
-    going: () => [
-      ...[...runs.values()].filter((x) => x.branch !== BRANCH || clock.at >= late),
-      ...(release !== undefined && look >= release
-        ? [{ id: 9, workflow: "release.yml", event: "workflow_dispatch", branch: "main" }]
-        : []),
+  const branches = new Map<string, string>();
+  const runs: Array<{
+    id: number;
+    branch: string;
+    status: string;
+    conclusion: string | null;
+    created: number;
+    updated: number;
+  }> = [];
+  let held: string | undefined;
+  const up = () => {
+    if (state.out) throw new Error("no answer");
+  };
+  const github: GitHub = {
+    main: () => (up(), state.main),
+    going: () => (
+      up(),
+      [
+        ...state.busy.map((workflow) => ({ id: 90, workflow, event: "release", branch: "main" })),
+        ...runs
+          .filter((r) => r.status !== "completed")
+          .map((r) => ({ id: r.id, workflow: "check.yml", event: "push", branch: r.branch })),
+        // Not the queue's: a run by hand, and a fork's from a branch of a like name.
+        { id: 91, workflow: "check.yml", event: "workflow_dispatch", branch: "main" },
+        { id: 92, workflow: "check.yml", event: "pull_request", branch: "queue/a-forks-own" },
+      ]
+    ),
+    runs: (b) => {
+      up();
+      state.asks += 1;
+      return runs.filter((r) => r.branch === b).map((r) => ({ ...r, link: `run/${r.id}` }));
+    },
+    jobs: () => [
+      {
+        id: 1,
+        name: "linux static",
+        conclusion: "failure",
+        steps: [{ name: "static checks", conclusion: "failure" }],
+      },
     ],
-    branches: () =>
-      [...there].filter(
-        (b) => b !== BRANCH || !failing.includes("push") || !pushed || clock.at >= late,
-      ),
-    push: (tip, branch) => {
-      there.add(branch);
-      pushed = true;
-      act("push", `push ${tip} ${branch}`);
+    logs: async () => (up(), new Map([["static", "error TS1: no"]])),
+    branches: () => (up(), [...branches.keys()]),
+    push: (tip, b) => {
+      up();
+      if (branches.has(b)) return false;
+      branches.set(b, tip);
+      return true;
     },
-    start: (branch) => {
-      runs.set(MINE.id, { ...MINE, branch });
-      act("start", `start ${branch}`);
-      return MINE.id;
-    },
-    run: (): HostedRun => {
-      const now = looks[Math.min(look++, looks.length - 1)]!;
-      if (onLook !== undefined) {
-        there.add(onLook.branch);
-        runs.set(onLook.run.id, onLook.run);
-      }
-      if (now === "outage") throw new Error("no answer");
-      if (now !== "going") runs.delete(MINE.id);
-      return {
-        link: "https://github.example/7",
-        ended: now !== "going",
-        passed: now === "passed",
-        failed: now === "failed",
-      };
+    forward: (from, tip) => {
+      up();
+      if (state.main !== from) return false;
+      state.main = tip;
+      return true;
     },
     cancel: (id) => {
-      act("cancel", `cancel ${id}`);
-      runs.delete(id);
+      if (state.deaf) throw new Error("no answer");
+      const r = runs.find((x) => x.id === id)!;
+      Object.assign(r, { status: "completed", conclusion: "cancelled" });
     },
-    remove: (branch) => {
-      did.push(`remove ${branch}`);
-      if (refusals-- > 0) throw new Error("no answer");
-      there.delete(branch);
+    remove: (b) => void branches.delete(b),
+  };
+  const queue = {
+    tests: (s: string) => state.queue === undefined || state.queue === s,
+    stack: () => twin,
+    next: () => twin,
+    mainHeld: () => held,
+  };
+  const driver = () => hostedCheck(github, queue, () => state.at, movesMain);
+  return {
+    state,
+    branches,
+    runs,
+    driver,
+    check: driver(),
+    list: () => {
+      for (const b of branches.keys())
+        if (!runs.some((r) => r.branch === b))
+          runs.push({
+            id: runs.length + 1,
+            branch: b,
+            status: "in_progress",
+            conclusion: null,
+            created: state.at,
+            updated: state.at,
+          });
+      state.at += MINUTE;
+    },
+    end: (id: number, conclusion: string) => {
+      const r = runs.find((x) => x.id === id)!;
+      Object.assign(r, { status: "completed", conclusion, updated: state.at });
+      state.at += MINUTE;
+    },
+    hold: (why: string) => {
+      held = why;
     },
   };
-  return { fake, did, clock, left: () => [...there, ...runs.keys()] };
 };
 
-const check = async (
-  h: ReturnType<typeof hub>,
-  { push = true, refused = "", stopAt = Infinity } = {},
-) => {
-  const said: Array<string> = [];
-  const code = await hostedCheck(
-    { stack: STACK, push, minutes: 5 },
-    () => (refused === "" ? { tip: TIP, onto: "a".repeat(40), commits: 2 } : { refused }),
-    h.fake,
-    (l) => said.push(l),
-    {
-      now: () => h.clock.at,
-      sleep: async (ms) => {
-        if (h.clock.at + ms >= stopAt) throw new Error("stopped by SIGTERM");
-        h.clock.at += ms;
-      },
-      rest: async (ms) => {
-        h.clock.at += ms;
-      },
-    },
-  );
-  return { code, said: said.join("\n") };
-};
+describe("a stack's test on GitHub", () => {
+  it("starts one run however often it is asked and by whom, and one more when asked for after that run", async () => {
+    const w = world();
+    expect(await w.check.look(STACK)).toEqual({ answer: "none" });
+    expect(w.branches.size).toBe(0);
+    await w.check.ask(STACK);
+    // A driver that started between the push and GitHub's listing of the run.
+    expect(await w.driver().ask(STACK)).toEqual({ answer: "none" });
+    expect([...w.branches]).toEqual([[BRANCH, TIP]]);
+    w.list();
+    expect(await w.check.ask(STACK)).toEqual({ answer: "going", run: 1, link: "run/1" });
+    w.end(1, "failure");
+    const red = {
+      answer: "red",
+      run: 1,
+      link: "run/1",
+      failures: ["linux static failed:", "  error TS1: no"],
+    };
+    expect(await w.check.ask(STACK)).toEqual(red);
 
-describe("a landing stack's check on GitHub", () => {
-  it("without --push says what it would push and changes nothing on GitHub", async () => {
-    const h = hub({ branches: ["queue/older"] });
-    expect(await check(h, { push: false })).toEqual({
-      code: 0,
-      said: expect.stringContaining(`would push ${TIP} to ${BRANCH}`),
+    await w.check.ask(STACK, { after: 1 });
+    w.list();
+    expect(await w.check.look(STACK, { after: 1 })).toMatchObject({ answer: "going", run: 2 });
+    w.end(2, "success");
+    expect(await w.driver().look(STACK, { after: 1 })).toMatchObject({ answer: "passed", run: 2 });
+    // Its branch is gone by now; the first run's verdict isn't.
+    expect(await w.driver().look(STACK)).toEqual(red);
+  });
+
+  it("ends another stack's run when it starts one, and its own when dropped, and leaves no branch", async () => {
+    const w = world();
+    await w.check.ask(OTHER);
+    w.list();
+    await w.check.ask(STACK);
+    w.list();
+    expect(w.runs.map((r) => r.conclusion)).toEqual(["cancelled", null]);
+    await w.check.drop(STACK);
+    expect(w.runs.map((r) => r.conclusion)).toEqual(["cancelled", "cancelled"]);
+    expect(w.branches.size).toBe(0);
+  });
+
+  // A whole run left going holds 17 of the 20 machines for up to an hour.
+  it("ends a run whose branch is gone already, as after a cancel GitHub didn't take", async () => {
+    const w = world();
+    await w.check.ask(OTHER);
+    w.list();
+    w.state.deaf = true;
+    await expect(w.check.drop(OTHER)).rejects.toThrow("left on GitHub: run 1: no answer");
+    expect(w.branches.size).toBe(0);
+    w.state.deaf = false;
+    await w.check.ask(STACK);
+    expect(w.runs[0]!.conclusion).toBe("cancelled");
+
+    // One that GitHub lists only once the next stack's run is there.
+    w.list();
+    w.runs.push({ ...w.runs[0]!, id: 9, status: "queued", conclusion: null });
+    await w.check.ask(STACK);
+    expect(w.runs.map((r) => r.conclusion)).toEqual(["cancelled", null, "cancelled"]);
+  });
+
+  it("starts nothing and ends no run for a stack the queue has moved on from while it was checked", async () => {
+    const w = world();
+    await w.check.ask(OTHER);
+    w.list();
+    w.state.queue = OTHER;
+    expect(await w.driver().ask(STACK)).toEqual({ answer: "none" });
+    expect(w.runs.map((r) => r.status)).toEqual(["in_progress"]);
+    expect(w.branches.size).toBe(1);
+    // Nor is a stack it has left recorded as one that may not go public.
+    const left = world({ twin: { why: "private", refused: "the landing queue doesn't hold it" } });
+    left.state.queue = OTHER;
+    expect(await left.check.ask(STACK)).toEqual({ answer: "none" });
+  });
+
+  it("pushes nothing for a stack that may not go public, though a release has the machines, nor for any while it has them", async () => {
+    const no = world({ twin: { why: "private", refused: "a hole" } });
+    no.state.busy.push("release.yml");
+    expect(await no.check.ask(STACK)).toEqual({
+      answer: "unjudged",
+      why: "private",
+      said: "a hole",
     });
-    expect(h.did).toEqual([]);
+    expect(await no.check.look(STACK)).toMatchObject({ why: "private" });
+    const w = world();
+    w.state.busy.push("release.yml");
+    expect(await w.check.ask(STACK)).toMatchObject({ answer: "unjudged", why: "busy" });
+    expect([no.branches.size, w.branches.size]).toEqual([0, 0]);
   });
 
-  it.each(["release.yml", "publish.yml", "feed.yml"])(
-    "pushes nothing for a stack that may not go public, or while GitHub runs %s",
-    async (workflow) => {
-      const refused = hub();
-      expect((await check(refused, { refused: "it may not go public" })).code).toBe(2);
-      const busy = hub({ others: [{ id: 1, workflow, event: "release", branch: "main" }] });
-      expect(await check(busy)).toEqual({ code: 2, said: expect.stringContaining(workflow) });
-      expect([...refused.did, ...busy.did]).toEqual([]);
-    },
-  );
-
-  it.each([
-    ["a run that passes, after an outage", { looks: ["going", "outage", "passed"] }, {}, 0],
-    ["a run with a failed job", { looks: ["failed"] }, {}, 1],
-    ["a run that passes just as GitHub stops answering", { deaf: 1 }, {}, 0],
-    ["a run someone cancelled", { looks: ["cancelled"] }, {}, 2],
-    ["a run still going at the time limit", { looks: ["going"] }, {}, 2],
-    ["a release that starts meanwhile", { looks: ["going"], release: 2 }, {}, 2],
-    ["a wait that is stopped", { looks: ["going"] }, { stopAt: 120_000 }, 2],
-    [
-      "a wait stopped before GitHub lists its run",
-      { looks: ["going"], late: Infinity },
-      { stopAt: 1000 },
-      2,
-    ],
-    ["a push that times out, taken by GitHub later", { failing: ["push"], late: 60_000 }, {}, 2],
-    ["a start that times out, taken by GitHub later", { failing: ["start"], late: 60_000 }, {}, 2],
-    [
-      "a push that a signal ends, taken by GitHub later",
-      { failing: ["push"], late: 60_000 },
-      { stopAt: 1000 },
-      2,
-    ],
-  ] as const)(
-    "%s gives its exit code and leaves neither a branch nor a run",
-    async (_, github, how, code) => {
-      const h = hub(github);
-      expect((await check(h, how)).code).toBe(code);
-      expect(h.did[0]).toBe(`push ${TIP} ${BRANCH}`);
-      expect(h.left()).toEqual([]);
-    },
-  );
-
-  it("first ends every older stack's check and removes its branch, and touches no other run", async () => {
-    const other = { event: "workflow_dispatch", branch: "main" };
-    const h = hub({
-      branches: ["queue/older"],
-      others: [
-        { ...MINE, id: 3, branch: "queue/older" },
-        { ...other, id: 4, workflow: "check.yml" },
-        { ...other, id: 5, workflow: "tools.yml" },
-        { id: 6, workflow: "check.yml", event: "pull_request", branch: "queue/a-forks-own" },
-        { ...MINE, id: 10, workflow: "other.yml", branch: "queue/older" },
-      ],
-    });
-    expect((await check(h)).code).toBe(0);
-    expect(h.did.slice(0, 3)).toEqual(["remove queue/older", "cancel 3", `push ${TIP} ${BRANCH}`]);
-    expect(h.left()).toEqual([4, 5, 6, 10]);
+  it("says unknown while GitHub is out of reach, then what became of the run, and gives one up after an hour", async () => {
+    const w = world();
+    w.state.out = true;
+    expect(await w.check.ask(STACK)).toEqual({ answer: "unknown", said: "no answer" });
+    w.state.out = false;
+    w.state.at += MINUTE;
+    await w.check.ask(STACK);
+    w.list();
+    w.state.out = true;
+    expect(await w.check.look(STACK)).toEqual({ answer: "unknown", said: "no answer" });
+    w.state.out = false;
+    w.state.at += 58 * MINUTE;
+    expect(await w.check.look(STACK)).toMatchObject({ answer: "going" });
+    w.state.at += MINUTE;
+    const slow = { answer: "unjudged", why: "slow", run: 1 };
+    expect(await w.check.look(STACK)).toMatchObject(slow);
+    // Another driver, once the run has passed after all.
+    w.end(1, "success");
+    expect(await w.driver().look(STACK)).toMatchObject(slow);
   });
 
-  it("pushes nothing once it was told to stop, though the signal came while it was busy", async () => {
-    const h = hub();
-    expect(await check(h, { stopAt: 0 })).toEqual({
-      code: 2,
-      said: expect.stringContaining("stopped by SIGTERM"),
-    });
-    expect(h.did).toEqual([]);
+  it("asks GitHub about a stack once a minute, however often it is looked at", async () => {
+    const w = world();
+    for (let i = 0; i < 10; i++) await w.check.look(STACK);
+    expect(w.state.asks).toBe(1);
+    w.state.at += MINUTE;
+    await w.check.look(STACK);
+    expect(w.state.asks).toBe(2);
   });
+});
 
-  it.each([
-    ["a newer stack", "queue/newer"],
-    ["the same stack, begun later", branchOf(STACK, 1)],
-  ])("leaves the check of %s that ended its own alone", async (_, branch) => {
-    const newer = { ...MINE, id: 8, branch };
-    const h = hub({ looks: ["cancelled"], onLook: { branch: newer.branch, run: newer } });
-    expect((await check(h)).code).toBe(2);
-    expect(h.left()).toEqual([branch, 8]);
-  });
-
-  it("says what it couldn't end, and still removes the branch", async () => {
-    const h = hub({ looks: ["going"], failing: ["cancel"] });
-    expect((await check(h)).said).toContain("left on GitHub: run 7: cancel timed out");
-    expect(h.left()).toEqual([7]);
-    expect(clean(h.fake, () => {})).toBe(false);
+describe("GitHub's main after a landing", () => {
+  it("moves to next's twin, but not while landings don't move it, someone holds it or a landing may not go public", async () => {
+    const off = world({ movesMain: false });
+    expect(await off.check.moveMain()).toMatchObject({ main: "off" });
+    const kept = world();
+    kept.hold("Jo: a release");
+    expect(await kept.check.moveMain()).toEqual({ main: "held", said: "Jo: a release" });
+    const back = world({ twin: { why: "private", refused: "a hole" } });
+    expect(await back.check.moveMain()).toEqual({ main: "needs a person", said: "a hole" });
+    const away = world();
+    away.state.out = true;
+    expect(await away.check.moveMain()).toEqual({ main: "later", said: "no answer" });
+    expect([off, kept, back, away].map((w) => w.state.main)).toEqual([MAIN, MAIN, MAIN, MAIN]);
+    const w = world();
+    expect(await w.check.moveMain()).toMatchObject({ main: "moved" });
+    expect(w.state.main).toBe(TIP);
   });
 });
 
@@ -247,91 +282,97 @@ describe("the check's git on GitHub", () => {
     const main = commit("one");
     git("here", "push", "-q", join(dir, "public"), `${main}:refs/heads/main`);
     const refs = () => git("public", "for-each-ref", "--format=%(refname) %(objectname)");
-    return { git, commit, main, refs, hub: hosted(join(dir, "public"), join(dir, "here")) };
+    return { git, commit, main, refs, hub: gitHub(join(dir, "public"), join(dir, "here")) };
   };
 
-  it("pushes a stack to its queue branch alone and takes it away again, main and tags as they were", () => {
-    const { git, commit, main, refs, hub: github } = server();
+  it("pushes a stack to its queue branch alone, once, and takes it away again, main and tags as they were", () => {
+    const { git, commit, main, refs, hub } = server();
     const tip = commit("two");
     git("here", "tag", "-a", "v9.9.9", "-m", "a tag on the way");
     git("here", "config", "push.followTags", "true");
-    github.push(tip, BRANCH);
+    expect(hub.push(tip, BRANCH)).toBe(true);
     expect(refs()).toBe(`refs/heads/main ${main}\nrefs/heads/${BRANCH} ${tip}`);
-    expect(github.branches()).toEqual([BRANCH]);
-    github.remove(BRANCH);
-    expect(() => github.remove("main")).toThrow("is no queue/ branch");
-    expect(() => github.push(tip, "main")).toThrow("is no queue/ branch");
+    expect(hub.branches()).toEqual([BRANCH]);
+    // Another driver's, whose main had moved meanwhile: the first push stands.
+    expect(hub.push(commit("three"), BRANCH)).toBe(false);
+    expect(refs()).toContain(`${BRANCH} ${tip}`);
+    hub.remove(BRANCH);
+    expect(() => hub.remove("main")).toThrow("is no queue/ branch");
+    expect(() => hub.push(tip, "main")).toThrow("is no queue/ branch");
     expect(refs()).toBe(`refs/heads/main ${main}`);
+  });
+
+  it("moves main only forward, and only from the commit it was read at", () => {
+    const { git, commit, main, refs, hub } = server();
+    const two = commit("two");
+    expect(hub.forward(main, two)).toBe(true);
+    const three = commit("three");
+    // Someone moved it since it was read.
+    expect(hub.forward(main, three)).toBe(false);
+    git("here", "checkout", "-q", "--detach", main);
+    const aside = commit("aside");
+    expect(() => hub.forward(two, aside)).toThrow("doesn't follow main's");
+    expect(refs()).toBe(`refs/heads/main ${two}`);
   });
 
   // FETCH_HEAD is every git process's in the checkout: read, it can be
   // another fetch's, and the private branch would pass for GitHub's main.
   it("takes main from GitHub's own answer and leaves FETCH_HEAD alone", () => {
-    const { git, commit, main, hub: github } = server();
+    const { git, commit, main, hub } = server();
     const next = commit("private");
     git("here", "fetch", "-q", ".", "next");
-    expect(github.main()).toBe(main);
+    expect(hub.main()).toBe(main);
     expect(git("here", "rev-parse", "FETCH_HEAD")).toBe(next);
   });
 
-  it("takes only a full commit hash for a stack, so no caller can name a branch", () => {
-    expect(branchOf(STACK, 0)).toBe(BRANCH);
-    for (const name of ["main", "refs/heads/main", STACK.slice(1), `${STACK} `])
-      expect(() => branchOf(name, 0)).toThrow("no full commit hash");
-  });
-
-  // Hand-written, after GitHub's REST answers for runs, a run and its jobs.
-  it("reads which runs still go, tells a run with a failed job from a cancelled one, and starts and cancels its own", () => {
-    const run = { event: "workflow_dispatch", head_branch: BRANCH, html_url: "link" };
+  // Hand-written, after GitHub's REST answers for a repository's and a workflow's runs.
+  it("takes no approval that is waited for as a machine in use, and no fork's or hand-started run for a stack's", () => {
+    const run = { html_url: "link", created_at: "2026-12-24T13:00:00Z", conclusion: null };
+    const at = { ...run, updated_at: "2026-12-24T13:20:00Z", head_branch: BRANCH };
+    const path = ".github/workflows/check.yml";
     const answers: Readonly<Record<string, unknown>> = {
-      "runs?per_page=100": {
-        workflow_runs: [
-          { ...run, id: 1, path: ".github/workflows/check.yml", status: "in_progress" },
-          { ...run, id: 2, path: ".github/workflows/check.yml", status: "completed" },
-          {
-            ...run,
-            id: 3,
-            path: ".github/workflows/release.yml@refs/heads/main",
-            status: "queued",
-          },
-        ],
-      },
-      "runs/1": { ...run, status: "in_progress", conclusion: null },
-      "runs/2": { ...run, status: "completed", conclusion: "success" },
-      "runs/4": { ...run, status: "completed", conclusion: "cancelled" },
-      "runs/4/jobs?per_page=100": {
-        jobs: [{ conclusion: "cancelled" }, { conclusion: "failure" }],
-      },
-      "runs/5": { ...run, status: "completed", conclusion: "cancelled" },
-      "runs/5/jobs?per_page=100": { jobs: [{ conclusion: "cancelled" }, { conclusion: null }] },
-      "workflows/check.yml/dispatches": { workflow_run_id: 6 },
-      "runs/6/cancel": {},
+      "runs?per_page=100": [
+        { ...at, id: 1, path, event: "push", status: "queued" },
+        { ...at, id: 2, path, event: "push", status: "completed" },
+        {
+          ...at,
+          id: 3,
+          path: ".github/workflows/publish.yml@main",
+          event: "release",
+          status: "waiting",
+        },
+        {
+          ...at,
+          id: 4,
+          path: ".github/workflows/release.yml@main",
+          event: "push",
+          status: "queued",
+        },
+      ],
+      [`workflows/check.yml/runs?per_page=20&branch=${encodeURIComponent(BRANCH)}`]: [
+        { ...at, id: 5, event: "pull_request", status: "completed", conclusion: "success" },
+        { ...at, id: 6, event: "workflow_dispatch", status: "completed", conclusion: "success" },
+        { ...at, id: 1, event: "push", status: "queued" },
+      ],
     };
-    const sent: Array<unknown> = [];
-    const github = hosted("nowhere", undefined, (args, body) => {
-      const path = args.at(-1)!.replace("repos/Arroxy/Arroxy/actions/", "");
-      if (args.includes("POST")) sent.push([path, body]);
-      if (!(path in answers)) throw new Error(`no answer for ${path}`);
-      return JSON.stringify(answers[path]);
-    });
-    expect(github.going().map((r) => [r.id, r.workflow, r.branch])).toEqual([
-      [1, "check.yml", BRANCH],
-      [3, "release.yml", BRANCH],
+    const hub = gitHub("nowhere", undefined, (args) =>
+      JSON.stringify({
+        workflow_runs: answers[args.at(-1)!.replace("repos/Arroxy/Arroxy/actions/", "")],
+      }),
+    );
+    expect(hub.going().map((r) => [r.id, r.workflow])).toEqual([
+      [1, "check.yml"],
+      [4, "release.yml"],
     ]);
-    const read = (id: number) => {
-      const { ended, passed, failed } = github.run(id);
-      return { ended, passed, failed };
-    };
-    expect(read(1)).toEqual({ ended: false, passed: false, failed: false });
-    expect(read(2)).toEqual({ ended: true, passed: true, failed: false });
-    expect(read(4)).toEqual({ ended: true, passed: false, failed: true });
-    expect(read(5)).toEqual({ ended: true, passed: false, failed: false });
-    expect(sent).toEqual([]);
-    expect(github.start(BRANCH, "[]")).toBe(6);
-    github.cancel(6);
-    expect(sent).toEqual([
-      ["workflows/check.yml/dispatches", { ref: BRANCH, inputs: { jobs: "[]" } }],
-      ["runs/6/cancel", undefined],
+    expect(hub.runs(BRANCH)).toEqual([
+      {
+        id: 1,
+        link: "link",
+        status: "queued",
+        conclusion: null,
+        created: Date.parse(at.created_at),
+        updated: Date.parse(at.updated_at),
+      },
     ]);
   });
 });

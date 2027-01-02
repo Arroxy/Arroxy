@@ -183,7 +183,6 @@
       "music-albums": "YouTube Music albums that play in your country only with an account now download in full when you let Arroxy sign in for better files. Before, most of their tracks were shown as removed."
     },
     "v1_4_0": {
-      "before-you-start": "On a server or in scripts, Arroxy starts no new download after this update until someone has said once that they understand what Arroxy is for: run arroxy terms, or in a script arroxy terms --yes, or set ARROXY_TERMS=understood where Arroxy runs, which you can do before you update. In the window a page asks once, and downloads you already added keep running.",
       "library_lead": "A Library.",
       "library": "Library, a new page in the sidebar, shows what you downloaded, also what you have since removed from the Downloads list: each video, song or document, and each playlist, album or course as one. Apps, archives and other files stand under Files, in the filters at its side. Open a video or song to play it, and to get to its channel, its list and its transcript. Downloads stays where it was.",
       "own-folders_lead": "Your own folders, and courses in them.",

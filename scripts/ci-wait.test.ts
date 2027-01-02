@@ -449,7 +449,7 @@ describe("ci-gate's report verb", () => {
     jobStatus = "success",
     logText = `${log}\n Test Files  5 passed (5)\n`,
     postStatus = 201,
-    event = "push",
+    landing = "true",
     job = windowsSuite,
     logName = "check",
     checks,
@@ -462,7 +462,7 @@ describe("ci-gate's report verb", () => {
     checks?: string;
     screens?: boolean;
     postStatus?: number;
-    event?: string;
+    landing?: string;
     /** The job reporting, and the name of the log its tests ran in. */
     job?: string;
     logName?: string;
@@ -498,7 +498,7 @@ describe("ci-gate's report verb", () => {
         GITHUB_TOKEN: "t",
         GITHUB_SHA: "abc123",
         GITHUB_REF_NAME: ref,
-        GITHUB_EVENT_NAME: event,
+        LANDING: landing,
         GITHUB_RUN_NUMBER: "2000",
         JOB_NAME: job,
         JOB_STATUS: jobStatus,
@@ -607,7 +607,7 @@ describe("ci-gate's report verb", () => {
   it("records no run of a job whose logs held no vitest files, nor one a dispatch started, so that an infrastructure failure or a dispatch is never read as nothing slow", async () => {
     const dead = await reported({ logText: "prepare failed\n" });
     expect(dead.posted.map((p) => p.context)).not.toContain("headroom seen / windows suite");
-    const dispatched = await reported({ event: "workflow_dispatch" });
+    const dispatched = await reported({ landing: "false" });
     expect(dispatched.posted.map((p) => p.context)).not.toContain("headroom seen / windows suite");
   });
 });

@@ -1683,6 +1683,8 @@ interface Shot {
 // What the site serves besides its items: the folders static files come
 // from, its lists and the media folder's feed.
 export interface Options {
+  /** Other servers of a test's on this machine, each by the host name the deny proxy lets through to it, and its port. */
+  readonly beside?: Readonly<Record<string, number>>;
   readonly media?: string;
   readonly tools?: string;
   readonly lists?: ReadonlyArray<List>;
@@ -2412,7 +2414,8 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
   // and absolute-form requests for plain HTTP proxies.
   const proxy = http.createServer((req, res) => {
     const url = new URL(req.url ?? "", "http://invalid");
-    const to = ownHost(url.hostname);
+    const beside = folders.beside?.[url.hostname];
+    const to = beside === undefined ? ownHost(url.hostname) : url.hostname;
     if (to === undefined) {
       denied.push(url.hostname);
       res.writeHead(403).end();
@@ -2425,7 +2428,7 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
     const upstream = http.request(
       {
         host: "127.0.0.1",
-        port: sitePort,
+        port: beside ?? sitePort,
         path: url.pathname + url.search,
         method: req.method,
         // The host the request named, as the site keeps its hosts apart by it.
@@ -2452,7 +2455,8 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
   });
   proxy.on("connect", (req, client: net.Socket, head) => {
     const host = (req.url ?? "").replace(/:\d+$/, "");
-    const to = ownHost(host);
+    const beside = folders.beside?.[host];
+    const to = beside === undefined ? ownHost(host) : host;
     if (to === undefined) {
       // No network has a name under `.invalid`: the core asks a proxy for one to
       // learn whether it lets Arroxy in.
@@ -2466,7 +2470,7 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
     }
     tunnels.add(client);
     client.on("close", () => tunnels.delete(client));
-    const upstream = net.connect(sitePort, "127.0.0.1", () => {
+    const upstream = net.connect(beside ?? sitePort, "127.0.0.1", () => {
       client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
       upstream.write(head);
       upstream.pipe(client);

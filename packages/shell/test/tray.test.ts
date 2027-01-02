@@ -60,7 +60,7 @@ afterEach(() => {
 });
 
 // The app's icon, as one start of the app makes it on the profile `folder`.
-const started = (balloons = false) => {
+const started = (balloons = false, notifies?: () => Promise<boolean>) => {
   let shows = 0;
   let over = 0;
   const icon = presence({
@@ -75,6 +75,7 @@ const started = (balloons = false) => {
     closeTold: path.join(folder, "close-told"),
     everNotified: path.join(folder, "notified"),
     balloons,
+    notifies,
   });
   return { icon, shows: () => shows, over: () => over };
 };
@@ -117,17 +118,22 @@ it.each([
 
 it.each([
   // It takes a notification it doesn't show, and says it was shown.
-  ["darwin", true, 1],
-  ["linux", false, 1],
-  ["win32", true, 0],
+  ["darwin", true, undefined, 1],
+  ["linux", false, true, 1],
+  // Its notification service is registered, but doesn't come up.
+  ["linux", true, false, 1],
+  ["linux", true, true, 0],
+  ["win32", true, undefined, 0],
 ] as const)(
-  "on %s (notifications: %s) the last minute before Sleep when done opens the window over the app in front %i times",
-  (platform, supported, times) => {
+  "on %s (notifications: %s, their service comes up: %s) the last minute before Sleep when done opens the window over the app in front %i times, and shows its notification only where one can show",
+  async (platform, supported, comes, times) => {
     on(platform);
     seen.supported = supported;
-    const { icon, over } = started();
+    const { icon, over } = started(false, comes === undefined ? undefined : async () => comes);
     icon.queue({ whenDone: "sleep", sleepAt: new Date(Date.now() + 60_000).toISOString() });
+    await new Promise((done) => setImmediate(done));
     expect(over()).toBe(times);
+    expect(seen.told).toHaveLength(supported && comes !== false ? 1 : 0);
     icon.queue({});
   },
 );

@@ -3,8 +3,8 @@
 // `check.yml` runs and `release.yml` runs (the release build) are sorted by
 // where they ran:
 //
-// - a run on `queue` (pushed by the landing queue, or dispatched there when
-//   a push showed no run) is judged by the landing queue's own rule
+// - a run on `queue` (the landing queue starts one for the stack it pushed
+//   there, and again when none showed) is judged by the landing queue's own rule
 //   (`stackVerdict`): a run cancelled with no failure, or skipped, tested
 //   nothing and is passed over;
 // - a short check there, of a stack the app can't read (queue/short.ts),

@@ -29,7 +29,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { ActionIcon } from "@/components/action-icon";
 import { Hinted } from "@/components/hint";
-import { type More, Pane, type PaneFoot, SplitButton } from "@/components/pane";
+import { type More, Pane, type PaneFoot, SplitButton, type PaneHead } from "@/components/pane";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Bar, StatusBar, ToneIcon, useListLine } from "@/components/task-bits";
 import { nothingToPick } from "@arroxy/client/choices";
@@ -85,7 +85,8 @@ import {
   firstFixOf,
 } from "@/view/task";
 import { remakeOf, takesAway } from "@/view/remake";
-import { forItsSite, momentary, siteWaitOf } from "@/view/siteWait";
+import { momentary } from "@arroxy/client/status";
+import { forItsSite, siteWaitOf } from "@/view/siteWait";
 import { SiteWaitCard } from "./SiteWaitCard";
 import { SongLyrics } from "./SongLyrics";
 import { LeftOut } from "./LeftOut";
@@ -684,7 +685,7 @@ export function TaskDetails({
         }
       : undefined;
   // One pane, its body and footer given by the question when one is open.
-  const frame = (body: React.ReactNode, foot = ownFoot) => (
+  const frame = (body: React.ReactNode, foot = ownFoot, head?: PaneHead) => (
     <Pane
       title={
         <span title={heading}>
@@ -701,6 +702,7 @@ export function TaskDetails({
       }
       extra={
         <>
+          {head?.extra}
           {stepper}
           {link ? (
             // The whole address in its hint, on hover and on focus.
@@ -723,14 +725,16 @@ export function TaskDetails({
       }
       closeLabel={x.t(q ? "details.closeQuestion" : "details.close")}
       onClose={onClose}
-      {...(toPaste ? { backTo: toPaste } : {})}
+      {...(toPaste && head?.onEscape === undefined ? { backTo: toPaste } : {})}
       focusRef={paneRef}
       {...(editing === t.ref.id
         ? {
             onEscape: doneEditing,
             backLabel: x.t("pane.backTo", { screen: x.t("details.label") }),
           }
-        : {})}
+        : head?.onEscape
+          ? { onEscape: head.onEscape, backLabel: head.backLabel }
+          : {})}
       note={foot?.note}
       actions={foot?.actions}
     >

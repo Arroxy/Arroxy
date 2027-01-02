@@ -46,6 +46,7 @@ export default {
     "!/scripts/heavy.ts",
     "!/scripts/heavy.setup.ts",
     "!/scripts/launch.ts",
+    "!/scripts/shares.ts",
     "!/packages",
     "/packages/*",
     "!/packages/core",

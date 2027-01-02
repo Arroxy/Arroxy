@@ -342,6 +342,7 @@ import { git, gitOk } from "../git.ts";
 import { reportContext } from "../ci-gate.ts";
 import { failuresOf } from "../ci-wait.ts";
 import { PROBE_WORKFLOW, queueRun, stackVerdict } from "../queue/forgejo.ts";
+import { wholeRun } from "../queue/hosted-run.ts";
 import {
   DRAFT,
   draftTag,
@@ -380,7 +381,7 @@ import {
 } from "./cut.ts";
 import { type GateForgejo, gateForgejo, type GateRun } from "./forgejo.ts";
 import { type GateGitHub, gateGitHubOf, gitHubAccess, judgeGitHub } from "./github.ts";
-import { HOSTED_CHECK, judgeHosted, planOf } from "./hosted.ts";
+import { HOSTED_CHECK, judgeHosted } from "./hosted.ts";
 import { isGoing, type Judged, judgeCommit, RELEASE_WORKFLOW, SCREENS_WORKFLOW } from "./judge.ts";
 import { inWork, type Machine, machineOf, type Started, tail, WORK } from "./machine.ts";
 import {
@@ -929,7 +930,7 @@ const hostedChecks = async (reach: Reach, r: Record): Promise<ReadonlyArray<Judg
     (run) => run.run_attempt > 1 || !had.has(ciKey(HOSTED_CHECK, run.id)),
   );
   if (runs.length === 0) return [];
-  const plan = planOf(reach.hostedCheck(r.header.commit));
+  const plan = wholeRun(reach.hostedCheck(r.header.commit));
   const judged: Array<Judged<GateRun>> = [];
   // One run at a time: each reads a log per job.
   for (const run of runs)
@@ -2136,7 +2137,7 @@ export const commands: globalThis.Record<
         console.log(`${commit} is still landing: pnpm gate close waits for next to hold it`);
       } else if (run === undefined)
         throw new Error(
-          `${commit} has no run of its own on queue: a candidate is a commit next held as its tip`,
+          `${commit} has no run of its own on queue: a candidate is a commit next held as its tip, pushed while home decides (pnpm land --decides home), as home runs no stack GitHub decides`,
         );
     }
     const ok = admit(commit, version, dry, records(c), saved(commit));

@@ -170,15 +170,18 @@ catalogs:
     '@base-ui/react':
       specifier: ^1.9.0
       version: 1.9.0
+    '@effect/chat-telegram':
+      specifier: ~4.1.7
+      version: 4.1.7
     '@effect/platform-node':
-      specifier: ~4.1.0
-      version: 4.1.0
+      specifier: ~4.1.7
+      version: 4.1.7
     '@effect/sql-sqlite-node':
-      specifier: ~4.1.0
-      version: 4.1.0
+      specifier: ~4.1.7
+      version: 4.1.7
     '@effect/vitest':
-      specifier: ~4.1.0
-      version: 4.1.0
+      specifier: ~4.1.7
+      version: 4.1.7
     '@fontsource-variable/inter':
       specifier: 5.3.0
       version: 5.3.0
@@ -252,8 +255,8 @@ catalogs:
       specifier: ^2.1.1
       version: 2.1.1
     effect:
-      specifier: ~4.1.0
-      version: 4.1.0
+      specifier: ~4.1.7
+      version: 4.1.7
     electron:
       specifier: 45.8.2
       version: 45.8.2
@@ -393,7 +396,7 @@ importers:
         version: link:../os
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)(redis@6.3.1)
+        version: 4.1.7(effect@4.1.7)(redis@6.3.1)
       '@opencode/ai':
         specifier: 'catalog:'
         version: 2.6.7(supports-color@7.2.0)
@@ -405,7 +408,7 @@ importers:
         version: link:../../vendor/t3code/packages/shared
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.1.7
       effect-acp:
         specifier: workspace:*
         version: link:../../vendor/t3code/packages/effect-acp
@@ -461,10 +464,10 @@ importers:
         version: link:../os
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
+        version: 4.1.7(effect@4.1.7)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.1.7
 
   packages/cli:
     dependencies:
@@ -482,17 +485,17 @@ importers:
         version: link:../os
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)(redis@6.3.1)
+        version: 4.1.7(effect@4.1.7)(redis@6.3.1)
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.1.7
     devDependencies:
       '@arroxy/core':
         specifier: workspace:*
         version: link:../core
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
+        version: 4.1.7(effect@4.1.7)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
 
   packages/client:
     dependencies:
@@ -504,10 +507,10 @@ importers:
         version: link:../os
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)(redis@6.3.1)
+        version: 4.1.7(effect@4.1.7)(redis@6.3.1)
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.1.7
       fflate:
         specifier: 'catalog:'
         version: 0.8.3
@@ -526,7 +529,7 @@ importers:
     dependencies:
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.1.7
 
   packages/core:
     dependencies:
@@ -572,15 +575,18 @@ importers:
       '@arroxy/pages-youtube':
         specifier: workspace:*
         version: link:../pages-youtube
+      '@arroxy/telegram':
+        specifier: workspace:*
+        version: link:../telegram
       '@arroxy/youtube-links':
         specifier: workspace:*
         version: link:../youtube-links
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)(redis@6.3.1)
+        version: 4.1.7(effect@4.1.7)(redis@6.3.1)
       '@effect/sql-sqlite-node':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)
+        version: 4.1.7(effect@4.1.7)
       '@url-sanitize/brave':
         specifier: 'catalog:'
         version: 2.0.6
@@ -595,7 +601,7 @@ importers:
         version: 2.0.6
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.1.7
       tldts:
         specifier: 'catalog:'
         version: 7.5.5
@@ -611,7 +617,7 @@ importers:
         version: link:../fixture-site
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
+        version: 4.1.7(effect@4.1.7)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
 
   packages/dev:
     dependencies:
@@ -632,7 +638,7 @@ importers:
         version: link:../os
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.1.7
       vite:
         specifier: 'catalog:'
         version: 8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -645,7 +651,7 @@ importers:
     dependencies:
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.1.7
 
   packages/engine-aria2:
     dependencies:
@@ -654,7 +660,7 @@ importers:
         version: link:../engine
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.1.7
 
   packages/engine-ffmpeg:
     dependencies:
@@ -663,7 +669,7 @@ importers:
         version: link:../engine
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.1.7
     devDependencies:
       '@arroxy/dev':
         specifier: workspace:*
@@ -673,10 +679,10 @@ importers:
         version: link:../fixture-site
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)(redis@6.3.1)
+        version: 4.1.7(effect@4.1.7)(redis@6.3.1)
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
+        version: 4.1.7(effect@4.1.7)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
 
   packages/engine-fixture:
     dependencies:
@@ -685,7 +691,7 @@ importers:
         version: link:../engine
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.1.7
     devDependencies:
       '@arroxy/dev':
         specifier: workspace:*
@@ -695,10 +701,10 @@ importers:
         version: link:../fixture-site
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)(redis@6.3.1)
+        version: 4.1.7(effect@4.1.7)(redis@6.3.1)
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
+        version: 4.1.7(effect@4.1.7)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
 
   packages/engine-gallerydl:
     dependencies:
@@ -707,7 +713,7 @@ importers:
         version: link:../engine
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.1.7
     devDependencies:
       '@arroxy/dev':
         specifier: workspace:*
@@ -717,10 +723,10 @@ importers:
         version: link:../fixture-site
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)(redis@6.3.1)
+        version: 4.1.7(effect@4.1.7)(redis@6.3.1)
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
+        version: 4.1.7(effect@4.1.7)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
 
   packages/engine-tinyasr:
     dependencies:
@@ -729,14 +735,14 @@ importers:
         version: link:../engine
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.1.7
     devDependencies:
       '@arroxy/dev':
         specifier: workspace:*
         version: link:../dev
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
+        version: 4.1.7(effect@4.1.7)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
 
   packages/engine-tinytranslate:
     dependencies:
@@ -745,14 +751,14 @@ importers:
         version: link:../engine
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.1.7
     devDependencies:
       '@arroxy/dev':
         specifier: workspace:*
         version: link:../dev
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
+        version: 4.1.7(effect@4.1.7)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
 
   packages/engine-ytdlp:
     dependencies:
@@ -764,7 +770,7 @@ importers:
         version: link:../youtube-links
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.1.7
     devDependencies:
       '@arroxy/dev':
         specifier: workspace:*
@@ -777,10 +783,10 @@ importers:
         version: link:../manifest
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)(redis@6.3.1)
+        version: 4.1.7(effect@4.1.7)(redis@6.3.1)
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
+        version: 4.1.7(effect@4.1.7)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
 
   packages/fixture-site: {}
 
@@ -797,14 +803,14 @@ importers:
         version: link:../os
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.1.7
     devDependencies:
       '@arroxy/fixture-site':
         specifier: workspace:*
         version: link:../fixture-site
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
+        version: 4.1.7(effect@4.1.7)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
       vite:
         specifier: 'catalog:'
         version: 8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -827,11 +833,11 @@ importers:
         version: 2.4.0
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.1.7
     devDependencies:
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
+        version: 4.1.7(effect@4.1.7)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
       fflate:
         specifier: 'catalog:'
         version: 0.8.3
@@ -840,13 +846,13 @@ importers:
     devDependencies:
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
+        version: 4.1.7(effect@4.1.7)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
 
   packages/pages:
     dependencies:
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.1.7
 
   packages/pages-youtube:
     dependencies:
@@ -858,14 +864,14 @@ importers:
         version: link:../youtube-links
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.1.7
       youtubei.js:
         specifier: 'catalog:'
         version: 18.3.0
     devDependencies:
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
+        version: 4.1.7(effect@4.1.7)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
 
   packages/renderer:
     dependencies:
@@ -881,6 +887,9 @@ importers:
       '@fontsource-variable/inter':
         specifier: 'catalog:'
         version: 5.3.0
+      '@t3tools/shared':
+        specifier: workspace:*
+        version: link:../../vendor/t3code/packages/shared
       '@tanstack/hotkeys':
         specifier: 'catalog:'
         version: 0.24.0
@@ -898,7 +907,7 @@ importers:
         version: 2.1.1
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.1.7
       i18next:
         specifier: 'catalog:'
         version: 26.7.1(typescript@7.0.2)
@@ -1004,7 +1013,7 @@ importers:
         version: 2.20.3(electron@45.8.2(supports-color@7.2.0))
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.1.7
       electron-context-menu:
         specifier: 'catalog:'
         version: 5.1.0
@@ -1020,7 +1029,7 @@ importers:
         version: link:../fixture-site
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
+        version: 4.1.7(effect@4.1.7)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
       electron:
         specifier: 'catalog:'
         version: 45.8.2(supports-color@7.2.0)
@@ -1034,25 +1043,56 @@ importers:
         specifier: 'catalog:'
         version: 8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)
 
+  packages/telegram:
+    dependencies:
+      '@arroxy/client':
+        specifier: workspace:*
+        version: link:../client
+      '@arroxy/contract':
+        specifier: workspace:*
+        version: link:../contract
+      '@arroxy/os':
+        specifier: workspace:*
+        version: link:../os
+      '@effect/chat-telegram':
+        specifier: 'catalog:'
+        version: 4.1.7(effect@4.1.7)
+      '@effect/platform-node':
+        specifier: 'catalog:'
+        version: 4.1.7(effect@4.1.7)(redis@6.3.1)
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.7
+    devDependencies:
+      '@arroxy/fixture-site':
+        specifier: workspace:*
+        version: link:../fixture-site
+      '@effect/vitest':
+        specifier: 'catalog:'
+        version: 4.1.7(effect@4.1.7)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.2
+
   packages/youtube-links: {}
 
   vendor/t3code/packages/contracts:
     dependencies:
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.1.7
 
   vendor/t3code/packages/effect-acp:
     dependencies:
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.1.7
 
   vendor/t3code/packages/effect-codex-app-server:
     dependencies:
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.1.7
 
   vendor/t3code/packages/provider-acp:
     dependencies:
@@ -1064,7 +1104,7 @@ importers:
         version: link:../shared
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.1.7
       effect-acp:
         specifier: workspace:*
         version: link:../effect-acp
@@ -1076,7 +1116,7 @@ importers:
         version: link:../contracts
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.1.7
 
 packages:
 
@@ -1585,28 +1625,33 @@ packages:
   '@dotenvx/primitives@0.8.0':
     resolution: {integrity: sha512-VYJy0uhFm9zTJ1TxBaW/pA8bjbOM/OttaNMwZ1RHG4JKyRG7DhSdiqD1ipQoAyoD22olUtxbP78W9xY3Wd11bg==}
 
-  '@effect/platform-node-shared@4.1.0':
-    resolution: {integrity: sha512-uYQfFRoxWLo8fIhiSeBcmz/R1ooOfE3HF3cWHFgxz82tZMk2Wn02BGABcdLmaAch9VpDLbtWnuhSxNyBsGMUFg==}
+  '@effect/chat-telegram@4.1.7':
+    resolution: {integrity: sha512-zwZNDbs9YzR26dqvNiABaQes/UssUN0fpNCwdZ/pbckxEPfw+1b8+m7/ZzqCB+fZAxB3f/V5pYUmjCTV9//Idw==}
+    peerDependencies:
+      effect: ^4.1.7
+
+  '@effect/platform-node-shared@4.1.7':
+    resolution: {integrity: sha512-EDnlB5zL6EW0ahVAeQAUtpuMHc/0yruMLKBsX3nC4Zn3PuG4McWv2A6Rvdk2OUSFM/OFTCclt3sKWNCvk3pEUw==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
-      effect: ^4.1.0
+      effect: ^4.1.7
 
-  '@effect/platform-node@4.1.0':
-    resolution: {integrity: sha512-v+X7moGVF9k5oMVvz0slA+NgtEod+W+oygeI285MDJgSlUCW3JcqElj+cD3rlijFZtpKhC7RLkU1GuCxjGHTpA==}
+  '@effect/platform-node@4.1.7':
+    resolution: {integrity: sha512-+hWmfkd5QtfeDKdCnyf+Vs/XK6lnNCfwXWMXWb6YOAyhAQC6qBvHNR5Tx6Lkk8l33eL8xAalHexXF64jL8ABiQ==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
-      effect: ^4.1.0
-      redis: '>=5.0.0 <7.0.0'
+      effect: ^4.1.7
+      redis: '>=5.1.0 <7.0.0'
 
-  '@effect/sql-sqlite-node@4.1.0':
-    resolution: {integrity: sha512-Z8PxzlVlfp5JCGYAg9CwehHkvLEwMf/NF7htdDkKy65G4vE78ARkDMUSyeIzZ1zpadMxbbCEUJ2FM9M5/0Nxgg==}
+  '@effect/sql-sqlite-node@4.1.7':
+    resolution: {integrity: sha512-xefsa1OXteTe4zJBFt0ze0B0lE7kHq6OYtyqqgACv8CzwEhuGw/0HDLrms3FbEr2ZDJn8t+HGtUQAjO5dvfcpA==}
     peerDependencies:
-      effect: ^4.1.0
+      effect: ^4.1.7
 
-  '@effect/vitest@4.1.0':
-    resolution: {integrity: sha512-+APF69oTYgGj5WCewowk1/udepH74xz4ONyH7d+UfcK0SrF3osiSwsWEyODUpJvWd6MIk5F5PcFJiE4evMuG2A==}
+  '@effect/vitest@4.1.7':
+    resolution: {integrity: sha512-4Rj7db3Zol7HtCkuQ2KZ26KrbIWIKAS2rpvH5s3drB1sMZh93nSaK6zXZ6EOtMtWl2CM/flz7tJ8ADaMCRHUWw==}
     peerDependencies:
-      effect: ^4.1.0
+      effect: ^4.1.7
       vitest: '>=5.0.0 <6.0.0'
 
   '@electron-internal/extract-zip@1.0.8':
@@ -3297,6 +3342,9 @@ packages:
 
   effect@4.1.0:
     resolution: {integrity: sha512-lGx2MJJyrXA8RZb2UpQ/0Nkb5Utaimby7oD92+18noBxLPE85IFOvptdzau8dvcxAOwfwHo9iqapbKeFzqQM/Q==}
+
+  effect@4.1.7:
+    resolution: {integrity: sha512-8QUe2XO3auHF5r7+bfIDWxyXlLA0sso4Sia1QYP+vrYA7qb3sq1u2eJmhyXGmKc8yZ+TY2SNxPozeMdyKmWing==}
 
   ejs@3.1.10:
     resolution: {integrity: sha512-UeJmFfOrAQS8OJWPZ4qtgHyWExa088/MtK5UEyoJGFH67cDEXkZSviOiKRCZ4Xij0zxI3JECgYs3oKx+AizQBA==}
@@ -5046,6 +5094,10 @@ packages:
     resolution: {integrity: sha512-+fdndUTwBP86cVjihTp21hZHo7d6oj1c/47XPA3lL8mM0XHs+C4EkcjmgRsFnFk2f/UONGDy9ItBItmXsLOQHw==}
     engines: {node: '>=22.19.0'}
 
+  undici@8.14.1:
+    resolution: {integrity: sha512-mZ8eZekRw1Cv94xAigmXNwZJqvLz8VSt4w61TYkf61twqjTMog818vNzOIbnnuUeyWE5VrKQHG3607WVwRHEGQ==}
+    engines: {node: '>=22.19.0'}
+
   unicorn-magic@0.3.0:
     resolution: {integrity: sha512-+QBBXBCvifc56fsbuxZQ6Sic3wqqc3WWaqxs58gvJrcOuN83HGTCwz3oS5phzU9LthRNE9VrJCFCLUgHeeFnfA==}
     engines: {node: '>=18'}
@@ -6056,32 +6108,36 @@ snapshots:
 
   '@dotenvx/primitives@0.8.0': {}
 
-  '@effect/platform-node-shared@4.1.0(effect@4.1.0)':
+  '@effect/chat-telegram@4.1.7(effect@4.1.7)':
+    dependencies:
+      effect: 4.1.7
+
+  '@effect/platform-node-shared@4.1.7(effect@4.1.7)':
     dependencies:
       '@types/ws': 8.18.2
-      effect: 4.1.0
+      effect: 4.1.7
       ws: 8.23.4
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@effect/platform-node@4.1.0(effect@4.1.0)(redis@6.3.1)':
+  '@effect/platform-node@4.1.7(effect@4.1.7)(redis@6.3.1)':
     dependencies:
-      '@effect/platform-node-shared': 4.1.0(effect@4.1.0)
-      effect: 4.1.0
+      '@effect/platform-node-shared': 4.1.7(effect@4.1.7)
+      effect: 4.1.7
       redis: 6.3.1
-      undici: 8.12.3
+      undici: 8.14.1
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@effect/sql-sqlite-node@4.1.0(effect@4.1.0)':
+  '@effect/sql-sqlite-node@4.1.7(effect@4.1.7)':
     dependencies:
-      effect: 4.1.0
+      effect: 4.1.7
 
-  '@effect/vitest@4.1.0(effect@4.1.0)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))':
+  '@effect/vitest@4.1.7(effect@4.1.7)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)))':
     dependencies:
-      effect: 4.1.0
+      effect: 4.1.7
       vitest: 5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1))
 
   '@electron-internal/extract-zip@1.0.8': {}
@@ -7641,6 +7697,8 @@ snapshots:
       safe-buffer: 5.1.2
 
   effect@4.1.0: {}
+
+  effect@4.1.7: {}
 
   ejs@3.1.10:
     dependencies:
@@ -9636,6 +9694,8 @@ snapshots:
   undici@7.30.1: {}
 
   undici@8.12.3: {}
+
+  undici@8.14.1: {}
 
   unicorn-magic@0.3.0: {}
 

@@ -55,7 +55,7 @@ import { chromiumLook } from "./chromiumLook.ts";
 import { coreLog, daemonLog, startDaemon } from "./daemon.ts";
 import { installOnceDrained, stopHeld } from "./drain.ts";
 import { askedMemory, ozoneOf } from "./hotkey.ts";
-import { openNotificationSettings } from "./notifications.ts";
+import { linuxNotifies, openNotificationSettings } from "./notifications.ts";
 import { sweepLeftovers } from "./leftovers.ts";
 import {
   givesWay,
@@ -1090,6 +1090,8 @@ const main = async () => {
     closeTold: path.join(app.getPath("userData"), "close-told"),
     everNotified: path.join(app.getPath("userData"), "notified"),
     balloons: ["portable", "scoop"].includes(thisInstall().kind),
+    notifies:
+      process.platform === "linux" && thisInstall().kind !== "flatpak" ? linuxNotifies : undefined,
   });
   shown = tray;
   powerMonitor.on("suspend", tray.interrupted);

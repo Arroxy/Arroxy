@@ -10,6 +10,8 @@ import { TestClock } from "effect/testing";
 import type { Heard } from "@arroxy/engine/speech";
 import { tempFolder } from "@arroxy/dev/temp";
 import { noAsk } from "../src/ask/ask.ts";
+import { noTelegram } from "../src/telegram.ts";
+import { noWebhook } from "../src/webhook.ts";
 import { noFilePlay } from "../src/file-play.ts";
 import { makeHost } from "../src/host.ts";
 import { makeHub } from "../src/hub.ts";
@@ -407,6 +409,9 @@ const frontOf = (h: Effect.Success<typeof setup>) =>
       play: noFilePlay,
       files: Effect.runSync(makeTextFiles({ library: h.library } as PartDeps) as never),
       texts: h.texts,
+      telegram: noTelegram,
+      webhook: noWebhook,
+      news: { ended: () => Effect.void },
     },
     skip: (left) => ({ ...left }),
     noReach: {},

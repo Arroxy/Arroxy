@@ -37,6 +37,8 @@ const areaMessages = {
   drop_extras:
     "Turning one extra off while its download is under way, as an action of the download",
   file_packing: "Packing images into one comic book file, and documents into a PDF or an EPUB",
+  telegram: "The person's own Telegram bot, which takes links and writes back",
+  webhooks: "Calling a web address of the person's as downloads end",
   youtube_view:
     "The YouTube frontend's Arroxy view: its pages, its Watch screen and following channels",
 };
@@ -260,6 +262,23 @@ export const areaParts: { readonly [S in Area]: Parts } = {
     forms: { saveNote: ["answer"] },
     actions: ["stop_answer", "ask_again", "new_chat"],
     codes: ["no_ai", "answer_underway", "ask_unconfirmed"],
+  },
+  telegram: {
+    ...nothing,
+    refs: ["telegram_bot"],
+    actions: ["new_telegram_code", "telegram_try_now", "disconnect_telegram", "show_telegram"],
+    codes: [
+      "telegram_key_refused",
+      "telegram_unreachable",
+      "telegram_key_gone",
+      "telegram_bot_taken",
+      "telegram_bot_stopped",
+    ],
+  },
+  webhooks: {
+    ...nothing,
+    refs: ["webhook"],
+    actions: ["test_webhook", "remove_webhook"],
   },
   ai_sources: {
     ...nothing,

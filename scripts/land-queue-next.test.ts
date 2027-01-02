@@ -33,7 +33,7 @@ describe("pnpm land: the queue", () => {
       f.flake = { test: flaky, when: ["a.txt", "b.txt"], times: 1 };
       f.pollMs = looksEvery;
       const dirs = new Map(names.map((n) => [n, branchWith(n)]));
-      await heldRun();
+      await heldRun(f);
       const callers = new Map(["a", "b", "c", "q"].map((n, i) => [n, f.caller(10 + i)]));
       const go = (n: string, front = false, delay = 0) => {
         const c = callers.get(n)!;

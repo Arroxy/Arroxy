@@ -974,7 +974,7 @@ describe("a release's candidate, built on GitHub", () => {
     expect(verdict()).toBe("pending");
     await gate("step1", fake, { github: gh });
     expect(ours()).toHaveLength(1);
-    gh.suite(78, "linux suite", "2026-11-17T21:00:00Z");
+    gh.suite(78, "linux suite 1", "2026-11-17T21:00:00Z");
     await gate("step1", fake, { github: gh });
     await gate("step1", fake, { github: gh });
     expect(ours()).toHaveLength(2);
@@ -991,7 +991,7 @@ describe("a release's candidate, built on GitHub", () => {
     appendRow(c, file, { ...row("repeat/1/test", "ended", "passed_over"), where: "ci/check-1" });
     const fake = fakeForgejo();
     const gh = fakeGitHub();
-    gh.suite(76, "linux suite");
+    gh.suite(76, "linux suite 1");
     await gate("step1", fake, { github: gh, runner: FIXED });
     expect(fake.dispatched.map((d) => [d.inputs["system"], d.commit])).toEqual([
       ["macos", FIXED],
@@ -1005,13 +1005,13 @@ describe("a release's candidate, built on GitHub", () => {
     fake.end(going, "success");
     const gh = fakeGitHub();
     gh.draft("v0.8.0", buildFiles());
-    gh.suite(76, "linux suite");
+    gh.suite(76, "linux suite 1");
     const github = { github: gh, publishCheck: () => ({ ok: true, said: "publish it" }) };
     // Another command may be the first to see the red run.
     await gate("status", fake, github);
     const refuses = async () => {
       await expect(gate("close", fake, github)).rejects.toThrow(
-        /ci\/github-check-76: .*linux suite failed.*\npnpm gate repeat/,
+        /ci\/github-check-76: .*linux suite 1 failed.*\npnpm gate repeat/,
       );
       expect(openRecord(c)).toBeDefined();
       expect(gh.releases().map((r) => r.tag)).toEqual(["v0.8.0"]);

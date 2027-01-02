@@ -2231,18 +2231,21 @@ check(
   };
   check(
     "an answer without an action code has it nowhere an action stands, keeps every other code, and is the same answer when it had none",
-    same(withoutActions(answer, new Set(["use_found_tool"])), {
-      records: [
-        {
-          _tag: "task",
-          actions: [keep],
-          notices: [{ code: "tool_blocked", actions: [keep] }],
-          profileActions: [],
-          question: { prompts: [] },
-        },
-      ],
-      codes: [{ kind: "action", code: "use_found_tool" }],
-    }) && withoutActions(answer, new Set(["install_tool"])) === answer,
+    same(
+      withoutActions(answer, (a) => a["code"] === "use_found_tool"),
+      {
+        records: [
+          {
+            _tag: "task",
+            actions: [keep],
+            notices: [{ code: "tool_blocked", actions: [keep] }],
+            profileActions: [],
+            question: { prompts: [] },
+          },
+        ],
+        codes: [{ kind: "action", code: "use_found_tool" }],
+      },
+    ) && withoutActions(answer, (a) => a["code"] === "install_tool") === answer,
   );
 }
 check(

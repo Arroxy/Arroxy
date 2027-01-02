@@ -3,7 +3,7 @@
 // menu change it; the sidebar draws it.
 import { useContext, useMemo } from "react";
 import { type SidebarHideable, type SidebarScreen, sidebarScreens } from "@arroxy/contract/writes";
-import { filledIn, placedAt } from "@/lib/order";
+import { filledIn, placedAt } from "@arroxy/client/order";
 import { shared } from "@/lib/shared";
 import { useOff, useStore } from "@/store";
 import { FeedbackCtx, type Screen } from "@/view/nav";
@@ -22,6 +22,8 @@ export const screenOf = {
   sites: "signIns",
   explore: "explore",
   agents: "agents",
+  // Its page there.
+  telegram: "settings",
 } as const satisfies { readonly [E in ScreenEntry]: Screen };
 
 /** The entries under the screens, which keep their places. */
@@ -37,7 +39,9 @@ export const entryName = (id: Entry) =>
         ? "nav.feedback"
         : id === "community"
           ? "settings.sidebar.community"
-          : (`nav.${screenOf[id]}` as const);
+          : id === "telegram"
+            ? "nav.telegram"
+            : (`nav.${screenOf[id]}` as const);
 
 export const isScreen = (id: Entry): id is ScreenEntry => Object.hasOwn(screenOf, id);
 /** Downloads, which counts what waits for the person, always shows. */
@@ -85,7 +89,9 @@ export function useSidebarEntries() {
       ? library
       : id === "transcripts"
         ? off !== undefined && !off.has("transcripts")
-        : id !== "feedback" || feedback;
+        : id === "telegram"
+          ? off?.has("telegram") === false
+          : id !== "feedback" || feedback;
   const hides = (id: Entry) => hidden.includes(id);
   return {
     order: shown,

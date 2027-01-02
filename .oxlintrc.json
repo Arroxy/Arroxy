@@ -208,6 +208,70 @@
                   "@arroxy/client",
                   "@arroxy/client/*",
                   "@arroxy/renderer",
+                  "@arroxy/renderer/*",
+                  "@arroxy/telegram",
+                  "@arroxy/telegram/*"
+                ],
+                "message": "The daemon's code never depends on a shell or a client (CONTRIBUTING.md, How it's built)."
+              }
+            ],
+            "paths": [
+              {
+                "name": "youtubei.js",
+                "message": "Only packages/pages-youtube imports YouTube.js (ARCHITECTURE.md, Site pages)."
+              },
+              {
+                "name": "node:fs",
+                "message": "The core touches files only through Host's file service, files.ts (ARCHITECTURE.md, Subprocesses and files)."
+              },
+              {
+                "name": "fs",
+                "message": "The core touches files only through Host's file service, files.ts (ARCHITECTURE.md, Subprocesses and files)."
+              },
+              {
+                "name": "node:fs/promises",
+                "message": "The core touches files only through Host's file service, files.ts (ARCHITECTURE.md, Subprocesses and files)."
+              },
+              {
+                "name": "fs/promises",
+                "message": "The core touches files only through Host's file service, files.ts (ARCHITECTURE.md, Subprocesses and files)."
+              },
+              {
+                "name": "node:child_process",
+                "importNames": ["spawn"],
+                "message": "Spawn through @arroxy/os/spawn: Node's own throws for a program the OS refuses to run, which that one reports as `error`."
+              },
+              {
+                "name": "child_process",
+                "importNames": ["spawn"],
+                "message": "Spawn through @arroxy/os/spawn: Node's own throws for a program the OS refuses to run, which that one reports as `error`."
+              },
+              {
+                "name": "@arroxy/contract/codes",
+                "importNames": ["fill"],
+                "message": "The core words its messages with english.ts, which names sites and tools."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/core/src/main.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "electron",
+                  "electron/*",
+                  "@arroxy/shell",
+                  "@arroxy/shell/*",
+                  "@arroxy/client",
+                  "@arroxy/client/*",
+                  "@arroxy/renderer",
                   "@arroxy/renderer/*"
                 ],
                 "message": "The daemon's code never depends on a shell or a client (CONTRIBUTING.md, How it's built)."

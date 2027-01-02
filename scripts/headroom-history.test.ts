@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { encodeSeen, type Flagged } from "./headroom.ts";
-import { type PushedRun, recentSeen, type SeenSource } from "./headroom-history.ts";
+import { type ListedRun, recentSeen, type SeenSource } from "./headroom-history.ts";
 
 // Hand-written stand-ins for what Forgejo answers: runs newest first, and
 // each commit's `headroom seen / <job>` status as `encodeSeen` writes it.
@@ -13,7 +13,7 @@ const slow = (test: string): Flagged => ({
 });
 const seenOf = (...tests: ReadonlyArray<string>) => encodeSeen(tests.map(slow), 3000);
 
-const run = (sha: string, more: Partial<PushedRun> = {}): PushedRun => ({
+const run = (sha: string, more: Partial<ListedRun> = {}): ListedRun => ({
   index_in_repo: 1,
   prettyref: "queue",
   workflow_id: "check.yml",
@@ -22,10 +22,10 @@ const run = (sha: string, more: Partial<PushedRun> = {}): PushedRun => ({
 });
 
 const source = (
-  pages: ReadonlyArray<ReadonlyArray<PushedRun> | Error>,
+  pages: ReadonlyArray<ReadonlyArray<ListedRun> | Error>,
   statuses: Readonly<Record<string, string | Error | undefined>>,
 ): SeenSource => ({
-  pushRuns: async (page) => {
+  queueRuns: async (page) => {
     const p = pages[page - 1] ?? [];
     if (p instanceof Error) throw p;
     return p;

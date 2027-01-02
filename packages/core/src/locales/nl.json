@@ -183,7 +183,6 @@
       "music-albums": "YouTube Music-albums die in jouw land alleen met een account te beluisteren zijn, worden nu helemaal gedownload als je Arroxy laat aanmelden voor betere bestanden. Eerder stonden de meeste nummers ervan als verwijderd aangegeven."
     },
     "v1_4_0": {
-      "before-you-start": "Op een server of in scripts start Arroxy na deze update geen nieuwe downloads totdat iemand één keer heeft aangegeven te begrijpen waar Arroxy voor bedoeld is: voer arroxy terms uit, of in een script arroxy terms --yes, of stel ARROXY_TERMS=understood in op de plek waar Arroxy draait. Dat kan al voordat je de update installeert. In het venster vraagt een pagina er één keer naar, en downloads die je al had toegevoegd, lopen gewoon door.",
       "library_lead": "Een bibliotheek.",
       "library": "Bibliotheek, een nieuwe pagina in de zijbalk, laat zien wat je hebt gedownload, ook wat je intussen uit de lijst in Downloads hebt verwijderd: elke video, elk nummer en elk document apart, en elke afspeellijst, elk album en elke cursus als één geheel. Apps, archieven en andere bestanden staan onder “Bestanden”, in de filters aan de zijkant. Open een video of nummer om het af te spelen en om naar het kanaal, de lijst en het transcript te gaan. Downloads blijft waar het was.",
       "own-folders_lead": "Je eigen mappen, met cursussen erin.",

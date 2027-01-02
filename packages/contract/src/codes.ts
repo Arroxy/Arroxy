@@ -538,8 +538,8 @@ export const holds = {
   // Its add's start time (writes.ts, `Schedule`), which Start now passes.
   starts_at: h("want", "arroxy", "Starts at {at}", { at: Instant }),
   // Nobody has read what Arroxy is for yet (the setting `terms`), so no
-  // download added since starts.  Only that answer lifts it, and one yes, in
-  // any client, lifts it for all.
+  // download added since in the window or the phone web app starts.  Only that
+  // answer lifts it, and one yes, in any client, lifts it for all.
   terms_unread: h("want", "person", "Waiting for you to read what Arroxy is for"),
   // The site serves it later and doesn't say when, or the time it said has
   // passed.
@@ -1984,6 +1984,15 @@ export const notices = {
     ownTool,
   ), // action reset_tool
   own_tool_missing: c("tool", ownToolMissing.message, ownToolMissing.params), // action reset_tool
+  // The core's record: what keeps the person's Telegram bot, which answers them,
+  // from working until they act (the contract's `TelegramTrouble`, but for
+  // Telegram out of reach, which is tried again by itself).
+  telegram_key_gone: c(
+    "sign_in",
+    "Your Telegram bot stopped working: Telegram no longer takes its key",
+  ), // actions show_telegram, dismiss
+  telegram_bot_taken: c("sign_in", "Your Telegram bot stopped working: another program uses it"), // actions show_telegram, dismiss
+  telegram_bot_stopped: c("want", "You stopped your bot in Telegram, so it can't write to you"), // actions show_telegram, dismiss
   // Told by the dry run of Sign out and of Switch account on an agent program's
   // own account, which the person uses outside Arroxy too.
   signs_out_everywhere: c(
@@ -2048,15 +2057,24 @@ export const notices = {
   // The core's record, where reports go out from the first start and the
   // law asks only that the user is told and may turn them off.
   usage_reports_on: c("config", `Anonymous usage reports are on. ${usageReportsSend}`), // actions keep_usage_reports, turn_off_usage_reports
-  // The core's record: nobody has read what Arroxy is for, so new downloads
-  // wait (the hold `terms_unread`).  `updated`: this core had downloads before
+  // The core's record, for a person's client: nobody has read what Arroxy is
+  // for, so downloads added in it wait (the hold `terms_unread`).  `updated`: this core had downloads before
   // it first asked, and those go on.  A client shows the whole text (the client
   // package's terms.ts) with the action, never the action alone.
   terms_unanswered: c(
     "want",
-    "New downloads wait until you have read what Arroxy is for and what is up to you{updated, select, true {. Downloads you already added keep running} other {}}",
+    "Downloads you add in Arroxy's window wait until you have read what Arroxy is for and what is up to you{updated, select, true {. Downloads you already added keep running} other {}}",
     { updated: Schema.Boolean },
   ), // action understand
+  // On an add's report to a client with no page to show, such as the CLI, an
+  // agent's or the browser extension, once to each kind: what using Arroxy
+  // means, while nobody has answered `terms`.  It asks nothing and holds
+  // nothing.
+  terms_note: c(
+    "want",
+    "By using Arroxy, you agree to download only what you have the right to. Full terms: {page}",
+    { page: OwnText.annotateKey({ description: "The page with the full terms" }) },
+  ),
   // The core's record, while one of the core's own first-start questions
   // stands (first-start.ts, `coreQuestions`): where downloads go, which no
   // client answered yet.  Unanswered, each goes to its kind's folder.
@@ -2509,6 +2527,14 @@ export const actions = {
   sign_out_service: a("Sign out"),
   add_account: a("Add another account"),
   remove_service: a("Remove this AI, with its key or sign-in"),
+  // The Telegram bot's (writes.ts, `TelegramBotW`) and the web address's.
+  new_telegram_code: a("Make a code to press Start with"),
+  telegram_try_now: a("Try Telegram now, with this bot used here"),
+  disconnect_telegram: a("Disconnect the bot"),
+  // How the bot stands and the way on, which a client opens, so it has no call.
+  show_telegram: a("See what to do", {}, "none"),
+  test_webhook: a("Send a test"),
+  remove_webhook: a("Remove the address"),
   stop_answer: a("Stop the answer"),
   ask_again: a("Ask again"),
   new_chat: a("New chat"),
@@ -3126,6 +3152,8 @@ type OnType =
   | "import"
   | "rollback"
   | "reset_arroxy"
+  | "telegram_bot"
+  | "webhook"
   | "feedback"
   | "link" // a link's plan (InputPlan), which no record carries, so nothing checks it
   | "paste"; // the plan of a paste's links (PlanAnswer), which no record carries either
@@ -3183,6 +3211,12 @@ export const actionOn = {
   sign_out_service: ["ai_service"],
   add_account: ["ai_service"],
   remove_service: ["ai_service"],
+  new_telegram_code: ["telegram_bot"],
+  telegram_try_now: ["telegram_bot"],
+  disconnect_telegram: ["telegram_bot"],
+  show_telegram: ["queue_notice"],
+  test_webhook: ["webhook"],
+  remove_webhook: ["webhook"],
   stop_answer: ["ai_answer"],
   ask_again: ["ai_answer"],
   new_chat: ["ai_chat"],
@@ -3381,7 +3415,9 @@ export const ignored = {
  * The actions only a session of the core's own computer is offered: those
  * that set a tool's file, which that computer alone may, those that
  * point Arroxy at that computer's browser, a cookies file or a result's
- * file on it, Open, and Restart to update or to install, which only the app there carries out (see docs/adr/0011-every-request-on-the-users-route.md).  The core leaves
+ * file on it, Open, Restart to update or to install, which only the app there
+ * carries out (see docs/adr/0011-every-request-on-the-users-route.md), and what
+ * connects or disconnects the Telegram bot and the webhook.  The core leaves
  * each of them out of everything it sends any other device, wherever it
  * stands.
  */
@@ -3399,6 +3435,11 @@ export const ownComputerOnly: ReadonlySet<keyof typeof actions> = new Set([
   "open_with",
   "pick_result_file",
   "use_this_file",
+  "new_telegram_code",
+  "telegram_try_now",
+  "disconnect_telegram",
+  "test_webhook",
+  "remove_webhook",
 ]);
 
 const IgnoredReason = reasonOf("IgnoredReason", [ignored]);
@@ -3816,6 +3857,8 @@ export const skips = {
   }),
   // An AI agent's write of what only a person picks (writes.ts, `AiServicePatch`).
   person_only: e("Only a person can do this, in Arroxy itself"),
+  telegram_key_refused: e("Telegram doesn't know this key: copy it whole from BotFather's message"),
+  telegram_unreachable: e("Telegram can't be reached now"),
   answer_underway: e("The answer before it is still being written"),
   not_a_tool_file: e("{path} isn't a file Arroxy can run: {why}", {
     path: PathText,

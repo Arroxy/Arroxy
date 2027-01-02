@@ -303,7 +303,7 @@ const headroom = async (all: ReadonlyArray<string>): Promise<void> => {
     }
   };
   await post(headroomContext(env("JOB_NAME")), headroomStatus(all, config, MAX_CHARS));
-  if (env("GITHUB_REF_NAME") === "queue" && env("GITHUB_EVENT_NAME") === "push" && vitestRead(all))
+  if (env("GITHUB_REF_NAME") === "queue" && env("LANDING") === "true" && vitestRead(all))
     await post(
       seenContext(env("JOB_NAME")),
       encodeSeen(flaggedTests(all, config.budgets), MAX_CHARS),

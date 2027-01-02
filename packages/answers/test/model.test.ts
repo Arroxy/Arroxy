@@ -1,7 +1,7 @@
 import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
 import { answer, AnswerTrouble, look, type Model, type Question } from "../src/answers.ts";
-import { Secret } from "../src/keys.ts";
+import { Secret } from "@arroxy/os/keys";
 import { addressOf } from "../src/model.ts";
 import { ANSWER, serve, type Server, type Way } from "./server.ts";
 
@@ -180,6 +180,9 @@ describe("a model behind an address", () => {
     ["http://127.0.0.1:1234/v1", "near"],
     ["http://192.168.1.7/v1", "near"],
     ["http://[::1]:1234/v1", "near"],
+    ["http://[::ffff:192.168.1.7]/v1", "near"],
+    ["http://server.lan./v1", "near"],
+    ["https://[::ffff:93.184.216.34]/v1", "far"],
     ["https://api.example.com/v1", "far"],
     ["https://[2001:db8::1]/v1", "far"],
   ])("goes to %s by the %s way, so a proxy sees no key sent nearby", async (address, way) => {

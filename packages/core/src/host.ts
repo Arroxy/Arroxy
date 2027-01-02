@@ -89,7 +89,7 @@ import { type Feedback, type FeedbackConfig, makeFeedback } from "./feedback.ts"
 import { machineNames, redactSecrets } from "./redaction.ts";
 import { type Answer, makeReports, PROOF_WORDS, type ReportsConfig, systemOf } from "./reports.ts";
 import { makeConsent, noRegion, type ReportsAnswer } from "./consent.ts";
-import { type TermsAsked, termsKey, waitsForTerms } from "./terms.ts";
+import { showsTerms, TERMS_PAGE, type TermsAsked, termsKey, waitsForTerms } from "./terms.ts";
 import {
   type Call,
   Changed,
@@ -732,10 +732,16 @@ export type HostNotice = Omit<ToolsNotice, "code"> & {
     | "usage_reports_uses_unanswered"
     | "usage_reports_on"
     | "terms_unanswered"
+    | "terms_note"
     | "download_folder_unanswered"
     | "start_at_login_unanswered"
     | AskNotice["code"]
-    | TipNotice["code"];
+    | TipNotice["code"]
+    | "telegram_key_gone"
+    | "telegram_bot_taken"
+    | "telegram_bot_stopped";
+  // The Telegram bot's (telegram.ts): a client shows how it stands.
+  readonly showTelegram?: true;
   // A first-start question's actions: `folder`, Keep sorted by kind and
   // Put every download in one folder; `login`, Start at login and Don't.
   readonly firstStartAsk?: "folder" | "login";
@@ -1551,7 +1557,7 @@ export const makeHost = (
     const n: HostNotice = { id: code, code, params: {}, at: t.at, usageReports: which };
     return [n];
   });
-  // The queue record's notice while new downloads wait for a person to read what
+  // The notice while downloads added in the window wait for a person to read what
   // Arroxy is for.  Unlike the others it isn't held back while the import's
   // question stands, since downloads already wait for it.
   const termsNotice = Effect.gen(function* () {
@@ -1566,6 +1572,22 @@ export const makeHost = (
     };
     return [n];
   });
+  // The note in its place for who adds without the page, once each.
+  const termsNote = (reader: string) =>
+    Effect.gen(function* () {
+      if (sql === undefined || settings.termsAsked === undefined) return [];
+      const first = yield* sql`INSERT INTO host_terms_noted (reader) VALUES (${reader})
+        ON CONFLICT DO NOTHING RETURNING reader`;
+      if (first.length === 0) return [];
+      const n: HostNotice = {
+        id: "terms_note",
+        code: "terms_note",
+        params: { page: TERMS_PAGE },
+        at: yield* now,
+      };
+      return [n];
+      // A drive that takes no write now costs the note, never what it came with.
+    }).pipe(Effect.orElseSucceed((): ReadonlyArray<HostNotice> => []));
   // The queue record's notice for each of the core's first-start questions
   // Settings keeps that stands; the import's is What's new's.
   const firstStartNotices = Effect.gen(function* () {
@@ -3066,7 +3088,8 @@ export const makeHost = (
       ];
     });
 
-  // The notices `audience` reads (asks.ts shows the asks to a person only).
+  // The notices `audience` reads: the asks (asks.ts) and the page that says what
+  // Arroxy is for are for a person only.
   const noticesFor = (audience: Audience) =>
     Effect.map(
       Effect.all([
@@ -3078,7 +3101,7 @@ export const makeHost = (
         firstStartNotices,
         oldDataNotices,
         oldLookNotices,
-        termsNotice,
+        audience === "person" ? termsNotice : Effect.succeed([]),
       ]),
       ([t, w, r, f, up, fs, od, look, terms]): ReadonlyArray<HostNotice> => [
         ...heldNotice(),
@@ -3300,8 +3323,15 @@ export const makeHost = (
     // write of its setting checks first: the reason it can't, or none.
     ownToolProblem: (tool: OwnToolName, file: string) => ownToolProblem(files)(tool, toolAt(file)),
 
-    /** Whether a download asked for at `added` waits for a person to read what Arroxy is for (terms.ts). */
-    waitsForTerms: (added: Micros) => waitsForTerms(settings.termsAsked, added),
+    /** Whether a download `client` asked for at `added` waits for a person to read what Arroxy is for (terms.ts). */
+    waitsForTerms: (client: string, added: Micros) =>
+      waitsForTerms(settings.termsAsked, client, added),
+    /**
+     * What `reader`, a kind of client that has just added or `log`, hears of
+     * what Arroxy is for while nobody has read it: that its downloads wait, each
+     * time, where it shows the page; else the note, the first time only.
+     */
+    termsTold: (reader: string) => (showsTerms(reader) ? termsNotice : termsNote(reader)),
 
     // A folder's state on this machine, and whether it has room for `need`
     // bytes.  Never makes anything.  A missing folder is ready when the

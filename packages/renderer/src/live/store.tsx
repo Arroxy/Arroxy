@@ -65,6 +65,8 @@ import type {
   AiChat,
   FileOwner,
   AiService,
+  TelegramBot,
+  Webhook,
   AiModel,
   TextModel,
   FeedbackRead,
@@ -209,13 +211,20 @@ const devicePrefs = [
   "downloadsPosition",
   "sidebarOrder",
   "sidebarHidden",
+  "chooseOrder",
   "searchOn",
   "namesOn",
+  "quickProfiles",
 ] as const satisfies ReadonlyArray<Pref>;
 
 // Those shown as the person left them before the core has them: a list, sent
 // whole, so that each change builds on the one before it.
-const shownAtOnce = ["sidebarOrder", "sidebarHidden"] as const satisfies ReadonlyArray<Pref>;
+const shownAtOnce = [
+  "sidebarOrder",
+  "sidebarHidden",
+  "quickProfiles",
+  "chooseOrder",
+] as const satisfies ReadonlyArray<Pref>;
 
 /** `pending`: this window's changes that `d` doesn't hold yet (`heldPrefs`). */
 const prefsOf = (
@@ -242,11 +251,13 @@ const prefsOf = (
     downloadsPosition: string;
     sidebarOrder: ReadonlyArray<string>;
     sidebarHidden: ReadonlyArray<string>;
+    chooseOrder: ReadonlyArray<string>;
     hotkeyOn: boolean;
     hotkey: NonNullable<Prefs["hotkey"]>;
     zoom: number;
     searchOn: string;
     namesOn: string;
+    quickProfiles: ReadonlyArray<string>;
   }>;
   // Until the core answers, the colours, text, language, zoom and sidebar it last gave.
   const kept = d === undefined ? lastShown() : undefined;
@@ -274,8 +285,10 @@ const prefsOf = (
       (spec.downloadsPosition ?? d?.shipped.downloadsPosition) === "over" ? "over" : "beside",
     sidebarOrder: spec.sidebarOrder ?? d?.shipped.sidebarOrder ?? kept?.sidebarOrder ?? [],
     sidebarHidden: spec.sidebarHidden ?? d?.shipped.sidebarHidden ?? kept?.sidebarHidden ?? [],
+    chooseOrder: spec.chooseOrder ?? [],
     searchOn: spec.searchOn ?? d?.shipped.searchOn,
     namesOn: spec.namesOn ?? d?.shipped.namesOn,
+    quickProfiles: spec.quickProfiles ?? d?.shipped.quickProfiles,
     userSet: new Set<Pref>([
       ...devicePrefs.filter((k) => spec[k] !== undefined),
       ...(engine === null ? [] : (["searchEngine"] as const)),
@@ -2360,6 +2373,23 @@ function useFollowedOne<T>(ref: object | undefined): T | null | undefined {
   return set === undefined || set.refused !== undefined
     ? undefined
     : (([...set.records.values()][0] as unknown as T | undefined) ?? null);
+}
+/** The person's own Telegram bot, `on`: where the core has one to read. */
+export const useTelegramBot = (on = true) =>
+  useFollowedOne<TelegramBot>(on ? { _tag: "telegram_bot" } : undefined);
+/** The web address the core calls. */
+export const useWebhook = () => useFollowedOne<Webhook>({ _tag: "webhook" });
+/** The bot's own device, which holds the profile its links get. */
+export function useBotDevice(): Device | undefined {
+  const l = useCore();
+  const set = useSyncExternalStore(l.subscribe, () => l.get().sets["devices"]);
+  return useMemo(
+    () =>
+      ([...(set?.records.values() ?? [])] as unknown as ReadonlyArray<Device>).find(
+        (d) => d.bot === true,
+      ),
+    [set],
+  );
 }
 /** What was asked of an AI about a file. */
 export const useChat = (of: FileOwner) => useFollowedOne<AiChat>({ _tag: "ai_chat", of });

@@ -598,7 +598,7 @@ export const decide = (v: View): Action => {
     return stop(
       v,
       sha,
-      `the run of ${short(sha)} ended with no verdict, and queue has moved on from it: once no run on queue is going, push it there by hand (git push --force forgejo ${sha}:refs/heads/queue), then run pnpm land`,
+      `the run of ${short(sha)} ended with no verdict, and queue has moved on from it: once no run on queue is going, push it there by hand (git push --force forgejo ${sha}:refs/heads/queue), which starts no run, then ${BY_HAND}`,
     );
   return { kind: "push", count: m };
 };
@@ -774,7 +774,8 @@ const nextRed = (v: View, sha: string, p: Extract<Probe, { kind: "next" }>): Act
  * queue-code entry that would come after the fourth ends the stack before
  * it, and it and the entries behind it wait for a later stack.  So a stack
  * holding queue code has at most `QUEUE_CODE_STACK_SIZE` entries, and no
- * entry passes one ahead of it in `entries`.  While a red stack is searched
+ * entry passes one ahead of it in `entries`.  An entry that makes the stack
+ * too long for GitHub (`fits`) ends it the same way.  While a red stack is searched
  * with entries cleared from it (`searchOf`), they are made of its suspects
  * alone, in their order, the last being the red stack itself, whose red run
  * stands for theirs: what was cleared can't fail its tests.  When a suspect
@@ -788,6 +789,8 @@ export const stackOf = (
   opts: {
     /** The entries this opening of the queue takes (`takes`); absent, every one. */
     readonly takes?: (e: Entry) => boolean;
+    /** Whether GitHub tests a stack as long as the one ending at `tip`; one entry goes alone though it is longer. */
+    readonly fits?: (tip: string) => boolean;
     /** Receives each parked entry that would replay to the commit it was parked on, which is skipped. */
     readonly skipped?: Array<Entry>;
     /** The search under way (`searchOf`): its red stack, and its suspects, the only entries taken. */
@@ -841,6 +844,7 @@ export const stackOf = (
       opts.skipped?.push(e);
       continue;
     }
+    if (out.length > 0 && opts.fits?.(r.sha) === false) break;
     if (!small && queueCode(e)) {
       if (out.length >= QUEUE_CODE_STACK_SIZE) break;
       small = true;
@@ -2262,7 +2266,7 @@ export const record = (
           : undefined);
       if (pr === undefined || probe === undefined || probe.rerun !== undefined) break;
       lines.push(
-        `run check.yml on queue again for ${short(pr.sha)} (${names(s, pr.ids)}): ${
+        `run ${short(pr.sha)} (${names(s, pr.ids)}) again: ${
           action.unnamed === true
             ? "its red run named no failing test (cut short, or its runners lost), so it says nothing of any branch"
             : `the failing test of ${fileList(probe.file)} passed alone on its stack's own tip, so no entry breaks it and its red run may have been a flake`
@@ -2582,7 +2586,8 @@ export const renew = (s: State, prefixes: ReadonlyArray<Prefix>): Changed => {
       return st !== undefined && canLand(s, st);
     });
     if (live) return e;
-    const { newer, tools: _tools, ...rest } = e;
+    const { newer, tools: _tools, ...kept } = e;
+    const rest = newer.public === true ? unmarked(kept) : kept;
     lines.push(
       `renew ${e.branch}: ${short(newer.vetted)} takes the place of ${short(e.vetted)}, whose stacks failed`,
     );
@@ -2634,6 +2639,11 @@ const withoutKeep = (e: Entry): Entry => {
   return rest;
 };
 
+const unmarked = (e: Entry): Entry => {
+  const { notPublic: _, ...rest } = e;
+  return rest;
+};
+
 /**
  * A branch joining the queue, or joining it again: a new entry at the end,
  * with the entries joined after it that wait for it to join again
@@ -2666,18 +2676,51 @@ export const join = (
     readonly on?: string;
     /** The items it finishes (`Entry.closes`), added to its waiting entry's. */
     readonly closes?: ReadonlyArray<string>;
+    /** The links answered for (`Entry.links`), added to those of the branch's last entry. */
+    readonly links?: Entry["links"];
+    /**
+     * Why it may not go public yet (`Entry.notPublic`); null takes the mark
+     * off.  Absent, it keeps the mark of the branch's last entry, unless that
+     * one landed: a fix pushed again, or withdrawn and joined again, is as
+     * secret as before.
+     */
+    readonly notPublic?: string | null;
   },
 ): Changed & { readonly id: number; readonly followed: boolean } => {
   const waiting = s.entries.find((e) => e.branch === j.branch && e.outcome === undefined);
   const closes = [...new Set([...(waiting?.closes ?? []), ...(j.closes ?? [])])];
   const closing = closes.length === 0 ? {} : { closes };
+  const last = waiting ?? newest(s.entries, (e) => e.branch === j.branch);
+  const kept = last?.outcome?.kind === "landed" ? undefined : last;
+  const links = [
+    ...new Map([...(kept?.links ?? []), ...(j.links ?? [])].map((l) => [l.link, l])).values(),
+  ];
+  const was =
+    kept?.newer?.public === true && j.vetted !== kept.vetted ? undefined : kept?.notPublic;
+  const mark = j.notPublic === undefined ? was : (j.notPublic ?? undefined);
+  const publicity = {
+    ...(links.length === 0 ? {} : { links }),
+    ...(mark === undefined ? {} : { notPublic: mark }),
+  };
+  const marking =
+    mark === was
+      ? []
+      : [
+          mark === undefined
+            ? `${j.branch} may go public now`
+            : `${j.branch} may not go public yet: ${mark}`,
+        ];
   const first = (rest: string): string =>
     j.front === undefined ? rest : `${rest} to go first, asked by ${j.front}`;
   if (waiting !== undefined && (waiting.vetted === j.vetted || staked(s, waiting.id))) {
     const followed = waiting.vetted !== j.vetted;
     const front = j.front !== undefined && waiting.front !== true && !pinned(s, waiting.id);
     const caller = !sameCaller(waiting.caller, j.caller);
-    const newer = followed && waiting.newer?.vetted !== j.vetted;
+    // The commit under test stays marked: only the newer one may go public.
+    const cleared = followed && mark === undefined && waiting.notPublic !== undefined;
+    const newer =
+      followed &&
+      (waiting.newer?.vetted !== j.vetted || (waiting.newer.public === true) !== cleared);
     const keeps =
       (j.keep === true) !== (waiting.keep === true) ||
       j.clone?.main !== waiting.clone?.main ||
@@ -2686,18 +2729,30 @@ export const join = (
       (j.after !== undefined && j.after !== waiting.after) ||
       (j.on !== undefined && j.on !== waiting.on);
     const more = closes.length > (waiting.closes?.length ?? 0);
-    if (!caller && !front && !newer && !keeps && !stacked && !more)
+    const answered = JSON.stringify(links) !== JSON.stringify(waiting.links ?? []);
+    const marks = marking.length > 0;
+    if (!caller && !front && !newer && !keeps && !stacked && !more && !answered && !marks)
       return { state: s, lines: [], id: waiting.id, followed };
     const updated = (e: Entry): Entry => ({
-      ...withoutKeep(e),
+      ...unmarked(withoutKeep(e)),
       caller: j.caller,
       ...(j.after === undefined ? {} : { after: j.after }),
       ...(j.on === undefined ? {} : { on: j.on }),
       ...(j.keep === true ? { keep: true as const } : {}),
       ...(j.clone === undefined ? {} : { clone: j.clone }),
       ...(front ? { front: true as const } : {}),
-      ...(newer ? { newer: { vetted: j.vetted, base: j.base } } : {}),
+      ...(newer
+        ? {
+            newer: {
+              vetted: j.vetted,
+              base: j.base,
+              ...(cleared ? { public: true as const } : {}),
+            },
+          }
+        : {}),
       ...closing,
+      ...publicity,
+      ...(cleared ? { notPublic: waiting.notPublic } : {}),
     });
     return {
       state: {
@@ -2708,6 +2763,8 @@ export const join = (
         ...(caller ? [`${j.branch} is waited on by ${j.caller.pid}`] : []),
         ...(front ? [first(`${j.branch} waits`)] : []),
         ...(more ? [`${j.branch} closes ${closes.join(", ")} when it lands`] : []),
+        ...(answered ? [`${j.branch} has ${links.length} links answered for`] : []),
+        ...marking,
         ...(newer
           ? [
               `${j.branch}'s ${short(j.vetted)} waits to take the place of ${short(waiting.vetted)}, which is in a stack`,
@@ -2734,6 +2791,7 @@ export const join = (
       : {}),
     ...(j.on !== undefined || waiting?.on !== undefined ? { on: j.on ?? waiting?.on ?? "" } : {}),
     ...closing,
+    ...publicity,
   };
   // Right behind its parent and the parent's other followers; in the place
   // of the commit it replaces.  A branch joining again after its entry left
@@ -2757,6 +2815,7 @@ export const join = (
           ? `join ${j.branch} at ${short(j.vetted)}`
           : `replace ${j.branch}'s ${short(waiting.vetted)} with ${short(j.vetted)}`,
       ),
+      ...marking,
     ],
     id,
     followed: false,

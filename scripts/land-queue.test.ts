@@ -237,7 +237,7 @@ describe("pnpm land: the queue", () => {
       const second = f.caller(11);
       const rest = others.map((n, i) => ({ n, dir: branchWith(n), c: f.caller(12 + i) }));
       // Every entry joins while this run goes, so they make one stack.
-      await heldRun();
+      await heldRun(f);
       const results = await f.together([
         () => land("a", { hold: true, keep: true }, dir, first.deps),
         ...rest.map(

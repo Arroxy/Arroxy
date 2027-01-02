@@ -26,6 +26,7 @@ import {
   type Service,
   type Trouble,
 } from "./answers.ts";
+import { nearby } from "@arroxy/os/nearby";
 import { ollamaAnswer, ollamaReads, type Server } from "./ollama.ts";
 
 const usual: Readonly<Record<Exclude<Service, "other">, string>> = {
@@ -35,16 +36,6 @@ const usual: Readonly<Record<Exclude<Service, "other">, string>> = {
   ollama: "http://127.0.0.1:11434/v1",
   lmstudio: "http://127.0.0.1:1234/v1",
 };
-
-/** Whether `host` is this computer or one beside it, where servers seldom have a certificate. */
-const nearby = (host: string): boolean =>
-  !/[.:]/.test(host) ||
-  /\.(local|lan|home|internal|localhost|home\.arpa)$/i.test(host) ||
-  (/^(127|10)\.|^192\.168\.|^169\.254\.|^172\.(1[6-9]|2\d|3[01])\.|^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(
-    host,
-  ) &&
-    /^[\d.]+$/.test(host)) ||
-  /^\[(::1\]|f[cd][\da-f]{2}:|fe[89ab][\da-f]:)/i.test(host);
 
 /**
  * The address a service answers at: `typed` as Arroxy keeps it, or its usual

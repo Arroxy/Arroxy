@@ -1,0 +1,2 @@
+Send links from your phone, through a Telegram bot of your own
+Make a bot in Telegram, connect it on the new Telegram bot page in Settings, and send it links: Arroxy downloads them on your computer and writes back when they are done. It answers only you.

@@ -34,7 +34,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { jobOfReport } from "./ci-gate.ts";
 import { commitRuns, commitStatuses, type Dated, runTasks } from "./forgejo-pages.ts";
-import type { PushedRun } from "./headroom-history.ts";
+import type { ListedRun } from "./headroom-history.ts";
 import { git } from "./git.ts";
 import { gitHubRun, gitHubRunAt } from "./github-run.ts";
 
@@ -145,7 +145,7 @@ export interface Forgejo {
   /** Every run of commit `sha`, of any workflow and branch. */
   readonly runs: (sha: string) => Promise<ReadonlyArray<Run>>;
   /** A page of 50 runs of pushes of any workflow and branch, the newest first, from page 1. */
-  readonly pushRuns: (page: number) => Promise<ReadonlyArray<PushedRun>>;
+  readonly queueRuns: (page: number) => Promise<ReadonlyArray<ListedRun>>;
   /** Every job of `run` a runner took up, one per attempt, newest first, among the newest `JOB_PAGES` pages (`runTasks`). */
   readonly jobs: (run: Run) => Promise<ReadonlyArray<Job>>;
   /** Every job of the repository that waits or runs. */
@@ -230,10 +230,10 @@ export const forgejoApi = (cwd: string, call: ForgejoCall = forgejoCall(cwd)): F
         async (path) =>
           (await call<{ workflow_runs: ReadonlyArray<Run> | null }>(path))?.workflow_runs,
       ),
-    pushRuns: async (page) =>
+    queueRuns: async (page) =>
       (
-        await call<{ workflow_runs: ReadonlyArray<PushedRun> | null }>(
-          `/actions/runs?event=push&limit=50&page=${page}`,
+        await call<{ workflow_runs: ReadonlyArray<ListedRun> | null }>(
+          `/actions/runs?ref=refs/heads/queue&workflow_id=check.yml&limit=50&page=${page}`,
         )
       )?.workflow_runs ?? [],
     jobs: (run) =>

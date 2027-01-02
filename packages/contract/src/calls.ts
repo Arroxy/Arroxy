@@ -101,6 +101,8 @@ import {
   ImportField,
   GoBackField,
   ResetField,
+  TelegramBotField,
+  WebhookField,
   NotesField,
 } from "./records.ts";
 import {
@@ -177,6 +179,8 @@ import {
   ImportOne,
   GoBackOne,
   ResetOne,
+  TelegramBotOne,
+  WebhookOne,
   NotesOne,
 } from "./refs.ts";
 import {
@@ -595,7 +599,16 @@ const textQueries = [
   { of: ofRecords(AiChatOne), fields: onlyFields(AiChatField) },
   { of: ofRecords(oneOf([AiAnswerMany, AiAnswerOne])), fields: onlyFields(AiAnswerField) },
 ] as const;
-type Query = Queries[number] | typeof folderQuery | typeof gateQuery | (typeof textQueries)[number];
+const outwardQueries = [
+  { of: ofRecords(TelegramBotOne), fields: onlyFields(TelegramBotField) },
+  { of: ofRecords(WebhookOne), fields: onlyFields(WebhookField) },
+] as const;
+type Query =
+  | Queries[number]
+  | typeof folderQuery
+  | typeof gateQuery
+  | (typeof textQueries)[number]
+  | (typeof outwardQueries)[number];
 const findOf = <Qx extends Query>(q: Qx) =>
   checked(struct({ ...q, ...findExtras }), oneMode as never);
 const watchOf = <Qx extends Query>(q: Qx) =>
@@ -657,6 +670,8 @@ export const FindQuery = annotate(
     findOf(textQueries[1]),
     findOf(textQueries[2]),
     findOf(textQueries[3]),
+    findOf(outwardQueries[0]),
+    findOf(outwardQueries[1]),
   ]),
   {
     identifier: "FindQuery",
@@ -720,6 +735,8 @@ export const WatchPayload = annotate(
     watchOf(textQueries[1]),
     watchOf(textQueries[2]),
     watchOf(textQueries[3]),
+    watchOf(outwardQueries[0]),
+    watchOf(outwardQueries[1]),
   ]),
   {
     identifier: "WatchPayload",
@@ -925,6 +942,8 @@ export const GetPayload = annotate(
     getOf(ImportOne, ImportField),
     getOf(GoBackOne, GoBackField),
     getOf(ResetOne, ResetField),
+    getOf(TelegramBotOne, TelegramBotField),
+    getOf(WebhookOne, WebhookField),
     getOf(NotesOne, NotesField),
   ]),
   { identifier: "GetPayload" },

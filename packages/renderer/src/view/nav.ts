@@ -84,6 +84,7 @@ export type SettingsAt =
   | "links"
   | "ai"
   | "updates"
+  | "telegram"
   | "appearance"
   | "sidebar"
   | "speed"

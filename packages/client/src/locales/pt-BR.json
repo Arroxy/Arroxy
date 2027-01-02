@@ -188,7 +188,6 @@
     "star_ask": "Está gostando do Arroxy? Uma estrela no GitHub ajuda outras pessoas a encontrá-lo.",
     "tip": "Uma dica sobre algo que o Arroxy sabe fazer",
     "usage_reports_on": "Os relatórios de uso anônimos estão ativados. O Arroxy envia a versão do aplicativo, o sistema e o idioma que você usa, e informa como e quando o Arroxy foi instalado, com que frequência os downloads funcionaram em cada site, por que alguns falharam e se você tinha feito login nele, como o site respondeu e se o Arroxy tinha o que o site pediu, e como foi a preparação das ferramentas do Arroxy. Ele também informa como você o usa, indicando só os nomes: os recursos e botões que você usou (incluindo a linha de comando e os aplicativos de agentes de IA), se você baixou vídeos, áudio, imagens ou outros arquivos (e o tipo desses outros arquivos, como ZIP ou PDF, nunca os nomes deles), as configurações que você alterou e se os pedidos dele, como o de dar uma estrela no GitHub ou o de enviar feedback, foram exibidos e se você os aceitou. Nosso servidor também contabiliza seu país. Os relatórios de uso nunca contêm seus links, seus arquivos, seus dados de login nem os valores das configurações",
-    "terms_unanswered": "Os novos downloads aguardam até você ler para que serve o Arroxy e o que cabe a você{updated, select, true {. Os downloads que você já tinha adicionado continuam} other {}}",
     "download_folder_unanswered": "Onde salvar os downloads? Até você responder, cada um vai para a pasta que você costuma usar para esse tipo de arquivo, como a de vídeos ou a de música",
     "start_at_login_unanswered": "Abrir o Arroxy ao iniciar a sessão? Assim seus downloads continuam sem você precisar abri-lo. Até você responder, ele não abre ao iniciar a sessão",
     "profile_removed_active": "{count, plural, =1 {# dispositivo usava este perfil e agora usa {profile}} one {# dispositivos usavam este perfil e agora usam {profile}} many {# de dispositivos usavam este perfil e agora usam {profile}} other {# dispositivos usavam este perfil e agora usam {profile}}}",
@@ -233,7 +232,10 @@
     "switches_everywhere": "{name} vai usar a nova conta em todo este computador, inclusive no seu terminal",
     "sign_in_stays": "Não foi possível encerrar o login de {name}, então ele continua neste computador. Quando o programa voltar a funcionar, reinicie o Arroxy, e o login será encerrado",
     "in_own_folder": "Já está na sua pasta como {file}: o download não foi feito",
-    "note_saved": "Salvo nas suas anotações: {path}"
+    "note_saved": "Salvo nas suas anotações: {path}",
+    "telegram_key_gone": "Seu bot do Telegram parou de funcionar: o Telegram não aceita mais a chave dele.",
+    "telegram_bot_taken": "Seu bot do Telegram parou de funcionar: outro programa está usando o bot.",
+    "telegram_bot_stopped": "Você parou seu bot no Telegram, então ele não pode escrever para você."
   },
   "hold": {
     "slot": "Aguardando uma vaga livre de {resource, select, network {download} probe {consulta} cpu {CPU} gpu {GPU} upload {upload} other {{resource}}}",
@@ -599,7 +601,13 @@
     "remove_folder": "Tirar da Biblioteca; os arquivos continuam onde estão",
     "save_note": "Salvar nas suas anotações",
     "open_note": "Abrir suas anotações",
-    "play_file": "Reproduzir no Arroxy"
+    "play_file": "Reproduzir no Arroxy",
+    "new_telegram_code": "Criar um novo código",
+    "telegram_try_now": "Tentar agora",
+    "disconnect_telegram": "Desconectar",
+    "test_webhook": "Enviar um teste",
+    "remove_webhook": "Remover o endereço",
+    "show_telegram": "Ver o que fazer"
   },
   "action_on": {
     "add": {
@@ -692,6 +700,8 @@
     "size_unconfirmed": "{paused, select, true {{known, select, true {Isso adiciona {count, number} downloads pausados} other {Isso adiciona muitos downloads pausados, ou um número desconhecido}}} other {{known, select, true {Isso inicia {count, number} downloads} other {Isso inicia muitos downloads, ou um número desconhecido}}}}: confirme primeiro",
     "rework_refused": "Não é possível gerar novamente a partir do próprio arquivo: {why, select, not_found {o arquivo não está onde o Arroxy o colocou} deleted {o resultado foi removido} changed {o arquivo mudou desde então} unread {o Arroxy não conhece tudo o que há nele, e o que ele não conhece se perderia} cut {o arquivo já está cortado} nothing {não há nada para gerar novamente} other_task {outro download criou esse arquivo} split {foi dividido em capítulos} one_track {o tipo de arquivo escolhido comporta só uma faixa de áudio, e este arquivo tem várias; escolha um tipo que comporte todas, como M4A} other {{why}}}",
     "not_settable": "Não pode ser definido aqui",
+    "telegram_key_refused": "O Telegram não reconhece esta chave. Copie-a inteira da mensagem do BotFather.",
+    "telegram_unreachable": "Não foi possível conectar ao Telegram agora.",
     "no_answer_through": "Também não houve resposta de {site} através de {address}. Nada foi alterado",
     "want_in_batch": "Um lote managedBy nunca grava desejos",
     "with_add_only": "Removido apenas junto com sua adição",
@@ -794,7 +804,7 @@
     "hint": {
       "settings": "Voltam aos valores do Arroxy, junto com os perfis integrados. Suas pastas, o proxy, “Sempre um só perfil”, sua escolha sobre os relatórios de uso e “Abrir o Arroxy ao iniciar a sessão” são mantidos. Não pode ser desfeito.",
       "profiles": "Os que você criou. Você pode restaurar cada um depois.",
-      "sign_ins": "{sites, plural, =0 {{settings, plural, =0 {} one {Suas configurações de login e chaves de sites são excluídas.} many {Suas configurações de login e chaves de sites são excluídas.} other {Suas configurações de login e chaves de sites são excluídas.}}} one {O Arroxy sai da sua conta no site e esquece o login.{settings, plural, =0 {} one { Suas configurações de login e chaves de sites também são excluídas.} many { Suas configurações de login e chaves de sites também são excluídas.} other { Suas configurações de login e chaves de sites também são excluídas.}}} many {O Arroxy sai da sua conta em cada site e esquece o login.{settings, plural, =0 {} one { Suas configurações de login e chaves de sites também são excluídas.} many { Suas configurações de login e chaves de sites também são excluídas.} other { Suas configurações de login e chaves de sites também são excluídas.}}} other {O Arroxy sai da sua conta em cada site e esquece o login.{settings, plural, =0 {} one { Suas configurações de login e chaves de sites também são excluídas.} many { Suas configurações de login e chaves de sites também são excluídas.} other { Suas configurações de login e chaves de sites também são excluídas.}}}}{services, plural, =0 {} one { O serviço de IA que você configurou é excluído, junto com a chave dele.} many { Os serviços de IA que você configurou são excluídos, junto com as chaves deles.} other { Os serviços de IA que você configurou são excluídos, junto com as chaves deles.}} Não pode ser desfeito.",
+      "sign_ins": "{sites, plural, =0 {{settings, plural, =0 {} one {Suas configurações de login e chaves de sites são excluídas.} many {Suas configurações de login e chaves de sites são excluídas.} other {Suas configurações de login e chaves de sites são excluídas.}}} one {O Arroxy sai da sua conta no site e esquece o login.{settings, plural, =0 {} one { Suas configurações de login e chaves de sites também são excluídas.} many { Suas configurações de login e chaves de sites também são excluídas.} other { Suas configurações de login e chaves de sites também são excluídas.}}} many {O Arroxy sai da sua conta em cada site e esquece o login.{settings, plural, =0 {} one { Suas configurações de login e chaves de sites também são excluídas.} many { Suas configurações de login e chaves de sites também são excluídas.} other { Suas configurações de login e chaves de sites também são excluídas.}}} other {O Arroxy sai da sua conta em cada site e esquece o login.{settings, plural, =0 {} one { Suas configurações de login e chaves de sites também são excluídas.} many { Suas configurações de login e chaves de sites também são excluídas.} other { Suas configurações de login e chaves de sites também são excluídas.}}}}{services, plural, =0 {} one { O serviço de IA que você configurou é excluído, junto com a chave dele.} many { Os serviços de IA que você configurou são excluídos, junto com as chaves deles.} other { Os serviços de IA que você configurou são excluídos, junto com as chaves deles.}}{telegram, select, true { Seu bot do Telegram é desconectado, e a chave dele é excluída.} other {}}{webAddress, select, true { O endereço web ao qual o Arroxy envia requisições é removido.} other {}} Não pode ser desfeito.",
       "downloads": "Todas as linhas são removidas da lista.{running, plural, =0 {} one { # download em andamento é interrompido.} many { # de downloads em andamento são interrompidos.} other { # downloads em andamento são interrompidos.}}{unfinished, plural, =0 {} one { # arquivo incompleto é excluído.} many { # de arquivos incompletos são excluídos.} other { # arquivos incompletos são excluídos.}} Não pode ser desfeito.",
       "none": "Não há nada para redefinir aqui."
     },
@@ -845,7 +855,6 @@
     "title": "Antes de começar",
     "title_updated": "Antes de continuar",
     "lead": "Para que serve o Arroxy e o que cabe a você.",
-    "lead_updated": "Novo nesta versão: para que serve o Arroxy e o que cabe a você. Os downloads que você já tinha adicionado continuam; os novos aguardam.",
     "point": {
       "for": "Para conteúdo que você tem o direito de baixar",
       "for_text": "O que é seu, o que qualquer pessoa pode copiar e o que o dono, o site ou a lei permitem que você baixe. Por favor, não use o Arroxy para mais nada.",
@@ -1685,6 +1694,7 @@
       "searchEngine": "Mecanismo de busca",
       "searchOn": "Pesquisar em",
       "downloadsSide": "Lado do painel Downloads",
+      "quickProfiles": "Perfis na barra de novos downloads",
       "downloadsPosition": "Posição do painel Downloads",
       "sidebarOrder": "Itens da barra lateral",
       "notifications": "Avisar quando o Arroxy precisar de mim",
@@ -2389,7 +2399,7 @@
       "olderCore": "O núcleo do Arroxy em execução é mais antigo que este comando: encerre o Arroxy e abra-o novamente para que o núcleo seja da mesma versão."
     },
     "fixed": {
-      "keyOnCommandLine": "A chave de um site nunca vai na linha de comando, onde o histórico do shell e as listas de processos a guardam: envie o JSON da chamada pelo stdin: {command}",
+      "keyOnCommandLine": "Uma chave, ou o endereço de um webhook, nunca vai na linha de comando, onde o histórico do shell e as listas de processos a guardam: envie o JSON da chamada pelo stdin: {command}",
       "notJson": "Isso não é um JSON válido: ele quebra na linha {line}, coluna {column}",
       "notJsonNested": "Isso não é um JSON válido, e o aninhamento é profundo demais para dizer onde ele quebra",
       "emptyJson": "Não há JSON para enviar: o payload está vazio",
@@ -2508,11 +2518,6 @@
     "reset": {
       "commands": "Redefina uma parte com a opção correspondente: --settings, --profiles, --sign-ins ou --downloads.",
       "needsYes": "Nada foi redefinido. Adicione --yes para redefinir sem confirmação"
-    },
-    "terms": {
-      "started": "Obrigado. Os novos downloads começam agora.",
-      "standing": "Você já disse que entendeu, então os novos downloads começam.",
-      "unread": "Os novos downloads aguardam até você dizer que entendeu: execute {command}"
     },
     "goBack": {
       "noWayBack": "Este Arroxy não foi instalado sobre um anterior, então não há para onde voltar.",
@@ -2676,7 +2681,8 @@
       "updateDownload": "{intro, select, no {} other {A versão {version} foi lançada. }}Para atualizar, baixe-a em {link}",
       "updateOther": "{intro, select, no {} other {A versão {version} foi lançada. }}{how}",
       "updatePortable": "{state, select, downloading {A versão {version} está sendo baixada.} ready {O instalador da versão {version} foi baixado. Para instalar essa versão, reinicie o Arroxy na janela dele.} saved {O Arroxy {version} está na pasta Downloads do computador em que o Arroxy roda. Abra-o lá e depois exclua o arquivo antigo.} other {{intro, select, no {} other {A versão {version} foi lançada. }}A versão portátil não se atualiza sozinha. Mude para a versão instalada ou baixe o arquivo novo.}}",
-      "folderFilesStay": "A Biblioteca não mostra mais esta pasta; os arquivos dela e suas anotações continuam onde estão. O Arroxy esqueceu o que foi reproduzido nela"
+      "folderFilesStay": "A Biblioteca não mostra mais esta pasta; os arquivos dela e suas anotações continuam onde estão. O Arroxy esqueceu o que foi reproduzido nela",
+      "showTelegram": "Ver o que fazer: {command}"
     },
     "follow": {
       "leftByList": "{titled, select, true {“{title}” ficou} other {Ficou}} de fora da lista de origem{known, select, true {: {why}} other {}}",
@@ -2887,6 +2893,39 @@
       "second": "Outra conta de {ai}",
       "elsewhere": "{address}, em outro computador",
       "cloud": "{model}, na nuvem: pode ter custo"
+    },
+    "telegram": {
+      "none": "Nenhum bot está conectado. Crie um com o BotFather no Telegram ({page}) e depois execute: {command}",
+      "connecting": "{name} está aguardando você pressionar “Iniciar” no chat dele. Crie um código para isso: {command}",
+      "works": "{name} está conectado e só responde a você, {person}",
+      "connected": "Conectado. {name} só responde a você, {person}.",
+      "newKey": "Informe a nova chave: {command}",
+      "open": "Abra isto no celular ou aqui e pressione “Iniciar”: {link}\nOu envie isto ao bot: {text}\nO código funciona uma única vez, por 10 minutos. Aguardando você…",
+      "passed": "Ninguém pressionou “Iniciar” a tempo. Crie outro código: {command}",
+      "keyPrompt": "A chave que o BotFather ({page}) deu ao seu bot (nada aparece enquanto você digita): ",
+      "badNight": "Informe em --night duas horas do dia, como 22-8, ou off",
+      "nothingSet": "Você não informou nada para mudar. Veja o que há: {command}",
+      "noBot": "Nenhum bot foi conectado ainda. Conecte um primeiro: {command}",
+      "oneProfile": "Cada link que você envia a ele recebe {profile}",
+      "byLink": "Cada link recebe o perfil que {command} mostra, e qualquer outro link recebe {profile}"
+    },
+    "webhook": {
+      "none": "Nenhum endereço recebe requisições. Informe um: {command}",
+      "noCall": "Recebe requisições a partir de agora",
+      "last": {
+        "taken": "A última requisição chegou: o endereço respondeu {status}",
+        "refused": "A última requisição foi recusada: o endereço respondeu {status}. As requisições sobre downloads são reenviadas durante um dia.",
+        "unreachable": "Ninguém respondeu nesse endereço. As requisições sobre downloads são reenviadas durante um dia."
+      },
+      "waiting": "{count, plural, one {# requisição aguarda a entrega} many {# de requisições aguardam a entrega} other {# requisições aguardam a entrega}}",
+      "unencrypted": "Ele começa com http, não com https, então outras pessoas no caminho podem ler o que o Arroxy envia para lá",
+      "done": "Quando um download termina: {on, select, on {ativado} other {desativado}}",
+      "failed": "Quando um download falha: {on, select, on {ativado} other {desativado}}",
+      "needsYou": "Quando um download precisa de você: {on, select, on {ativado} other {desativado}}",
+      "prompt": "O endereço web que vai receber as requisições (nada aparece enquanto você digita): ",
+      "nothing": "Nenhum endereço foi informado: digite-o no prompt ou envie-o por pipe com --stdin",
+      "fromStdin": "Ler o endereço do stdin em vez de perguntar",
+      "onCommandLine": "O endereço costuma conter um segredo, por isso nunca vai na linha de comando, onde o histórico do shell e as listas de processos o guardam: envie-o por pipe ou digite-o no prompt: {command}"
     }
   },
   "refusal": {
@@ -2914,6 +2953,7 @@
     "bytes": "bytes, sem valor negativo",
     "bytes_per_second": "bytes por segundo, acima de 0",
     "count_one_or_more": "uma contagem de um ou mais",
+    "hour": "uma hora do dia, de 0 a 23",
     "count": "uma contagem, sem valor negativo",
     "sequence_number": "um número de sequência de versão, sem valor negativo",
     "number_above_zero": "um número acima de 0",
@@ -2941,6 +2981,7 @@
     "contact_at_most_characters": "um contato de no máximo {max} caracteres",
     "search_words": "palavras separadas por um só espaço, sem espaço no início nem no fim",
     "search_words_at_most_characters": "palavras com no máximo {max} caracteres no total",
+    "quick_profiles": "uma lista de no máximo {most} perfis",
     "at_most_screenshots": "no máximo {max} capturas de tela",
     "at_most_one_of": "no máximo um destes: {names}",
     "field_or_part": "um de {fields}, ou uma parte de um deles por um caminho com pontos, como {example}",
@@ -2956,5 +2997,179 @@
     "pictures": "{profile}, porque só há imagens",
     "sound": "{profile}, porque só há áudio",
     "every": "{profile}, seu perfil para todos os links"
+  },
+  "telegram": {
+    "connected": "Conectado ao Arroxy no seu computador.",
+    "connected_how": "Envie um link para mim, ou compartilhe um neste chat, e eu baixo lá.\n\nEnquanto o Arroxy estiver fechado, seus links esperam por até um dia.\nEu não respondo a ninguém além de você.",
+    "code_passed": "Este código expirou. Crie um novo no Arroxy, no seu computador, na página “Bot do Telegram”, e me abra com ele.",
+    "help": "Envie um link para mim, ou compartilhe um neste chat, e eu baixo no seu computador.",
+    "did_you_mean": "Você quis dizer {command}?",
+    "looking": "Consultando o link…",
+    "failed": "❌ Não foi possível baixar {title}",
+    "cancelled": "Cancelado.",
+    "have": "Você já tem {title}.",
+    "have_copy": "Você já tem. Esta seria uma segunda cópia.",
+    "try_again": "Tentar novamente",
+    "after_all": "Baixar mesmo assim",
+    "again": "Baixar de novo",
+    "drop": "Cancelar este download",
+    "sign_in_there": "Isso é feito no seu computador: Arroxy, Sites, {site}. Nunca envie uma senha por aqui.\n{count, plural, =1 {O download espera e começa sozinho} one {Os downloads esperam e começam sozinhos} many {Os downloads esperam e começam sozinhos} other {Os downloads esperam e começam sozinhos}} assim que você fizer login.",
+    "sign_in_may_help": "Fazer login em {site} pode ajudar. Isso é feito no seu computador: Arroxy, Sites, {site}. Nunca envie uma senha por aqui.",
+    "tries_at": "{why}. O Arroxy tenta novamente sozinho: {at}.",
+    "if_it_keeps": "Se continuar acontecendo, no seu computador:",
+    "keeps": {
+      "network": "• desative sua VPN ou tente outra rede",
+      "sign_in": "• faça login em {site} uma vez: Arroxy, Sites, {site}. Depois disso, o Arroxy usa esse login sozinho quando {site} pedir",
+      "use_sign_in": "• veja como o Arroxy usa seu login: Arroxy, Sites, {site}",
+      "other": "• no Arroxy: {what}"
+    },
+    "at_its_site": "Isso é feito no seu computador: Arroxy, Sites, {site}.",
+    "there": "No seu computador, no Arroxy: {what}",
+    "share_there": "O Flatpak do Arroxy não tem acesso à pasta {folder}. O Arroxy no seu computador mostra como compartilhá-la.",
+    "proxy_there": "O Arroxy não consegue se conectar pelo proxy dele. Resolva isso no Arroxy, no seu computador.",
+    "terms_there": "Abra o Arroxy no seu computador e leia lá. {count, plural, =1 {O download espera e depois começa sozinho.} one {Os downloads esperam e depois começam sozinhos.} many {Os downloads esperam e depois começam sozinhos.} other {Os downloads esperam e depois começam sozinhos.}}",
+    "already": "Já está em Downloads, então não será baixado duas vezes.",
+    "already_asks": "Você já enviou isto antes. Está aguardando sua resposta:",
+    "and_more": "{count, plural, one {Mais # link dessa mensagem também está em Downloads.} many {Mais # de links dessa mensagem também estão em Downloads.} other {Mais # links dessa mensagem também estão em Downloads.}}",
+    "gone": "Isso não é mais possível.",
+    "removed": "Não está mais em Downloads.",
+    "done": "✅ {title}: download concluído",
+    "done_in": "No seu computador, na pasta {folder}",
+    "done_inside": "Na pasta {folder}",
+    "list_done": "{failed, plural, =0 {{done, plural, =1 {Está no seu computador.} one {Tudo está no seu computador (#).} many {Tudo está no seu computador (#).} other {Tudo está no seu computador (#).}}} one {{done, plural, =1 {# está no seu computador} one {# estão no seu computador} many {# estão no seu computador} other {# estão no seu computador}}, # não pôde ser baixado.} many {{done, plural, =1 {# está no seu computador} one {# estão no seu computador} many {# estão no seu computador} other {# estão no seu computador}}, # não puderam ser baixados.} other {{done, plural, =1 {# está no seu computador} one {# estão no seu computador} many {# estão no seu computador} other {# estão no seu computador}}, # não puderam ser baixados.}}",
+    "many_done": "✅ {count, plural, one {# download concluído} many {# de downloads concluídos} other {# downloads concluídos}}",
+    "many_failed": "❌ {count, plural, one {# download falhou} many {# de downloads falharam} other {# downloads falharam}}",
+    "show_them": "Mostrar quais",
+    "more": "e mais {count, number}",
+    "menu": {
+      "status": "Downloads",
+      "profile": "Perfil",
+      "settings": "Configurações",
+      "pause": "Pausar tudo",
+      "resume": "Retomar"
+    },
+    "not_downloaded": "Não foi baixado.",
+    "not_now": "Agora não",
+    "back": "Voltar",
+    "which": "Qual perfil?",
+    "which_again": "Qual perfil? O download recomeça com o que você escolher.",
+    "which_for_all": "Qual perfil para todos?",
+    "which_copy": "Qual perfil para a segunda cópia?",
+    "which_for_every": "Qual perfil para cada link que você enviar?",
+    "which_for_rest": "Qual perfil para todo o resto?",
+    "nothing_more": "Nada mais foi baixado.",
+    "profile_is": "Perfil: {profile}",
+    "another_profile": "Outro perfil",
+    "all_profiles": "Todos os perfis…",
+    "change_rest": "Alterar “Todo o resto”",
+    "with_another": "Baixar com outro perfil",
+    "always_for": "Usar sempre para {site}",
+    "from_now": "A partir de agora, os links de {site} recebem o perfil {title}, também na janela do Arroxy.",
+    "undo": "Desfazer",
+    "undone": "Desfeito. Os links de {site} recebem o mesmo perfil de antes.",
+    "asks": "Você precisa escolher: {what}",
+    "opened_at": "Seu link leva a um deles: {title}",
+    "just_that": "Só esse vídeo",
+    "choose": "Escolher quais…",
+    "choose_how": "Toque nos que você quer.",
+    "choose_rest": "{count, plural, one {Só o primeiro (#) aparece aqui.} many {Só os primeiros (#) aparecem aqui.} other {Só os primeiros # aparecem aqui.}} Para escolher entre os outros, abra o Arroxy no seu computador.",
+    "have_it": "você já tem",
+    "download_chosen": "{count, plural, =1 {Baixar este} one {Baixar estes #} many {Baixar estes (#)} other {Baixar estes #}}",
+    "asks_there": "Ele pergunta algo que um chat não consegue mostrar: {what}. Responda no Arroxy, no seu computador. O download espera.",
+    "these": "Usar estes",
+    "all_of_it": "Todos",
+    "first": "Primeiros {count}",
+    "only_first": "Só os primeiros {count}",
+    "download_as": "Baixar: {as}",
+    "download_all": "Baixar tudo",
+    "download_these": "{count, plural, =1 {Baixar} one {Baixar tudo (#)} many {Baixar tudo (#)} other {Baixar tudo (#)}}",
+    "download_other": "{count, plural, =1 {Baixar o que falta} one {Baixar os # que faltam} many {Baixar os que faltam (#)} other {Baixar os # que faltam}}",
+    "have_some": "{count, plural, one {Você já tem # deles.} many {Você já tem # deles.} other {Você já tem # deles.}}",
+    "have_all": "{count, plural, =1 {Você já tem.} one {Você já tem todos os #.} many {Você já tem todos (#).} other {Você já tem todos os #.}}",
+    "none_fits": "Nenhum destes tem aquilo de que {profile} precisa. Escolha outro perfil.",
+    "items": "{count, plural, one {# {entryWord, select, videos {vídeo} tracks {faixa} posts {publicação} other {item}}} many {# {entryWord, select, videos {de vídeos} tracks {de faixas} posts {de publicações} other {de itens}}} other {# {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} other {itens}}}}",
+    "so_many": "{count, plural, one {Isso inicia # download. Continuar?} many {Isso inicia # de downloads. Continuar?} other {Isso inicia # downloads. Continuar?}}",
+    "so_many_unknown": "Esta lista não informa quantos itens tem, e podem ser milhares. Continuar?",
+    "start_them": "Sim, baixar",
+    "try_those": "{count, plural, =1 {Tentar esse novamente} one {Tentar esses # novamente} many {Tentar novamente (#)} other {Tentar esses # novamente}}",
+    "trying": "{count, plural, one {Tentando # download novamente.} many {Tentando # de downloads novamente.} other {Tentando # downloads novamente.}}",
+    "many_wait": "{count, plural, one {# download em espera} many {# de downloads em espera} other {# downloads em espera}}",
+    "many_need": "{count, plural, one {# download precisa de você} many {# de downloads precisam de você} other {# downloads precisam de você}}",
+    "paused_now": "⏸ Os downloads estão pausados.",
+    "nothing_sent": "Não falta baixar nada do que você enviou.",
+    "groups": {
+      "needs_you": "Aguardando você",
+      "downloading": "Baixando",
+      "paused": "Pausados",
+      "tries_again": "Nova tentativa automática",
+      "in_line": "Na fila"
+    },
+    "entry": "• {name}: {how}",
+    "others": "{count, plural, one {Mais # download foi adicionado em outro lugar do Arroxy.} many {Mais # de downloads foram adicionados em outros lugares do Arroxy.} other {Mais # downloads foram adicionados em outros lugares do Arroxy.}}",
+    "paused_all": "⏸ Todos os downloads estão pausados, inclusive os adicionados no computador.",
+    "resumed": "▶ Os downloads continuam.",
+    "settings_how": "Toque em uma opção para alterá-la.",
+    "is": "{what}: {value}",
+    "option": "• {name}: {says}",
+    "asksFirst": {
+      "title": "Perguntar antes de baixar",
+      "short": "Perguntar antes",
+      "says": "O bot informa o perfil e o número de vídeos e espera seu toque para confirmar.",
+      "lists": "Só playlists",
+      "always": "Sempre",
+      "never": "Nunca",
+      "never_says": "Nesse caso, uma playlist baixa tantos vídeos quantos estiverem definidos em “Playlists e canais”."
+    },
+    "about": {
+      "title": "Mensagens sobre",
+      "sent": "O que eu envio",
+      "all": "Todos os downloads",
+      "all_says": "Também os adicionados no computador. Nesse caso, o Telegram vê todos os títulos deles."
+    },
+    "progress": {
+      "title": "Mensagem de progresso",
+      "says": "Assim que o download termina.",
+      "delete": "Excluir",
+      "keep": "Manter"
+    },
+    "night": {
+      "title": "À noite",
+      "off": "Com som",
+      "on": "Sem som",
+      "on_says": "Pelo relógio do computador em que o Arroxy roda."
+    },
+    "night_between": "sem som, de {from} a {to}",
+    "from": "Início: {at}",
+    "until": "Fim: {at}",
+    "quiet_from": "Sem som a partir de…",
+    "quiet_until": "Sem som até…",
+    "profile": "Perfil",
+    "by_link": "De acordo com o link",
+    "by_link_again": "De acordo com o link de novo",
+    "one_profile": "Sempre um só perfil",
+    "profile_every": "Cada link que você envia recebe o perfil {title}.",
+    "profile_by_link": "Os links que você envia recebem o perfil que o Arroxy tem para eles:",
+    "profile_line": "• {what}: {title}",
+    "kind_music": "Música",
+    "kind_podcasts": "Podcasts",
+    "everything_else": "Todo o resto",
+    "trouble": {
+      "key": {
+        "title": "O Telegram não aceita mais a chave deste bot",
+        "body": "A chave foi substituída ou o bot foi excluído. Cole a nova chave do BotFather; sua conexão é mantida."
+      },
+      "taken": {
+        "title": "Outro programa está usando este bot",
+        "body": "Talvez seja o Arroxy em outro computador. Um bot atende a um só Arroxy por vez, então crie um segundo bot para este."
+      },
+      "stopped": {
+        "title": "Você parou o bot no Telegram",
+        "body": "Ele não pode escrever para você. Abra-o no Telegram e pressione “Reiniciar”."
+      },
+      "unreachable": {
+        "title": "Não foi possível conectar ao Telegram",
+        "body": "O Arroxy continua tentando. Alguns países e redes bloqueiam o Telegram; nesses casos, um proxy em Configurações, Rede, ajuda."
+      }
+    }
   }
 }

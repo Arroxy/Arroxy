@@ -34,7 +34,7 @@ const picker = (page: Page) =>
 const toast = (page: Page, text: string) =>
   page.getByRole("listitem").filter({ hasText: text }).getByRole("button", { name: "Undo" });
 
-test("a profile picked for a link is that download's alone until Use Audio only for gives it to the site's links, which its Undo takes back to the pick; the site's next link then gets it and says why, a pick over it has a way back, and Change opens the list at that line, which a word then typed in Settings' search leaves as it is, and where Remove takes it away and its Undo brings it back", async () => {
+test("a profile pressed on the bar is that download's alone, and pressed again goes back, until Use Audio only for gives it to the site's links, which its Undo takes back to the pick; the site's next link then gets it and says why, a pick over it has a way back, and Change opens the list at that line, which a word then typed in Settings' search leaves as it is, and where Remove takes it away and its Undo brings it back", async () => {
   const { page, a11y } = await journey(browser, "fresh");
   const shows = (what: string) =>
     expect(picker(page)).toHaveAccessibleName(`Profile: ${what}. Switch profile`);
@@ -42,7 +42,12 @@ test("a profile picked for a link is that download's alone until Use Audio only 
     (await openPicker(page)).getByRole("button", { name }).click();
   await paste(page, "http://fixture.test/item/q001", "q001");
   await shows("1080p video, your profile");
-  await pick(/^Audio only/);
+  const onBar = (name: string) => addBar(page).getByRole("button", { name, exact: true });
+  await onBar("Audio only").click();
+  await shows("Audio only, this download");
+  await onBar("Audio only").click();
+  await shows("1080p video, your profile");
+  await onBar("Audio only").click();
   await shows("Audio only, this download");
   const useFor = page.getByRole("group", { name: "Use Audio only for:" });
   await expect(useFor.getByRole("button")).toHaveText([
@@ -64,6 +69,7 @@ test("a profile picked for a link is that download's alone until Use Audio only 
   await shows("Audio only, Fixture site");
   await pick(/^720p video/);
   await shows("720p video, this download");
+  await expect(onBar("Audio only")).toHaveCount(0);
   await page.getByRole("button", { name: "Back to Audio only" }).click();
   await shows("Audio only, Fixture site");
 

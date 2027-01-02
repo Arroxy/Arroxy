@@ -9,6 +9,7 @@
 // gives it.  Pure: `github.ts`
 // reads the runs.
 
+import type { PlannedJob } from "../queue/hosted-run.ts";
 import type { GateRun } from "./forgejo.ts";
 import type { GitHubRun } from "./github.ts";
 import type { Judged, System } from "./judge.ts";
@@ -44,24 +45,6 @@ export interface HostedJob {
 export const testedBy = (title: string): string | undefined =>
   /^check: ([0-9a-f]{40})$/.exec(title)?.[1];
 
-/** A job the workflow plans, as its `jobs` input lists it. */
-export interface Planned {
-  readonly job: string;
-  readonly runner: string;
-  readonly part: string;
-  readonly checks: number;
-  readonly shard?: string;
-  readonly split?: string;
-}
-
-/** The jobs a run makes when its `jobs` input is left alone, from the workflow file's `text`; throws when it can't tell. */
-export const planOf = (text: string): ReadonlyArray<Planned> => {
-  const list = /^ {6}jobs:\n(?: {8}.*\n)*? {8}default: >-\n([\s\S]*?)^\S/m.exec(text)?.[1];
-  const plan = list === undefined ? [] : (JSON.parse(list) as ReadonlyArray<Planned>);
-  if (plan.length === 0) throw new Error("GitHub's check.yml plans no jobs the gate can read");
-  return plan;
-};
-
 const systemOf = (runner: string): System | undefined =>
   runner.startsWith("ubuntu-") ? "linux" : runner.startsWith("windows-") ? "windows" : undefined;
 
@@ -81,8 +64,8 @@ const STEPS: Readonly<Record<string, ReadonlyArray<string>>> = {
   app: ["shell journeys"],
 };
 
-const partsOf = (p: Planned) => p.part.split(", ");
-const runsVitest = (p: Planned) => partsOf(p).some((x) => x === "suite" || x === "screens");
+const partsOf = (p: PlannedJob) => p.part.split(", ");
+const runsVitest = (p: PlannedJob) => partsOf(p).some((x) => x === "suite" || x === "screens");
 
 /** Whether `shares`, such as `1/2` and `2/2`, make a whole; none given is one. */
 const whole = (shares: ReadonlyArray<string | undefined>): boolean => {
@@ -100,7 +83,7 @@ const whole = (shares: ReadonlyArray<string | undefined>): boolean => {
  * takes a `split` of the suite has only part of them, so it counts for none.
  */
 const coverageOf = (
-  plan: ReadonlyArray<Planned>,
+  plan: ReadonlyArray<PlannedJob>,
 ): { readonly systems: ReadonlyArray<System>; readonly screens: ReadonlyArray<System> } => {
   const on = (system: System) => plan.filter((p) => systemOf(p.runner) === system);
   const shares = on("linux")
@@ -138,7 +121,7 @@ const givenIn = (log: string): ReadonlyMap<string, ReadonlySet<string>> => {
 /** Why `jobs` don't show that the run that tested `sha` did all of `plan`, or undefined when they do. */
 const unproved = (
   jobs: ReadonlyArray<HostedJob>,
-  plan: ReadonlyArray<Planned>,
+  plan: ReadonlyArray<PlannedJob>,
   sha: string,
 ): string | undefined => {
   for (const p of plan) {
@@ -189,7 +172,7 @@ const unproved = (
 export const judgeHosted = (
   run: HostedRun,
   jobs: ReadonlyArray<HostedJob>,
-  plan: ReadonlyArray<Planned>,
+  plan: ReadonlyArray<PlannedJob>,
   tree: string,
 ): Judged<GateRun> => {
   const ended = run.status === "completed";

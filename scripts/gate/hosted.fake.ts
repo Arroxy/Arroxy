@@ -4,7 +4,8 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { type HostedJob, type Planned, planOf } from "./hosted.ts";
+import { type PlannedJob, wholeRun } from "../queue/hosted-run.ts";
+import type { HostedJob } from "./hosted.ts";
 
 /** The workflow file as this checkout has it. */
 export const HOSTED_WORKFLOW = fs.readFileSync(
@@ -24,7 +25,7 @@ const STEPS_OF: Readonly<Record<string, ReadonlyArray<string>>> = {
 /** Every job `plan` lists, the workflow's own unless given, passed, of a run that tested `tested`. */
 export const passedJobs = (
   tested: string,
-  plan: ReadonlyArray<Planned> = planOf(HOSTED_WORKFLOW),
+  plan: ReadonlyArray<PlannedJob> = wholeRun(HOSTED_WORKFLOW),
 ): ReadonlyArray<HostedJob> =>
   plan.map((p) => {
     const env = {
