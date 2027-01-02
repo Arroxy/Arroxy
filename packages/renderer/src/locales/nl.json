@@ -24,7 +24,14 @@
     "figureDownloading": "Downloaden · {figure}",
     "figureFinishing": "Afronden · {size}",
     "figurePaused": "Gepauzeerd · {figure}",
-    "canDo": "Wat Arroxy kan"
+    "canDo": "Wat Arroxy kan",
+    "entry": {
+      "up": "Omhoog verplaatsen",
+      "down": "Omlaag verplaatsen",
+      "hide": "Verbergen in de zijbalk",
+      "keep": "In de zijbalk houden",
+      "change": "Zijbalk aanpassen…"
+    }
   },
   "library": {
     "search": "Titel, artiest of bestand",
@@ -2343,6 +2350,7 @@
     "found": "Gevonden instellingen",
     "section": {
       "appearance": "Weergave",
+      "sidebar": "Zijbalk",
       "computer": "Deze computer",
       "library": "Bibliotheek",
       "explore": "Verkennen",
@@ -2367,6 +2375,18 @@
       "system": "Zoals het systeem",
       "light": "Licht",
       "dark": "Donker"
+    },
+    "sidebar": {
+      "pages": "Pagina's",
+      "pagesHint": "Sleep om de volgorde te wijzigen, of klik op een greep. Een verborgen pagina gaat nog steeds open via links en meldingen, en staat in de zijbalk zolang de pagina open is of je nodig heeft.",
+      "below": "Onder de pagina's",
+      "belowHint": "Deze items houden hun vaste plaats. Instellingen is altijd zichtbaar.",
+      "always": "Altijd zichtbaar",
+      "move": "{name} verplaatsen",
+      "moveKeys": "Verplaatsen met pijl-omhoog en pijl-omlaag",
+      "moved": "{name}, {at} van {count}",
+      "shows": "{name} in de zijbalk",
+      "community": "Discord en Telegram"
     },
     "theme": {
       "graphite": "Grafiet",
@@ -2665,6 +2685,7 @@
       "font": "font letters inter",
       "textSize": "lettergrootte letters font groter kleiner",
       "zoom": "schaal schalen vergroten verkleinen groter kleiner",
+      "sidebar": "menu navigatie navigatiebalk volgorde sorteren ordenen verplaatsen verbergen tonen weergeven items aanpassen",
       "language": "vertaling nederlands engels language",
       "closeToTray": "achtergrond minimaliseren afsluiten sluiten tray",
       "notifications": "notificaties waarschuwingen berichten geluid pop-up",

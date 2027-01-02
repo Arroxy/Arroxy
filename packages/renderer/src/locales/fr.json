@@ -24,7 +24,14 @@
     "figureDownloading": "Téléchargement · {figure}",
     "figureFinishing": "Finalisation · {size}",
     "figurePaused": "En pause · {figure}",
-    "canDo": "Ce qu'Arroxy sait faire"
+    "canDo": "Ce qu'Arroxy sait faire",
+    "entry": {
+      "up": "Monter",
+      "down": "Descendre",
+      "hide": "Masquer dans la barre latérale",
+      "keep": "Garder dans la barre latérale",
+      "change": "Personnaliser la barre latérale…"
+    }
   },
   "library": {
     "search": "Titre, artiste ou fichier",
@@ -2343,6 +2350,7 @@
     "found": "Paramètres trouvés",
     "section": {
       "appearance": "Apparence",
+      "sidebar": "Barre latérale",
       "computer": "Cet ordinateur",
       "library": "Bibliothèque",
       "explore": "Explorer",
@@ -2367,6 +2375,18 @@
       "system": "Comme le système",
       "light": "Clair",
       "dark": "Sombre"
+    },
+    "sidebar": {
+      "pages": "Pages",
+      "pagesHint": "Faites glisser les pages pour changer leur ordre, ou cliquez sur une poignée. Une page masquée peut toujours s'ouvrir depuis les liens et les avertissements, et apparaît dans la barre latérale tant qu'elle est ouverte ou qu'elle a besoin de vous.",
+      "below": "Sous les pages",
+      "belowHint": "Ces entrées gardent leur place. L'entrée Paramètres est toujours visible.",
+      "always": "Toujours visible",
+      "move": "Déplacer {name}",
+      "moveKeys": "Se déplace avec les flèches haut et bas",
+      "moved": "{name}, {at} sur {count}",
+      "shows": "{name} dans la barre latérale",
+      "community": "Discord et Telegram"
     },
     "theme": {
       "graphite": "Graphite",
@@ -2665,6 +2685,7 @@
       "font": "typographie caractères lettres typo inter",
       "textSize": "police caractères plus grand agrandir plus petit lettres",
       "zoom": "échelle agrandir plus grand réduire plus petit",
+      "sidebar": "menu navigation ordre réorganiser trier déplacer masquer cacher afficher entrées personnaliser",
       "language": "traduction français anglais région",
       "closeToTray": "arrière-plan minimiser réduire fermer quitter tray",
       "notifications": "alertes messages son popup",

@@ -24,7 +24,14 @@
     "figureDownloading": "下載中 · {figure}",
     "figureFinishing": "正在收尾 · {size}",
     "figurePaused": "已暫停 · {figure}",
-    "canDo": "Arroxy 能做什麼"
+    "canDo": "Arroxy 能做什麼",
+    "entry": {
+      "up": "上移",
+      "down": "下移",
+      "hide": "從側邊欄隱藏",
+      "keep": "保留在側邊欄",
+      "change": "自訂側邊欄…"
+    }
   },
   "library": {
     "search": "標題、演出者或檔案",
@@ -2343,6 +2350,7 @@
     "found": "找到的設定",
     "section": {
       "appearance": "外觀",
+      "sidebar": "側邊欄",
       "computer": "這台電腦",
       "library": "媒體櫃",
       "explore": "探索",
@@ -2367,6 +2375,18 @@
       "system": "與系統相同",
       "light": "淺色",
       "dark": "深色"
+    },
+    "sidebar": {
+      "pages": "頁面",
+      "pagesHint": "拖曳即可變更順序，也可以按一下拖曳控點來調整。隱藏的頁面仍可從連結和提示開啟；在開啟期間或需要您處理時，會顯示在側邊欄。",
+      "below": "頁面清單下方的條目",
+      "belowHint": "這些條目的位置固定不變。「設定」一律顯示。",
+      "always": "一律顯示",
+      "move": "移動「{name}」",
+      "moveKeys": "按上下方向鍵即可移動",
+      "moved": "{name}，第 {at} 項，共 {count} 項",
+      "shows": "在側邊欄顯示「{name}」",
+      "community": "Discord 與 Telegram"
     },
     "theme": {
       "graphite": "石墨",
@@ -2665,6 +2685,7 @@
       "font": "字型 字體 字形 inter",
       "textSize": "字級 字體大小 字型大小 放大 縮小 大字 調大 調小",
       "zoom": "縮放 放大 縮小 比例 介面大小 顯示大小",
+      "sidebar": "側欄 邊欄 左側 選單 導覽 導覽列 順序 排序 調整順序 移動 隱藏 顯示 條目 自訂",
       "language": "翻譯 中文 繁體 英文 地區 language",
       "closeToTray": "背景執行 常駐 最小化 縮到最小 結束 關閉 系統匣 工具列",
       "notifications": "提醒 訊息 彈出視窗 提示音 推播",

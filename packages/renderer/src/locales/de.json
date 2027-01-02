@@ -24,7 +24,14 @@
     "figureDownloading": "Wird heruntergeladen · {figure}",
     "figureFinishing": "Wird fertiggestellt · {size}",
     "figurePaused": "Pausiert · {figure}",
-    "canDo": "Was Arroxy kann"
+    "canDo": "Was Arroxy kann",
+    "entry": {
+      "up": "Nach oben verschieben",
+      "down": "Nach unten verschieben",
+      "hide": "In der Seitenleiste ausblenden",
+      "keep": "In der Seitenleiste behalten",
+      "change": "Seitenleiste anpassen…"
+    }
   },
   "library": {
     "search": "Titel, Interpret oder Datei",
@@ -2343,6 +2350,7 @@
     "found": "Gefundene Einstellungen",
     "section": {
       "appearance": "Darstellung",
+      "sidebar": "Seitenleiste",
       "computer": "Dieser Computer",
       "library": "Bibliothek",
       "explore": "Erkunden",
@@ -2367,6 +2375,18 @@
       "system": "Wie das System",
       "light": "Hell",
       "dark": "Dunkel"
+    },
+    "sidebar": {
+      "pages": "Seiten",
+      "pagesHint": "Ziehen Sie die Seiten in die gewünschte Reihenfolge oder klicken Sie auf einen Ziehpunkt. Eine ausgeblendete Seite lässt sich weiterhin über Links und Hinweise öffnen und erscheint in der Seitenleiste, solange sie geöffnet ist oder auf Sie wartet.",
+      "below": "Unterhalb der Seiten",
+      "belowHint": "Diese Einträge behalten ihren Platz. „Einstellungen“ ist immer sichtbar.",
+      "always": "Immer sichtbar",
+      "move": "{name} verschieben",
+      "moveKeys": "Mit den Pfeiltasten nach oben oder unten verschieben",
+      "moved": "{name}, {at} von {count}",
+      "shows": "{name} in der Seitenleiste",
+      "community": "Discord und Telegram"
     },
     "theme": {
       "graphite": "Graphit",
@@ -2665,6 +2685,7 @@
       "font": "schriftart font buchstaben inter",
       "textSize": "schriftgröße schrift größer kleiner buchstaben",
       "zoom": "skalierung vergrößern verkleinern größer kleiner",
+      "sidebar": "menü navigation navigationsleiste sidebar reihenfolge sortieren anordnen verschieben ausblenden einblenden anzeigen einträge anpassen",
       "language": "übersetzung deutsch englisch language",
       "closeToTray": "hintergrund minimieren beenden schließen tray",
       "notifications": "mitteilungen meldungen sound popup hinweise",

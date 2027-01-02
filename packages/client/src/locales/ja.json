@@ -1686,6 +1686,7 @@
       "searchOn": "検索に使うサイト",
       "downloadsSide": "「ダウンロード」パネルの左右の位置",
       "downloadsPosition": "「ダウンロード」パネルの表示方法",
+      "sidebarOrder": "サイドバーの項目",
       "notifications": "Arroxy が確認や対応を求めるときに通知する",
       "clipboardWatch": "コピーしたリンクを自動で入力する",
       "hotkeyOn": "ダウンロード用ショートカット",

@@ -1686,6 +1686,7 @@
       "searchOn": "Arama yapılacak site",
       "downloadsSide": "İndirmeler panelinin bulunduğu taraf",
       "downloadsPosition": "İndirmeler panelinin konumu",
+      "sidebarOrder": "Kenar çubuğu öğeleri",
       "notifications": "Arroxy'nin bana ihtiyacı olduğunda bildir",
       "clipboardWatch": "Kopyaladığım bağlantıları otomatik yapıştır",
       "hotkeyOn": "İndirme kısayolu",

@@ -24,7 +24,14 @@
     "figureDownloading": "Descargando · {figure}",
     "figureFinishing": "Finalizando · {size}",
     "figurePaused": "En pausa · {figure}",
-    "canDo": "Qué puede hacer Arroxy"
+    "canDo": "Qué puede hacer Arroxy",
+    "entry": {
+      "up": "Subir",
+      "down": "Bajar",
+      "hide": "Ocultar de la barra lateral",
+      "keep": "Mantener en la barra lateral",
+      "change": "Personalizar la barra lateral…"
+    }
   },
   "library": {
     "search": "Título, artista o archivo",
@@ -2343,6 +2350,7 @@
     "found": "Opciones encontradas",
     "section": {
       "appearance": "Apariencia",
+      "sidebar": "Barra lateral",
       "computer": "Este equipo",
       "library": "Biblioteca",
       "explore": "Explorar",
@@ -2367,6 +2375,18 @@
       "system": "Como el sistema",
       "light": "Claro",
       "dark": "Oscuro"
+    },
+    "sidebar": {
+      "pages": "Páginas",
+      "pagesHint": "Arrastra las páginas para cambiar el orden, o haz clic en el asa al inicio de una fila. Una página oculta se puede seguir abriendo desde enlaces y avisos, y aparece en la barra lateral mientras está abierta o te necesita.",
+      "below": "Debajo de las páginas",
+      "belowHint": "Estas entradas mantienen su lugar. Configuración siempre está visible.",
+      "always": "Siempre visible",
+      "move": "Mover {name}",
+      "moveKeys": "Se mueve con las flechas arriba y abajo",
+      "moved": "{name}, {at} de {count}",
+      "shows": "{name} en la barra lateral",
+      "community": "Discord y Telegram"
     },
     "theme": {
       "graphite": "Grafito",
@@ -2665,6 +2685,7 @@
       "font": "tipografía letra tipo de letra inter",
       "textSize": "letra fuente más grande agrandar pequeña chica tamaño",
       "zoom": "escala agrandar más grande más pequeño ampliar reducir",
+      "sidebar": "menú navegación orden ordenar reordenar organizar mover ocultar mostrar entradas personalizar",
       "language": "traducción español inglés región",
       "closeToTray": "segundo plano minimizar cerrar salir bandeja tray",
       "notifications": "alertas avisos mensajes sonido emergente",

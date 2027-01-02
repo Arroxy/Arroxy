@@ -24,7 +24,14 @@
     "figureDownloading": "Download in corso · {figure}",
     "figureFinishing": "In completamento · {size}",
     "figurePaused": "In pausa · {figure}",
-    "canDo": "Cosa sa fare Arroxy"
+    "canDo": "Cosa sa fare Arroxy",
+    "entry": {
+      "up": "Sposta su",
+      "down": "Sposta giù",
+      "hide": "Nascondi dalla barra laterale",
+      "keep": "Mantieni nella barra laterale",
+      "change": "Personalizza la barra laterale…"
+    }
   },
   "library": {
     "search": "Titolo, artista o file",
@@ -2343,6 +2350,7 @@
     "found": "Impostazioni trovate",
     "section": {
       "appearance": "Aspetto",
+      "sidebar": "Barra laterale",
       "computer": "Questo computer",
       "library": "Libreria",
       "explore": "Esplora",
@@ -2367,6 +2375,18 @@
       "system": "Come il sistema",
       "light": "Chiaro",
       "dark": "Scuro"
+    },
+    "sidebar": {
+      "pages": "Pagine",
+      "pagesHint": "Trascina le pagine per cambiarne l'ordine, oppure premi una maniglia. Una pagina nascosta si apre comunque da link e avvisi, e compare nella barra laterale quando è aperta o ha bisogno di te.",
+      "below": "Sotto le pagine",
+      "belowHint": "Questi elementi mantengono la loro posizione. Impostazioni è sempre visibile.",
+      "always": "Sempre visibile",
+      "move": "Sposta {name}",
+      "moveKeys": "Si sposta con i tasti freccia su e giù",
+      "moved": "{name}, {at} di {count}",
+      "shows": "{name} nella barra laterale",
+      "community": "Discord e Telegram"
     },
     "theme": {
       "graphite": "Grafite",
@@ -2665,6 +2685,7 @@
       "font": "tipo di carattere caratteri lettere inter",
       "textSize": "carattere font più grande ingrandire più piccolo rimpicciolire",
       "zoom": "scala ingrandire più grande rimpicciolire più piccolo",
+      "sidebar": "menu navigazione ordine ordinare riordinare spostare nascondere mostrare elementi voci personalizzare",
       "language": "traduzione italiano inglese",
       "closeToTray": "background sfondo riduci a icona minimizzare chiudere uscire tray",
       "notifications": "avvisi messaggi suono popup",

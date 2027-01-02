@@ -1686,6 +1686,7 @@
       "searchOn": "用來搜尋的網站",
       "downloadsSide": "「下載」面板的左右位置",
       "downloadsPosition": "「下載」面板的顯示方式",
+      "sidebarOrder": "側邊欄條目",
       "notifications": "Arroxy 需要我處理時通知我",
       "clipboardWatch": "自動填入我複製的連結",
       "hotkeyOn": "下載快速鍵",

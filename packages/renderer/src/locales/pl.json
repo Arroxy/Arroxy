@@ -24,7 +24,14 @@
     "figureDownloading": "Pobieranie · {figure}",
     "figureFinishing": "Kończenie · {size}",
     "figurePaused": "Wstrzymane · {figure}",
-    "canDo": "Co potrafi Arroxy"
+    "canDo": "Co potrafi Arroxy",
+    "entry": {
+      "up": "Przenieś wyżej",
+      "down": "Przenieś niżej",
+      "hide": "Ukryj na pasku bocznym",
+      "keep": "Zachowaj na pasku bocznym",
+      "change": "Dostosuj pasek boczny…"
+    }
   },
   "library": {
     "search": "Tytuł, wykonawca lub plik",
@@ -2343,6 +2350,7 @@
     "found": "Znalezione ustawienia",
     "section": {
       "appearance": "Wygląd",
+      "sidebar": "Pasek boczny",
       "computer": "Ten komputer",
       "library": "Biblioteka",
       "explore": "Odkrywaj",
@@ -2367,6 +2375,18 @@
       "system": "Jak w systemie",
       "light": "Jasny",
       "dark": "Ciemny"
+    },
+    "sidebar": {
+      "pages": "Strony",
+      "pagesHint": "Przeciągnij, aby zmienić kolejność, lub naciśnij uchwyt na początku wiersza. Ukryta strona nadal otwiera się z linków i uwag, a na pasku bocznym jest widoczna, gdy jest otwarta lub wymaga Twojej reakcji.",
+      "below": "Pod stronami",
+      "belowHint": "Kolejność tych pozycji się nie zmienia. „Ustawienia” są zawsze widoczne.",
+      "always": "Zawsze widoczne",
+      "move": "Przenieś „{name}”",
+      "moveKeys": "Przenoś klawiszami strzałek w górę i w dół",
+      "moved": "{name}, {at} z {count}",
+      "shows": "„{name}” na pasku bocznym",
+      "community": "Discord i Telegram"
     },
     "theme": {
       "graphite": "Grafit",
@@ -2665,6 +2685,7 @@
       "font": "font krój pisma litery inter",
       "textSize": "czcionka litery większe mniejsze powiększ rozmiar",
       "zoom": "skala skalowanie większe mniejsze powiększ pomniejsz",
+      "sidebar": "menu nawigacja kolejność zmień kolejność układ przenieś przesuń przestaw ukryj schowaj pokaż usuń pozycje zakładki lewy panel boczny sidebar",
       "language": "tłumaczenie polski angielski wersja językowa",
       "closeToTray": "w tle minimalizuj zamknij wyjdź zasobnik tray",
       "notifications": "alerty komunikaty dźwięk wyskakujące popup",

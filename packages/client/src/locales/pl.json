@@ -1686,6 +1686,7 @@
       "searchOn": "Gdzie szukać",
       "downloadsSide": "Strona, po której jest panel „Pobieranie”",
       "downloadsPosition": "Położenie panelu „Pobieranie”",
+      "sidebarOrder": "Pozycje paska bocznego",
       "notifications": "Powiadamiaj mnie, gdy Arroxy czegoś ode mnie potrzebuje",
       "clipboardWatch": "Wstawiaj kopiowane linki",
       "hotkeyOn": "Skrót klawiszowy pobierania",

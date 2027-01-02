@@ -24,7 +24,14 @@
     "figureDownloading": "ダウンロード中 · {figure}",
     "figureFinishing": "仕上げ中 · {size}",
     "figurePaused": "一時停止中 · {figure}",
-    "canDo": "Arroxy でできること"
+    "canDo": "Arroxy でできること",
+    "entry": {
+      "up": "上へ移動",
+      "down": "下へ移動",
+      "hide": "サイドバーに表示しない",
+      "keep": "サイドバーに残す",
+      "change": "サイドバーをカスタマイズ…"
+    }
   },
   "library": {
     "search": "タイトル、アーティスト、ファイル",
@@ -2343,6 +2350,7 @@
     "found": "見つかった設定",
     "section": {
       "appearance": "外観",
+      "sidebar": "サイドバー",
       "computer": "このコンピューター",
       "library": "ライブラリ",
       "explore": "探索",
@@ -2367,6 +2375,18 @@
       "system": "システムに合わせる",
       "light": "ライト",
       "dark": "ダーク"
+    },
+    "sidebar": {
+      "pages": "ページ",
+      "pagesHint": "ドラッグするか、ハンドルを押して順番を変更できます。非表示にしたページも、リンクやお知らせから開けます。また、開いている間や対応が必要なときは、サイドバーに表示されます。",
+      "below": "ページ一覧の下の項目",
+      "belowHint": "これらの項目の位置は固定です。「設定」は常に表示されます。",
+      "always": "常に表示",
+      "move": "「{name}」を移動",
+      "moveKeys": "上下の矢印キーで移動できます",
+      "moved": "{name}、{count} 件中 {at} 番目",
+      "shows": "サイドバーに「{name}」を表示",
+      "community": "Discord と Telegram"
     },
     "theme": {
       "graphite": "グラファイト",
@@ -2665,6 +2685,7 @@
       "font": "書体 字体 文字 ゴシック 明朝 inter font",
       "textSize": "フォントサイズ 文字サイズ 大きく 小さく 大きい 小さい 拡大 縮小",
       "zoom": "拡大 縮小 倍率 スケール 表示サイズ 大きく 小さく",
+      "sidebar": "メニュー ナビゲーション 左側 順番 順序 並び順 並べ替え 並び替え 入れ替え 移動 非表示 隠す 表示 項目 カスタマイズ",
       "language": "翻訳 日本語 英語 表示言語 language",
       "closeToTray": "バックグラウンド 常駐 最小化 終了 閉じる トレイ タスクトレイ",
       "notifications": "アラート メッセージ 通知音 サウンド ポップアップ バナー",

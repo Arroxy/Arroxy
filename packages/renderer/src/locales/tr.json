@@ -24,7 +24,14 @@
     "figureDownloading": "İndiriliyor · {figure}",
     "figureFinishing": "Tamamlanıyor · {size}",
     "figurePaused": "Duraklatıldı · {figure}",
-    "canDo": "Arroxy neler yapabilir"
+    "canDo": "Arroxy neler yapabilir",
+    "entry": {
+      "up": "Yukarı taşı",
+      "down": "Aşağı taşı",
+      "hide": "Kenar çubuğundan gizle",
+      "keep": "Kenar çubuğunda tut",
+      "change": "Kenar çubuğunu özelleştir…"
+    }
   },
   "library": {
     "search": "Başlık, sanatçı veya dosya",
@@ -2343,6 +2350,7 @@
     "found": "Bulunan ayarlar",
     "section": {
       "appearance": "Görünüm",
+      "sidebar": "Kenar çubuğu",
       "computer": "Bu bilgisayar",
       "library": "Kitaplık",
       "explore": "Keşfet",
@@ -2367,6 +2375,18 @@
       "system": "Sistemle aynı",
       "light": "Açık",
       "dark": "Koyu"
+    },
+    "sidebar": {
+      "pages": "Sayfalar",
+      "pagesHint": "Sırayı değiştirmek için sürükleyin veya satırın başındaki tutamaca basın. Gizli bir sayfa bağlantılardan ve uyarılardan yine de açılabilir; açıkken veya sizi beklerken kenar çubuğunda görünür.",
+      "below": "Sayfa listesinin altındakiler",
+      "belowHint": "Bu öğelerin sırası değişmez. “Ayarlar” her zaman görünür.",
+      "always": "Her zaman görünür",
+      "move": "{name} öğesini taşı",
+      "moveKeys": "Yukarı ve aşağı ok tuşlarıyla taşıyın",
+      "moved": "{name}, {count} öğe içinde {at}. sırada",
+      "shows": "Kenar çubuğunda {name}",
+      "community": "Discord ve Telegram"
     },
     "theme": {
       "graphite": "Grafit",
@@ -2665,6 +2685,7 @@
       "font": "font yazı tipi harf inter",
       "textSize": "yazı boyutu punto font büyük küçük harf",
       "zoom": "ölçek yakınlaştır büyüt küçült büyük küçük",
+      "sidebar": "menü gezinme navigasyon sıra sıralama sırala yeniden düzenle taşı yer değiştir gizle göster kaldır öğeler sekmeler sol panel yan menü sidebar",
       "language": "çeviri türkçe ingilizce language",
       "closeToTray": "arka plan simge durumuna küçült çıkış kapat tray sistem tepsisi",
       "notifications": "bildirimler mesaj uyarı ses açılır pencere",

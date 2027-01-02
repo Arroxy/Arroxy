@@ -1686,6 +1686,7 @@
       "searchOn": "검색할 사이트",
       "downloadsSide": "다운로드 패널의 좌우 위치",
       "downloadsPosition": "다운로드 패널 표시 방식",
+      "sidebarOrder": "사이드바 항목",
       "notifications": "Arroxy에서 확인이 필요할 때 알림",
       "clipboardWatch": "복사한 링크 자동 입력",
       "hotkeyOn": "다운로드 단축키",

@@ -24,7 +24,14 @@
     "figureDownloading": "正在下载 · {figure}",
     "figureFinishing": "正在收尾 · {size}",
     "figurePaused": "已暂停 · {figure}",
-    "canDo": "Arroxy 能做什么"
+    "canDo": "Arroxy 能做什么",
+    "entry": {
+      "up": "上移",
+      "down": "下移",
+      "hide": "从侧边栏中隐藏",
+      "keep": "保留在侧边栏中",
+      "change": "自定义侧边栏…"
+    }
   },
   "library": {
     "search": "标题、艺术家或文件",
@@ -2343,6 +2350,7 @@
     "found": "匹配的设置",
     "section": {
       "appearance": "外观",
+      "sidebar": "侧边栏",
       "computer": "这台电脑",
       "library": "媒体库",
       "explore": "探索",
@@ -2367,6 +2375,18 @@
       "system": "跟随系统",
       "light": "浅色",
       "dark": "深色"
+    },
+    "sidebar": {
+      "pages": "页面",
+      "pagesHint": "拖动即可更改顺序，也可点击行首的手柄进行调整。隐藏的页面仍可从链接和提示中打开；在打开期间或需要你处理时，它会显示在侧边栏中。",
+      "below": "页面列表下方的条目",
+      "belowHint": "这些条目的位置固定不变。“设置”始终显示。",
+      "always": "始终显示",
+      "move": "移动“{name}”",
+      "moveKeys": "按上下方向键可移动",
+      "moved": "{name}，第 {at} 项，共 {count} 项",
+      "shows": "在侧边栏中显示“{name}”",
+      "community": "Discord 和 Telegram"
     },
     "theme": {
       "graphite": "石墨",
@@ -2665,6 +2685,7 @@
       "font": "字体 字型 字形 inter",
       "textSize": "字号 字体大小 放大 缩小 大字 调大 调小",
       "zoom": "缩放 放大 缩小 比例 界面大小 显示大小",
+      "sidebar": "侧栏 边栏 左侧 菜单 导航 导航栏 顺序 排序 调整顺序 移动 隐藏 显示 条目 自定义",
       "language": "翻译 中文 简体 英文 地区 language",
       "closeToTray": "后台 后台运行 最小化 退出 关闭 托盘 系统托盘",
       "notifications": "提醒 通知 弹窗 提示音 推送",

@@ -24,7 +24,14 @@
     "figureDownloading": "Baixando · {figure}",
     "figureFinishing": "Finalizando · {size}",
     "figurePaused": "Pausado · {figure}",
-    "canDo": "O que o Arroxy sabe fazer"
+    "canDo": "O que o Arroxy sabe fazer",
+    "entry": {
+      "up": "Mover para cima",
+      "down": "Mover para baixo",
+      "hide": "Ocultar da barra lateral",
+      "keep": "Manter na barra lateral",
+      "change": "Personalizar a barra lateral…"
+    }
   },
   "library": {
     "search": "Título, artista ou arquivo",
@@ -2343,6 +2350,7 @@
     "found": "Configurações encontradas",
     "section": {
       "appearance": "Aparência",
+      "sidebar": "Barra lateral",
       "computer": "Este computador",
       "library": "Biblioteca",
       "explore": "Explorar",
@@ -2367,6 +2375,18 @@
       "system": "Igual ao sistema",
       "light": "Claro",
       "dark": "Escuro"
+    },
+    "sidebar": {
+      "pages": "Páginas",
+      "pagesHint": "Arraste para mudar a ordem ou pressione a alça no início da linha. Uma página oculta ainda abre por links e avisos e aparece na barra lateral enquanto está aberta ou precisa de você.",
+      "below": "Abaixo das páginas",
+      "belowHint": "A ordem destes itens não muda. O item Configurações sempre aparece.",
+      "always": "Sempre visível",
+      "move": "Mover {name}",
+      "moveKeys": "Use as setas para cima e para baixo para mover",
+      "moved": "{name}, {at} de {count}",
+      "shows": "{name} na barra lateral",
+      "community": "Discord e Telegram"
     },
     "theme": {
       "graphite": "Grafite",
@@ -2665,6 +2685,7 @@
       "font": "fonte letra tipografia inter",
       "textSize": "fonte letra tamanho maior menor aumentar diminuir",
       "zoom": "escala tamanho maior menor ampliar aumentar diminuir",
+      "sidebar": "menu navegação ordem ordenar reordenar reorganizar mover ocultar esconder mostrar exibir tirar itens abas painel esquerdo sidebar",
       "language": "tradução língua português inglês traduzir",
       "closeToTray": "segundo plano minimizar fechar sair bandeja tray",
       "notifications": "alertas avisos mensagens som popup",

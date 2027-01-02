@@ -1686,6 +1686,7 @@
       "searchOn": "Rechercher sur",
       "downloadsSide": "Côté du panneau Téléchargements",
       "downloadsPosition": "Position du panneau Téléchargements",
+      "sidebarOrder": "Entrées de la barre latérale",
       "notifications": "Me prévenir quand Arroxy a besoin de moi",
       "clipboardWatch": "Coller automatiquement les liens que je copie",
       "hotkeyOn": "Raccourci de téléchargement",

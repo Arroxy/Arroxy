@@ -18748,6 +18748,15 @@
       "meaning": "6e8aecbd01da51a3",
       "review": "ok",
       "back": "a note up to {max} characters long"
+    },
+    "value.DevicePref.sidebarOrder": {
+      "hash": "663ae731828d9b8e",
+      "meaning": "f5dbfd58c663a2b1",
+      "terms": {
+        "entry": "позиция"
+      },
+      "review": "ok",
+      "back": "Items of the sidebar"
     }
   },
   "renderer": {
@@ -45671,6 +45680,115 @@
       "meaning": "4cea80fb4e0cecdf",
       "review": "ok",
       "back": "Open the note"
+    },
+    "nav.entry.up": {
+      "hash": "07d9088177df9a77",
+      "meaning": "f468aeb9d79ad88e",
+      "review": "ok",
+      "back": "Move higher"
+    },
+    "nav.entry.down": {
+      "hash": "8f806963200db25c",
+      "meaning": "254b6a195bf8e51a",
+      "review": "ok",
+      "back": "Move lower"
+    },
+    "nav.entry.hide": {
+      "hash": "2defb27dfd5bf242",
+      "meaning": "e13fbdc2f16ea563",
+      "review": "ok",
+      "back": "Hide from the sidebar"
+    },
+    "nav.entry.keep": {
+      "hash": "5f1e66b583f52ca7",
+      "meaning": "6bf020233973aca7",
+      "review": "ok",
+      "back": "Leave (keep) in the sidebar"
+    },
+    "nav.entry.change": {
+      "hash": "8a081d35e8066c15",
+      "meaning": "f85b08441d986c1b",
+      "review": "ok",
+      "back": "Set up the sidebar…"
+    },
+    "settings.section.sidebar": {
+      "hash": "b727298afa7ce4dd",
+      "meaning": "6a6db5bf6c1bc4ac",
+      "review": "ok",
+      "back": "Sidebar"
+    },
+    "settings.sidebar.pages": {
+      "hash": "5ce6c6e688d26ef3",
+      "meaning": "56f654d3bbc5bd46",
+      "review": "ok",
+      "back": "Sections (the app's screens)"
+    },
+    "settings.sidebar.pagesHint": {
+      "hash": "3b75cb612e9db7b2",
+      "meaning": "84035f3549bd9202",
+      "terms": {
+        "link": "ссылка",
+        "notice": "примечание"
+      },
+      "review": "ok",
+      "back": "Drag a section to change the order, or press the marker at the start of the row. A hidden section still opens by links and from notices, and in the sidebar it is visible while it is open or is waiting for you."
+    },
+    "settings.sidebar.below": {
+      "hash": "d4fd598031fb09f3",
+      "meaning": "8a66c642fe8dc28f",
+      "review": "ok",
+      "back": "Under the list of sections (the app's pages)"
+    },
+    "settings.sidebar.belowHint": {
+      "hash": "aa3c5a25647b97bb",
+      "meaning": "2e86b0f91e2be276",
+      "review": "ok",
+      "back": "The order of these items does not change. “Settings” is always visible."
+    },
+    "settings.sidebar.always": {
+      "hash": "c96196f30585b08a",
+      "meaning": "874ae4d4e9e2988f",
+      "review": "ok",
+      "back": "Always visible"
+    },
+    "settings.sidebar.move": {
+      "hash": "05d2452615f0eb40",
+      "meaning": "c0b613d908fc9d97",
+      "review": "ok",
+      "back": "Move “{name}”"
+    },
+    "settings.sidebar.moveKeys": {
+      "hash": "b66b00c3f4438cae",
+      "meaning": "90bf18e66bb047ce",
+      "review": "ok",
+      "back": "Move it with the up and down arrow keys"
+    },
+    "settings.sidebar.moved": {
+      "hash": "52d9d01ea6c4a8d3",
+      "meaning": "260b7d0e29e59bfa",
+      "review": "ok",
+      "back": "{name}, {at} of {count}"
+    },
+    "settings.sidebar.shows": {
+      "hash": "e656a055932ca3c6",
+      "meaning": "4971ca00c98c1219",
+      "review": "ok",
+      "back": "“{name}” in the sidebar"
+    },
+    "settings.sidebar.community": {
+      "hash": "1cc425ddd73b5190",
+      "meaning": "2dd7a543dab24e8c",
+      "review": "ok",
+      "back": "Discord and Telegram"
+    },
+    "settings.also.sidebar": {
+      "hash": "65edf08dc8b11b17",
+      "meaning": "bb39eb1738d5475b",
+      "terms": {
+        "entry": "позиция"
+      },
+      "review": "ok",
+      "back": "menu navigation order change-order move shift rearrange hide conceal show remove items tabs left panel sidebar"
     }
   },
   "core": {

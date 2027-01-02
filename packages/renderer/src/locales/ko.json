@@ -24,7 +24,14 @@
     "figureDownloading": "다운로드 중 · {figure}",
     "figureFinishing": "마무리 중 · {size}",
     "figurePaused": "일시 중지됨 · {figure}",
-    "canDo": "Arroxy로 할 수 있는 일"
+    "canDo": "Arroxy로 할 수 있는 일",
+    "entry": {
+      "up": "위로 이동",
+      "down": "아래로 이동",
+      "hide": "사이드바에서 숨기기",
+      "keep": "사이드바에 유지",
+      "change": "사이드바 편집…"
+    }
   },
   "library": {
     "search": "제목, 아티스트, 파일",
@@ -2343,6 +2350,7 @@
     "found": "검색된 설정",
     "section": {
       "appearance": "모양",
+      "sidebar": "사이드바",
       "computer": "이 컴퓨터",
       "library": "라이브러리",
       "explore": "탐색",
@@ -2367,6 +2375,18 @@
       "system": "시스템 설정과 동일",
       "light": "밝게",
       "dark": "어둡게"
+    },
+    "sidebar": {
+      "pages": "페이지",
+      "pagesHint": "페이지를 끌거나 핸들을 눌러 순서를 바꾸세요. 숨긴 페이지도 링크와 안내에서 열 수 있으며, 열려 있거나 조치가 필요할 때는 사이드바에 표시됩니다.",
+      "below": "페이지 목록 아래 항목",
+      "belowHint": "이 항목들의 위치는 고정되어 있습니다. “설정”은 항상 표시됩니다.",
+      "always": "항상 표시",
+      "move": "{name} 위치 이동",
+      "moveKeys": "위쪽 및 아래쪽 화살표 키로 위치를 옮깁니다",
+      "moved": "{name}, {count}개 중 {at}번째",
+      "shows": "사이드바에 {name} 표시",
+      "community": "Discord 및 Telegram"
     },
     "theme": {
       "graphite": "그래파이트",
@@ -2665,6 +2685,7 @@
       "font": "폰트 서체 글씨체 글자 inter",
       "textSize": "글자크기 글씨크기 폰트 크게 작게 글자 글씨",
       "zoom": "배율 줌 확대 축소 크게 작게 화면크기",
+      "sidebar": "메뉴 내비게이션 네비게이션 왼쪽 순서 정렬 재배치 순서변경 이동 옮기기 숨기기 숨김 표시 항목 편집",
       "language": "번역 한국어 한글 영어 language",
       "closeToTray": "백그라운드 최소화 종료 닫기 트레이",
       "notifications": "알림 메시지 알림음 소리 팝업 푸시",
