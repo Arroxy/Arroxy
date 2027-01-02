@@ -183,7 +183,6 @@
       "music-albums": "Les albums YouTube Music qui, dans votre pays, ne peuvent être lus qu’avec un compte sont maintenant téléchargés en entier si vous autorisez Arroxy à se connecter pour obtenir de meilleurs fichiers. Avant, la plupart de leurs pistes étaient indiquées comme supprimées."
     },
     "v1_4_0": {
-      "before-you-start": "Sur un serveur ou dans des scripts, Arroxy ne démarre plus aucun nouveau téléchargement après cette mise à jour tant que quelqu’un n’a pas indiqué, une fois, avoir compris à quoi sert Arroxy : exécutez arroxy terms, ou arroxy terms --yes dans un script, ou définissez ARROXY_TERMS=understood là où Arroxy s’exécute, ce que vous pouvez faire avant la mise à jour. Dans la fenêtre, une page le demande une seule fois, et les téléchargements que vous avez déjà ajoutés se poursuivent.",
       "library_lead": "Une Bibliothèque.",
       "library": "Bibliothèque, une nouvelle page dans la barre latérale, montre ce que vous avez téléchargé, même ce que vous avez depuis retiré de la liste « Téléchargements » : chaque vidéo, chanson ou document, et chaque playlist, album ou cours comme un seul élément. Les applications, les archives et les autres fichiers se trouvent sous « Fichiers », dans les filtres sur le côté. Ouvrez une vidéo ou une chanson pour la lire et pour accéder à sa chaîne, à sa liste et à sa transcription. La page Téléchargements reste à sa place.",
       "own-folders_lead": "Vos propres dossiers, et les cours qu’ils contiennent.",

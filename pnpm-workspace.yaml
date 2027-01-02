@@ -5,38 +5,40 @@ packages:
 # Effect's packages stay on one minor: effect/rpc may break in a minor
 # release, so each bump is a migration.
 catalog:
-  '@axe-core/playwright': 4.14.0
-  '@base-ui/react': ^1.9.0
-  '@effect/platform-node': ~4.1.0
-  '@effect/sql-sqlite-node': ~4.1.0
-  '@effect/vitest': ~4.1.0
-  '@fontsource-variable/inter': 5.3.0
-  '@ghostery/adblocker-electron': 2.20.3
-  '@modelcontextprotocol/server': 2.4.0
+  "@axe-core/playwright": 4.14.0
+  "@base-ui/react": ^1.9.0
+  # Marked unstable by its makers, and read before each update: packages/telegram/src/api.ts alone uses it.
+  "@effect/chat-telegram": ~4.1.7
+  "@effect/platform-node": ~4.1.7
+  "@effect/sql-sqlite-node": ~4.1.7
+  "@effect/vitest": ~4.1.7
+  "@fontsource-variable/inter": 5.3.0
+  "@ghostery/adblocker-electron": 2.20.3
+  "@modelcontextprotocol/server": 2.4.0
   # Pinned: each update may change names and defaults, such as asking again by
   # itself, which could be paid twice (packages/answers/src/model.ts).
-  '@opencode/ai': 2.6.7
-  '@google/design.md': 0.4.0
-  '@stryker-mutator/core': ^10.1.1
-  '@stryker-mutator/vitest-runner': ^10.1.1
-  '@tailwindcss/vite': ^4.3.4
-  '@tanstack/hotkeys': 0.24.0
-  '@tanstack/react-table': 9.3.1
-  '@tanstack/react-virtual': ^3.14.26
-  '@types/jsdom': ^30.0.0
-  '@types/node': ^24.19.2
-  '@types/papaparse': ^5.5.3
-  '@types/react': ^19.3.0
-  '@types/react-dom': ^19.3.0
-  '@url-sanitize/brave': ^2.0.6
-  '@url-sanitize/clearurls': ^2.0.6
-  '@url-sanitize/core': ^2.0.6
-  '@url-sanitize/firefox': ^2.0.6
-  '@vitejs/plugin-react': ^6.2.1
+  "@opencode/ai": 2.6.7
+  "@google/design.md": 0.4.0
+  "@stryker-mutator/core": ^10.1.1
+  "@stryker-mutator/vitest-runner": ^10.1.1
+  "@tailwindcss/vite": ^4.3.4
+  "@tanstack/hotkeys": 0.24.0
+  "@tanstack/react-table": 9.3.1
+  "@tanstack/react-virtual": ^3.14.26
+  "@types/jsdom": ^30.0.0
+  "@types/node": ^24.19.2
+  "@types/papaparse": ^5.5.3
+  "@types/react": ^19.3.0
+  "@types/react-dom": ^19.3.0
+  "@url-sanitize/brave": ^2.0.6
+  "@url-sanitize/clearurls": ^2.0.6
+  "@url-sanitize/core": ^2.0.6
+  "@url-sanitize/firefox": ^2.0.6
+  "@vitejs/plugin-react": ^6.2.1
   bgutils-js: 4.0.3
   class-variance-authority: ^0.7.1
   clsx: ^2.1.1
-  effect: ~4.1.0
+  effect: ~4.1.7
   # Each update: a manual Google sign-in in Explore (packages/shell/src/chromiumLook.ts).
   electron: 45.8.2
   electron-context-menu: 5.1.0
@@ -88,7 +90,7 @@ allowBuilds:
 # `pnpm why -r <package>` names the users.
 overrides:
   # Draws for pdf.js in Node alone, with a binary for each system; the window draws by itself.
-  pdfjs-dist>@napi-rs/canvas: '-'
+  pdfjs-dist>@napi-rs/canvas: "-"
   # electron-updater, in the app, and electron-builder ask for ~7.7.3.
   semver@7: ^7.8.6
   # electron-builder, Stryker and shadcn's command, for file patterns.

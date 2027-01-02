@@ -29,7 +29,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { ActionIcon } from "@/components/action-icon";
 import { Hinted } from "@/components/hint";
-import { type More, Pane, type PaneFoot, SplitButton } from "@/components/pane";
+import { type More, Pane, type PaneFoot, SplitButton, type PaneHead } from "@/components/pane";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Bar, StatusBar, ToneIcon, useListLine } from "@/components/task-bits";
 import { nothingToPick } from "@arroxy/client/choices";
@@ -85,7 +85,8 @@ import {
   firstFixOf,
 } from "@/view/task";
 import { remakeOf, takesAway } from "@/view/remake";
-import { forItsSite, momentary, siteWaitOf } from "@/view/siteWait";
+import { momentary } from "@arroxy/client/status";
+import { forItsSite, siteWaitOf } from "@/view/siteWait";
 import { SiteWaitCard } from "./SiteWaitCard";
 import { SongLyrics } from "./SongLyrics";
 import { LeftOut } from "./LeftOut";
@@ -457,7 +458,19 @@ export function TaskDetails({
   const beside = fix?.code === "try_now" ? otherFixes.shift() : undefined;
   // One the core names no first fix for has Try now last, outlined: it may make the wait longer.
   const tryToo = siteWait || !hold || first || tryOwn ? undefined : tryIt;
-  const inCard = [fix, beside, tryToo, ...otherFixes, tryLeads, ...siteFixes, signInToo, tryOwn];
+  // The other answer where it asks about the person's account.
+  const without = own.find((a) => a.code === "try_without_account");
+  const inCard = [
+    fix,
+    beside,
+    tryToo,
+    without,
+    ...otherFixes,
+    tryLeads,
+    ...siteFixes,
+    signInToo,
+    tryOwn,
+  ];
   const retryOwn = failureCard ? own.find((a) => a.code === "retry") : undefined;
   // Beside the failure where it may be Arroxy's own; where the fix is the
   // person's, such as a folder or a sign-in, it stays in the menu.
@@ -684,7 +697,7 @@ export function TaskDetails({
         }
       : undefined;
   // One pane, its body and footer given by the question when one is open.
-  const frame = (body: React.ReactNode, foot = ownFoot) => (
+  const frame = (body: React.ReactNode, foot = ownFoot, head?: PaneHead) => (
     <Pane
       title={
         <span title={heading}>
@@ -701,6 +714,7 @@ export function TaskDetails({
       }
       extra={
         <>
+          {head?.extra}
           {stepper}
           {link ? (
             // The whole address in its hint, on hover and on focus.
@@ -723,14 +737,16 @@ export function TaskDetails({
       }
       closeLabel={x.t(q ? "details.closeQuestion" : "details.close")}
       onClose={onClose}
-      {...(toPaste ? { backTo: toPaste } : {})}
+      {...(toPaste && head?.onEscape === undefined ? { backTo: toPaste } : {})}
       focusRef={paneRef}
       {...(editing === t.ref.id
         ? {
             onEscape: doneEditing,
             backLabel: x.t("pane.backTo", { screen: x.t("details.label") }),
           }
-        : {})}
+        : head?.onEscape
+          ? { onEscape: head.onEscape, backLabel: head.backLabel }
+          : {})}
       note={foot?.note}
       actions={foot?.actions}
     >
@@ -802,7 +818,7 @@ export function TaskDetails({
               <LinkStoppedCard stopped={refusedLink} first field={newLinkField} focus={newLink} />
             ) : null}
             {triedList}
-            {fix || tryToo ? (
+            {fix || tryToo || without ? (
               <div className="flex flex-wrap items-center gap-2">
                 {fix ? (
                   <SplitButton
@@ -819,6 +835,11 @@ export function TaskDetails({
                 {tryToo ? (
                   <Button variant="outline" onClick={() => act(tryToo)}>
                     {label(tryToo)}
+                  </Button>
+                ) : null}
+                {without ? (
+                  <Button variant="outline" onClick={() => act(without)}>
+                    {label(without)}
                   </Button>
                 ) : null}
                 {beside ? (
@@ -860,6 +881,9 @@ export function TaskDetails({
               list: list ? titleOf(list) : (listName ?? x.t("queue.aList")),
             })}
           </p>
+        ) : null}
+        {t.added.client === "extension" ? (
+          <p className="text-xs text-muted-foreground">{x.t("details.fromBrowser")}</p>
         ) : null}
         {page ? (
           <p className="truncate text-xs text-muted-foreground">

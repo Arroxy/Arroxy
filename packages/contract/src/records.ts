@@ -14,6 +14,15 @@
 // `get` of a ref that names nothing answers `absent`, never an error: one
 // place for "not found", with the nearest keys.
 
+import {
+  AsksFirst,
+  ProgressMessage,
+  QuietHours,
+  TelegramState,
+  TelegramTrouble,
+  WebhookOutcome,
+  WritesAbout,
+} from "./telegram.ts";
 import { Schema } from "effect";
 import {
   AddKey,
@@ -158,6 +167,8 @@ import {
   ImportOne,
   GoBackOne,
   ResetOne,
+  TelegramBotOne,
+  WebhookOne,
   NotesOne,
   VoteOne,
   SignInOne,
@@ -302,39 +313,49 @@ export const strayActions = (answer: unknown) =>
       !((actionOn as { readonly [c: string]: ReadonlyArray<string> })[code] ?? [on]).includes(on),
   );
 
+type Sent = { readonly [k: string]: unknown };
 /**
- * `answer` without the actions whose codes `drop` holds, wherever an action
- * stands: in a record's, notice's, failure's or hold's `actions`, in
- * `profileActions`, or as a question's composed answer.  Nothing else is
- * touched, so a code that only names an action (a schema's catalog) stays.
- * Returns `answer` itself when it held none of them.
+ * `answer` with each action as `as` gives it, left out where that is none,
+ * wherever an action stands: in a record's, notice's, failure's or hold's
+ * `actions`, in `profileActions`, or as a question's composed answer, for which
+ * `composed` is true.  Nothing else is touched, so a code that only names an
+ * action (a schema's catalog) stays.  Returns `answer` itself when `as` gave
+ * each action back as it was.
  */
-export const withoutActions = (answer: unknown, drop: ReadonlySet<string>): unknown => {
+export const withActions = (
+  answer: unknown,
+  as: (action: Sent, composed: boolean) => Sent | undefined,
+): unknown => {
   if (Array.isArray(answer)) {
-    const out = answer.map((x) => withoutActions(x, drop));
+    const out = answer.map((x) => withActions(x, as));
     return out.some((y, i) => y !== answer[i]) ? out : answer;
   }
   if (typeof answer !== "object" || answer === null) return answer;
-  const o = answer as { readonly [k: string]: unknown };
-  const dropped = (a: unknown) =>
-    drop.has((a as { readonly code?: unknown } | null)?.code as string);
+  const o = answer as Sent;
+  const given = (a: unknown, composed: boolean) =>
+    typeof a === "object" && a !== null ? as(a as Sent, composed) : a;
   let changed = false;
   const out: { [k: string]: unknown } = {};
   for (const [k, x] of Object.entries(o)) {
     let y = x;
     if ((k === "actions" || k === "profileActions") && Array.isArray(x)) {
-      if (x.some(dropped)) y = x.filter((a) => !dropped(a));
+      const all = x.map((a) => given(a, false));
+      if (all.some((a, i) => a !== x[i])) y = all.filter((a) => a !== undefined);
     } else if (k === "answer" && "prompts" in o) {
-      if (dropped(x)) {
+      y = given(x, true);
+      if (y === undefined) {
         changed = true;
         continue;
       }
-    } else y = withoutActions(x, drop);
+    } else y = withActions(x, as);
     if (y !== x) changed = true;
     out[k] = y;
   }
   return changed ? out : answer;
 };
+/** `answer` without the actions `drop` says so of (`withActions`). */
+export const withoutActions = (answer: unknown, drop: (action: Sent) => boolean): unknown =>
+  withActions(answer, (a) => (drop(a) ? undefined : a));
 
 // `message` is `SiteText` where the core makes a record's message from a
 // site's text, such as a task's title, and `OwnText` where it is the core's
@@ -573,7 +594,7 @@ const OlderLayer = struct({
 // them), so a row says "you have M" without an open question. The item's key and whether it is live
 // stay the record's own fields, which a task has whether or not a row
 // shows them. `named`: on a list's row whose link also names an item in it
-// (a video in a playlist), that item: its key, whose thumbnail ref gives its
+// (a video in a playlist), before the list could be read too, that item: its key, whose thumbnail ref gives its
 // picture, and its title, who made it and how long it runs, as Library knows
 // them or a listing of the list gave them, each once known.
 // `embeddedFrom`: where the media's own link is at another site than the
@@ -842,6 +863,9 @@ export const TaskRecord = record("task", SiteText, TaskOne, {
   // A quiet look-up unticked in its paste (`ticked`), which its add's
   // Download leaves out and removes.
   unticked: opt(Yes),
+  // Its add came from a private window of a browser (`AddFacts.privately`), so
+  // a browser doesn't list it in its ordinary windows.
+  privately: opt(Yes),
   added: Stamp,
   epoch: Schema.Int,
   steps: arr(Step),
@@ -873,6 +897,16 @@ export const TaskRecord = record("task", SiteText, TaskOne, {
   // What every client shows for the download: its title once probed, else
   // the link or file path it was added from.
   name: SiteText,
+  // Of a download the browser had begun (`AddFacts.tookOver`): whether the
+  // browser may give its own up for it.  Absent while the core can't tell, and
+  // where its site gives Arroxy another file or a page: the browser's goes on.
+  tookOver: opt(
+    enumOf("TookOver", {
+      same_file: "Its link gives Arroxy a file of the browser's size and ending",
+      has_part: "Arroxy has part of that file, of the size its site named as it came",
+      whole: "Arroxy has all of that file, and it is there",
+    }),
+  ),
   // Once probed; while a restart or a reprobe probes again, from what the
   // library knows of its item, if it knows it.
   summary: opt(TaskSummary),
@@ -1816,7 +1850,80 @@ const SettingUnsupported = enumOf("SettingUnsupported", {
   not_appimage: "Arroxy adds itself to the app menu only when it runs as an AppImage",
   other_data_folder:
     "This Arroxy keeps its data in another folder: open Arroxy with its usual data folder to change its place in the app menu",
+  browsers_checkout: "Arroxy runs from its source code here, which no browser can find",
+  browsers_no_app: "Arroxy runs here without its app, which is what browsers look for",
+  browsers_not_moved: "Move Arroxy to Applications and open it from there, so browsers can find it",
+  browsers_data_folder:
+    "This Arroxy keeps its data in another folder: open Arroxy with its usual data folder, which browsers use",
 });
+
+/** The browsers Arroxy's extension is made for, by the names their makers give. */
+export const ExtensionBrowser = enumOf("ExtensionBrowser", {
+  firefox: "Firefox",
+  librewolf: "LibreWolf",
+  waterfox: "Waterfox",
+  floorp: "Floorp",
+  zen: "Zen",
+  chrome: "Chrome",
+  chromium: "Chromium",
+  edge: "Microsoft Edge",
+  brave: "Brave",
+  vivaldi: "Vivaldi",
+  opera: "Opera",
+});
+// Whether the extension can reach Arroxy from a browser, by how the two were
+// installed.
+const BrowserReach = enumOf("BrowserReach", {
+  yes: "It can use Arroxy's extension",
+  asks: "Your system may ask whether this browser can open Arroxy: say yes, or the extension can't reach it",
+  sandboxed:
+    "Installed as a Flatpak or a Snap, this browser lets no extension reach other apps, so Arroxy's can't work in it",
+  unshared: "It can't reach Arroxy until you share its folder with Arroxy's Flatpak",
+  coming: "Arroxy's extension hasn't come to this browser yet",
+});
+const BrowserSandbox = enumOf("BrowserSandbox", { flatpak: "Flatpak", snap: "Snap" });
+// What holds for every browser, by how Arroxy itself was installed.
+const ExtensionLimit = enumOf("ExtensionLimit", {
+  while_open: "With the portable Arroxy, the extension works only while Arroxy is open",
+  from_flatpak:
+    "As a Flatpak, Arroxy can't see your browsers, and none can reach it until you share that browser's folder with Arroxy and restart Arroxy. Know what sharing means: a program inside Arroxy's sandbox could then make that browser run something outside the sandbox",
+});
+/**
+ * Arroxy's browser extension on this computer, whatever the setting says now:
+ * a client first says why no browser can reach Arroxy (`unsupported`, or the
+ * setting off).
+ */
+const ExtensionHere = struct({
+  // The browsers of `ExtensionBrowser` that have run here, one for each way
+  // it is installed; none, where Arroxy knows none of those here.
+  browsers: arr(
+    struct({
+      browser: ExtensionBrowser,
+      reach: BrowserReach,
+      sandbox: opt(BrowserSandbox), // how it was installed, where that is a sandbox
+      unsure: opt(Yes), // Arroxy can't see whether this one is here
+      // Where it is added from, to be opened in that browser; absent where it
+      // can't work or hasn't come yet, or this browser's store doesn't have it yet.
+      page: opt(OwnText),
+      // That page is another store's than the browser's own, which the browser
+      // asks the person to allow once.
+      otherStore: opt(Yes),
+      // `unshared`'s: the folders to add to Flatseal's Other files, and the
+      // command that shares them; either holds once Arroxy is restarted.
+      share: opt(struct({ files: arr(OwnText), command: OwnText })),
+    }),
+  ),
+  limit: opt(ExtensionLimit),
+  // A browser here can be given the extension now and would find Arroxy: what
+  // a client goes by to point a person who didn't ask at it.
+  canAdd: opt(Yes),
+});
+
+// `browser_extension`'s record alone: read with the record, so a browser
+// installed since shows at the next read; absent while no store has the
+// extension.  On that one record, since a part every setting's had would be
+// served once for each.
+const extensionField = { extension: opt(ExtensionHere) };
 
 // What a setting left unset means where no shipped value says it, as the
 // core acts on it, so every client words it alike.
@@ -1862,6 +1969,7 @@ const settingRecord = <K extends SK>(k: K) =>
       // core offers a closed list a newer core may grow: sign_in_mode's
       // sources, as a site record's `modes` are its own.
       values: opt(arr(settingFields[k])),
+      ...((k === "browser_extension" ? extensionField : {}) as typeof extensionField),
     },
   );
 export const SettingRecords = (Object.keys(settingFields) as Array<SK>).map(settingRecord) as Array<
@@ -1907,6 +2015,7 @@ export const DeviceRecord = record("device", OwnText, DeviceOne, {
   activeProfileStamp: opt(Stamp), // who last changed its active profile, and when
   thisSession: Schema.Boolean,
   paired: Schema.Boolean,
+  bot: opt(Yes), // the Telegram bot's, no computer or phone of the person's
   lastSeen: opt(Instant),
   // The language this device's person asked for that Arroxy has no words
   // for, by the rule that picks the language shown (language.ts): its
@@ -2745,8 +2854,9 @@ export const NotesRecord = record("notes", OwnText, NotesOne, {
 // Of the downloads, `running`, those that would stop, and `unfinished`, those
 // whose files so far would go with them.  Of the sign-ins, `settings`, the
 // settings of theirs that go too, such as where they come from or a site's
-// key, and `services`, the AI services set up, with their keys; the rest of the
-// count is sites.  Its `revision` stands for exactly what
+// key, `services`, the AI services set up, with their keys, and `telegram`, that
+// the person's bot is one of them, its key with it, and `webAddress`, that the
+// address the core calls is; the rest of the count is sites.  Its `revision` stands for exactly what
 // it counts, which a yes names (writes.ts, `ResetAnswer`).
 export const ResetRecord = record("reset_arroxy", OwnText, ResetOne, {
   parts: arr(
@@ -2757,8 +2867,40 @@ export const ResetRecord = record("reset_arroxy", OwnText, ResetOne, {
       unfinished: opt(Tallied),
       settings: opt(Tallied),
       services: opt(Tallied),
+      telegram: opt(Yes),
+      webAddress: opt(Yes),
     }),
   ),
+});
+
+// The person's own Telegram bot.  Never with its key.
+export const TelegramBotRecord = record("telegram_bot", OwnText, TelegramBotOne, {
+  state: TelegramState,
+  trouble: opt(TelegramTrouble),
+  username: opt(OwnText), // the bot's own, which opens it as `t.me/<username>`
+  // Who it answers, by the name and the username they have at Telegram.
+  person: opt(struct({ name: OwnText, username: opt(OwnText) })),
+  // `connecting`: what the person's Start must carry, which works once, until
+  // then.  Whoever sends it is who the bot answers, so no agent is told it over MCP.
+  code: opt(struct({ code: OwnText, until: Instant })),
+  asksFirst: AsksFirst,
+  about: WritesAbout,
+  progress: ProgressMessage,
+  night: QuietHours,
+});
+
+// The web address the core calls, a JSON body by POST, as a download ends or
+// needs the person.
+export const WebhookRecord = record("webhook", OwnText, WebhookOne, {
+  hasAddress: Schema.Boolean,
+  address: opt(OwnText), // it often holds a secret, so no agent is told it over MCP
+  // What goes there is readable on the way: another computer's, over plain http.
+  unencrypted: opt(Yes),
+  done: Schema.Boolean,
+  failed: Schema.Boolean,
+  needsYou: Schema.Boolean,
+  waiting: Tallied, // calls that are still to arrive, each tried for a day
+  last: opt(struct({ at: Instant, outcome: WebhookOutcome, status: opt(Schema.Int) })),
 });
 
 export const Absent = tagged("absent", {
@@ -2807,6 +2949,8 @@ const known = [
   ImportRecord,
   GoBackRecord,
   ResetRecord,
+  TelegramBotRecord,
+  WebhookRecord,
   NotesRecord,
 ] as const;
 export const AnyRecord = annotate(oneOf([...known, Absent]), { identifier: "AnyRecord" });
@@ -2858,6 +3002,8 @@ export const VoteField = fieldsOf("VoteField", VoteRecord);
 export const ImportField = fieldsOf("ImportField", ImportRecord);
 export const GoBackField = fieldsOf("GoBackField", GoBackRecord);
 export const ResetField = fieldsOf("ResetField", ResetRecord);
+export const TelegramBotField = fieldsOf("TelegramBotField", TelegramBotRecord);
+export const WebhookField = fieldsOf("WebhookField", WebhookRecord);
 export const NotesField = fieldsOf("NotesField", NotesRecord);
 
 export const recordTypes = {
@@ -2896,6 +3042,8 @@ export const recordTypes = {
   import: [ImportRecord],
   rollback: [GoBackRecord],
   reset_arroxy: [ResetRecord],
+  telegram_bot: [TelegramBotRecord],
+  webhook: [WebhookRecord],
   notes: [NotesRecord],
 } as const;
 export const RecordType = enumOf("RecordType", {
@@ -2934,6 +3082,8 @@ export const RecordType = enumOf("RecordType", {
   import: "What old Arroxy's data would bring over",
   rollback: "How to go back to old Arroxy",
   reset_arroxy: "What Reset Arroxy would put back",
+  telegram_bot: "The person's own Telegram bot",
+  webhook: "The web address the core calls as downloads end",
   notes: "The release notes",
 } satisfies { readonly [K in keyof typeof recordTypes]: string });
 

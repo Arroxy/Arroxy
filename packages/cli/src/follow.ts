@@ -2024,7 +2024,8 @@ export const reportAdded = (
     const w = yield* Wording;
     const report = read(AddReport, json);
     const tasks = report.tasks;
-    const addNotices = report.notices as ReadonlyArray<Obj>;
+    const notices = report.notices as ReadonlyArray<Obj>;
+    const addNotices = notices.filter((n) => n["code"] !== "terms_note");
     // Read for the commands its notices' actions are sent with, which the
     // text alone says.
     const added =
@@ -2070,6 +2071,11 @@ export const reportAdded = (
           : []),
       ].join("\n"),
     );
+    // What using Arroxy means, which the core says once.  Beside what a script
+    // reads, never in it; `--json` has it among the report's notices.
+    if (!(yield* Json))
+      for (const n of notices.filter((x) => x["code"] === "terms_note"))
+        yield* stderr(noticeLines(w, n).join("\n"));
     const leftOut = (code: string) =>
       report.skipped.flatMap((s) =>
         s.path?.[0] === "inputs" &&

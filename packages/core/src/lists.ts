@@ -1144,6 +1144,7 @@ const waitsOut = {
   page_unread: false,
   turned_away: false,
   account_check: false,
+  browser_sign_in: true,
   link_stopped: false,
   not_yet: false,
   not_yet_untimed: false,

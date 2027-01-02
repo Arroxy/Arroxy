@@ -12,8 +12,8 @@
 import { actsUnder, wholeOver } from "@arroxy/client/question";
 import { lengthText, lengthTyped } from "@arroxy/client/length";
 import { answerSlot, type Fill, type SlotAt } from "@arroxy/client/slots";
-import { namer, noNames } from "@arroxy/client/names";
-import { choiceValueText, codeKey, type Coded, skipText, text } from "@arroxy/client/text";
+import { promptOptionText, promptTitle } from "@arroxy/client/prompts";
+import { skipText } from "@arroxy/client/text";
 import { english } from "./core.ts";
 import { type PageWords, pageWords } from "./pageWords.ts";
 
@@ -79,77 +79,9 @@ export interface Form {
 /** A choice's picks so far, by its key, as `actsUnder` reads a draft. */
 export type Picks = ReadonlyArray<readonly [string, unknown]>;
 
-/**
- * A prompt's field title in the names the window gives what it asks: a
- * choice's name, which/how many by the choice they answer, a kind the
- * link lacks by its reason, and on a list's question how many entries
- * lack it, as the window and the CLI say it, all in the client catalog's
- * English.  The
- * prompt's `message` is the contract's description of its choice, read
- * only for a choice a newer core asks that the catalog has no name for.
- */
-const titleOf = (p: Obj): string => {
-  const message = String(p["message"] ?? "");
-  if (p["_tag"] === "missing" && typeof p["entries"] === "number")
-    return english(codeKey("cli", "follow.missingEntriesTitle"), {
-      count: p["entries"],
-      // What they lack, as the core's reason names it.
-      kind: english(codeKey("cli", "follow.missingKind"), {
-        kind: String(
-          ((p["why"] as Obj | undefined)?.["params"] as Obj | undefined)?.["kind"] ?? p["kind"],
-        ),
-        defaultValue: String(p["kind"]),
-      }),
-      defaultValue: message,
-    });
-  if (p["_tag"] === "missing" && typeof p["why"] === "object" && p["why"] !== null)
-    return text(english, "reason", p["why"] as Coded);
-  const choice =
-    p["_tag"] === "entries" ? (p["howMany"] === true ? "howMany" : "entries") : p["choice"];
-  return typeof choice === "string"
-    ? english(codeKey("value", `ChoiceKey.${choice}`), { defaultValue: message })
-    : message;
-};
-
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const titled = (values: ReadonlyArray<{ readonly title: string }>) =>
   values.map((v, i) => ({ const: String(i), title: v.title }));
-
-// A site's language that is no language's tag is its own words.
-const tagShown = (tag: string): string => {
-  try {
-    Intl.getCanonicalLocales(tag);
-    return tag;
-  } catch {
-    return pageWords(tag, "a language");
-  }
-};
-// A value that picks tracks names them by their languages: a list of them, or
-// one in a value of its own.
-const tagsShown = (choice: string, value: unknown): unknown => {
-  if (choice === "subtitles.languages" || choice === "filter.language")
-    return Array.isArray(value) ? value.map((l) => tagShown(String(l))) : value;
-  const languages = (value as { readonly languages?: unknown } | null | undefined)?.languages;
-  return Array.isArray(languages)
-    ? { ...(value as Obj), languages: languages.map((l) => tagShown(String(l))) }
-    : value;
-};
-// One option of a prompt in the words every client shares: a subtitle track
-// by its language and whether it is automatic, any other value of a choice
-// by its value; the core's message for a prompt of no choice.
-const optionTitle = (choice: string | undefined, o: Obj): string => {
-  const message = String(o["message"] ?? "");
-  const detail = o["detail"] as Obj | undefined;
-  if (choice === undefined) return message;
-  return choice === "subtitles.tracks" && detail !== undefined
-    ? namer(english, noNames).track({
-        ...(typeof detail["language"] === "string"
-          ? { language: tagShown(detail["language"]) }
-          : {}),
-        automatic: detail["automatic"] === true,
-      })
-    : choiceValueText(english, choice, tagsShown(choice, o["value"]), message, "en");
-};
 
 /**
  * The fields for the question's prompts at `indices`.  `entries` are the
@@ -176,7 +108,7 @@ const fieldsOf = (
     const p = prompts[index]!;
     const at = answerSlot(action, index)!["at"] as SlotAt;
     const name = `p${index}`;
-    const title = titleOf(p);
+    const title = promptTitle(english, p);
     if (p["_tag"] === "entries") {
       if (p["howMany"] === true) {
         fields.push({ kind: "howMany", name, at });
@@ -231,7 +163,9 @@ const fieldsOf = (
     }
     const options = (p["options"] as ReadonlyArray<Obj>) ?? [];
     const values = options.map((o) => o["value"]);
-    const shown = titled(options.map((o) => ({ title: optionTitle(choice, o) })));
+    const shown = titled(
+      options.map((o) => ({ title: promptOptionText(english, "en", choice, o, pageWords) })),
+    );
     const many = p["_tag"] === "choice" && values.length > 0 && values.every(Array.isArray);
     const pre = p["_tag"] === "choice" ? p["preselected"] : undefined;
     fields.push({

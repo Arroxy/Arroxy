@@ -3,11 +3,13 @@
 // own sake stands first; then a search, which finds any choice, the line of
 // the layers its colours name, the pinned choices (view/pins.ts), and every
 // other one in its section, which folds and stays as the person left it
-// (openSections.ts). Which rows those are and what each
+// (openSections.ts), all in the person's order (view/chooseOrder.ts), which a
+// question's formats share. Which rows those are and what each
 // says is `editorOf`'s (view/choiceEditor.ts).
 import { ChevronRight, Info, RotateCcw, Search, X } from "lucide-react";
 import {
   type FocusEvent,
+  Fragment,
   type ReactNode,
   type RefObject,
   useContext,
@@ -28,14 +30,23 @@ import { cn } from "@/lib/utils";
 import { useOffParts, useStore } from "@/store";
 import { type Editor, type EditorInput, type Line, editorOf, rowOf } from "@/view/choiceEditor";
 import { type Below, type Beneath, type Here, choiceGroups, legendLayers } from "@/view/choices";
+import {
+  type BlockId,
+  type FormatBlock,
+  isFormat,
+  sectionOf,
+  useChooseOrder,
+} from "@/view/chooseOrder";
+import { type Block, halves, runsOf } from "@/view/columns";
 import { EditAtCtx, useEditLayer } from "@/view/editLayer";
 import { usePins } from "@/view/pins";
 import { useWaited } from "@/view/plan";
 import { profileNameOf } from "@/view/profile";
 import { useUnsavedText } from "@/view/refused";
+import { ArrangeBlocks } from "./ArrangeBlocks";
 import { useReveal, useSectionLeft } from "./openSections";
-import { ChoiceLine, SourceTag, WaitLine } from "./ChoiceLine";
-import { kindDot, kindText } from "./layerColors";
+import { ChoiceLine, Fields, SourceTag, WaitLine } from "./ChoiceLine";
+import { kindDot, kindText, toneDot, toneText } from "./layerColors";
 import { SectionIcon, isSection } from "./SectionIcon";
 import type { NamePiece } from "./words";
 
@@ -59,6 +70,26 @@ type Props = Omit<EditorInput, "below" | "edit" | "profile" | "led" | "pins" | "
   between?: ReactNode;
   /** The level of the sections' headings, one below the heading the editor sits under. */
   level?: 3 | 4;
+  /** The question whose formats stand in one order with these choices. */
+  among?: Among | undefined;
+};
+
+/** A question's formats among its choices, and what it says of the choices. */
+export type Among = {
+  /** Its blocks of formats, as Arroxy orders them, each with the room it takes. */
+  readonly blocks: ReadonlyArray<Block<FormatBlock>>;
+  /** The profile's pick is a whole file, whose block leads until the person sets an order. */
+  readonly whole: boolean;
+  /** What stands over all the blocks, wherever the formats do. */
+  readonly head: ReactNode;
+  /** Draws a run of them. */
+  readonly draw: (blocks: ReadonlyArray<Block<FormatBlock>>) => ReactNode;
+  /** What a screen reader calls the choices. */
+  readonly label: string;
+  /** What stands over the choices, such as what changed. */
+  readonly over: ReactNode;
+  /** The blocks are being put in order, which shows them alone. */
+  readonly arranging: boolean;
 };
 
 export function ChoiceEditor({
@@ -69,6 +100,7 @@ export function ChoiceEditor({
   between,
   search = true,
   level = 3,
+  among,
   ...input
 }: Props) {
   const x = useText();
@@ -76,6 +108,7 @@ export function ChoiceEditor({
   const off = useOffParts();
   const edit = useEditLayer();
   const pins = usePins();
+  const { order: all } = useChooseOrder(among?.whole);
   // The choice a link led to, which shows its row until the person closes its section; that keeps nothing.
   const at = useContext(EditAtCtx);
   const [seenAt, setSeenAt] = useState(at);
@@ -131,7 +164,35 @@ export function ChoiceEditor({
   });
   // After the effect above, which has moved the focus of a row a pin took away.
   const keepsFocus = useRowFocus(root);
-  if (beneath._tag === "waiting") return <Waiting rows={input.lead?.length ?? 4} />;
+  const blocks = among?.blocks ?? [];
+  // The person's order over what there is here: the formats, and the choices `has` names.
+  const standing = (has: (id: Exclude<BlockId, FormatBlock>) => boolean) => {
+    const here = all.filter((id) => (isFormat(id) ? blocks.some((b) => b.id === id) : has(id)));
+    // What an action is about to ask stands first.
+    return input.lead ? (["pinned", ...here.filter((id) => id !== "pinned")] as const) : here;
+  };
+  // One element whatever the plan says, and in it each run of formats goes by its first block, so a
+  // menu opened among them stays as the plan arrives.
+  const framed = (body: ReactNode) => (
+    // A container, so its rows' controls narrow where it is narrow (`choices-narrow`).
+    <div ref={root} className="@container/choices" onFocus={keepsFocus}>
+      {body}
+    </div>
+  );
+  if (beneath._tag === "waiting") {
+    const waiting = <Waiting rows={input.lead?.length ?? 4} field />;
+    return framed(
+      among === undefined || among.arranging ? (
+        waiting
+      ) : (
+        <InOrder
+          order={standing(() => true)}
+          among={among}
+          choices={(_, first) => (first ? waiting : null)}
+        />
+      ),
+    );
+  }
   const { below } = beneath;
   const editor = editorOf(x, {
     ...input,
@@ -139,7 +200,7 @@ export function ChoiceEditor({
     below,
     edit,
     led,
-    query,
+    query: among?.arranging ? "" : query,
     pins,
     profile:
       profileKey === undefined
@@ -150,6 +211,7 @@ export function ChoiceEditor({
     ls.map((l) => (
       <ChoiceLine
         key={l.key}
+        field
         line={l}
         name={name}
         site={site}
@@ -165,16 +227,64 @@ export function ChoiceEditor({
         }}
       />
     ));
-  return (
-    // A container, so its rows' controls narrow where it is narrow (`choices-narrow`).
-    <Steady at={root} className="@container/choices flex flex-col gap-3" onFocus={keepsFocus}>
+  const sectionAt = (id: BlockId) =>
+    isFormat(id) || id === "pinned"
+      ? undefined
+      : editor.sections.find((g) => g.id === sectionOf(id));
+  const order = standing((id) => id === "pinned" || sectionAt(id) !== undefined);
+  if (among?.arranging)
+    return framed(
+      <ArrangeBlocks
+        order={order.filter((id) => id !== "pinned" || editor.lead.length > 0)}
+        formats={blocks}
+        pins={editor.lead}
+        whole={among.whole}
+      />,
+    );
+  const section = (g: Editor["sections"][number]) => (
+    <Section
+      key={g.id}
+      section={g}
+      level={level}
+      led={led !== undefined && g.lines.some((l) => l.key === rowOf(led))}
+      onLeave={() => setLed(undefined)}
+      lines={lines}
+      fields
+    />
+  );
+  // Two columns where there is room, each read down, so a section that opens moves only
+  // those under it.
+  const sections = (of: Editor["sections"], key: number) => (
+    <div key={key} className="grid items-start gap-x-6 gap-y-1 @min-[54rem]/choices:grid-cols-2">
+      {halves(of).map((half, i) => (
+        <div key={i} className="flex min-w-0 flex-col gap-1">
+          {half.map(section)}
+        </div>
+      ))}
+    </div>
+  );
+  const pinned = (
+    <Fragment key="pinned">
+      {input.lead ? (
+        <Fields>{lines(editor.lead)}</Fields>
+      ) : (
+        <Pinned level={level} back={pins?.pins === undefined ? undefined : pins.back}>
+          {editor.lead.length ? <Fields>{lines(editor.lead)}</Fields> : null}
+        </Pinned>
+      )}
+      {editor.kept.length ? <Kept kept={editor.kept} lines={lines} /> : null}
+      {between}
+    </Fragment>
+  );
+  const head = (
+    <>
       {beneath._tag === "failed" ? <Refused beneath={beneath} /> : null}
       {editor.asks.length ? (
         <section aria-labelledby={`${id}-asks`} className="mb-1 flex flex-col gap-1.5">
           <Heading id={`${id}-asks`} className="text-sm font-medium text-warning">
             {x.t("choices.asks", { by: editor.asker })}
           </Heading>
-          <Card>{lines(editor.asks)}</Card>
+          <Fields>{lines(editor.asks)}</Fields>
         </section>
       ) : null}
       {search ? (
@@ -193,35 +303,96 @@ export function ChoiceEditor({
         givesWay={input.givesWay === true}
         downloads={input.downloads}
       />
-      {editor.found ? (
-        <Results box={box} query={query.trim()} found={editor.found} lines={lines} />
-      ) : (
-        <>
-          {input.lead ? (
-            <Card>{lines(editor.lead)}</Card>
-          ) : (
-            <Pinned level={level} back={pins?.pins === undefined ? undefined : pins.back}>
-              {editor.lead.length ? <Card>{lines(editor.lead)}</Card> : null}
-            </Pinned>
-          )}
-          {editor.kept.length ? <Kept kept={editor.kept} lines={lines} /> : null}
-          {between}
-          {editor.sections.length ? (
-            <div className="flex flex-col gap-1">
-              {editor.sections.map((s) => (
-                <Section
-                  key={s.id}
-                  section={s}
-                  level={level}
-                  led={led !== undefined && s.lines.some((l) => l.key === rowOf(led))}
-                  onLeave={() => setLed(undefined)}
-                  lines={lines}
-                />
-              ))}
-            </div>
-          ) : null}
-        </>
-      )}
+    </>
+  );
+  const { found } = editor;
+  return framed(
+    <InOrder
+      order={order}
+      among={among}
+      choices={(ids, first) =>
+        // What is found takes the place of all the choices, wherever they stand.
+        found !== undefined ? (
+          first ? (
+            <>
+              {head}
+              <Results box={box} query={query.trim()} found={found} lines={lines} />
+            </>
+          ) : null
+        ) : (
+          <>
+            {first ? head : null}
+            {runsOf(ids, (id) => id === "pinned").map((run, i) =>
+              run.is
+                ? pinned
+                : sections(
+                    run.ids.flatMap((id) => sectionAt(id) ?? []),
+                    i,
+                  ),
+            )}
+          </>
+        )
+      }
+    />,
+  );
+}
+
+/**
+ * The blocks in order: each run of formats as the question draws it, each run
+ * of choices as `choices` does, `first` with what stands over them all, and
+ * none where it has nothing to show. Without a question, the choices alone.
+ */
+function InOrder({
+  order,
+  among,
+  choices,
+}: {
+  order: ReadonlyArray<BlockId>;
+  among: Among | undefined;
+  choices: (ids: ReadonlyArray<BlockId>, first: boolean) => ReactNode;
+}) {
+  if (among === undefined)
+    return <Still className="flex flex-col gap-3">{choices(order, true)}</Still>;
+  const runs = runsOf(order, isFormat);
+  const firstChoices = runs.findIndex((r) => !r.is);
+  return (
+    <div className="flex flex-col gap-4">
+      {among.head}
+      {runs.map((r, i) => {
+        if (r.is)
+          return (
+            <Still key={`formats-${r.ids[0]}`} className={i > 0 ? "border-t pt-4" : undefined}>
+              {among.draw(r.ids.flatMap((id) => among.blocks.find((b) => b.id === id) ?? []))}
+            </Still>
+          );
+        const body = choices(r.ids, i === firstChoices);
+        if (body === null) return null;
+        return i === firstChoices ? (
+          <section
+            key="choices"
+            data-long
+            aria-label={among.label}
+            className="flex flex-col gap-3 border-t pt-3 first:border-t-0 first:pt-0"
+          >
+            {among.over}
+            <Still className="flex flex-col gap-3">{body}</Still>
+          </section>
+        ) : (
+          <Still key={`choices-${r.ids[0]}`} className="flex flex-col gap-3 border-t pt-3">
+            {body}
+          </Still>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A run of blocks, which stays where it is on screen as lines come and go above it. */
+function Still({ className, children }: { className?: string | undefined; children: ReactNode }) {
+  const at = useRef<HTMLDivElement>(null);
+  return (
+    <Steady at={at} className={className}>
+      {children}
     </Steady>
   );
 }
@@ -322,15 +493,16 @@ function Results({
             ? x.t("choices.search.closest", { query })
             : x.t("choices.search.found", { count })}
       </p>
-      {count ? <Card>{lines(found.lines)}</Card> : null}
+      {count ? <Fields>{lines(found.lines)}</Fields> : null}
     </div>
   );
 }
 
 /** In place of an editor's rows while its plan is on its way: nothing under 0.1 s, then placeholders. */
-export function Waiting({ rows }: { rows: number }) {
+export function Waiting({ rows, field = false }: { rows: number; field?: boolean }) {
   const x = useText();
   const cue = useWaited(true, 100);
+  const Box = field ? Fields : Card;
   return (
     <section
       aria-label={x.t("choices.loading")}
@@ -338,11 +510,11 @@ export function Waiting({ rows }: { rows: number }) {
       hidden={!cue}
       className="@container/choices flex flex-col gap-3"
     >
-      <Card>
+      <Box>
         {Array.from({ length: rows }, (_, k) => (
-          <WaitLine key={k} />
+          <WaitLine key={k} field={field} />
         ))}
-      </Card>
+      </Box>
     </section>
   );
 }
@@ -483,6 +655,7 @@ export function Section({
   led,
   onLeave,
   lines,
+  fields = false,
 }: {
   section: Editor["sections"][number];
   level: 2 | 3 | 4;
@@ -492,6 +665,8 @@ export function Section({
   led: boolean;
   onLeave: () => void;
   lines: (ls: ReadonlyArray<Line>) => ReactNode;
+  /** Its choices are `Fields`, and closed it says their values too. */
+  fields?: boolean;
 }) {
   const x = useText();
   const id = useId();
@@ -523,7 +698,7 @@ export function Section({
           <Heading className={onPage(level) ? "text-base font-semibold" : "text-sm font-medium"}>
             <CollapsibleTrigger
               data-choices-section={s.id}
-              aria-describedby={open || !named.length ? undefined : `${id}-inside`}
+              aria-describedby={open || !(fields || named.length) ? undefined : `${id}-inside`}
               className="group flex items-center gap-1.5 text-start outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-3 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
             >
               <ChevronRight
@@ -534,7 +709,9 @@ export function Section({
               <span id={`${id}-name`}>{s.name}</span>
             </CollapsibleTrigger>
           </Heading>
-          {open || !named.length ? null : (
+          {open ? null : fields ? (
+            <Values id={`${id}-inside`} section={s} />
+          ) : !named.length ? null : (
             <span
               id={`${id}-inside`}
               className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground"
@@ -554,10 +731,71 @@ export function Section({
           )}
         </div>
         <CollapsibleContent className="mt-0.5 mb-2">
-          <Card>{lines(s.lines)}</Card>
+          {fields ? <Fields>{lines(s.lines)}</Fields> : <Card>{lines(s.lines)}</Card>}
         </CollapsibleContent>
       </Collapsible>
     </section>
+  );
+}
+
+/**
+ * What a closed section holds, as much as fits on its line: each choice and its
+ * value, those somebody set first, in their layer's colour, then "+N". A
+ * screen reader hears them all.
+ */
+function Values({ id, section: s }: { id: string; section: Editor["sections"][number] }) {
+  const x = useText();
+  const line = useRef<HTMLSpanElement>(null);
+  const [hidden, setHidden] = useState(0);
+  const all = [...s.telling, ...s.lines.filter((l) => !s.telling.includes(l))];
+  const words = all.map((l) => `${l.label} ${l.text}`).join("\n");
+  useLayoutEffect(() => {
+    const el = line.current;
+    if (!el) return;
+    // What doesn't fit wraps to a line that the box cuts off.
+    const measure = () => {
+      const top = el.firstElementChild?.getBoundingClientRect().top ?? 0;
+      setHidden([...el.children].filter((c) => c.getBoundingClientRect().top > top + 2).length);
+    };
+    measure();
+    const seen = new ResizeObserver(measure);
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [words]);
+  return (
+    <span className="flex min-w-32 flex-1 items-center gap-2 text-xs text-muted-foreground">
+      <span
+        ref={line}
+        id={id}
+        className="flex h-[calc(1.25rem*var(--words))] min-w-0 flex-1 flex-wrap items-center gap-x-4 overflow-hidden"
+      >
+        {all.map((l) => (
+          <span
+            key={l.key}
+            className="inline-flex h-[calc(1.25rem*var(--words))] max-w-full min-w-0 items-center gap-1.5"
+          >
+            {l.tone === "automatic" ? null : (
+              <span className={cn("h-3 w-1 shrink-0 rounded-full", toneDot[l.tone])} aria-hidden />
+            )}
+            <span className="shrink-0">{l.label}</span>
+            <span
+              className={cn(
+                "truncate",
+                l.tone === "automatic" ? "text-foreground" : ["font-medium", toneText[l.tone]],
+              )}
+            >
+              <bdi>{l.text}</bdi>
+            </span>
+            {l.tag ? <span className="sr-only">({l.tag})</span> : null}
+          </span>
+        ))}
+      </span>
+      {hidden > 0 ? (
+        <span aria-hidden className="shrink-0 tabular-nums">
+          +{x.number(hidden)}
+        </span>
+      ) : null}
+    </span>
   );
 }
 
@@ -592,7 +830,7 @@ function Kept({
           {x.t(shown ? "choices.keptHide" : "choices.keptShow")}
         </Button>
       </p>
-      {shown ? <Card>{lines(kept)}</Card> : null}
+      {shown ? <Fields>{lines(kept)}</Fields> : null}
     </div>
   );
 }

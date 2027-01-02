@@ -35,6 +35,7 @@ import {
   FileType,
   FileVideo,
   ListChecks,
+  MessageCircle,
   Languages,
   Phone,
   Mic,
@@ -43,7 +44,6 @@ import {
   FolderSync,
   Heart,
   Import,
-  MessageCircle,
   MicVocal,
   type LucideIcon,
 } from "lucide-react";
@@ -104,6 +104,7 @@ export const COMING = [
   { id: "themes", stage: "later", icon: Palette },
   { id: "videoDetails", stage: "later", icon: FileText },
   { id: "editByAsking", stage: "later", icon: TextCursorInput },
+  { id: "telegramChats", stage: "later", icon: MessageCircle, placed: true },
   { id: "fileHosts", stage: "later", icon: HardDriveDownload },
   { id: "usenet", stage: "later", icon: Newspaper },
   { id: "listen", stage: "soon", icon: Headphones, placed: true },
@@ -119,6 +120,8 @@ export const COMING = [
   { id: "watchFolder", stage: "later", icon: FolderSync, placed: true },
   { id: "typeByVoice", stage: "later", icon: Mic, placed: true },
   { id: "findMistakes", stage: "soon", icon: SpellCheck, placed: true },
+  { id: "extensionInEdge", stage: "later", icon: Puzzle, placed: true },
+  { id: "extensionInOpera", stage: "later", icon: Puzzle, placed: true },
 ] as const satisfies ReadonlyArray<Coming>;
 
 export type ComingId = (typeof COMING)[number]["id"];
@@ -137,14 +140,22 @@ const broughtBy: { readonly [id: string]: Area } = {
   library: "library",
   textSearch: "search",
   musicServices: "search",
+  telegram: "telegram",
 };
-/** The entries the Coming list shows, in its order, by the areas the core turns off; one whose area isn't known yet stays. */
-export const stillComing = (off: ReadonlySet<string> | undefined): ReadonlyArray<Coming> =>
+/**
+ * The entries the Coming list shows, in its order, by the areas the core turns off; one whose area isn't known yet
+ * stays.  The browser extension stays until this Arroxy offers it, as a store may have it only later.
+ */
+export const stillComing = (
+  off: ReadonlySet<string> | undefined,
+  offersExtension: boolean,
+): ReadonlyArray<Coming> =>
   COMING.filter((c: Coming) => {
     const area = broughtBy[c.id];
     return (
       c.placed !== true &&
       (area === undefined || off?.has(area) !== false) &&
-      (c.needs === undefined || off?.has(c.needs) === false)
+      (c.needs === undefined || off?.has(c.needs) === false) &&
+      !(c.id === "browserExtension" && offersExtension)
     );
   });

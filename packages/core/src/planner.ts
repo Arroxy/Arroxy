@@ -1081,11 +1081,14 @@ const goneOf = (id: string): GoneTrack => {
 // bitrate over the section's length, else its size scaled to the share.
 // `estimate`: a figure is the site's estimate or scaled to a section;
 // `partial`: a picked picture or sound format says no size, so the total
-// is at least this.
+// is at least this.  `another`, which only a plan's own says: what is fetched
+// isn't of the size or the sort its choices name (`resolveAll`), so the
+// bytes say nothing of the file they ask for.
 export interface PlanSize {
   readonly bytes: number;
   readonly estimate?: true;
   readonly partial?: true;
+  readonly another?: true;
 }
 export const planSize = (
   o: Offer,
@@ -4419,6 +4422,29 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
           sound,
         )
       : undefined;
+  // The file asked for isn't the one fetched: a picture of another size or
+  // codec than the one named, one made anew in another codec, or a sound that is
+  // taken out of a video or made anew.
+  const isAnother =
+    picture === undefined
+      ? output === "audio" &&
+        picks.some((p) => {
+          const f = kept.formats.find((x) => x.id === p.format);
+          return (
+            f?.carries.some((c) => c.startsWith("picture")) === true ||
+            (f?.audioCodec !== undefined &&
+              ex !== undefined &&
+              encodesSound(ex.container, f.audioCodec, undefined))
+          );
+        })
+      : (rule.height !== undefined &&
+          rule.steering?.has("quality.height") !== true &&
+          size !== undefined &&
+          size !== rule.height) ||
+        (made !== undefined && made !== picture.videoCodec) ||
+        (rule.codec !== "any" &&
+          picture.videoCodec !== undefined &&
+          picture.videoCodec !== rule.codec);
   if (h264 && set !== undefined && set !== "auto" && set !== "mp4" && ex?.replaced === undefined)
     notices.push({ code: "container_may_not_play", params: { container: set } });
   if (ex?.replaced !== undefined)
@@ -4621,7 +4647,10 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
               : p,
           ),
         }),
-    size: planSize(kept, picks, fetchPicks, section),
+    size: {
+      ...planSize(kept, picks, fetchPicks, section),
+      ...(isAnother ? { another: true as const } : {}),
+    },
     ...(transcriptChecked === undefined ? {} : { transcriptChecked }),
     ...(convertedIn === undefined
       ? {}

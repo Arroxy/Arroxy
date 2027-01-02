@@ -11,6 +11,7 @@
     "typecheck": "node ../../scripts/typecheck.ts"
   },
   "dependencies": {
+    "@arroxy/browser-host": "workspace:*",
     "@arroxy/cli": "workspace:*",
     "@arroxy/client": "workspace:*",
     "@arroxy/contract": "workspace:*",

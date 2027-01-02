@@ -29,6 +29,7 @@ const list = (sequence: number, expires = "2099-01-01T00:00:00Z"): Manifest => (
   expires,
   hosts: [],
   consentRegions: [],
+  extensionStores: [],
   tools: {
     "yt-dlp": {
       versions: [
@@ -116,7 +117,7 @@ describe("the list", () => {
     expect(seenBy("1.0.0", [], gated)).toBeUndefined();
   });
 
-  it("skips unknown tools, platforms, fields, builds missing what a download needs and refused patterns that are empty or don't compile", () => {
+  it("skips unknown tools, platforms, fields, stores, builds missing what a download needs and refused patterns that are empty or don't compile", () => {
     const raw = {
       format: 1,
       sequence: 7,
@@ -160,6 +161,7 @@ describe("the list", () => {
         },
         mystery: "not a tool",
       },
+      extensionStores: ["opera", "edge", 7, "firefox", "https://store.test"],
       refused: ["refused\\.test", 7, "", "broken\\.(?:test", "artstation\\.com/learning/courses"],
     };
     const d = decodeList(new TextEncoder().encode(JSON.stringify(raw)));
@@ -171,6 +173,7 @@ describe("the list", () => {
         expires: "2099-01-01T00:00:00Z",
         hosts: [],
         consentRegions: [],
+        extensionStores: ["firefox", "edge"],
         tools: {
           ffmpeg: {
             versions: [

@@ -38,14 +38,18 @@ import {
   PanelLeft,
   Paperclip,
   Pin,
+  Puzzle,
   RefreshCw,
   RotateCcw,
   Rocket,
   ScrollText,
   Search,
+  Send,
   Signpost,
   Sparkles,
   Undo2,
+  LayoutDashboard,
+  Webhook,
 } from "lucide-react";
 import { servesLinks } from "@/view/links";
 import { type At, type SettingsAt, useGo, useGoBackPane } from "@/view/nav";
@@ -112,11 +116,13 @@ import { useAct, useActionText } from "@/view/action";
 import { useEdit } from "@/view/edit";
 import { usePick } from "@/view/pick";
 import { usePress } from "@/view/press";
+import { useExtensionSetting } from "@/view/extension";
 import { unsaved, type Unsaved } from "@/view/refused";
 import { UnsavedLine } from "@/view/said";
 import { FolderField } from "@/screens/choices/FolderField";
 import { useReveal } from "@/screens/choices/openSections";
 import { activeProfileOf, profileName } from "@/view/profile";
+import { showsPage } from "@/view/settingsPage";
 import { TopRow } from "@/view/topRow";
 import { usePrefReset, useRestorable } from "./device";
 import { Questions } from "./Questions";
@@ -131,6 +137,7 @@ import { AiLater } from "./ai/AiLater";
 import { AnswerSettings } from "./ai/Answers";
 import { AiSources } from "./ai/Sources";
 import { Appearance } from "./Appearance";
+import { BrowserExtension } from "./BrowserExtension";
 import { Defaults, DefaultsProvider, PinnedDefaults } from "./Defaults";
 import { Logs } from "./Logs";
 import { headings, landing, type Page, pageOfChoice } from "./pages";
@@ -138,7 +145,10 @@ import { Models } from "./models/Models";
 import { Reset } from "./Reset";
 import { SidebarPage } from "./Sidebar";
 import { TitleLanguage } from "./TitleLanguage";
+import { TelegramPage } from "./telegram/TelegramPage";
+import { WebhooksPage } from "./telegram/WebhooksPage";
 import { Tools } from "./Tools";
+import { ChooseFirst } from "./ChooseFirst";
 import { LibrarySection } from "./Library";
 import { LinksPage } from "./Links";
 import { type LedSite, SiteLimitsPage } from "./SiteLimitsPage";
@@ -146,11 +156,15 @@ import { type LedSite, SiteLimitsPage } from "./SiteLimitsPage";
 const icons: Record<Page, LucideIcon> = {
   appearance: Palette,
   sidebar: PanelLeft,
+  choose: LayoutDashboard,
   computer: Monitor,
   library: LibraryIcon,
   explore: Compass,
+  extension: Puzzle,
   ai: Sparkles,
   voice: Mic,
+  telegram: Send,
+  webhooks: Webhook,
   downloads: Download,
   links: Signpost,
   speed: Gauge,
@@ -185,6 +199,7 @@ const placed = new Set([
   "connections",
   "start_at_login",
   "app_menu_entry",
+  "browser_extension",
   "remove_done",
   "give_up_after",
   "related_videos",
@@ -234,8 +249,13 @@ export function SettingsScreen({
 }) {
   const x = useText();
   const s = useStore();
-  const [at, setAt] = useState<Page>(() => landing(open).page);
+  const [picked, setAt] = useState<Page>(() => landing(open).page);
+  // Once a store has the extension: until then it would name what nobody can get.
+  const extension = useExtensionSetting()?.extension !== undefined;
+  // Its page goes with it where the last store takes it out.
+  const at = picked === "extension" && !extension ? "computer" : picked;
   const [find, setFind] = useState("");
+  useLayoutEffect(() => showsPage(at), [at]);
   // In less room, whether the page covers the list; while finding, the found rows do.
   const [opened, setOpened] = useState(open !== undefined);
   // The lines a link here marks, the first of which takes the focus: once, then forgotten, or a
@@ -275,9 +295,12 @@ export function SettingsScreen({
       (k) =>
         (k !== "library" || libraryServed) &&
         (k !== "links" || servesLinks(s)) &&
+        (k !== "extension" || extension) &&
         (k !== "ai" || aiServed) &&
         // Still to come, and then a part of what hears speech.
-        (k !== "voice" || off?.has("speech") === false),
+        (k !== "voice" || off?.has("speech") === false) &&
+        (k !== "telegram" || off?.has("telegram") === false) &&
+        (k !== "webhooks" || off?.has("webhooks") === false),
     ),
   }));
   const pages = listed.flatMap((h) => h.pages);
@@ -593,12 +616,20 @@ function PageOf({
       return <Computer />;
     case "library":
       return <LibrarySettings />;
+    case "choose":
+      return <ChooseFirst />;
     case "explore":
       return <ExploreSettings />;
+    case "extension":
+      return <BrowserExtension />;
     case "ai":
       return <Ai />;
     case "voice":
       return <Voice />;
+    case "telegram":
+      return <TelegramPage />;
+    case "webhooks":
+      return <WebhooksPage />;
     case "downloads":
       return <Downloads go={go} />;
     case "links":
@@ -1571,6 +1602,7 @@ export function SettingRow({
   label,
   icon,
   hint,
+  said = false,
   control,
   controls,
 }: {
@@ -1580,6 +1612,8 @@ export function SettingRow({
   icon?: ReactNode;
   /** In place of the setting's hint in the window's words, such as one that says what the core found. */
   hint?: ReactNode;
+  /** The page says over its rows why the app can't apply it here, so the row keeps its hint. */
+  said?: boolean;
   controls?: (code: string) => boolean;
   /** `set` settles true once the core saved the value. */
   control?: (
@@ -1653,7 +1687,7 @@ export function SettingRow({
         }
       }
       hint={
-        r.unsupported
+        r.unsupported && !said
           ? x.t(codeKey("value", `SettingUnsupported.${r.unsupported}`), {
               defaultValue: r.unsupported,
             })
@@ -1778,7 +1812,7 @@ const valuesOf = (
 const encoderWays = ["auto", "cpu"] as const;
 
 // The kinds of the settings this window places, for one that ships unset.
-const switches = new Set(["start_at_login", "app_menu_entry"]);
+const switches = new Set(["start_at_login", "app_menu_entry", "browser_extension"]);
 const counts = new Set([
   "load_limit",
   "slots.network",

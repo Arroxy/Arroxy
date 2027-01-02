@@ -33,6 +33,7 @@ const list = (
   expires,
   hosts,
   consentRegions: [],
+  extensionStores: [],
   tools: {},
   refused: refusedPatterns(),
   orders: ordersOf(),
@@ -67,7 +68,7 @@ it("carries the newest list the shipped key checks, from the shipped host and ev
   ).rejects.toThrow("serves no tools list");
 });
 
-it("keeps a release from carrying a list that expires within a week or lets one of yt-dlp's DRM example links through or carries another downloader order than orders.json", () => {
+it("keeps a release from carrying a list that expires within a week or lets one of yt-dlp's DRM example links through or carries another downloader order than orders.json or other stores than extension-stores.json", () => {
   const now = Date.parse("2026-11-18T00:00:00Z");
   expect(carriedProblems(list(1, [], "2026-12-18T00:00:00Z"), now)).toEqual([]);
   const soon = carriedProblems(list(1, [], "2026-11-21T00:00:00Z"), now);
@@ -83,6 +84,10 @@ it("keeps a release from carrying a list that expires within a week or lets one 
     expect(old).toHaveLength(1);
     expect(old[0]).toMatch(/another downloader order than orders\.json/);
   }
+  const taken = { ...list(1, [], "2026-12-18T00:00:00Z"), extensionStores: ["edge"] as const };
+  expect(carriedProblems(taken, now)).toEqual([
+    expect.stringMatching(/than extension-stores\.json/),
+  ]);
 });
 
 it("keeps a release from carrying a list that gives it, on any platform, another tool than the pinned one or a later yt-dlp, one gated for that release counted, but for one that left the list as it was taken back", () => {

@@ -2540,7 +2540,7 @@ it.runIf(process.platform === "win32")(
   },
 );
 
-// Where the OS shows no tray (Linux, `linuxShowsTray`) a hidden start shows the window.
+// Where the OS shows no tray (Linux, `linuxShowsTray`) a hidden start leaves the window in the task bar.
 it.skipIf(process.platform === "linux")(
   "the app started hidden, as a client that opens it asks, lives in the tray with no window until it is opened again",
   async () => {
@@ -2561,11 +2561,11 @@ it.skipIf(process.platform === "linux")(
 );
 
 it.runIf(process.platform === "linux")(
-  "with no tray to live in, the app started hidden shows its window",
+  "with no tray to live in, the app started hidden has a window to reach it by",
   async () => {
     const r = await build("held-step");
     // No session bus, so no tray host answers.
-    const { app, windows } = await launch(r, {
+    const { app } = await launch(r, {
       extra: ["--hidden"],
       env: { DBUS_SESSION_BUS_ADDRESS: "unix:path=/nonexistent" },
     });
@@ -2573,8 +2573,8 @@ it.runIf(process.platform === "linux")(
     await page
       .getByText(shown(fixture.link("file")))
       .first()
-      .waitFor();
-    expect(await windows()).toEqual([{ afterSecondLaunch: false }]);
+      .waitFor({ state: "attached" });
+    expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1);
   },
 );
 

@@ -269,11 +269,12 @@ it("words every source a sign-in's fix can name, the browser with its profile", 
       }>;
     }
   ).members.map((m) => m.fields._tag.literal);
-  expect(kinds).toEqual(["explore", "browser", "file"]);
+  expect(kinds).toEqual(["explore", "browser", "file", "extension"]);
   const source: { readonly [kind: string]: object } = {
     explore: { _tag: "explore" },
     browser: { _tag: "browser", browser: "firefox", profile: "Work" },
     file: { _tag: "file" },
+    extension: { _tag: "extension" },
   };
   const words = (code: string, kind: string) =>
     text(t, "action", {
@@ -288,6 +289,7 @@ it("words every source a sign-in's fix can name, the browser with its profile", 
   expect(words("get_access", "file")).toBe(
     "Get access to youtube in a browser, then export your cookies file",
   );
+  expect(words("sign_in", "extension")).toBe("Sign in to youtube in your browser");
   // No browser picked yet: the fix says to pick one.
   expect(
     text(t, "action", {

@@ -213,8 +213,9 @@ export interface Wanted {
   readonly headers: Readonly<Record<string, string>>;
   readonly size: number;
   readonly connections: Live<number>;
-  // A second's progress: the bytes there, kept ones among them, and the rate.
-  readonly progress: (done: number, rate: number) => Effect.Effect<void>;
+  // A second's progress: the bytes there, kept ones among them, the rate, and
+  // whether its site named `size` itself in this run, in an answer some came of.
+  readonly progress: (done: number, rate: number, served: boolean) => Effect.Effect<void>;
   readonly used: ((u: Used) => Effect.Effect<void>) | undefined;
   // It began the file anew, its site having another version.
   readonly beganAgain: Effect.Effect<void>;
@@ -383,6 +384,11 @@ export const programFor = (w: Wanted): Program => {
         );
         let before: number | undefined;
         let since = 0;
+        // It takes no answer that names another length than it was given, and knows
+        // none after one that names none.  What it goes on from has one before any came.
+        const had = held.has === undefined ? 0 : counted(held.has.stretches);
+        const served = (s: Status) =>
+          Number(s.totalLength) === w.size && Number(s.completedLength) > had;
         for (let n = 0; ; n++) {
           const s = yield* status;
           const done = Number(s.completedLength);
@@ -393,7 +399,7 @@ export const programFor = (w: Wanted): Program => {
           if (s.status === "complete") {
             // What was sent in its place with no length of its own, as a page.
             if (done !== w.size) return yield* stopped("refused", `it ended with ${done} bytes`);
-            yield* w.progress(done, 0);
+            yield* w.progress(done, 0, served(s));
             return;
           }
           if (s.status !== "active" && s.status !== "waiting")
@@ -406,7 +412,7 @@ export const programFor = (w: Wanted): Program => {
               const has = yield* look;
               if (has !== undefined) version = versionOf(has);
             }
-            yield* w.progress(done, since);
+            yield* w.progress(done, since, served(s));
             if (since > 0 && w.used !== undefined)
               yield* w.used({ bytes: since, waited: since >= (share ?? Infinity) * 0.85 });
             since = 0;

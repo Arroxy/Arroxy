@@ -677,6 +677,12 @@ export const GoBackOne = tagged("rollback", {});
 // it: `get` shows it, `edit` resets the parts a person said yes to.  Never
 // found, watched or removed.
 export const ResetOne = tagged("reset_arroxy", {});
+// The person's own Telegram bot, and the web address the core calls as
+// downloads end.  There is one of each, there before it is set up, which `get`
+// and a watch show and `edit` writes.  Never removed: an edit disconnects or
+// clears it.
+export const TelegramBotOne = tagged("telegram_bot", {});
+export const WebhookOne = tagged("webhook", {});
 // The release notes of the running version and of those a person has not
 // been told, and of an update on offer: only `get` takes it.  Never found, watched or written.
 // `language`: the language the client shows, as a BCP 47 tag; the notes come
@@ -795,6 +801,8 @@ export const OneRef = annotate(
     ImportOne,
     GoBackOne,
     ResetOne,
+    TelegramBotOne,
+    WebhookOne,
     NotesOne,
   ]),
   { identifier: "OneRef" },
@@ -854,6 +862,8 @@ export const Ref = annotate(
     ImportOne,
     GoBackOne,
     ResetOne,
+    TelegramBotOne,
+    WebhookOne,
     NotesOne,
   ]),
   { identifier: "Ref" },

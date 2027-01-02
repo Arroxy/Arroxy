@@ -15,6 +15,7 @@ import { useAddFlow } from "@/screens/queue/addFlow";
 import { usePastePane } from "@/screens/queue/pastePane";
 import { eachWords } from "@arroxy/client/formats";
 import { codeKey } from "@arroxy/client/text";
+import { flushSync } from "react-dom";
 import { isPlace } from "@arroxy/contract/base";
 import { listLevel } from "@arroxy/contract/choices";
 import { refKey } from "@arroxy/client/live";
@@ -27,11 +28,26 @@ import {
   useRef,
   useState,
 } from "react";
-import { type More, PaneCommand, type PaneFoot, PaneFooter, SplitButton } from "@/components/pane";
+import {
+  type More,
+  PaneCommand,
+  type PaneFoot,
+  PaneFooter,
+  type PaneHead,
+  SplitButton,
+} from "@/components/pane";
 import { keysOf } from "@/commands/dispatch";
 import { useEdit } from "@/view/edit";
 import { clearKept, keptNow, useKept } from "@/view/kept";
-import { ChevronLeft, ChevronRight, Download, Hand, ListPlus } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Hand,
+  LayoutDashboard,
+  ListPlus,
+  RotateCcw,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { PathEnd } from "@/components/coded";
 import { Hinted, isCut } from "@/components/hint";
@@ -52,7 +68,8 @@ import type { Asked } from "@/view/choiceEditor";
 import { SeveralField, TemplateField } from "@/screens/choices/fields";
 import { useLayerName, useValueText } from "@/screens/choices/words";
 import { type Draft } from "@/view/choices";
-import { ChoiceEditor } from "@/screens/choices/ChoiceEditor";
+import { type Among, ChoiceEditor } from "@/screens/choices/ChoiceEditor";
+import { useChooseOrder } from "@/view/chooseOrder";
 import {
   arroxys,
   beneathFrom,
@@ -87,7 +104,14 @@ import { Spinner } from "@/components/ui/spinner";
 import { SaveOffer } from "@/screens/choices/SaveOffer";
 import { useTaskDetail } from "@/view/detail";
 import { useMakeDefault } from "@/view/makeDefault";
-import { FormatsPicker, type FormatsPickerProps, pickedLine, TracksPicker } from "./FormatsPicker";
+import {
+  FormatsHead,
+  FormatsPicker,
+  type FormatsPickerProps,
+  formatsIn,
+  pickedLine,
+  TracksPicker,
+} from "./FormatsPicker";
 import { NameField, type PlannedName } from "./NameField";
 import { PartPicker } from "./PartPicker";
 import { MissingPicker } from "./MissingPicker";
@@ -251,9 +275,10 @@ export function QuestionView({
   /**
    * Puts the question's body and its answer's footer on screen: the pane's
    * frame, or `inlineFrame` under the question. With no footer, while the core
-   * composes the question, the frame shows its own.
+   * composes the question, the frame shows its own. `head`: what the
+   * question puts in the pane's header, which a place without one leaves out.
    */
-  frame: (body: ReactNode, foot?: PaneFoot) => ReactNode;
+  frame: (body: ReactNode, foot?: PaneFoot, head?: PaneHead) => ReactNode;
   /** The other actions of whose question it is, on the answer's arrow beside its own. */
   others?: ReadonlyArray<More>;
 }) {
@@ -307,6 +332,10 @@ export function QuestionView({
   // Undo remounts the pickers at the preselection.
   const [round, setRound] = useState(0);
   const [choicesOpen, setChoicesOpen] = useState(false);
+  const [whole, setWhole] = useState<boolean>();
+  const [arrange, setArrange] = useState(false);
+  const { back: usualOrder } = useChooseOrder();
+  const arrangeTitle = useRef<HTMLHeadingElement>(null);
   const set = (i: number) => (p: Pick) => setPicks(Object.assign([...picks], { [i]: p }));
   // A choice changed after formats were picked that steers what the core picks
   // picks them again (`repicks`): the picture's exact format goes, a sound
@@ -840,6 +869,7 @@ export function QuestionView({
       setSized(undefined);
     },
   });
+  const arrangeButton = useRef<HTMLButtonElement>(null);
   const undo = () => {
     setByName({});
     setForAll(undefined);
@@ -1025,6 +1055,75 @@ export function QuestionView({
   const leftover = (quiet ? review : review.filter(({ p }) => !drawn(p))).filter(
     ({ i }) => !(partPicked && i === cutAt),
   );
+  // "Part to download", the prompt `p` at `i`.
+  const partPicker = (p: ChoicePrompt, i: number) => (
+    <PartPicker
+      key={i}
+      name={x.t(codeKey("value", "ChoiceKey.section.range"))}
+      offer={q.offer}
+      current={partNow}
+      typed={picks[i]?.state as never}
+      cut={
+        cutAt >= 0 && q.prompts[cutAt]?._tag === "choice"
+          ? {
+              exact:
+                (picks[cutAt]
+                  ? picks[cutAt].value
+                  : (q.prompts[cutAt] as ChoicePrompt).preselected) === "exact",
+              set: (exact) => set(cutAt)({ value: exact ? "exact" : "keyframes" }),
+            }
+          : undefined
+      }
+      refused={partRefused}
+      size={partPicked ? ofNow?.size : undefined}
+      // A paste's saved answer can't turn a part off, so there a clip's stays.
+      stays={save ? partGiven : undefined}
+      onPick={(a) =>
+        set(i)(
+          a.value === undefined && !a.blocked && !save
+            ? { ...a, value: wholeOver(p.preselected) }
+            : a,
+        )
+      }
+      // The part and its cut in one write: two would each start from the same picks.
+      onWhole={() => {
+        const whole = wholeOver(p.preselected);
+        setPicks(
+          Object.assign([...picks], {
+            [i]: whole === undefined ? undefined : { value: whole },
+            ...(cutAt >= 0 ? { [cutAt]: undefined } : {}),
+          }),
+        );
+      }}
+    />
+  );
+  const partAt =
+    layout.open.find((i) => {
+      const p = q.prompts[i]!;
+      return p._tag === "choice" && p.choice === "section.range" && !p.options;
+    }) ?? -1;
+  // Video or Audio only over the formats: the same answer, or change of the download's own layer,
+  // as its row below makes.
+  const kindSwitch = () => {
+    const at = choiceAt("kind");
+    const p = q.prompts[at];
+    if (p?._tag === "choice")
+      return {
+        value: picks[at] ? picks[at].value : suggestedOf(p, q.prompts, picks),
+        set: (v: unknown) => answerRow(at, "kind", v),
+      };
+    if (keep === undefined) return undefined;
+    const planned = (drafted ?? q.plan?.planned[0])?.choices as
+      | { readonly kind?: { readonly value?: unknown } }
+      | undefined;
+    return {
+      value: planned?.kind?.value,
+      set: (v: unknown) => {
+        repick([{ key: "kind", value: v }]);
+        void edit([{ ref: { _tag: "task", id: keep }, patch: { choices: { kind: v } } } as never]);
+      },
+    };
+  };
   // The formats picker, while the question shows it: its footer says what Download makes.
   const picker: FormatsPickerProps | undefined =
     formatsPrompt && layout.open.includes(formatsAt)
@@ -1051,14 +1150,77 @@ export function QuestionView({
           acts: answerActs,
           onChoices: setChoices,
           codec: codecOf(),
+          kind: kindSwitch(),
+          part: partAt < 0 ? undefined : partPicker(q.prompts[partAt] as ChoicePrompt, partAt),
         }
       : undefined;
   const picked = picker && pickedLine(x, picker);
+  const formatBlocks = picker && formatsIn(x, picker);
+  // Told once, as the formats first show, since the codec buttons move the profile's pick, and a
+  // press on one must not move the blocks.
+  if (formatBlocks !== undefined && whole === undefined) setWhole(formatBlocks.whole);
+  // The download's choices stand last, as they are longer than the rest, unless the person put them
+  // among the formats: nothing else the question asks is pushed out of sight.
+  const choicesShow = own !== undefined && !(pastedList && !askedAt.length);
+  // The blocks can be put in order wherever the panel holds more than a file's few.
+  const canArrange = choicesShow && !isFile;
+  const arranging = arrange && canArrange;
   // With a profile for all of them, the choices about items asked are still offered, and say
   // that only what is changed here holds over that profile: see `forAll`.
   const readsProfile =
     forAll !== undefined &&
     [...layout.open, ...layout.review].some((i) => profileGives(q.prompts[i]));
+  // What leaves it takes the focus back to the button that opened it, which the header draws again.
+  const stopArranging = () => {
+    flushSync(() => setArrange(false));
+    arrangeButton.current?.focus();
+  };
+  const arrangingFoot: PaneFoot = {
+    note: usualOrder ? (
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => {
+          // The button goes with the change; the heading stays.
+          arrangeTitle.current?.focus();
+          usualOrder();
+        }}
+      >
+        <RotateCcw aria-hidden />
+        {x.t("arrange.back")}
+      </Button>
+    ) : (
+      x.t("arrange.saved")
+    ),
+    actions: (
+      <Button size="sm" onClick={stopArranging}>
+        {x.t("arrange.done")}
+      </Button>
+    ),
+  };
+  const head: PaneHead | undefined = arranging
+    ? { onEscape: stopArranging, backLabel: x.t("pane.backTo", { screen: x.t("details.label") }) }
+    : canArrange
+      ? {
+          extra: (
+            <Button
+              ref={arrangeButton}
+              size="sm"
+              variant="outline"
+              className="shrink-0 border-primary/60 text-primary"
+              onClick={() => {
+                // The button goes as the view opens: the view's heading takes the focus, and is read out.
+                flushSync(() => setArrange(true));
+                arrangeTitle.current?.focus();
+              }}
+            >
+              <LayoutDashboard aria-hidden />
+              <span className="@min-[30rem]/head:hidden">{x.t("arrange.short")}</span>
+              <span className="hidden @min-[30rem]/head:inline">{x.t("arrange.button")}</span>
+            </Button>
+          ),
+        }
+      : undefined;
   const reviewChanged = leftover.some(({ i }) => changed.includes(i));
   // Next's answer puts another button in its place, which a double-click's
   // second press, opening a menu, or its click would act on unseen.
@@ -1066,323 +1228,189 @@ export function QuestionView({
     if (e.detail > 1) e.stopPropagation();
   };
   const first = { onMouseDownCapture: alone, onClickCapture: alone };
-  const foot: PaneFoot = holds
-    ? {
-        note: problem ? (
-          <span role="alert" className="text-destructive">
-            {problem}
-          </span>
-        ) : goesOn && whyHeld !== undefined ? (
-          <span role="status" className="text-destructive">
-            {whyHeld}
-          </span>
-        ) : goesOn ? undefined : (
-          x.t("question.heldForPaste")
-        ),
-        actions: (
-          <span className="contents" {...first}>
-            <Button size="sm" variant={goesOn ? "outline" : "default"} onClick={onBack}>
-              <ChevronLeft className="rtl:-scale-x-100" aria-hidden />
-              {x.t("question.backToPaste")}
-            </Button>
-            {goesOn ? (
-              <Button
-                size="sm"
-                disabled={held || sending}
-                focusableWhenDisabled={sending}
-                aria-busy={sending || undefined}
-                onClick={() => void download(false)}
-              >
-                {x.t("question.next")}
-              </Button>
-            ) : null}
-          </span>
-        ),
-      }
-    : asking
-      ? { note: ask.words, actions: ask.buttons }
-      : {
-          // What Download makes while the formats show, with what else the pane has to say
-          // under it, else that, else what a list's downloads are made as, else when the
-          // question was asked.
-          note:
-            stacked(
-              picked !== undefined ? (
-                <span className="text-foreground" aria-live="polite">
-                  {picked}
-                </span>
-              ) : undefined,
-              problem ? (
-                <span role="alert" className="text-destructive">
-                  {problem}
-                </span>
-              ) : whyHeld !== undefined ? (
-                <span id={heldId} role="status" className="text-destructive">
-                  {whyHeld}
-                </span>
-              ) : copy ? (
-                <span role="status">
-                  <VerdictNote
-                    v={{ _tag: "in_downloads", task: copy.of }}
-                    show={(task) => go("queue", { task })}
-                    again={
-                      copy.again && !sending ? () => void downloadAgain(copy.again!) : undefined
-                    }
-                    againText={copy.again && actionText(copy.again)}
-                  />
-                </span>
-              ) : planFailed && added !== 0 ? (
-                <span className="flex flex-col items-start gap-1.5">
-                  <span role="alert">{x.t("question.planFailed")}</span>
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    disabled={draftWait.waiting}
-                    onClick={draftWait.retry}
-                  >
-                    {x.t("choices.askAgain")}
-                  </Button>
-                </span>
-              ) : per?.length ? (
-                <ProfileCounts
-                  lang={x.lang}
-                  more={(left) => x.t("chooser.moreProfiles", { count: left })}
-                  // A removed profile's name went with it, so two read as one.
-                  groups={per
-                    .filter((g, i) => !g.gone || per.findIndex((h) => h.gone) === i)
-                    .map((g) => {
-                      if (g.gone) return { text: x.t("chooser.profileGone"), count: g.count };
-                      const named = g.rest ? base : g.profile;
-                      const name = named === undefined ? "" : profileNameOf(x.t, s.profiles, named);
-                      return {
-                        count: g.count,
-                        text:
-                          g.count !== undefined
-                            ? x.t("chooser.withProfile", { count: g.count, profile: name })
-                            : g.rest
-                              ? x.t("chooser.restWithProfile", { profile: name })
-                              : x.t("chooser.someWithProfile", { profile: name }),
-                      };
-                    })}
-                />
-              ) : added === 0 ? (
-                x.t("question.nothingYet")
-              ) : drafted?.each && !planFailed ? (
-                <EachLine text={x.joined(eachWords(x.t, drafted.each), ", ")} />
-              ) : undefined,
-            ) ?? (quiet ? undefined : x.t("question.asked", { when: x.relative(q.opened) })),
+  const foot: PaneFoot = arranging
+    ? arrangingFoot
+    : holds
+      ? {
+          note: problem ? (
+            <span role="alert" className="text-destructive">
+              {problem}
+            </span>
+          ) : goesOn && whyHeld !== undefined ? (
+            <span role="status" className="text-destructive">
+              {whyHeld}
+            </span>
+          ) : goesOn ? undefined : (
+            x.t("question.heldForPaste")
+          ),
           actions: (
-            <span ref={downloadAt} className="contents" {...first}>
-              <SplitButton
-                label={
-                  <>
-                    {sending ? (
-                      <Spinner aria-hidden className="size-3" />
-                    ) : goesOn ? null : (
-                      <Download aria-hidden />
-                    )}
-                    {goesOn
-                      ? x.t("question.next")
-                      : counted !== undefined
-                        ? x.t("question.addEntries", {
-                            count: counted,
-                            entryWord: prompt?.list.entryWord ?? "items",
-                          })
-                        : again
-                          ? actionText(again)
-                          : x.t("question.download")}
-                    {answer?.size?.ask && answer.size.count !== undefined ? "…" : null}
-                  </>
-                }
-                disabled={held}
-                why={whyHeld}
-                describedBy={whyHeld !== undefined && !problem ? heldId : undefined}
-                busy={sending}
-                onClick={() => void download(false)}
-                hint={{
-                  text: x.t(goesOn ? "question.next" : "command.paneDownload"),
-                  keys: keysOf("pane.download"),
-                }}
-                moreLabel={x.t("question.moreWays")}
-                more={[
-                  ...(paused
-                    ? [
-                        {
-                          key: "paused",
-                          label: again ? actionText(paused) : x.t("question.addPaused"),
-                          icon: <ListPlus aria-hidden />,
-                          hint: x.t("question.pausedHint", { many: prompt ? "yes" : "no" }),
-                          disabled: sending || held,
-                          onClick: () => void download(false, paused),
-                        },
-                      ]
-                    : []),
-                  // A pasted link's chooser has no task of its own to pause, start or
-                  // remove and no question to refuse: adding paused is its other way.
-                  ...(quiet ? [] : others),
-                  ...(discard && !quiet
-                    ? [
-                        {
-                          key: "discard",
-                          label: x.t("question.discard"),
-                          hint: x.t("question.discardHint"),
-                          ends: true,
-                          disabled: sending,
-                          onClick: () => {
-                            // The view closes at once, so a toast says one that didn't go through.
-                            void unsaved(s.send(discard)).then(
-                              (why) => why && s.toast(unsavedToast(why)),
-                            );
-                            done();
-                          },
-                        },
-                      ]
-                    : []),
-                ]}
-              />
+            <span className="contents" {...first}>
+              <Button size="sm" variant={goesOn ? "outline" : "default"} onClick={onBack}>
+                <ChevronLeft className="rtl:-scale-x-100" aria-hidden />
+                {x.t("question.backToPaste")}
+              </Button>
+              {goesOn ? (
+                <Button
+                  size="sm"
+                  disabled={held || sending}
+                  focusableWhenDisabled={sending}
+                  aria-busy={sending || undefined}
+                  onClick={() => void download(false)}
+                >
+                  {x.t("question.next")}
+                </Button>
+              ) : null}
             </span>
           ),
-        };
-  return frame(
-    // Right under the header, with nothing said above it, the header's border is its top.
-    <div className={cn("flex flex-col gap-4 border-t p-3 [:empty+&]:border-t-0")} key={round}>
-      {/* Download's key works anywhere in the pane, its fields and rows included, while the button would; held for the paste, only Next has it. */}
-      <PaneCommand
-        id="pane.download"
-        run={() => void download(false)}
-        enabled={() => (!holds || goesOn) && !!answer && !held && !sending && asking === undefined}
-      />
-      {nameAt < 0 ? null : (
-        <NameField
-          typed={(picks[nameAt]?.value as { readonly text?: string } | undefined)?.text}
-          planned={
-            planFailed
-              ? undefined
-              : (drafted?.names.find((n) => n.output === "media") as PlannedName | undefined)
-          }
-          waiting={draftWait.waiting}
-          set={(text) =>
-            setPicks(
-              Object.assign([...picks], {
-                [nameAt]: text === undefined ? undefined : { value: { text } },
-              }),
-            )
-          }
-        />
-      )}
-      {askedAt.length ? (
-        // What to do, never how many choices: each is filled with its suggestion already.
-        <p className="flex items-start gap-2 text-sm">
-          <Hand aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
-          <span>{x.t(picker ? "question.pickQuality" : "question.checkChoices")}</span>
-        </p>
-      ) : null}
-      {q.prompts.map((p, i) =>
-        // A file's name is the field above, never a pattern too.
-        !layout.open.includes(i) ||
-        (isFile && i === nameAt) ||
-        // Nor what to do with a list's entries of no such kind, once another kind is picked.
-        (p._tag === "missing" &&
-          p.entries !== undefined &&
-          picks[i] === undefined &&
-          (answerSlot("kind") ?? p.kind) !== p.kind) ? null : (
-          <div key={i} className="contents">
-            {p._tag === "unknown" ? (
-              <p key={i} className="text-sm">
-                {p.message ?? p.tag}
-              </p>
-            ) : p._tag === "missing" ? (
-              <MissingPicker
-                key={i}
-                p={p}
-                value={picks[i]?.value}
-                onPick={(value) => set(i)({ value })}
-              />
-            ) : p._tag === "entries" && !p.howMany ? (
-              <EntryList
-                key={i}
-                p={p}
-                start={picks[i] as EntriesPick | undefined}
-                onPick={set(i)}
-                looks={looks}
-                onLook={look}
-                listTo={(to) => listMore && look(listMore, to)}
-                lookBusy={moreBusy}
-                base={base}
-                onBase={setBase}
-                onBar={pastedList}
-                screened={planFailed ? undefined : screened}
-              />
-            ) : p._tag === "entries" ? (
-              <HowMany
-                key={i}
-                p={p}
-                start={picks[i] as HowManyPick | undefined}
-                onPick={set(i)}
-                preset={composed(i)}
-              />
-            ) : p.choice === "quality.formats" && picker ? (
-              <FormatsPicker key={i} {...picker} />
-            ) : p.choice === "section.range" && !p.options ? (
-              <PartPicker
-                key={i}
-                name={x.t(codeKey("value", "ChoiceKey.section.range"))}
-                offer={q.offer}
-                current={partNow}
-                typed={picks[i]?.state as never}
-                cut={
-                  cutAt >= 0 && q.prompts[cutAt]?._tag === "choice"
-                    ? {
-                        exact:
-                          (picks[cutAt]
-                            ? picks[cutAt].value
-                            : (q.prompts[cutAt] as ChoicePrompt).preselected) === "exact",
-                        set: (exact) => set(cutAt)({ value: exact ? "exact" : "keyframes" }),
+        }
+      : asking
+        ? { note: ask.words, actions: ask.buttons }
+        : {
+            // What Download makes while the formats show, with what else the pane has to say
+            // under it, else that, else what a list's downloads are made as, else when the
+            // question was asked.
+            note:
+              stacked(
+                picked !== undefined ? (
+                  <span className="text-foreground" aria-live="polite">
+                    {picked}
+                  </span>
+                ) : undefined,
+                problem ? (
+                  <span role="alert" className="text-destructive">
+                    {problem}
+                  </span>
+                ) : whyHeld !== undefined ? (
+                  <span id={heldId} role="status" className="text-destructive">
+                    {whyHeld}
+                  </span>
+                ) : copy ? (
+                  <span role="status">
+                    <VerdictNote
+                      v={{ _tag: "in_downloads", task: copy.of }}
+                      show={(task) => go("queue", { task })}
+                      again={
+                        copy.again && !sending ? () => void downloadAgain(copy.again!) : undefined
                       }
-                    : undefined
-                }
-                refused={partRefused}
-                size={partPicked ? ofNow?.size : undefined}
-                // A paste's saved answer can't turn a part off, so there a clip's stays.
-                stays={save ? partGiven : undefined}
-                onPick={(a) =>
-                  set(i)(
-                    a.value === undefined && !a.blocked && !save
-                      ? { ...a, value: wholeOver(p.preselected) }
-                      : a,
-                  )
-                }
-                // The part and its cut in one write: two would each start from the same picks.
-                onWhole={() => {
-                  const whole = wholeOver(p.preselected);
-                  setPicks(
-                    Object.assign([...picks], {
-                      [i]: whole === undefined ? undefined : { value: whole },
-                      ...(cutAt >= 0 ? { [cutAt]: undefined } : {}),
-                    }),
-                  );
-                }}
-              />
-            ) : p.choice === "subtitles.tracks" ? (
-              // Inside the formats picker where the question asks the formats too.
-              formatsAt >= 0 ? null : (
-                <TracksPicker
-                  key={i}
-                  tracks={p}
-                  planned={q.plan?.planned[0]}
-                  drafted={drafted}
-                  value={answerValue}
-                  slot={answerSlot}
-                  acts={answerActs}
-                  onChoices={setChoices}
+                      againText={copy.again && actionText(copy.again)}
+                    />
+                  </span>
+                ) : planFailed && added !== 0 ? (
+                  <span className="flex flex-col items-start gap-1.5">
+                    <span role="alert">{x.t("question.planFailed")}</span>
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      disabled={draftWait.waiting}
+                      onClick={draftWait.retry}
+                    >
+                      {x.t("choices.askAgain")}
+                    </Button>
+                  </span>
+                ) : per?.length ? (
+                  <ProfileCounts
+                    lang={x.lang}
+                    more={(left) => x.t("chooser.moreProfiles", { count: left })}
+                    // A removed profile's name went with it, so two read as one.
+                    groups={per
+                      .filter((g, i) => !g.gone || per.findIndex((h) => h.gone) === i)
+                      .map((g) => {
+                        if (g.gone) return { text: x.t("chooser.profileGone"), count: g.count };
+                        const named = g.rest ? base : g.profile;
+                        const name =
+                          named === undefined ? "" : profileNameOf(x.t, s.profiles, named);
+                        return {
+                          count: g.count,
+                          text:
+                            g.count !== undefined
+                              ? x.t("chooser.withProfile", { count: g.count, profile: name })
+                              : g.rest
+                                ? x.t("chooser.restWithProfile", { profile: name })
+                                : x.t("chooser.someWithProfile", { profile: name }),
+                        };
+                      })}
+                  />
+                ) : added === 0 ? (
+                  x.t("question.nothingYet")
+                ) : drafted?.each && !planFailed ? (
+                  <EachLine text={x.joined(eachWords(x.t, drafted.each), ", ")} />
+                ) : undefined,
+              ) ?? (quiet ? undefined : x.t("question.asked", { when: x.relative(q.opened) })),
+            actions: (
+              <span ref={downloadAt} className="contents" {...first}>
+                <SplitButton
+                  label={
+                    <>
+                      {sending ? (
+                        <Spinner aria-hidden className="size-3" />
+                      ) : goesOn ? null : (
+                        <Download aria-hidden />
+                      )}
+                      {goesOn
+                        ? x.t("question.next")
+                        : counted !== undefined
+                          ? x.t("question.addEntries", {
+                              count: counted,
+                              entryWord: prompt?.list.entryWord ?? "items",
+                            })
+                          : again
+                            ? actionText(again)
+                            : x.t("question.download")}
+                      {answer?.size?.ask && answer.size.count !== undefined ? "…" : null}
+                    </>
+                  }
+                  disabled={held}
+                  why={whyHeld}
+                  describedBy={whyHeld !== undefined && !problem ? heldId : undefined}
+                  busy={sending}
+                  onClick={() => void download(false)}
+                  hint={{
+                    text: x.t(goesOn ? "question.next" : "command.paneDownload"),
+                    keys: keysOf("pane.download"),
+                  }}
+                  moreLabel={x.t("question.moreWays")}
+                  more={[
+                    ...(paused
+                      ? [
+                          {
+                            key: "paused",
+                            label: again ? actionText(paused) : x.t("question.addPaused"),
+                            icon: <ListPlus aria-hidden />,
+                            hint: x.t("question.pausedHint", { many: prompt ? "yes" : "no" }),
+                            disabled: sending || held,
+                            onClick: () => void download(false, paused),
+                          },
+                        ]
+                      : []),
+                    // A pasted link's chooser has no task of its own to pause, start or
+                    // remove and no question to refuse: adding paused is its other way.
+                    ...(quiet ? [] : others),
+                    ...(discard && !quiet
+                      ? [
+                          {
+                            key: "discard",
+                            label: x.t("question.discard"),
+                            hint: x.t("question.discardHint"),
+                            ends: true,
+                            disabled: sending,
+                            onClick: () => {
+                              // The view closes at once, so a toast says one that didn't go through.
+                              void unsaved(s.send(discard)).then(
+                                (why) => why && s.toast(unsavedToast(why)),
+                              );
+                              done();
+                            },
+                          },
+                        ]
+                      : []),
+                  ]}
                 />
-              )
-            ) : (
-              <ChoicePicker key={i} p={p} value={picks[i]?.value} onPick={set(i)} />
-            )}
-          </div>
-        ),
-      )}
+              </span>
+            ),
+          };
+  // What the panel says over the download's choices, wherever they stand.
+  const overChoices = (
+    <>
       {leftover.length && !quiet ? (
         <section aria-labelledby={choicesId}>
           <h3 id={choicesId}>
@@ -1435,10 +1463,149 @@ export function QuestionView({
             : x.t("chooser.readsGone")}
         </p>
       ) : null}
-      {/* Last, as it is longer than the rest: nothing else the question asks is pushed out of sight. */}
-      {pastedList && !askedAt.length ? null : (
+    </>
+  );
+  return frame(
+    // Right under the header, with nothing said above it, the header's border is its top.
+    <div className={cn("flex flex-col gap-4 border-t p-3 [:empty+&]:border-t-0")} key={round}>
+      {/* Download's key works anywhere in the pane, its fields and rows included, while the button would; held for the paste, only Next has it. */}
+      <PaneCommand
+        id="pane.download"
+        run={() => void download(false)}
+        enabled={() =>
+          (!holds || goesOn) && !!answer && !held && !sending && asking === undefined && !arranging
+        }
+      />
+      {arranging ? (
+        <div>
+          <h3 ref={arrangeTitle} tabIndex={-1} className="text-sm font-semibold outline-none">
+            {x.t("arrange.title")}
+          </h3>
+          <p className="text-xs text-muted-foreground">{x.t("arrange.hint")}</p>
+        </div>
+      ) : null}
+      {/* Out of sight while the blocks are put in order, and as the person left it after. */}
+      <div className={arranging ? "hidden" : "contents"}>
+        {nameAt < 0 ? null : (
+          <NameField
+            typed={(picks[nameAt]?.value as { readonly text?: string } | undefined)?.text}
+            planned={
+              planFailed
+                ? undefined
+                : (drafted?.names.find((n) => n.output === "media") as PlannedName | undefined)
+            }
+            waiting={draftWait.waiting}
+            set={(text) =>
+              setPicks(
+                Object.assign([...picks], {
+                  [nameAt]: text === undefined ? undefined : { value: { text } },
+                }),
+              )
+            }
+          />
+        )}
+        {askedAt.length ? (
+          // What to do, never how many choices: each is filled with its suggestion already.
+          <p className="flex items-start gap-2 text-sm">
+            <Hand aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+            <span>{x.t(picker ? "question.pickQuality" : "question.checkChoices")}</span>
+          </p>
+        ) : null}
+        {q.prompts.map((p, i) =>
+          // A file's name is the field above, never a pattern too.
+          !layout.open.includes(i) ||
+          (isFile && i === nameAt) ||
+          // Nor what to do with a list's entries of no such kind, once another kind is picked.
+          (p._tag === "missing" &&
+            p.entries !== undefined &&
+            picks[i] === undefined &&
+            (answerSlot("kind") ?? p.kind) !== p.kind) ? null : (
+            <div key={i} className="contents">
+              {p._tag === "unknown" ? (
+                <p key={i} className="text-sm">
+                  {p.message ?? p.tag}
+                </p>
+              ) : p._tag === "missing" ? (
+                <MissingPicker
+                  key={i}
+                  p={p}
+                  value={picks[i]?.value}
+                  onPick={(value) => set(i)({ value })}
+                />
+              ) : p._tag === "entries" && !p.howMany ? (
+                <EntryList
+                  key={i}
+                  p={p}
+                  start={picks[i] as EntriesPick | undefined}
+                  onPick={set(i)}
+                  looks={looks}
+                  onLook={look}
+                  listTo={(to) => listMore && look(listMore, to)}
+                  lookBusy={moreBusy}
+                  base={base}
+                  onBase={setBase}
+                  onBar={pastedList}
+                  screened={planFailed ? undefined : screened}
+                />
+              ) : p._tag === "entries" ? (
+                <HowMany
+                  key={i}
+                  p={p}
+                  start={picks[i] as HowManyPick | undefined}
+                  onPick={set(i)}
+                  preset={composed(i)}
+                />
+              ) : p.choice === "quality.formats" && picker ? (
+                // In one order with the download's choices, where the panel has them.
+                choicesShow || formatBlocks === undefined ? null : (
+                  <div key={i} className="flex flex-col gap-4">
+                    <FormatsHead {...picker} />
+                    <FormatsPicker
+                      {...picker}
+                      blocks={formatBlocks.blocks.toSorted((a, b) =>
+                        whole ? Number(b.id === "together") - Number(a.id === "together") : 0,
+                      )}
+                    />
+                  </div>
+                )
+              ) : p.choice === "section.range" && !p.options ? (
+                // Among the formats picker's sections where the question asks the formats too.
+                picker ? null : (
+                  partPicker(p, i)
+                )
+              ) : p.choice === "subtitles.tracks" ? (
+                // Inside the formats picker where the question asks the formats too.
+                formatsAt >= 0 ? null : (
+                  <TracksPicker
+                    key={i}
+                    tracks={p}
+                    planned={q.plan?.planned[0]}
+                    drafted={drafted}
+                    value={answerValue}
+                    slot={answerSlot}
+                    acts={answerActs}
+                    onChoices={setChoices}
+                  />
+                )
+              ) : (
+                <ChoicePicker key={i} p={p} value={picks[i]?.value} onPick={set(i)} />
+              )}
+            </div>
+          ),
+        )}
+        {choicesShow ? null : overChoices}
+      </div>
+      {!choicesShow ? null : (
         <TaskChoices
           id={keep}
+          formats={{
+            blocks: formatBlocks?.blocks ?? [],
+            whole: whole === true,
+            head: picker && <FormatsHead {...picker} />,
+            draw: (blocks) => picker && <FormatsPicker {...picker} blocks={blocks} />,
+            arranging,
+          }}
+          over={overChoices}
           asked={askedAt.length ? asked : undefined}
           unasked={unasked}
           skip={isFile ? allButPlace : formatsAt >= 0 ? pickerKeys : undefined}
@@ -1472,6 +1639,7 @@ export function QuestionView({
       )}
     </div>,
     foot,
+    head,
   );
 }
 
@@ -1527,6 +1695,10 @@ type AnswerChanges = {
 };
 
 type TaskChoicesProps = {
+  /** The question's formats, which stand in one order with the choices. */
+  formats: Omit<Among, "label" | "over">;
+  /** What the question says over the choices. */
+  over: ReactNode;
   /** Whom the choices reach, as the bar's scope names them; unset, what the task's own reach says. */
   downloads: number | "list" | undefined;
   /** Which choice picked the formats again, in words, until they are picked again. */
@@ -1561,6 +1733,8 @@ function TaskChoices({ id, ...rest }: { id: string } & TaskChoicesProps) {
 
 function TaskChoicesOf({
   t: watched,
+  formats,
+  over,
   downloads,
   repicked,
   onRepick,
@@ -1601,14 +1775,9 @@ function TaskChoicesOf({
     const own = t.profileActions?.find((a) => a.code === "back_to_profile");
     if (own) void act(own);
   };
-  return (
-    <section
-      data-long
-      aria-label={x.t(
-        t.choicesReach === "entries" ? "question.choicesOfMany" : "question.choicesOfOne",
-      )}
-      className="flex flex-col gap-3 border-t pt-3"
-    >
+  const changes = (
+    <>
+      {over}
       {/* What changed stands above the rows; the question's answer, while it changes something, speaks for both. */}
       {!answer ? (
         <SaveOffer actions={t.profileActions ?? []} downloads={reach} />
@@ -1630,54 +1799,63 @@ function TaskChoicesOf({
           {repicked}
         </p>
       ) : null}
-      <ChoiceEditor
-        downloads={reach}
-        values={shownValues}
-        onChange={(next) => {
-          const was = shownValues as Record<string, unknown>;
-          const now = next as Record<string, unknown>;
-          const own = layer.values as Record<string, unknown>;
-          // Each row changed here picks again what it steers; one the
-          // picks set goes back to the layer's own value unless edited.
-          onRepick(
-            Object.keys({ ...was, ...now }).flatMap((k) =>
-              JSON.stringify(was[k]) === JSON.stringify(now[k])
-                ? []
-                : [{ key: k as Key, value: now[k] }],
+    </>
+  );
+  return (
+    <ChoiceEditor
+      among={{
+        ...formats,
+        label: x.t(
+          t.choicesReach === "entries" ? "question.choicesOfMany" : "question.choicesOfOne",
+        ),
+        over: changes,
+      }}
+      downloads={reach}
+      values={shownValues}
+      onChange={(next) => {
+        const was = shownValues as Record<string, unknown>;
+        const now = next as Record<string, unknown>;
+        const own = layer.values as Record<string, unknown>;
+        // Each row changed here picks again what it steers; one the
+        // picks set goes back to the layer's own value unless edited.
+        onRepick(
+          Object.keys({ ...was, ...now }).flatMap((k) =>
+            JSON.stringify(was[k]) === JSON.stringify(now[k])
+              ? []
+              : [{ key: k as Key, value: now[k] }],
+          ),
+        );
+        layer.onChange(
+          Object.fromEntries(
+            Object.entries(now).flatMap(([k, v]) =>
+              k in picked && JSON.stringify(v) === JSON.stringify(picked[k as Key])
+                ? own[k] === undefined
+                  ? []
+                  : [[k, own[k]]]
+                : [[k, v]],
             ),
-          );
-          layer.onChange(
-            Object.fromEntries(
-              Object.entries(now).flatMap(([k, v]) =>
-                k in picked && JSON.stringify(v) === JSON.stringify(picked[k as Key])
-                  ? own[k] === undefined
-                    ? []
-                    : [[k, own[k]]]
-                  : [[k, v]],
-              ),
-            ) as Draft,
-          );
-        }}
-        beneath={beneathFrom(
-          layer.answer,
-          layer.plan?.choices as never,
-          null,
-          layerName,
-          undefined,
-          t.handed,
-          // One switch asked alone is no pair: each stands for itself.
-          asked?.[insideSwitch] !== undefined || typeof asked?.[whereRow]?.value === "boolean",
-        )}
-        profileKey={t.readsProfile}
-        notes={notes}
-        makeDefault={makeDefault}
-        asked={asked}
-        unasked={unasked}
-        skip={skip}
-        inactive={inactive}
-        oneItem={t.choicesReach === "task"}
-      />
-    </section>
+          ) as Draft,
+        );
+      }}
+      beneath={beneathFrom(
+        layer.answer,
+        layer.plan?.choices as never,
+        null,
+        layerName,
+        undefined,
+        t.handed,
+        // One switch asked alone is no pair: each stands for itself.
+        asked?.[insideSwitch] !== undefined || typeof asked?.[whereRow]?.value === "boolean",
+      )}
+      profileKey={t.readsProfile}
+      notes={notes}
+      makeDefault={makeDefault}
+      asked={asked}
+      unasked={unasked}
+      skip={skip}
+      inactive={inactive}
+      oneItem={t.choicesReach === "task"}
+    />
   );
 }
 

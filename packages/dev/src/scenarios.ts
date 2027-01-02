@@ -48,7 +48,7 @@ import {
   firstStartHungarian,
   termsAfterUpdate,
 } from "./scenarios/firstStart.ts";
-import { fresh, installed, released } from "./scenarios/fresh.ts";
+import { extension, firstStartExtension, fresh, installed, released } from "./scenarios/fresh.ts";
 import { fullQueue } from "./scenarios/fullQueue.ts";
 import { heldStep } from "./scenarios/heldStep.ts";
 import { dubbedQuestion } from "./scenarios/dubbedQuestion.ts";
@@ -69,6 +69,7 @@ import { pasted } from "./scenarios/pasted.ts";
 import { queueAtScale } from "./scenarios/queueAtScale.ts";
 import { signInWall } from "./scenarios/signInWall.ts";
 import { noPackageManager, ownTools } from "./scenarios/ownTools.ts";
+import { telegramBot } from "./scenarios/telegramBot.ts";
 import { toolNotices } from "./scenarios/toolNotices.ts";
 import {
   pasteToolRetry,
@@ -119,14 +120,17 @@ export interface Programs {
 export const scenarios: Readonly<Record<string, Scenario>> = {
   fresh,
   installed,
+  extension,
   released,
   "first-start": firstStart,
+  "first-start-extension": firstStartExtension,
   "first-start-eea": firstStartEea,
   "first-start-britain": firstStartBritain,
   "first-start-hungarian": firstStartHungarian,
   "terms-after-update": termsAfterUpdate,
   "feedback-intake": feedbackIntake,
   "feedback-failed": feedbackFailed,
+  "telegram-bot": telegramBot,
   "feedback-asked": feedbackAsked,
   "star-asked": starAsked,
   "item-question": itemQuestion,
@@ -238,6 +242,7 @@ export const areas: ReadonlyArray<readonly [area: string, names: ReadonlyArray<s
     ],
   ],
   ["Library", ["library"]],
+  ["Telegram", ["telegram-bot"]],
   [
     "Questions",
     [

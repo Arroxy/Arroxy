@@ -70,6 +70,7 @@ it.effect(
         expires: "2099-01-01T00:00:00Z",
         hosts: [],
         consentRegions: [],
+        extensionStores: [],
         // gallery-dl built only for another computer: Arroxy's own can't be
         // set up here, the one case it offers to install the user's own.
         tools: {

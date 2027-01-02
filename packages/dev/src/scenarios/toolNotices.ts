@@ -27,6 +27,7 @@ export const staleList = (folder: string, tools: Manifest["tools"]) => {
     expires: "2020-01-01T00:00:00Z",
     hosts: [],
     consentRegions: [],
+    extensionStores: [],
     tools,
     refused: [],
     orders: {},

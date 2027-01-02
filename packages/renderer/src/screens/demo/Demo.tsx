@@ -378,7 +378,7 @@ export function DemoAddBar({
         profile={
           <ProfilePicker
             tile
-            profile={{ line, onPick: none, onSite: none }}
+            profile={{ line, onPick: none, onBack: none, onSite: none }}
             downloads={1}
             onOpenChange={none}
           />
@@ -401,7 +401,7 @@ export function DemoAddBar({
         <div data-aim="choose" className="min-w-0">
           <RowTile
             icon={SlidersHorizontal}
-            title={x.t("add.bar.chooseFirst")}
+            title={x.t(empty ? "add.bar.chooseFirst" : "add.bar.chooseFormats")}
             hint={x.t("add.bar.chooseFirstHint")}
             disabled={empty}
           />

@@ -166,6 +166,15 @@ const OPEN_WAIT = "2 minutes";
 export const HIDDEN = "--hidden";
 
 /**
+ * Starts the app's argument that opens its window at a download, whose id
+ * follows at once (`isDownloadId`); first among the arguments, as `HIDDEN` is
+ * and for the same reason.
+ */
+export const AT_DOWNLOAD = "--download=";
+/** Whether this may be a download's id, as a start of the app carries one. */
+export const isDownloadId = (x: string): boolean => /^[\w.-]{1,64}$/.test(x);
+
+/**
  * The `Start` of a client other than the app, on a computer: opens the app
  * hidden in the tray on `dataFolder`, as a user would (ARCHITECTURE.md,
  * Daemon, "Lifetime"), and succeeds once a daemon holds the folder, for

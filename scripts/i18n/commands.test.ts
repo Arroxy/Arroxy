@@ -37,11 +37,12 @@ it("prints a plan and calls no model and writes nothing without --run", async ()
   expect(fs.existsSync(stateFile(base, "fr"))).toBe(false);
   const { deps, lines } = depsOf(base);
   await main(["translate", "fr", "--chunk", "2"], deps);
-  expect(lines.slice(0, 5)).toEqual([
+  expect(lines.slice(0, 6)).toEqual([
     "translate fr (French):",
     "  client: 4 strings, 2 chunks of up to 2",
     "  renderer: 2 strings, 1 chunks of up to 2",
     "  core: 0 strings, 0 chunks of up to 2",
+    "  extension: 0 strings, 0 chunks of up to 2",
     expect.stringMatching(/^ {2}about \d+ tokens in \(characters \/ 3\)$/),
   ]);
 });

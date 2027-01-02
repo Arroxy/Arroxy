@@ -44,7 +44,7 @@ export interface Scenario {
   // Set where the scenario is a core whose first start is still open, which
   // the app's window opens on; every other one ends it as a window does.
   readonly firstStart?: true;
-  // Set where nobody has read what Arroxy is for, so new downloads wait, as on
+  // Set where nobody has read what Arroxy is for, so what its window adds waits, as on
   // one whose first start is open; every other core was told so as it started.
   readonly termsUnread?: true;
   // Set where it builds a paste: its build then speaks as the app's window,

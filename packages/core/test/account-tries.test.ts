@@ -4,6 +4,7 @@
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { Reactivity } from "effect/reactivity";
+import type { SqlClient } from "effect/sql";
 import { SqliteClient } from "@effect/sql-sqlite-node";
 import { makeAccountTries } from "../src/account-tries.ts";
 import { migrations } from "../src/db.ts";
@@ -36,7 +37,7 @@ interface Item {
   readonly said: Map<Name, { readonly opened: boolean; readonly at: number }>;
 }
 
-const walk = (sql: SqliteClient.SqliteClient, seed: number, pages: boolean) =>
+const walk = (sql: SqlClient.SqlClient, seed: number, pages: boolean) =>
   Effect.gen(function* () {
     const next = random(seed);
     const chance = (p: number) => next() < p;

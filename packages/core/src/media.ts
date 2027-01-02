@@ -178,6 +178,9 @@ export interface PassInput {
   // The bytes the output takes, as Tasks reckons the room a pass needs:
   // what a disk the tool filled is asked to have again.
   readonly room: number;
+  // Its one file is the output as it came, byte for byte, whatever else is asked
+  // of it here: the pass only reads what it holds.
+  readonly asItCame?: true;
   readonly made: "video" | "audio" | "picture";
   // Set exactly when the input is a delivered file: the tags that came with
   // the item's own file, as its result's record says (`Passed.own`), or
@@ -1241,7 +1244,8 @@ const soundsOf = (
 // each, the container, whether sound is copied or converted, and what it
 // embeds and cuts.  `none` when one input already is the output: one file
 // holding exactly the streams taken, in the container the choices call
-// for, with nothing to embed or cut.  `lacks` when the inputs hold less than
+// for, with nothing to embed or cut; or any one asked for as it came.
+// `lacks` when the inputs hold less than
 // was asked, with what they do hold (`PassEnded`).  `holds_one` when the
 // output would take the place of a file with more sound tracks than its type
 // holds.  Pure.
@@ -1261,6 +1265,16 @@ export const decide = (
   | Decided
   | { readonly _tag: "holds_one"; readonly container: Container }
   | { readonly _tag: "lacks"; readonly has: ReadonlyArray<string> } => {
+  const [came, ...beside] = input.files;
+  if (input.asItCame === true && came !== undefined && beside.length === 0)
+    return {
+      _tag: "none",
+      // A file of any type, such as a `.mov`, which no pass would write.
+      container: path.extname(came.path).slice(1).toLowerCase() as Container,
+      embedded: { subtitles: [], chapters: false, tags: false, cover: false },
+      cut: {},
+      notices: [],
+    };
   const takes: Array<{ file: number; stream: Stream; part: string }> = [];
   const primary = (l: string) => languageKey(l).split("-")[0];
   // The stream of each part a file holds, whether or not it is taken: by its

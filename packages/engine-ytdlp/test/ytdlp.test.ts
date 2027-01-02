@@ -184,6 +184,7 @@ const probeWith = (
     ffmpeg?: ToolRef;
     watching?: true;
     given?: true;
+    sized?: true;
     walk?: Walk;
     http?: HttpClient.HttpClient;
     scratch?: string;
@@ -220,6 +221,7 @@ const probeWith = (
         ...(opts.own === undefined ? {} : { own: opts.own }),
         ...(opts.watching === undefined ? {} : { watching: opts.watching }),
         ...(opts.given === undefined ? {} : { given: opts.given }),
+        ...(opts.sized === undefined ? {} : { sized: opts.sized }),
         ...(opts.walk === undefined ? {} : { walk: opts.walk }),
       }),
     );
@@ -458,6 +460,45 @@ describe("a link straight to bytes the site gives no media type", () => {
     }),
   );
 });
+
+it.effect(
+  "a link straight to a video or a sound names its size, once asked to, by its site, unless that answers with a page",
+  () =>
+    Effect.gen(function* () {
+      const link = "https://files.example.org/film.mp4";
+      // Less the fields nothing here reads, after what yt-dlp 2026.12.12 printed
+      // for a `film.mp4` a server on this computer sends as `video/mp4`.
+      const info = {
+        _type: "video",
+        extractor_key: "Generic",
+        direct: true,
+        id: "film",
+        title: "film",
+        webpage_url: link,
+        formats: [{ format_id: "0", url: link, ext: "mp4", protocol: "https" }],
+      };
+      let type = "video/mp4";
+      const http = siteAnswering(
+        () =>
+          new Response("x", {
+            status: 206,
+            headers: { "content-range": "bytes 0-4095/80000000", "content-type": type },
+          }),
+      );
+      const sizes = (way: object) =>
+        Effect.map(probeWith({ stdout: [JSON.stringify(info)] }, { link, http, ...way }), (r) =>
+          r.result._tag === "Success" && r.result.value._tag === "probed"
+            ? r.result.value.probed.offer.formats.map((f) => f.size)
+            : r.result,
+        );
+      // As a pasted link is asked, which may lead to a list, and as one item.
+      for (const way of [{ walk: { filters: [] } }, {}])
+        expect(yield* sizes({ ...way, sized: true })).toEqual([80_000_000]);
+      // A page in its place, such as one to sign in, says nothing of the file.
+      type = "text/html";
+      expect(yield* sizes({ sized: true })).toEqual([undefined]);
+    }),
+);
 
 const errorOf = (exit: Exit.Exit<unknown, unknown>) =>
   exit._tag === "Failure" ? Cause.squash(exit.cause) : undefined;
@@ -3761,6 +3802,39 @@ describe("fetch of a range, subtitles and a thumbnail", () => {
         const rated = yield* run(stream({ tbr: 800 }), first);
         expect(rated.progress.map((p) => [p.total, p.estimated])).toEqual([[1_000_000, true]]);
       }),
+  );
+
+  // By this word the browser's own download of the file is given up.
+  it.effect("says the size a file's site named as it sent it, never the one its look-up did", () =>
+    Effect.gen(function* () {
+      const folder = yield* tempFolder;
+      const url = "https://kites.example/plans.zip";
+      const info = {
+        id: "plans",
+        title: "plans",
+        direct: true,
+        webpage_url: url,
+        extractor: "generic",
+        extractor_key: "Generic",
+        ext: "zip",
+        _type: "video",
+        formats: [{ format_id: "0", url, ext: "zip", protocol: "https", filesize: 80_000_000 }],
+      };
+      // A page in its place names no length, or its own.
+      const came = (total: string) =>
+        Effect.map(
+          fetchWith(
+            folder,
+            { stdout: [`ARXPROG {"status": "downloading", "downloaded_bytes": 4096${total}} "0"`] },
+            [{ format: "0", parts: ["file"] }],
+            { info, fresh: true },
+          ),
+          ({ progress }) => progress.map((p) => [p.total, p.served]),
+        );
+      expect(yield* came("")).toEqual([[80_000_000, undefined]]);
+      expect(yield* came(`, "total_bytes": 4096`)).toEqual([[4096, 4096]]);
+      expect(yield* came(`, "total_bytes": 80000000`)).toEqual([[80_000_000, 80_000_000]]);
+    }),
   );
 
   it.effect(

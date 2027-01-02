@@ -73,10 +73,6 @@ const standing = (r: Row) => {
 /** Star on GitHub's own id: dismissing it ends star asks for good. */
 export const STARRED = "star_ask:starred";
 
-/** Whether the person's clients read the asks: an allow-list, since ClientKind is open. */
-export const isPersonsClient = (client: string): boolean =>
-  client === "renderer" || client === "phone";
-
 const isFeedbackMilestone = (n: number) => n === 10 || (n > 0 && n % 100 === 0);
 const isStarMilestone = (n: number) => n === 25 || n === 250;
 

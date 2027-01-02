@@ -9,7 +9,7 @@ import { DropdownMenu, DropdownMenuContent } from "@/components/ui/dropdown-menu
 import { Switch } from "@/components/ui/switch";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { placedAt } from "@/lib/order";
+import { placedAt } from "@arroxy/client/order";
 import { MoveItems } from "@/screens/nav/EntryMenu";
 import { entryIcons } from "@/screens/nav/ScreensNav";
 import {

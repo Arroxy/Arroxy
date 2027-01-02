@@ -343,6 +343,8 @@ export function useAct(task?: string) {
     // The tip's feature, on the page of what Arroxy can do; the call then ends the tip.
     const feature = (a.params as { readonly tip?: Feature } | undefined)?.tip;
     if (a.code === "show_tip" && feature !== undefined) go("canDo", { feature });
+    // How the person's Telegram bot stands, and the way on.
+    if (a.code === "show_telegram") return void go("settings", { settings: "telegram" });
     // What's new, which the side pane lists, with the running version's page at its top.
     if (a.code === "release_notes") return void notesPane.show();
     // A page: in the system browser.

@@ -23,6 +23,7 @@ import {
   requestCount,
   subtitlePartId,
 } from "@arroxy/engine/downloader";
+import { fileOfName } from "@arroxy/engine/files";
 import { audioCodec, kindOfPart, languageTag, partId, videoCodec } from "@arroxy/engine/media";
 import type {
   Catalog,
@@ -374,7 +375,9 @@ const clipOf = (body: Obj): Range | undefined => {
 // The offer and the fetch's data of an item the site described, or
 // undefined for a description it doesn't understand.  A format with a
 // picture carries the picture part, one with sound its language's sound
-// part; one with neither is a document of its own, numbered in order.
+// part; one with neither is a document of its own, numbered in order.  An
+// item that is one such file, of an ending that names one (`fileOfName`), is
+// offered as the file a link leads straight to.
 // Subtitle tracks are parts too, a machine translation among them marked
 // so the core never takes it.
 const probedOf = (
@@ -510,9 +513,15 @@ const probedOf = (
   ];
   const order = { picture: 0, sound: 1, image: 2, document: 2, file: 2, subtitle: 3 } as const;
   const served = [...parts.keys()];
+  const [only, ...others] = kept;
+  const file =
+    only !== undefined && others.length === 0 && documents === 1
+      ? fileOfName(`${title}.${only.ext}`)
+      : undefined;
   return {
     offer: compact<Offer>({
       link: `http://${host}/item/${id}`,
+      file,
       catalog: catalogOf(title, isObj(body["catalog"]) ? body["catalog"] : {}),
       // The picture, then the original sound before the others, then the
       // images and files in the item's order.
@@ -1088,7 +1097,13 @@ const instance = (fs: FileSystem.FileSystem): Instance => ({
                 Effect.gen(function* () {
                   yield* file.writeAll(chunk).pipe(Effect.mapError(unwritten));
                   got += chunk.length;
-                  yield* report.progress({ done: before + got, total: total(), unit: "bytes" });
+                  const size = downloads.length === 1 ? servedSize(res) : undefined;
+                  yield* report.progress({
+                    done: before + got,
+                    total: total(),
+                    unit: "bytes",
+                    ...(size === undefined ? {} : { served: size }),
+                  });
                 }),
               ),
             );

@@ -1,0 +1,1735 @@
+{
+  "manifest": {
+    "name": {
+      "text": "Arroxy",
+      "note": "The browser extension's name, in the browser's list of extensions and its toolbar. A proper name; kept as is."
+    },
+    "description": {
+      "text": "Adds a download button beside videos and hands links to the Arroxy app on this computer, which downloads them.",
+      "note": "One line under the extension's name in the browser's list of extensions. At most 132 characters.",
+      "limit": 132
+    },
+    "command": {
+      "text": "Download from this page with Arroxy",
+      "note": "The name of the extension's one keyboard shortcut, in the browser's own list of shortcuts."
+    }
+  },
+  "menu": {
+    "link": {
+      "text": "Download with Arroxy",
+      "note": "Item of the browser's right-click menu on a link, or on a selection that holds links."
+    },
+    "image": {
+      "text": "Download picture with Arroxy",
+      "note": "Item of the browser's right-click menu on a picture."
+    },
+    "video": {
+      "text": "Download video with Arroxy",
+      "note": "Item of the browser's right-click menu on a video."
+    },
+    "audio": {
+      "text": "Download sound with Arroxy",
+      "note": "Item of the browser's right-click menu on a sound player."
+    },
+    "page": {
+      "text": "Download from this page with Arroxy…",
+      "note": "Item of the browser's right-click menu on an empty part of a page. It opens a window that lists what the page has."
+    }
+  },
+  "bar": {
+    "getting": {
+      "text": "Arroxy is downloading",
+      "note": "Hint of the extension's icon in the browser's toolbar while the app downloads something; a bar in the icon shows how far it is."
+    },
+    "got": {
+      "text": "Arroxy: downloaded. Press to see it",
+      "note": "Hint of the extension's icon in the browser's toolbar once a download ended and the person hasn't looked since; the icon shows a tick. A press opens the list of downloads."
+    }
+  },
+  "button": {
+    "download": {
+      "text": "Download",
+      "note": "The button beside a video on a web page, when the profile it downloads with isn't known. One short word.",
+      "limit": 14
+    },
+    "unsure": {
+      "text": "Download…",
+      "note": "The same button when Arroxy can't tell which video the button is for; a press offers what is on the page. Ends with the ellipsis.",
+      "limit": 16
+    },
+    "opening": {
+      "text": "Opening Arroxy…",
+      "note": "The button while the Arroxy app starts.",
+      "limit": 22
+    },
+    "looking": {
+      "text": "Looking it up",
+      "note": "The button while Arroxy asks the site about the video.",
+      "limit": 20
+    },
+    "line": {
+      "text": "In line",
+      "note": "The button while the download waits for its turn.",
+      "limit": 16
+    },
+    "running": {
+      "text": "Downloading…",
+      "note": "The button while it downloads and nothing says yet how much there is. Ends with the ellipsis.",
+      "limit": 22
+    },
+    "finishing": {
+      "text": "Finishing…",
+      "note": "The button once all of the video is here and its file is being made ready, which takes a moment. Ends with the ellipsis.",
+      "limit": 22
+    },
+    "paused": {
+      "text": "Paused",
+      "note": "The button while the download is paused; a press resumes it.",
+      "limit": 16
+    },
+    "waits": {
+      "text": "Waiting",
+      "note": "The button while the download waits by itself, such as for a site that asked to slow down.",
+      "limit": 16
+    },
+    "person": {
+      "text": "Needs you",
+      "note": "The button when the download waits for the person to do something in Arroxy.",
+      "limit": 18
+    },
+    "failed": {
+      "text": "Try again",
+      "note": "The button when the download stopped; a press tries again.",
+      "limit": 18
+    },
+    "several": {
+      "text": "Choose…",
+      "note": "The button when the link turned out to hold several things; a press opens a window to pick from. Ends with the ellipsis.",
+      "limit": 16
+    },
+    "done": {
+      "text": "Open",
+      "note": "The button once the video is downloaded; a press opens the file.",
+      "limit": 16
+    },
+    "had": {
+      "text": "In Arroxy",
+      "note": "The button when Arroxy already has this video, or has it in its downloads for another reason.",
+      "limit": 18
+    },
+    "closed": {
+      "text": "Arroxy is closed",
+      "note": "The button while the app is closed and this video's download isn't finished. A press opens the app.",
+      "limit": 18
+    },
+    "again": {
+      "text": "Press again",
+      "note": "The button for a moment after a press that wasn't taken, as the button had just moved.",
+      "limit": 18
+    },
+    "saysDownload": {
+      "text": "Download with Arroxy",
+      "note": "What a screen reader and the hint say of the button before a download."
+    },
+    "saysProfile": {
+      "text": "Download with Arroxy: {profile}",
+      "note": "What a screen reader and the hint say of the button before a download; {profile} is a profile's name, such as Best quality."
+    },
+    "saysRunning": {
+      "text": "Downloading, {share}. Pause",
+      "note": "What a screen reader and the hint say while it downloads; {share} is a percentage such as 42%. A press pauses."
+    },
+    "saysRunningOnly": {
+      "text": "Downloading. Pause",
+      "note": "What a screen reader and the hint say while it downloads and nothing says yet how far it is. A press pauses."
+    },
+    "saysFinishing": {
+      "text": "Downloaded. The file is being made ready. Pause",
+      "note": "What a screen reader and the hint say once all of it is here and its file is being made ready. A press pauses."
+    },
+    "saysPaused": {
+      "text": "Paused. Resume",
+      "note": "What a screen reader and the hint say while the download is paused. A press resumes."
+    },
+    "saysDone": {
+      "text": "Downloaded. Open the file",
+      "note": "What a screen reader and the hint say once the video is downloaded. A press opens the file."
+    },
+    "saysThere": {
+      "text": "Already in Arroxy's downloads",
+      "note": "What a screen reader and the hint say when the app is downloading this video for another reason."
+    },
+    "saysClosed": {
+      "text": "The download goes on once Arroxy is open. Open Arroxy",
+      "note": "What a screen reader and the hint say while the app is closed and the download isn't finished. A press opens the app."
+    },
+    "more": {
+      "text": "Other profiles, a part, subtitles",
+      "note": "Hint of the small arrow on the button, which opens the menu of profiles."
+    },
+    "hide": {
+      "text": "Hide this button…",
+      "note": "Hint of the small cross on the button, which opens a menu with where to hide it. Ends with the ellipsis."
+    }
+  },
+  "why": {
+    "sign_in": {
+      "text": "{site} shows this only to signed-in people",
+      "note": "Why a download waits or failed; {site} is the site's address, such as example.com."
+    },
+    "turned_away": {
+      "text": "{site} didn't let Arroxy in",
+      "note": "Why a download waits or failed; {site} is the site's address."
+    },
+    "blocked": {
+      "text": "{site} refused this network",
+      "note": "Why a download waits; {site} is the site's address."
+    },
+    "cooldown": {
+      "text": "{site} asked Arroxy to slow down",
+      "note": "Why a download waits; {site} is the site's address."
+    },
+    "quota": {
+      "text": "{site} allows no more of this for now",
+      "note": "Why a download waits; {site} is the site's address."
+    },
+    "no_answer": {
+      "text": "No answer from {site}",
+      "note": "Why a download waits; {site} is the site's address."
+    },
+    "no_connection": {
+      "text": "Waiting for an internet connection",
+      "note": "Why a download waits."
+    },
+    "folder_full": {
+      "text": "There is no room in its folder",
+      "note": "Why a download waits: the disk is full."
+    },
+    "folder_offline": {
+      "text": "Its folder is on a drive that isn't connected",
+      "note": "Why a download waits."
+    },
+    "link_stopped": {
+      "text": "This link stopped working",
+      "note": "Why a download waits: a new link is needed."
+    },
+    "terms_unread": {
+      "text": "Arroxy first wants you to read what it is for",
+      "note": "Why the first download waits, in Arroxy's own window."
+    },
+    "gone": {
+      "text": "It was removed from {site}",
+      "note": "Why a download failed; {site} is the site's address."
+    },
+    "gone_or_closed": {
+      "text": "{site} won't show this: it may be removed or private",
+      "note": "Why a download failed; {site} is the site's address."
+    },
+    "drm": {
+      "text": "{site} serves this only with copy protection, which Arroxy can't download",
+      "note": "Why a download failed; {site} is the site's address."
+    },
+    "unsupported_link": {
+      "text": "Arroxy found nothing to download at this link",
+      "note": "Why a download failed."
+    },
+    "no_files": {
+      "text": "There is nothing to download at this link",
+      "note": "Why a download failed."
+    },
+    "not_read": {
+      "text": "Arroxy couldn't read this page",
+      "note": "Why a download failed."
+    },
+    "host_not_found": {
+      "text": "{site} wasn't found",
+      "note": "Why a download failed; {site} is the site's address."
+    },
+    "live_not_supported_yet": {
+      "text": "This is live now, which Arroxy can't record yet",
+      "note": "Why a download failed: a live stream."
+    },
+    "age_restricted": {
+      "text": "{site} shows this only to accounts old enough to see it",
+      "note": "Why a download failed; {site} is the site's address."
+    },
+    "members_only": {
+      "text": "{site} shows this only to members",
+      "note": "Why a download failed; {site} is the site's address."
+    },
+    "geo_restricted": {
+      "text": "{site} doesn't show this in your country",
+      "note": "Why a download failed; {site} is the site's address."
+    },
+    "failed": {
+      "text": "The download stopped. Arroxy says why",
+      "note": "Why a download failed, when the extension has no words for the reason."
+    },
+    "waiting": {
+      "text": "It waits. Arroxy says what for",
+      "note": "Why a download waits, when the extension has no words for the reason."
+    },
+    "not_one_video": {
+      "text": "This link isn't a single video",
+      "note": "Why a download stopped: the link leads to several videos, or to a file that is no video."
+    },
+    "ask_first": {
+      "text": "May Arroxy use your {site} sign-in for this?",
+      "note": "Why a download waits, in the extension: Arroxy has a sign-in for the site, but the download was added from another site's page, a private window or another browser, so it asks before it uses the person's account. {site} is the website's name or address."
+    },
+    "browser_sign_in": {
+      "text": "Getting your {site} sign-in from this browser",
+      "note": "Why a download waits, for a few seconds, in the extension. {site} is the website's name or address."
+    },
+    "lacks_subtitles": {
+      "text": "It has no subtitles",
+      "note": "What a download that was to be one kind lacks, after “needs you in Arroxy.” or in the list of downloads; no full stop."
+    },
+    "lacks_transcript": {
+      "text": "It has no captions to make a transcript from",
+      "note": "What a download that was to be one kind lacks, after “needs you in Arroxy.” or in the list of downloads; no full stop."
+    },
+    "lacks_audio": {
+      "text": "It has no sound",
+      "note": "What a download that was to be one kind lacks, after “needs you in Arroxy.” or in the list of downloads; no full stop."
+    },
+    "lacks_video": {
+      "text": "It has no video",
+      "note": "What a download that was to be one kind lacks, after “needs you in Arroxy.” or in the list of downloads; no full stop."
+    },
+    "lacks_images": {
+      "text": "It has no images",
+      "note": "What a download that was to be one kind lacks, after “needs you in Arroxy.” or in the list of downloads; no full stop."
+    },
+    "lacks_documents": {
+      "text": "It has no documents",
+      "note": "What a download that was to be one kind lacks, after “needs you in Arroxy.” or in the list of downloads; no full stop."
+    },
+    "lacks": {
+      "text": "It has nothing of the kind you picked",
+      "note": "What a download that was to be one kind lacks, after “needs you in Arroxy.” or in the list of downloads; no full stop."
+    }
+  },
+  "no": {
+    "off": {
+      "text": "“{switch}” is off in Arroxy. Turn it on there, in the settings under “{page}”.",
+      "note": "Shown when the person turned off browsers in Arroxy's own settings. {switch} is the switch's name in the app and {page} the name of the page it is on, both as the app says them in the same language."
+    },
+    "core_older": {
+      "text": "Arroxy is too old for this extension. Update Arroxy.",
+      "note": "Shown when the app has to be updated."
+    },
+    "extension_older": {
+      "text": "This extension is too old for your Arroxy. Your browser updates it by itself; you can also do it on the browser's page for extensions.",
+      "note": "Shown when the extension has to be updated."
+    },
+    "failed": {
+      "text": "Arroxy couldn't start. Open it to see why.",
+      "note": "Shown when the app failed as it started."
+    },
+    "late": {
+      "text": "Arroxy was opened, but it didn't come up. Open it yourself to see why, then try again.",
+      "note": "Shown when the extension opened the app and after two minutes it still isn't ready."
+    },
+    "not_opened": {
+      "text": "Arroxy couldn't be opened.",
+      "note": "Shown when the extension couldn't start the app."
+    },
+    "closed": {
+      "text": "Arroxy isn't open.",
+      "note": "Shown when something needs the app, which is closed."
+    },
+    "extension_full": {
+      "text": "Your browser has added a lot to Arroxy. Wait until some of it is downloaded.",
+      "note": "Shown when the person added very many downloads from the browser."
+    },
+    "in_downloads": {
+      "text": "It's already in Arroxy's downloads.",
+      "note": "Shown when a link is added a second time."
+    },
+    "size_unconfirmed": {
+      "text": "So many at once is confirmed in Arroxy.",
+      "note": "Shown when a list is so large that the app itself asks first."
+    },
+    "not_for_extensions": {
+      "text": "This link can only be added in Arroxy itself.",
+      "note": "Shown for a link the app takes from no browser extension, such as one to a device at home."
+    },
+    "other": {
+      "text": "Arroxy didn't take this. Open it to see more.",
+      "note": "Shown when the app refused and the extension has no words for the reason."
+    },
+    "stale": {
+      "text": "It has changed in Arroxy meanwhile. Look at it again, then press once more.",
+      "note": "Shown in a window of the extension when what was pressed is no longer offered."
+    },
+    "file_no_file": {
+      "text": "Its file isn't there any more. It was moved or deleted.",
+      "note": "Shown after Open or Show in folder, when the downloaded file is gone."
+    },
+    "file_offline": {
+      "text": "Its file is on a drive that isn't connected.",
+      "note": "Shown after Open or Show in folder."
+    },
+    "file_no_app": {
+      "text": "No app on this computer opens this file, so Arroxy showed its folder.",
+      "note": "Shown after Open."
+    },
+    "file": {
+      "text": "This file couldn't be opened. Open Arroxy to see more.",
+      "note": "Shown after Open or Show in folder, when the extension has no words for the reason."
+    },
+    "no_sign_in": {
+      "text": "Arroxy can't use a sign-in for this site.",
+      "note": "Why the sign-in of a site can't be used."
+    },
+    "not_signed_in": {
+      "text": "You aren't signed in to this site in this browser. Sign in there, then try again.",
+      "note": "Why the sign-in of a site couldn't be used."
+    },
+    "sign_in_unread": {
+      "text": "In Arroxy, sign-ins for this site are off. Change that in Arroxy, under Sites.",
+      "note": "Why the sign-in of a site couldn't be used: the person chose so in Arroxy's settings. Sites is the name of a page of Arroxy's window."
+    },
+    "not_allowed": {
+      "text": "Your browser didn't allow it, so nothing was read.",
+      "note": "The person, or the browser, said no to the browser's own question about cookies."
+    },
+    "tab_gone": {
+      "text": "The page you started from is closed. Open the site again, then try once more.",
+      "note": "Why the sign-in of a site couldn't be used: the extension takes it only from the tab the person was in."
+    },
+    "private_sign_in": {
+      "text": "Arroxy uses no sign-in from a private window.",
+      "note": "Why the sign-in of a site couldn't be used."
+    },
+    "not_held": {
+      "text": "Arroxy no longer uses this browser's sign-in there: you removed it in Arroxy, or use one from another browser. Press Use my sign-in to use this one again.",
+      "note": "Why the sign-in of a site couldn't be sent. Use my sign-in is a button's name."
+    },
+    "not_saved": {
+      "text": "Your browser couldn't write this down, so Arroxy didn't get your sign-in. Your disk may be full. Make room, start the browser again, then try once more.",
+      "note": "Why the sign-in of a site couldn't be used: the extension notes in the browser's own storage what Arroxy gets, and that failed."
+    },
+    "stop_not_saved": {
+      "text": "Your browser couldn't write down that you stopped this, and Arroxy hasn't heard it yet. Open Arroxy before you close the browser, or remove the sign-in in Arroxy, under Sites.",
+      "note": "Shown after the person stopped Arroxy from using a site's sign-in, when the browser's own storage failed. Sites is the name of a page of Arroxy's window."
+    }
+  },
+  "note": {
+    "downloading": {
+      "text": "Added to Arroxy: “{title}” from {site}",
+      "note": "Card in the page's corner after a press; {title} is the video's title, {site} the address its link leads to."
+    },
+    "opening": {
+      "text": "Opening Arroxy to download “{title}” from {site}",
+      "note": "Card in the page's corner while the app starts; {title} is the video's title, {site} the address its link leads to."
+    },
+    "private": {
+      "text": "Added to Arroxy: “{title}” from {site}. This window is private, but Arroxy's list keeps what you download.",
+      "note": "Card at the first download from a private window; {title} is the video's title, {site} the address its link leads to."
+    },
+    "done": {
+      "text": "“{title}” is downloaded.",
+      "note": "Card in the page's corner once the download that was started there is done; {title} is the video's title or the file's name. Beside it stands a button that shows the file in its folder."
+    },
+    "coming": {
+      "text": "“{title}” is already in Arroxy's downloads.",
+      "note": "Card after a press on a button whose download hasn't started yet; {title} is the video's title."
+    },
+    "waits": {
+      "text": "“{title}” waits and goes on by itself. {why}.",
+      "note": "Card for a download that waits; {title} is the video's title, {why} a sentence such as: No answer from example.com"
+    },
+    "person": {
+      "text": "“{title}” needs you in Arroxy. {why}.",
+      "note": "Card for a download that waits for the person; {title} is the video's title, {why} a sentence such as: example.com shows this only to signed-in people"
+    },
+    "failed": {
+      "text": "“{title}” wasn't downloaded. {why}.",
+      "note": "Short message when a download that was just started ended without a file; {why} is one of the texts under why, a whole clause with no full stop."
+    },
+    "several": {
+      "text": "“{title}” isn't a single video, so nothing was downloaded yet.",
+      "note": "Short message when a link that was to be one video turned out to hold several, or a file that is no video; beside it stands a button to see what it holds and download that."
+    },
+    "had": {
+      "text": "Arroxy already has “{title}”.",
+      "note": "Card for a video that was downloaded before; {title} is its title."
+    },
+    "unsure": {
+      "text": "Arroxy can't tell which video this is. Open it on its own page, or choose from what is here.",
+      "note": "Card after a press on the button of a video whose link isn't sure."
+    },
+    "nothing": {
+      "text": "There is nothing to download on this page.",
+      "note": "Card after the shortcut or the right-click menu on a page with nothing to download."
+    },
+    "noLinks": {
+      "text": "There are no links in what you selected.",
+      "note": "Card after the right-click menu on selected text with no link in it."
+    },
+    "hiddenVideo": {
+      "text": "No button on this video until you close the browser.",
+      "note": "Short message after the person hid the button on one video; beside it a button undoes it."
+    },
+    "hiddenVideoTab": {
+      "text": "No button on this video until you close this tab.",
+      "note": "Card after the person hid the button on one video in a private window."
+    },
+    "hiddenSite": {
+      "text": "No button on {site} any more. Arroxy's icon in the toolbar brings it back.",
+      "note": "Card after the person hid the button on a site; {site} is the site's address."
+    },
+    "hiddenSiteTab": {
+      "text": "No button on {site} in this tab. Arroxy's icon in the toolbar brings it back.",
+      "note": "Card after the person hid the button on a site in a private window, where it holds for the tab alone; {site} is the site's address."
+    },
+    "hiddenAll": {
+      "text": "The button is off everywhere. Arroxy's icon in the toolbar brings it back.",
+      "note": "Card after the person turned the button off."
+    },
+    "hiddenAllTab": {
+      "text": "No button in this tab. Arroxy's icon in the toolbar brings it back.",
+      "note": "Card after the person turned the button off in a private window, where it holds for the tab alone."
+    },
+    "added": {
+      "text": "{count, plural, one {# download added} other {# downloads added}}{skipped, plural, =0 {} one {, # left out} other {, # left out}}",
+      "note": "Shown in the extension's window after several links were added; {skipped} is how many Arroxy left out, such as repeats."
+    },
+    "took": {
+      "text": "“{title}” is downloading in Arroxy now. In your browser's list it stays stopped until Arroxy has all of it.",
+      "note": "A card on the page after the person started a big download in the browser and Arroxy took it over, as they chose in the settings. The browser's own list of downloads shows the file as paused, or as cancelled, meanwhile; {title} is the file's name."
+    }
+  },
+  "way": {
+    "cancel": {
+      "text": "Cancel",
+      "note": "Button on a card: cancels the download.",
+      "limit": 16
+    },
+    "change": {
+      "text": "Change",
+      "note": "Button on a card: opens the menu of profiles, to download with another one instead.",
+      "limit": 16
+    },
+    "choose": {
+      "text": "Choose…",
+      "note": "Button on a card: opens a window that lists what the page has. Ends with the ellipsis.",
+      "limit": 16
+    },
+    "show": {
+      "text": "Open Arroxy",
+      "note": "Button that brings the app's window to the front.",
+      "limit": 22
+    },
+    "unhide": {
+      "text": "Undo",
+      "note": "Button on a card: brings the download button back.",
+      "limit": 16
+    },
+    "close": {
+      "text": "Close",
+      "note": "Label of the cross that closes a card."
+    },
+    "leave": {
+      "text": "Not on this site",
+      "note": "A button on that card: from now on the big files of this site stay with the browser."
+    },
+    "signIn": {
+      "text": "Use my sign-in",
+      "note": "A button: lets the download use the person's sign-in at the site it is from. It opens a window that explains first."
+    }
+  },
+  "hide": {
+    "title": {
+      "text": "Hide this button",
+      "note": "Heading of the small menu at the button's cross."
+    },
+    "cancel": {
+      "text": "Cancel this download",
+      "note": "Item of the menu at the button's cross, while the video downloads."
+    },
+    "video": {
+      "text": "On this video",
+      "note": "Item under Hide this button."
+    },
+    "site": {
+      "text": "On {site}",
+      "note": "Item under Hide this button; {site} is the address of the page's site."
+    },
+    "all": {
+      "text": "Everywhere",
+      "note": "Item under Hide this button: turns the button off."
+    },
+    "allTab": {
+      "text": "Everywhere in this tab",
+      "note": "Item under Hide this button, in a private window: takes the button away until the tab is closed."
+    },
+    "point": {
+      "text": "Only when I point at a video",
+      "note": "Last line of that menu, where the button always shows: from now on it shows only while the pointer is on a video."
+    }
+  },
+  "choose": {
+    "label": {
+      "text": "Download {title}",
+      "note": "Label of the menu of profiles; {title} is the video's title."
+    },
+    "uses": {
+      "text": "Arroxy uses it here",
+      "note": "Hint of the tick at the profile the app gives this link."
+    },
+    "last": {
+      "text": "Used last",
+      "note": "Heading over the three profiles used last, in a narrow menu.",
+      "limit": 24
+    },
+    "all": {
+      "text": "All profiles",
+      "note": "Row that shows every profile, in a narrow menu, and the way back from there.",
+      "limit": 24
+    },
+    "size": {
+      "text": "{size}",
+      "note": "What a profile comes to for this video; {size} is a file size such as 210 MB."
+    },
+    "about": {
+      "text": "About {size}",
+      "note": "What a profile comes to for this video, as an estimate; {size} is a file size such as 210 MB."
+    },
+    "part": {
+      "text": "Only a part",
+      "note": "Checkbox: downloads only a stretch of the video."
+    },
+    "subtitles": {
+      "text": "With subtitles",
+      "note": "Checkbox: downloads the subtitles too."
+    },
+    "start": {
+      "text": "Start of the part",
+      "note": "Label of the slider's first handle."
+    },
+    "end": {
+      "text": "End of the part",
+      "note": "Label of the slider's second handle."
+    },
+    "range": {
+      "text": "{from} to {to}",
+      "note": "The stretch of the video to download; {from} and {to} are times such as 1:20."
+    },
+    "here": {
+      "text": "Start at {time}, where it plays",
+      "note": "Button that starts the part where the video plays now; {time} is a time such as 1:20."
+    },
+    "closed": {
+      "text": "Arroxy has to be open to show its profiles. A press on the button opens it.",
+      "note": "In the menu of profiles while the app is closed."
+    },
+    "waiting": {
+      "text": "Asking Arroxy…",
+      "note": "In the menu of profiles until the app answers."
+    },
+    "lacks": {
+      "text": "Not in this video",
+      "note": "In the menu of profiles, in place of a size, under one that this video has nothing for, such as Subtitles only for a video without subtitles. The profile can't be pressed.",
+      "limit": 24
+    },
+    "noSubtitles": {
+      "text": "No subtitles here",
+      "note": "In place of “With subtitles”, beside a tick that can't be set, where the video has none."
+    }
+  },
+  "popup": {
+    "settings": {
+      "text": "Settings",
+      "note": "Label of the gear in the extension's toolbar window, and the heading of that page."
+    },
+    "back": {
+      "text": "Back",
+      "note": "Label of the arrow back to the first page of the toolbar window."
+    },
+    "here": {
+      "text": "On this page",
+      "note": "Heading over what the page has, in the toolbar window.",
+      "limit": 30
+    },
+    "hereCount": {
+      "text": "On this page · {count, number}",
+      "note": "Heading over what the page has, with how many."
+    },
+    "nothing": {
+      "text": "Arroxy sees nothing to download on this page.",
+      "note": "In the toolbar window, on a page where nothing was found."
+    },
+    "ask": {
+      "text": "Let Arroxy look at the page",
+      "note": "Button: the app asks the site what the page holds."
+    },
+    "closed": {
+      "text": "Your browser lets no extension look at this page.",
+      "note": "In the toolbar window, on the browser's own pages."
+    },
+    "locked": {
+      "text": "The page plays this with copy protection. If {site} serves it no other way, Arroxy can't download it.",
+      "note": "In the toolbar window, under a video the page plays with copy protection; {site} is the site's address."
+    },
+    "live": {
+      "text": "The page says this is live now. Arroxy may have to wait until it has ended.",
+      "note": "In the toolbar window, under a video the page shows as live."
+    },
+    "download": {
+      "text": "Download",
+      "note": "Button that downloads the page's video.",
+      "limit": 16
+    },
+    "downloadWith": {
+      "text": "Download · {profile}",
+      "note": "Button that downloads the page's video; {profile} is a profile's name."
+    },
+    "choose": {
+      "text": "Choose…",
+      "note": "Button that opens the list of profiles for the page's video. Ends with the ellipsis.",
+      "limit": 16
+    },
+    "again": {
+      "text": "Download again",
+      "note": "Button at a video that was downloaded before.",
+      "limit": 22
+    },
+    "one": {
+      "text": "Download {title}",
+      "note": "Label of the small button at one thing of the page; {title} is its title."
+    },
+    "pick": {
+      "text": "Pick…",
+      "note": "Button that opens a list to pick from. Ends with the ellipsis.",
+      "limit": 16
+    },
+    "pickAll": {
+      "text": "Pick from all {count, number}",
+      "note": "Button that opens a list of everything the page has."
+    },
+    "videos": {
+      "text": "{count, plural, one {# video} other {# videos}}",
+      "note": "Line under a list's title: how many videos of it the page shows."
+    },
+    "beside": {
+      "text": "{count, plural, one {In a list · # video here} other {In a list · # videos here}}",
+      "note": "Line under a video that is watched in a list."
+    },
+    "noButton": {
+      "text": "No button on {site}",
+      "note": "Line under the page's video when the button is off there; {site} is the site's address."
+    },
+    "showHere": {
+      "text": "Show it here",
+      "note": "Button that turns the download button on for this site.",
+      "limit": 22
+    },
+    "missing": {
+      "text": "Arroxy isn't here yet",
+      "note": "Heading when the app doesn't answer."
+    },
+    "missingText": {
+      "text": "Install the app, or open it once if you already have it.",
+      "note": "Under that heading."
+    },
+    "worksWith": {
+      "text": "The extension works with the Arroxy app on this computer. Open the app once.",
+      "note": "Under that heading, in a browser whose store only people who have the app are sent to."
+    },
+    "gone": {
+      "text": "Arroxy doesn't answer any more",
+      "note": "Heading when the app answered before and doesn't now."
+    },
+    "goneText": {
+      "text": "Open it. If it's open, look in its settings under “{page}”: “{switch}” has to be on. If it was removed, install it again.",
+      "note": "Under that heading. {switch} is the switch's name in the app and {page} the name of the page it is on, both as the app says them in the same language."
+    },
+    "get": {
+      "text": "Get Arroxy",
+      "note": "Button that opens the app's site in a new tab.",
+      "limit": 22
+    },
+    "isClosed": {
+      "text": "Arroxy isn't open",
+      "note": "Line in the toolbar window while the app is closed."
+    },
+    "opens": {
+      "text": "It opens by itself when you download.",
+      "note": "Under that line."
+    },
+    "open": {
+      "text": "Open",
+      "note": "Button that opens the app.",
+      "limit": 14
+    },
+    "opening": {
+      "text": "Opening Arroxy…",
+      "note": "Line in the toolbar window while the app starts."
+    },
+    "starts": {
+      "text": "Your downloads start by themselves.",
+      "note": "Under that line."
+    },
+    "upgrading": {
+      "text": "Arroxy is getting its data ready after an update",
+      "note": "Line in the toolbar window while the app upgrades its data."
+    },
+    "finish": {
+      "text": "Finish setting up",
+      "note": "Line in the toolbar window while questions of the first page have no answer."
+    },
+    "left": {
+      "text": "{count, plural, one {# question is left.} other {# questions are left.}}",
+      "note": "Under that line."
+    },
+    "finishButton": {
+      "text": "Finish",
+      "note": "Button that opens the first page again.",
+      "limit": 16
+    },
+    "lost": {
+      "text": "Your browser took back Arroxy's permission",
+      "note": "Line in the toolbar window when the browser no longer lets the button show by itself."
+    },
+    "lostText": {
+      "text": "So the button shows nowhere until you allow it again.",
+      "note": "Under that line."
+    },
+    "allow": {
+      "text": "Allow again",
+      "note": "Button that asks the browser for the permission once more.",
+      "limit": 18
+    },
+    "private": {
+      "text": "Private window",
+      "note": "Line in the toolbar window of a private window."
+    },
+    "privateText": {
+      "text": "Arroxy's list keeps what you download here.",
+      "note": "Under that line."
+    },
+    "downloads": {
+      "text": "Downloads from your browsers",
+      "note": "Heading over the downloads that were added from a browser, this one or another on this computer.",
+      "limit": 36
+    },
+    "allOf": {
+      "text": "See all {count, number} in Arroxy",
+      "note": "Button under the few downloads the toolbar window shows."
+    },
+    "bigLostText": {
+      "text": "So big files stay with your browser until you allow it again.",
+      "note": "Under “Your browser took back Arroxy's permission”, when it was the one to take over big downloads."
+    },
+    "filesDenied": {
+      "text": "That was a no, so big files stay with your browser. You can try again any time.",
+      "note": "After the person said no to the browser's question about their downloads, which taking over big files needs: under the switch for it, and at the top of the toolbar's window where the browser closed that window as it asked."
+    },
+    "filesTaken": {
+      "text": "Big files here go to Arroxy while it's open",
+      "note": "A line in the toolbar's window, about the site the person is on."
+    },
+    "filesLeft": {
+      "text": "Big files here stay with your browser",
+      "note": "The same line, once the person turned it off for this site."
+    },
+    "notHere": {
+      "text": "Not on this site",
+      "note": "The button beside “Big files here go to Arroxy”; it leaves this site's big files to the browser."
+    },
+    "takeHere": {
+      "text": "Let Arroxy take them",
+      "note": "The button beside “Big files here stay with your browser”."
+    },
+    "bigPausedText": {
+      "text": "So big files stay with your browser until you allow it again. One was just on its way to Arroxy: if it's paused in your browser's downloads, resume it there.",
+      "note": "In the toolbar's window, in place of bigLostText where a download may still be paused in the browser's own list: the person took the permission back while it was being handed over."
+    }
+  },
+  "row": {
+    "pause": {
+      "text": "Pause",
+      "note": "Label of a download's button that pauses it."
+    },
+    "resume": {
+      "text": "Resume",
+      "note": "Label of a download's button that resumes it."
+    },
+    "open": {
+      "text": "Open",
+      "note": "Label of a download's button that opens the file."
+    },
+    "folder": {
+      "text": "Show in folder",
+      "note": "Label of a download's button that shows the file in its folder."
+    },
+    "now": {
+      "text": "Try now",
+      "note": "Label of a download's button that tries again at once."
+    },
+    "retry": {
+      "text": "Retry",
+      "note": "Button of a download that failed.",
+      "limit": 14
+    },
+    "choose": {
+      "text": "Choose…",
+      "note": "Button of a download whose link holds several things. Ends with the ellipsis.",
+      "limit": 14
+    },
+    "see": {
+      "text": "Open Arroxy",
+      "note": "Button of a download that waits for the person, who answers in the app.",
+      "limit": 18
+    },
+    "cancel": {
+      "text": "Cancel",
+      "note": "Label of a download's button that cancels it."
+    },
+    "progress": {
+      "text": "Progress of {title}",
+      "note": "Label of a download's bar; {title} is its title."
+    },
+    "running": {
+      "text": "{done} of {total} · {rate}/s",
+      "note": "A download's line: how much of its size is here and how fast it goes."
+    },
+    "runningOf": {
+      "text": "{done} of {total}",
+      "note": "A download's line: how much of its size is here."
+    },
+    "runningSoFar": {
+      "text": "{done} so far",
+      "note": "A download's line while its whole size isn't known."
+    },
+    "starting": {
+      "text": "Downloading",
+      "note": "A download's line while nothing more is known."
+    },
+    "finishing": {
+      "text": "Making the file ready",
+      "note": "A download in the list once all of it is here and its file is being made ready."
+    },
+    "finished": {
+      "text": "Downloaded",
+      "note": "A finished download's line."
+    },
+    "finishedSize": {
+      "text": "Downloaded · {size}",
+      "note": "A finished download's line; {size} is its size."
+    },
+    "several": {
+      "text": "This link isn't a single video",
+      "note": "A download's line when its link holds several videos, or a file that is no video."
+    },
+    "inBrowser": {
+      "text": "Download in your browser",
+      "note": "Button on a download of the browser's that Arroxy took over and can't finish: the browser downloads the file itself after all."
+    },
+    "signIn": {
+      "text": "Use my sign-in",
+      "note": "A button beside a download that waits for a sign-in. It opens a window that explains first."
+    }
+  },
+  "pick": {
+    "title": {
+      "text": "Pick what to download",
+      "note": "Title of the extension's window that lists what to pick from, when the page gives none."
+    },
+    "find": {
+      "text": "Find",
+      "note": "Placeholder and label of the field that searches the list.",
+      "limit": 16
+    },
+    "kinds": {
+      "text": "Show",
+      "note": "Label of the row of buttons that show one kind of thing."
+    },
+    "every": {
+      "text": "All",
+      "note": "Button that shows every kind of thing.",
+      "limit": 14
+    },
+    "video": {
+      "text": "Videos",
+      "note": "Button that shows only videos.",
+      "limit": 16
+    },
+    "sound": {
+      "text": "Sound",
+      "note": "Button that shows only sound.",
+      "limit": 16
+    },
+    "picture": {
+      "text": "Pictures",
+      "note": "Button that shows only pictures.",
+      "limit": 16
+    },
+    "file": {
+      "text": "Files",
+      "note": "Button that shows only files.",
+      "limit": 16
+    },
+    "meant": {
+      "text": "Most likely",
+      "note": "Heading over the one row that is most likely the video the person pointed at, or the page's own.",
+      "limit": 40
+    },
+    "maybe": {
+      "text": "{count, plural, one {It may be this} other {It may be one of these}}",
+      "note": "The same heading where the page doesn't say enough: over the rows that the video the person pointed at may be. None of them is ticked."
+    },
+    "also": {
+      "text": "Also on this page",
+      "note": "Heading over the rest of what the page has, under 'Most likely' or 'It may be one of these'.",
+      "limit": 40
+    },
+    "whole": {
+      "text": "The whole page, for Arroxy to look at",
+      "note": "Heading over the page's own link, which Arroxy looks through for videos when the person picks it.",
+      "limit": 40
+    },
+    "unsaid": {
+      "text": "The page doesn't say which video you pointed at. Pick from what it has.",
+      "note": "Over the rows, when none of them is sure or likely to be the video the person pointed at."
+    },
+    "allOn": {
+      "text": "Pick all",
+      "note": "Button that ticks every row shown.",
+      "limit": 18
+    },
+    "allOff": {
+      "text": "Pick none",
+      "note": "Button that unticks every row shown.",
+      "limit": 18
+    },
+    "had": {
+      "text": "In Arroxy already",
+      "note": "Line of a row that the app has."
+    },
+    "failed": {
+      "text": "Failed: {why}",
+      "note": "Line of a row whose download was tried before and ended without a file; {why} is one of the texts under why, a whole clause with no full stop."
+    },
+    "out": {
+      "text": "Left out by your settings",
+      "note": "Line of a row that the person's own settings in the app leave out."
+    },
+    "none": {
+      "text": "Nothing here has “{word}” in its name.",
+      "note": "In place of the rows when a search finds none; {word} is what was typed."
+    },
+    "unseen": {
+      "text": "{count, plural, one {# not shown} other {# not shown}}",
+      "note": "Beside the Download button: picked rows that a search hides now."
+    },
+    "download": {
+      "text": "Download {count, number}",
+      "note": "Button that downloads the picked rows."
+    },
+    "downloadRest": {
+      "text": "Download {count, number} and the rest",
+      "note": "Button that downloads the picked rows and those of the list that aren't loaded yet."
+    },
+    "more": {
+      "text": "Load more",
+      "note": "Button under the rows of a long list, which loads more of it.",
+      "limit": 20
+    },
+    "listing": {
+      "text": "Loading more…",
+      "note": "In that button's place while more loads."
+    },
+    "stopped": {
+      "text": "The list stopped loading.",
+      "note": "Beside a button that tries again, when the site stopped answering."
+    },
+    "shown": {
+      "text": "{listed, number} of {total, number} loaded",
+      "note": "Line over a long list that isn't loaded whole."
+    },
+    "profile": {
+      "text": "Profile",
+      "note": "Label of the field that says what each is downloaded with."
+    },
+    "usual": {
+      "text": "As Arroxy does here",
+      "note": "First choice of that field: the profile the app gives this site."
+    },
+    "looking": {
+      "text": "Looking at what this link holds…",
+      "note": "In the window while the app asks the site."
+    },
+    "long": {
+      "text": "This is taking a while. A page that holds a lot can need a few minutes.",
+      "note": "Under “Looking at what this link holds…”, once that has gone on for a quarter of a minute."
+    },
+    "opening": {
+      "text": "Opening Arroxy…",
+      "note": "In the window while the app starts."
+    },
+    "waits": {
+      "text": "Arroxy waits before it can look at this link",
+      "note": "Heading in the window while the look-up waits, such as for a sign-in; the reason stands under it."
+    },
+    "left": {
+      "text": "Arroxy no longer has this list",
+      "note": "Heading in the window when the app was closed or started again while the person picked."
+    },
+    "leftText": {
+      "text": "It was closed meanwhile, so the list has to be looked at again.",
+      "note": "Under that heading."
+    },
+    "again": {
+      "text": "Look again",
+      "note": "Button under that text: asks the site for the list once more."
+    },
+    "single": {
+      "text": "This link holds one thing, with nothing to pick.",
+      "note": "In the window when the link leads to a single thing or a file."
+    },
+    "singleDownload": {
+      "text": "Download it",
+      "note": "Button for that one thing.",
+      "limit": 20
+    },
+    "cant": {
+      "text": "This can't be downloaded",
+      "note": "Heading when the link can't be had; the reason stands under it."
+    },
+    "taken": {
+      "text": "Added to Arroxy's downloads",
+      "note": "Heading once the person picked; the window can be closed."
+    },
+    "takenText": {
+      "text": "You can close this window.",
+      "note": "Under that heading."
+    },
+    "close": {
+      "text": "Close window",
+      "note": "Button that closes the extension's window.",
+      "limit": 20
+    }
+  },
+  "settings": {
+    "press": {
+      "text": "What one press downloads",
+      "note": "Name of a setting."
+    },
+    "pressHint": {
+      "text": "The profile Arroxy uses for the site. You change it in Arroxy.",
+      "note": "Under that setting's name."
+    },
+    "button": {
+      "text": "Button on videos",
+      "note": "Name of a setting."
+    },
+    "everyHint": {
+      "text": "Your browser lets Arroxy see the pages you open. It looks there only for things to download.",
+      "note": "Under that setting's name, when the button is on every site."
+    },
+    "pickedHint": {
+      "text": "Only on sites you turned it on for.",
+      "note": "Under that setting's name, when the button is on chosen sites."
+    },
+    "offHint": {
+      "text": "Off. The toolbar and the right-click menu still work.",
+      "note": "Under that setting's name, when the button is off."
+    },
+    "every": {
+      "text": "Every site",
+      "note": "Choice for the button.",
+      "limit": 18
+    },
+    "picked": {
+      "text": "Sites I pick",
+      "note": "Choice for the button.",
+      "limit": 18
+    },
+    "off": {
+      "text": "Off",
+      "note": "Choice for the button.",
+      "limit": 12
+    },
+    "show": {
+      "text": "Show it",
+      "note": "Before the two choices When I point at a video and Always."
+    },
+    "point": {
+      "text": "When I point at a video",
+      "note": "Choice for when the button shows."
+    },
+    "always": {
+      "text": "Always",
+      "note": "Choice for when the button shows.",
+      "limit": 18
+    },
+    "turnOn": {
+      "text": "Turn it on for {site}",
+      "note": "Button that lets the download button show on the page's site; {site} is its address."
+    },
+    "takeOff": {
+      "text": "Take the button off {site}",
+      "note": "Label of the cross at a site the button is on; {site} is its address."
+    },
+    "hidden": {
+      "text": "Hidden on:",
+      "note": "Over the sites where the person hid the button."
+    },
+    "unhide": {
+      "text": "Show the button again on {site}",
+      "note": "Label of the cross at a site where the button is hidden; {site} is its address."
+    },
+    "allowSite": {
+      "text": "Let the button show on {site} again",
+      "note": "Read out for the button \"Allow again\" beside a picked site whose permission the browser took back."
+    },
+    "private": {
+      "text": "Private windows",
+      "note": "Name of a setting."
+    },
+    "privateOn": {
+      "text": "Arroxy works there too. Its list keeps what you download there.",
+      "note": "Under that setting's name, when the browser lets the extension into private windows."
+    },
+    "privateOff": {
+      "text": "Arroxy stays out of them until you allow it in your browser's settings for extensions.",
+      "note": "Under that setting's name, when the browser keeps the extension out of private windows."
+    },
+    "allow": {
+      "text": "Allow…",
+      "note": "Button that opens the browser's page about the extension. Ends with the ellipsis.",
+      "limit": 16
+    },
+    "change": {
+      "text": "Change…",
+      "note": "Button that opens the browser's page about the extension or its shortcuts. Ends with the ellipsis.",
+      "limit": 16
+    },
+    "where": {
+      "text": "In your browser: open its page for extensions, then Arroxy, then the setting for private windows.",
+      "note": "Shown where a browser lets no extension open that page."
+    },
+    "shortcut": {
+      "text": "Shortcut",
+      "note": "Name of a setting."
+    },
+    "shortcutHint": {
+      "text": "Download from this page with {keys}",
+      "note": "Under that setting's name; {keys} are keys such as Alt+Shift+D."
+    },
+    "shortcutNone": {
+      "text": "None yet: another extension may use the same keys.",
+      "note": "Under that setting's name, when no keys are set."
+    },
+    "connected": {
+      "text": "Connected to Arroxy on this computer",
+      "note": "Line at the end of the settings."
+    },
+    "apart": {
+      "text": "The extension sends nothing anywhere else.",
+      "note": "Under that line."
+    },
+    "privateHere": {
+      "text": "This window is private: what you choose here holds for this tab alone and isn't kept.",
+      "note": "Above the extension's settings, when they are opened in a private window."
+    },
+    "files": {
+      "text": "Take over big downloads",
+      "note": "Name of a switch in the extension's settings: Arroxy downloads big files in the browser's place."
+    },
+    "filesOn": {
+      "text": "Big files go to Arroxy, also those a page starts by itself. They land in Arroxy's folder, even if your browser asked you where to save them. Your browser's own virus check doesn't cover them. In your browser's list such a file shows as paused or cancelled until Arroxy has all of it. If Arroxy can't finish one, your browser can still download it, and may get part of it twice. Your browser keeps those in private windows, those that need a sign-in, those that don't say their size, and all of them while Arroxy isn't open.",
+      "note": "Under that switch while it is on."
+    },
+    "filesOff": {
+      "text": "Your browser downloads files itself. If you turn this on, its own virus check won't cover the big ones, programs included.",
+      "note": "Under that switch while it is off; the person reads it before turning it on."
+    },
+    "filesAsks": {
+      "text": "Your browser will ask first. Arroxy has to see your downloads to notice a big file, and its link and page go only to the Arroxy app on this computer.",
+      "note": "Under the switch that lets Arroxy take over big downloads, while it is off: what the browser asks as it is turned on. Firefox names there “website activity”."
+    },
+    "filesFrom": {
+      "text": "Only files of at least",
+      "note": "Before a list of sizes, such as 50 MB."
+    },
+    "filesNot": {
+      "text": "Not from:",
+      "note": "Above the list of sites whose big files stay with the browser."
+    },
+    "filesAgain": {
+      "text": "Take big files from {site} again",
+      "note": "The cross beside a site in that list, which takes the site off it; {site} is its address."
+    },
+    "signIns": {
+      "text": "Your sign-ins",
+      "note": "Name of a setting: the sites whose sign-in the person lets Arroxy use from this browser."
+    },
+    "signInsHint": {
+      "text": "Arroxy may download from these sites with your account in this browser. Before you remove this extension, stop them here: Arroxy can't tell that it is gone, and keeps them.",
+      "note": "Under that setting's name, above a list of sites, each with a button that stops it. 'Them' are the sign-ins at these sites: Arroxy, the app on this computer, keeps its copy of them when the person removes the browser extension."
+    },
+    "signInsUnread": {
+      "text": "Your browser can't read which sign-ins it gave Arroxy. Start the browser again. In Arroxy, under Sites, you can remove them too.",
+      "note": "Under that setting's name, in place of the list of sites, when the browser's own storage can't be read. Sites is the name of a page of Arroxy's window."
+    },
+    "signInsNone": {
+      "text": "None. When a site shows something only to signed-in people, you can let Arroxy use your sign-in there.",
+      "note": "Under that setting's name, when no site is turned on."
+    },
+    "signIn": {
+      "signed_out": {
+        "text": "This site signed you out. Sign in there, then send it again.",
+        "note": "Under a site's name in that list: its sign-in no longer works. Send again is the button beside it."
+      },
+      "unread": {
+        "text": "Not used: in Arroxy, sign-ins for this site are off.",
+        "note": "Under a site's name in that list."
+      },
+      "unsure": {
+        "text": "In use. Arroxy can't check whether you are signed in there.",
+        "note": "Under a site's name in that list: Arroxy uses the browser's cookies of this site, but doesn't know which of them, if any, are a sign-in."
+      },
+      "stopping": {
+        "text": "Stops as soon as Arroxy is open.",
+        "note": "Under a site's name in that list: the person stopped Arroxy from using their sign-in there, and Arroxy, which isn't open now, hasn't heard it yet."
+      },
+      "stoppingOff": {
+        "text": "Arroxy hasn't heard this yet: “{switch}” is off there. Turn it on in Arroxy's settings under “{page}”, or remove the sign-in in Arroxy, under Sites.",
+        "note": "Under a site's name in that list: the person stopped Arroxy from using their sign-in there, and Arroxy can't hear it, as they turned off browsers in Arroxy's own settings. {switch} is the switch's name in the app and {page} the name of the page it is on, both as the app says them in the same language. Sites is the name of a page of Arroxy's window."
+      }
+    },
+    "signInAgain": {
+      "text": "Send again: your {site} sign-in as it is now",
+      "note": "Name of a small button beside a site in that list: sends the browser's sign-in at that site to Arroxy once more. Other texts call it Send again. {site} is the website's name or address."
+    },
+    "signInOff": {
+      "text": "Stop using your {site} sign-in. Downloads that are running finish with it.",
+      "note": "Name of a small button beside a site in that list: takes the sign-in away from Arroxy. Only downloads already running keep the sign-in they began with. {site} is the website's name or address."
+    },
+    "signInUse": {
+      "text": "Use my sign-in at {site}",
+      "note": "A button for the site of the open page. {site} is the website's name or address."
+    }
+  },
+  "first": {
+    "before": {
+      "text": "What this extension does",
+      "note": "Small line over the first page's heading, when the app isn't there."
+    },
+    "need": {
+      "text": "A download button beside videos",
+      "note": "Heading of the first page when the app isn't there."
+    },
+    "needText": {
+      "text": "The extension finds the videos and files on a page and hands those you pick to the Arroxy app on this computer, which downloads them. So it needs the app.",
+      "note": "Under that heading."
+    },
+    "install": {
+      "text": "Install it",
+      "note": "First of two steps."
+    },
+    "installText": {
+      "text": "Free, for Windows, macOS and Linux.",
+      "note": "Under that step."
+    },
+    "once": {
+      "text": "Open it once",
+      "note": "Second of two steps."
+    },
+    "onceText": {
+      "text": "Already have it? Just open it. If this page doesn't notice, update Arroxy.",
+      "note": "Under that step."
+    },
+    "open": {
+      "text": "Open the Arroxy app on this computer",
+      "note": "The one thing to do, in place of the two steps, where the page is for people who have the app."
+    },
+    "openText": {
+      "text": "If this page doesn't notice it, update Arroxy.",
+      "note": "Under that line, on the first page."
+    },
+    "step": {
+      "text": "{number, number}. {name}",
+      "note": "A step's number and name, such as: 1. Install it"
+    },
+    "waiting": {
+      "text": "Waiting for Arroxy…",
+      "note": "Under the second step, until the app answers."
+    },
+    "goesOn": {
+      "text": "This page goes on by itself as soon as Arroxy is open.",
+      "note": "Under the two steps."
+    },
+    "slow": {
+      "text": "Still nothing? Look in Arroxy's settings under “{page}”: “{switch}” has to be on. On a computer your work manages, the browser may not let extensions reach an app.",
+      "note": "Under the two steps after a minute of waiting. {switch} is the switch's name in the app and {page} the name of the page it is on, both as the app says them in the same language."
+    },
+    "slowLinux": {
+      "text": "A browser from a Linux app store may not let extensions reach an app either.",
+      "note": "Under that text, on Linux alone."
+    },
+    "refused": {
+      "text": "Did you press “Don't allow” when Ubuntu asked about Arroxy? It won't ask again by itself. To be asked once more, type this in Terminal, then restart Firefox:",
+      "note": "Under that text, in Firefox on Linux alone. Under it stands a command to copy. “Don't allow” is a button in a question of Ubuntu's own."
+    },
+    "later": {
+      "text": "I'll do it later",
+      "note": "Button that closes the first page.",
+      "limit": 24
+    },
+    "isHere": {
+      "text": "Arroxy is here",
+      "note": "Heading for a moment, once the app answers."
+    },
+    "question": {
+      "text": "Question {number, number} of {of, number}",
+      "note": "Small line over a question of the first page."
+    },
+    "where": {
+      "text": "Where do you want the download button?",
+      "note": "The first question."
+    },
+    "whereText": {
+      "text": "It stands beside the video you're watching.",
+      "note": "Under the first question."
+    },
+    "every": {
+      "text": "On every site",
+      "note": "Answer to the first question."
+    },
+    "everyText": {
+      "text": "At the videos I open.",
+      "note": "Under that answer."
+    },
+    "asks": {
+      "text": "Your browser will ask you to allow it",
+      "note": "Small line at an answer that needs the browser's permission."
+    },
+    "picked": {
+      "text": "Only on sites I pick",
+      "note": "Answer to the first question."
+    },
+    "pickedText": {
+      "text": "I turn it on where I need it.",
+      "note": "Under that answer."
+    },
+    "nowhere": {
+      "text": "Nowhere",
+      "note": "Answer to the first question."
+    },
+    "nowhereText": {
+      "text": "I'll use Arroxy's icon in the toolbar.",
+      "note": "Under that answer."
+    },
+    "tells": {
+      "text": "Once you point at a video or open a window of this extension, the Arroxy app on this computer is told the video's link and the page's address; once you download, your choices too. Nothing goes anywhere else.",
+      "note": "Under the answers to where the button may stand, and beside what turns it on for a site: what the extension sends, and to whom."
+    },
+    "warns": {
+      "text": "Your browser will warn about “your data on all websites”. It says that about any extension that can put a button on a page. Arroxy looks there only for videos and files.",
+      "note": "Under the answers, once On every site is picked: explains the browser's own question before it comes."
+    },
+    "when": {
+      "text": "When should the button show?",
+      "note": "The second question."
+    },
+    "whenText": {
+      "text": "Try it on this video. Here it downloads nothing.",
+      "note": "Under the second question, over a practice video."
+    },
+    "point": {
+      "text": "When I point at a video",
+      "note": "Answer to the second question."
+    },
+    "pointText": {
+      "text": "The rest of the time nothing shows.",
+      "note": "Under that answer."
+    },
+    "always": {
+      "text": "Always",
+      "note": "Answer to the second question."
+    },
+    "alwaysText": {
+      "text": "Beside each video. Where there is no room, only when I point.",
+      "note": "Under that answer."
+    },
+    "continue": {
+      "text": "Continue",
+      "note": "Button that goes to the next question.",
+      "limit": 20
+    },
+    "choose": {
+      "text": "Choose one to continue",
+      "note": "The same button until an answer is picked."
+    },
+    "back": {
+      "text": "Back",
+      "note": "Button that goes to the question before.",
+      "limit": 16
+    },
+    "decide": {
+      "text": "Decide later",
+      "note": "Button that skips the question.",
+      "limit": 20
+    },
+    "pressAllow": {
+      "text": "Your browser is asking. Press Allow.",
+      "note": "Shown while the browser's own question is open."
+    },
+    "denied": {
+      "text": "That was a no, so nothing has changed. You can try again.",
+      "note": "Shown after the person said no to the browser's question."
+    },
+    "done": {
+      "text": "Done",
+      "note": "Small line over the last heading, and the button that closes the first page.",
+      "limit": 14
+    },
+    "forNow": {
+      "text": "For now",
+      "note": "Small line over the last heading, when questions were skipped."
+    },
+    "ready": {
+      "text": "That's it, Arroxy is ready",
+      "note": "Heading at the end of the first page."
+    },
+    "readyLeft": {
+      "text": "{count, plural, one {Arroxy works. One choice is left} other {Arroxy works. # choices are left}}",
+      "note": "Heading at the end of the first page, when questions were skipped."
+    },
+    "anyTime": {
+      "text": "You can change this any time: Arroxy's icon, then the gear. On a page with no button, use that icon or right-click a link.",
+      "note": "Under the last heading."
+    },
+    "isOn": {
+      "text": "Button on videos",
+      "note": "Row at the end: what was chosen for the first question."
+    },
+    "itShows": {
+      "text": "It shows",
+      "note": "Row at the end: what was chosen for the second question."
+    },
+    "notYet": {
+      "text": "Not chosen yet",
+      "note": "What a row at the end says of a skipped question."
+    },
+    "change": {
+      "text": "Change",
+      "note": "Link at a row at the end.",
+      "limit": 16
+    },
+    "changeOf": {
+      "text": "Change: {name}",
+      "note": "The same link for a screen reader; {name} is the row's name."
+    },
+    "pin": {
+      "text": "Arroxy isn't in your toolbar? Press the puzzle piece and pin it.",
+      "note": "At the end of the first page."
+    },
+    "practice": {
+      "text": "Practice video",
+      "note": "Label of a drawn video to try the button on."
+    },
+    "kite": {
+      "text": "How a paper kite stays up",
+      "note": "Title of the drawn practice video, made up."
+    },
+    "pointHere": {
+      "text": "Point here",
+      "note": "On the drawn practice video, until one points at it.",
+      "limit": 22
+    },
+    "got": {
+      "text": "Downloaded",
+      "note": "The practice button at the end of its pretended download.",
+      "limit": 18
+    },
+    "moreHint": {
+      "text": "Here you choose another profile",
+      "note": "Hint of the arrow on the practice button."
+    },
+    "hideHint": {
+      "text": "Here you hide the button",
+      "note": "Hint of the cross on the practice button."
+    },
+    "big": {
+      "text": "A big file starts to download. Who gets it?",
+      "note": "The third question of the first page."
+    },
+    "bigText": {
+      "text": "A program, an archive, anything of {size} or more.",
+      "note": "Under that question; {size} is such as 50 MB."
+    },
+    "toArroxy": {
+      "text": "Arroxy",
+      "note": "An answer to “You click a big file. Who downloads it?”: the app's name, kept as is."
+    },
+    "toArroxyText": {
+      "text": "It goes to Arroxy's downloads and its folder, also when a page starts it by itself. Your browser keeps what comes in a private window, what doesn't say its size, and everything while Arroxy isn't open.",
+      "note": "Under the answer “Arroxy”."
+    },
+    "toBrowser": {
+      "text": "Your browser",
+      "note": "The other answer to that question."
+    },
+    "toBrowserText": {
+      "text": "As it does today.",
+      "note": "Under the answer “Your browser”."
+    },
+    "bigWarns": {
+      "text": "Your browser checks what it downloads for viruses. That check doesn't cover what Arroxy downloads, programs included. Your browser will now ask about managing your downloads: Arroxy needs that to see a big file start and take it over.",
+      "note": "Under the answers, once “Arroxy” is picked and before the browser asks for its permission."
+    },
+    "files": {
+      "text": "Big files",
+      "note": "Name of a line on the first page's last step, followed by who downloads them: Arroxy or Your browser."
+    }
+  },
+  "signIn": {
+    "use": {
+      "text": "Use my sign-in",
+      "note": "The button that says yes, and the title of its window."
+    },
+    "not": {
+      "text": "Not now",
+      "note": "The button that closes the window and changes nothing."
+    },
+    "looking": {
+      "text": "Asking Arroxy…",
+      "note": "Said to screen readers while the window fills."
+    },
+    "title": {
+      "text": "Let Arroxy use your {site} sign-in?",
+      "note": "Title of the window that asks before Arroxy uses the person's sign-in from their browser. {site} is the website's name or address."
+    },
+    "titleUnsure": {
+      "text": "Let Arroxy use this browser's {site} cookies?",
+      "note": "Title of the same window for a site where Arroxy can't tell a sign-in from a visit. {site} is the website's name or address."
+    },
+    "text": {
+      "text": "Arroxy reads the cookies this browser has for {sites} and downloads from there with your account. It reads them again when one of your downloads is about to use them.",
+      "note": "What happens once the person says yes. Cookies are what keeps someone signed in to a website. {sites} names every address it covers, such as: youtube.com and google.com."
+    },
+    "unsure": {
+      "text": "Arroxy can't tell whether you are signed in at {site}, so it takes whatever cookies this browser has from there.",
+      "note": "Follows the text before, for a site where Arroxy doesn't know which cookies are a sign-in. {site} is the website's name or address."
+    },
+    "only": {
+      "text": "Your browser asks next. Its question may sound wider, but Arroxy takes the cookies of {sites} alone.",
+      "note": "Prepares for the browser's own question about cookies, which doesn't always name one site. {sites} names every address it covers, such as: youtube.com and google.com."
+    },
+    "risk": {
+      "text": "A site may limit or close an account that downloads a lot. Arroxy keeps these cookies until you stop this in the extension's settings. Removing the extension doesn't stop it.",
+      "note": "The risk, and the way out."
+    },
+    "cant": {
+      "text": "Arroxy can't use your sign-in at {site}",
+      "note": "Title, where it isn't possible; the reason follows. {site} is the website's name or address."
+    },
+    "askTitle": {
+      "text": "Download this with your {site} account?",
+      "note": "Title of the question before a download that was added from outside the site uses the person's account. {site} is the website's name or address."
+    },
+    "askLink": {
+      "text": "A link to {site}",
+      "note": "Under the download's title, in the question before it uses the person's account. {site} is the website's name or address."
+    },
+    "because": {
+      "elsewhere": {
+        "text": "It was added from a page of {page}, which isn't a secure page of {site}.",
+        "note": "Why Arroxy asks before a download uses the person's account at {site}. {page} is the address of the website the download was added from; it may be {site} itself, over a connection that isn't encrypted."
+      },
+      "unsaid": {
+        "text": "Arroxy doesn't know which page it was added from.",
+        "note": "Why Arroxy asks before a download uses the person's account."
+      },
+      "private": {
+        "text": "It was added from a private window.",
+        "note": "Why Arroxy asks before a download uses the person's account."
+      },
+      "took_over": {
+        "text": "Your browser had begun to download it.",
+        "note": "Why Arroxy asks before a download uses the person's account: it took the download over from the browser."
+      },
+      "container": {
+        "text": "It wasn't added in the browser, profile or container your {site} sign-in is from, or Arroxy can't tell.",
+        "note": "Why Arroxy asks before a download uses the person's account. A container is Firefox's way to keep several accounts apart in one browser. {site} is the website's name or address."
+      },
+      "unheard": {
+        "text": "Your browser didn't say whether you're still signed in to {site}, so Arroxy has only the sign-in from before.",
+        "note": "Why Arroxy asks before a download uses the person's account: it asked their web browser for the sign-in as it is now and got no answer in time, so the one it has may be of an account they no longer use. {site} is the website's name or address."
+      },
+      "changed": {
+        "text": "Your {site} sign-in changed in your browser since Arroxy asked, so it may be another account now.",
+        "note": "Why Arroxy asks again before a download uses the person's account: while it waited for their answer, their web browser sent a newer sign-in, which may be of another account than the one it asked about. {site} is the website's name or address."
+      }
+    },
+    "source": {
+      "explore": {
+        "text": "Arroxy would use the {site} sign-in from Explore, its own browser.",
+        "note": "Whose sign-in the download would use. Explore is the name of the browser inside Arroxy. {site} is the website's name or address."
+      },
+      "extension": {
+        "text": "Arroxy would use the {site} sign-in you gave it from your browser.",
+        "note": "Whose sign-in the download would use. {site} is the website's name or address."
+      },
+      "file": {
+        "text": "Arroxy would use the {site} sign-in from your cookies file.",
+        "note": "Whose sign-in the download would use. {site} is the website's name or address."
+      },
+      "browser": {
+        "text": "Arroxy would use the {site} sign-in it reads from a browser on this computer.",
+        "note": "Whose sign-in the download would use. {site} is the website's name or address."
+      }
+    },
+    "askText": {
+      "text": "Go on only if you want it downloaded with your account.",
+      "note": "Ends the question."
+    },
+    "try": {
+      "text": "Try without it",
+      "note": "The button that lets the download go on without the person's sign-in."
+    },
+    "done": {
+      "text": "Arroxy uses your {site} sign-in",
+      "note": "Title once it worked. {site} is the website's name or address."
+    },
+    "doneUnsure": {
+      "text": "Arroxy uses this browser's {site} cookies",
+      "note": "The same title for a site where Arroxy can't tell a sign-in from a visit. {site} is the website's name or address."
+    },
+    "doneText": {
+      "text": "Downloads that waited for it go on by themselves. The extension's settings list the site, with a button to stop.",
+      "note": "What follows."
+    },
+    "with": {
+      "text": "It goes on with your {site} account",
+      "note": "Title once the person said yes to one download. {site} is the website's name or address."
+    },
+    "withText": {
+      "text": "So does everything else from there that you added together with it.",
+      "note": "What follows: one yes holds for all downloads of one press."
+    },
+    "without": {
+      "text": "Arroxy tries it without your account",
+      "note": "Title once the person had a download go on without their sign-in."
+    },
+    "withoutText": {
+      "text": "If {site} shows it only to signed-in people, Arroxy asks you again.",
+      "note": "What follows. {site} is the website's name or address."
+    },
+    "over": {
+      "text": "There is nothing to decide any more",
+      "note": "Title of the window when its download no longer asks for a sign-in."
+    },
+    "overText": {
+      "text": "This download no longer waits for your sign-in.",
+      "note": "What follows."
+    }
+  }
+}

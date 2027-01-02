@@ -279,13 +279,15 @@ export function ResetMark({
  * One setting: its name, a line or two saying what it does, and its control
  * at the end. `reset`, for a row the user set, shows a
  * reset mark beside the name, whose accessible name is `reset.label`.
- * `icon`, for a row that is about a thing with a mark, goes before them.
+ * `icon`, for a row that is about a thing with a mark, goes before them;
+ * `muted`, for one about a thing that can't be used here.
  * `values` and `also`: what a search finds it by, beside what it shows.
  */
 export function Row({
   label,
   hint,
   icon,
+  muted = false,
   reset,
   values,
   also,
@@ -294,6 +296,7 @@ export function Row({
   label: ReactNode;
   hint?: ReactNode;
   icon?: ReactNode;
+  muted?: boolean;
   reset?: { readonly label: string; readonly onReset: () => void } | undefined;
   children?: ReactNode;
 } & Pick<FoundBy, "values" | "also">) {
@@ -318,7 +321,12 @@ export function Row({
           </span>
         ) : null}
         <div className="min-w-0 flex-1">
-          <div className="flex min-h-6 items-center gap-1 text-sm font-medium">
+          <div
+            className={cn(
+              "flex min-h-6 items-center gap-1 text-sm font-medium",
+              muted && "text-muted-foreground",
+            )}
+          >
             {label}
             {reset ? <ResetMark {...reset} /> : null}
           </div>

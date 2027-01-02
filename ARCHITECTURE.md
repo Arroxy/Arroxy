@@ -161,7 +161,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: removing never fails nor changes what a subscription downloads.
 - **Settings, profiles and subscriptions live in the core, typed in the contract** (`docs/adr/0009-choices-in-layers-kept-in-the-core.md`); a file is only a way in or out, through the contract.
   Profiles and subscriptions keep a key, chosen or generated and never changed.
-  What changes how the core downloads, the user's defaults included, is global; a device's own preferences, such as its active profile or theme, are per device.
+  What changes how the core downloads, the user's defaults included, is global; a device's own preferences, such as its active profile, quick profiles or theme, are per device.
   The clients proving themselves with the daemon's own token are one device, and each paired device is another.
 - **A client keeps only what it needs while it has no session,** such as window bounds and a copy of its language and theme, which the core's values replace whenever a session opens.
   Why: the screens shown while the daemon starts or has failed already use the user's language and theme.
@@ -358,6 +358,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **A look-up has one holder: the paste, the player, or a caller that shows no paste,** its facts' `holder` (absent for the paste, `watch` for one link, `caller`).
   The player asks for `watch`; the core decides the rest by the session's client: the paste's for the window and the phone, a person's paste, and the caller's for every other client, such as the CLI and an agent, so no client's call can take the person's paste (`tasks.ts`, `keepsPaste`, an allow-list since client kinds are open).
   A device keeps one paste, and each of its sessions one watch look-up and one caller's look-up, so a new paste never clears another holder's and a new watch or caller's look-up clears only its own session's old one of that holder.
+  The browser extension's are the exception: each of its windows asks about a link of its own over the browser's one session, so none clears another, and the window discards its own.
   Only the paste has the ticks, the set-aside, Undo and the paste bar's figures.
   The core stamps a watch or caller's look-up with the session that made it and removes it, quiet task and add, when that session ends, so no client has to;
   a task its Download covered stays, as any covered task does.
@@ -743,8 +744,10 @@ A few rules describe features designed but not built yet, such as subscriptions,
   The failures that said so before (`age_restricted` and `members_only` after an account tried) stay in the contract, since a database an older core wrote keeps them: such a task reads and retries as it did, and no newer core makes one.
   Why: a person who signs in, or turns a site's sign-in on, has nothing more to do, however many downloads waited on it.
 - **Try now goes out as the person's account past what closed a site only on their yes** (`accountOk`; `Hold.tryAsAccount`, `site-gates.ts`, `passes`).
-  It is an action of its own, `try_with_account`, marked `confirm`, whose dry run says what it may cost (`account_at_risk`), so every client asks first; without the yes the write is skipped as `account_unconfirmed`, and the MCP adapter asks in the host's form, never taking the yes from the agent.
-  The yes names the sites it was asked for, so one for a set never counts at a site the person wasn't told of, and is kept with the account they had there.
+  It is an action of its own, `try_with_account`, marked `confirm`, so every client asks first;
+  its dry run says what it may cost (`account_at_risk`), or why it asks where the download was added from outside the site (`account_from_elsewhere`; Sign-ins, "A download the browser extension added asks");
+  without the yes the write is skipped as `account_unconfirmed`, and the MCP adapter asks in the host's form, never taking the yes from the agent.
+  The yes names the sites it was asked for, and for what was added from outside them the very sign-ins (`accounts`), so one for a set never counts at a site the person wasn't told of, and is kept with the account they had there.
   A press with it passes the account's wait alone, never signed out's, so a look-up a bot check sent on goes out as who the person was asked about.
   It holds for that one press and until the download is started over, kept apart from `tryAt` and in memory alone: a press made for a signed-out download may go out as the account later, as after a bot check, and never gets past a closed account; and one a restart finds unused asks again.
   It passes a closed site and the wait of a file its own server refused, never a back-off after an error.
@@ -1525,11 +1528,88 @@ What Arroxy makes of what a video says: a transcript from its sound, a translati
 
 ## Sign-ins
 
-- **Sign-ins live in the core, one per site, fed by sources:** Off, Explore (pushed by the desktop app), a local Browser, read only for the sites the user picks it for, and a cookies.txt File (never rewritten).
-  The browser extension's source, which pushes only the sites the user turns on in it, comes with the extension, whole: its mode, its push and the notice that it signs a removed site in again.
+- **Sign-ins live in the core, one per site, fed by sources:** Off, Explore (pushed by the desktop app), the browser extension (pushed by it, only for the sites the user turns on there), a local Browser, read only for the sites the user picks it for, and a cookies.txt File (never rewritten).
   The core uses the best source that has a working sign-in unless the user sets a mode, globally or per site.
   Release 1's sign-ins are cookies; a token sign-in is an architectural change of its own.
   Why: CLI, self-hosted and extension users need ways in that don't depend on Explore, and the user's own browser holds real accounts that downloading can get banned.
+- **A sign-in from the browser extension is one site's, from one place** (`extensionSignIns.ts`; the contract's `CookiePush`).
+  A place is one container or profile of one installed extension, under a random name the extension made, so that two browsers, or two accounts in one, never mix.
+  The core keeps the cookies by the site the person turned on, with the browser they are from, and only that site's downloads use them, whatever hosts it shares with another;
+  a cookie a parent's host keeps to itself is left out, as is one no cookies file can hold, and the rest still sign the site in.
+  The place the person pressed for last holds the site (`pressed`): it alone is asked, and may renew the sign-in or take it back. Any other's push is skipped `not_held`, and its extension takes the site off its list.
+  So a site removed in Arroxy, or turned Off, stays out until the person asks for it in the browser again: Arroxy can't remove a cookie from a person's browser, so nothing else would say that they mean it.
+  Only the extension's own session pushes as it, one site at a time, and never for a name many sites share, such as `com` or `github.io`, whose sign-in doesn't offer it either.
+  An add says its place too (`AddFacts.place`), which the core keeps to itself: no record, report, log or refusal shows one.
+  While a place holds a site, that place's sign-in alone is used there, and the site's record shows the extension's mode; its own mode stays as it was, unused, and Off stays Off.
+  Only the person hands the site back to it: by a Stop, by removing the sign-in in Arroxy or by any pick of a source there.
+  So such a pick is a delete (`letsGo`), at a site held by no one too: an agent's `write` is refused it and its `delete` asks the person, and in Arroxy's window it is one press.
+  A browser that is signed out, as one that clears its cookies on closing is, says so with an empty push, which is no Stop: the place still holds the site, and its downloads wait for a sign-in.
+  Why: otherwise a download the person meant for one account would go out with Explore's or a file's, unasked, as soon as the first was gone.
+  A press whose cookies sign no one in changes nothing (`not_signed_in`).
+  A site that a newer version names otherwise keeps its sign-in under the new name where it is clear which one it is; where not, the cookies go, and the site stays held by no one until the person acts.
+- **What the person wants of a site is one record in the extension, on or stopping, and a Stop ends only on Arroxy's own word** (`background/signins.ts`).
+  A sign-in is noted before it is sent, as one to take back until Arroxy says that it keeps it, so one whose answer was lost goes again.
+  Where the browser can't save that note, nothing is sent; a list it can't read is never written over; and the person is told of either.
+  A Stop is listed as stopping, and told whenever Arroxy may be there, each minute, as the browser starts and as Arroxy does, but never opens Arroxy; the browser's permission goes back at once.
+  Downloads that are running as it is pressed end with the cookies they began with; no later one gets them.
+  The last press wins: a place counts its pushes (`order`), and one that comes after a later one is skipped, as on a line that broke.
+  While Arroxy isn't installed, a Stop stays listed.
+  Ruled out: a press that changes the site's own mode and a Stop that puts it back, where whatever ended the sign-in otherwise left the wrong one of the two;
+  a list of what is owed beside the list of what is on, where a Stop that met a press was lost between the two; one jar for the extension, as Explore has, where a second browser's push replaced the first's and one site's cookies signed in its neighbours;
+  and the extension saying itself whether an add came from the right container, which it can't know of the site a redirect leads to.
+- **Two browsers by one name, as after a profile is copied, lose what either gave, and both start anew** (`extensionSignIns.ts`, `meets`; the contract's `ExtensionSpeaks`).
+  Each call that names a place, an add's included, says which life of the browser's memory it is from, a name that never reaches the disk, and when it was sent.
+  One browser's lives follow one another; a life that speaks before and after another is another browser, whatever came late.
+  Then the core forgets every sign-in that name gave, and that any add is from there, holds those sites for no one, and has each browser take a new name and ask the person again.
+  A life that still listens as another speaks is asked to speak again, so two in use at once are told apart within a moment.
+  Doubt ends the same way: a browser that can't keep its life in memory, or a clock that was set back between two lives, which costs one browser its sign-ins, and it asks again.
+  A Stop that still waited there gives its site back to its own setting first.
+  The core remembers who spoke only while it runs, so after a restart both have to speak once more before they are told apart.
+  Until the browser that spoke first speaks again, a download in the other may go out with its sign-in, and two that are never open together aren't told apart.
+  A person who copied a profile ends that by removing the sign-in in Arroxy, under Sites.
+  Firefox counts its containers from the start again once they were all turned off, so a new one may get an old one's number and with it that one's sign-in: seeing it would take a permission that turns containers on for the person.
+  Ruled out: keeping the first one's, since which came first is a guess after a restart; and waiting to see whether both still listen, which missed a copy that had nothing turned on.
+- **A download the browser extension added asks before it goes out as the person's account,** whatever source that sign-in comes from, Explore, a file and the browser included (`spending.ts`), unless it was added from a page of the site's own in an ordinary window:
+  one added from another site's page, from a page that doesn't say where it is or was sent in the clear, from a private window, or taken over from the browser's own downloads waits for their yes, and so does one that would use the extension's sign-in from another place than its own, or from none it names.
+  It asks only where the account is needed: where the site's use merely prefers it (`better`, `always`), the download goes signed out, since a better file is worth no question.
+  It is asked as the attempt is about to start, on the site the request goes to, so of the one a share or a redirect led to.
+  What goes on from a downloaded file later, such as its text, asks as that file's first download did, as long as that is still in the list.
+  The question is the `sign_in` wait with why `ask_first`, and the yes the one that sends an account past a closed site (`accountOk`), which here holds for the whole add, over a restart too, and lets go of all of it that waits;
+  **it is to one sign-in, never to a site** (`Credential.surely`, `accounts`): the same site signed in from another source or place, by a new press, or with another session, asks again, a retry, a new link and a list's later entries included.
+  Where no rule names a site's session cookies, two accounts from one source can't be told apart, so there the yes is to the very cookies that were shown.
+  Once a download went out on it, it is to the account as well as that can be told (`Credential.account`), so it covers later cookies there, for the rest of the add too, or each renewal by the site would ask again.
+  **The question stands until the download goes out** (`spending_asked`), saved with it, so pause, resume, Start now, another hold in its place or a restart lose nothing, and no agent gets past what only the person may answer.
+  Beside it, `try_without_account` has the download go on signed out, to ask again only where the site shows it to no one so.
+  It is answered in Arroxy's window, the CLI or a window of the extension's own, never in a frame in a page.
+  That window shows the download, its site, the page it came from and whose sign-in it would use, and sends the very sign-in it showed with either answer: the core refuses one about another, and the window then shows the new question and never answers it by itself.
+  It takes no press until its buttons have stood in front, unchanged, for half a second.
+  Why: a site can trick a person into a press, and a press on one site would otherwise spend their account at another, or tie a private window's download to it.
+  The extension writes the page's address itself, so this bounds what a page can trick a person into, never a changed extension.
+- **The extension pushes fresh cookies only when asked, and no download waits for a browser that is closed** (`signins.ts`, "The extension is asked for its cookies").
+  A download of its own about to go out with its sign-in waits 10 seconds at most (`browser_sign_in`), and only while the browser that holds the site is there: it listens, as it does until the last download it added has ended, or it has just added a download or pressed on one, a call that names the browser (`begins`).
+  So the first download after a quiet while, or after Arroxy was closed, goes out as whoever is signed in by then, though the extension listens only a moment later; it is told at once what is wanted.
+  With the browser closed, as for a queue that outlives it, a download goes out at once with what the last push left.
+  Where the browser is there and gives none in those 10 seconds, the download asks the person first (`ask_first`, `unheard`), since the last may be of an account they have left.
+  So does each that is about to go out within a minute of that question, and one yes serves the whole add.
+  Cookies that come late let it go by itself, but only as the sign-in it shows; where they are another one, the question changes to that (`changed`), which no later cookies answer.
+  At a site whose rule names no session, nothing tells two accounts apart, so any other cookies than those it asked about count as another sign-in, and the question says that it may be another account.
+  Where the person's own press in the extension sent them, such as Send again, that press is the yes.
+  It asks wherever the account would go out, also where the site's use merely prefers it, since the download was to go signed in without a question.
+  A yes readies the download, and the browser may be asked once more before it goes out: where it then names another account, each download whose question still stands asks about that one.
+  One that never asked, or already went out once, goes by the rule for any other: as whoever the browser says is signed in now.
+  A yes to an account holds for the download for good, so a browser that stays silent at a later try of it isn't asked about again.
+  A browser can't listen before Arroxy is back.
+  So for 10 seconds after a start, a download of the extension's about to go out with its sign-in waits for that browser.
+  Once it listens the download asks it anew, and asks the person if it is silent; where none comes in that time, the download goes out with what the last push left, unless a question of it stands.
+  No browser says that its extension was removed, so what it pushed stays until the person removes it, and the site's options in Sign-ins and the extension's own settings say so.
+  A download added in Arroxy itself or by an agent never asks the browser, and one tried again there asks only while the browser still listens.
+  One tried again in a browser that can't read its own name from its disk is as one tried again in Arroxy.
+  Each uses the cookies sent last, however old, until they expire or the site refuses them, so it may go out as an account the person has left since.
+  What ends that is newer cookies, which the next download from that browser brings, or the person sending them again in the extension's settings, and a Stop there or removing the sign-in in Arroxy.
+  Its wait for a new sign-in says what to press in the extension.
+  Ruled out: an extension that has each press wait until it listens, which an older count of its downloads could end under the press, and which every press paid for;
+  waiting until the browser is there, which would hold a download for days, and a push on each change of a cookie, which would tell Arroxy whenever the person uses the site;
+  and ending these cookies once no extension has spoken for some weeks, since downloads added in Arroxy go on using them without it, and a sign-in that works would end for no reason a person can see.
 - **`sign_in_use` says when a download goes out signed in: `needed` (the default), `better` or `always`;** each site's sign-in may pick its own (`use`), and its pick is refused where the site takes no sign-in.
   `needed` sends the account only for what the site shows to signed-in people.
   `better` also sends it when the offer says a signed-in account would get more (`signedInGives`, which a downloader sets only where the tool itself said so), and `always` from the first attempt.
@@ -1567,10 +1647,10 @@ What Arroxy makes of what a video says: a transcript from its sound, a translati
   "Site signed in" rises only for a site whose working sign-in changed.
   The list of sign-ins shows the sites the user set: signed in, signed out by the site, or with a source, a use or a profile of its own, so signing out of a site with nothing else set takes it off once Explore holds none of its cookies; any site's record answers by its key.
   Its `every` lists every site Arroxy knows a sign-in for, the sites a rule names and those a write named, a download asked for or a profile of its own names, never every domain a jar holds.
-  A sign-in's record offers Sign in (with another account once signed in, but not on cookies that may be a visit's alone) on the page the site's rule names, else its home, and Remove while Explore signed it in.
+  A sign-in's record offers Sign in (with another account once signed in, but not on cookies that may be a visit's alone) on the page the site's rule names, else its home, and Remove while Explore or the extension signed it in.
   Where the site's account spans more hosts than the site, Sign in with another account in Explore names them (`clear`, `account`: the contract's `signInParams`, whose comment says what each means), and the shell removes every cookie of them from Explore's session before it opens the page, then pushes, so the core's copy follows; a Browser or File sign-in is untouched.
   Removing a sign-in, or turning its own mode Off, drops the pushed sources' cookies for its hosts and leaves Explore a pending clear, shown on the record (`clearing`):
-  until Explore pushes none of the site's cookies, each push keeps none of them and its report skips the site `cleared_here` with each of them by name, domain and path, and the shell removes them from Explore's session by name at each one's domain and path.
+  until Explore pushes none of the site's cookies, each push of its keeps none of them and its report skips the site `cleared_here` with each of them by name, domain and path, and the shell removes them from Explore's session by name at each one's domain and path.
   The shell pushes on every cookie change, and right after it sends a removal or an Off itself.
   The global sign-in mode Off clears nothing.
   Every change to a jar holds one lock from its read to its store.
@@ -1695,6 +1775,21 @@ What Arroxy makes of what a video says: a transcript from its sound, a translati
   The app writes and removes only an entry it marked (`X-Arroxy-Written`) or its install script wrote, and the icon under its own id, so it never touches the user's entry or another integration's; where another integration's entry already starts this AppImage, the app's is `NoDisplay`, so the menu lists it once while the hint still finds it.
   A start rewrites the entry only where it no longer starts this AppImage, as after an update that renames the file, so what a person changed in it stays till then, and `TryExec` names the file, so a desktop hides the entry of a deleted AppImage, which can't remove it.
   Why: a package or an installer brings its entry, but a bare AppImage has none, and integrations that add one (AppImageLauncher, Gear Lever) are the user's choice, which the app must not duplicate or undo.
+- **A browser's extension reaches the core through the browser host** (`packages/browser-host`), a small program the browser starts and ends, and a client of the app's own install like the CLI.
+  It carries the contract's calls in the envelope `browserHost.ts` of the contract freezes, and holds no rule of what an extension may ask, which is the core's (Security, "The browser extension does only what is named").
+  It starts Arroxy only on a message a person's press sends, and otherwise only looks: it never sends `stop` or `update`, so looking never replaces an older core.
+  The app tells each browser where the host is, by the core's `browser_extension` setting, on by default (`packages/shell/src/browsers.ts`); where each browser looks is one table (`packages/os/src/browsers.ts`).
+  Only a browser that has run here is told, only the extensions whose ids the build names may start the host, and off, no file and no registry key of it is left.
+  The setting's record says which browsers here can have the extension and where each adds it from (`extension`, `packages/core/src/extensionOffer.ts`), by what their folders show: a browser that never ran isn't named.
+  In Arroxy's own Flatpak, which shares no browser's folder, each is named as unsure with what the person has to share first, and the words say what that gives away: a program in the sandbox could then have that browser start one outside it.
+  `canAdd` on it says that a browser here could be given the extension now and would find Arroxy: the window's sidebar and the tip go by it alone, so neither sends a person to what can't work, nor asks one who didn't look for it to open Arroxy's sandbox.
+  The app opens a store's page in the browser the person pressed where the system lets it pick one (`packages/shell/src/storePage.ts`), by an address of its own table: the window names only the browser.
+  A store counts only while this build has its page and the extension's id there, both in one table (`storeListings`), and the tools manifest names it (`extensionStores`; Subprocesses and files, "The tools manifest says of the browser extension").
+  Edge's entry there is Google's page, which it adds an extension from too, and the record says that it first asks to allow another store (`otherStore`); `edge` in the manifest turns that on.
+  A browser that can't have it yet though it could, Edge till then and Opera, stands locked with a vote.
+  While none does, the record has none of it, and the window shows nothing of the extension, the setting, the sidebar's entry and the tip included.
+  Why: extension and app update apart, and a host from the app's install always fits its core, so only the envelope has to stay as it is.
+  Ruled out: the extension speaking the core's protocol itself, which would tie each release of one to the other's, and a port on this computer, which any page and any account could try.
 - **In the app, the daemon runs on Electron's own binary as Node** (`ELECTRON_RUN_AS_NODE=1`, with the `runAsNode` fuse on), started detached with a fixed environment, never its caller's (`environment.ts`, "A daemon's environment");
   the CLI shim and yt-dlp's JS runtime use the same binary the same way. yt-dlp fails YouTube's challenge on any stderr from that runtime, so Electron in Node mode must print none;
   on macOS it prints a code-signing error when its parent process has already exited, so the runtime is always started by a live parent, as yt-dlp starts it.
@@ -1801,7 +1896,7 @@ What Arroxy makes of what a video says: a transcript from its sound, a translati
   A client sends only what the user chose, leaving every default to the core.
   Why:
   an older daemon never drops a user's wish without a word, and `effect/rpc`'s own decoding runs before any handler and could neither name a path nor answer `unsupported`;
-  the clients that call `connect()` ship with the daemon, so an exact match costs them nothing, and a client that updates on its own, such as the extension, can later accept a window of versions without changing the handshake.
+  the clients that call `connect()` ship with the daemon, so an exact match costs them nothing, and a client that updates on its own, the browser extension, speaks through the browser host, which ships with the daemon and serves a window of versions (Daemon).
 - **The contract is eight calls over refs:** `plan`, `add`, `edit`, `remove`, `get`, `find`, `wait`, `watch`.
   A ref names one record by its key, or a set of one record type by `where`, under the same tag: a task, an add, the queue (with the core's status), an entry, an item, a result, a profile, a profile group, the user's defaults (global or for a library type), a setting, a sign-in or a device (see Choices, profiles and settings; removing a paired device revokes its token).
   `get` takes one record's ref, a missing one read as absent (`records.ts`, "`get` of a ref that names nothing"); the other calls take either, and every count they answer carries the ref of its records.
@@ -2028,6 +2123,51 @@ What Arroxy makes of what a video says: a transcript from its sound, a translati
   The yes to a size past 1,000 downloads is asked once the core says the size the person's picks give, and their no sends nothing more.
   Why: any client answers a question and the first answer counts, and a formats picker, a folder or a long list of entries doesn't fit a flat form.
 
+## The Telegram bot
+
+- **The bot is the person's own, made by them at Telegram, and a client like any other.** It lives in `packages/telegram`, speaks the contract over a session the core opens for its device, and knows nothing else of the core but what it is given to run (`bot.ts`, `Home`).
+  The core keeps its key, its person, how it is set and what it must remember (`telegram.ts`), and runs it through an interface of its own, so neither imports the other; `main.ts`, where both meet, hands the one to the other.
+  Why: what the chat may do is then judged where every client's calls are, and its words come from the catalog every client reads.
+  Ruled out: one bot of Arroxy's for everyone, which would see what each person downloads, or hold the key of every person's bot.
+- **Whoever holds the person's unlocked phone has the chat, so its session may do little** (`session-limits.ts`): add links, act on downloads, pick profiles and set the bot itself.
+  What isn't listed there is refused.
+  An action of a record that would be refused comes to the bot without its call, so that a message can say that it is done at the computer.
+- **It answers one person, in their private chat:** whoever sent the code shown on the core's own computer, once and within ten minutes.
+  Whoever sends that code too late is told so; anyone else gets no answer, and nothing of theirs is kept or logged.
+- **Telegram reads what the chat says, so no message names a path, only its last folder or file, or the address of the person's proxy** (`wording.ts`), though the same words name both in the window.
+  What was added elsewhere is told only while the person wants to hear of every download: that is asked as a message goes out, which may be a day after it was made, not only as an end is written down.
+  A download whose link they sent here is theirs to hear of though it was added elsewhere before.
+- **It asks Telegram for messages and opens no port,** by the person's route, so it works behind any router.
+  It keeps no place in Telegram's queue, whose numbers start anew after a quiet week: it stores the numbers it has dealt with until Telegram has forgotten them, and adds a message's links under a key made of the message, so a message that comes twice downloads nothing twice.
+- **Each download has one message, its card,** changed in place while anything of it is to come, after a restart too: at once as it stands otherwise, and every ten seconds where only its figures moved.
+  Another message that tells of the download takes its place; the one that says it is done leaves it in the chat where the person keeps it (`progress`), to say only what was downloaded.
+  What is still to be done to the older one is stored until Telegram has done it, since a stop may come between.
+  Telegram deletes no message older than two days, so such a one is cut to the download's name.
+  A button names what it does and its download, nothing more, and is looked up among the actions of the download's record as it is pressed, so an old one does only what is still offered.
+  Ruled out: keeping each button's call, whose revision is stale by the next step of the download.
+- **What the person opens in a card, a list of profiles or a question, stands in the card and is kept for that run alone** (`card.ts`, `View`), so after a restart the card reads as its download does and the question starts again.
+  The chat asks only what a profile or the person set to be asked; the rest of an add that asks first (`"*": "ask"`) is shown as what it would make, with Download, another profile and no (`question.ts`).
+  Why: one screen can show twenty choices, a chat one.
+  A link to a video opened from a list is taken as the list, as a paste is, so that one question shows all there is to pick: that video alone, all of them, the first few, or those ticked by name (`choosing.ts`).
+  That video alone is the same download begun anew as the item.
+- **What waits for the person is told in a message of its own, once for each wait** (`tell.ts`), all downloads that wait for one sign-in being one wait (contract, `waiting.ts`), and not where the card's first words said it already.
+  Why: a phone rings for a new message and not for a changed one, and an expired sign-in can stop thousands of downloads.
+- **What keeps the bot still until the person acts is a notice on the queue's record** (`packages/core/src/telegram.ts`, `notice`), since a bot that doesn't work can't say so itself.
+  Telegram out of reach is none: it is tried again by itself.
+- **An end is told from a row written in the transaction that ended the download** (`news.ts`), one for each reader that listens, kept until it was told.
+  A list is told as one, once nothing of it is to come, which is asked outside that transaction and every two seconds at most, since the answer reads all under the list.
+  Why: a finished download may be removed from Downloads seconds later, a stop may come between the end and its telling, and two ends may share one moment, so no later read finds every end.
+
+## The webhook
+
+- **The core calls one web address of the person's as a download ends or comes to need them, and runs no program** (`webhook.ts`).
+  It hears of ends as the Telegram bot does, but of each download of a list apart, since a program acts on files.
+  A call is written down whole as it happens and tried for a day, each on its own times, so neither a stop nor one the address refuses holds up or loses the rest.
+- **The address makes the core send requests where the core stands, such as inside a home network, so a person alone sets it, on the core's own computer.**
+  No redirect is followed, and nothing of an answer is read, kept or shown but its status.
+  The address often holds a secret, so it lies in a file as a key does, no agent is told it over MCP, the command line shows its host alone, and no log line or report has it.
+  Ruled out: refusing addresses nearby, which is where a home's own programs answer.
+
 ## Languages
 
 - **Every word a person reads comes from a catalog,** the renderer's (`packages/renderer/src/locales`), the client's (`packages/client/src/locales`, the core's codes and the words the shell and the CLI say) or the core's own (`packages/core/src/locales`, the release notes).
@@ -2090,6 +2230,12 @@ What Arroxy makes of what a video says: a transcript from its sound, a translati
   Adding any other, such as a Job Objects addon if orphans become a real problem on Windows, is the maintainer's decision, triggered by a real problem, not a predicted one.
   Why: Windows holds a session's end only for an app that gives it a reason through a window it made, which neither Electron nor Node can.
 - Host sets up every tool and model from one signed manifest, which also names the sites Arroxy refuses (`tools.ts`, "Host's tools: one signed manifest").
+- **The tools manifest says of the browser extension only which stores have it now** (`extensionStores`): names of a closed list, `firefox`, `chrome` and `edge`, and nothing else in it, ever, no address, id, version or words.
+  The page and the id of each store are the build's (`storeListings`, `packages/os/src/browsers.ts`), so the worst a wrong list does is show or hide a link the build already had.
+  A missing field means none, a name a core doesn't know is skipped, and a later list may take a store out, which takes the offer back in a window that is open.
+  Why: a store lets the extension in days after a release, or takes it out, and no release can wait for that.
+  Why nothing else: a list every running Arroxy takes within the hour must not grow into settings changed from afar, where what the app does is no longer what was built, tested and released; what else should change comes with an update.
+  Ruled out: a flag in the code beside it, which could disagree with the list; and asking the store itself, which tells it of every Arroxy.
 - **A tool's version that breaks an older Arroxy goes only to the newer ones:** the manifest names it among the tool's `gated` versions, with the conditions a core must meet, and a core takes it only when it knows and meets each one (`manifest.ts`, `Gated`), going on with the newest of the tool's `versions` otherwise.
   A tool no release had before has only gated versions, since an older core shows every tool it is given and never sets up one it doesn't know; with its last version taken back it leaves the manifest, and the cores that had it go on without it.
   A core puts the ones it takes in their place among `versions` as it reads the manifest (`forCore`), so nothing past that knows of them.
@@ -2185,7 +2331,7 @@ Everyone means the window, on a line at the top of Downloads, under All, unless 
 | **Arroxy can now bring over more** (`old_data_asks`)                                                                        | Everyone                                                                                                                                                                                                                                                                       | The first answer left Explore's sign-ins undecided, or came in a release that couldn't bring them or old downloads      | Its answer; for the sign-ins, one given on the core's own computer                                             | No; `old_data_came` then says what came, until dismissed, and once more if something then fails, or comes over after all |
 | **Where should downloads go?** (`download_folder_unanswered`)                                                               | Everyone; in the window, a step of first start                                                                                                                                                                                                                                 | The first run, unless the import brought old Arroxy's folder                                                            | An answer, or any device finishing or skipping first start                                                     | No                                                                                                                       |
 | **Open Arroxy when you log in?** (`start_at_login_unanswered`)                                                              | Everyone; in the window, a step of first start                                                                                                                                                                                                                                 | The first run, where a login can start Arroxy                                                                           | An answer, or any device finishing or skipping first start                                                     | No                                                                                                                       |
-| **Read what Arroxy is for** (`terms_unanswered`)                                                                            | Everyone; in the window, a page of its own over everything, or first start's last step before Done                                                                                                                                                                             | The first run, and the first run of a version that asks on a computer that had Arroxy before                            | I understand, in any client but an agent's, or `ARROXY_TERMS` where a server's owner sets it                   | No                                                                                                                       |
+| **Read what Arroxy is for** (`terms_unanswered`)                                                                            | A person's own client only; in the window, a page of its own over everything, or first start's last step before Done                                                                                                                                                                             | The first run, and the first run of a version that asks on a computer that had Arroxy before                            | I understand there, `arroxy terms`, or `ARROXY_TERMS` where a server's owner sets it                   | No                                                                                                                       |
 | **Allow anonymous usage reports?** (`usage_reports_unanswered`)                                                             | Everyone; in the window, a step of first start too                                                                                                                                                                                                                             | The first run where the law wants a yes first or the place is unknown, or later, when a newer tools list adds the place | Allow, Don't allow, or the switch in Settings                                                                  | Only after a yes given before reports said what was used (`usage_reports_uses_unanswered`)                               |
 | **Anonymous usage reports are on** (`usage_reports_on`)                                                                     | Everyone                                                                                                                                                                                                                                                                       | The first run in the United Kingdom and Switzerland                                                                     | Keep them on, Turn usage reports off, or the switch in Settings                                                | Only after a yes given before reports said what was used                                                                 |
 | **Enjoying Arroxy? Tell us what works and what doesn't** (`feedback_ask`)                                                   | A person's own client only; in the window, a card in the sidebar, or a line in Downloads while the sidebar is closed                                                                                                                                                           | The 10th finished download, the 100th, then every 100th                                                                 | Not now, or feedback sent, also up to 30 days before it comes                                                  | Yes, at each next milestone, without end                                                                                 |
@@ -2197,6 +2343,7 @@ Everyone means the window, on a line at the top of Downloads, under All, unless 
 | **You now have Arroxy {version}** (`updated`), with What's new                                                              | Everyone                                                                                                                                                                                                                                                                       | The first run of a new version, never of a new install                                                                  | Dismiss, or finishing first start when it has nothing more to say                                              | With the next version                                                                                                    |
 | **Aurora is back**, or **is now a theme here** (`aurora_back`, `aurora_offered`)                                            | Clients on the core's own computer                                                                                                                                                                                                                                             | Once, for a person who came from old Arroxy before this one had Aurora                                                  | Its button, Dismiss, or picking another look                                                                   | No                                                                                                                       |
 | **Arroxy runs your own yt-dlp**, or another tool (`own_tool`)                                                               | Everyone                                                                                                                                                                                                                                                                       | A person set their own file for a tool                                                                                  | Going back to Arroxy's own                                                                                     | Each time one is set                                                                                                     |
+| **Your Telegram bot stopped working**, or you stopped it (`telegram_key_gone`, `telegram_bot_taken`, `telegram_bot_stopped`) | Everyone; in the window, its entry in the sidebar has a dot too                                                                                                                                                                                                                | Telegram takes its key no more, another program takes its messages, or the person stopped it there                      | Putting it right, or Dismiss, which leaves the dot                                                             | With the next such trouble                                                                                               |
 | **Arroxy stopped in the middle of a reset**, with what it reset and what it didn't (`reset_finished`, `reset_not_finished`) | Everyone                                                                                                                                                                                                                                                                       | The start that finished the reset                                                                                       | Dismiss, or another reset                                                                                      | After another reset that was cut short                                                                                   |
 | **A tool, the tools list or the database is in trouble** (`tools.ts`, `host.ts`)                                            | Everyone; under Needs you too where only a person can mend it                                                                                                                                                                                                                  | The trouble                                                                                                             | The trouble ending; there is no Dismiss                                                                        | With each new trouble                                                                                                    |
 
@@ -2216,26 +2363,31 @@ Everyone means the window, on a line at the top of Downloads, under All, unless 
 | **Arroxy's core isn't answering, or couldn't start**                       | A dialog, and the window's starting screen with the same buttons | The app can't reach its core                                                                                | Its buttons; for a core that hung, also its answering again | Each time it happens                                                                                       |
 | **Usage reports wait for an answer, or are on**                            | One line in a terminal, after the first `arroxy add` of a day    | While one of the usage reports notices above stands                                                         | An answer to that notice                                    | Each day until then                                                                                        |
 
-- **One question holds new downloads: whether a person has read what Arroxy is for** (`terms.ts`; the text is the client package's `terms.ts`).
-  Until a person has once said "I understand", a download added since waits (`terms_unread`), wherever it came from: the window, a terminal, a script, a server or an agent.
+- **One question holds what the window adds: whether a person has read what Arroxy is for** (`terms.ts`; the text is the client package's `terms.ts`).
+  Until a person has once said "I understand", a download added since in the window waits (`terms_unread`), as does one from the app's tray or hotkey or from the phone web app, which shows the same page.
   It is taken and looked up, so none is lost and what would fail it shows then; the steps that make something wait, as before a start time, and nothing but the answer passes them, neither Start now nor Try now.
   Tasks answers this hold itself, beside a start time's, so a step that waits never reaches its site's gate.
   What was added before the core first asked goes on, with what a list added then still finds (`host_heartbeat.terms_since`): a person was told nothing of a wait when they added it.
-  A link that was only looked up by then is new once it is downloaded, by its add's Download or its own answer (`tasks_adds.taken`).
+  A link that was only looked up by then is new once it is downloaded, by its add's Download or its own answer (`tasks_adds.taken`), and counts as added by the client that took it (`taken_client`).
   What works on a file the person has, such as a conversion, its subtitles or its transcript, is no new download and goes on.
-  The add's report carries the queue's notice too, so a script or an agent that never reads the queue hears why nothing starts.
-  Following a list isn't built; once it is, the entries it finds wait like every new download, however old the following.
-  The answer is the setting `terms`, one for the whole core, kept with when it came, which text it was given to (`TERMS`) and through which client.
+  Following a list isn't built; once it is, the entries it finds wait like every download of the client that followed it, however old the following.
+- **What any other client adds starts right away, and the note says once what using Arroxy means** (`terms_note`).
+  The core tells them apart by the client each add keeps (`tasks_adds.client`), by a list of the clients that show the page, so a new kind waits only once it has the page and is added: the CLI, an agent, the browser extension and a chat bot never do.
+  Read as each step is offered, the rule also starts what an earlier core left waiting.
+  The note comes with the report of the first add by each such kind of client, while nobody has answered: an agent reads it among the report's notices, with nothing to answer, the CLI prints it on stderr, or has it in the report with `--json`, and a client still to come shows it in its own way.
+  The daemon's log has it once too, for whoever runs a server.
+  `host_terms_noted` keeps who had it, so neither a restart repeats it nor an agent that came first takes it from the person at a terminal; a script and a person there are one client.
+  Why: a person should know what Arroxy is for before its window downloads for them, and a notice nobody has to press is one nobody reads; but a script, a server or an agent has nobody at hand to press anything, so a wait there only breaks what worked.
+- **The answer is the setting `terms`,** one for the whole core, kept with when it came, which text it was given to (`TERMS`) and through which client.
+  Any client but an agent's gives it, the window's page or `arroxy terms`, and so does `ARROXY_TERMS=understood` in the core's environment, which an older core ignores; from then on nothing waits and no note comes.
   It stays on the computer: no usage report, count or mark tells of it, the diagnostics leave out that it is missing, and Reset Arroxy keeps it.
   An agent can't give it: over MCP the write is skipped as `terms_unconfirmed` without `termsOk`, which the adapter sends only for a person's yes to a form that holds the whole text; where the host shows none, the skip names `arroxy terms`.
-  Whoever runs a server gives it with `ARROXY_TERMS=understood` in the core's environment, which an older core ignores, so it can be set before the update; the log says at each start that new downloads wait, while they do.
   No button and no printed command gives the answer without the text: the window covers itself with the page, and the command the CLI prints for it is the one that shows it.
-  `TERMS`, the number of the text, is kept so that a change of its meaning can ask again, in the window alone, so no script or server that agreed once stops; nothing asks again yet.
-  Why: a person should know what Arroxy is for before it downloads for them, and a notice nobody has to press is one nobody reads.
+  `TERMS`, the number of the text, is kept so that a change of its meaning can ask again, in the window alone; nothing asks again yet.
   Ruled out: a check in Sites or its gate, which knows a site's reasons and not who asks; a mark on each download, for which an update would write every row; and an answer per device, which a server has none of.
 - **Nothing else waits for an answer.**
   Until one comes, downloads go to their usual folders, nothing starts at login, nothing comes over from old Arroxy but its no to usage reports, and where reports ask first, none is sent before the first answer.
-  Why: a person who came to download one thing gets it, and a core on a server with nobody to answer works once its owner has answered the one above.
+  Why: a person who came to download one thing gets it, and a core on a server with nobody to answer works.
 - **First start goes first, and the import goes first in it.**
   First start covers the window, so none of the window's lines, cards and bars above shows until it ends, but the language offer, which is part of it.
   While the import's question is open, the folder, login and usage reports questions are held back, since the import may bring the folder and a no to reports; what is still open comes in the same record as its answer.
@@ -2260,7 +2412,7 @@ Everyone means the window, on a line at the top of Downloads, under All, unless 
   A tip's day is spent only once a client says it showed (`tipShown`): a window in the tray, or one that holds the tip back for a line only it knows of, wastes none.
   It gives way to every download that needs the person and to each notice they can answer or dismiss, which spends no day either; one with a place of its own, or that may stand for good, holds none back (`tips.ts`, `apart`), or that person would never see a tip.
   A tip whose feature a later release than the person's last one brought is New: it comes first and stays over the days until it is answered, since nothing else tells them.
-  A tip of what shows only at times, such as the queue by site while downloads wait, is passed over until then, so it holds no later one back.
+  A tip of what shows only at times, such as the queue by site while downloads wait, or only on some computers, as the browser extension where a browser here can have it, is passed over until then, so it holds no later one back.
   `show_tips` is the only way to turn them all off, and a tip's own buttons end that one alone, so a later feature still gets told.
   What was used is kept apart from the usage marks, whatever the person said of reports, and never sent: the queue's record tells a person's own client, and no agent, report or diagnostics reads it.
   Ruled out: a record of its own for the tips, since a tip gives way to what the queue's record holds and every window reads that one already; and the day spent as the tip is read, since a window reads the record while nobody sees it.
@@ -2424,6 +2576,34 @@ Everyone means the window, on a line at the top of Downloads, under All, unless 
   A file on the disk is played the same way (`file-play.ts`), one at a time for a session: a leaked id reads that one file, until its window plays another, stops or closes, or the file leaves, and never another file put in its place. Only a person's own client on the core's computer gets one.
   A playback answers at most 12 requests at once and cuts a response that stalls for a minute, so a leaked id cannot flood the site with reads that skip its limits.
   A session may play a task again only every 2 seconds (`play_too_soon`), so one session can't restart the same playback in a loop of index reads outside the site's own request limits.
+- **The browser extension does only what is named,** in one module the front asks on the way in and on the way out (`extensionMay.ts`):
+  a call, or a key at any depth, it doesn't name is refused whole as `not_for_extensions`, and an answer keeps only the fields it names, never a path.
+  It sees and changes only the downloads it added itself, and changes one only by a press: an action's code, which the core finds on the record as it stands and sends with the call it composed.
+  Of the person's own settings it reads one, the quick profiles they chose on the device its session is, for its short list of profiles.
+  Of a list it added it also reads the entries and answers which to keep; any other question is answered in the app.
+  A link to this computer or its network, by how its address is written or by a public address this network has, is refused unless the page it stands on is at that same host, and one whose public name leads there always is; the name is looked up only where the request would go out directly.
+  That bounds what a page can trick a person into, not a changed extension, which writes the page itself, nor a name that answers slowly or otherwise the next time, nor a site that redirects into this network, which the downloaders' tools follow by themselves: what a downloader then asks at home goes to no site, as with any link a person pastes.
+  Where big files are taken over, a page can cause such a request without a press.
+  Of a sign-in it hands over one site's cookies, bounded in number and size, those of other hosts dropped, and learns what became of its own, never whether another source signs the site in, but where a download of its own asks to use that one; without a press of the person's it hands over only what the core asked for.
+  A press in a page takes one video (`AddFacts.oneVideo`): a link that turns out to hold several things, or a file, downloads nothing, since a page may have tricked the person into the press.
+  A link pressed in the browser's own menu, which no page can press, takes the one video or the one file it leads to.
+  A download the browser began, which it offers where the person chose that (`AddFacts.tookOver`), is a look-up of one link first, with the size and the ending the browser says its file has, and is kept as its site serves it, byte for byte, whatever a profile makes of a video; its link is the last address the browser was led to, held to the same rule of local addresses.
+  The core alone says whether Arroxy has that file (`TaskRecord.tookOver`, `browsersFile.ts`): whether the link gives one of that size and ending, whether Arroxy has part of it, of the size the site itself named on that very fetch, since a page to sign in may stand in the file's place for a program without the browser's sign-in, and whether it has all of it.
+  Where the core can't tell, it says nothing, and the browser keeps its download.
+  A file that needs a sign-in stays with the browser too, also where Arroxy has one: the look-up waits for the person's yes (Sign-ins), and the extension lets go of it, since they asked Arroxy for nothing.
+  The extension goes by that answer alone, and lets either copy go only once the other is whole, of the size the browser named as it began (`takeover.ts`): the browser's waits, paused, while Arroxy's goes on, and Arroxy's waits, paused, once the browser's goes on again.
+  Where a paused download may not go on, as in Firefox's family, the browser's goes on beside Arroxy's until that has part of the file, and is cancelled then, so from there Arroxy's is the only one.
+  Turned off, the browser is told to go on and the extension gives its permission back at once; Arroxy's stays paused, and its record says why (`browser_goes_on`).
+  Chrome cancels what it is closed with as if the person had, so a cancel first seen after the browser began anew counts as a broken download, and Arroxy's goes on.
+  Why: a copy that only goes on can still break, or come back as a page where its link worked once, and no one could tell in time; the price is a paused row in the browser's list and, after a way back, bytes fetched twice.
+  Size and ending tell no two files apart that are alike in both, so a site that serves Arroxy something else of the same size isn't noticed.
+  A page where the button stands can see that the extension and Arroxy are there, and how high its menu is, since their frames have to lie in the page; never a download, a link or a sign-in.
+  A page can learn that Arroxy is open where big files are taken over: it starts one from its own server and sees the second request, which can't be avoided.
+  Of a list it takes nothing by itself, only what the person picks of it in its own window.
+  What it added and hasn't ended, and what it added in the last minute, have limits, each list's entries counted, and its adds and answers go one at a time, so none slips past a count another is about to change.
+  The person's setting turns it away whole, which ends its watches too.
+  Why: every other client ships with the core and runs as the person, but an extension updates on its own, lives beside every site the person opens and may come back from a store changed, so what it could do at worst is the core's to bound.
+  Ruled out: trusting the extension to hold itself to less, and a list of what it may not do, which the next field added to the contract would pass.
 - **A site open in Explore gets nothing from a local address:** what its page asks of this computer or a device beside it is refused without a question (`localGuard.ts`).
   A page the person opens at a local address, such as a router's, works.
   Its WebRTC to an address written as a number is refused by Chromium's own check, which Arroxy switches on (`chromiumLook.ts`); that check doesn't see where a name leads, nor a device's public address.

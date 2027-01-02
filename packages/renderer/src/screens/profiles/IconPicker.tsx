@@ -6,9 +6,10 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/compone
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Profile } from "@/store";
 import { useText } from "@/i18n";
+import { iconByCode, iconCodes } from "@/lib/profileIcons";
 import { cn } from "@/lib/utils";
 import { useEdit } from "@/view/edit";
-import { iconByCode, iconCodes, profileIcon } from "./ProfileSwitcher";
+import { profileIcon } from "./ProfileSwitcher";
 
 export function IconPicker({ p }: { p: Profile }) {
   const edit = useEdit();

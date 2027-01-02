@@ -20,6 +20,7 @@ import {
   Monitor,
   Moon,
   Palette,
+  Puzzle,
   Sparkles,
   Sun,
   Terminal,
@@ -27,6 +28,7 @@ import {
 import type { Read } from "@arroxy/contract/codec";
 import type { FirstStartStep } from "@arroxy/contract/codes";
 import { themeIds } from "@arroxy/client/themes";
+import { BrowserLogo } from "@/components/browser-logo";
 import { keysText } from "@/components/shortcut";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -59,6 +61,7 @@ import type { Key } from "@/view/choices";
 import { codeKey } from "@arroxy/client/text";
 import { parsePlace } from "@arroxy/contract/base";
 import { GlassRow, ThemeDisc } from "@/screens/settings/Appearance";
+import { useBrowsersToAdd } from "@/screens/settings/BrowserExtension";
 import { useHotkeyState } from "@/screens/settings/ThisComputer";
 import { LoginRow } from "@/screens/settings/SettingsScreen";
 import { CameOverCard } from "@/screens/upgrade/CameOver";
@@ -721,7 +724,8 @@ function useCommandAdded(shell: Shell | undefined) {
 
 /**
  * Done's other ways to use Arroxy, each shown only where it works: the
- * download shortcut while the OS gives Arroxy the keys, and the terminal
+ * browser extension, told of and no more, where a browser here can be given it,
+ * the download shortcut while the OS gives Arroxy the keys, and the terminal
  * where Arroxy added its command.
  */
 function OtherWays({
@@ -735,12 +739,26 @@ function OtherWays({
 }) {
   const x = useText();
   const held = useHotkeyState(shell);
+  const browsers = useBrowsersToAdd();
   // Until the shell answers, and while the OS holds the keys or does not offer them, no promise.
   const hotkey = held?._tag === "registered" ? keys : undefined;
-  if (hotkey === undefined && !command) return null;
+  if (browsers.length === 0 && hotkey === undefined && !command) return null;
   return (
     <div className="w-full">
       <Card>
+        {browsers.length === 0 ? null : (
+          <Item
+            icon={<Puzzle aria-hidden />}
+            label={x.t("firstStart.browserWay")}
+            hint={x.t("firstStart.browserWayHint")}
+          >
+            <span className="flex flex-wrap gap-2.5">
+              {browsers.map((b) => (
+                <BrowserLogo key={b} browser={b} className="size-5" />
+              ))}
+            </span>
+          </Item>
+        )}
         {hotkey === undefined ? null : (
           <Item
             icon={<Keyboard aria-hidden />}

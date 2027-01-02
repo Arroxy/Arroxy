@@ -71,6 +71,7 @@ import type { Route } from "../src/settings.ts";
 import type { OwnLimits } from "../src/site-gates.ts";
 import { now, rfc3339 } from "../src/time.ts";
 import type { ItemKey } from "../src/library.ts";
+import { type AddedFrom, makeSpending } from "../src/spending.ts";
 import { makePictureCache, type PictureCache } from "../src/picture-cache.ts";
 import { makeHub } from "../src/hub.ts";
 import type { Looks } from "../src/connections.ts";
@@ -515,6 +516,8 @@ const setupWith = (
     // The manifest's refused sites, as patterns; a test sets them, and
     // calls `sites.refusalsChanged` as Host does when a newer one comes.
     const refusing: { patterns: ReadonlyArray<string> } = { patterns: [] };
+    // What every task's add says of where it came from: a client of the app's own.
+    const from: { value: AddedFrom } = { value: { add: "add", client: "renderer", yes: [] } };
     const orders: { value: { readonly [site: string]: unknown } } = { value: testOrders };
     // Each task Sites told its probe went quiet or reported again.
     const quieted: Array<string> = [];
@@ -578,6 +581,13 @@ const setupWith = (
         sql,
         stamp,
         signIns,
+        spending: makeSpending({
+          cameFrom: () => Effect.sync(() => from.value),
+          keyOf: rules.keyOf,
+          ruled: rules.ruled,
+          freshen: signIns.freshen,
+          sql,
+        }),
         engines: typeof engines === "function" ? engines(calls) : (engines ?? [fake(calls)]),
         ...(budget === undefined ? {} : { freshBudget: budget }),
         ...(pageReaders === undefined ? {} : { pageReaders }),
@@ -764,6 +774,7 @@ const setupWith = (
       signInSettings,
       browser,
       push,
+      from,
       refusing,
       orders,
       notices,
@@ -5667,7 +5678,7 @@ const lesser = (link: string): Probe => {
     probed: { ...p.probed, offer: { ...p.probed.offer, signedInGives: ["quality"] } },
   };
 };
-const betterAt = (use: "needed" | "better") =>
+const betterAt = (use: "needed" | "better", from?: AddedFrom) =>
   Effect.gen(function* () {
     const setUp = yield* handOffSetup;
     // As a pasted link's task probes: with a walk, for the list the link may
@@ -5679,6 +5690,7 @@ const betterAt = (use: "needed" | "better") =>
     };
     const ig = "https://www.instagram.com/p/DgPp9LYDPXF/";
     h.signInSettings.use = use;
+    if (from !== undefined) h.from.value = from;
     yield* h.push("instagram", [
       { name: "sessionid", value: "s3cret", domain: "instagram.com", path: "/" },
     ]);
@@ -5703,6 +5715,96 @@ it.effect(
       });
       expect(yield* h.gdlAsked).toBe(0);
     }),
+);
+
+it.effect(
+  "a download from elsewhere goes signed out where the account is only preferred; where the site needs it, it asks until it goes out on a yes, and goes on without it if told so",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      // Its downloads are made up, so what they ask about names no task here.
+      yield* h.sql`PRAGMA foreign_keys = OFF`;
+      yield* h.otherSites({ pause: 1000 });
+      const elsewhere: AddedFrom = {
+        add: "add",
+        client: "extension",
+        page: "https://blog.example/post",
+        yes: [],
+      };
+      const identityOf = (x: Effect.Success<typeof h.end>) =>
+        (x.e as { value: Probed }).value.fetchData.identity;
+      const look = (task: string) =>
+        Effect.gen(function* () {
+          yield* TestClock.adjust("1 minute");
+          expect(yield* h.probe(task, `https://example.org/${task}`)).toEqual({ _tag: "started" });
+          return yield* h.call;
+        });
+      const asks = {
+        _tag: "hold",
+        hold: {
+          code: "sign_in",
+          params: { why: "ask_first", because: "elsewhere", page: "blog.example" },
+        },
+      };
+      yield* signedInAt(h, "example.org");
+      const own = yield* look("own");
+      const mine = yield* h.finish(own, { ok: probed(own.link) });
+      expect(identityOf(mine)).toBe("signed_in");
+
+      h.from.value = elsewhere;
+      const one = yield* look("one");
+      expect(identityOf(yield* h.finish(one, { ok: probed(one.link) }))).toBe("anonymous");
+
+      const wall = { error: failing({ _tag: "wall", reason: "sign_in" }) };
+      const walled = (task: string) =>
+        Effect.gen(function* () {
+          const { e } = yield* h.finish(yield* look(task), wall);
+          if (e._tag === "hold" && e.hold.code === "sign_in") return expect(e).toMatchObject(asks);
+          yield* TestClock.adjust("1 minute");
+          expect(yield* h.probe(task, `https://example.org/${task}`)).toMatchObject(asks);
+        });
+      yield* walled("two");
+      yield* h.sites.goSignedOut(h.step("two", "probe"));
+      const again = yield* look("two");
+      expect(identityOf(yield* h.finish(again, { ok: probed(again.link) }))).toBe("anonymous");
+
+      yield* walled("three");
+      const stands = Effect.map(
+        h.sql`SELECT 1 FROM spending_asked WHERE task = 'three'`,
+        (rows) => rows.length > 0,
+      );
+      expect(yield* stands).toBe(true);
+      const st = yield* h.signIns.credential("example.org");
+      const yes = st._tag === "signed_in" ? [st.credential.surely] : [];
+      h.from.value = { ...elsewhere, yes };
+      const asIts = yield* look("three");
+      expect(yield* stands).toBe(false);
+      expect(identityOf(yield* h.finish(asIts, { ok: probed(asIts.link) }))).toBe("signed_in");
+      h.from.value = elsewhere;
+
+      // What was looked up as the account is looked up again without it.
+      const data = (mine.e as { value: Probed }).value.fetchData;
+      yield* TestClock.adjust("1 minute");
+      expect(yield* h.fetch("own", "example.org", data)).toMatchObject(asks);
+      yield* h.sites.goSignedOut(h.step("own", "fetch"));
+      expect(yield* h.fetch("own", "example.org", data)).toEqual({ _tag: "ended" });
+      expect(yield* h.end).toMatchObject({ e: { _tag: "reprobe" } });
+    }),
+);
+
+it.effect("a better file is worth no question about the account", () =>
+  Effect.gen(function* () {
+    const { h, signedOut } = yield* betterAt("better", {
+      add: "add",
+      client: "extension",
+      page: "https://blog.example/post",
+      yes: [],
+    });
+    expect(signedOut).toMatchObject({
+      e: { _tag: "done", value: { offer: { signedInGives: ["quality"] } } },
+    });
+    expect(yield* h.gdlAsked).toBe(0);
+  }),
 );
 
 // Bug: such a download went on waiting for a sign-in nobody asked for.
@@ -7980,6 +8082,36 @@ it.each([
   expect(r._tag === "link" ? r.start : "ignored").toBe(start);
 });
 
+// yt-dlp reads the JSON it finds behind this name in a link as its own notes
+// to its next extractor, some of which name a server to ask.
+const SMUGGLED = "__youtubedl_smuggle=%7B%22referer%22%3A%22https%3A%2F%2Fevil.test%2F%22%7D";
+it.each([
+  ["https://example.org/talk.mp4#t=10.5,20", "https://example.org/talk.mp4#t=10.5,20"],
+  [`https://example.org/talk.mp4#t=10,#${SMUGGLED}`, "https://example.org/talk.mp4#t=10"],
+  [`https://example.org/talk.mp4#t=10,20#${SMUGGLED}`, "https://example.org/talk.mp4#t=10"],
+  [`https://example.org/talk.mp4#${SMUGGLED}&t=10`, "https://example.org/talk.mp4#t=10"],
+  [
+    `https://example.org/go?a=1&u=${encodeURIComponent(`https://example.org/b#${SMUGGLED}`)}`,
+    "https://example.org/go?a=1",
+  ],
+  // The name itself encoded, once and again.
+  [
+    "https://example.org/go?a=1&u=https://example.org/b%23%5F%5Fyoutubedl%5Fsmuggle=%7B%7D",
+    "https://example.org/go?a=1",
+  ],
+  [
+    "https://example.org/go?a=1&u=https%3A%2F%2Fexample.org%2Fb%2523%255F%255Fyoutubedl%25255Fsmuggle%3D",
+    "https://example.org/go?a=1",
+  ],
+  [
+    `https://www.google.com/url?q=${encodeURIComponent(`https://example.org/b.mp4#t=5,#${SMUGGLED}`)}`,
+    "https://example.org/b.mp4#t=5",
+  ],
+])("a link carries no notes of yt-dlp's own: %s", (link, cleaned) => {
+  const r = rules.recognize(link);
+  expect(r._tag === "link" ? r.cleaned : "ignored").toBe(cleaned);
+});
+
 // Each link with what it names, its item's key, its list's kind, and
 // whether the link says the list's key: a channel named by its handle or an
 // old name doesn't say which channel id its listing keys it by.
@@ -10142,6 +10274,25 @@ const awaySignedIn = Effect.gen(function* () {
   return { ...h, site, alice, signedIn, offered, first };
 });
 const awayWait = { code: "turned_away", params: { site: "fixture" } };
+
+it.effect(
+  "a site that signs the browser's account out while a download goes has the browser asked for the newer sign-in it may have by then",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* awaySignedIn;
+      const place = "home-profile-0001";
+      const push = { place, order: 1, pressed: true, cookies: [h.alice] };
+      yield* h.signIns.pushFrom("fixture", push, () => ({}));
+      yield* h.signIns.listening({ ids: ["fixture"], places: [place] });
+      const page = "https://fixture.test/";
+      h.from.value = { add: "add", client: "extension", page, place, yes: [] };
+      yield* h.offered;
+      const signedOut = yield* h.call;
+      h.site.signOut(h.alice);
+      yield* Deferred.fail(signedOut.end, failing({ _tag: "downloader", why: "turned_away" }));
+      expect(yield* h.signedIn()).toMatchObject({ hold: { code: "browser_sign_in" } });
+    }),
+);
 
 it.effect(
   "a site that turns the connection away signed in too, while it still knows the account, is tried again after half an hour with that account; signed out there meanwhile, the download waits for a new sign-in, asked once whether it still is",

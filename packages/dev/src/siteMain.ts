@@ -13,9 +13,10 @@ import { Effect, Schedule } from "effect";
 import { connect, lockSettled } from "@arroxy/client/node/connect";
 import { serveControl } from "@arroxy/fixture-site/control";
 import * as fixture from "@arroxy/fixture-site/site";
+import { startTelegram } from "@arroxy/fixture-site/telegram";
 import { catalog } from "./catalog.ts";
 import { readDiscovery } from "@arroxy/os/discovery";
-import { removeRecord, toolsSiteFolder, writeRecord } from "./site.ts";
+import { removeRecord, TELEGRAM_HOST, toolsSiteFolder, writeRecord } from "./site.ts";
 
 const say = (line: object) => process.stdout.write(`${JSON.stringify(line)}\n`);
 
@@ -33,11 +34,13 @@ if (folder === undefined || data === undefined || !Number.isSafeInteger(boots) |
 }
 
 const { items, options } = catalog();
+const telegram = await startTelegram({ id: 8_123_456_789, username: "sams_arroxy_bot" });
 const site = await fixture.start(items, {
   ...options,
   tools: toolsSiteFolder(folder),
+  beside: { ...options.beside, [TELEGRAM_HOST]: Number(new URL(telegram.at).port) },
 });
-const control = await serveControl(site);
+const control = await serveControl(site, telegram);
 writeRecord(folder, {
   pid: process.pid,
   pidStartedAt: String(Math.floor(performance.timeOrigin)),
@@ -53,6 +56,7 @@ const end = async (code: number) => {
   ending = true;
   await control.close();
   await site.close();
+  await telegram.close();
   // Said before the record goes, which `siteEnded` waits for.
   say({ event: "stopped" });
   removeRecord(folder, process.pid);

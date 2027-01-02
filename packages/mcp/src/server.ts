@@ -58,8 +58,6 @@ Everyday jobs:
 
 On first start, Arroxy asks a few setup questions, each a notice on get {"ref": {"_tag": "queue"}}: what comes over from an earlier Arroxy (get {"ref": {"_tag": "import"}} shows what would, and its edit brings only what the person picks), where downloads go, and whether it starts at login. Until one is answered, its default holds, so downloads never wait on them. Ask the person, write the action its notice offers, with its folder slot filled where it has one, then get the queue again for the next.
 
-terms_unread: the person must first read what Arroxy is for. Write its understand action or have them run arroxy terms.
-
 A record too big for one result, or a link's plan among several, comes without its biggest parts: its omitted names each, with the call that reads it.
 
 describe explains the rest: the record types, their filters, fields and actions, a download's choices, and what a code means.

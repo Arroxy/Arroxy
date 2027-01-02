@@ -47,6 +47,9 @@ const PERMISSIONS = [
   // or reboot until the daemon has drained (`powerMonitor`, sessionEnd.ts):
   // without the name the lock is never taken.  It reaches only logind.
   "--system-talk-name=org.freedesktop.login1",
+  // Not the folders where browsers look for the program Arroxy's extension talks
+  // to: whoever may write there can have a browser run a program outside the
+  // sandbox.  The person shares one where they want that.
 ];
 
 // The runtime, and the base app whose files start the Flatpak's.  Old

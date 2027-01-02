@@ -245,7 +245,8 @@
   ${endIf}
   ClearErrors
   ; The `arroxy` command, as the app's start puts it on the PATH
-  ; (`command.ts`), so an agent finds it before the app ever opens.
+  ; (`command.ts`), so an agent finds it before the app ever opens, and what
+  ; tells the browsers where Arroxy is (`browsers.ts`).
   System::Call 'Kernel32::SetEnvironmentVariable(t "ELECTRON_RUN_AS_NODE", t "1")'
   nsExec::Exec `"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "$INSTDIR\resources\app\dist\install.js"`
   Pop $R0
@@ -257,8 +258,9 @@
 
 ; The app's own `arroxy` command lives in the user's data
 ; folder, not the install folder, and its folder is on the user's PATH: an
-; uninstall takes both away by running the app's own code (`command.ts`,
-; `retireCommand`) on the app's binary as Node, so the folder and the PATH
+; uninstall takes both away, and the browsers' keys and launcher, by running
+; the app's own code (`command.ts`, `retireCommand`; `browsers.ts`,
+; `retireBrowsers`) on the app's binary as Node, so the folder and the PATH
 ; rule exist once.  It also forgets that WinGet installed the app, so a
 ; later install by hand isn't WinGet's; the marker goes with $INSTDIR.  An
 ; update runs the old uninstaller too, and keeps all of it.  Downloads and

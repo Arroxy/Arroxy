@@ -1,6 +1,8 @@
-// What an agent host runs to start Arroxy's MCP server, `arroxy mcp`, on
-// this install: the one answer `arroxy mcp --help` and the Agents screen
-// both show.  A desktop host starts it with neither a terminal's PATH,
+// What another program runs to start one of Arroxy's on this install: an
+// agent host its MCP server, `arroxy mcp`, the one answer `arroxy mcp --help`
+// and the Agents screen both show, and a browser the browser host, which the
+// launcher the app writes for it names (packages/shell/src/browsers.ts).  A
+// desktop host starts it with neither a terminal's PATH,
 // which often lacks `~/.local/bin`, nor its folder, so every program is
 // named by its absolute path but for the system's own (`flatpak`, `bash`).
 
@@ -15,7 +17,8 @@ export interface HostFacts {
   // writes too (packages/shell/src/command.ts), or Homebrew's link to the
   // macOS bundle's (packages/shell/package/arroxy.sh).
   readonly shim?: string | undefined;
-  // The binary the CLI runs on, and the CLI's entry script on it.
+  // The binary the program runs on, and its entry script on it: the CLI's for
+  // `arroxy mcp`.
   readonly runtime: string;
   readonly entry: string;
   // Whether `runtime` is plain Node, as a checkout's CLI runs on, rather
@@ -29,6 +32,26 @@ export interface HostFacts {
   // desktop session.
   readonly env: { readonly [name: string]: string | undefined };
 }
+
+/**
+ * A program of Arroxy's a host starts: the name an AppImage is started under
+ * to run it in place of the app (packages/shell/src/appImageCommand.ts), and
+ * what its entry script is given.
+ */
+export interface Hosted {
+  readonly name: string;
+  readonly args: ReadonlyArray<string>;
+  // Whether a command that lasts only while the app runs will do, as the
+  // portable build's, which whoever keeps it is given anew at each start.
+  readonly whileOpen?: true;
+}
+export const MCP: Hosted = { name: "arroxy", args: ["mcp"] };
+/** The browser host (packages/browser-host), a script of its own. */
+export const BROWSER_HOST: Hosted = {
+  name: "arroxy-browser-host",
+  args: [],
+  whileOpen: true,
+};
 
 /**
  * The command, its arguments and the variables it needs, or why this
@@ -88,7 +111,7 @@ const sessionOf = ({
  * binary in Node mode.  A Snap, which no package Arroxy ships is, runs as
  * the last.
  */
-export const hostCommand = (f: HostFacts): HostCommand => {
+export const hostCommand = (f: HostFacts, hosted: Hosted = MCP): HostCommand => {
   const data: Record<string, string> = f.data === undefined ? {} : { ARROXY_DATA: f.data };
   const runs = (command: string, args: ReadonlyArray<string>, env = data): HostCommand => ({
     _tag: "runs",
@@ -96,9 +119,10 @@ export const hostCommand = (f: HostFacts): HostCommand => {
     args,
     env,
   });
-  if (f.shim !== undefined) return runs(f.shim, ["mcp"]);
+  if (f.shim !== undefined) return runs(f.shim, hosted.args);
   const kind = f.install.kind;
-  if (kind === "portable" || kind === "scoop") return { _tag: "unsupported", reason: "portable" };
+  if ((kind === "portable" || kind === "scoop") && hosted.whileOpen !== true)
+    return { _tag: "unsupported", reason: "portable" };
   if (kind === "mac_not_moved") return { _tag: "unsupported", reason: "not_moved" };
   if (kind === "flatpak")
     return runs(
@@ -110,15 +134,23 @@ export const hostCommand = (f: HostFacts): HostCommand => {
         `--command=${f.runtime}`,
         FLATPAK_ID,
         f.entry,
-        "mcp",
+        ...hosted.args,
       ],
       sessionOf(f.env),
     );
   if (kind === "appimage")
     // The AppImage's runtime tells the app the name it was started by in
     // `ARGV0`; `exec -a` is bash's, which /bin/sh may not have.
-    return runs("bash", ["-c", 'exec -a arroxy "$0" mcp', f.install.file]);
-  return runs(f.runtime, [f.entry, "mcp"], f.node ? data : { ELECTRON_RUN_AS_NODE: "1", ...data });
+    return runs("bash", [
+      "-c",
+      `exec -a ${[hosted.name, '"$0"', ...hosted.args].join(" ")}`,
+      f.install.file,
+    ]);
+  return runs(
+    f.runtime,
+    [f.entry, ...hosted.args],
+    f.node ? data : { ELECTRON_RUN_AS_NODE: "1", ...data },
+  );
 };
 
 type Runs = Extract<HostCommand, { _tag: "runs" }>;

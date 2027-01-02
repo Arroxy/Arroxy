@@ -21,6 +21,7 @@ import type { OutputInput } from "../../src/media-outputs.ts";
 import type { Ended, StepRef } from "../../src/model.ts";
 import { makeSettings } from "../../src/settings.ts";
 import { makeSignIns, siteOfSignInKey } from "../../src/signins.ts";
+import { makeSpending } from "../../src/spending.ts";
 import type { LimitsPatch } from "../../src/site-gates.ts";
 import { makeSites, profileSiteOfWord, type Sites } from "../../src/sites.ts";
 import { type AddPatch, makeTasks, type Tasks, type TaskPatch } from "../../src/tasks.ts";
@@ -250,7 +251,7 @@ export const makeCore = Effect.fn(function* (
       },
       {
         signedIn: signIns.signedIn,
-        isOff: signIns.isOff,
+        turnsOnBy: signIns.turnsOnBy,
         unused: signIns.unused,
         withAccount: signIns.withAccount,
         fixSourceOf: signIns.fixSourceOf,
@@ -288,6 +289,13 @@ export const makeCore = Effect.fn(function* (
       stamp,
       pictures: yield* makePictureCache({ sql, dataFolder: dir, stamp }),
       signIns,
+      spending: makeSpending({
+        cameFrom: tasks.cameFrom,
+        keyOf: rules.keyOf,
+        ruled: rules.ruled,
+        freshen: signIns.freshen,
+        sql,
+      }),
       rules,
       engines: "engines" in model ? model.engines : [model.downloader],
       itemChanged: () => Effect.void,

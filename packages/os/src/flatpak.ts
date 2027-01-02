@@ -179,6 +179,40 @@ export const folderShare = (folder: string, home: string): FolderShare | undefin
   };
 };
 
+/**
+ * How a person shares all of `folders`, absolute paths, with the Flatpak `f`
+ * to write in: each as `folderShare` says it, and one command for them all.
+ * `none_needed` once the sandbox may write in every one; undefined where no
+ * share helps.
+ */
+export const writeShare = (
+  f: Flatpak,
+  folders: ReadonlyArray<string>,
+):
+  | { readonly files: ReadonlyArray<string>; readonly command: string }
+  | "none_needed"
+  | undefined => {
+  const grants = list(groupsOf(f.info).get("Context")?.get("filesystems")).filter(
+    (g) => !g.endsWith(":ro"),
+  );
+  const writable = grants.flatMap((g) => resolve(g.replace(/:(rw|create)$/, ""), f) ?? []);
+  if (folders.every((at) => writable.some((w) => within(at, w)))) return "none_needed";
+  const files: Array<string> = [];
+  for (const at of folders) {
+    const share = folderShare(at, f.home)?.share;
+    if (share === undefined) return undefined;
+    files.push(share);
+  }
+  return {
+    files,
+    command: [
+      "flatpak override --user",
+      ...files.map((n) => sh(`--filesystem=${n}`)),
+      FLATPAK_ID,
+    ].join(" "),
+  };
+};
+
 // An argument as POSIX sh reads it back: quoted when it holds anything
 // beyond a plain path's characters, such as a profile folder's space.
 // Flatpak expands a leading `~/` itself, so a quoted one still works.

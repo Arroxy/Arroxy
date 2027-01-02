@@ -11,7 +11,9 @@
 import { SectionIcon } from "@/screens/choices/SectionIcon";
 import { pictureSizeOf } from "@arroxy/client/formats";
 import { PartTitle } from "./PartTitle";
-import { Gauge } from "lucide-react";
+import { Info } from "lucide-react";
+import { Hinted } from "@/components/hint";
+import { LABEL, pictureNeeds } from "@/view/formatRoom";
 import type { questionOf } from "@/view/task";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -36,6 +38,53 @@ export const kindOf = (parts: ReadonlyArray<Part>, f: Format) => {
         ? "sound"
         : "other";
 };
+
+/** The codec columns of the picture's formats, SDR's and HDR's apart, and the most cards one under another. */
+export const pictureGrid = (formats: ReadonlyArray<Format>) => {
+  const columns = new Set<string>();
+  const rows = new Map<number, Map<string, number>>();
+  for (const f of formats) {
+    const column = `${f.hdr === true} ${f.videoCodec ?? f.container}`;
+    columns.add(column);
+    const height = pictureSizeOf(f) ?? 0;
+    const row = rows.get(height) ?? new Map<string, number>();
+    rows.set(height, row.set(column, (row.get(column) ?? 0) + 1));
+  }
+  return {
+    columns: columns.size,
+    cards: [...rows.values()].reduce((n, row) => n + Math.max(...row.values()), 0),
+  };
+};
+
+/** That every format of a section is streamed, once for all its cards. */
+export function AllStreamed() {
+  const x = useText();
+  return (
+    <span className="flex items-center gap-0.5 text-2xs text-muted-foreground">
+      {x.t("formats.allSegmented")}
+      <MoreHint text={x.t("formats.segmentedHint")} />
+    </span>
+  );
+}
+
+/** An info mark whose bubble explains the words before it. */
+export function MoreHint({ text }: { text: string }) {
+  return (
+    <Hinted
+      hint={text}
+      render={
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="text-muted-foreground"
+          aria-label={text}
+        />
+      }
+    >
+      <Info aria-hidden />
+    </Hinted>
+  );
+}
 
 /** A format in a few words: its height and codec, or for sound its codec and bitrate, and what the site marks on it. */
 export function useFormatLabel() {
@@ -62,6 +111,7 @@ export function FormatCard({
   picked,
   suggested,
   more = [],
+  said = false,
 }: {
   f: Format;
   main: React.ReactNode;
@@ -70,11 +120,14 @@ export function FormatCard({
   suggested: boolean;
   /** Words this card adds to the site's marks, such as Stable volume. */
   more?: ReadonlyArray<string>;
+  /** The heading says that all are streamed, so no card does. */
+  said?: boolean;
 }) {
   const x = useText();
+  const { segmented, ...others } = f;
   // The offer's `aiUpscaled` isn't among what a pick keeps of a format, so only this card says it.
   const marks = [
-    ...marksWords(x, f),
+    ...marksWords(x, said || !segmented ? others : f),
     ...(f.aiUpscaled ? [x.t("formats.aiUpscaled")] : []),
     ...more,
   ];
@@ -91,7 +144,7 @@ export function FormatCard({
         x.t("formats.id", { id: f.id }),
       ])}
       className={cn(
-        "relative w-full min-w-20 flex-col items-start gap-0 rounded-lg px-2 py-1.5 text-start hover:border-primary/60 hover:bg-primary/5",
+        "relative min-h-10 w-full min-w-20 flex-col items-start justify-center gap-0 rounded-md px-2 py-0.5 text-start hover:border-primary/60 hover:bg-primary/5",
         picked && "border-primary bg-primary/10 ring-1 ring-primary",
         // Focus shows apart from the pick: an outline outside the card.
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
@@ -104,24 +157,20 @@ export function FormatCard({
           aria-label={x.t("formats.suggested")}
         />
       ) : null}
-      <span className="flex items-center gap-1 text-sm font-medium">{main}</span>
-      <span className="text-xs text-muted-foreground tabular-nums">{sub}</span>
+      <span className="text-sm leading-tight font-medium tabular-nums">{main}</span>
+      <span className="text-2xs leading-tight text-muted-foreground tabular-nums">{sub}</span>
       {marks.length ? (
-        <span className="text-xs text-muted-foreground">{x.joined(marks)}</span>
+        <span className="text-2xs leading-tight text-muted-foreground">{x.joined(marks)}</span>
       ) : null}
     </RadioGroupCard>
   );
 }
 
-/** A format's size in words: exact, the site's estimate, or not known. */
+/** A format's size in words, the site's estimate as an exact one: the whole download's size says "about". */
 export function useSizeOf() {
   const x = useText();
   return (f: Format) =>
-    f.size
-      ? x.bytes(f.size)
-      : f.sizeApprox
-        ? x.t("formats.sizeApprox", { size: x.bytes(f.sizeApprox) })
-        : x.t("formats.sizeUnknown");
+    f.size || f.sizeApprox ? x.bytes(f.size || f.sizeApprox!) : x.t("formats.sizeUnknown");
 }
 
 /**
@@ -136,7 +185,7 @@ export function PictureFormats({
   value,
   preselected,
   vr = false,
-  lead,
+  codecs,
   converted,
   onPick,
 }: {
@@ -148,8 +197,8 @@ export function PictureFormats({
   preselected: Picks;
   /** The item is a 360° picture. */
   vr?: boolean | undefined;
-  /** What opens the section in place of the codecs' hint, such as the codec's buttons. */
-  lead?: React.ReactNode;
+  /** What ends the section in place of the codecs' hint, such as the codec's buttons. */
+  codecs?: React.ReactNode;
   /** Under Convert: the file each height gives, as the core plans it, in place of the site's streams. */
   converted?: ConvertedCards | undefined;
   onPick: (v: Picks) => void;
@@ -168,9 +217,11 @@ export function PictureFormats({
       if (f) onPick(pickFormat(value, f, formats, preselected));
     },
   });
+  const allStreamed = pictures.length > 1 && pictures.every((f) => f.segmented);
   const cell = (f: Format, main: string, sub: React.ReactNode) => (
     <FormatCard
       key={f.id}
+      said={allStreamed && kindOf(parts, f) === "picture"}
       f={f}
       main={main}
       sub={sub}
@@ -186,7 +237,7 @@ export function PictureFormats({
         value={value}
         preselected={preselected}
         vr={vr}
-        lead={lead}
+        codecs={codecs}
         onPick={onPick}
       />
     );
@@ -199,10 +250,11 @@ export function PictureFormats({
           sizeOf={sizeOf}
           group={group(pictures)}
           vr={vr}
-          lead={lead}
+          codecs={codecs}
+          streamed={allStreamed}
         />
       ) : null}
-      {[...pictures, ...both].some((f) => f.segmented) ? (
+      {!allStreamed && [...pictures, ...both].some((f) => f.segmented) ? (
         <p className="text-xs text-muted-foreground">{x.t("formats.segmentedHint")}</p>
       ) : null}
     </>
@@ -223,7 +275,7 @@ export function PictureFormats({
               .toSorted((a, b) => (pictureSizeOf(b) ?? 0) - (pictureSizeOf(a) ?? 0))
               .map((f) => (
                 // The width of a Sound card, not the row's.
-                <div key={f.id} className="w-36">
+                <div key={f.id} className="w-[calc(8rem*var(--words))]">
                   {cell(
                     f,
                     [
@@ -263,7 +315,7 @@ export type ConvertedCards = {
 
 // Under Convert, the file the user gets: a row per height, a column for SDR
 // and one for HDR where a card is HDR, each card its codec and the size the
-// core plans, "~" where it converts, saying the stream it is made from: its
+// core plans, saying the stream it is made from: its
 // frame rate where that comes down, else its codec.  A pick takes the card's source for the parts it names.
 function ConvertedGrid({
   converted,
@@ -271,7 +323,7 @@ function ConvertedGrid({
   value,
   preselected,
   vr,
-  lead,
+  codecs,
   onPick,
 }: {
   converted: ConvertedCards;
@@ -279,7 +331,7 @@ function ConvertedGrid({
   value: Picks;
   preselected: Picks;
   vr: boolean;
-  lead: React.ReactNode;
+  codecs: React.ReactNode;
   onPick: (v: Picks) => void;
 }) {
   const x = useText();
@@ -293,13 +345,12 @@ function ConvertedGrid({
     const size = x.bytes(c.size.bytes);
     const codec = c.codec ?? converted.codec;
     const target = columnOf(x.t, "video", codec as never, undefined).name;
-    const sized = c.converts ? x.t("formats.convertedSize", { size }) : size;
     const from = columnOf(x.t, "video", f.videoCodec, f.container).name;
     return (
       <FormatCard
         key={c.source}
         f={f}
-        main={x.joined([target, sizeKnown(c.size) ? sized : x.t("formats.sizeUnknown")])}
+        main={x.joined([target, sizeKnown(c.size) ? size : x.t("formats.sizeUnknown")])}
         sub={x.joined(
           c.frameRate !== undefined && f.frameRate
             ? [
@@ -329,7 +380,6 @@ function ConvertedGrid({
         <PartTitle kind="picture" />
         {vr ? ` · ${x.t("formats.vr")}` : ""}
       </h4>
-      {lead}
       <div className="overflow-x-auto">
         <RadioGroup
           value={converted.cards.find((c) => takes(c, value))?.source ?? null}
@@ -382,6 +432,7 @@ function ConvertedGrid({
           </tbody>
         </RadioGroup>
       </div>
+      {codecs}
     </div>
   );
 }
@@ -394,13 +445,16 @@ function PictureGrid({
   sizeOf,
   group,
   vr,
-  lead,
+  codecs,
+  streamed,
 }: {
   formats: ReadonlyArray<Format>;
   /** The item is a 360° picture. */
   vr: boolean;
-  /** What opens it in place of the codecs' hint. */
-  lead: React.ReactNode;
+  /** What ends it in place of the codecs' hint. */
+  codecs: React.ReactNode;
+  /** All of them are streamed, which the heading says once. */
+  streamed: boolean;
   cell: (f: Format, main: string, sub: React.ReactNode) => React.ReactNode;
   sizeOf: (f: Format) => string;
   /** The radio group's pick and its change. */
@@ -419,11 +473,13 @@ function PictureGrid({
   const columns = ranges.reduce((n, hdr) => n + colsOf(hdr).length, 0);
   return (
     <div role="group" aria-label={x.t("formats.picture")}>
-      <h4 className="mb-1.5 text-xs font-semibold">
-        <PartTitle kind="picture" />
-        {vr ? ` · ${x.t("formats.vr")}` : ""}
-      </h4>
-      {lead ?? <p className="mb-1 text-xs text-muted-foreground">{x.t("formats.codecHint")}</p>}
+      <div className="flex min-h-7 items-center justify-between gap-2">
+        <h4 className="text-xs font-semibold">
+          <PartTitle kind="picture" />
+          {vr ? ` · ${x.t("formats.vr")}` : ""}
+        </h4>
+        {streamed ? <AllStreamed /> : null}
+      </div>
       <div className="overflow-x-auto">
         <RadioGroup
           {...group}
@@ -435,12 +491,12 @@ function PictureGrid({
           // shrinks to what holds its longest word, such as WEBM, and the
           // grid scrolls rather than cut a word at the pane's edge.
           style={{
-            width: `min(100%, calc(${4 + 9.5 * columns}rem * var(--words)))`,
-            minWidth: `calc(${4 + 4 * columns}rem * var(--words))`,
+            width: `min(100%, calc(${pictureNeeds(columns)}rem * var(--words)))`,
+            minWidth: `calc(${LABEL + 4 * columns}rem * var(--words))`,
           }}
         >
           <colgroup>
-            <col className="w-[calc(4rem*var(--words))]" />
+            <col style={{ width: `calc(${LABEL}rem * var(--words))` }} />
           </colgroup>
           <thead>
             {ranges.length > 1 ? (
@@ -484,7 +540,7 @@ function PictureGrid({
                 <th
                   scope="row"
                   // On the line of its row's first cell's size, however many cells the row stacks.
-                  className="pe-2 pt-[9px] text-start align-top text-xs font-medium text-muted-foreground tabular-nums"
+                  className="pe-1 pt-[7px] text-start align-top text-xs font-medium text-muted-foreground tabular-nums"
                 >
                   {h ? x.t("code.choice.height", { n: h }) : x.t("formats.heightUnknown")}
                 </th>
@@ -506,16 +562,15 @@ function PictureGrid({
                               f,
                               sizeOf(f),
                               <>
+                                {fileTypeWords(f.container)}
                                 {f.frameRate && f.frameRate > 30 ? (
-                                  // "60 fps" never breaks inside a card; in a narrow one it goes under its icon.
-                                  <span className="me-1 inline-flex flex-wrap items-center gap-0.5">
-                                    <Gauge className="size-3" aria-hidden />
+                                  <>
+                                    {" "}
                                     <span className="whitespace-nowrap">
                                       {x.t("code.choice.fps", { n: f.frameRate })}
                                     </span>
-                                  </span>
+                                  </>
                                 ) : null}
-                                {fileTypeWords(f.container)}
                               </>,
                             ),
                           )}
@@ -529,6 +584,7 @@ function PictureGrid({
           </tbody>
         </RadioGroup>
       </div>
+      {codecs ?? <p className="mt-1 text-xs text-muted-foreground">{x.t("formats.codecHint")}</p>}
     </div>
   );
 }

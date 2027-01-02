@@ -50,7 +50,7 @@
 // (ARCHITECTURE.md, Questions, "A question holds back only the step that
 // uses its answer"), and its answer is an edit like any other.
 
-import { isPersonsClient } from "./asks.ts";
+import { isExtension, isPersonsClient } from "./clientKind.ts";
 import * as os from "node:os";
 import * as path from "node:path";
 import {
@@ -110,7 +110,8 @@ import {
   searchWordsOf,
   settingFields,
 } from "@arroxy/contract/values";
-import type { FixSource } from "./signins.ts";
+import type { FixSource, TurnsOn } from "./signins.ts";
+import { type AddedFrom, askedKey } from "./spending.ts";
 import { type Area, partsOff } from "@arroxy/contract/areas";
 import { BUILT_IN_PREFIX, TaskSection as TaskSectionSchema } from "@arroxy/contract/base";
 import { choiceOptions, noneKeys, profileHolds } from "@arroxy/contract/choices";
@@ -154,6 +155,7 @@ import {
 } from "./host.ts";
 import { barOf } from "./start-places.ts";
 import { type Change, type Hub, isBehind, itemKeyOf, itemOfKey } from "./hub.ts";
+import type { NewsDesk } from "./news.ts";
 import { textGoing } from "./owned.ts";
 import { meant, randomId } from "./ids.ts";
 import {
@@ -427,6 +429,7 @@ import {
   type SiteEnded,
   type SiteOffer,
   type Sites,
+  type SitesWalk,
   resourceOf,
   siteName,
   siteKeysOf,
@@ -437,6 +440,7 @@ import type { PlayRefusal, PlayTask, PlaybackPaths, Playing } from "./playing.ts
 import { heldBytes } from "./holds.ts";
 import { isDownloaded, isNote } from "./partials.ts";
 import { type Due, sooner } from "./whenDone.ts";
+import { type BrowserFile, tookOverOf } from "./browsersFile.ts";
 import { makeBatch, unsizedOf, type Waits, waitingOf, type Weighed } from "./progress.ts";
 import { holdView as holdViewOf, type Mover } from "./hold-view.ts";
 import { type RouteOffers, useProxyAction } from "./proxyApps.ts";
@@ -780,9 +784,13 @@ export interface TasksEnv {
   // included, but no look-up still waiting for its Download, which nobody
   // asked to have yet.
   readonly itemFailed?: (code: Failed["code"]) => Effect.Effect<void>;
-  // Whether a download asked for then waits for a person to read what
-  // Arroxy is for (terms.ts); none waits where this is left out.
-  readonly waitsForTerms?: (added: Micros) => boolean;
+  // Writes down, in the same transaction, a download's end that the person may
+  // be told of elsewhere (news.ts): none of a duplicate, a cancel, a remake or a
+  // look-up nobody asked to have yet.
+  readonly told?: NewsDesk["ended"];
+  // Whether a download this kind of client asked for then waits for a person to
+  // read what Arroxy is for (terms.ts); none waits where this is left out.
+  readonly waitsForTerms?: (client: string, added: Micros) => boolean;
   // How far a hold has come where its owner shows any, as a tool being
   // set up does, read each time the task's view is built.
   readonly holdProgress?: (hold: Hold) => Progress | undefined;
@@ -1131,6 +1139,7 @@ interface AddRow {
   readonly client: string;
   readonly added: number;
   readonly taken: Micros | null; // when what it had only looked up was last downloaded
+  readonly taken_client: string | null; // by which client
   readonly want: string | null;
   readonly want_at: number | null;
   readonly want_device: string | null;
@@ -1142,6 +1151,8 @@ interface AddRow {
   readonly repeats: string; // `Repeat[]`, each input another task makes
   readonly speed_limit: number | null; // its tasks', in bytes per second (`speedLimitOf`)
   readonly start_at: Micros | null; // its start time (`startsAt`)
+  readonly place: string | null; // where the browser extension added it (extensionSignIns.ts, `Held`)
+  readonly account_yes: string | null; // the sign-ins a yes lets it go out with (spending.ts)
 }
 // An input of an add whose download another task makes, as
 // `AddRecord.repeats` says.
@@ -1362,6 +1373,8 @@ export const isTaskGroupKey = (k: unknown): k is TaskGroupKey =>
 export interface TaskWhere {
   readonly ids?: ReadonlyArray<string>;
   readonly add?: ReadonlyArray<string>;
+  // The kind of client that added it.
+  readonly client?: ReadonlyArray<string>;
   readonly state?: ReadonlyArray<string>;
   readonly want?: ReadonlyArray<string>;
   readonly pausedBy?: ReadonlyArray<string>;
@@ -1410,6 +1423,7 @@ export const taskWhereFields = new Set([
   "under",
   "number",
   "add",
+  "client",
   "state",
   "want",
   "pausedBy",
@@ -1478,6 +1492,12 @@ export interface TaskPatch {
   // With `tryAt`: the sites whose account the person said yes to risking,
   // though each is closed to it.
   readonly accountOk?: ReadonlyArray<string>;
+  // With `accountOk`: the sign-ins it is said of, by their names (spending.ts),
+  // where the person is asked about their account first.
+  readonly accounts?: ReadonlyArray<string>;
+  // With `tryAt`: where the person is asked about their account first, it goes
+  // out signed out instead.
+  readonly withoutAccount?: true;
   // This link in place of the one that stopped working (`takeLink`).
   readonly newLink?: string;
   readonly want?: TaskWant;
@@ -2621,6 +2641,30 @@ const handedKeys = (l: OwnLayer, profile: string | null, pin?: number) =>
       to: m.layer,
       ...(pin !== undefined && pin < m.version ? { waits: true as const } : {}),
     }));
+// Whether the add takes one video or nothing (the contract's
+// `AddFacts.oneVideo`).
+const takesOneVideo = (a: AddRow) => parse<Obj>(a.facts)?.["oneVideo"] === true;
+// Whether the add takes nothing of a list: one video or nothing, or the browser
+// extension's that isn't a look-up, since of a list it takes only what the
+// person picks in its window.  Else one call's links could each bring thousands
+// of downloads no one counted.
+const takesNoList = (a: AddRow) =>
+  takesOneVideo(a) || (isExtension(a.client ?? "") && !markedLookUp(a));
+// The walk of such an add's look-up: a list hands its entries over while it is
+// still read, and each would be a download of its own before the look-up ends
+// and says it was a list.  So it keeps none and ends the listing at once.
+const takingNone = (walk: SitesWalk): SitesWalk => ({
+  ...walk,
+  list: () => Effect.void,
+  entries: () => Effect.succeed("enough"),
+});
+// What the browser said of its file, of an add that took its download over.
+const browserFileOf = (a: AddRow) => {
+  const facts = parse<Obj>(a.facts);
+  return facts?.["tookOver"] === true
+    ? (facts["browserFile"] as BrowserFile | undefined)
+    : undefined;
+};
 // Whether the add is marked a look-up in its facts (`lookUpAdd` also asks
 // that it still asks).
 const markedLookUp = (a: AddRow) => parse<Obj>(a.facts)?.["lookUp"] === true;
@@ -3008,11 +3052,11 @@ export const makeTasks = (
   media: () => Media,
   dispatcher: () => Dispatcher,
   env: TasksEnv,
-  // Of a site's sign-in, as its record shows it: whether it works, and
-  // whether the user turned it Off.
+  // Of a site's sign-in, as its record shows it: whether it works, and, where
+  // the user turned it Off, the mode that turns it on.
   signIns: {
     readonly signedIn: (site: string) => Effect.Effect<boolean>;
-    readonly isOff: (site: string) => Effect.Effect<boolean>;
+    readonly turnsOnBy: (site: string) => Effect.Effect<TurnsOn | undefined>;
     // Whether it works and downloads may go out without it.
     readonly unused: (site: string) => Effect.Effect<boolean>;
     // Where its sign-in comes from, which a fix for it follows.
@@ -7708,6 +7752,37 @@ export const makeTasks = (
         ),
       );
     });
+  const endedAsHad = (t: Pick<LightRow, "id" | "epoch">) =>
+    Effect.map(
+      sql`SELECT 1 FROM tasks_notices
+        WHERE task = ${t.id} AND epoch = ${t.epoch} AND code IN (${DUPLICATE}) LIMIT 1`,
+      (rows) => rows.length > 0,
+    );
+  // What whoever tells of an end needs of it, as the download may be gone by then.
+  const toldOf = (t: TaskFacts, state: "done" | "failed", code: string | undefined) =>
+    Effect.gen(function* () {
+      const named = (x: TaskFacts) => {
+        const offer = parse<Offer>(x.offer);
+        const link = offer?.link ?? parse<{ readonly url?: string }>(x.input)?.url;
+        const site = siteOfTask(x);
+        return {
+          task: x.id,
+          epoch: x.epoch,
+          name: taskNameOf(offer?.catalog, x),
+          ...(site === undefined ? {} : { site }),
+          ...(link === undefined ? {} : { link }),
+        };
+      };
+      const tops = (yield* lists.outermostOver([t.id])).get(t.id) ?? [];
+      const over = yield* Effect.forEach([...tops], taskRow);
+      return {
+        ...named(t),
+        state,
+        ...(code === undefined ? {} : { code }),
+        client: (yield* addRow(t.add_key))?.client ?? "core",
+        lists: over.flatMap((l) => (l === undefined ? [] : [named(l)])),
+      };
+    });
   const judgeSoon = (id: string): Effect.Effect<void> =>
     Effect.gen(function* () {
       if ((yield* taskRow(id))?.to_judge !== 1) return;
@@ -8349,9 +8424,7 @@ export const makeTasks = (
             t.of_result === null &&
             !isListTask(t)
           ) {
-            const [dup] = yield* sql`SELECT 1 FROM tasks_notices
-              WHERE task = ${id} AND epoch = ${t.epoch} AND code IN (${DUPLICATE}) LIMIT 1`;
-            if (dup === undefined) {
+            if (!(yield* endedAsHad(t))) {
               const counted = yield* sql`UPDATE tasks_tasks SET counted = 1
                 WHERE id = ${id} AND counted = 0 RETURNING id`;
               if (counted.length > 0) yield* env.itemDone?.(madeWith(t)) ?? Effect.void;
@@ -8365,6 +8438,16 @@ export const makeTasks = (
             Object.hasOwn(failures, failure.code)
           )
             yield* env.itemFailed?.(failure.code as Failed["code"]) ?? Effect.void;
+          if (
+            (state === "done" || state === "failed") &&
+            !rework &&
+            t !== undefined &&
+            t.quiet === 0 &&
+            t.of_result === null &&
+            !isListTask(t) &&
+            !(state === "done" && (yield* endedAsHad(t)))
+          )
+            yield* env.told?.(toldOf(t, state, failure?.code)) ?? Effect.void;
           if (t !== undefined && state !== "done" && !carries)
             yield* writeStarted(id, t.epoch, undefined);
           if (t?.of_result != null && failure !== undefined)
@@ -9863,6 +9946,12 @@ export const makeTasks = (
           const decision = yield* lists.decisionOf(t.id);
           const found = decision === undefined ? e.value.offer : asEntry(e.value.offer);
           const served = (yield* lists.isSelf(t.id)) ? itemOffer(found) : found;
+          if (
+            (takesNoList(a) && served.list !== undefined) ||
+            (takesOneVideo(a) &&
+              !served.parts.some((p) => p.kind === "picture" || p.kind === "sound"))
+          )
+            return yield* end(t.id, "failed", { code: "not_one_video", params: {} });
           // An entry's task knows its item by what its entry leads to (see docs/adr/0010-items-keyed-by-site-id.md),
           // a list it finds by its probe's key.
           const entry = served.list === undefined ? decision : undefined;
@@ -11296,6 +11385,11 @@ export const makeTasks = (
     return {
       files,
       made,
+      // The browser's file is the very one its site serves, whatever a profile
+      // makes of a video.
+      ...(w.rework === undefined && w.source === undefined && browserFileOf(w.a) !== undefined
+        ? { asItCame: true as const }
+        : {}),
       ...(w.rework === undefined && w.source === undefined
         ? {}
         : { own: (w.rework === undefined ? w.source?.own : rec?.own) ?? "unrecorded" }),
@@ -12885,14 +12979,15 @@ export const makeTasks = (
       tryNow: false,
     }) satisfies Hold;
   // Until a person has read what Arroxy is for, each such step of a new
-  // download waits too, and nothing but that answer passes it: neither Start
-  // now nor its start time coming.  Tasks answers it, so the step never reaches
-  // its site's gate (ARCHITECTURE.md, What Arroxy asks by itself, "One question
-  // holds new downloads").  What works on a file the person has is no new
-  // download.
+  // download added in the window waits too, and nothing but that answer passes
+  // it: neither Start now nor its start time coming.  Tasks answers it, so the
+  // step never reaches its site's gate (ARCHITECTURE.md, What Arroxy asks by
+  // itself, "One question holds what the window adds").  What works on a file
+  // the person has is no new download.
   const termsUnread = (t: TaskFacts, a: AddRow) =>
     Effect.gen(function* () {
-      if (env.waitsForTerms?.(a.taken ?? a.added) !== true) return undefined;
+      if (env.waitsForTerms?.(a.taken_client ?? a.client, a.taken ?? a.added) !== true)
+        return undefined;
       if (t.of_result !== null || resultOf(t) !== undefined) return undefined;
       if (stateOf(t) !== "queued" && !isListTask(t)) return undefined;
       return {
@@ -13017,7 +13112,7 @@ export const makeTasks = (
           step,
           {
             link: linkStateOf(t).link ?? own ?? inputUrl(t),
-            ...(walk === undefined ? {} : { walk }),
+            ...(walk === undefined ? {} : { walk: takesNoList(a) ? takingNone(walk) : walk }),
             ...(item === undefined ? {} : { item }),
             ...(list === undefined ? {} : { fromList: list }),
             ...(retried === undefined ? {} : { retriedAt: retried }),
@@ -13025,6 +13120,8 @@ export const makeTasks = (
             // look-up's task is paced as any other.
             ...(t.covered === null && (yield* lookingUp(t.id)) ? { lookUp: true } : {}),
             ...(nameInput(t, a) === undefined ? {} : { named: true }),
+            // Whether it is the browser's file goes by its size.
+            ...(browserFileOf(a) === undefined ? {} : { sized: true }),
             // A watch look-up's probe plays a live stream; any other fails it,
             // as does one a Download covers while it waits to be probed.  A
             // probe already watching when the Download came may still find
@@ -14286,8 +14383,12 @@ export const makeTasks = (
   const actionEntry = (code: string) => actions[code as keyof typeof actions] ?? { message: code };
   const actionMessage = (code: string) => actionEntry(code).message;
 
-  // `sites`: those a Try now with the account asks (`Facts.asAccount`).
-  const patchOf = (v: Verb, pin: number, sites: ReadonlyArray<string> = []): Obj => {
+  // `asAccount`, `asked`: the sites and the sign-ins a Try now with the account says yes to.
+  const patchOf = (
+    v: Verb,
+    pin: number,
+    { asAccount = [], asked = [] }: Pick<Facts, "asAccount" | "asked"> = {},
+  ): Obj => {
     switch (v.write._tag) {
       case "want":
         return { want: v.write.want };
@@ -14296,7 +14397,13 @@ export const makeTasks = (
       case "versions":
         return { versions: { to: pin } };
       case "tryAt":
-        return { tryAt: "now", ...(v.write.account === true ? { accountOk: sites } : {}) };
+        return {
+          tryAt: "now",
+          ...(v.write.account === true
+            ? { accountOk: asAccount, ...(asked.length > 0 ? { accounts: asked } : {}) }
+            : {}),
+          ...(v.write.account === false ? { withoutAccount: true } : {}),
+        };
       case "again":
         return { choices: { duplicates: "again" }, retry: true };
       case "inheritProfile":
@@ -14327,7 +14434,7 @@ export const makeTasks = (
             batch: [
               {
                 ref,
-                patch: patchOf(v, pin, v.write._tag === "tryAt" ? pressable(t).asAccount : []),
+                patch: patchOf(v, pin, v.write._tag === "tryAt" ? pressable(t) : {}),
                 revision: String(t.revision),
               },
             ],
@@ -15837,6 +15944,11 @@ export const makeTasks = (
         }
       };
       if (w.add !== undefined) among("t.add_key", w.add);
+      if (w.client !== undefined) {
+        where.push(`t.add_key IN (SELECT key FROM tasks_adds
+          WHERE client IN (SELECT value FROM json_each(?)))`);
+        params.push(JSON.stringify(w.client));
+      }
       if (w.state !== undefined) among(`(${STATE})`, w.state);
       if (w.failure !== undefined) among("t.failure_code", w.failure);
       if (w.notice !== undefined) {
@@ -16620,9 +16732,10 @@ export const makeTasks = (
                 batch: [
                   {
                     ref,
-                    patch: patchOf(v, pin, [
-                      ...new Set(reached.flatMap((r) => r.f.asAccount ?? [])),
-                    ]),
+                    patch: patchOf(v, pin, {
+                      asAccount: [...new Set(reached.flatMap((r) => r.f.asAccount ?? []))],
+                      asked: [...new Set(reached.flatMap((r) => r.f.asked ?? []))],
+                    }),
                   },
                 ],
               };
@@ -16976,9 +17089,11 @@ export const makeTasks = (
         UPDATE tasks_tasks SET want = ${want}, want_at = ${by.at}, want_device = ${by.device},
           want_client = ${by.client}, revision = revision + 1
         WHERE id = ${id}`;
-      // Going, it no longer waits because it had failed (`addEarlier`).
+      // Going, it no longer waits because it had failed (`addEarlier`), or
+      // because the browser goes on with its own (`browserGoesOn`).
       if (want === "go" || want === "now")
-        yield* sql`DELETE FROM tasks_notices WHERE task = ${id} AND code = 'failed_before'`;
+        yield* sql`DELETE FROM tasks_notices
+          WHERE task = ${id} AND code IN ('failed_before', 'browser_goes_on')`;
       return was;
     });
   const wantStored = (id: string, want: TaskWant, was: WantRow | undefined) =>
@@ -17655,16 +17770,40 @@ export const makeTasks = (
   const wouldEnd = onlyHeldOn(endingHolds);
   // Whether Try now moves the task on by itself, and the sites where it takes
   // the person's yes to going out as their account (`Facts`).
-  const pressable = (t: { readonly id: string; readonly epoch: number }) => {
+  const pressable = (t: {
+    readonly id: string;
+    readonly epoch: number;
+  }): Required<Pick<Facts, "tryable" | "asAccount" | "asked">> => {
     const holds = waitingSteps(t).map((step) => dispatcher().lastHold(step));
     return {
       tryable: holds.some((h) => h?.tryNow === true),
       asAccount: [...new Set(holds.flatMap((h) => accountHeldAt(h) ?? []))],
+      asked: [...new Set(holds.flatMap((h) => askedOf(h)?.account ?? []))],
     };
   };
   // The site that is closed to the person's account, where that is what holds.
   const accountHeldAt = (h: Hold | undefined) =>
     h?.tryAsAccount === true ? String((h.params as Obj)["site"]) : undefined;
+  // Whether what it asks is that account for a download added from elsewhere
+  // (spending.ts), and not a closed site's risk.
+  const askedOf = (h: Hold | undefined) =>
+    h?.code === "sign_in" && h.params.why === "ask_first" ? h.params : undefined;
+  // Whether `p` says yes to what the hold asks of the person's account.
+  const saysYes = (h: Hold | undefined, p: Pick<TaskPatch, "accountOk" | "accounts">) => {
+    const site = accountHeldAt(h);
+    const asked = askedOf(h);
+    return (
+      site !== undefined &&
+      p.accountOk?.includes(site) === true &&
+      (asked === undefined || p.accounts?.includes(asked.account ?? "") === true)
+    );
+  };
+  const elsewhereAt = (t: { readonly id: string; readonly epoch: number }) =>
+    new Set(
+      waitingSteps(t)
+        .map((step) => dispatcher().lastHold(step))
+        .flatMap((h) => askedOf(h)?.site ?? []),
+    );
   // Started (`STATE`), a step of its own running: it runs in its turn.
   // Start now, which runs a task beside the queue, then has nothing to move
   // ahead.  A step of it still waiting counts for nothing: a real
@@ -17675,24 +17814,39 @@ export const makeTasks = (
     stateOf(t) === "active" && stepKeys.some((k) => runningStep(stepRef(t, k)));
   // `at`: when the person pressed it, one for all it reaches, so a site that
   // refuses the first few of them isn't asked again for each of the rest.
-  // `asAccount`: the sites where they said yes to it going out as their account.
-  const tryNow = (id: string, at: Micros, asAccount: ReadonlyArray<string>) =>
+  // `p`: their answer where it asks about their account.
+  const tryNow = (id: string, at: Micros, p: TaskPatch) =>
     Effect.gen(function* () {
       yield* sql`UPDATE tasks_tasks SET try_at = ${at}, revision = revision + 1 WHERE id = ${id}`;
       const t = yield* taskRow(id);
       if (t === undefined) return;
-      if (asAccount.length > 0)
-        yield* sites().tryAsAccount({ task: id, epoch: t.epoch }, at, asAccount);
+      const yes = waitingSteps(t)
+        .map((step) => dispatcher().lastHold(step))
+        .filter((h) => saysYes(h, p));
+      const agreed = yes.flatMap((h) => askedOf(h) ?? []);
+      const without = p.withoutAccount === true;
+      if (agreed.length > 0)
+        yield* sql`UPDATE tasks_adds SET account_yes = (
+            SELECT json_group_array(DISTINCT value) FROM (
+              SELECT value FROM json_each(coalesce(account_yes, '[]'))
+              UNION SELECT value FROM json_each(${JSON.stringify(agreed.map((x) => x.account))})))
+          WHERE key = ${t.add_key}`;
+      const closed = yes.flatMap((h) => (askedOf(h) === undefined ? accountHeldAt(h)! : []));
+      if (closed.length > 0) yield* sites().tryAsAccount({ task: id, epoch: t.epoch }, at, closed);
       // Each step held on what Try now passes, readied without its hold:
       // offered at once, with the new stamp.
       const tried = waitingSteps(t).filter((step) => {
         const h = dispatcher().lastHold(step);
-        const site = accountHeldAt(h);
         return (
           !runningStep(step) &&
-          (h?.tryNow === true || (site !== undefined && asAccount.includes(site)))
+          (h?.tryNow === true || (without && askedOf(h) !== undefined) || saysYes(h, p))
         );
       });
+      if (without)
+        yield* Effect.forEach(
+          tried.filter((step) => askedOf(dispatcher().lastHold(step)) !== undefined),
+          sites().goSignedOut,
+        );
       const a = yield* addRow(t.add_key);
       const walk = tried.some((step) => walkProbe(t, step)) ? yield* walkStepsOf(t) : undefined;
       if (a !== undefined)
@@ -17701,6 +17855,8 @@ export const makeTasks = (
             turn: t.add_key,
             ...(yield* readiedAs(t, a, step, walk)),
           });
+      // The yes was for all the add downloads there.
+      for (const { site } of agreed) yield* dispatcher().wake(askedKey(t.add_key, site));
       yield* hub.publish({ type: "task", key: id });
     });
 
@@ -20321,12 +20477,13 @@ export const makeTasks = (
             : "not_settable",
         );
       if (p.tryAt === true) {
-        const { tryable, asAccount } = pressable(t);
+        const { tryable, asAccount, asked } = pressable(t);
         const v: Verdict = restarting
           ? "not_settable"
           : ended
             ? "ended"
-            : tryable || asAccount.some((site) => p.accountOk?.includes(site))
+            : (p.withoutAccount === true ? asked.length > 0 : tryable) ||
+                waitingSteps(t).some((step) => saysYes(dispatcher().lastHold(step), p))
               ? "apply"
               : asAccount.length > 0
                 ? "account_unconfirmed"
@@ -20941,11 +21098,22 @@ export const makeTasks = (
           }
           if (all.includes("account_unconfirmed")) {
             const site = pressable(t).asAccount[0] ?? "";
+            const asked = waitingSteps(t)
+              .map((step) => askedOf(dispatcher().lastHold(step)))
+              .find((x) => x?.site === site);
             return {
               _tag: "skipped",
               code: "account_unconfirmed",
               params: {
                 site,
+                ...(asked === undefined
+                  ? {}
+                  : {
+                      elsewhere: true as const,
+                      because: asked.because,
+                      source: asked.source,
+                      account: asked.account,
+                    }),
                 // One command for all of a set's at a site, which its report names once.
                 command: commandLine([
                   "arroxy",
@@ -21308,6 +21476,7 @@ export const makeTasks = (
                   // answer that decides a look-up takes it as Download does.
                   const taken = undecided && decided ? yield* stamp : null;
                   yield* sql`UPDATE tasks_adds SET taken = coalesce(${taken}, taken),
+                    taken_client = coalesce(${taken === null ? null : session.client}, taken_client),
                     revision = revision + 1 WHERE key = ${a.key}`;
                   // The how many it answered, whose size it asked: the walk
                   // bounds the list no further while that is the how many in
@@ -21489,13 +21658,21 @@ export const makeTasks = (
             paths.push(["signedIn"]);
           }
           if (p.tryAt === true && next("tryAt") === "apply") {
-            const risked = pressable(t).asAccount.filter((site) => p.accountOk?.includes(site));
+            const risked = waitingSteps(t)
+              .map((step) => dispatcher().lastHold(step))
+              .flatMap((h) => (saysYes(h, p) ? accountHeldAt(h)! : []));
             for (const site of risked)
               if (!costTold.has(site)) {
                 costTold.add(site);
-                told.push(noticeOf("account_at_risk", { site }, yield* now));
+                told.push(
+                  noticeOf(
+                    elsewhereAt(t).has(site) ? "account_from_elsewhere" : "account_at_risk",
+                    { site },
+                    yield* now,
+                  ),
+                );
               }
-            if (!dry) yield* tryNow(m.id, (pressedAt ??= yield* stamp), risked);
+            if (!dry) yield* tryNow(m.id, (pressedAt ??= yield* stamp), p);
             paths.push(["tryAt"]);
           }
           if (p.newLink !== undefined && next("newLink") === "apply") {
@@ -21622,7 +21799,11 @@ export const makeTasks = (
       case "versions":
         return p.versions !== undefined;
       case "tryAt":
-        return p.tryAt === true && (p.accountOk !== undefined) === (v.write.account === true);
+        return (
+          p.tryAt === true &&
+          (p.accountOk !== undefined) === (v.write.account === true) &&
+          (p.withoutAccount === true) === (v.write.account === false)
+        );
       case "again":
         return p.retry === true && p.choices?.["duplicates"] === "again";
       case "want":
@@ -22599,7 +22780,8 @@ export const makeTasks = (
         const yes = p.accept?.sizeOk;
         const by = { device: session.device, client: session.client };
         if (!dry)
-          yield* sql`UPDATE tasks_adds SET taken = ${yield* stamp}, revision = revision + 1
+          yield* sql`UPDATE tasks_adds SET taken = ${yield* stamp}, taken_client = ${session.client},
+            revision = revision + 1
             WHERE key = ${key}`;
         for (const c of covered) {
           const { t } = c;
@@ -23319,7 +23501,7 @@ export const makeTasks = (
     params: Obj,
     t: TaskRow,
     plan: Plan,
-    off: boolean,
+    off: TurnsOn | undefined,
     src: SourcesOf,
     offers: OffersOf,
   ) => ReadonlyArray<Obj>;
@@ -23366,7 +23548,7 @@ export const makeTasks = (
     readonly sources: SourcesOf;
     readonly offers: OffersOf;
     // The sites a `sign_in` hold names whose sign-in is Off.
-    readonly off: ReadonlySet<string>;
+    readonly off: ReadonlyMap<string, TurnsOn>;
     // The sites whose block met a look-up without the sign-in they have, which
     // the next try would use if it were always used (`mayWantSignIn`).
     readonly unused: ReadonlySet<string>;
@@ -23394,7 +23576,7 @@ export const makeTasks = (
     p["signIn"] !== true
       ? []
       : c.off.has(String(p["site"]))
-        ? [turnOnSignIn(p, t, false)]
+        ? [turnOnSignIn(p, t, c.off.get(String(p["site"]))!, false)]
         : [signInAnew(p, c.sources), ...c.offers(String(p["site"]))];
   const holdFixes: {
     readonly [code in keyof typeof holds]: (p: Obj, t: TaskRow, c: HoldCtx) => ReadonlyArray<Obj>;
@@ -23407,7 +23589,10 @@ export const makeTasks = (
       const site = String(p["site"]);
       // An expired link is likelier than a file only accounts see.
       const link = refusedLinks.has(p["why"]) ? [newLinkAction(t)] : [];
-      if (c.off.has(site)) return [...link, turnOnSignIn(p, t, false)];
+      const on = c.off.get(site);
+      if (on !== undefined) return [...link, turnOnSignIn(p, t, on, false)];
+      // There is a sign-in: Try now with the account, the task's own, is the yes.
+      if (p["why"] === "ask_first") return [];
       if (p["why"] === "user_agent") return [signInAction("sign_in", p, exploreOf)];
       const fixes =
         p["why"] === "refused" || p["why"] === "link_refused_signed_in"
@@ -23480,6 +23665,7 @@ export const makeTasks = (
     live_processing: none,
     cooldown: none,
     after_trial: none,
+    browser_sign_in: none,
     quota: none,
     pacing: none,
     looking_up: none,
@@ -23677,24 +23863,30 @@ export const makeTasks = (
         ),
         confirm: true,
       }));
-  // A site's sign-in mode to Auto and the task's Retry, in one edit.
+  // A site's sign-in mode to what turns it on and the task's Retry, in one edit.
   // A failed task's retries it too; a waiting one goes on by itself once
   // a sign-in comes (`retry` false).
-  const turnOnSignIn = (p: Obj, t: TaskRow, retry = true) => ({
+  const turnOnSignIn = (p: Obj, t: TaskRow, mode: TurnsOn, retry = true) => ({
     code: "turn_on_sign_in",
     params: { site: p["site"] },
     message: english(actionEntry("turn_on_sign_in"), { site: String(p["site"]) }),
     call: {
       _tag: "edit",
       batch: [
-        { ref: { _tag: "signin", site: p["site"] }, patch: { mode: "auto" } },
+        { ref: { _tag: "signin", site: p["site"] }, patch: { mode } },
         ...(retry ? taskCall(t, { retry: true }).batch : []),
       ],
     },
   });
-  const siteReasonFixes = (p: Obj, t: TaskRow, off: boolean, src: SourcesOf, offers: OffersOf) =>
-    off
-      ? [turnOnSignIn(p, t)]
+  const siteReasonFixes = (
+    p: Obj,
+    t: TaskRow,
+    off: TurnsOn | undefined,
+    src: SourcesOf,
+    offers: OffersOf,
+  ) =>
+    off !== undefined
+      ? [turnOnSignIn(p, t, off)]
       : p["signedIn"] === false
         ? []
         : [
@@ -23705,7 +23897,9 @@ export const makeTasks = (
   // An answer a sign-in may change, where none was tried: Retry, the task's
   // own verb, goes on signed in once there is one.
   const signInHere: Fixes = (p, t, _plan, off, src, offers) =>
-    off ? [turnOnSignIn(p, t)] : [signInAnew(p, src), ...offers(String(p["site"]))];
+    off !== undefined
+      ? [turnOnSignIn(p, t, off)]
+      : [signInAnew(p, src), ...offers(String(p["site"]))];
   // The failures whose fixes are sign-in fixes, which follow the site's mode
   // and where its sign-in comes from: each is read with both, and told when
   // either changes (`fixesChanged`).
@@ -23731,6 +23925,7 @@ export const makeTasks = (
     filtered_out: (p, t) => [unsetFilters(t, (p["filters"] ?? []) as ReadonlyArray<string>)],
     gone: none, // check_again: the task's own verb (verbs.ts)
     leads_elsewhere: (_p, t) => [startOverLink(t)],
+    not_one_video: none, // added anew from where a person sees what it holds
     not_read: none, // retry is the task's verb
     host_not_found: none, // retry is the task's verb
     unsupported_link: none,
@@ -23997,15 +24192,21 @@ export const makeTasks = (
   // is listing, as soon as its first header names it, so a list whose
   // question opened before the probe ended is named by it.  An item
   // Library never recorded has none.
-  const summaryOfTask = (t: TaskRow, o: SiteOffer | undefined) =>
+  const summaryOfTask = (t: TaskFacts, o: SiteOffer | undefined) =>
     Effect.gen(function* () {
       const s = yield* ownSummaryOf(t, o);
-      if (s?.list === undefined) return s;
+      if (s !== undefined && s.list === undefined) return s;
       // A list's row whose link names an item in it says which: the item,
       // with its title, who made it and its length as Library knows them,
       // else as an entry of that list gives them, which a listing records.
       const r = sites().rules.recognize(inputUrl(t));
       if (r._tag !== "link" || r.names !== "both" || r.item === undefined) return s;
+      // Before its list could be read, as one that needs a sign-in, that is all
+      // there is to say of it.
+      if (s === undefined) {
+        const a = yield* addRow(t.add_key);
+        if (a === undefined || !takesList((yield* planOf(t, a)).choices, r.names)) return s;
+      }
       const item = r.item;
       const catalog = (yield* library.known(item))?.catalog;
       const entry = (yield* library.entriesLeadingTo(item)).find(
@@ -24014,7 +24215,7 @@ export const makeTasks = (
       const title = catalog?.title ?? entry?.title;
       const by = makerOf(catalog) ?? makerOf(entry?.catalog);
       return {
-        ...s,
+        ...(s ?? { link: inputUrl(t) }),
         named: {
           item,
           ...(title === undefined ? {} : { title }),
@@ -25061,10 +25262,12 @@ export const makeTasks = (
         }
       const sources: SourcesOf = (site) => fixSources.get(site) ?? exploreOf(site);
       const offers: OffersOf = (site) => fixOffers.get(site) ?? [];
-      const off = new Set<string>();
+      const off = new Map<string, TurnsOn>();
       for (const h of holds)
-        if (h !== undefined && offersSignIn(h) && "site" in h.params)
-          if (yield* signIns.isOff(h.params.site)) off.add(h.params.site);
+        if (h !== undefined && offersSignIn(h) && "site" in h.params) {
+          const on = yield* signIns.turnsOnBy(h.params.site);
+          if (on !== undefined) off.set(h.params.site, on);
+        }
       const unused = new Set<string>();
       for (const step of refs)
         for (const h of [d.lastHold(step), againOf(step)])
@@ -25453,8 +25656,9 @@ export const makeTasks = (
       const failureOff =
         t.failure_code !== null &&
         signInFailures.has(t.failure_code) &&
-        typeof failureSite === "string" &&
-        (yield* signIns.isOff(failureSite));
+        typeof failureSite === "string"
+          ? yield* signIns.turnsOnBy(failureSite)
+          : undefined;
       // The tool an engine's or a pass's failure names, when the user runs it
       // as their own: an older file rejects flags Arroxy passes and fails as
       // a raw error, so each such failure offers Use Arroxy's own and retry.
@@ -25502,7 +25706,7 @@ export const makeTasks = (
                 )
                   .concat(
                     ownRan
-                      ? resetToolAndRetry({ tool: ranTool }, t, plan, false, sources, offers)
+                      ? resetToolAndRetry({ tool: ranTool }, t, plan, undefined, sources, offers)
                       : [],
                   )
                   .map(holdRestart),
@@ -25710,6 +25914,13 @@ export const makeTasks = (
         moved ? { ...t, input: JSON.stringify(input) } : t,
         t.quiet === 1 ? undefined : taking?.title,
       );
+      const browsers = browserFileOf(a);
+      const takesOver =
+        browsers &&
+        tookOverOf(browsers, offerOf, {
+          served: sites().servedOf(stepRef(t, "fetch")),
+          made: made?.state === "present" ? made.media?.size : undefined,
+        });
       // The file it made, while it is there.
       const leads =
         made?.state === "present" ? resultFiles.find((f) => f.output === "media")?.path : undefined;
@@ -25930,6 +26141,7 @@ export const makeTasks = (
         ...(leftOut === undefined ? {} : { leftOut }),
         ...(quiet ? { quietLookUp: true as const } : {}),
         ...(quiet && t.unticked === 1 ? { unticked: true as const } : {}),
+        ...(parse<Obj>(a.facts)?.["privately"] === true ? { privately: true as const } : {}),
         added: stampOf(t.added, a.device, a.client),
         epoch: t.epoch,
         steps,
@@ -25984,6 +26196,7 @@ export const makeTasks = (
         }),
         versions: { pin: t.pin, older },
         ...(summary === undefined ? {} : { summary }),
+        ...(takesOver === undefined ? {} : { tookOver: takesOver }),
         ...(withOffer && offerOf !== undefined ? { offer: offerView(t, offerOf) } : {}),
         ...(withOffer && plan.why !== undefined ? { picks: picksView(plan.why, false) } : {}),
         ...(withOffer ? nonEmptyActions("profileActions", yield* taskOffers(t)) : {}),
@@ -26350,6 +26563,7 @@ export const makeTasks = (
     "pacing",
     "looking_up",
     "after_trial",
+    "browser_sign_in",
     "backoff",
     "failing",
     "drive_error",
@@ -27824,6 +28038,9 @@ export const makeTasks = (
             ? []
             : (o.plan.notices ?? []).map((n) => noticeOf(n.code, n.params, o.at)),
         ...(o.offer === "sample" || o.plan.size === undefined ? {} : { size: o.plan.size }),
+        ...(o.offer === "sample" || o.plan.wrongKind === undefined
+          ? {}
+          : { lacks: lackedOf(o.plan.wrongKind.kind, o.plan.wrongKind.has) }),
         ...(o.offer === "sample" || o.plan.converted === undefined
           ? {}
           : { converted: o.plan.converted }),
@@ -28826,10 +29043,11 @@ export const makeTasks = (
                 ? choices
                 : Object.fromEntries(Object.entries(choices ?? {}).filter(([k]) => k !== own1.key)),
             );
-            // As the add's write switches it (`writeAddU`): a named profile
-            // also takes back the one a link's line gave its task.
+            // As the add's write switches it (`writeAddU`), which a lone link's
+            // own edit is too: a named profile also takes back the one a link's
+            // line gave its task.
             const switched =
-              ref["_tag"] === "add" &&
+              onAdd &&
               item.patch["profile"] != null &&
               (item.patch["profile"] !== a.profile ||
                 a.profile_named !== 1 ||
@@ -29970,6 +30188,16 @@ export const makeTasks = (
     // each task that waits to write tries now, once, and then as before.  Only
     // those that wait as it begins, since one refused again sleeps anew at
     // once, and one at a time, so others get their turn between.
+    // For news.ts (`NewsTasks`).
+    listsGoing: (ids: ReadonlyArray<string>) =>
+      Effect.gen(function* () {
+        const there = yield* lightOf([...ids]);
+        const ended = new Set(there.filter((t) => t.ended !== null).map((t) => t.id));
+        const going = yield* goingOver(ended);
+        return new Map(there.map((t) => [t.id, !ended.has(t.id) || going.has(t.id)]));
+      }),
+    epochsOf: (ids: ReadonlyArray<string>) =>
+      Effect.map(lightOf([...ids]), (ts) => new Map(ts.map((t) => [t.id, t.epoch]))),
     diskHasRoom: Effect.suspend(() =>
       Effect.forEach(
         [...sleeping.values()],
@@ -30073,6 +30301,69 @@ export const makeTasks = (
         sql<{ n: number }>`SELECT count(*) AS n FROM tasks_adds a
           WHERE a.profile = ${profile} AND ${sql.literal(downloadsAdd)}`,
         (r) => r[0]?.n ?? 0,
+      ),
+    // Has a download taken over from the browser, paused, say that the browser
+    // goes on with its own, and why.
+    browserGoesOn: (id: string, why: string) =>
+      locked(id)(
+        sql.withTransaction(
+          Effect.gen(function* () {
+            const t = yield* taskRow(id);
+            const a = t && (yield* addRow(t.add_key));
+            if (!t || !a || t.want !== "paused" || browserFileOf(a) === undefined) return;
+            yield* sql`DELETE FROM tasks_notices WHERE task = ${id} AND code = 'browser_goes_on'`;
+            yield* notice(id, t.epoch, "browser_goes_on", { why });
+            yield* sql`UPDATE tasks_tasks SET revision = revision + 1 WHERE id = ${id}`;
+          }),
+        ),
+      ).pipe(Effect.andThen(hub.publish({ type: "task", key: id }))),
+    // The page the extension added a task from.
+    addedFrom: (id: string) =>
+      Effect.map(
+        sql<{ facts: string | null }>`SELECT a.facts FROM tasks_adds a
+          JOIN tasks_tasks t ON t.add_key = a.key WHERE t.id = ${id}`,
+        (r) => parse<Obj>(r[0]?.facts ?? null)?.["page"] as string | undefined,
+      ),
+    // How many downloads the browser extension added, a list's entries each
+    // counted, that haven't ended, and how many it added since `since`.
+    addedByExtension: (since: Micros) =>
+      Effect.map(
+        sql<{ waiting: number; lately: number }>`SELECT
+            count(*) FILTER (WHERE t.ended IS NULL) AS waiting,
+            count(*) FILTER (WHERE t.added >= ${since}) AS lately
+          FROM tasks_tasks t JOIN tasks_adds a ON a.key = t.add_key
+          WHERE a.client = 'extension' AND (t.ended IS NULL OR t.added >= ${since})`,
+        (r) => r[0]!,
+      ),
+    // What the task's add says of where it came from, for spending.ts.  What
+    // goes on from a result, as its text does, is from where that one's download
+    // was first added, as long as that is still there.
+    cameFrom: (id: string): Effect.Effect<AddedFrom | undefined> =>
+      sql<Pick<AddRow, "key" | "client" | "facts" | "place" | "account_yes">>`
+        WITH RECURSIVE back (task, n) AS (
+          VALUES (${id}, 0)
+          UNION SELECT r.task, b.n + 1 FROM back b JOIN tasks_tasks t ON t.id = b.task
+            JOIN library_results r ON r.id = t.of_result
+          WHERE r.task IS NOT NULL AND b.n < 20)
+        SELECT a.key, a.client, a.facts, a.place, a.account_yes FROM back b
+        JOIN tasks_tasks t ON t.id = b.task JOIN tasks_adds a ON a.key = t.add_key
+        ORDER BY b.n`.pipe(
+        Effect.orDie,
+        Effect.map((adds) => {
+          const own = adds[0];
+          const a = adds.at(-1);
+          if (own === undefined || a === undefined) return undefined;
+          const facts = parse<Obj>(a.facts);
+          return {
+            add: own.key,
+            client: a.client,
+            ...(a.place === null ? {} : { place: a.place }),
+            ...(typeof facts?.["page"] === "string" ? { page: facts["page"] } : {}),
+            ...(facts?.["privately"] === true ? { privately: true as const } : {}),
+            ...(facts?.["tookOver"] === true ? { tookOver: true as const } : {}),
+            yes: adds.flatMap((x) => parse<ReadonlyArray<string>>(x.account_yes) ?? []),
+          };
+        }),
       ),
     revisionOf: (id: string) => Effect.map(taskRow(id), (t) => t?.revision),
     // Those of `ids` there are, in one read.
@@ -30614,7 +30905,8 @@ export const makeTasks = (
         // so its facts don't mark it one, nor give it a look-up's choices
         // (`addLayerRead`).  A look-up an answer ended keeps its mark, since
         // what it accepted was planned under them.
-        const { lookUp: _lookUp, holder: _holder, ...plainFacts } = p.facts ?? {};
+        // Where it came from is kept apart, for no record to show.
+        const { lookUp: _lookUp, holder: _holder, place, ...plainFacts } = p.facts ?? {};
         // The player asks for a watch look-up; the core alone decides the
         // rest: the paste's for a client a person sees it in, else its
         // caller's (`keepsPaste`), whatever holder the call named.
@@ -30665,7 +30957,7 @@ export const makeTasks = (
               yield* sql`
               INSERT INTO tasks_adds (key, inputs, profile, profile_from, profile_named, language, choices, choices_at, facts,
                 device, client, added, want, want_at, want_device, want_client, repeats,
-                speed_limit, start_at)
+                speed_limit, start_at, place)
               VALUES (${key}, ${JSON.stringify(inputs)}, ${profile}, ${resolved.from},
                 ${p.profile === undefined ? 0 : 1}, ${language},
                 ${asked === undefined ? null : JSON.stringify(asked)}, ${asked === undefined ? null : at},
@@ -30673,7 +30965,8 @@ export const makeTasks = (
                 ${p.want ?? null}, ${p.want === undefined ? null : at},
                 ${p.want === undefined ? null : session.device}, ${p.want === undefined ? null : session.client},
                 ${JSON.stringify(repeats)}, ${p.speedLimit ?? null},
-                ${p.schedule?.at == null ? null : fromRfc3339(p.schedule.at)})`;
+                ${p.schedule?.at == null ? null : fromRfc3339(p.schedule.at)},
+                ${typeof place === "string" ? place : null})`;
               const made = yield* Effect.forEach(kept, ({ input, i, id }, j) =>
                 Effect.gen(function* () {
                   const now_ = p.taskWant === "now";
@@ -30813,7 +31106,9 @@ export const makeTasks = (
           [JSON.stringify(tasks.map((t) => t.id))],
         ))
           yield* remakeHeldChanged(r.result, r.id);
-        if (lookUp) yield* clearPasteOf(session, key, holder);
+        // Each window of the browser extension asks about a link of its own, all
+        // over one session, and removes its look-up itself.
+        if (lookUp && !isExtension(session.client)) yield* clearPasteOf(session, key, holder);
         // A new add's revision is its first, 0.
         return { _tag: "created", key, tasks, skipped, revision: "0", profile, pin } as const;
       }).pipe(

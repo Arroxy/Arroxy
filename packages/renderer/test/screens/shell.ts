@@ -13,7 +13,7 @@
 // dialog records what it was asked for and answers the paths a check names,
 // or a cancel; its Install records
 // the tool and answers whether a terminal opened, or refuses, as a check
-// says; its command starts removed, and Install and Remove change it, or
+// says; its browsers record each store page asked of them and open nothing; its command starts removed, and Install and Remove change it, or
 // refuse as a check says; its agent host entry runs that command while it
 // is installed, else the app's binary, until a check says; its app asks the question a check opens, numbered
 // as the app numbers them, and answers Restart, Force stop and Quit, or
@@ -87,6 +87,8 @@ export type Answer = {
   readonly cookies?: ReadonlyArray<ExploreCookie>;
   /** Whether the shell answers the window's ask for a picture of Explore's page: `never` leaves it waiting, `refused` rejects it, as Electron's `capturePage` can. */
   readonly shots?: "answers" | "never" | "refused";
+  /** The browsers the app can open a page in itself, by the names the setting's record has; every one until a check says. */
+  readonly opensItself?: ReadonlyArray<string>;
   /** The app's menu opens this place in the window, as Help's Feedback does with `feedback`. */
   readonly menu?: string;
   /** The PNG (base64) the window's own picture answers, in place of the 1x1 one. */
@@ -110,6 +112,8 @@ type StandIn = {
   readonly release: (failed?: boolean) => void;
   readonly revealed: ReadonlyArray<string>;
   readonly installs: ReadonlyArray<string>;
+  /** The browsers whose store page the window asked the shell to open, in order. */
+  readonly storePages: ReadonlyArray<string>;
   /** The apps the window asked the shell to add Arroxy to, in order. */
   readonly addedTo: ReadonlyArray<AgentApp>;
   /** What the window asked the file dialog for, in order. */
@@ -175,6 +179,8 @@ function standInMain() {
   const revealed: Array<string> = [];
   // The tools the window asked to install, and what the dialogs answer.
   const installs: Array<string> = [];
+  const storePages: Array<string> = [];
+  let opensItself: ReadonlyArray<string> | undefined;
   let picked: ReadonlyArray<string> = [];
   const picks: Array<{ need: string; title: string; at?: string }> = [];
   let terminal: boolean | "refuse" = true;
@@ -306,6 +312,14 @@ function standInMain() {
       if (terminal === "refuse") throw new Error(`No install of ${tool} is offered now`);
       return terminal;
     },
+    "arroxy:store-page": async (op: "opensItself" | "open", browser: string) => {
+      const itself = opensItself?.includes(browser) ?? true;
+      if (op === "opensItself") return itself;
+      storePages.push(browser);
+      return itself ? "browser" : "default";
+    },
+    // No browser asks this window for a download.
+    "arroxy:at-download-listen": async () => {},
     "arroxy:command": async (
       op: "state" | "install" | "remove" | "host" | "addTo",
       app?: AgentApp,
@@ -434,6 +448,7 @@ function standInMain() {
       release: (failed?: boolean) => release(failed),
       revealed,
       installs,
+      storePages,
       addedTo: added,
       picks,
       app,
@@ -442,6 +457,7 @@ function standInMain() {
         if (a.cookies !== undefined) jar = [...a.cookies];
         if ("pick" in a) picked = a.pick === undefined ? [] : [a.pick];
         if (a.terminal !== undefined) terminal = a.terminal;
+        if (a.opensItself !== undefined) opensItself = a.opensItself;
         if (a.command !== undefined) command = a.command;
         if ("commandRefused" in a) commandRefused = a.commandRefused;
         if (a.agentHost) agentHost = a.agentHost;
@@ -504,6 +520,9 @@ export const placedLast = (p: Page, tag: string) =>
   p.waitForFunction((t) => (globalThis as unknown as G).standIn.places.at(-1)?._tag === t, tag);
 /** What the window asked the shell's file dialog for, in order. */
 export const picks = (p: Page) => p.evaluate(() => [...(globalThis as unknown as G).standIn.picks]);
+/** The browsers whose store page the window asked the shell to open, in order. */
+export const storePages = (p: Page) =>
+  p.evaluate(() => [...(globalThis as unknown as G).standIn.storePages]);
 /** Sets what the shell's file dialog picks and how its Install answers. */
 export const answer = (p: Page, a: Answer) =>
   p.evaluate((x) => (globalThis as unknown as G).standIn.answer(x), a);

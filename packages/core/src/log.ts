@@ -72,6 +72,7 @@ const running: ReadonlySet<string> = new Set<keyof typeof holds>([
   "not_yet_untimed",
   "live_processing",
   "after_trial",
+  "browser_sign_in",
   "pacing",
   "looking_up",
 ]);

@@ -23,6 +23,7 @@ import {
 import { useText } from "@/i18n";
 import { useOff } from "@/store";
 import { STAGES, stillComing } from "@/view/coming";
+import { useOffersExtension } from "@/view/extension";
 import type { At, Screen } from "@/view/nav";
 import { useAsks } from "@/view/asking";
 import { useVote, useVotes, useVoting, voteKey } from "@/view/votes";
@@ -119,7 +120,7 @@ export function ComingNav({
   go: (s: Screen, at?: At) => void;
 }) {
   const x = useText();
-  const coming = stillComing(useOff());
+  const coming = stillComing(useOff(), useOffersExtension());
   // One with a place of its own on the sidebar is lit there.
   const here = screen === "coming" ? coming.find((c) => c.id === at.coming)?.id : undefined;
   const stages = STAGES.filter((stage) => coming.some((c) => c.stage === stage));

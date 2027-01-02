@@ -11,6 +11,22 @@ import { artwork, palettes } from "./artwork.ts";
 // A small file per id, so hundreds of them stay light: one video part and no
 // sound, so a profile of Audio only turns each away.
 const small = (id: string) => fixture.item(id, 16 * 1024);
+// A file that is no video, straight behind its link, and a site's page to sign in.
+const served = (id: string, title: string, ext: string, type: string, size: number) => {
+  const file = fixture.item(id, size);
+  return {
+    ...file,
+    title,
+    formats: file.formats.map((f) => ({
+      ...f,
+      ext,
+      type,
+      get bytes() {
+        return file.bytes;
+      },
+    })),
+  };
+};
 // A video that is one muxed format, picture and sound, as a site serves a short
 // clip: a video profile takes it, and with no tool set up it can't finish, so
 // the lists whose entries are given other video profiles are of these.
@@ -447,6 +463,8 @@ export const catalog = (): {
       fixture.muxedOnly(),
       // Plain files, which download whole with no pass.
       fixture.item("file"),
+      served("plans", "Kite plans", "zip", "application/zip", 2 * 1024 * 1024),
+      served("plans-page", "Sign in to see Kite plans", "html", "text/html", 2 * 1024),
       ...numbered("q", 4).map((id) => fixture.item(id)),
       // A plain file whose lookup gets no answer until `release slow`, as a
       // slow site's: what a window shows while Arroxy finds out what a link holds.
@@ -472,6 +490,12 @@ export const catalog = (): {
       { ...fixture.item("turned-away"), turnsAway: true },
       // A live stream that has ended, its recording still being made.
       { ...fixture.item("ended-live"), recording: "processing" as const },
+      // Videos only a signed-in request sees, for the browser extension, whose
+      // button in a page takes a video and no file.
+      ...["members-clip", "members-clip-2"].map((id) => ({
+        ...clip(id, "For members"),
+        signIn: true as const,
+      })),
       ...membersOnly.map((id) => ({
         ...small(id),
         title: `Members-only ${id}`,

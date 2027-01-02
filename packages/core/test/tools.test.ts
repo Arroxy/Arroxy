@@ -150,6 +150,7 @@ const listOf = (
   expires,
   hosts: [],
   consentRegions: [],
+  extensionStores: [],
   tools: {
     "yt-dlp": {
       versions: versions.map((v) => ({ version: v.version, platforms: { "linux-x64": v.build } })),

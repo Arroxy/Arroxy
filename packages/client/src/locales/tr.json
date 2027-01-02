@@ -233,7 +233,10 @@
     "switches_everywhere": "{name}, terminaliniz de dahil olmak üzere bu bilgisayarda her yerde yeni hesabı kullanacak",
     "sign_in_stays": "{name} oturumu kapatılamadı, bu yüzden hâlâ bu bilgisayarda duruyor. Program yeniden çalışır duruma geldiğinde Arroxy'yi yeniden başlatın; Arroxy oturumu o zaman kapatır",
     "in_own_folder": "Klasörünüzde {file} adıyla zaten var: indirilmedi",
-    "note_saved": "Notlarınıza kaydedildi: {path}"
+    "note_saved": "Notlarınıza kaydedildi: {path}",
+    "telegram_key_gone": "Telegram botunuz artık çalışmıyor: Telegram, botun anahtarını kabul etmiyor.",
+    "telegram_bot_taken": "Telegram botunuz artık çalışmıyor: botu başka bir program kullanıyor.",
+    "telegram_bot_stopped": "Botunuzu Telegram'da durdurdunuz, bu yüzden size yazamıyor."
   },
   "hold": {
     "slot": "{resource, select, network {İndirme} probe {Sorgulama} cpu {CPU} gpu {GPU} upload {Yükleme} other {{resource}}} kapasitesinin boşalması bekleniyor",
@@ -252,7 +255,6 @@
     "proxy_refused": "{account, select, true {{address} adresindeki proxy, kullanıcı adını ve parolayı kabul etmedi} other {{address} adresindeki proxy, kullanıcı adı ve parola istiyor}}",
     "proxy_unusable": "{why, select, socks4 {Arroxy SOCKS4 proxy'lerini desteklemiyor} kind {Arroxy bu proxy türünü desteklemiyor} unreadable {Arroxy proxy'nizin adresini okuyamıyor} other {Arroxy proxy'nizi kullanamıyor}}",
     "system_proxy_down": "Bu bilgisayarın proxy'si yanıt vermiyor",
-    "sign_in": "{why, select, sign_in {{site} için oturum açılması bekleniyor} age {Yaş kısıtlamalı: {site} sitesinde oturum açın} members {Üyelere özel: {site} sitesinde oturum açın} premium {Premium'a özel: {site} sitesinde oturum açın} private {Gizli: {site} sitesinde oturum açın} unknown {{site} için oturum açılması bekleniyor} link_refused {{site} bu bağlantıyı reddetti} link_refused_signed_in {{site} bu bağlantıyı reddetti} connection {{site} için oturum açılması bekleniyor} expired {{site} için yeni bir oturum açılması bekleniyor} chosen {{site} için oturum açılması bekleniyor} own_list {{site} için oturum açılması bekleniyor} refused {{site} için tekrar oturum açılması bekleniyor} no_access {{site} için başka bir hesapla oturum açılması bekleniyor} account_age {{site} için başka bir hesapla oturum açılması bekleniyor} account_members {{site} için başka bir hesapla oturum açılması bekleniyor} user_agent {{site} için Keşfet üzerinden oturum açılması bekleniyor} other {{site} için oturum açılması bekleniyor}}",
     "page_unread": "{site} sayfası henüz okunamıyor",
     "turned_away": "{limit, select, true {{site}, bu ağın hesap olmadan açabileceği sayfa sayısını sınırlıyor} other {{site} bizi içeri almadı}}",
     "account_check": "{site}, kimliğinizi doğrulamanızı istiyor",
@@ -599,7 +601,13 @@
     "remove_folder": "Kitaplıktan çıkar; dosyaları yerinde kalır",
     "save_note": "Notlarınıza kaydet",
     "open_note": "Notlarınızı aç",
-    "play_file": "Arroxy'de oynat"
+    "play_file": "Arroxy'de oynat",
+    "new_telegram_code": "Yeni kod oluştur",
+    "telegram_try_now": "Şimdi dene",
+    "disconnect_telegram": "Bağlantıyı kes",
+    "test_webhook": "Test gönder",
+    "remove_webhook": "Adresi kaldır",
+    "show_telegram": "Ne yapılacağını gör"
   },
   "action_on": {
     "add": {
@@ -681,7 +689,6 @@
     "pick_both": "Yanıt bir öğeyi hem dışarıda bırakılacaklar hem de ayrıca tutulacaklar arasında gösteriyor: öğeyi bir kez belirtin",
     "links_unconfirmed": "{count, plural, one {Bu işlem # indirmenin bağlantısını gönderir} other {Bu işlem # indirmenin bağlantılarını gönderir}}: önce kullanıcıya sorun",
     "route_unconfirmed": "Bu işlem Arroxy'nin tüm sitelere nasıl bağlandığını değiştirir ve bunu yalnızca kullanıcı seçebilir: kullanıcı {command} komutunu çalıştırabilir",
-    "account_unconfirmed": "{site} şimdilik indirmeleri geri çeviriyor ve kullanıcının hesabıyla daha erken denemek hesabın kilitlenmesine yol açabilir: buna yalnızca kullanıcı karar verebilir ve bunun için {command} komutunu çalıştırabilir",
     "limits_unconfirmed": "Bu değişiklik, {site, select, none {diğer sitelerden} other {{site} sitesinden}} şimdikinden fazlasını ister; bu da {account, select, true {hesabın kilitlenmesine yol açabilir} other {sitenin daha erken reddetmesine yol açabilir}}: buna yalnızca kullanıcı karar verebilir ve bunun için {command} komutunu çalıştırabilir",
     "gentle_gone": "“Siteleri yormadan indir” ayarı artık yok: her sitenin kendi sınırları var. Bir sitenin sınırlarını arroxy limits show youtube gibi bir komutla görün, “Diğer tüm siteler” için geçerli sınırları arroxy setting set other_sites ile ayarlayın",
     "reports_unconfirmed": "Bu işlem kullanım raporlarının gönderilmesine yol açabilir ve buna yalnızca kullanıcı izin verebilir: kullanıcı {command} komutunu çalıştırabilir",
@@ -692,6 +699,8 @@
     "size_unconfirmed": "{paused, select, true {{known, select, true {Bu işlem {count, number} indirmeyi duraklatılmış olarak ekler} other {Bu işlem çok sayıda ya da bilinmeyen sayıda indirmeyi duraklatılmış olarak ekler}}} other {{known, select, true {Bu işlem {count, number} indirme başlatır} other {Bu işlem çok sayıda ya da bilinmeyen sayıda indirme başlatır}}}}: önce onaylayın",
     "rework_refused": "Kendi dosyasından yeniden oluşturulamaz: {why, select, not_found {dosya Arroxy'nin koyduğu yerde değil} deleted {sonucu kaldırıldı} changed {dosya o zamandan beri değişti} unread {Arroxy dosyanın içindekilerin tamamını bilmiyor ve bilmediği kısım kaybolur} cut {dosya zaten kesilmiş} nothing {yeniden oluşturulacak bir şey yok} other_task {o dosyayı başka bir indirme oluşturdu} split {bölümlere ayrıldı} one_track {seçilen dosya türü yalnızca bir ses parçası içerebilir, bu dosyada ise birden fazla var; M4A gibi hepsini içerebilen bir tür seçin} other {{why}}}",
     "not_settable": "Buradan ayarlanamaz",
+    "telegram_key_refused": "Telegram bu anahtarı tanımıyor. BotFather'ın mesajındaki anahtarın tamamını kopyalayın.",
+    "telegram_unreachable": "Telegram'a şu anda ulaşılamıyor.",
     "no_answer_through": "{site}, {address} üzerinden de yanıt vermedi. Hiçbir şey değiştirilmedi",
     "want_in_batch": "Bir managedBy toplu işi asla istek yazmaz",
     "with_add_only": "Yalnızca onu ekleyen işlemle birlikte kaldırılır",
@@ -794,7 +803,7 @@
     "hint": {
       "settings": "Ayarlar ve yerleşik profiller Arroxy'deki ilk hâllerine döner. Klasörleriniz, proxy, “Her zaman tek profil” ayarı, kullanım raporları tercihiniz ve “Oturum açtığınızda Arroxy'yi aç” ayarı kalır. Geri alınamaz.",
       "profiles": "Sizin oluşturduğunuz profiller. Her birini daha sonra geri yükleyebilirsiniz.",
-      "sign_ins": "{sites, plural, =0 {{settings, plural, =0 {} one {Oturum ayarlarınız ve site anahtarlarınız gider.} other {Oturum ayarlarınız ve site anahtarlarınız gider.}}} one {Arroxy bu sitedeki oturumu kapatır ve oturum bilgilerini siler.{settings, plural, =0 {} one { Oturum ayarlarınız ve site anahtarlarınız da gider.} other { Oturum ayarlarınız ve site anahtarlarınız da gider.}}} other {Arroxy her sitedeki oturumu kapatır ve oturum bilgilerini siler.{settings, plural, =0 {} one { Oturum ayarlarınız ve site anahtarlarınız da gider.} other { Oturum ayarlarınız ve site anahtarlarınız da gider.}}}}{services, plural, =0 {} one { Ayarladığınız yapay zekâ hizmeti anahtarıyla birlikte gider.} other { Ayarladığınız yapay zekâ hizmetleri anahtarlarıyla birlikte gider.}} Geri alınamaz.",
+      "sign_ins": "{sites, plural, =0 {{settings, plural, =0 {} one {Oturum ayarlarınız ve site anahtarlarınız gider.} other {Oturum ayarlarınız ve site anahtarlarınız gider.}}} one {Arroxy bu sitedeki oturumu kapatır ve oturum bilgilerini siler.{settings, plural, =0 {} one { Oturum ayarlarınız ve site anahtarlarınız da gider.} other { Oturum ayarlarınız ve site anahtarlarınız da gider.}}} other {Arroxy her sitedeki oturumu kapatır ve oturum bilgilerini siler.{settings, plural, =0 {} one { Oturum ayarlarınız ve site anahtarlarınız da gider.} other { Oturum ayarlarınız ve site anahtarlarınız da gider.}}}}{services, plural, =0 {} one { Ayarladığınız yapay zekâ hizmeti anahtarıyla birlikte gider.} other { Ayarladığınız yapay zekâ hizmetleri anahtarlarıyla birlikte gider.}}{telegram, select, true { Telegram botunuzun bağlantısı kesilir, anahtarı da gider.} other {}}{webAddress, select, true { Arroxy'nin çağırdığı web adresi gider.} other {}} Geri alınamaz.",
       "downloads": "Listenin tamamı boşaltılır.{running, plural, =0 {} one { Devam eden # indirme durur.} other { Devam eden # indirme durur.}}{unfinished, plural, =0 {} one { Tamamlanmamış # dosya silinir.} other { Tamamlanmamış # dosya silinir.}} Geri alınamaz.",
       "none": "Burada sıfırlanacak bir şey yok."
     },
@@ -2389,7 +2398,7 @@
       "olderCore": "Çalışan Arroxy çekirdeği bu komuttan daha eski: çekirdeğin sürümünün komutunkiyle eşleşmesi için Arroxy'den çıkıp yeniden açın."
     },
     "fixed": {
-      "keyOnCommandLine": "Bir sitenin anahtarı asla komut satırına yazılmaz, çünkü kabuk geçmişi ve işlem listeleri onu saklar: bunun yerine çağrının JSON'unu stdin üzerinden gönderin: {command}",
+      "keyOnCommandLine": "Bir anahtar veya webhook adresi asla komut satırına yazılmaz, çünkü kabuk geçmişi ve işlem listeleri onu saklar: bunun yerine çağrının JSON'unu stdin üzerinden gönderin: {command}",
       "notJson": "Bu geçerli bir JSON değil: hata {line}. satırda, {column}. sütunda",
       "notJsonNested": "Bu geçerli bir JSON değil; yapılar çok fazla iç içe geçtiği için hatanın yeri belirlenemiyor",
       "emptyJson": "Gönderilecek JSON yok: yük boş",
@@ -2676,7 +2685,8 @@
       "updateDownload": "{intro, select, no {} other {{version} sürümü çıktı. }}Güncellemek için {link} adresinden indirin",
       "updateOther": "{intro, select, no {} other {{version} sürümü çıktı. }}{how}",
       "updatePortable": "{state, select, downloading {{version} sürümü indiriliyor.} ready {{version} sürümünün yükleyicisi indirildi. Yüklemek için Arroxy'yi kendi penceresinden yeniden başlatın.} saved {Arroxy {version}, Arroxy'nin çalıştığı bilgisayardaki İndirilenler klasöründe. Orada açın, ardından eski dosyayı silin.} other {{intro, select, no {} other {{version} sürümü çıktı. }}Taşınabilir sürüm kendini güncellemez. Yüklü sürüme geçin veya yeni dosyayı indirin.}}",
-      "folderFilesStay": "Kitaplık artık onu göstermiyor; dosyaları ve notlarınız olduğu yerde duruyor. Arroxy orada nelerin oynatıldığını unuttu"
+      "folderFilesStay": "Kitaplık artık onu göstermiyor; dosyaları ve notlarınız olduğu yerde duruyor. Arroxy orada nelerin oynatıldığını unuttu",
+      "showTelegram": "Ne yapılacağını görün: {command}"
     },
     "follow": {
       "leftByList": "{titled, select, true {“{title}”} other {Bu öğe}} kendi listesinin dışında bırakıldı{known, select, true {: {why}} other {}}",
@@ -2887,6 +2897,39 @@
       "second": "Başka bir {ai} hesabı",
       "elsewhere": "{address}, başka bir bilgisayarda",
       "cloud": "{model}, bulutta: ücretli olabilir"
+    },
+    "telegram": {
+      "none": "Bağlı bot yok. Telegram'da BotFather ({page}) ile bir bot oluşturun, ardından: {command}",
+      "connecting": "{name}, içindeki “Başlat” düğmesine basmanızı bekliyor. Bunun için kod oluşturun: {command}",
+      "works": "{name} bağlı ve yalnızca size yanıt veriyor, {person}",
+      "connected": "Bağlandı. {name} yalnızca size yanıt verir, {person}.",
+      "newKey": "Bota yeni anahtarı verin: {command}",
+      "open": "Bunu telefonunuzda veya burada açıp “Başlat” düğmesine basın: {link}\nYa da bota şunu gönderin: {text}\nKod yalnızca bir kez kullanılabilir ve 10 dakika geçerlidir. Sizi bekliyor…",
+      "passed": "“Başlat” düğmesine zamanında basılmadı. Yeni kod oluşturun: {command}",
+      "keyPrompt": "BotFather'ın ({page}) botunuza verdiği anahtar (yazdıklarınız görünmez): ",
+      "badNight": "--night için 22-8 gibi günün iki saatini veya off yazın",
+      "nothingSet": "Neyin değiştirileceği belirtilmedi. Seçenekleri görün: {command}",
+      "noBot": "Henüz bir bot bağlanmadı. Önce bir bot bağlayın: {command}",
+      "oneProfile": "Bota gönderdiğiniz her bağlantı şu profili alır: {profile}",
+      "byLink": "{command} komutunun listelediği bağlantılar orada gösterilen profili, diğer tüm bağlantılar şunu alır: {profile}"
+    },
+    "webhook": {
+      "none": "Çağrılan bir adres yok. Bir adres verin: {command}",
+      "noCall": "Bundan sonra çağrılacak",
+      "last": {
+        "taken": "Son çağrı ulaştı: gelen yanıt {status}",
+        "refused": "Son çağrı reddedildi: gelen yanıt {status}. Bir indirmenin çağrısı bir gün boyunca yeniden denenir.",
+        "unreachable": "O adresten yanıt gelmedi. Bir indirmenin çağrısı bir gün boyunca yeniden denenir."
+      },
+      "waiting": "{count, plural, one {# çağrı ulaşmayı bekliyor} other {# çağrı ulaşmayı bekliyor}}",
+      "unencrypted": "Adres https ile değil http ile başlıyor; bu yüzden Arroxy'nin oraya gönderdiklerini yoldaki başkaları okuyabilir",
+      "done": "Bir indirme tamamlandığında: {on, select, on {açık} other {kapalı}}",
+      "failed": "Bir indirme başarısız olduğunda: {on, select, on {açık} other {kapalı}}",
+      "needsYou": "Bir indirme sizi beklediğinde: {on, select, on {açık} other {kapalı}}",
+      "prompt": "Çağrılacak web adresi (yazdıklarınız görünmez): ",
+      "nothing": "Adres verilmedi: istemde yazın veya --stdin ile standart girdiden aktarın",
+      "fromStdin": "Adresi istemek yerine stdin'den okur",
+      "onCommandLine": "Adres çoğu zaman gizli bir bilgi içerir, bu yüzden hiçbir zaman komut satırına yazılmaz; kabuk geçmişi ve işlem listeleri onu saklar: adresi | ile standart girdiye aktarın veya istemde yazın: {command}"
     }
   },
   "refusal": {
@@ -2914,6 +2957,7 @@
     "bytes": "negatif olmayan bayt",
     "bytes_per_second": "0'dan büyük, saniyedeki bayt sayısı",
     "count_one_or_more": "1 veya daha büyük bir tam sayı",
+    "hour": "günün bir saati, 0 ile 23 arası",
     "count": "negatif olmayan bir tam sayı",
     "sequence_number": "negatif olmayan bir sürüm sıra numarası",
     "number_above_zero": "0'dan büyük bir sayı",
@@ -2956,5 +3000,179 @@
     "pictures": "{profile}, çünkü yalnızca resimler var",
     "sound": "{profile}, çünkü yalnızca ses var",
     "every": "{profile}, tüm bağlantılar için profiliniz"
+  },
+  "telegram": {
+    "connected": "Bilgisayarınızdaki Arroxy'ye bağlandı.",
+    "connected_how": "Bana bir bağlantı gönderin veya bu sohbette paylaşın, bilgisayarınızda indireyim.\n\nArroxy kapalıyken bağlantılarınız en fazla bir gün bekler.\nSizden başka kimseye yanıt vermem.",
+    "code_passed": "Bu kodun süresi doldu. Bilgisayarınızdaki Arroxy'de, “Telegram botu” sayfasında yeni bir kod oluşturun ve beni onunla açın.",
+    "help": "Bana bir bağlantı gönderin veya bu sohbette paylaşın, bilgisayarınızda indireyim.",
+    "did_you_mean": "Bunu mu demek istediniz: {command}?",
+    "looking": "Bağlantıya bakılıyor…",
+    "failed": "❌ {title} indirilemedi",
+    "cancelled": "İptal edildi.",
+    "have": "{title} zaten sizde var.",
+    "have_copy": "Bu zaten sizde var. İndirirseniz ikinci bir kopya olur.",
+    "try_again": "Yeniden dene",
+    "after_all": "Yine de indir",
+    "again": "Yeniden indir",
+    "drop": "Bu indirmeden vazgeç",
+    "sign_in_there": "Bu, bilgisayarınızda yapılır: Arroxy, Siteler, {site}. Buraya asla parola göndermeyin.\n{count, plural, one {İndirme bekler ve oturum açtığınızda kendiliğinden başlar.} other {İndirmeler bekler ve oturum açtığınızda kendiliğinden başlar.}}",
+    "sign_in_may_help": "{site} sitesinde oturum açmak işe yarayabilir. Bu, bilgisayarınızda yapılır: Arroxy, Siteler, {site}. Buraya asla parola göndermeyin.",
+    "tries_at": "{why}. Arroxy kendiliğinden yeniden dener: {at}.",
+    "if_it_keeps": "Bu sürekli oluyorsa bilgisayarınızda:",
+    "keeps": {
+      "network": "• VPN'inizi kapatın veya başka bir ağ deneyin",
+      "sign_in": "• {site} sitesinde bir kez oturum açın: Arroxy, Siteler, {site}. Sonrasında {site} istediğinde Arroxy bu oturumu kendiliğinden kullanır",
+      "use_sign_in": "• Arroxy'nin oturumunuzu nasıl kullandığına bakın: Arroxy, Siteler, {site}",
+      "other": "• Arroxy'de: {what}"
+    },
+    "at_its_site": "Bu, bilgisayarınızda yapılır: Arroxy, Siteler, {site}.",
+    "there": "Bilgisayarınızda, Arroxy'de: {what}",
+    "share_there": "Arroxy'nin Flatpak sürümü {folder} klasörüne erişemiyor. Klasörü nasıl paylaşacağınızı bilgisayarınızdaki Arroxy gösterir.",
+    "proxy_there": "Arroxy, proxy üzerinden bağlanamıyor. Bunu bilgisayarınızdaki Arroxy'de çözün.",
+    "terms_there": "Bilgisayarınızda Arroxy'yi açın ve orada okuyun. {count, plural, one {İndirme bekler, sonra kendiliğinden başlar.} other {İndirmeler bekler, sonra kendiliğinden başlar.}}",
+    "already": "Zaten İndirmeler ekranında, bu yüzden ikinci kez indirilmez.",
+    "already_asks": "Bunu daha önce göndermiştiniz. Yanıtınızı bekliyor:",
+    "and_more": "{count, plural, one {O mesajdaki # bağlantı daha İndirmeler ekranında.} other {O mesajdaki # bağlantı daha İndirmeler ekranında.}}",
+    "gone": "Bu artık mümkün değil.",
+    "removed": "Artık İndirmeler ekranında değil.",
+    "done": "✅ {title} tamamlandı",
+    "done_in": "Bilgisayarınızda, {folder} klasöründe",
+    "done_inside": "{folder} klasöründe",
+    "list_done": "{failed, plural, =0 {{done, plural, one {Artık bilgisayarınızda.} other {# öğenin tümü bilgisayarınızda.}}} one {{done, plural, one {# tanesi bilgisayarınızda} other {# tanesi bilgisayarınızda}}, # tanesi indirilemedi.} other {{done, plural, one {# tanesi bilgisayarınızda} other {# tanesi bilgisayarınızda}}, # tanesi indirilemedi.}}",
+    "many_done": "✅ {count, plural, one {# indirme} other {# indirme}} tamamlandı",
+    "many_failed": "❌ {count, plural, one {# indirme} other {# indirme}} başarısız oldu",
+    "show_them": "Göster",
+    "more": "ve {count, number} tane daha",
+    "menu": {
+      "status": "İndirmeler",
+      "profile": "Profil",
+      "settings": "Ayarlar",
+      "pause": "Tümünü duraklat",
+      "resume": "Devam ettir"
+    },
+    "not_downloaded": "İndirilmedi.",
+    "not_now": "Şimdi değil",
+    "back": "Geri",
+    "which": "Hangi profil?",
+    "which_again": "Hangi profil? İndirme, seçtiğiniz profille baştan başlar.",
+    "which_for_all": "Tümü için hangi profil?",
+    "which_copy": "İkinci kopya için hangi profil?",
+    "which_for_every": "Gönderdiğiniz her bağlantı için hangi profil?",
+    "which_for_rest": "Diğer her şey için hangi profil?",
+    "nothing_more": "Başka bir şey indirilmedi.",
+    "profile_is": "Profil: {profile}",
+    "another_profile": "Başka profil",
+    "all_profiles": "Tüm profiller…",
+    "change_rest": "Değiştir: “Diğer her şey”",
+    "with_another": "Başka profille indir",
+    "always_for": "{site} için hep bunu kullan",
+    "from_now": "Bundan sonra {site} bağlantıları {title} profilini alır, Arroxy penceresinde de.",
+    "undo": "Geri al",
+    "undone": "Geri alındı. {site} bağlantıları için önceki durum geçerli.",
+    "asks": "Seçim yapmanız gerekiyor: {what}",
+    "opened_at": "Bağlantınız bunlardan birine gidiyor: {title}",
+    "just_that": "Yalnızca o video",
+    "choose": "Seç…",
+    "choose_how": "İstediklerinize dokunun.",
+    "choose_rest": "{count, plural, one {Burada yalnızca ilk # öğe var.} other {Burada yalnızca ilk # öğe var.}} Diğerleri arasından seçmek için bilgisayarınızda Arroxy'yi açın.",
+    "have_it": "sizde var",
+    "download_chosen": "{count, plural, one {Bunu indir} other {Bu # öğeyi indir}}",
+    "asks_there": "Sohbette gösterilemeyen bir soru var: {what}. Bilgisayarınızdaki Arroxy'de yanıtlayın. İndirme bekliyor.",
+    "these": "Bunları kullan",
+    "all_of_it": "Tümü",
+    "first": "İlk {count}",
+    "only_first": "Yalnızca ilk {count}",
+    "download_as": "İndir: {as}",
+    "download_all": "Tümünü indir",
+    "download_these": "{count, plural, one {İndir} other {Tümünü indir (#)}}",
+    "download_other": "{count, plural, one {Diğerini indir} other {Diğer # öğeyi indir}}",
+    "have_some": "{count, plural, one {Bunlardan # tanesi zaten sizde var.} other {Bunlardan # tanesi zaten sizde var.}}",
+    "have_all": "{count, plural, one {Bu zaten sizde var.} other {# öğenin tümü zaten sizde var.}}",
+    "none_fits": "Bunların hiçbirinde {profile} profilinin gerektirdiği şey yok. Başka bir profil seçin.",
+    "items": "{count, plural, one {# {entryWord, select, videos {video} tracks {şarkı} posts {gönderi} other {öğe}}} other {# {entryWord, select, videos {video} tracks {şarkı} posts {gönderi} other {öğe}}}}",
+    "so_many": "{count, plural, one {Bu, # indirme başlatır. Devam edilsin mi?} other {Bu, # indirme başlatır. Devam edilsin mi?}}",
+    "so_many_unknown": "Bu liste ne kadar uzun olduğunu belirtmiyor; binlerce öğe olabilir. Devam edilsin mi?",
+    "start_them": "Evet, indir",
+    "try_those": "{count, plural, one {Onu yeniden dene} other {O # öğeyi yeniden dene}}",
+    "trying": "{count, plural, one {# indirme yeniden deneniyor.} other {# indirme yeniden deneniyor.}}",
+    "many_wait": "{count, plural, one {# indirme bekliyor} other {# indirme bekliyor}}",
+    "many_need": "{count, plural, one {# indirme sizi bekliyor} other {# indirme sizi bekliyor}}",
+    "paused_now": "⏸ İndirmeler duraklatıldı.",
+    "nothing_sent": "Gönderdiklerinizden bekleyen bir şey kalmadı.",
+    "groups": {
+      "needs_you": "Sizi bekleyenler",
+      "downloading": "İndiriliyor",
+      "paused": "Duraklatıldı",
+      "tries_again": "Kendiliğinden yeniden denenecek",
+      "in_line": "Sırada"
+    },
+    "entry": "• {name}: {how}",
+    "others": "{count, plural, one {Arroxy'de başka yerden eklenen # indirme daha var.} other {Arroxy'de başka yerden eklenen # indirme daha var.}}",
+    "paused_all": "⏸ Bilgisayarda eklenenler de dahil tüm indirmeler duraklatıldı.",
+    "resumed": "▶ İndirmeler devam ediyor.",
+    "settings_how": "Değiştirmek istediğiniz ayara dokunun.",
+    "is": "{what}: {value}",
+    "option": "• {name}: {says}",
+    "asksFirst": {
+      "title": "İndirmeden önce sor",
+      "short": "Önce sor",
+      "says": "Bot, profili ve video sayısını yazar, sonra dokunmanızı bekler.",
+      "lists": "Yalnızca listelerde",
+      "always": "Her zaman",
+      "never": "Hiçbir zaman",
+      "never_says": "O zaman bir oynatma listesinden, “Oynatma listeleri ve kanallar” sayfasında ayarlanan sayıda video indirilir."
+    },
+    "about": {
+      "title": "Bildirilecekler",
+      "sent": "Gönderdiklerim",
+      "all": "Tüm indirmeler",
+      "all_says": "Bilgisayarda eklenenler de. O zaman Telegram hepsinin adını görür."
+    },
+    "progress": {
+      "title": "İlerleme mesajı",
+      "says": "İndirme tamamlandığında.",
+      "delete": "Sil",
+      "keep": "Kalsın"
+    },
+    "night": {
+      "title": "Geceleri",
+      "off": "Sesli",
+      "on": "Sessiz",
+      "on_says": "Arroxy'nin çalıştığı bilgisayarın saatine göre."
+    },
+    "night_between": "sessiz, {from} ile {to} arası",
+    "from": "Başlangıç: {at}",
+    "until": "Bitiş: {at}",
+    "quiet_from": "Sessizliğin başlangıcı…",
+    "quiet_until": "Sessizliğin bitişi…",
+    "profile": "Profil",
+    "by_link": "Bağlantıya göre",
+    "by_link_again": "Yine bağlantıya göre",
+    "one_profile": "Her zaman tek profil",
+    "profile_every": "Gönderdiğiniz her bağlantı {title} profilini alır.",
+    "profile_by_link": "Gönderdiğiniz bağlantılar, Arroxy'de onlar için belirlenen profili alır:",
+    "profile_line": "• {what}: {title}",
+    "kind_music": "Müzik",
+    "kind_podcasts": "Podcast'ler",
+    "everything_else": "Diğer her şey",
+    "trouble": {
+      "key": {
+        "title": "Telegram bu botun anahtarını artık kabul etmiyor",
+        "body": "Anahtar değiştirilmiş veya bot silinmiş. BotFather'ın verdiği yeni anahtarı yapıştırın; bağlı kalırsınız."
+      },
+      "taken": {
+        "title": "Bu botu başka bir program kullanıyor",
+        "body": "Belki başka bir bilgisayardaki Arroxy'dir. Bir bot aynı anda tek bir Arroxy ile çalışır; bu yüzden buradaki için ikinci bir bot oluşturun."
+      },
+      "stopped": {
+        "title": "Botu Telegram'da durdurdunuz",
+        "body": "Bot size yazamıyor. Telegram'da açın ve “Yeniden başlat” düğmesine basın."
+      },
+      "unreachable": {
+        "title": "Telegram'a ulaşılamıyor",
+        "body": "Arroxy denemeye devam ediyor. Bazı ülkeler ve ağlar Telegram'ı engeller; bu durumda Ayarlar, Ağ bölümünden ayarlanan bir proxy işe yarar."
+      }
+    }
   }
 }

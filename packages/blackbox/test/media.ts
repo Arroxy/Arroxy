@@ -139,6 +139,8 @@ export const makeMedia = (
   // The same clip under another name: another item, for a journey that
   // must not meet a result another journey made of the clip.
   fs.copyFileSync(path.join(folder, "clip.mp4"), path.join(folder, "talk.mp4"));
+  // H.264 and AAC in Matroska, which an Automatic file format makes an MP4 of.
+  run(["-i", path.join(folder, "clip.mp4"), "-c", "copy", path.join(folder, "clip.mkv")]);
   run([...tone(660), "-c:a", "libmp3lame", "-b:a", "128k", path.join(folder, "song.mp3")]);
   // A muxed WebM, VP9 and Opus, as a site serving no H.264 would.
   run([

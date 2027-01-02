@@ -4,7 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { backup, DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "@effect/vitest";
-import { Deferred, Effect, Exit, Fiber, Logger, Stream } from "effect";
+import { Clock, Deferred, Effect, Exit, Fiber, Logger, Stream } from "effect";
 import { TestClock } from "effect/testing";
 import { type Erasing, makeErase } from "../src/erase.ts";
 import { type Change, makeHub } from "../src/hub.ts";
@@ -16,8 +16,10 @@ import {
   keyOf,
   makeSignIns,
   type Mode,
+  pushedKey,
 } from "../src/signins.ts";
 import { makeFiles, Offline } from "../src/files.ts";
+import { makeSpending } from "../src/spending.ts";
 import { openFresh } from "./fresh.ts";
 import type { BrowserProfile } from "@arroxy/engine-ytdlp/ytdlp";
 import { rules } from "./rules.ts";
@@ -782,6 +784,472 @@ it.effect(
     }),
 );
 
+/** Two places the browser extension was turned on in, as another profile is. */
+const [HOME, WORK] = ["home-profile-0001", "work-profile-0001"] as const;
+const noted = (path: ReadonlyArray<string | number>, code: string) => ({ path, code });
+type SignIns = Effect.Success<typeof setup>["signIns"];
+// Pushes of the extension's, each later than the one before: what became of each.
+const extensionOf = (signIns: SignIns) => {
+  let order = 0;
+  return (
+    place: string,
+    cookies: ReadonlyArray<Omit<Cookie, "expires">>,
+    more: {
+      readonly pressed?: true;
+      readonly stop?: true;
+      readonly site?: string;
+      readonly order?: number;
+    } = {},
+  ) => {
+    const { site = "youtube", order: at = (order += 1), ...rest } = more;
+    const push = { place, cookies, userAgent: `of ${place}`, order: at, ...rest };
+    return Effect.map(
+      signIns.pushFrom(site, push, noted),
+      (r) => r.skipped.map((x) => x["code"])[0] ?? r.outcome,
+    );
+  };
+};
+const pressed = { pressed: true } as const;
+const stop = { stop: true } as const;
+// What an extension is told of a site's sign-in from `place`.
+const toldOf = (signIns: SignIns, site: string, place: string, life?: string) =>
+  signIns.forExtension(site, {
+    ids: [site],
+    places: [place],
+    ...(life === undefined ? {} : { life }),
+  });
+const stateOf = (signIns: SignIns, site: string, place: string) =>
+  Effect.map(toldOf(signIns, site, place), (x) =>
+    x !== undefined && "state" in x ? x.state : undefined,
+  );
+
+it.effect(
+  "a sign-in from the browser extension is one site's, and the place's the person last pressed for it in: no other renews it, empties it, is told of it or brings back a removed one",
+  () =>
+    Effect.gen(function* () {
+      const { signIns } = yield* setup;
+      const sid = (value: string, domain = ".youtube.com") => ({ ...yt("SID", value), domain });
+      const push = extensionOf(signIns);
+      const its = Effect.map(signIns.credential("youtube"), (st) =>
+        st._tag === "signed_in"
+          ? [st.credential.place, st.credential.userAgent, st.credential.cookies[0]?.value]
+          : st._tag,
+      );
+      const told = (site: string, place: string) => stateOf(signIns, site, place);
+      expect(yield* push(HOME, [sid("home")])).toBe("not_held");
+      expect(yield* push(HOME, [sid("home")], pressed)).toBe("changed");
+      expect([yield* told("youtube", HOME), yield* told("youtube", WORK)]).toEqual([
+        "kept",
+        undefined,
+      ]);
+      expect(yield* push(WORK, [sid("work")], pressed)).toBe("changed");
+      expect([yield* told("youtube", HOME), yield* told("youtube", WORK)]).toEqual([
+        undefined,
+        "kept",
+      ]);
+      // The first browser's news and its Stop come too late.
+      expect(yield* push(HOME, [sid("home")])).toBe("not_held");
+      expect(yield* push(HOME, [], stop)).toBe("not_held");
+      // Nor does a press take it that would sign no one in.
+      expect(yield* push(HOME, [cookie("PREF", ".youtube.com")], pressed)).toBe("not_signed_in");
+      expect(yield* its).toEqual([WORK, `of ${WORK}`, "work"]);
+      // Nobody asked for news.
+      expect(yield* push(WORK, [sid("newer")])).toBe("unchanged");
+      expect(yield* its).toEqual([WORK, `of ${WORK}`, "work"]);
+
+      // A cookie of the whole domain signs in no other site of it.
+      const shared = [
+        sid("a", ".example.org"),
+        sid("b", "example.org"),
+        sid("c\n", "a.example.org"),
+        sid("d", "x\n.a.example.org"),
+      ];
+      yield* push(HOME, shared, { ...pressed, site: "a.example.org" });
+      const a = yield* signIns.credential("a.example.org");
+      // Its parent's own cookie, and one no cookies file can hold, stay out.
+      expect(a._tag === "signed_in" && a.credential.cookies.map((c) => c.value)).toEqual(["a"]);
+      expect((yield* signIns.credential("b.example.org"))._tag).toBe("none");
+      expect((yield* signIns.credential("example.org"))._tag).toBe("none");
+
+      const signedIn = yield* signIns.record("youtube");
+      expect(signedIn).toMatchObject({ state: "signed_in", source: "extension" });
+      expect(signedIn.actions.map((x) => x.code)).toContain("remove");
+      yield* signIns.remove("youtube", false);
+      expect(yield* push(WORK, [], stop)).toBe("not_held");
+      expect(yield* push(WORK, [sid("work")])).toBe("not_held");
+      expect(yield* signIns.record("youtube")).toMatchObject({ state: "none" });
+      // Explore has nothing of its own to remove.
+      expect(yield* signIns.record("youtube")).not.toHaveProperty("clearing");
+      expect(yield* told("a.example.org", HOME)).toBe("kept");
+      expect(yield* push(WORK, [sid("work")], pressed)).toBe("changed");
+      expect(yield* push(WORK, [], stop)).toBe("changed");
+      // One sent before the Stop, on a line that broke.
+      expect(yield* push(WORK, [sid("work")], { ...pressed, order: 2 })).toBe("not_held");
+      expect(yield* its).toBe("none");
+      // No push reaches a name that is no single site.
+      expect(signedIn.modes).toContain("extension");
+      expect((yield* signIns.record("github.io")).modes).not.toContain("extension");
+    }),
+);
+
+it.effect(
+  "a download waits for the extension's fresh cookies while the browser that gave them is there to send them, ten seconds at most, and never while it is closed, but for as long after a start, before which it can't be there",
+  () =>
+    Effect.gen(function* () {
+      const { signIns, emitted, keys } = yield* setup;
+      const pushed = extensionOf(signIns);
+      const push = (value: string, more = {}) => pushed(HOME, [yt("SID", value)], more);
+      const waits = signIns.freshen("youtube");
+      const wanted = Effect.map(
+        toldOf(signIns, "youtube", HOME),
+        (x) => x !== undefined && "wanted" in x && x.wanted === true,
+      );
+      yield* push("one", pressed);
+      expect(yield* waits).toBe("pressed");
+      yield* signIns.reachable;
+      yield* TestClock.adjust("2 minutes");
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          yield* signIns.listening({ ids: ["youtube"], places: [WORK] });
+          // The browser that holds it is closed: nobody could answer.
+          yield* signIns.begins([WORK]);
+          expect([yield* waits, yield* wanted]).toEqual(["gone", false]);
+          // It adds a download, so it is there though it doesn't listen yet, and
+          // hears what is wanted as soon as it does.
+          yield* signIns.begins([HOME]);
+          expect([yield* waits, yield* wanted]).toEqual([130_000_000, true]);
+          yield* TestClock.adjust("10 seconds");
+          expect(yield* waits).toBe("silent");
+          // One question serves a minute, but for what the browser begins after it.
+          yield* signIns.begins([HOME]);
+          expect(yield* waits).toBe(140_000_000);
+          yield* push("one");
+          expect(yield* waits).toBe("fresh");
+          yield* TestClock.adjust("2 minutes");
+          expect(yield* waits).toBe("gone");
+          yield* signIns.listening({ ids: ["youtube"], places: [HOME] });
+          expect(yield* waits).toBe(260_000_000);
+          expect(yield* wanted).toBe(true);
+          // The same cookies as before let it go too.
+          yield* push("one");
+          yield* emitted(pushedKey("youtube"));
+          expect([yield* waits, yield* wanted]).toEqual(["fresh", false]);
+          yield* TestClock.adjust("2 minutes");
+          expect(yield* waits).toBe(380_000_000);
+          yield* TestClock.adjust("10 seconds");
+          expect(yield* waits).toBe("silent");
+          yield* TestClock.adjust("2 minutes");
+          // Signed out by the site a moment after a push: the browser may have
+          // newer cookies already, and is asked once whether it has.
+          yield* push("two", pressed);
+          const st = yield* signIns.credential("youtube");
+          if (st._tag === "signed_in") yield* signIns.expire(st.credential);
+          expect(yield* waits).toBe(510_000_000);
+          yield* push("two");
+          expect(yield* waits).toBe("pressed");
+          // The clock is set back: what came an hour from now answers nothing since.
+          yield* TestClock.setTime(60_000);
+          expect([yield* waits, yield* wanted]).toEqual([70_000_000, true]);
+          yield* TestClock.adjust("10 seconds");
+          expect(yield* waits).toBe("silent");
+        }),
+      );
+      // Arroxy starts, and its browser comes back a moment later, or doesn't.
+      yield* TestClock.adjust("2 minutes");
+      yield* signIns.reachable;
+      expect([yield* waits, yield* wanted]).toEqual([200_000_000, false]);
+      yield* TestClock.adjust("4 seconds");
+      keys.length = 0;
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          yield* signIns.listening({ ids: ["youtube"], places: [HOME] });
+          yield* emitted(pushedKey("youtube"));
+          expect([yield* waits, yield* wanted]).toEqual([204_000_000, true]);
+        }),
+      );
+      yield* TestClock.adjust("2 minutes");
+      yield* signIns.reachable;
+      yield* TestClock.adjust("10 seconds");
+      expect(yield* waits).toBe("gone");
+    }),
+);
+
+it.effect(
+  "a download that asks about a sign-in goes by itself only as that one, however often the browser sent another meanwhile, also at a site where nothing tells two accounts apart",
+  () =>
+    Effect.gen(function* () {
+      const { signIns, sql } = yield* setup;
+      yield* signIns.reachable;
+      const pushed = extensionOf(signIns);
+      const own = (value: string) => [{ ...cookie("sid", "a.example.org"), value }];
+      const seen = (value: string) => [yt("SID", "mine"), yt("VISITOR", value)];
+      const [ALICE, BOB] = [own("alice"), own("bob")];
+      type Jar = ReadonlyArray<Omit<Cookie, "expires">>;
+      const rows: ReadonlyArray<readonly [string, string, Jar, ReadonlyArray<Jar>, string]> = [
+        ["the same", "a.example.org", ALICE, [ALICE], "goes"],
+        ["another", "a.example.org", ALICE, [BOB], "changed"],
+        ["another, twice", "a.example.org", ALICE, [BOB, BOB], "changed"],
+        ["another, and back", "a.example.org", ALICE, [BOB, ALICE], "goes"],
+        ["its session as before", "youtube", seen("one"), [seen("two"), seen("two")], "goes"],
+      ];
+      for (const [what, site, before, sent, expected] of rows)
+        for (const clock of ["goes on", "is set back"]) {
+          // Each is another download, made up, so what it asks names no task here.
+          yield* sql`PRAGMA foreign_keys = OFF`;
+          const task = `${what}, and the clock ${clock}`;
+          const { holds } = makeSpending({
+            cameFrom: () =>
+              Effect.succeed({
+                add: "add",
+                client: "extension",
+                place: HOME,
+                page: `https://www.${site === "youtube" ? "youtube.com" : site}/`,
+                yes: [],
+              }),
+            keyOf: rules.keyOf,
+            ruled: rules.ruled,
+            freshen: signIns.freshen,
+            sql,
+          });
+          /** The waiting download is looked at. */
+          const looks = Effect.gen(function* () {
+            const hold = yield* holds(task, site, yield* signIns.credential(site), 0);
+            return hold?.code === "sign_in" ? hold.params.because : (hold?.code ?? "goes");
+          });
+          yield* pushed(HOME, before, { site, ...pressed });
+          yield* TestClock.adjust("2 minutes");
+          yield* signIns.begins([HOME]);
+          expect(yield* looks).toBe("browser_sign_in");
+          yield* TestClock.adjust("10 seconds");
+          expect(yield* looks).toBe("unheard");
+          if (clock === "is set back")
+            yield* TestClock.setTime(Number(yield* Clock.currentTimeMillis) - 60_000);
+          for (const jar of sent) {
+            // Other downloads have the browser asked, and this one isn't looked at yet.
+            yield* TestClock.adjust("2 minutes");
+            yield* signIns.begins([HOME]);
+            yield* signIns.freshen(site);
+            expect(yield* pushed(HOME, jar, { site })).toBe("changed");
+          }
+          expect(yield* looks, task).toBe(expected);
+          // Looked at once more, it is as it was.
+          expect(yield* looks, `${what}, again`).toBe(expected);
+        }
+    }),
+);
+
+it.effect(
+  "while the browser's sign-in is in use at a site nothing else is, though it is signed out there, until its Stop or another pick gives the site back to its own setting; Off stays Off",
+  () =>
+    Effect.gen(function* () {
+      const { signIns, set, push: explore } = yield* setup;
+      const push = extensionOf(signIns);
+      const mine = [yt("SID", "mine")];
+      const site = Effect.map(
+        Effect.all([signIns.credential("youtube"), signIns.record("youtube")]),
+        ([st, r]) => [sourceOf(st), (r.spec as { readonly mode?: string }).mode],
+      );
+      const pick = (mode: Mode | null) =>
+        signIns.write("youtube", { mode }, undefined, false, noted, true);
+      yield* explore("youtube", "explore", [yt("SID", "another")]);
+      expect(yield* push(HOME, mine, pressed)).toBe("changed");
+      expect([yield* site, yield* stateOf(signIns, "youtube", HOME)]).toEqual([
+        ["extension", "extension"],
+        "kept",
+      ]);
+      // Signed out in the browser, as one that clears its cookies on closing is:
+      // the download waits, and the browser is asked each time.
+      yield* TestClock.adjust("2 minutes");
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          yield* signIns.listening({ ids: ["youtube"], places: [HOME] });
+          const waits = signIns.freshen("youtube");
+          expect(yield* waits).toBeDefined();
+          expect(yield* push(HOME, [])).toBe("changed");
+          expect(yield* signIns.credential("youtube")).toMatchObject({ _tag: "expired" });
+          expect([(yield* site)[1], yield* stateOf(signIns, "youtube", HOME)]).toEqual([
+            "extension",
+            "signed_out",
+          ]);
+          yield* TestClock.adjust("2 minutes");
+          expect(yield* waits).toBeDefined();
+          yield* push(HOME, mine);
+          expect(yield* site).toEqual(["extension", "extension"]);
+        }),
+      );
+      yield* push(WORK, mine, pressed);
+      yield* push(WORK, [], stop);
+      expect(yield* site).toEqual(["explore", undefined]);
+      // Any pick is one, though it be what the site's own setting was.
+      for (const mode of ["explore", "explore", "auto"] as const) {
+        yield* push(HOME, mine, pressed);
+        expect(yield* site).toEqual(["extension", "extension"]);
+        yield* pick(mode);
+        expect([yield* site, yield* stateOf(signIns, "youtube", HOME)]).toEqual([
+          ["explore", mode],
+          undefined,
+        ]);
+      }
+      yield* pick("off");
+      expect(yield* push(HOME, mine, pressed)).toBe("sign_in_unread");
+      expect(yield* site).toEqual(["none", "off"]);
+      // With every site's off, a pick of the browser's for this one has what holds it used again.
+      yield* pick(null);
+      yield* push(HOME, mine, pressed);
+      set.mode = "off";
+      yield* signIns.settingsChanged;
+      expect((yield* site)[0]).toBe("none");
+      expect((yield* pick("extension")).outcome).toBe("changed");
+      expect(yield* site).toEqual(["extension", "extension"]);
+    }),
+);
+
+it.effect(
+  "after an update that names a site anew, the sign-in the extension gave goes by the new name, where it can still be stopped; of two that became one neither is used, nor any other in their place",
+  () =>
+    Effect.gen(function* () {
+      const { sql, make, signIns: before, push: explore } = yield* setup;
+      const push = extensionOf(before);
+      const insta = [cookie("sessionid", ".instagram.com")];
+      yield* push(HOME, [yt("SID", "mine")], pressed);
+      yield* push(HOME, insta, { ...pressed, site: "instagram" });
+      // As a version kept them that had no rule for either, and knew two Instagrams.
+      yield* sql`UPDATE signins_extension SET site = 'youtube.com' WHERE site = 'youtube'`;
+      for (const host of ["www.instagram.com", "instagram.com"])
+        yield* sql`INSERT INTO signins_extension (site, place, pressed, cookies, at)
+          SELECT ${host}, place, pressed, cookies, at FROM signins_extension
+          WHERE site = 'instagram'`;
+      yield* sql`DELETE FROM signins_extension WHERE site = 'instagram'`;
+      yield* explore("instagram", "explore", insta);
+      const signIns = yield* make;
+      expect(yield* sql`SELECT site FROM signins_extension ORDER BY site`).toEqual([
+        { site: "instagram" },
+        { site: "youtube" },
+      ]);
+      expect(sourceOf(yield* signIns.credential("youtube"))).toBe("extension");
+      expect((yield* signIns.record("youtube")).spec).toEqual({ mode: "extension" });
+      expect(yield* signIns.credential("instagram")).toMatchObject({ _tag: "expired", place: "" });
+      // The extension asks by the name it knows.
+      expect(
+        yield* signIns.forExtension("youtube.com", { ids: ["youtube.com"], places: [HOME] }),
+      ).toMatchObject({ was: "youtube.com", state: "kept" });
+      expect(yield* extensionOf(signIns)(HOME, [], { ...stop, site: "youtube.com" })).toBe(
+        "changed",
+      );
+      expect(yield* signIns.credential("youtube")).toMatchObject({ _tag: "none" });
+      expect((yield* signIns.record("youtube")).spec).toEqual({});
+    }),
+);
+
+it.effect(
+  "a yes to one cookies file's or browser profile's account is none to another's, and names neither",
+  () =>
+    Effect.gen(function* () {
+      const { dir, set, signIns, browser } = yield* setup;
+      const text = cookiesTxt([cookie("sid", ".a.example.org")]);
+      browser.read = { _tag: "read", text };
+      const accounts: Array<string> = [];
+      const reads = (mode: Mode) =>
+        Effect.gen(function* () {
+          yield* signIns.write("a.example.org", { mode }, undefined, false, noted, true);
+          yield* signIns.settingsChanged;
+          const st = yield* signIns.credential("a.example.org");
+          accounts.push(st._tag === "signed_in" ? st.credential.account : st._tag);
+        });
+      for (const name of ["one.txt", "two.txt"]) {
+        set.cookiesFile = path.join(dir, name);
+        fs.writeFileSync(set.cookiesFile, text);
+        yield* reads("file");
+      }
+      for (const profile of ["Ann", "Ben"]) {
+        set.browser = { name: "firefox", profile };
+        yield* reads("browser");
+      }
+      expect(new Set(accounts).size).toBe(4);
+      for (const a of accounts) expect(a).toMatch(/^[0-9a-f]{64}$/);
+    }),
+);
+
+// What a browser says as it speaks: its life, none where it can't tell, and when.
+const [FIRST, SECOND, THIRD] = ["first-life-000001", "second-life-00001", "third-life-000001"];
+type Word = readonly [life: string | undefined, order: number];
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each<readonly [string, ReadonlyArray<Word>, boolean]>([
+  [
+    "one speaks before and after the other",
+    [
+      [FIRST, 10],
+      [SECOND, 20],
+      [FIRST, 30],
+    ],
+    true,
+  ],
+  [
+    "the clock was set back between them",
+    [
+      [FIRST, 900_000],
+      [SECOND, 20],
+    ],
+    true,
+  ],
+  [
+    "the browser can't tell which it is",
+    [
+      [FIRST, 10],
+      [undefined, 20],
+    ],
+    true,
+  ],
+  [
+    "one browser was closed twice",
+    [
+      [FIRST, 10],
+      [SECOND, 20],
+      [THIRD, 30],
+    ],
+    false,
+  ],
+  [
+    "what one sent before it was closed comes late",
+    [
+      [FIRST, 10],
+      [SECOND, 30],
+      [FIRST, 20],
+    ],
+    false,
+  ],
+])(
+  "what a browser gave is lost, and no other sign-in used in its place, where another may go by its name, and only there: %s",
+  ([, words, isLost]) =>
+    Effect.gen(function* () {
+      const { signIns, sql, push: explore } = yield* setup;
+      yield* TestClock.adjust("1 minute");
+      const place = `${HOME}.0`;
+      yield* explore("youtube", "explore", [yt("SID", "another")]);
+      yield* extensionOf(signIns)(place, [yt("SID", "mine")], pressed);
+      yield* sql`INSERT INTO tasks_adds (key, inputs, profile, client, added, place)
+        VALUES ('add', '[]', 'p', 'extension', 0, ${place})`;
+      const meets = yield* Effect.forEach(words, ([life, order]) =>
+        signIns.meets({ places: [place], order, ...(life === undefined ? {} : { life }) }),
+      );
+      expect(meets.at(-1)).toBe(isLost);
+      expect((yield* toldOf(signIns, "youtube", place, SECOND))?.twin).toBe(
+        isLost ? "met" : words.length > 2 && words[2]![0] === THIRD ? "maybe" : undefined,
+      );
+      // One that can't tell which life it is hears of it too.
+      expect((yield* toldOf(signIns, "youtube", place))?.twin).toBe(isLost ? "met" : undefined);
+      const st = yield* signIns.credential("youtube");
+      expect(st).toMatchObject(
+        isLost ? { _tag: "expired", source: "extension" } : { credential: { place } },
+      );
+      expect(yield* sql`SELECT place FROM tasks_adds`).toEqual([{ place: isLost ? null : place }]);
+      // A Stop from there that waited till now is the person's word all the same.
+      expect(yield* extensionOf(signIns)(`${WORK}.0`, [], stop)).toBe("not_held");
+      yield* extensionOf(signIns)(place, [], { ...stop, order: 99 });
+      expect(sourceOf(yield* signIns.credential("youtube"))).toBe("explore");
+    }),
+);
+
 it.effect(
   "a sign-in's write, read, set and removal name a site by its key or a host, under the key links give it; a key no rule, host or earlier record names is refused not_found with the nearest sites",
   () =>
@@ -1087,14 +1555,25 @@ const from120 = async (dir: string) => {
   old.close();
 };
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.live.each
-it.live.each(["here", "in Explore"])(
-  "signing out %s leaves a site's cookies nowhere in the data folder, those an earlier version left and its copies' included, and keeps every other site's",
+it.live.each(["here", "in Explore", "by a Stop in the browser", "by another browser's"])(
+  "a sign-in that goes %s leaves a site's cookies nowhere in the data folder, those an earlier version left and its copies' included, and keeps every other site's",
   (where) =>
     Effect.gen(function* () {
       const { dir, signIns, pushSet, erased } = yield* setupOn(from120);
       const insta = { ...cookie("sessionid", ".instagram.com"), value: "STAYS" };
       const visitor = yt("VISITOR_INFO1_LIVE", "STAYS");
-      yield* pushSet({}, "explore", [yt("SID", "LEAVES-now"), visitor, insta]);
+      const inBrowser = where.startsWith("by");
+      const fromBrowser = extensionOf(signIns);
+      if (inBrowser) {
+        yield* pushSet({}, "explore", [insta]);
+        // What the update owed is done, so only what goes now has the copy cleaned.
+        yield* erased;
+        yield* fromBrowser(HOME, [yt("SID", "LEAVES-now")], pressed);
+        // A copy made with it in, as before an update.
+        const now = new DatabaseSync(path.join(dir, "arroxy.db"));
+        yield* Effect.promise(() => backup(now, path.join(dir, "backups", "arroxy-schema-99.db")));
+        now.close();
+      } else yield* pushSet({}, "explore", [yt("SID", "LEAVES-now"), visitor, insta]);
       const holding = (word: string) =>
         fs
           .readdirSync(dir, { recursive: true, encoding: "utf8" })
@@ -1102,7 +1581,11 @@ it.live.each(["here", "in Explore"])(
           .filter((f) => fs.readFileSync(path.join(dir, f)).includes(word));
       yield* where === "here"
         ? signIns.remove("youtube", false)
-        : pushSet({}, "explore", [visitor, insta]);
+        : where === "in Explore"
+          ? pushSet({}, "explore", [visitor, insta])
+          : where === "by a Stop in the browser"
+            ? fromBrowser(HOME, [], stop)
+            : fromBrowser(WORK, [yt("SID", "another")], pressed);
       yield* erased;
       expect(holding("LEAVES")).toEqual([]);
       expect(holding("STAYS")).toContain("arroxy.db");

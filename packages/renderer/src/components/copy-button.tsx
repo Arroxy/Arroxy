@@ -11,16 +11,18 @@ export function CopyButton({
   text,
   label,
   shown,
+  size = "sm",
 }: {
   text: string;
   label?: string;
   shown?: string;
+  size?: "xs" | "sm";
 }) {
   const s = useStore();
   const x = useText();
   return (
     <Button
-      size="sm"
+      size={size}
       variant="outline"
       aria-label={label}
       onClick={() =>

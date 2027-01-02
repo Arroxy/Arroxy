@@ -1,0 +1,46 @@
+{
+  "name": "@arroxy/extension",
+  "version": "0.9.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "typecheck": "node ../../scripts/typecheck.ts",
+    "build": "node build.ts"
+  },
+  "dependencies": {
+    "@arroxy/client": "workspace:*",
+    "@arroxy/contract": "workspace:*",
+    "@arroxy/renderer": "workspace:*",
+    "@arroxy/youtube-links": "workspace:*",
+    "@base-ui/react": "catalog:",
+    "@fontsource-variable/inter": "catalog:",
+    "@tanstack/react-virtual": "catalog:",
+    "class-variance-authority": "catalog:",
+    "clsx": "catalog:",
+    "intl-messageformat": "catalog:",
+    "lucide-react": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "tailwind-merge": "catalog:"
+  },
+  "devDependencies": {
+    "@arroxy/dev": "workspace:*",
+    "@arroxy/fixture-site": "workspace:*",
+    "@arroxy/os": "workspace:*",
+    "@tailwindcss/vite": "catalog:",
+    "@types/jsdom": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "effect": "catalog:",
+    "jsdom": "catalog:",
+    "playwright": "catalog:",
+    "shadcn": "catalog:",
+    "tailwindcss": "catalog:",
+    "tw-animate-css": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

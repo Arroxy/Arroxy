@@ -1,0 +1,1 @@
+Arroxy can call a web address of yours when a download is done, fails or needs you, for your own programs, such as your smart home's. Set it on the new Webhooks page in Settings.

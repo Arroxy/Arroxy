@@ -11,11 +11,13 @@
 // construction, an export can't carry a want, and a client that writes back
 // what it read never restarts a task.
 
+import { AsksFirst, ProgressMessage, QuietHours, WritesAbout } from "./telegram.ts";
 import { Schema } from "effect";
 import { takesNote } from "./takes.ts";
 import {
   AddKey,
   ByteRate,
+  Bytes,
   Count,
   Duration,
   EntryId,
@@ -99,6 +101,8 @@ import {
   FeedbackOne,
   ImportOne,
   ResetOne,
+  TelegramBotOne,
+  WebhookOne,
   VoteOne,
   ProfileGroupMany,
   ProfileGroupOne,
@@ -199,8 +203,9 @@ const UseCurrent = struct({ to: Pin });
 const dismiss = { dismiss: arr(NoticeId) };
 // ARCHITECTURE.md, Choices, profiles and settings, "Configuration as code".
 const created = { new: Yes, adopt: Yes };
-// Opens a file in its usual app, or, as `ask`, in one the person at the computer picks.
-const OpenHow = anyOf([Yes, tagged("ask", {})]);
+// Opens a file in its usual app; as `ask`, in one the person at the computer
+// picks; as `folder`, opens its folder with the file picked out.
+const OpenHow = anyOf([Yes, tagged("ask", {}), tagged("folder", {})]);
 
 // `once`, or a subscription: `every` fixes the interval, absent adapts it.
 // `at`: the add's start time, before which none of its tasks starts making
@@ -293,15 +298,15 @@ export const PickEntries = arr(anyOf([EntryId, struct({ from: Count, to: Count }
 // to the answer's size, which it needs when that size asks (`SizeOk`,
 // `size_unconfirmed`).  Seeing
 // more of the list is the `list` intent's, never the answer's.
+/** Which of a list's entries its answer keeps, as `Pick` says. */
+export const Keep = anyOf([
+  PickEntries,
+  struct({ allBut: PickEntries }),
+  struct({ preselected: struct({ but: opt(PickEntries), also: opt(PickEntries) }) }),
+  enumOf("PickKeep", { none: "None of them" }),
+]);
 export const Pick = struct({
-  keep: opt(
-    anyOf([
-      PickEntries,
-      struct({ allBut: PickEntries }),
-      struct({ preselected: struct({ but: opt(PickEntries), also: opt(PickEntries) }) }),
-      enumOf("PickKeep", { none: "None of them" }),
-    ]),
-  ),
+  keep: opt(Keep),
   again: opt(PickEntries),
   howMany: opt(HowMany),
   profile: opt(ProfileKey),
@@ -313,6 +318,12 @@ export const Pick = struct({
 // Facts the adding client states.  The session adds its device and client kind.
 export const AddFacts = vstruct({
   page: opt(SiteText), // the page the extension added from
+  // What the extension says of its add, beside `page`, for the core to judge
+  // whether a sign-in may be spent on it unasked (`SignInWhy`, `ask_first`), as
+  // `privately` and `tookOver` too: the extension's own random name for the container or profile it
+  // came from, as a push of its cookies carries it (extension.ts, `CookiePush`);
+  // no record shows it.
+  place: opt(OwnText),
   // Which of the app's ways in made the add, where it isn't the paste box
   // alone: what usage reports count as used (core, uses.ts).
   from: opt(
@@ -327,6 +338,29 @@ export const AddFacts = vstruct({
   // Add it again: the entry it came from, whose list's folder and library
   // type pick its task takes.
   entry: opt(EntryId),
+  // One video or nothing: a link that turns out to hold several things, or a
+  // file that is neither video nor sound, ends its download `not_one_video`
+  // before anything is downloaded, however often it is tried again and
+  // whatever new link it is given.  What the extension's button in a page
+  // sends, since a page may have tricked the person into that press.
+  oneVideo: opt(Yes),
+  // Added in a private window of the browser: its tasks say so
+  // (`TaskRecord.privately`), and Arroxy keeps them as any other.
+  privately: opt(Yes),
+  // A download the browser had begun by itself, which the extension offers
+  // Arroxy: its link is the last address the browser was led to.  The file is
+  // kept as its site serves it, whatever a profile makes of a video.  A look-up
+  // of one link alone, with `browserFile`; its task's `tookOver` says when the
+  // browser's own may go.
+  tookOver: opt(Yes),
+  // What the browser says of that download's file: its whole size, and the
+  // ending of its name, without the dot, where it has one.
+  browserFile: opt(
+    struct({
+      size: Bytes,
+      ending: opt(SiteText.check(Schema.isPattern(/^[A-Za-z0-9]{1,16}$/))),
+    }),
+  ),
   // A look-up: a link looked up at once to show what it holds
   // before any choice, an interactive add whose tasks wait quietly until
   // their question's first answer (ARCHITECTURE.md, Adds and
@@ -592,10 +626,19 @@ export const TaskW = writable(
     tryAt: Now, // Try now
     // With `tryAt`: the sites where the person said yes to it going out as
     // their account though the site is closed to that, which may get the account
-    // locked.  A download such a site holds is skipped as `account_unconfirmed`
-    // where its site isn't among them, so a set's yes counts for the sites it
-    // was asked for; empty, it asks for that Try now without a yes.
+    // locked, or though it was added from elsewhere (`SignInWhy`, `ask_first`),
+    // a yes that holds for all its add downloads from the site.  A
+    // download such a site holds is skipped as `account_unconfirmed` where its
+    // site isn't among them, so a set's yes counts for the sites it was asked
+    // for; empty, it asks for that Try now without a yes.
     accountOk: arr(SiteKey),
+    // With `accountOk`, for what was added from elsewhere: the sign-ins it is
+    // said of, as `ask_first` names each (`account`).  A yes is to that one: the
+    // same site signed in from another source or place, or anew, asks again.
+    accounts: arr(OwnText),
+    // With `tryAt`: the other answer to `ask_first`: it goes out signed out, and
+    // waits for the person again only where the site shows it to no one so.
+    withoutAccount: Yes,
     // A new link to the same file, on a file's download that isn't
     // downloading now (its action's code is `new_link`).  The write answers at
     // once and the link is looked up next: the download goes on from what it
@@ -617,6 +660,7 @@ export const TaskW = writable(
     // As `ask`, Open with…: the computer asks the person at its screen which app
     // opens the file, for the same kinds alone, and `asked_on_screen` says so.
     // No client names an app, so none can pick a program for a file a site wrote.
+    // As `folder`: only shown in its folder, whatever its kind.
     open: OpenHow,
     // Get subtitles for a finished download's video, as `ResultW`'s
     // `subtitles` does for its result: what a set's read offers over the
@@ -955,6 +999,7 @@ export const Cookie = struct({
 // The sources that push their cookies to the core.
 export const PushSource = enumOf("PushSource", {
   explore: "Explore, in the desktop app",
+  extension: "Arroxy's extension, in the person's own browser",
 });
 // Which source a site's sign-in comes from; the sources themselves (the
 // cookies.txt file, the Browser and its profile) are global settings.
@@ -972,8 +1017,10 @@ export const SignInW = writable(
     // the sign-ins its ref names: one site's, a set's `ids`, or with no
     // `ids` every host, as Explore hands over its whole jar; each site's
     // sign-in reads the cookies for its hosts.  A site whose sign-in was
-    // removed or turned Off since keeps none of Explore's, and the report
-    // skips it `cleared_here` until Explore pushes none for it.
+    // removed or turned Off since keeps none of the source's, and the report
+    // skips it `cleared_here` until the source pushes none for it.  One as
+    // `extension` is skipped as `not_settable`: the browser extension has a push
+    // of its own (extension.ts, `CookiePush`).
     push: struct({
       source: PushSource,
       cookies: arr(Cookie),
@@ -1101,8 +1148,10 @@ const sidebarScreenNames = {
   sites: "Sites",
   explore: "Explore",
   agents: "Agents",
+  telegram: "Telegram bot",
 } as const;
-// The screens a window's sidebar lists, by id, in the order Arroxy ships.
+// The screens a window's sidebar lists, by id, in the order Arroxy ships; the
+// Telegram bot's is its page in Settings.
 export const SidebarScreen = enumOf("SidebarScreen", sidebarScreenNames);
 export const sidebarScreens = Object.keys(sidebarScreenNames) as ReadonlyArray<
   typeof SidebarScreen.strict.Type
@@ -1117,8 +1166,40 @@ export const SidebarHideable = enumOf("SidebarHideable", {
   feedback: "Feedback",
   community: "Discord and Telegram",
 });
+const chooseBlockNames = {
+  picture: "The picture's formats",
+  sound: "The sound's formats",
+  together: "Formats with picture and sound together",
+  subtitles: "The subtitle tracks",
+  part: "Part to download",
+  pinned: "The pinned choices",
+  basics: "The choices under Basics",
+  subtitle_choices: "The choices about subtitles",
+  files: "The choices about where files go",
+  lists: "The choices about lists",
+  picture_choices: "The choices about the picture",
+  sound_choices: "The choices about the sound",
+  file_types: "The choices about file types",
+  extras: "The choices about extras",
+  sponsorblock: "The choices about SponsorBlock and cutting",
+  library: "The choices about the Library",
+  torrents: "The choices about torrents",
+} as const;
+// The blocks a window shows a download's formats and choices in, by id, in the
+// order Arroxy ships.
+export const ChooseBlock = enumOf("ChooseBlock", chooseBlockNames);
+export const chooseBlocks = Object.keys(chooseBlockNames) as ReadonlyArray<
+  typeof ChooseBlock.strict.Type
+>;
 const Zoom = Schema.Int.check(
   Schema.isBetween({ minimum: 50, maximum: 300 }, takesNote("zoom_percent", { min: 50, max: 300 })),
+);
+// The most a device keeps on the download bar: with its own that is four in a
+// row, as many names as a narrow window still shows.
+export const QUICK_PROFILES = 3;
+const QuickProfiles = checked(
+  arr(ProfileKey),
+  Schema.isMaxLength(QUICK_PROFILES, takesNote("quick_profiles", { most: QUICK_PROFILES })),
 );
 // What a device's preferences are when unset, as Arroxy ships them.
 export const DeviceShipped = struct({
@@ -1138,8 +1219,10 @@ export const DeviceShipped = struct({
   downloadsPosition: opt(DownloadsPosition),
   sidebarOrder: opt(arr(SidebarScreen)),
   sidebarHidden: opt(arr(SidebarHideable)),
+  chooseOrder: opt(arr(ChooseBlock)),
   searchOn: opt(SearchKey),
   namesOn: opt(SearchKey),
+  quickProfiles: opt(QuickProfiles),
 });
 
 // A device's own preferences; settings are only the core's.  Unset, each
@@ -1196,8 +1279,22 @@ export const DeviceW = writable(
     ),
     // A hidden one still opens from wherever something leads to it.
     sidebarHidden: unsettable(arr(SidebarHideable), "What its window's sidebar leaves out"),
+    // A block it doesn't name, such as one a later version brings, stands
+    // after the one it follows as Arroxy ships them.
+    chooseOrder: unsettable(
+      arr(ChooseBlock),
+      "The blocks its window shows a download's formats and choices in, from the top",
+    ),
     searchOn: unsettable(SearchKey, "The search its typed words go to"),
     namesOn: unsettable(SearchKey, "The search a list of names goes to"),
+    // The profiles the download bar shows beside its own, in this order, each
+    // picked with one press; empty for none.  A removed one is refused, and
+    // one removed later is left out until it is back.  Its own may be among
+    // them, for the day it has another.
+    quickProfiles: unsettable(
+      QuickProfiles,
+      "The profiles kept on the download bar beside its own, in order, at most 3",
+    ),
   },
   {
     ...dismiss,
@@ -1533,6 +1630,7 @@ export const ComingFeature = enumOf("ComingFeature", {
   torrents: "Torrents",
   cloudDrives: "Cloud drives",
   telegram: "Telegram",
+  telegramChats: "Downloads from Telegram chats",
   fileHosts: "File hosting sites",
   usenet: "Usenet",
   subtitleEditor: "Subtitle editor",
@@ -1551,6 +1649,8 @@ export const ComingFeature = enumOf("ComingFeature", {
   watchFolder: "Watch a folder",
   typeByVoice: "Type by voice",
   findMistakes: "Finding mistakes",
+  extensionInEdge: "The browser extension in Edge",
+  extensionInOpera: "The browser extension in Opera",
 });
 
 // A vote to Arroxy's maintainers: for a coming feature, by its id, or for a
@@ -1736,6 +1836,37 @@ export const FoundFileAdd = vstruct({ path: Path });
 const ModelFiles = struct({ language: opt(OwnText) });
 const ModelNeeded = struct({ language: OwnText });
 export const TextModelW = writable({}, { get: ModelNeeded, stop: ModelFiles, remove: ModelFiles });
+// The person's Telegram bot.  `key` is the secret BotFather gives: kept in a
+// file only the person can read, never served back, and in no log, report or
+// diagnostics.  The write asks Telegram whose it is, and is skipped
+// `telegram_key_refused` or `telegram_unreachable` with the bot before it, if
+// any, as it was.  Another key of the same bot keeps the person it answers.
+// `newCode` makes the code the person's Start must carry, in place of the one
+// before; `tryNow` asks Telegram again at once, and takes the bot back from
+// another program; `disconnect` forgets the bot, its key and its person, and
+// keeps the settings.  These four are a person's alone, on the core's computer
+// (`person_only`, `this_device_only`), while the bot may write the settings.
+export const TelegramBotW = writable(
+  {
+    asksFirst: req(AsksFirst),
+    about: req(WritesAbout),
+    progress: req(ProgressMessage),
+    night: req(QuietHours),
+  },
+  { key: OwnText, newCode: Yes, tryNow: Yes, disconnect: Yes },
+);
+// The web address the core calls.  A person's alone, as the bot's key is;
+// `address` null forgets it, with the calls still to arrive.  `test` calls it
+// once now, and `last` says how that went.
+export const WebhookW = writable(
+  {
+    address: unsettable(OwnText),
+    done: req(Schema.Boolean),
+    failed: req(Schema.Boolean),
+    needsYou: req(Schema.Boolean),
+  },
+  { test: Yes },
+);
 // A service that answers.  `key` is a secret: kept in a file only the person
 // can read, never served back (`hasKey`), and in no log, report or
 // diagnostics; null forgets it.  The core sends it to the service's own address
@@ -1855,6 +1986,8 @@ export const EditItem = annotate(
     item(VoteOne, VoteSend),
     item(ImportOne, ImportAnswer),
     item(ResetOne, ResetAnswer),
+    item(TelegramBotOne, TelegramBotW.patch),
+    item(WebhookOne, WebhookW.patch),
     item(ItemMany, ItemsW.patch),
   ]),
   { identifier: "EditItem" },
