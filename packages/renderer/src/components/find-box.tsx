@@ -42,6 +42,10 @@ export function FindBox({
 }) {
   const x = useText();
   const [open, setOpen] = useState(false);
+  // Its hint is for the closed box under the pointer.  Left to itself, the one its focus asked for
+  // would show as the box is left, over what is being pressed under it.
+  const [hinted, setHinted] = useState(false);
+  if (open && hinted) setHinted(false);
   const field = useRef<HTMLInputElement>(null);
   const filtered = !open && value !== "" ? x.t("find.filtered", { query: value }) : undefined;
   useCommand("find", () => {
@@ -65,7 +69,8 @@ export function FindBox({
       />
       <Hinted
         hint={filtered ?? ""}
-        open={filtered === undefined ? false : undefined}
+        open={hinted && filtered !== undefined}
+        onOpen={(to) => setHinted(to && !open)}
         render={
           <Input
             ref={field}

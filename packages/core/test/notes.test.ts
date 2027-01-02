@@ -20,7 +20,7 @@ interface Said {
   /** Its translation, which is read only where it is asked for. */
   readonly under?: string;
 }
-const person: By = { session: "s", agent: false, here: true };
+const person: By = { session: "s", client: "renderer", agent: false, here: true };
 const jpeg = Buffer.from([0xff, 0xd8, 0xff]);
 const first = { at: 1000, end: 5000, text: "You need two brushes." };
 const second = { at: 65_000, end: 70_000, text: "Tape the paper to a board." };

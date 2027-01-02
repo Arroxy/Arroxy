@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { parseTemplate } from "@arroxy/contract/values";
-import { fit, type FitTo, SUFFIX_ROOM, titleOnly, typedName } from "../src/names.ts";
+import { fit, type FitTo, givenName, SUFFIX_ROOM, titleOnly, typedName } from "../src/names.ts";
 import { renderName } from "../src/planner.ts";
 
 const bytes = (s: string) => Buffer.byteLength(s);
@@ -232,4 +232,14 @@ describe("fitting, by property", () => {
     expect(report(bad)).toEqual([]);
     expect(fitted).toBeGreaterThan(seeds.length / 2);
   });
+});
+
+it("a stranger's long name is cut without leaving an ending that makes a shortcut", () => {
+  const name = givenName(`${"a".repeat(249)}.lnk and a long tail of words`);
+  expect(name).toBe(`${"a".repeat(249)}_lnk`);
+  expect(givenName("notes.txt")).toBe("notes.txt");
+  // Nor as what a Mac knows of the file beside it.
+  expect(givenName("._film.mkv")).toBe("_film.mkv");
+  expect(givenName("..lnk")).toBe("_lnk");
+  expect(givenName(".film.mkv")).toBe(".film.mkv");
 });

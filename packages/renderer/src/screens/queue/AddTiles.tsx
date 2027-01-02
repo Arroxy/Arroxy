@@ -1,7 +1,8 @@
 // The add bar's tiles (DESIGN.md, Components, "The add bar's tiles are the
 // one place a button grows"): a download tile, 48 px with an 8 px radius,
 // filled for the main one and outlined beside it, with its ▾ when it has a
-// menu; the profile's tile, as tall, which opens its picker; a row tile,
+// menu; the profile's tile, as tall, which opens its picker, and the arrow
+// that does where quick profiles stand in its place; a row tile,
 // 32 px and outlined with a chevron, for Choose first…, Several links and,
 // in its look (`rowTile`), Just this once; and what a list's ▾ holds, How
 // many and Add without starting. Each is drawn from what its caller says; none decides what it
@@ -138,9 +139,10 @@ export function DownloadTile({
 }
 
 /**
- * The profile's tile beside the download tiles: "Profile" over `value`, what
- * is picked, inside a field's border, as it picks one of several; violet for
- * a site's own (`site`). It opens a popover, whose trigger's props it takes.
+ * The profile's tile under the download tiles, where no quick profile stands
+ * by it: "Profile" over `value`, what is picked, inside a field's border, as it
+ * picks one of several; violet for a site's own (`site`). It opens a popover,
+ * whose trigger's props it takes.
  */
 export function ProfileTile({
   icon: Icon,
@@ -175,6 +177,27 @@ export function ProfileTile({
         <span className="truncate text-xs font-normal text-muted-foreground">{name}</span>
         <OneLine>{value}</OneLine>
       </span>
+      <ChevronDown aria-hidden className="text-muted-foreground" />
+    </Button>
+  );
+}
+
+/**
+ * The arrow that ends the row of quick profiles (`QuickProfiles.tsx`) and opens
+ * the picker; `label` says which profile is in force, as the whole tile's does.
+ */
+export function ProfileArrow({
+  label,
+  ...trigger
+}: { label: string } & React.ComponentProps<typeof Button>) {
+  return (
+    <Button
+      {...trigger}
+      {...tipControl("sound")}
+      variant="ghost"
+      aria-label={label}
+      className="h-full w-10 rounded-s-none rounded-e-[7px] px-0"
+    >
       <ChevronDown aria-hidden className="text-muted-foreground" />
     </Button>
   );

@@ -6,9 +6,11 @@
 import { choiceGroups, type ChoiceRow, type Key } from "@/view/choices";
 import { rowOf } from "@/view/choiceEditor";
 import type { SettingsAt } from "@/view/nav";
+import { type TorrentPage, torrentPageOf, torrentPages } from "@/view/torrentPages";
 import { nameLevels } from "@arroxy/contract/values";
 
 export type Page =
+  | TorrentPage
   | "appearance"
   | "sidebar"
   | "computer"
@@ -33,11 +35,12 @@ export type Page =
 
 /** The list's headings, each over its pages. */
 export const headings: ReadonlyArray<{
-  readonly id: "app" | "downloading" | "defaults" | "arroxy";
+  readonly id: "app" | "downloading" | "torrents" | "defaults" | "arroxy";
   readonly pages: ReadonlyArray<Page>;
 }> = [
   { id: "app", pages: ["appearance", "sidebar", "computer", "library", "explore", "ai", "voice"] },
   { id: "downloading", pages: ["downloads", "links", "speed", "limits", "converting", "network"] },
+  { id: "torrents", pages: Object.keys(torrentPages) as ReadonlyArray<TorrentPage> },
   { id: "defaults", pages: ["pinned", "video", "subtitles", "lists", "extras"] },
   { id: "arroxy", pages: ["updates", "logs", "about"] },
 ];
@@ -186,6 +189,9 @@ export const landing = (
   }
   if (at === "asks.vote") return { page: "computer", ask: "vote" };
   if (at === "route") return { page: "network", setting: "route" };
+  if (at === "torrents") return { page: "torrentsGeneral" };
+  const torrents = torrentPageOf(at);
+  if (torrents !== undefined) return { page: torrents, setting: at };
   if (at === "encoders") return { page: "converting", setting: "encoder" };
   return { page: "updates", setting: at };
 };

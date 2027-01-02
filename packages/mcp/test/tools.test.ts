@@ -1305,6 +1305,63 @@ it("asks the person before downloads are tried again as their account, naming ev
   expect(both.result.structuredContent.results).toHaveLength(2);
 });
 
+it("a change of the way torrents go out by is asked of the person, and a reset says what it takes away", async () => {
+  for (const [key, value, says] of [
+    ["torrents.connection", null, "no longer only one you picked"],
+    ["torrents.connection", { _tag: "one_connection", name: "Home VPN" }, "“Home VPN”"],
+    ["torrents.proxy", "none", "no proxy"],
+    ["torrents.proxy", null, "as Arroxy does"],
+  ] as const) {
+    const ref = { _tag: "setting", key };
+    // Hand-written, modeled on the core's write of the setting (settings.ts, `personSets`).
+    const { core: c, sent } = recording(() => ({
+      results: [
+        {
+          ref,
+          outcome: "refused",
+          revision: "3",
+          skipped: [
+            { code: "torrent_way_unconfirmed", params: { command: `arroxy setting set ${key}` } },
+          ],
+        },
+      ],
+    }));
+    const args = { edit: { batch: [{ ref, patch: { value, routeOk: true } }] } };
+    const ask = await asks(args, c, forms, "write");
+    expect(patchOf(sent)).toEqual({ value });
+    expect(ask.form.message).toContain(says);
+  }
+});
+
+it("another way of sharing that ends some torrents' is asked of the person, for a category too", async () => {
+  const rule = { _tag: "share_none" };
+  for (const [ref, patch, says] of [
+    [{ _tag: "setting", key: "torrents.sharing" }, { value: rule }, "how long torrents are"],
+    [{ _tag: "torrent_category", id: "1" }, { sharing: rule }, "the torrents of a category"],
+  ] as const) {
+    // Hand-written, modeled on the core's report (torrents/category-records.ts).
+    const { core: c, sent } = recording(() => ({
+      results: [
+        {
+          ref,
+          outcome: "refused",
+          skipped: [{ code: "sharing_unconfirmed", params: { count: 3 } }],
+        },
+      ],
+    }));
+    const args = { edit: { batch: [{ ref, patch: { ...patch, sharingOk: true } }] } };
+    const ask = await asks(args, c, forms, "write");
+    expect(patchOf(sent)).toEqual(patch);
+    expect(ask.form.message).toContain(says);
+    expect(ask.form.message).toContain("3 torrents would stop being shared");
+    // Their yes is to so many, and no more.
+    const field = ref._tag === "setting" ? "torrents_sharing" : "torrent_category";
+    const yes: Response = { action: "accept", content: { [field]: "change" } };
+    await call(tool("write"), args, c, response(ask.state, yes));
+    expect(patchOf(sent)).toEqual({ ...patch, sharingOk: 3 });
+  }
+});
+
 describe("a change of how Arroxy connects", () => {
   // Hand-written, modeled on the core's write of the route setting (settings.ts, `personSets`).
   const ref = { _tag: "setting", key: "route" };
@@ -1776,6 +1833,50 @@ it("asks the person in a form before results' files go to the trash, and removes
   );
   await run("delete", set, none.core, forms);
   expect(removals(none.sent)).toEqual([{ batch: [] }]);
+});
+
+it("names the torrent's record as the next call once a wait on it has ended", async () => {
+  const ref = { _tag: "torrent", id: "t1" };
+  const of = { _tag: "torrent", where: { ids: ["t1"] } };
+  const settled = (count: number) => ({
+    settled: true,
+    groups: [{ key: { state: "sharing" }, count: 1, of }],
+    onPerson: { count, of: count === 0 ? { ...of, where: { ids: [] } } : of, tasks: [] },
+  });
+  for (const [count, named] of [
+    [0, ref],
+    [1, of],
+  ] as const) {
+    const { core } = recording(() => settled(count));
+    expect((await run("wait", { ref }, core)).result.structuredContent.next).toEqual({
+      tool: "find",
+      arguments: { of: named },
+    });
+  }
+});
+
+it("asks the person in a form before a torrent's files go to the trash, and not where they stay", async () => {
+  // Hand-written, modeled on a page of torrents cut to two fields (calls.ts, `FindPage`).
+  const ref = { _tag: "torrent", id: "t1" };
+  const { core, sent } = recording(({ method }) =>
+    method === "find"
+      ? { projected: [{ ref, revision: "r1", fields: { message: "Free film", state: "sharing" } }] }
+      : { dryRun: false, results: [] },
+  );
+  const removals = () => sent.filter((s) => s.method === "remove").map((s) => s.payload);
+  const args = { remove: { batch: [{ ref, files: "trash" }] } };
+  const ask = await asks(args, core, forms, "delete");
+  expect(ask.form.message).toBe("Move this torrent's files to the trash?\n“Free film”");
+  await run("delete", args, core, accept(ask.state, { trash: "keep" }));
+  expect(removals()).toEqual([]);
+  await run("delete", args, core, accept(ask.state, { trash: "move" }));
+  expect(removals()).toEqual([{ batch: [{ ref, revision: "r1", files: "trash" }] }]);
+  sent.length = 0;
+  const stay = { remove: { batch: [{ ref, files: "keep" }] } };
+  await run("delete", stay, core, forms);
+  expect(sent.map((s) => s.payload)).toEqual([stay.remove]);
+  const mixed = { batch: [args.remove.batch[0], { ref: { _tag: "result", id: "r" } }] };
+  expect((await run("delete", { remove: mixed }, core, forms)).result.isError).toBe(true);
 });
 
 it("refuses a removal of results where the form couldn't say all it takes: with other records, or when the core can't be asked", async () => {

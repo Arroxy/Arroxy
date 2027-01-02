@@ -29,6 +29,8 @@ import type {
   ProfileRecord,
   ItemRecord,
   OwnFolderRecord,
+  TorrentCategoryRecord,
+  TorrentRecord,
   TextModelRecord,
   QueueRecord,
   LyricsRecord,
@@ -133,6 +135,10 @@ export type BesideFile = NonNullable<Followed["beside"]>["files"][number];
 export type ItemNotes = NonNullable<Followed["notes"]>;
 /** A folder of videos and music the person added to the Library. */
 export type OwnFolder = Read<typeof OwnFolderRecord>;
+/** What Arroxy downloads from other people by BitTorrent and shares with them, as a list of them holds it. */
+export type Torrent = Read<typeof TorrentRecord>;
+/** What the person sorts torrents into, which may have a folder and a way of sharing. */
+export type TorrentCategory = Read<typeof TorrentCategoryRecord>;
 /** One of the AIs that can answer for the person. */
 export type AiService = Read<typeof AiServiceRecord>;
 /** A model of one, as it is picked. */
@@ -272,6 +278,8 @@ export type Prefs = {
   readonly searchOn: string | undefined;
   /** The same for a list of names. */
   readonly namesOn: string | undefined;
+  /** The profiles kept on the download bar beside its own, by key (`view/quickProfiles.ts`); undefined until the core says. */
+  readonly quickProfiles: ReadonlyArray<string> | undefined;
   /** The preferences the user set, which null puts back to what Arroxy ships. */
   readonly userSet: ReadonlySet<Pref>;
 };
@@ -320,6 +328,7 @@ export type Shell = {
   readonly app: ShellBridge["app"];
   readonly tray: () => Promise<boolean>;
   readonly login: ShellBridge["login"];
+  readonly opens: ShellBridge["opens"];
   readonly hotkey: ShellBridge["hotkey"];
   readonly notifications: ShellBridge["notifications"];
   readonly versions: ShellBridge["versions"];
@@ -534,6 +543,10 @@ export type Store = {
   listedOnce: (of: unknown) => Promise<ReadonlyArray<Listed>>;
   /** Reads one add as `get` does, its actions as they stand now; one the core doesn't have rejects with `AddGone`. */
   getAdd: (key: string) => Promise<Add>;
+  /** Reads one torrent as `get` does, with what a list of them leaves out, such as its files; undefined where it isn't there. */
+  getTorrent: (id: string) => Promise<Torrent | undefined>;
+  /** Reads one of the core's settings as `get` does, with what may have changed and nobody told of, such as the computer's network connections. */
+  getSetting: (key: string) => Promise<Setting | undefined>;
   /** Reads one result as `get` does, its actions as they stand now. */
   getResult: (id: string) => Promise<Result>;
   /** The models that run on the core's computer, as they are now (`useTextModels` follows them). */
@@ -727,6 +740,10 @@ export {
   useEnumMessages,
   useFollowed,
   useOwnFolders,
+  useTorrents,
+  useTorrentCategories,
+  useTorrentNow,
+  useTorrentCount,
   useBeside,
   useNotesOf,
   useAiServices,

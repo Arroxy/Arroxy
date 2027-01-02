@@ -24,7 +24,7 @@ export interface MenuEntryPlaces {
 
 // The entry's file in `dataHome`: `<APP_ID>.desktop`, the name the
 // notifications' hint gives.
-const menuEntryFile = (dataHome: string) =>
+export const menuEntryFile = (dataHome: string) =>
   path.join(dataHome, "applications", `${APP_ID}.desktop`);
 
 // The icon's file in `dataHome`, in the hicolor theme's folder for its size.
@@ -60,7 +60,7 @@ const writeAtomic = (file: string, data: string | Buffer) => {
   fs.renameSync(tmp, file);
 };
 
-const readOrNone = (file: string) => {
+export const readOrNone = (file: string) => {
   try {
     return fs.readFileSync(file, "utf8");
   } catch {
@@ -119,6 +119,25 @@ const startsAppImage = (text: string, appImage: string) => {
   );
 };
 
+// Its Exec line, in its main group, which comes first.
+const EXEC = /^(\[Desktop Entry\][^\n]*\n(?:(?!\[)[^\n]*\n)*?Exec[ \t]*=)([^\r\n]*)/m;
+/** Whether a desktop entry hands its program the links and files it is opened with. */
+export const takesLinks = (text: string) =>
+  /%[uUfF]/.test((EXEC.exec(text)?.[2] ?? "").replaceAll("%%", ""));
+// Quoted only where it must be: xdg-utils 1.1.3 looks for a quoted program
+// with its quotes, finds none and passes over the app the person chose.  A path that needs
+// them is found by GLib's desktops alone.
+const PLAIN = /^[\w/.+:@,-]+$/;
+const programWord = (file: string) => (PLAIN.test(file) ? file : oneLine(execWord(file)));
+// One that an earlier version wrote without that, with it.
+const withLinks = (text: string) =>
+  text.replace(EXEC, (_, before: string, run: string) => {
+    const bare = run
+      .trimEnd()
+      .replace(/^"([^"]*)"$/, (all, file: string) => (PLAIN.test(file) ? file : all));
+    return `${before}${bare} %U`;
+  });
+
 const isMarked = (text: string) => text.split(/\r?\n/).some((l) => l.trim() === MARK);
 
 // Whether an entry is the one Arroxy's install script writes
@@ -160,8 +179,10 @@ const oneLine = (v: string) => v.replace(/\n/g, "\\n").replace(/\r/g, "\\r").rep
 
 // The entry for `appImage`, as electron-builder writes a Linux package's
 // (its name, `Terminal`, `StartupWMClass` and category: config.ts), with
-// no field code on its Exec line, since the app takes no files or links
-// from it.  `TryExec` names the AppImage, so a desktop hides the entry
+// the field code that hands over a link or a file, but without naming any it
+// opens: an app that does may be given them with no one having chosen it, and
+// the person's choice, in `mimeapps.list` (opener.ts), needs no such line.
+// `TryExec` names the AppImage, so a desktop hides the entry
 // once the file is gone.  `hidden`: another integration lists the AppImage
 // already, so this one only names the app's notifications and gives their
 // icon, and leaves out what would have a desktop or Gear Lever take it for
@@ -172,7 +193,7 @@ const menuEntryText = (appImage: string, hidden: boolean) =>
     "[Desktop Entry]",
     "Type=Application",
     `Name=${PRODUCT_NAME}`,
-    `Exec=${oneLine(execWord(appImage))}`,
+    `Exec=${programWord(appImage)} %U`,
     ...(hidden ? [] : [`TryExec=${oneLine(appImage.replace(/\\/g, "\\\\"))}`]),
     "Terminal=false",
     `Icon=${APP_ID}`,
@@ -243,6 +264,7 @@ export const applyMenuEntry = (given: MenuEntryPlaces, appImage: string, on: boo
     }
   } finally {
     if (!stands) writeAtomic(entry, menuEntryText(appImage, hidden));
+    else if (!takesLinks(now)) writeAtomic(entry, withLinks(now));
   }
 };
 

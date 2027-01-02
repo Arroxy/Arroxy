@@ -7,6 +7,7 @@
 //
 // `--hidden` starts in the tray, as a client that opens the app asks.
 
+import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -80,6 +81,7 @@ import {
   startupOff,
 } from "./loginItem.ts";
 import { applyMenuEntry, dataDirs, dataHome } from "./menuEntry.ts";
+import { opener, windowsReg } from "./opener.ts";
 import { oldArroxyArgs } from "./oldArroxy.ts";
 import { builtReporting, reportingArgs } from "./reporting.ts";
 import { type Explore, explore, windowMenus } from "./explore.ts";
@@ -90,6 +92,7 @@ import { clipboardWatch } from "./clipboard.ts";
 import { appMenu, takesFeedback } from "./menu.ts";
 import { say, speak } from "./say.ts";
 import { webPage } from "./opening.ts";
+import { givenIn, outside, wordsOf } from "./outside.ts";
 import { graphicsOf } from "./graphics.ts";
 import { type DeviceSeen, devicePrefs, type NeedsSeen, useNames } from "./status.ts";
 import { names, namesQuery, noNames, pickedIn } from "@arroxy/client/names";
@@ -120,9 +123,13 @@ import {
   tellRenderer,
 } from "./window.ts";
 
+// What this start was told, and the app's own switches among it: what a link
+// brings is never one.
+const VALUED = ["--data"];
+const words = wordsOf(process.argv.slice(1), VALUED);
 const flag = (name: string) => {
-  const i = process.argv.indexOf(name);
-  return i >= 0 ? process.argv[i + 1] : undefined;
+  const i = words.own.indexOf(name);
+  return i >= 0 ? words.own[i + 1] : undefined;
 };
 // A package holds the bundles (`package/bundle.ts`): the daemon's and the
 // CLI's entries beside this file, the renderer's build and the assets above it.
@@ -162,7 +169,7 @@ const inDock = (shows: boolean) => {
 // main-app login item an earlier Arroxy registered, until this one's start
 // replaces that.
 const startsHidden = (async () =>
-  process.argv.includes(HIDDEN) ||
+  words.own.includes(HIDDEN) ||
   (process.platform === "darwin" &&
     ((await app.whenReady().then(() => app.getLoginItemSettings().wasOpenedAtLogin)) ||
       (await launchedByLoginWindow(process.pid)))))();
@@ -200,7 +207,7 @@ const start = startDaemon({
       : withDevTools([
           "--fixture-site",
           "--all-areas",
-          ...(process.argv.includes("--no-tool-search") ? ["--no-tool-search"] : []),
+          ...(words.own.includes("--no-tool-search") ? ["--no-tool-search"] : []),
         ])),
   ],
 });
@@ -283,6 +290,29 @@ const watch = clipboardWatch({
   offer: (links) => tellRenderer(window, "arroxy:clipboard", links),
 });
 
+// What the system has the app open.  macOS may tell of it before the app is ready.
+const given = outside((g) => tellRenderer(window, "arroxy:outside", g));
+// Shows the window, or has the start show it once it can.
+let givenEarly = false;
+let opensWindow = (): void => {
+  givenEarly = true;
+};
+// The starts that handed this app what they were to open, each by a name of its own: a process's
+// number comes again, in a Flatpak with every start.
+const givenFrom = new Set<unknown>();
+const thisStart = randomUUID();
+const givenHere = () => givenIn(words.all, process.cwd(), VALUED);
+const takeGiven = (things: ReadonlyArray<string>) => {
+  if (things.length === 0 || quitting) return;
+  if (given.take(things)) opensWindow();
+};
+const openedOnMac = (e: Electron.Event, what: string) => {
+  e.preventDefault();
+  takeGiven(givenIn([what], "/"));
+};
+app.on("open-url", openedOnMac);
+app.on("open-file", openedOnMac);
+
 const hideWindow = () => {
   window?.hide();
   inDock(false);
@@ -345,9 +375,15 @@ const show = () => {
       quitting: () => quitting,
       visible: () => window?.isVisible() === true,
     });
-    window.webContents.on("render-process-gone", (_e, d) => gone?.gone(d));
+    window.webContents.on("render-process-gone", (_e, d) => {
+      given.load();
+      gone?.gone(d);
+    });
     window.on("focus", () => void watch.focus());
-    window.webContents.on("did-navigate", () => void watch.load());
+    window.webContents.on("did-navigate", () => {
+      given.load();
+      void watch.load();
+    });
     window.on("close", (e) => {
       if (quitting) return;
       e.preventDefault();
@@ -440,7 +476,7 @@ const quit = async (ask = true, install = false) => {
   // On macOS nothing touched the app, and an AppImage whose update couldn't
   // take its place is whole: it opens again, its window too, and offers the
   // update again.
-  const args = process.argv.slice(1).filter((a) => a !== HIDDEN);
+  const args = words.own.filter((a) => a !== HIDDEN);
   if (appImage !== undefined) openAppImage(appImage, args);
   else if (process.platform === "darwin") app.relaunch({ args });
   return notUpdated();
@@ -451,7 +487,7 @@ const quit = async (ask = true, install = false) => {
 // be gone without a word.
 const notUpdated = async () => {
   if (portable !== undefined) {
-    const args = process.argv.slice(1).filter((a) => a !== HIDDEN && a !== NOT_INSTALLED);
+    const args = words.own.filter((a) => a !== HIDDEN && a !== NOT_INSTALLED);
     await openApp(portable, [...args, NOT_INSTALLED]).catch((e: unknown) =>
       console.error("The portable couldn't be opened again:", e),
     );
@@ -608,6 +644,37 @@ const applyAppMenuEntry = (on: boolean) => {
   );
 };
 
+// Which app the system opens magnet links and torrent files with, for
+// Settings and the Torrents page, which ask for a change only as the person does.
+const answerOpens = () => {
+  const o = opener({
+    platform: process.platform,
+    packaged: app.isPackaged,
+    ownDataFolder: isUserDataFolder(dataFolder),
+    install: thisInstall(),
+    execPath: process.execPath,
+    configHome: configHome(process.env, os.homedir()),
+    dataHome: dataHome(process.env, os.homedir()),
+    dataDirs: dataDirs(process.env),
+    desktops: process.env["XDG_CURRENT_DESKTOP"] ?? "",
+    scheme: {
+      is: (s) => app.isDefaultProtocolClient(s),
+      take: (s) => app.setAsDefaultProtocolClient(s),
+      leave: (s) => app.removeAsDefaultProtocolClient(s),
+    },
+    reg: windowsReg(process.env["SystemRoot"]),
+    open: (url) => shell.openExternal(url),
+  });
+  answerMembers("arroxy:opens", {
+    state: o.state,
+    set: (kind, on) => {
+      if (kind !== "magnet" && kind !== "torrent") throw new Error(`Nothing opens ${String(kind)}`);
+      return o.set(kind, on === true);
+    },
+    choose: o.choose,
+  });
+};
+
 // The `arroxy` command on the PATH: put there or pointed at this app
 // at each start, and Settings' state, Install and Remove.
 const answerCommand = () => {
@@ -757,7 +824,12 @@ const singleInstance = async (patient: boolean) => {
   await mkdir(profile, { recursive: true, mode: 0o700 }).catch(() => {});
   for (let tries = patient ? 50 : 1; tries > 0; tries--) {
     // A retry tells the app holding the lock it is no new launch to show.
-    const more = tries === (patient ? 50 : 1) ? {} : { retry: true };
+    // What it was started to open goes with each try, as an app that ends may hear the first.
+    const more = {
+      ...(tries === (patient ? 50 : 1) ? {} : { retry: true }),
+      given: givenHere(),
+      from: thisStart,
+    };
     if (inTurn(path.join(profile, "start.lock"), 30_000, () => app.requestSingleInstanceLock(more)))
       return true;
     if (tries > 1) await new Promise((r) => setTimeout(r, 200));
@@ -965,7 +1037,7 @@ const spoke = () => {
 
 // A switch to the installed version that installed nothing ended the app, so
 // the start after it says so, once it knows the person's language.
-let notInstalled = process.argv.includes(NOT_INSTALLED);
+let notInstalled = words.own.includes(NOT_INSTALLED);
 const tellNotInstalled = () => {
   if (!notInstalled) return;
   notInstalled = false;
@@ -984,7 +1056,7 @@ const gaveWay = async () => {
   const installed = await installedArroxy();
   if (installed === undefined || !givesWay(installed, APP_VERSION)) return false;
   if (path.relative(installed.exe, process.execPath) === "") return false;
-  return openApp(installed.exe, process.argv.slice(1)).then(
+  return openApp(installed.exe, words.all).then(
     () => true,
     (e: unknown) => {
       console.error("The installed Arroxy couldn't be opened:", e);
@@ -1032,9 +1104,28 @@ const main = async () => {
   let asked = false;
   const open = () => (opens ? show() : void (asked = true));
   app.on("second-instance", (_e, argv, _cwd, data) => {
-    const retry = (data as { readonly retry?: boolean } | null)?.retry === true;
-    if (!quitting && !retry && !argv.includes(HIDDEN)) open();
+    const more = data as {
+      readonly retry?: boolean;
+      readonly given?: unknown;
+      readonly from?: unknown;
+    } | null;
+    // One that hands over something to open brings the window up only for what is new.
+    const hands = Array.isArray(more?.given) && more.given.length > 0;
+    if (!quitting && !hands && more?.retry !== true && !argv.includes(HIDDEN)) open();
+    // Once from each start, which tries several times.
+    if (Array.isArray(more?.given) && !givenFrom.has(more.from)) {
+      givenFrom.add(more.from);
+      takeGiven(
+        givenIn(
+          more.given.filter((g): g is string => typeof g === "string"),
+          "/",
+        ),
+      );
+    }
   });
+  opensWindow = open;
+  if (givenEarly) open();
+  takeGiven(givenHere());
   app.on("before-quit", (e) => {
     // A quit that follows the OS's word the session ends, as Linux's
     // SIGTERM does, waits for the drain; the app exits when its session
@@ -1120,6 +1211,7 @@ const main = async () => {
   setMenu();
   quitOnSessionEnd();
   answerCommand();
+  answerOpens();
   answerUpdate();
   answerApp();
   answerDialogs(() => window, dataFolder);
@@ -1147,6 +1239,8 @@ const main = async () => {
   );
   answerRenderer("arroxy:playing", (plays) => tray.playing("window", plays === true));
   answerRenderer("arroxy:clipboard-listen", watch.listen);
+  answerRenderer("arroxy:outside-listen", given.listen);
+  answerRenderer("arroxy:outside-done", given.done);
   answerRenderer("arroxy:versions", () => ({
     electron: process.versions.electron,
     chrome: process.versions.chrome,

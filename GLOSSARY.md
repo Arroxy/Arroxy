@@ -110,7 +110,7 @@ A part of Arroxy a release can turn off whole: the media library's browsing, tra
 ## Sites and what they serve
 
 **site**:
-A service Arroxy downloads from, such as YouTube or Bandcamp, with all its hosts; a link no known site claims belongs to the generic site for its host. Arroxy's own sites are the fixture site, the fake one tests and dev cores use; the local site, for files on disk that come from no known site; and BitTorrent.
+A service Arroxy downloads from, such as YouTube or Bandcamp, with all its hosts; a link no known site claims belongs to the generic site for its host. Arroxy's own sites are the fixture site, the fake one tests and dev cores use, and the local site, for files on disk that come from no known site.
 
 **site page**:
 What a site shows at one address for a person to browse, such as a channel's videos or a search's results, as Arroxy reads it: rows of links, never an offer.
@@ -141,7 +141,7 @@ _Avoid_: token, which names the handshake's and pairing's
 A web page's video or track served by another site, as a blog's YouTube video; the page's site is the link's, whose profile applies, and the task says which site the media comes from.
 
 **item**:
-One thing a site serves under one id of its own, such as a video, a track, a post with several images or videos, or a torrent, known by its site and that id. It has parts, entries or both.
+One thing a site serves under one id of its own, such as a video, a track or a post with several images or videos, known by its site and that id. It has parts, entries or both.
 
 **part**:
 One piece of an item: a media part, such as a video's picture or sound, one of a post's images or a book's file, or a subtitle track.
@@ -275,7 +275,7 @@ What one add decided about one entry: kept, its task made with it or soon after,
 One pass of a list's task over its list and the lists it keeps in it, in one attempt epoch.
 
 **step**:
-One stage of a task, with its own status, progress and resource: the probe, which finds out what the input offers; for a list, its entry probes and the screen of its entries; the fetch; Media's passes, which make or change files; the delivery, which moves finished files into their folder; and seeding. An engine's own phases inside a step, such as a downloader's fixups of a stream the site served broken, are not steps.
+One stage of a task, with its own status, progress and resource: the probe, which finds out what the input offers; for a list, its entry probes and the screen of its entries; the fetch; Media's passes, which make or change files; and the delivery, which moves finished files into their folder. An engine's own phases inside a step, such as a downloader's fixups of a stream the site served broken, are not steps.
 
 **work folder**:
 A task's own folder, where its steps make its files before the delivery.
@@ -395,6 +395,35 @@ A filesystem Arroxy has seen mounted, such as a disk, a USB stick or a network s
 **drive**:
 The name a person knows a volume by, which an offline file says it waits for: the last folder of where it was mounted, such as Media for `/Volumes/Media`, or a Windows drive's letter, such as `E:`.
 
+## Torrents
+
+**torrent**:
+Files that people who have them send each other in pieces, named by a magnet link or a torrent file, and in Arroxy the record of one it downloads or shares. It is no task, no item and no result.
+
+**category** (of torrents):
+A name a person gives some of their torrents, each in one at most, which may have a folder and a way of sharing that hold for them. _Avoid_: group, label.
+
+**tag** (of a torrent):
+A word a person puts on a torrent, which has any number of them and is found by them; it changes nothing else.
+
+**magnet link**:
+A link that names a torrent without saying what is in it, which other people then tell.
+
+**sharing**:
+Sending a torrent's pieces to others, while it downloads and after. _Avoid_: seeding.
+
+**peer**:
+Another person's app a torrent is connected to, or could be.
+
+**seed**:
+A peer that has all of a torrent.
+
+**tracker**:
+A server that tells the peers of a torrent of each other. _Avoid_: for what follows a person on a web page.
+
+**way out**:
+The path torrents take to other people: the route, or the one network connection they are tied to.
+
 ## Choices
 
 **choice**:
@@ -436,11 +465,14 @@ One entry of that list: what links it is about and the profile they get. A site'
 **site's profile**:
 The profile in a site's line, kept by the site apart from its sign-in. Set on the list, or by using a picked profile for the site's links under the add bar.
 
+**quick profile**:
+A profile a device keeps on the add bar, beside its own, to be picked with one press: up to three, pinned by the person in the picker or on Profiles, kept as the device's `quickProfiles`. Until they pin or unpin one it is Audio only, or 1080p video where the device's own is Audio only.
+
 **profile group**:
 A named group the profiles are sorted in, such as Video or For TVs, the same on every client. Each profile is in one: the one the user put it in, else the one it starts in. Arroxy's own groups, the starting groups, always exist, and the user may rename and move them; the user makes, names, moves and removes groups of their own. Never "group" alone where a set's `groupBy` group could be meant.
 
 **pin**:
-The version a task reads its profile's and the user's defaults' layers at. What a person pins is a choice (pinned choice).
+The version a task reads its profile's and the user's defaults' layers at. What a person pins is a choice (pinned choice) or a profile (quick profile).
 
 **pinned choice**:
 A choice that leads every choice editor, on every client, and that Just this once offers; in Settings the pinned ones have a page of their own. An editor starts with a few, the starting pins, which follow what the download makes; the user pins others and unpins any, and only what they changed is kept, as the setting `pinned_choices`.
@@ -553,7 +585,7 @@ A code with parameters for something that didn't succeed: an attempt, or a call 
 How a step ends when no attempt or hold is left, so a person must act: a code with parameters and the actions that fix it.
 
 **What Arroxy is for**:
-The short text a person has to have read once, on this computer, before anything new downloads: what Arroxy is for, that they are responsible for what they download, and that Arroxy can't check it for them. Their answer is "I understand", given once for the whole core in the window, by `arroxy terms`, in the form an agent's app shows, or by whoever runs a server; the README's Terms say it at length. In code, `terms`.
+The short text a person has to have read once, on this computer, before anything they add in the window downloads: what Arroxy is for, that they are responsible for what they download, and that Arroxy can't check it for them. Their answer is "I understand", given once for the whole core in the window, and as well by `arroxy terms`, in the form an agent's app shows, or by whoever runs a server; the README's Terms say it at length. What is added anywhere else doesn't wait for it: there a short note says once what using Arroxy means. In code, `terms`, and the note `terms_note`.
 _Avoid_: consent, licence agreement, "I agree"
 
 **first start**:

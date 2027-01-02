@@ -19,7 +19,9 @@ afterAll(() => browser?.close());
 test("Settings' search finds a setting on any page by a value it offers or another word for it, and Enter goes to it, and by its page's name even in a section left closed; the speed limit found so takes a number with its unit, on Enter, which keeps the field focused, as on leaving it, and says why it refuses what isn't a number", async () => {
   const { page: p, a11y } = await journey(browser, "fresh");
   await p.getByRole("button", { name: "Settings" }).first().click();
-  const limit = p.getByRole("textbox", { name: "Speed limit" });
+  // Torrents have a Speed of their own.
+  const pages = p.getByRole("group", { name: /^(?:Downloading|Your defaults)$/ });
+  const limit = p.getByRole("textbox", { name: "Speed limit", exact: true });
   for (const [typed, page, row] of [
     ["720p", "Video and sound", p.getByRole("combobox", { name: "Highest quality" })],
     ["bandwidth", "Speed", limit],
@@ -28,7 +30,7 @@ test("Settings' search finds a setting on any page by a value it offers or anoth
     await expect(row).toBeVisible();
     await p.keyboard.press("Enter");
     await expect(row).toBeFocused();
-    await expect(p.getByRole("option", { name: page, selected: true })).toBeVisible();
+    await expect(pages.getByRole("option", { name: page, selected: true })).toBeVisible();
   }
   // A closed section has no rows until the search opens it.
   await p.getByRole("option", { name: "Video and sound" }).click();
@@ -37,7 +39,7 @@ test("Settings' search finds a setting on any page by a value it offers or anoth
   await expect(codec).toHaveCount(0);
   await p.getByRole("searchbox", { name: /^Find a setting/ }).fill("video and sound");
   await expect(codec).toBeVisible();
-  await p.getByRole("option", { name: "Speed", exact: true }).click();
+  await pages.getByRole("option", { name: "Speed", exact: true }).click();
   const refused = p.getByText("Type a number, such as 5");
   for (const [typed, key, kept] of [
     ["5 MB/s", "Tab", "5"],

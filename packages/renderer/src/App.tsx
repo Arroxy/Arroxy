@@ -48,6 +48,7 @@ import { FoldersPane } from "@/screens/library/FoldersPane";
 import { FilePane, ItemPane } from "@/screens/library/ItemPane";
 import { useLibraryOn } from "@/view/libraryEntries";
 import { LibraryScreen } from "@/screens/library/LibraryScreen";
+import { TorrentsScreen } from "@/screens/torrents/TorrentsScreen";
 import { PlayingOn } from "@/screens/playing/PlayingOn";
 import { fillsPage } from "@/screens/transcripts/room/places";
 import { AskFirst } from "@/screens/transcripts/make/Question";
@@ -114,6 +115,7 @@ import {
 } from "@/view/nav";
 import { MainFeet, useMainEdgeWidth, useMainFootHeight } from "@/components/main-foot";
 import { useMenu } from "@/useMenu";
+import { useFromOutside } from "@/view/outside";
 import { useZoomKeys } from "@/zoomKeys";
 import { addBeside, putPanel, useDownloadsPanel } from "@/view/downloadsPanel";
 import { paintText, sidebarWidth } from "@/view/text";
@@ -557,6 +559,7 @@ function Frame({
     if (paneNow !== paneAtOpen.current) dismissEdit();
   }, [paneNow, dismissEdit]);
   useMenu(setScreen, openFeedback, notesPane.show);
+  useFromOutside(setScreen, screen);
   // Whether this core can send feedback at all, read once per connection.
   const ready = s.connection._tag === "ready";
   const [offered, setOffered] = useState(false);
@@ -996,6 +999,8 @@ function Frame({
                                     </UncoverCtx.Provider>
                                   ) : screen === "library" ? (
                                     <LibraryScreen list={at.list} />
+                                  ) : screen === "torrents" ? (
+                                    <TorrentsScreen />
                                   ) : screen === "profiles" ? (
                                     <ProfilesScreen key={at.profile} at={at.profile} />
                                   ) : screen === "signIns" ? (

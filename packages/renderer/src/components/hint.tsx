@@ -20,6 +20,7 @@ export function Hinted({
   side,
   render,
   open,
+  onOpen,
   children,
 }: {
   hint: string;
@@ -29,6 +30,8 @@ export function Hinted({
   render: ReactElement;
   /** Whether it shows, when its caller decides, such as a cut title's hint; else on hover and focus. */
   open?: boolean | undefined;
+  /** Told as hover or focus would show it, and as either ends, for a caller that decides. */
+  onOpen?: (to: boolean) => void;
   children: ReactNode;
 }) {
   const oneLine = useContext(OverPage);
@@ -36,7 +39,7 @@ export function Hinted({
   const pressed = each.map(keysText).join(" ");
   const native = useNativeHint(boundedHint(hint) + (pressed && ` (${pressed})`));
   return (
-    <Tooltip open={open}>
+    <Tooltip open={open} {...(onOpen ? { onOpenChange: (to: boolean) => onOpen(to) } : {})}>
       <TooltipTrigger render={render} title={native}>
         {children}
       </TooltipTrigger>

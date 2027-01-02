@@ -183,7 +183,6 @@
       "music-albums": "Ülkenizde yalnızca bir hesapla çalınabilen YouTube Music albümleri, daha iyi dosyalar için Arroxy'nin oturum açmasına izin verdiğinizde artık eksiksiz indiriliyor. Önceden bu albümlerdeki şarkıların çoğu kaldırılmış olarak gösteriliyordu."
     },
     "v1_4_0": {
-      "before-you-start": "Bir sunucuda veya betiklerde Arroxy, bu güncellemeden sonra biri Arroxy'nin ne için olduğunu anladığını bir kez belirtene kadar yeni indirme başlatmaz: arroxy terms komutunu, betikte ise arroxy terms --yes komutunu çalıştırın ya da Arroxy'nin çalıştığı yerde ARROXY_TERMS=understood değerini ayarlayın. Bunu güncellemeden önce de yapabilirsiniz. Pencerede bir sayfa bunu bir kez sorar ve daha önce eklediğiniz indirmeler devam eder.",
       "library_lead": "Kitaplık.",
       "library": "Kenar çubuğundaki yeni Kitaplık sayfası, sonradan İndirmeler listesinden kaldırdıklarınız da dahil, indirdiklerinizi gösteriyor: her video, şarkı veya belge ayrı ayrı; her oynatma listesi, albüm veya kurs ise tek bir öğe olarak. Uygulamalar, arşivler ve diğer dosyalar, yan taraftaki filtrelerde “Dosyalar” altında duruyor. Bir videoyu veya şarkıyı açarak oynatabilir; kanalına, listesine ve transkriptine ulaşabilirsiniz. İndirmeler ekranı eski yerinde duruyor.",
       "own-folders_lead": "Kendi klasörleriniz ve içlerindeki kurslar.",

@@ -14,7 +14,7 @@ import {
   DrawnTrigger,
   useDrawn,
 } from "@/components/drawn-popups";
-import { ChevronRightIcon, CheckIcon } from "lucide-react";
+import { ChevronRightIcon, MinusIcon, CheckIcon } from "lucide-react";
 
 function DropdownMenu({ actionsRef, ...props }: MenuPrimitive.Root.Props) {
   const cover = useCoverable(actionsRef, undefined);
@@ -214,10 +214,13 @@ function DropdownMenuCheckboxItem({
   className,
   children,
   checked,
+  mixed = false,
   inset,
   ...props
 }: MenuPrimitive.CheckboxItem.Props & {
   inset?: boolean;
+  /** Of several it stands for, some have it and some don't. */
+  mixed?: boolean;
 }) {
   const look = cn(
     "relative flex min-h-7 cursor-default items-center gap-2 rounded-md py-1.5 pe-8 ps-2 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground focus:**:text-accent-foreground data-inset:ps-7 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
@@ -226,7 +229,9 @@ function DropdownMenuCheckboxItem({
   if (useDrawn())
     return (
       <DrawnItem slot="dropdown-menu-checkbox-item" className={look} disabled={props.disabled}>
-        <span className="pointer-events-none absolute end-2">{checked ? <CheckIcon /> : null}</span>
+        <span className="pointer-events-none absolute end-2">
+          {checked ? <CheckIcon /> : mixed ? <MinusIcon /> : null}
+        </span>
         {children}
       </DrawnItem>
     );
@@ -236,6 +241,7 @@ function DropdownMenuCheckboxItem({
       data-inset={inset}
       className={look}
       checked={checked}
+      {...(mixed ? { "aria-checked": "mixed" as const } : {})}
       {...props}
     >
       <span
@@ -245,6 +251,7 @@ function DropdownMenuCheckboxItem({
         <MenuPrimitive.CheckboxItemIndicator>
           <CheckIcon />
         </MenuPrimitive.CheckboxItemIndicator>
+        {mixed ? <MinusIcon /> : null}
       </span>
       {children}
     </MenuPrimitive.CheckboxItem>

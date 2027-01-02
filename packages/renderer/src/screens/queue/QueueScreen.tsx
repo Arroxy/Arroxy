@@ -20,6 +20,7 @@ import { DayTip, useDayTip } from "./DayTip";
 import { DownloadsList, useDownloadsList } from "./DownloadsList";
 import { GettingText } from "./GettingText";
 import { LinksOffer } from "./LinksOffer";
+import { TorrentsLine } from "./TorrentsLine";
 import { useAddFlow } from "./addFlow";
 import { PasteBar } from "./PasteBar";
 
@@ -98,6 +99,7 @@ export function QueueScreen({
           ) : null}
           <GettingText queue={s.queue} run={list.run} />
           <LinksOffer />
+          <TorrentsLine />
           {told.map((n) => {
             const imported =
               n.code === "updated" || n.code === "old_data_came"

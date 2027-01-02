@@ -23,7 +23,8 @@ const ToggleGroupContext = React.createContext<
 /**
  * A row of toggles, one tab stop. Focus that comes in from outside lands on
  * the pressed toggle: Base UI's roving focus starts on the first, whatever
- * is pressed, until one is pressed by hand. An outlined group is always one
+ * is pressed, until one is pressed by hand. A button among them, and the menu
+ * it opens, whose focus React tells the group of too, keep theirs. An outlined group is always one
  * joined track, whatever `spacing` asks (DESIGN.md, Shapes).
  */
 function ToggleGroup({
@@ -53,6 +54,7 @@ function ToggleGroup({
       onFocus={(e) => {
         onFocus?.(e);
         const group = e.currentTarget;
+        if (!e.target.matches("[data-slot=toggle-group-item]") || !group.contains(e.target)) return;
         if (e.relatedTarget instanceof Node && group.contains(e.relatedTarget)) return;
         const pressed = group.querySelector<HTMLElement>("[aria-pressed=true]");
         if (pressed && pressed !== e.target) pressed.focus();

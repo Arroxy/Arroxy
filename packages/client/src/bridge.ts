@@ -163,6 +163,49 @@ export type HotkeyState =
     }
   | { readonly _tag: "off" | "unreadable" };
 
+/**
+ * What the system had the app open: a magnet link, or a torrent file by its
+ * name, whose bytes come with it, or why they don't.
+ */
+export type FromOutside =
+  | { readonly _tag: "link"; readonly link: string }
+  | { readonly _tag: "file"; readonly name: string; readonly bytes: Uint8Array }
+  | { readonly _tag: "file"; readonly name: string; readonly why: "too_big" | "unread" };
+/** One of them as the window's page gets it, by an id it answers `done` with; or that more came than may wait. */
+export type Handed = {
+  readonly id: string;
+  readonly given: FromOutside | { readonly _tag: "too_many" };
+};
+
+/** What of torrents a system opens in an app: magnet links and torrent files. */
+export type OpensKind = "magnet" | "torrent";
+
+/**
+ * Whether the system opens one kind in Arroxy, and how that changes: a
+ * `switch` Arroxy turns itself, off giving them `back` to the app that had
+ * them, or else to one macOS picks; `choose`, in the system's own settings, which
+ * the app opens; `by_hand`, as only the person can, in Finder or the
+ * desktop's settings, and nothing tells how it stands; or `unsupported`: as a
+ * login can't start this install (`LoginUnsupported`), the `portable` build,
+ * which would leave its name behind, `no_entry`, with no app-menu entry that
+ * hands Arroxy a link, or `no_list`, as the person's own list of such choices
+ * can't be read.
+ */
+export type Opens =
+  | { readonly _tag: "switch"; readonly on: boolean; readonly back: boolean }
+  | { readonly _tag: "choose"; readonly on: boolean }
+  | { readonly _tag: "by_hand"; readonly where: "finder" | "desktop" }
+  | {
+      readonly _tag: "unsupported";
+      readonly reason:
+        | "checkout"
+        | "not_moved"
+        | "data_folder"
+        | "portable"
+        | "no_entry"
+        | "no_list";
+    };
+
 /** An answer the app's question about its core offers. */
 export type AppAnswer = "restart" | "force_stop" | "quit";
 
@@ -335,6 +378,28 @@ export type ShellBridge = {
      * that stops it.
      */
     readonly on: (f: (links: ReadonlyArray<string>) => void) => () => void;
+  };
+  /** What the system has the app open, such as a magnet link clicked in a browser. */
+  readonly outside: {
+    /**
+     * Calls `f` with each, in order; what the person wasn't asked about yet
+     * comes again to a page that loads anew.  Answers a function that stops it.
+     */
+    readonly on: (f: (one: Handed) => void) => () => void;
+    /** The person was asked about that one. */
+    readonly done: (id: string) => Promise<void>;
+  };
+  /**
+   * Whether the system opens magnet links and torrent files in Arroxy, which
+   * only the person asks for.  Nothing tells the app of a change made in the
+   * system: read it again when the person comes back to the window.
+   */
+  readonly opens: {
+    readonly state: () => Promise<{ readonly [K in OpensKind]: Opens }>;
+    /** Turns a `switch`; answers how it stands after, as the system may ask the person or keep another app. */
+    readonly set: (kind: OpensKind, on: boolean) => Promise<Opens>;
+    /** Opens the system's page where the person chooses. */
+    readonly choose: () => Promise<void>;
   };
   /**
    * The versions of the Electron, Chromium and Node the app runs on, for

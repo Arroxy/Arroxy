@@ -95,6 +95,7 @@ type Ops<T> = {
 type Members = {
   readonly "arroxy:command": ShellBridge["command"];
   readonly "arroxy:app": Omit<ShellBridge["app"], "on">;
+  readonly "arroxy:opens": ShellBridge["opens"];
   readonly "arroxy:explore": Omit<ExploreBridge, "on" | "onToast" | "onAdd">;
 };
 
@@ -122,6 +123,9 @@ type Single = {
   readonly "arroxy:capture": ShellBridge["captureWindow"];
   // The page started listening to the clipboard watch (`clipboard.on`).
   readonly "arroxy:clipboard-listen": () => Promise<void>;
+  // The page started listening to what the system has the app open (`outside.on`).
+  readonly "arroxy:outside-listen": () => Promise<void>;
+  readonly "arroxy:outside-done": ShellBridge["outside"]["done"];
 };
 
 /**
@@ -205,6 +209,7 @@ export type Told = {
   // An `add` call for the window to send.
   readonly "arroxy:explore-add": unknown;
   readonly "arroxy:clipboard": Heard<ShellBridge["clipboard"]>;
+  readonly "arroxy:outside": Heard<ShellBridge["outside"]>;
   readonly "arroxy:menu": Heard<ShellBridge["menu"]>;
 };
 

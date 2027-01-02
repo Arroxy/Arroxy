@@ -7,6 +7,7 @@
 // what release 1 knows: closed on input, open on read.
 
 import { AiAsked, AiTrouble, TextsSize } from "./texts.ts";
+import { NoTorrent } from "./torrents.ts";
 import { Schema } from "effect";
 import {
   Bytes,
@@ -538,8 +539,8 @@ export const holds = {
   // Its add's start time (writes.ts, `Schedule`), which Start now passes.
   starts_at: h("want", "arroxy", "Starts at {at}", { at: Instant }),
   // Nobody has read what Arroxy is for yet (the setting `terms`), so no
-  // download added since starts.  Only that answer lifts it, and one yes, in
-  // any client, lifts it for all.
+  // download added since in the window or the phone web app starts.  Only that
+  // answer lifts it, and one yes, in any client, lifts it for all.
   terms_unread: h("want", "person", "Waiting for you to read what Arroxy is for"),
   // The site serves it later and doesn't say when, or the time it said has
   // passed.
@@ -1608,6 +1609,20 @@ export const notices = {
     ...track,
     reason: ExtraReason,
   }), // action make_extra
+  // On a write's report: another way of sharing, for all torrents, a category's or one's,
+  // is one these have reached already, so they aren't shared any more once it is made.
+  sharing_ends: c(
+    "choice",
+    "{count, plural, one {# torrent is} other {# torrents are}} no longer shared by it",
+    { count: Tallied },
+  ),
+  // On the report of a category's new folder: how many of its torrents move there, and how
+  // many lie where the person put them.
+  torrents_move: c(
+    "folder",
+    "{count, plural, =0 {None of its torrents move} one {# torrent moves} other {# torrents move}}{stay, plural, =0 {} one {, # stays where you put it} other {, # stay where you put them}}",
+    { count: Tallied, stay: Tallied },
+  ),
   name_taken: c("folder", "Delivered as {name}: the name was taken", { name: SiteText }),
   // A file that may be a program, in a folder whose programs run by their name:
   // one the core looks for tools in, or one with a tool of the user's own.
@@ -2048,15 +2063,24 @@ export const notices = {
   // The core's record, where reports go out from the first start and the
   // law asks only that the user is told and may turn them off.
   usage_reports_on: c("config", `Anonymous usage reports are on. ${usageReportsSend}`), // actions keep_usage_reports, turn_off_usage_reports
-  // The core's record: nobody has read what Arroxy is for, so new downloads
-  // wait (the hold `terms_unread`).  `updated`: this core had downloads before
+  // The core's record, for a person's client: nobody has read what Arroxy is
+  // for, so downloads added in it wait (the hold `terms_unread`).  `updated`: this core had downloads before
   // it first asked, and those go on.  A client shows the whole text (the client
   // package's terms.ts) with the action, never the action alone.
   terms_unanswered: c(
     "want",
-    "New downloads wait until you have read what Arroxy is for and what is up to you{updated, select, true {. Downloads you already added keep running} other {}}",
+    "Downloads you add in Arroxy's window wait until you have read what Arroxy is for and what is up to you{updated, select, true {. Downloads you already added keep running} other {}}",
     { updated: Schema.Boolean },
   ), // action understand
+  // On an add's report to a client with no page to show, such as the CLI, an
+  // agent's or the browser extension, once to each kind: what using Arroxy
+  // means, while nobody has answered `terms`.  It asks nothing and holds
+  // nothing.
+  terms_note: c(
+    "want",
+    "By using Arroxy, you agree to download only what you have the right to. Full terms: {page}",
+    { page: OwnText.annotateKey({ description: "The page with the full terms" }) },
+  ),
   // The core's record, while one of the core's own first-start questions
   // stands (first-start.ts, `coreQuestions`): where downloads go, which no
   // client answered yet.  Unanswered, each goes to its kind's folder.
@@ -2551,6 +2575,21 @@ export const actions = {
   download_again: a("Download again"),
   download_again_paused: a("Add again without starting"),
   seed_again: a("Seed again"), // a Retry on the done task: its new epoch seeds afresh
+  stop_sharing: a("Stop sharing"),
+  share_again: a("Share again"),
+  check_files: a("Check the files"),
+  ask_for_peers: a("Ask for more peers now"),
+  mend_torrent: a("Download what is missing or changed"),
+  // A torrent's: to the folder at its slot, from where it goes on.
+  move_files: a("Move files…", {}, "input"),
+  save_torrent_file: a("Save the torrent file…", {}, "input"),
+  // Of one that is to move, or moves: it stays, and what was copied of it goes.
+  leave_in_place: a("Leave the files where they are"),
+  remove_torrent: a("Remove, and keep its files"),
+  // With the files Arroxy made of it; those that were there before stay.
+  trash_torrent: a("Move its files to the trash"),
+  delete_torrent: a("Delete its files for good"), // once the trash didn't take them
+  remove_category: a("Remove this category"), // its torrents stay, and share as it had them
   stop_seeding: a("Stop seeding"), // the intent `{stop: seeding}`, stamped on the current epoch
   end_recording: a("End the recording now"), // `{stop: recording}`
   drop_extra: a("Don't make {output}", {
@@ -3123,6 +3162,8 @@ type OnType =
   | "ai_service"
   | "ai_chat"
   | "ai_answer"
+  | "torrent"
+  | "torrent_category"
   | "import"
   | "rollback"
   | "reset_arroxy"
@@ -3135,10 +3176,10 @@ type OnType =
 export const noticePlaces = { queue: "queue_notice" } as const;
 
 export const actionOn = {
-  pause: ["task", "add"],
-  resume: ["task", "add"],
+  pause: ["task", "add", "torrent"],
+  resume: ["task", "add", "torrent"],
   resume_add: ["task"],
-  start_now: ["task"],
+  start_now: ["task", "torrent"],
   back_in_line: ["task"],
   try_now: ["task"],
   try_with_account: ["task"],
@@ -3185,6 +3226,18 @@ export const actionOn = {
   remove_service: ["ai_service"],
   stop_answer: ["ai_answer"],
   ask_again: ["ai_answer"],
+  stop_sharing: ["torrent"],
+  share_again: ["torrent"],
+  check_files: ["torrent"],
+  ask_for_peers: ["torrent"],
+  mend_torrent: ["torrent"],
+  move_files: ["torrent"],
+  save_torrent_file: ["torrent"],
+  leave_in_place: ["torrent"],
+  remove_torrent: ["torrent"],
+  trash_torrent: ["torrent"],
+  delete_torrent: ["torrent"],
+  remove_category: ["torrent_category"],
   new_chat: ["ai_chat"],
   trash_listed: [], // a dry run's report's alone, as `undo` is a write's
   trash_unknown_too: [],
@@ -3281,7 +3334,7 @@ export const actionOn = {
   reset_profile: ["profile"],
   move_up: ["profile", "profile_group"],
   move_down: ["profile", "profile_group"],
-  remove: ["task", "add", "profile", "profile_group", "result", "signin"],
+  remove: ["task", "add", "profile", "profile_group", "result", "signin", "torrent"],
   delete_for_good: [], // a write report's only
   unset: ["setting", "defaults", "device"],
   add_item_again: ["entry"],
@@ -3362,6 +3415,13 @@ export const ignored = {
   unsupported_scheme: c("site", "Arroxy doesn't open {scheme} links", { scheme: OwnText }),
   // A music service whose songs no downloader can have, so nothing is asked of it.
   copy_protected: c("site", "Arroxy can't download from {service}", { service: OwnText }),
+  // Of a plan or a look-up, as `add` takes it with none of a download's choices.
+  torrent: c("site", "A torrent, which shows in Torrents once it is added"),
+  // Of an add's: with a start time, with an address none came from, and before the
+  // person has read what Arroxy is for, when nothing is fetched.
+  torrent_later: c("site", "A torrent can't start at a set time; add it without one"),
+  torrent_not_fetched: c("site", "No torrent file came from this address"),
+  torrent_terms: c("site", "Read what Arroxy is for first, then add this torrent"),
   local_unreachable: c("folder", "The core can't reach this file", { path: PathText }),
   // A site Arroxy's manifest refuses; no reason given.
   site_refused: c("site", "Arroxy doesn't download from {site}", site),
@@ -3453,6 +3513,7 @@ export const skips = {
   // aside, a starting group the user hasn't renamed by its English name:
   // `name`, as that group shows it.
   group_name_taken: e("Another group is named {name}", { name: OwnText }),
+  category_name_taken: e("Another category is named {name}", { name: OwnText }),
   // A starting group always exists; only a user's own group is removed.
   starting_group_kept: e("Arroxy's own groups stay; only groups you made can be removed"),
   path_too_long: refusing(e("The names can't fit in the folder", { path: PathText })),
@@ -3565,6 +3626,21 @@ export const skips = {
   route_unconfirmed: e(
     "It would change how Arroxy connects to every site, which only the person may choose: they can run {command}",
     { to: Schema.optionalKey(Route.strict), command: OwnText },
+  ),
+  // The setting `torrents.connection` or `torrents.proxy` changed by an AI agent
+  // over MCP without the person's yes (writes.ts, `routeOk`), and the command.
+  // Why a torrent isn't added, or an edit of one isn't done.
+  no_torrent: e("It can't be done: {why}", { why: NoTorrent.strict }),
+  // The setting `torrents.sharing` or a category's `sharing` changed by an AI agent
+  // without the person's yes (writes.ts, `sharingOk`), where that ends the sharing of
+  // `count` torrents at once.
+  sharing_unconfirmed: e(
+    "{count, plural, one {# torrent} other {# torrents}} would no longer be shared, which only the person may choose: they can change it in Arroxy",
+    { count: Tallied },
+  ),
+  torrent_way_unconfirmed: e(
+    "It would change which way torrents go out, which only the person may choose: they can run {command}",
+    { command: OwnText },
   ),
   // The setting `usage_reports` allowed or unset by an AI agent over MCP
   // without the person's yes (writes.ts, `reportsOk`): whether reports go out
@@ -4146,6 +4222,12 @@ export const ifStopped = {
   getting_text: q(
     true,
     "{count, plural, one {# transcript being got stops and resumes} other {# transcripts being got stop and resume}} at the next start",
+    counted,
+  ),
+  // Those that download: sharing goes on at the next start, and nobody waits for it.
+  torrents_running: q(
+    true,
+    "{count, plural, one {# torrent stops and resumes} other {# torrents stop and resume}} at the next start",
     counted,
   ),
 };

@@ -2549,7 +2549,6 @@
     "direct": "직접 연결",
     "proxy": "프록시를 통해 연결",
     "proxyAddress": "프록시 주소",
-    "torrents": "토렌트",
     "version": "버전 {version}",
     "progress": "{total} 중 {done}",
     "update": {

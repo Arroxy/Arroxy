@@ -2549,7 +2549,6 @@
     "direct": "直接連線",
     "proxy": "透過 Proxy",
     "proxyAddress": "Proxy 位址",
-    "torrents": "Torrent 下載",
     "version": "版本 {version}",
     "progress": "{done}，共 {total}",
     "update": {

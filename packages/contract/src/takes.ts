@@ -41,6 +41,11 @@ export const takes = {
   number_one_or_more: e("a number of 1 or more"),
   list_not_empty: e("a list with at least one entry"),
   port: e("a port, 1 to 65535"),
+  connection_name: e("a network connection's name, without a comma"),
+  network_address: e("an IP address"),
+  network_addresses: e(
+    "an IP address, a block such as 203.0.113.0/24, or a range such as 203.0.113.1-203.0.113.9",
+  ),
   path: e("an absolute path, or one under ~/"),
   folder: e(
     "one of the usual folders downloads, music, videos, pictures, documents or desktop, alone or with folders under it like videos/Channels; or a path, absolute or under ~/",
@@ -79,6 +84,7 @@ export const takes = {
   search_words_at_most_characters: e("words of at most {max} characters", { max: Schema.Int }),
   note_at_most_characters: e("a note of at most {max} characters", { max: Schema.Int }),
   contact_at_most_characters: e("a contact of at most {max} characters", { max: Schema.Int }),
+  quick_profiles: e("a list of at most {most} profiles", { most: Schema.Int }),
   at_most_screenshots: e("at most {max} screenshots", { max: Schema.Int }),
   // `names`: the fields, in one list.
   at_most_one_of: e("at most one of {names}", { names: OwnText }),

@@ -126,3 +126,26 @@ export const closingDead = (looks: Looks = LOOKS) => ({
     });
   },
 });
+
+// Where only this computer or the one at the other end of a cable answers.
+const near = /^(?:127\.|169\.254\.|::1$|fe[89ab])/i;
+// Those the system makes for virtual computers and containers, which reach only
+// them.  `bridge0` joins a Mac's own sockets, so it isn't one.
+const inside =
+  /^(?:bridge\d{3}|vmenet\d+|docker\d+|br-[\da-f]{12}|veth[\da-f]+|virbr\d+|vnet\d+|vEthernet \((?:WSL.*|Default Switch)\))$/;
+/**
+ * The network connections the computer has now, by the system's names for them,
+ * such as `en0`, `utun4` or `Ethernet 2`: those that lead anywhere.
+ */
+export const connectionNames = (all = os.networkInterfaces): ReadonlyArray<string> => {
+  try {
+    return Object.entries(all())
+      .filter(
+        ([name, its]) =>
+          !inside.test(name) && its?.some((a) => !a.internal && !near.test(a.address)),
+      )
+      .map(([name]) => name);
+  } catch {
+    return []; // as in a sandbox that blocks the call
+  }
+};

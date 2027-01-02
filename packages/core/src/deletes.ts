@@ -88,6 +88,9 @@ const patchDeletes = (
             ...(patch["key"] === null ? [["key"]] : []),
             ...(patch["address"] === undefined ? [] : [["address"]]),
           ];
+    // What was changed in a finished file of it is written over.
+    case "torrent":
+      return patch["mend"] === true ? [["mend"]] : [];
     // Whatever its parts: even the profiles, a Restore away each, go as many
     // at once.
     case "reset_arroxy":

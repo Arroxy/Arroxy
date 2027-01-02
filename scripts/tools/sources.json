@@ -1799,12 +1799,12 @@
     ]
   },
   "aria2-next": {
-    "version": "3.1.5",
-    "note": "aria2-next's repository at its v3.1.5 tag, which holds the source of every library linked into it, with its changes to them, under third_party/; packaging/ and .github/workflows/release.yml are the recipe.",
+    "version": "3.1.5-2",
+    "note": "Arroxy's fork of aria2-next at its v3.1.5-2 tag, which holds the source of every library linked into it, with its changes to them, under third_party/; packaging/ and .github/workflows/release.yml are the recipe.",
     "items": [
       {
-        "git": "https://github.com/AnInsomniacy/aria2-next.git",
-        "commit": "86d0a1b18eb0637bf299ac45b37952b34ddff038",
+        "git": "https://github.com/Arroxy/aria2-next.git",
+        "commit": "2d3c9c665c84d47b7dcf5d1547044cc070b14b68",
         "path": "aria2-next"
       }
     ]

@@ -18,7 +18,7 @@ import { openFresh } from "./fresh.ts";
 
 type Obj = { readonly [k: string]: unknown };
 const KEY = "sk-pretend-0123456789";
-const person: By = { session: "s", agent: false, here: true };
+const person: By = { session: "s", client: "renderer", agent: false, here: true };
 
 /** A server that notes every request; `reply` gives its status and body, by the path. */
 const serve = (reply: (path: string, key: string | undefined) => readonly [number, unknown]) =>

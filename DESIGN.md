@@ -494,7 +494,7 @@ The whole sentence ("Replaces Built in: 1080p", "Built into 1080p video") and wh
 Each layer colour reaches 4.5:1 as text on the page in both themes, so the same token colours the source words and the 1 px stripe at a row's start.
 
 **A site's profile is violet.**
-Where the profile shown is a site's, the add bar's profile tile, Watch's picker with its chip naming the site, the Per link button and the profile the Sites screen names for a site wear `site`, a violet ring and words.
+Where the profile shown is a site's, the add bar's profile row, Watch's picker with its chip naming the site, the Per link button and the profile the Sites screen names for a site wear `site`, a violet ring and words.
 Violet is the hue of your changes to a profile: both are a profile you chose to keep, while the primary blue marks this download and the actions, and a pick for this download only stays grey.
 It is a token of its own holding `layer-profile`'s values, so the two can part without a search through every violet.
 The words always come with it: the chip names the site, and so does the line under the add bar.
@@ -713,6 +713,20 @@ Under the site's limits there stands what the site answered lately, the newest f
 The step a download stands at, and the limit that holds it, wear the accent: they mark the place, not that it runs.
 Only a file's bar and a time left draw again as files move, since thousands may wait.
 Why: the cards say what each download waits for, never who goes before it, nor that one closed site holds two hundred.
+
+**Torrents have a page of their own, made simpler than Downloads.**
+It has no add panel: nobody adds torrents all day, and the apps people know them from have a button.
+The list stands as Downloads' does, what needs the person and what runs on top, then what ended, by day; those being shared are a section of their own, as they go on for hours with nothing to do.
+A row says in one line why it is slow or stuck, and has the one button that mends it.
+It opens as a table, unlike Downloads, where there are 45 rem for it: who comes from another torrent app looks for one. It is Downloads' table with columns of its own, and its headings order each group by itself. What moves each second, such as the speed, is ordered as the heading is pressed and stays so until the next press.
+A torrent's details stand under the list, as those apps have them and since the table needs the width; a button on them moves them beside it, and in less room they are a page.
+The first visit asks two questions in the page's place, where torrents are saved and what happens after the download, each with its answer picked already; until Done there is no way to add one there, and those that run already show under the questions.
+Why: a torrent uses the person's connection after they think it is over and shows their address to others, which no other download does, so they hear of it before the first one they add there.
+Ruled out: steps, since first start is the only flow in steps; and holding torrents that come from elsewhere until the questions are answered, as what Arroxy ships holds for them.
+Downloads says in one line how many torrents go on, with a button to their page, and has no rows of them; the line is hidden from its own menu or in Settings. Until the two questions are answered it also says what happens after the download, since a torrent may come by a paste there, the command line or an agent.
+How all torrents run is in Settings under a heading of its own, in ten short pages by what a person comes with (where, sharing, speed, connection and so on), all of them found by typing "torrents"; what one torrent does otherwise is in its details.
+Where the connection and the proxy picked leave torrents no way out, Settings says so under them, and a torrent held up by it has a button that leads there.
+The page says peers and seeds, as every torrent app does; the questions say people, which explains them.
 
 **Rows in view keep their place** when a download joins, ends or goes above them.
 At the very top nothing is held, so a new download shows at once; nor while the person scrolls, nor as another sort or filter starts from the top.
@@ -990,7 +1004,7 @@ Why: when fields, selects and toggles took the buttons' pill too (the `base-rhea
 - Every item of a ⋯ menu starts with its verb's icon, the one that verb has wherever it shows, an action's button and a row's own button included (`components/action-icon.tsx`, by the action's code): a column of marks lets the eye find a verb without reading the list, and one icon per verb is learned once.
 - A row's ⋯ menu begins with what it acts on, small and on one line: the download's or the list's name, or how many downloads.
   Why: the menu covers part of its row, and in the table the name is at the other end of a wide line, while Remove and Move to trash are in it.
-- Making a value your default, or several, is a bookmark, wherever it stands: the pin is a pinned choice's alone, so each means one thing.
+- Making a value your default, or several, is a bookmark, wherever it stands: a pin keeps something within reach, a choice in every editor or a profile on the add bar, and never changes what a download makes.
 - The one exception is a service's or app's own mark, where a row or a button is about that service or app (About's GitHub, Discord and Telegram, the sidebar's Discord and Telegram, the browser tab of first start's demonstration, drawn as a browser draws one, and Agents' Add to an app buttons and its list of coding agents):
   Lucide has no glyph for a brand, so it is the single-colour mark, 16 px, in the text's colour: muted in a row, the label's on a button.
 
@@ -1016,9 +1030,8 @@ A status never looks like a button, and an editable field never looks disabled.
 Why: a file has no picture to wait for, and the icon says what it is before its name is read.
 
 **The add bar's tiles are the one place a button grows.**
-Under the paste box, the buttons that start a download (Download; or This video and The playlist; or One video and A playlist) are 48 px tiles with an 8 px radius, sharing the bar's width with the profile's tile, which is as tall and opens its picker from anywhere on it.
-It shows "Profile" in small words over the profile's name, inside a field's border, so it reads as what the download is made with, never as one more way to download.
-Choose first…, Several links and Just this once are 32 px outlined tiles with a chevron, sharing the row beneath them whatever the box holds, so no link moves them; where the profile's tile stands beside Download, Just this once is under it and as wide; for a finger it is 36 px.
+Under the paste box, the buttons that start a download (Download; or This video and The playlist; or One video and A playlist) are 48 px tiles with an 8 px radius, sharing the bar's width.
+Choose first…, Several links and Just this once are 32 px outlined tiles with a chevron, sharing the row beneath them whatever the box holds, so no link moves them; for a finger they are 36 px.
 In a narrow bar the three give up their chevrons together, and in a narrower one their icons, so their words stay whole.
 A tile holds its icon, its title and, when it has a menu, its ▾.
 Words typed in place of a link turn the box's link icon into a magnifier and the Download tile into Search, which names the site and the words; its ▾ picks another site, which is searched at once.
@@ -1028,9 +1041,19 @@ which part of a list it takes, that it makes another copy of what you have, or l
 For one plain video, or a list taken whole, there is none.
 Every other button keeps the 32 px and the full rounding of Layout and Shapes.
 Why: adding a link is the app's one everyday job and the bar its front door, so its first press gets the biggest target, in the shape old Arroxy's users know; two tiles of one size side by side read as two ways to take the link, a video or its list, not an action and an extra; and a tile keeps its place and size while late facts change only its label (No button waits).
-The profile is picked for most links and decides what Download makes, so it is the one other thing as tall.
+The profile is picked for most links and decides what Download makes, so its row is the one other thing as tall.
 While the box is empty, Download is grey (`foreground` at 7%, `muted-foreground` words) and not a faded blue, and turns blue as a link comes: the bar's one colour is on the next step.
 Ruled out: the profile and Just this once in one box beside Download, 24 px each, where the button used daily was no bigger than the one used now and then, and most of the box took no press.
+
+**The profile has a row of its own**, under the download tiles at every width and as tall, inside a field's border, so it reads as what the download is made with, never as one more way to download.
+It holds this device's own profile first, then up to three quick profiles the person pins, and the arrow that opens the picker with every other; the one in force is lit.
+A press picks for the links at hand, as the picker does; the lit one pressed again goes back to what they had, and the next links start at the own profile again.
+A profile in force that has no place, such as a site's or one picked in the picker, takes the last place while it is, so no place moves.
+The pin stands beside each profile in the picker and in Profiles' list, lit where it is on and otherwise shown as the row is pointed at, or always to a finger; the own profile, which is always there, needs none, and neither has Per link's picker, which lists sites.
+With no quick profile the row is one tile, "Profile" in small words over the name, which opens the picker from anywhere on it.
+Where the bar is narrow the places give up their icons, and in a narrower one their words are smaller; a long name takes two lines.
+Why: most people move between two or three profiles, and the picker makes each change three presses.
+Ruled out: the quick profiles beside Download, whose row holds one, two or no tiles as the link asks, so they would move or shrink with each link; a download button for each, which makes the bar's one blue action several; and the last ones used in place of pinned ones, whose places change under the hand.
 
 **The add bar's box is where a new person starts, so it reads as a box at first sight.**
 It has a field's frame, 44 px tall with an 8 px radius, `background` inside it and the focus ring round the whole of it, and its hint is in `foreground`.

@@ -26,6 +26,7 @@ it.skipIf(process.platform === "win32")(
       { by: "installing_with_flatpak", id: FLATPAK_ID, app: "/app/main/arroxy-app" },
       files,
       { version: "1.0.0", date: "2026-01-01" },
+      false,
     );
     const bin = path.join(dir, "bin");
     fs.mkdirSync(bin);
@@ -66,3 +67,29 @@ it.skipIf(process.platform === "win32")(
     });
   },
 );
+
+it("the Flatpak's launcher says it opens magnet links and torrent files only where torrents are served", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-fp-"));
+  onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const app = path.join(dir, "app");
+  fs.mkdirSync(app);
+  const launcher = (torrents: boolean) => {
+    const files = path.join(dir, `files-${torrents}`);
+    stageFlatpak(
+      app,
+      { by: "installing_with_flatpak", id: FLATPAK_ID, app: "/app/main/arroxy-app" },
+      files,
+      { version: "1.0.0", date: "2026-01-01" },
+      torrents,
+    );
+    const text = fs.readFileSync(
+      path.join(files, "share", "applications", `${FLATPAK_ID}.desktop`),
+      "utf8",
+    );
+    return text.split("\n").filter((l) => /^(MimeType|Exec)=/.test(l));
+  };
+  expect([launcher(false), launcher(true)]).toEqual([
+    ["Exec=arroxy.sh %U"],
+    ["Exec=arroxy.sh %U", "MimeType=x-scheme-handler/magnet;application/x-bittorrent;"],
+  ]);
+});

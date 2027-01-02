@@ -18,6 +18,35 @@
 !define LOGIN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
 !define LOGIN_KEPT "StartAtLogin"
 
+; What the app opens, which it registers once the person asks for it
+; (`opener.ts`, REGISTERED): an uninstall takes it away, so no app that is
+; gone stands in Windows' Default apps.  An update keeps it, and so does old
+; Arroxy's installer, which runs this as an update does: what was chosen then
+; opens old Arroxy, which does nothing with it, until an uninstall.
+!macro forgetWhatItOpens
+  ; The kind itself goes only where the app registered, and while it holds
+  ; nothing but its name, as the app made it: another app that opens magnet
+  ; links keeps what it has in there.
+  ReadRegStr $0 HKCU "Software\Classes\Arroxy.Magnet" ""
+  ${if} $0 != ""
+    EnumRegKey $0 HKCU "Software\Classes\magnet" 0
+    ${if} $0 == ""
+      EnumRegValue $0 HKCU "Software\Classes\magnet" 1
+      ${if} $0 == ""
+        ReadRegStr $0 HKCU "Software\Classes\magnet" ""
+        ${if} $0 == ""
+          DeleteRegKey HKCU "Software\Classes\magnet"
+        ${endIf}
+      ${endIf}
+    ${endIf}
+  ${endIf}
+  DeleteRegValue HKCU "Software\RegisteredApplications" "Arroxy"
+  DeleteRegKey HKCU "Software\Arroxy\Capabilities"
+  DeleteRegKey HKCU "Software\Classes\Arroxy.Magnet"
+  DeleteRegKey HKCU "Software\Classes\Arroxy.Torrent"
+  ClearErrors
+!macroend
+
 ; Ends the install, touching nothing, where a drive lacks the room for it,
 ; and says how much it needs.  Without this the old Arroxy is removed first,
 ; and the copy that then fails is taken for a running Arroxy
@@ -279,6 +308,7 @@
     System::Call 'Kernel32::SetEnvironmentVariable(t "ELECTRON_RUN_AS_NODE", n)'
     DeleteRegValue HKCU "${WINGET_KEY}" "${WINGET_VALUE}"
     DeleteRegValue HKCU "${WINGET_KEY}" "${LOGIN_KEPT}"
+    !insertmacro forgetWhatItOpens
     DeleteRegKey /ifempty HKCU "${WINGET_KEY}"
   ${endIf}
   DeleteRegValue HKCU "${LOGIN_KEY}" "${APP_ID}"

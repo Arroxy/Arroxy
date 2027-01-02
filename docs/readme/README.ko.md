@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 0cb384145afe19eb0dd476faa1ba272de9cf4c3d. -->
+<!-- Translated from README.md at d5e8cd774b6d48778cc8b67eff8e5653c6d27d32. -->
 
 <div align="center">
 
@@ -859,7 +859,7 @@ Arroxy는 사용자가 지정한 것을 다운로드합니다. 다운로드할 �
 
 Arroxy는 자유 소프트웨어이며 보증 없이 제공됩니다. 법이 허용하는 범위에서, 개발자는 사용자가 Arroxy를 어떻게 사용하는지에 대해 법적 책임을 지지 않습니다. 전체 내용은 [라이선스](../../LICENSE)(AGPL 제15조~제17조)에 나와 있습니다.
 
-첫 다운로드 전에 Arroxy가 이 내용을 짧게 보여 주고 **이해했습니다**를 눌러 달라고 요청합니다. 누르기 전까지 새 다운로드는 대기합니다. 터미널에서는 `arroxy terms`로 내용을 보고 답할 수 있습니다. 서버에서는 Arroxy가 실행되는 환경에 `ARROXY_TERMS=understood`를 설정하세요. 업데이트하기 전에 미리 설정해도 됩니다.
+창에서 첫 다운로드를 하기 전에 Arroxy가 이 내용을 짧게 보여 주고 **이해했습니다**를 눌러 달라고 요청합니다. 누르기 전까지 창에서 추가한 다운로드는 대기합니다. 터미널, 스크립트, 서버 또는 AI 에이전트에서 추가한 다운로드는 바로 시작되며, 이 이용 조건을 알리는 짧은 안내가 한 번만 표시됩니다. `arroxy terms`를 실행하면 터미널에서 내용을 볼 수 있습니다.
 
 Arroxy는 [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl), [FFmpeg](https://ffmpeg.org)를 기반으로 만들어졌습니다. 이름 목록에 맞는 동영상을 찾는 방식은 [spotDL](https://github.com/spotDL/spotify-downloader)의 아이디어를 참고했지만, 코드는 전혀 가져오지 않았습니다.
 

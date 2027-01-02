@@ -2457,10 +2457,11 @@ const copies = defs.filter((d) => /_\d+$/.test(d));
 check("no identified schema is defined twice", copies.length === 0, copies);
 // A schema that grows with the number of choices, such as a coded thing
 // left unnamed inside each one, reached 22 MB: the whole served document
-// stays small enough for one frame.  It was 2.50 MB on 27 December 2026.
+// stays small enough for one frame.  It was 2.50 MB on 27 December 2026, and
+// 2.84 MB with the settings of torrents, each of which takes some 4 KB.
 check(
-  "the served document stays under 2.8 MB",
-  JSON.stringify(served()).length < 2_800_000,
+  "the served document stays under 3.2 MB",
+  JSON.stringify(served()).length < 3_200_000,
   JSON.stringify(served()).length,
 );
 for (const id of [

@@ -4,7 +4,7 @@ The rules that span modules, one section per subject: each rule with its reason 
 A rule about one module is in that module's interface comment instead, and the reason for a big, hard-to-reverse choice is in `docs/adr/`.
 Code that depends on a rule here names its section, as `(ARCHITECTURE.md, Lists)`; rename a section only together with the comments that cite it.
 
-A few rules describe features designed but not built yet, such as subscriptions, seeding, live recording and pairing a device; until one is built, the core refuses its calls as `not_built`.
+A few rules describe features designed but not built yet, such as subscriptions, live recording and pairing a device; until one is built, the core refuses its calls as `not_built`.
 
 ## Modules
 
@@ -69,7 +69,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Once every file is hashed, the delivery is Library's (`library.ts`, "Deliveries Library carries out on its own"), which no task's Cancel or Remove stops, so Cancel ends the task at once with the file counting as delivered, Remove goes at once, and the task's work folder stays until the files land.
   A restart while the earlier epoch's files still land waits for them.
   Each delivered file of an item that came from the web carries the mark browsers add to their downloads (`host.ts`, "Marks files as downloaded from the internet"), and a file from the user's own disk none (`library.ts`, "The link whose files are marked").
-  Why: a file the user's apps take away breaks no later step, a seeded torrent costs its size once, and no Cancel, Remove or crash leaves a file in the user's folder that the library never recorded; and the OS warns before running a downloaded program or a document's macros, wherever the user opens it.
+  Why: a file the user's apps take away breaks no later step, and no Cancel, Remove or crash leaves a file in the user's folder that the library never recorded; and the OS warns before running a downloaded program or a document's macros, wherever the user opens it.
 - **A premiere, which its offer marks as a video the site serves whole once it ends, is held until then and fetched as a video, never recorded live.**
   Why: a premiere the laptop woke late for still arrives whole.
 - **A choice no engine honors for this item becomes a notice, not a failure;** a choice with nothing to act on, such as a video quality for an image post, is silent.
@@ -161,7 +161,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: removing never fails nor changes what a subscription downloads.
 - **Settings, profiles and subscriptions live in the core, typed in the contract** (`docs/adr/0009-choices-in-layers-kept-in-the-core.md`); a file is only a way in or out, through the contract.
   Profiles and subscriptions keep a key, chosen or generated and never changed.
-  What changes how the core downloads, the user's defaults included, is global; a device's own preferences, such as its active profile or theme, are per device.
+  What changes how the core downloads, the user's defaults included, is global; a device's own preferences, such as its active profile, quick profiles or theme, are per device.
   The clients proving themselves with the daemon's own token are one device, and each paired device is another.
 - **A client keeps only what it needs while it has no session,** such as window bounds and a copy of its language and theme, which the core's values replace whenever a session opens.
   Why: the screens shown while the daemon starts or has failed already use the user's language and theme.
@@ -1280,6 +1280,48 @@ What Arroxy makes of what a video says: a transcript from its sound, a translati
   Over plain http to another computer, anyone on the way can read them too, and on another network they go to whatever answers at that address: the core says of which service that holds (`unencrypted`), and each client tells the person before a key is typed.
 - **A module that owns a kind of record meets the front by one interface** (`owned.ts`): the front decodes, pages and reports, and the module knows none of that.
 
+## Torrents
+
+What Arroxy downloads from other people by BitTorrent and shares with them, in `packages/core/src/torrents/`. A release leaves all of it out until the area `torrents` is turned on (`areas.ts`, `areasOff`).
+
+- **A torrent is a record of its own, no task** (`docs/adr/0018-a-torrent-is-a-record-of-its-own.md`).
+  An edit of a new `torrent` ref makes one, and an `add` hands on to it each magnet link and each address of a torrent file among its inputs; of the add's choices, a torrent takes the folder alone, and an add with a start time takes no torrent.
+  The same torrent given again joins the one there is.
+  Its files are no result: the Library takes nothing in from where torrents lie, not even by a person's pick, as moving or changing such a file would end its sharing.
+- **What is wanted is stored first, and one place makes what runs match it** (`torrents.ts`, `settle`).
+  Why: a crash between the two loses nothing, and a pause, a start and a changed setting all go the same way.
+- **One program runs all torrents, and only while one of them needs it** (`program.ts`).
+  It is a tool like any other, pinned and updated as they are; the interface to it is the engine package's `swarm.ts`, which names no program.
+- **Moves to another drive go one at a time for each drive, and only with room for all of it** (`torrents.ts`, `turnOf`).
+  One that waits is downloaded and shared where it is, and lets a smaller one pass; a move within a drive is another name, and waits for nobody.
+  Why: a hundred moved at once would fill the drive, and then fail together.
+- **A category is a record of its own, a tag only a word on a torrent** (`categories.ts`).
+  A torrent's own way of sharing holds before its category's, and that before the settings'.
+  Removing a category writes its way of sharing into each torrent that had none, so nobody's sharing ends by it, and notes that it did: until the next start an Undo brings the category back and takes that away again.
+  Ruled out: categories in a setting, where one write could lose them all.
+- **No way out, no torrent.**
+  The program is tied to the connection the person picked, or to their route, at its start; another way ends it first and starts it anew, and one it can't keep to, such as an HTTP proxy, holds every torrent with the reason.
+  Why: a torrent tells strangers the computer's address, so going out another way for a moment is what the person picked a way against.
+  Ruled out: changing the way of a running program, which leaves the connections it has open.
+- **What a stranger wrote is read by Arroxy first, and the program gets only what Arroxy wrote anew** (`torrentFile.ts`, `torrentLinks.ts`).
+  A file's name is made one this computer takes; each file is made by Arroxy, empty, under a name nothing has, before the program writes to it; and no torrent goes to, or makes by its own name, a folder the computer starts programs from (`places.ts`, `start-places.ts`).
+- **What the system hands the app to open is asked about, always** (the shell's `outside.ts`, the window's `view/outside.ts`).
+  A magnet link or a torrent file that a browser or a file manager opens waits for the person in the window that adds a torrent, one at a time, also where they have a paste start at once; the app keeps it until the page says they were asked.
+  Nobody is asked what a link holds before a press, and a press too soon after the next one shows is no answer to it.
+  Why: any web page can have a link opened, a look at it tells strangers the computer's address, and a second press would otherwise take what nobody has seen.
+- **Only the person makes Arroxy the app for magnet links and torrent files.**
+  The app registers nothing at a start or an install. Asked in Settings or by
+  the one line on the Torrents page, it turns a switch where the system lets an
+  app (macOS for links, Linux by `mimeapps.list`), and on Windows registers what
+  it opens and shows the system's page, where the person chooses; the
+  uninstaller takes that away (`packages/shell/src/opener.ts`). Only
+  the Mac app and the Flatpak say by themselves what they open, as nobody could
+  choose them otherwise, and only once a release serves torrents: where no app
+  was chosen, such a system may pick Arroxy. An AppImage's menu entry never says
+  it, since the person's choice in `mimeapps.list` is enough.
+- **An agent isn't given what is the person's own, and doesn't decide it:** it sees neither the trackers' addresses, which may hold a key of theirs, nor those of the people a torrent is connected to, and it changes no trackers, deletes no files for good, and changes the way out only with the person's yes.
+  Where the host shows forms, the person is asked before a torrent's files go to the trash.
+
 ## Library types
 
 - **A library type says what the user is building:** Channels, Music, Podcasts, Shows, Films, Courses, Manga and comics, Books and audiobooks, Pictures, Files, or General as the fallback.
@@ -1366,7 +1408,7 @@ What Arroxy makes of what a video says: a transcript from its sound, a translati
   The engine only names what it left and, for a stream, how many pieces its file holds (`Downloader.leaves`).
   A step's file is flushed before it is recorded or named as finished. Library flushes it again before it takes its place, since on Windows another program may have held it, and keeps a person's old file beside the new one where another program holds that one all along.
   What an engine keeps across tasks, such as a server or a warm tool, lives in a scoped layer held while tasks need it, with one warm instance per identity and route.
-  Everything a user chooses is known when the probe ends, so a torrent's probe fetches its metadata.
+  Everything a user chooses is known when the probe ends.
   Why: Tasks owns each task's state (`docs/adr/0005-engines-are-calls-core-owns-tasks.md`), and notes that live and die with their partial files never disagree with them, as a copy in the database could, and a 10,000-post gallery doesn't start a process per post.
 - **A downloader never goes on from another file or another version of it.**
   Before it goes on from what a stopped fetch left of a whole file, it compares that with what the link serves now, and once more when the file is whole, since a tool goes on by itself after a dropped connection (`sameFile.ts`).
@@ -1444,7 +1486,7 @@ What Arroxy makes of what a video says: a transcript from its sound, a translati
   A page's look-up that ends at a video another known site refuses for who asks, as for age, goes on in the same step as a look-up of the video's own link, so that site's sign-in is asked for and neither site gets the other's.
   An item's id is the site's id for what it serves, such as a post, not a media file, as `recognize` names it from the item's own link, or, where the site rules say that link names the item only by a name its owner may change, as a SoundCloud track's slug, the site's own id its downloader reports beside it (`Offer.siteId`); an adapter's tool ids stay inside the adapter.
   Known sites list their hosts in the site rules, which say how each site's pages, accounts and share links are keyed (`sites.ts`, "Site rules").
-  Arroxy's own sites are the fixture site, the local site and BitTorrent; the fixture site, with its downloader, exists only in a dev or test core, which its start's `--fixture-site` makes one, so a user's core reads its links and its key as any other host's.
+  Arroxy's own sites are the fixture site and the local site; the fixture site, with its downloader, exists only in a dev or test core, which its start's `--fixture-site` makes one, so a user's core reads its links and its key as any other host's.
   Why: an embedded video is its own site's business, and one function in the site rules decides identity, so two adapters can't disagree on it (`docs/adr/0010-items-keyed-by-site-id.md`).
 - **A listed row may carry its own id at its site,** such as a feed episode's GUID, which keys its entry and its item where the site rules say, rather than the link it gives, and the entry's task knows its item by that key.
   Why: a feed that moves an episode's file to another host still lists the same episode.
@@ -1852,7 +1894,7 @@ What Arroxy makes of what a video says: a transcript from its sound, a translati
   A call over a set's action reaches only the tasks its read counted that still stand as read, skipping the rest with why (`tasks.ts`, "A set's reach"); an ended list's own actions reach what is under the list when sent (Waits, "An ended list's record").
   A selection is a set of keys, and a whole view is its filter.
   What each verb writes is in that table too (`verbs.ts`, "What a verb writes"); Pause downloads and Resume downloads are `want: paused` and `want: go` on the queue, a switch rather than a verb on tasks,
-  Resume all is `want: go` on every task paused by itself and on every paused add of a task it lets go, Resume add is `want: go` on a task's paused add, and Seed again, with torrents, is `retry` on the done task.
+  Resume all is `want: go` on every task paused by itself and on every paused add of a task it lets go, and Resume add is `want: go` on a task's paused add.
   Why: a stale button, such as Resume on a task another client cancelled, is skipped, no two clients map a verb differently or decide what it means across a selection, "Cancel 30" never reaches a 31st task, and an older client never drops a field a newer core put in a call.
 - **A write that takes a list past what the person saw needs their yes past 1,000 entries: a list's answer, Accept and Add without starting included, and Download the rest.**
   Each such action carries its size (the contract's `Size`, whose comment says what each field means), with `ask` past 1,000 or with no count; a client reads the downloads from it and never decides itself which entries are skipped, and the 1,000-entry guard reads `count` alone.
@@ -2185,7 +2227,7 @@ Everyone means the window, on a line at the top of Downloads, under All, unless 
 | **Arroxy can now bring over more** (`old_data_asks`)                                                                        | Everyone                                                                                                                                                                                                                                                                       | The first answer left Explore's sign-ins undecided, or came in a release that couldn't bring them or old downloads      | Its answer; for the sign-ins, one given on the core's own computer                                             | No; `old_data_came` then says what came, until dismissed, and once more if something then fails, or comes over after all |
 | **Where should downloads go?** (`download_folder_unanswered`)                                                               | Everyone; in the window, a step of first start                                                                                                                                                                                                                                 | The first run, unless the import brought old Arroxy's folder                                                            | An answer, or any device finishing or skipping first start                                                     | No                                                                                                                       |
 | **Open Arroxy when you log in?** (`start_at_login_unanswered`)                                                              | Everyone; in the window, a step of first start                                                                                                                                                                                                                                 | The first run, where a login can start Arroxy                                                                           | An answer, or any device finishing or skipping first start                                                     | No                                                                                                                       |
-| **Read what Arroxy is for** (`terms_unanswered`)                                                                            | Everyone; in the window, a page of its own over everything, or first start's last step before Done                                                                                                                                                                             | The first run, and the first run of a version that asks on a computer that had Arroxy before                            | I understand, in any client but an agent's, or `ARROXY_TERMS` where a server's owner sets it                   | No                                                                                                                       |
+| **Read what Arroxy is for** (`terms_unanswered`)                                                                            | A person's own client only; in the window, a page of its own over everything, or first start's last step before Done                                                                                                                                                                             | The first run, and the first run of a version that asks on a computer that had Arroxy before                            | I understand there, `arroxy terms`, or `ARROXY_TERMS` where a server's owner sets it                   | No                                                                                                                       |
 | **Allow anonymous usage reports?** (`usage_reports_unanswered`)                                                             | Everyone; in the window, a step of first start too                                                                                                                                                                                                                             | The first run where the law wants a yes first or the place is unknown, or later, when a newer tools list adds the place | Allow, Don't allow, or the switch in Settings                                                                  | Only after a yes given before reports said what was used (`usage_reports_uses_unanswered`)                               |
 | **Anonymous usage reports are on** (`usage_reports_on`)                                                                     | Everyone                                                                                                                                                                                                                                                                       | The first run in the United Kingdom and Switzerland                                                                     | Keep them on, Turn usage reports off, or the switch in Settings                                                | Only after a yes given before reports said what was used                                                                 |
 | **Enjoying Arroxy? Tell us what works and what doesn't** (`feedback_ask`)                                                   | A person's own client only; in the window, a card in the sidebar, or a line in Downloads while the sidebar is closed                                                                                                                                                           | The 10th finished download, the 100th, then every 100th                                                                 | Not now, or feedback sent, also up to 30 days before it comes                                                  | Yes, at each next milestone, without end                                                                                 |
@@ -2216,26 +2258,31 @@ Everyone means the window, on a line at the top of Downloads, under All, unless 
 | **Arroxy's core isn't answering, or couldn't start**                       | A dialog, and the window's starting screen with the same buttons | The app can't reach its core                                                                                | Its buttons; for a core that hung, also its answering again | Each time it happens                                                                                       |
 | **Usage reports wait for an answer, or are on**                            | One line in a terminal, after the first `arroxy add` of a day    | While one of the usage reports notices above stands                                                         | An answer to that notice                                    | Each day until then                                                                                        |
 
-- **One question holds new downloads: whether a person has read what Arroxy is for** (`terms.ts`; the text is the client package's `terms.ts`).
-  Until a person has once said "I understand", a download added since waits (`terms_unread`), wherever it came from: the window, a terminal, a script, a server or an agent.
+- **One question holds what the window adds: whether a person has read what Arroxy is for** (`terms.ts`; the text is the client package's `terms.ts`).
+  Until a person has once said "I understand", a download added since in the window waits (`terms_unread`), as does one from the app's tray or hotkey or from the phone web app, which shows the same page.
   It is taken and looked up, so none is lost and what would fail it shows then; the steps that make something wait, as before a start time, and nothing but the answer passes them, neither Start now nor Try now.
   Tasks answers this hold itself, beside a start time's, so a step that waits never reaches its site's gate.
   What was added before the core first asked goes on, with what a list added then still finds (`host_heartbeat.terms_since`): a person was told nothing of a wait when they added it.
-  A link that was only looked up by then is new once it is downloaded, by its add's Download or its own answer (`tasks_adds.taken`).
+  A link that was only looked up by then is new once it is downloaded, by its add's Download or its own answer (`tasks_adds.taken`), and counts as added by the client that took it (`taken_client`).
   What works on a file the person has, such as a conversion, its subtitles or its transcript, is no new download and goes on.
-  The add's report carries the queue's notice too, so a script or an agent that never reads the queue hears why nothing starts.
-  Following a list isn't built; once it is, the entries it finds wait like every new download, however old the following.
-  The answer is the setting `terms`, one for the whole core, kept with when it came, which text it was given to (`TERMS`) and through which client.
+  Following a list isn't built; once it is, the entries it finds wait like every download of the client that followed it, however old the following.
+- **What any other client adds starts right away, and the note says once what using Arroxy means** (`terms_note`).
+  The core tells them apart by the client each add keeps (`tasks_adds.client`), by a list of the clients that show the page, so a new kind waits only once it has the page and is added: the CLI, an agent, the browser extension and a chat bot never do.
+  Read as each step is offered, the rule also starts what an earlier core left waiting.
+  The note comes with the report of the first add by each such kind of client, while nobody has answered: an agent reads it among the report's notices, with nothing to answer, the CLI prints it on stderr, or has it in the report with `--json`, and a client still to come shows it in its own way.
+  The daemon's log has it once too, for whoever runs a server.
+  `host_terms_noted` keeps who had it, so neither a restart repeats it nor an agent that came first takes it from the person at a terminal; a script and a person there are one client.
+  Why: a person should know what Arroxy is for before its window downloads for them, and a notice nobody has to press is one nobody reads; but a script, a server or an agent has nobody at hand to press anything, so a wait there only breaks what worked.
+- **The answer is the setting `terms`,** one for the whole core, kept with when it came, which text it was given to (`TERMS`) and through which client.
+  Any client but an agent's gives it, the window's page or `arroxy terms`, and so does `ARROXY_TERMS=understood` in the core's environment, which an older core ignores; from then on nothing waits and no note comes.
   It stays on the computer: no usage report, count or mark tells of it, the diagnostics leave out that it is missing, and Reset Arroxy keeps it.
   An agent can't give it: over MCP the write is skipped as `terms_unconfirmed` without `termsOk`, which the adapter sends only for a person's yes to a form that holds the whole text; where the host shows none, the skip names `arroxy terms`.
-  Whoever runs a server gives it with `ARROXY_TERMS=understood` in the core's environment, which an older core ignores, so it can be set before the update; the log says at each start that new downloads wait, while they do.
   No button and no printed command gives the answer without the text: the window covers itself with the page, and the command the CLI prints for it is the one that shows it.
-  `TERMS`, the number of the text, is kept so that a change of its meaning can ask again, in the window alone, so no script or server that agreed once stops; nothing asks again yet.
-  Why: a person should know what Arroxy is for before it downloads for them, and a notice nobody has to press is one nobody reads.
+  `TERMS`, the number of the text, is kept so that a change of its meaning can ask again, in the window alone; nothing asks again yet.
   Ruled out: a check in Sites or its gate, which knows a site's reasons and not who asks; a mark on each download, for which an update would write every row; and an answer per device, which a server has none of.
 - **Nothing else waits for an answer.**
   Until one comes, downloads go to their usual folders, nothing starts at login, nothing comes over from old Arroxy but its no to usage reports, and where reports ask first, none is sent before the first answer.
-  Why: a person who came to download one thing gets it, and a core on a server with nobody to answer works once its owner has answered the one above.
+  Why: a person who came to download one thing gets it, and a core on a server with nobody to answer works.
 - **First start goes first, and the import goes first in it.**
   First start covers the window, so none of the window's lines, cards and bars above shows until it ends, but the language offer, which is part of it.
   While the import's question is open, the folder, login and usage reports questions are held back, since the import may bring the folder and a no to reports; what is still open comes in the same record as its answer.

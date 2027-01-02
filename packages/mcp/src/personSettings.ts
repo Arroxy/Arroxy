@@ -1,5 +1,5 @@
 // What an agent changes only with the person's yes: how Arroxy
-// connects (`route`), whether usage reports go out (`usage_reports`), whether
+// connects (`route`, and `torrents.connection` and `torrents.proxy`), whether usage reports go out (`usage_reports`), whether
 // they have read what Arroxy is for (`terms`), limits that
 // ask a site for more than now (`other_sites`, a site's `gate`), a download
 // tried again as their account though its site is closed to that, and which
@@ -20,6 +20,7 @@ import { unwrap } from "./untrusted.ts";
 
 type Obj = { readonly [k: string]: unknown };
 const GATE = "limits";
+const CATEGORY = "torrent_category";
 const TASK = "try_with_account";
 interface Route {
   readonly _tag: string;
@@ -35,6 +36,8 @@ interface PersonSetting {
    * to those the skips name.
    */
   readonly bySite?: true;
+  /** Where the yes is to as many as the person was shown, by the skip's `count`. */
+  readonly byCount?: true;
   /** Whether a change needs that yes, where some need none. */
   readonly needs?: (patch: Obj) => boolean;
   /** Whether that yes would make the change skipped, where it may not. */
@@ -111,7 +114,47 @@ const limits: PersonSetting = {
   answers: () => ["Change them", "Keep them as they are"],
 };
 
+// Which way torrents go out by: the one a person ties to their VPN keeps their
+// own address from everybody in a torrent.
+const torrentWay = (reset: string): PersonSetting => ({
+  yes: "routeOk",
+  skip: "torrent_way_unconfirmed",
+  doing: "change which way torrents go out",
+  asks: (patch) => {
+    const to = patch["value"];
+    const one = (to as { readonly name?: unknown } | null | undefined)?.name;
+    return `An AI agent asks to change which way torrents go out. ${
+      typeof one === "string"
+        ? `Use only the network connection “${one}”?`
+        : to === "none"
+          ? "Use no proxy for them, whatever Arroxy's own route is?"
+          : reset
+    } Everybody in a torrent sees the address it comes from: your own, or your VPN's.`;
+  },
+  title: "How torrents connect",
+  answers: () => ["Change it", "Keep it as it is"],
+});
+
+// Another way of sharing that some torrents have reached already ends theirs at once.
+const torrentSharing = (of: string): PersonSetting => ({
+  yes: "sharingOk",
+  byCount: true,
+  skip: "sharing_unconfirmed",
+  needs: (patch) => patch["sharing"] !== undefined || patch["value"] !== undefined,
+  doing: "change what happens once torrents are downloaded",
+  asks: (_patch, { count }) =>
+    `An AI agent asks to change how long ${of} are shared. ${count === 1 ? "1 torrent" : `${String(count)} torrents`} would stop being shared at once.`,
+  title: "Sharing torrents",
+  answers: () => ["Change it", "Keep it as it is"],
+});
+
 const settings: { readonly [key: string]: PersonSetting } = {
+  "torrents.connection": torrentWay(
+    "Use any network connection, no longer only one you picked, such as your VPN's?",
+  ),
+  "torrents.proxy": torrentWay("Connect as Arroxy does, through its proxy where it has one?"),
+  "torrents.sharing": torrentSharing("torrents"),
+  [CATEGORY]: torrentSharing("the torrents of a category"),
   "tools.yt-dlp": tool,
   "tools.gallery-dl": tool,
   "tools.ffmpeg": tool,
@@ -151,8 +194,8 @@ const settings: { readonly [key: string]: PersonSetting } = {
     doing: "say that the person has read what Arroxy is for",
     asks: (patch) =>
       patch["value"] === "understood"
-        ? termsPlain(translator("en", catalogs), false)
-        : "An AI agent asks to forget that you have read what Arroxy is for. New downloads then wait until you say so again.",
+        ? termsPlain(translator("en", catalogs))
+        : "An AI agent asks to forget that you have read what Arroxy is for. Downloads you add in Arroxy's window then wait until you say so again.",
     title: "Your answer",
     answers: (patch) =>
       patch["value"] === "understood"
@@ -178,6 +221,7 @@ const keyOf = (item: Obj | undefined): string | undefined => {
   const ref = item?.["ref"] as Obj | undefined;
   if (ref?.["_tag"] === "gate") return GATE;
   if (ref?.["_tag"] === "task") return TASK;
+  if (ref?.["_tag"] === "torrent_category") return CATEGORY;
   const key = ref?.["_tag"] === "setting" ? ref["key"] : undefined;
   return typeof key === "string" && Object.hasOwn(settings, key) ? key : undefined;
 };
@@ -290,7 +334,8 @@ export const settingForm = (
       ref: batchOf(payload)[0]!["ref"],
       patch,
       revision,
-      ...(settings[key]!.bySite === true ? { sites: params["sites"] } : {}),
+      ...(settings[key]!.bySite === true ? { yes: params["sites"] } : {}),
+      ...(settings[key]!.byCount === true ? { yes: params["count"] } : {}),
     },
   ];
 };
@@ -313,19 +358,19 @@ export const answeredSetting = (payload: Obj, state: unknown, r: Response): Obj 
     ref,
     patch,
     revision,
-    sites = true,
+    yes = true,
   } = state as {
     readonly setting: string;
     readonly ref: Obj;
     readonly patch: Obj;
     readonly revision?: unknown;
-    readonly sites?: ReadonlyArray<string>;
+    readonly yes?: unknown;
   };
   if (r.action !== "accept" || r.content?.[fieldOf(setting)] !== "change") return undefined;
   const change = {
     ref,
     ...(revision === undefined ? {} : { revision }),
-    patch: { ...patch, [settings[setting]!.yes]: sites },
+    patch: { ...patch, [settings[setting]!.yes]: yes },
   };
   return { ...payload, batch: [change] };
 };

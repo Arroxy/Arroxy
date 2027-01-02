@@ -1,6 +1,6 @@
 // What Arroxy is for and what is up to the person: the text that has to be read
-// once before anything new downloads (the core's terms.ts), the same in the
-// window, the CLI and an agent's form.  A change of its meaning raises the
+// once before anything added in the window downloads (the core's terms.ts), the
+// same there, in `arroxy terms` and in an agent's form.  A change of its meaning raises the
 // core's `TERMS`, whose comment says what else it needs; a typo or a translation
 // doesn't.
 
@@ -33,9 +33,9 @@ export const termsHeading = (
   lead: termsText(t, updated ? "lead_updated" : "lead"),
 });
 
-/** The whole of it as plain text, for a terminal or a form. */
-export const termsPlain = (t: Translate, updated: boolean): string => {
-  const { title, lead } = termsHeading(t, updated);
+/** The whole of it as plain text, for a terminal or a form, which hold nothing up. */
+export const termsPlain = (t: Translate): string => {
+  const { title, lead } = termsHeading(t, false);
   return [
     title,
     lead,

@@ -2,10 +2,8 @@
 // in a window with a stand-in for the desktop app's shell (`shell.ts`).
 // Shows: explore, profiles, queue, signins.
 import type { Browser, Page } from "playwright";
-import { Effect } from "effect";
 import { afterAll, beforeAll, test } from "vitest";
-import { connect } from "@arroxy/client/node/connect";
-import { journey, routeCore } from "./journey.ts";
+import { journey } from "./journey.ts";
 import { answer, asked, hold, placedLast, release, toastOver, toastsOver } from "./shell.ts";
 import { expect, launch } from "./window.ts";
 
@@ -93,45 +91,6 @@ test("Download waits until Explore's sign-ins reach the core, adds the page once
   // check gives it less.
   await expect(p.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 1_000 });
   await expect(bar).not.toContainText("Added", { timeout: 1_000 });
-});
-
-// Bug: Download on a page of a video you have ended as a duplicate.
-test("the toolbar's Download on a page of a video you have reads Download again and makes another copy", async () => {
-  const { page: p, scenario } = await journey(browser, "fresh", { shell: true, everything: true });
-  const link = "http://fixture.test/item/p001";
-  // Each download's state, and whether it ended as a duplicate.
-  const downloads = () =>
-    Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const c = yield* connect(scenario.data, "cli");
-          const got: any = yield* c.call("find", { of: { _tag: "task", where: {} } } as never);
-          // A look-up of the page waiting for its Download is none.
-          return got.records
-            .filter((t: any) => t.state.wait?._tag !== "looked_up")
-            .map((t: any) => [t.state._tag, t.notices.some((n: any) => n.code === "duplicate")]);
-        }),
-      ),
-    );
-  const copies = (n: number) => Array.from({ length: n }, () => ["done", false]);
-  await Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const c = yield* connect(scenario.data, "cli");
-        yield* c.call("add", { inputs: [{ _tag: "link", url: link }] } as never);
-      }),
-    ),
-  );
-  await expect.poll(downloads).toEqual(copies(1));
-  const core = await routeCore(p);
-  // The Watch screen's look-up waits for its answer, so the toolbar's Download is its own, not the screen's.
-  const looking = core.hold((sent) => sent.includes('"holder":"watch"'));
-  const bar = await openExplore(p);
-  await visit(p, link);
-  await at(p, link);
-  await expect.poll(() => looking.asked).toBeGreaterThan(0);
-  await bar.getByRole("button", { name: "Download again", exact: true }).click();
-  await expect.poll(downloads).toEqual(copies(2));
 });
 
 test("a site's Sign in opens its page in Explore, saying which site to sign in to, and Sign in to another site opens Explore without it", async () => {

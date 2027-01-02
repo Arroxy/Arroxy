@@ -24,28 +24,37 @@ import {
   Compass,
   Cpu,
   Download,
+  FolderTree,
   Gauge,
   Hourglass,
   Globe,
+  HardDrive,
   Heart,
   Info,
   Library as LibraryIcon,
+  ListOrdered,
   ListVideo,
   type LucideIcon,
+  Magnet,
   Mic,
   Monitor,
   Palette,
   PanelLeft,
   Paperclip,
   Pin,
+  Radar,
   RefreshCw,
   RotateCcw,
   Rocket,
   ScrollText,
   Search,
+  Share2,
+  ShieldCheck,
   Signpost,
+  SlidersHorizontal,
   Sparkles,
   Undo2,
+  Zap,
 } from "lucide-react";
 import { servesLinks } from "@/view/links";
 import { type At, type SettingsAt, useGo, useGoBackPane } from "@/view/nav";
@@ -118,6 +127,7 @@ import { FolderField } from "@/screens/choices/FolderField";
 import { useReveal } from "@/screens/choices/openSections";
 import { activeProfileOf, profileName } from "@/view/profile";
 import { TopRow } from "@/view/topRow";
+import { isTorrentPage, torrentKeys } from "@/view/torrentPages";
 import { usePrefReset, useRestorable } from "./device";
 import { Questions } from "./Questions";
 import { ThisComputer, useHotkeyReading } from "./ThisComputer";
@@ -141,6 +151,7 @@ import { TitleLanguage } from "./TitleLanguage";
 import { Tools } from "./Tools";
 import { LibrarySection } from "./Library";
 import { LinksPage } from "./Links";
+import { TorrentSettings } from "./Torrents";
 import { type LedSite, SiteLimitsPage } from "./SiteLimitsPage";
 
 const icons: Record<Page, LucideIcon> = {
@@ -157,6 +168,17 @@ const icons: Record<Page, LucideIcon> = {
   limits: Hourglass,
   converting: Cpu,
   network: Globe,
+  torrentsGeneral: Magnet,
+  torrentsSaving: HardDrive,
+  torrentsSharing: Share2,
+  torrentsCategories: FolderTree,
+  torrentsSpeed: Gauge,
+  torrentsLine: ListOrdered,
+  torrentsConnection: Globe,
+  torrentsFinding: Radar,
+  torrentsPrivacy: ShieldCheck,
+  torrentsItself: Zap,
+  torrentsAdvanced: SlidersHorizontal,
   pinned: Pin,
   video: Clapperboard,
   subtitles: Captions,
@@ -179,7 +201,6 @@ const placed = new Set([
   "slots.probe",
   "slots.cpu",
   "slots.gpu",
-  "slots.upload",
   "encoder",
   "encoders",
   "connections",
@@ -190,7 +211,6 @@ const placed = new Set([
   "related_videos",
   "show_tips",
   "title_language",
-  "incoming_port",
   "usage_reports",
   // On Site limits (SiteLimitsPage.tsx).
   "other_sites",
@@ -212,12 +232,19 @@ const placed = new Set([
   "notes_folder",
   "translator",
   "answers_model",
+  ...torrentKeys,
 ]);
 
 // More than any row can score, so a page that what is typed names comes before the others.
 const NAMED = 10_000;
 // Less than any row, a guess included.
 const NONE = -NAMED;
+
+/** A page's name where its heading doesn't stand over it: there is a Speed of torrents, and one of everything. */
+const pageName = (x: ReturnType<typeof useText>, k: Page) => {
+  const name = x.t(`settings.section.${k}`);
+  return isTorrentPage(k) ? `${x.t("nav.torrents")} › ${name}` : name;
+};
 
 /** What to go to on a page once it shows: a row by its label, or one of the user's defaults by its choice. */
 type Jump = { readonly label: string } | { readonly choice: string };
@@ -265,21 +292,28 @@ export function SettingsScreen({
   const libraryServed = s.settings.some(
     (r) => r.ref.key === "library.look_in" && r.notBuilt === undefined,
   );
+  const torrentsServed = s.settings.some(
+    (r) => r.ref.key === "torrents.asked" && r.notBuilt === undefined,
+  );
   // AI's while the core makes texts or answers, in part or whole, or a later one will.
   const off = useOff();
   const aiLater = useComesLater("ask");
   const aiServed = off !== undefined && (aiLater || !(off.has("speech") && off.has("ai_sources")));
-  const listed = headings.map((h) => ({
-    ...h,
-    pages: h.pages.filter(
-      (k) =>
-        (k !== "library" || libraryServed) &&
-        (k !== "links" || servesLinks(s)) &&
-        (k !== "ai" || aiServed) &&
-        // Still to come, and then a part of what hears speech.
-        (k !== "voice" || off?.has("speech") === false),
-    ),
-  }));
+  const listed = headings
+    .map((h) => ({
+      ...h,
+      pages: h.pages.filter(
+        (k) =>
+          (k !== "library" || libraryServed) &&
+          (k !== "links" || servesLinks(s)) &&
+          (!isTorrentPage(k) || torrentsServed) &&
+          (k !== "ai" || aiServed) &&
+          // Still to come, and then a part of what hears speech.
+          (k !== "voice" || off?.has("speech") === false),
+      ),
+    }))
+    // Torrents', where the core has none.
+    .filter((h) => h.pages.length > 0);
   const pages = listed.flatMap((h) => h.pages);
   const input = useRef<HTMLInputElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -363,7 +397,7 @@ export function SettingsScreen({
     setJump({ label: row.dataset["found"] ?? "" });
   };
   const shown = q === "" ? [at] : pages;
-  const where = q !== "" ? x.t("settings.found") : x.t(`settings.section.${at}`);
+  const where = q !== "" ? x.t("settings.found") : pageName(x, at);
   return (
     <div data-edits-defaults className="flex min-h-0 min-w-0 flex-1 flex-col">
       <h1 className="sr-only">{x.t("settings.title")}</h1>
@@ -584,6 +618,7 @@ function PageOf({
   from: At["from"];
   go: (k: Page) => void;
 }) {
+  if (isTorrentPage(k)) return <TorrentSettings page={k} />;
   switch (k) {
     case "appearance":
       return <Appearance titles={<SettingRow k="title_language" />} />;
@@ -734,7 +769,7 @@ function RestoreDevice({ after }: { after: () => void }) {
 /** One page's groups; while finding, under the page's name, and hidden with no match. */
 function SectionPart({ k, titled, children }: { k: Page; titled: boolean; children: ReactNode }) {
   const x = useText();
-  const title = x.t(`settings.section.${k}`);
+  const title = pageName(x, k);
   const named = useTitleFits(title) !== undefined;
   return (
     <div
@@ -1345,13 +1380,6 @@ function Network() {
       <Group title={x.t("settings.connection")} hint={x.t("settings.connectionHint")}>
         <SettingRow k="route" />
       </Group>
-      {/* No row while the core doesn't act on either, and then no heading. */}
-      <div className={hideWhenEmpty}>
-        <Group title={x.t("settings.torrents")}>
-          <SettingRow k="incoming_port" />
-          <SettingRow k="slots.upload" />
-        </Group>
-      </div>
       <Defaults page="network" />
     </>
   );
@@ -1573,6 +1601,7 @@ export function SettingRow({
   hint,
   control,
   controls,
+  via,
 }: {
   k: string;
   label?: ReactNode;
@@ -1581,9 +1610,11 @@ export function SettingRow({
   /** In place of the setting's hint in the window's words, such as one that says what the core found. */
   hint?: ReactNode;
   controls?: (code: string) => boolean;
-  /** `set` settles true once the core saved the value. */
+  /** What stands between each change of it, its reset too, and its `write`, such as a question; answers as that does. */
+  via?: (value: unknown, write: () => Promise<Unsaved | undefined>) => Promise<Unsaved | undefined>;
+  /** `set` settles true once the core saved the value; `latest`: over whatever the record holds by then. */
   control?: (
-    set: (v: unknown) => Promise<boolean>,
+    set: (v: unknown, o?: { readonly latest?: boolean }) => Promise<boolean>,
     value: unknown,
     disabled: boolean,
     actions: ReadonlyArray<Action>,
@@ -1618,11 +1649,12 @@ export function SettingRow({
   // A refusal, or a call that fails, says why under the row until the next change.
   const save = async (v: unknown, o?: { readonly latest?: boolean }) => {
     setWhy(undefined);
-    const no = await write(v, o);
+    const no = await (via ? via(v, () => write(v, o)) : write(v, o));
     setWhy(no);
     return no;
   };
-  const set = async (v: unknown) => (await save(v)) === undefined;
+  const set = async (v: unknown, o?: { readonly latest?: boolean }) =>
+    (await save(v, o)) === undefined;
   // A path picked in the app's chooser says why under the row too; a typed
   // one, in its dialog, which stays open for another.
   const choose = (need: "file" | "folder", title: string, at: string | undefined) => {
@@ -1646,10 +1678,8 @@ export function SettingRow({
       reset={
         unset && {
           label: x.t("settings.reset", { name }),
-          onReset: () => {
-            setWhy(undefined);
-            void act(unset);
-          },
+          // Over what a field pressed away from has just saved.
+          onReset: () => void save(undefined, { latest: true }),
         }
       }
       hint={
@@ -1774,11 +1804,14 @@ const valuesOf = (
       ? (["system", "direct", "proxy"] as const).map((w) => x.t(`settings.${w}`))
       : k === "title_language"
         ? (values as ReadonlyArray<string> | undefined)?.map(x.name.language)
-        : undefined;
+        : k in options
+          ? options[k as keyof typeof options].map((v) => x.t(codeKey("choice", `${k}.${v}`)))
+          : undefined;
 const encoderWays = ["auto", "cpu"] as const;
 
 // The kinds of the settings this window places, for one that ships unset.
 const switches = new Set(["start_at_login", "app_menu_entry"]);
+const speeds = new Set(["speed_limit", "torrents.down", "torrents.up"]);
 const counts = new Set([
   "load_limit",
   "slots.network",
@@ -1788,6 +1821,12 @@ const counts = new Set([
   "slots.upload",
   "connections",
   "incoming_port",
+  "torrents.downloading",
+  "torrents.connections",
+  "torrents.uploads",
+  "torrents.connections_each",
+  "torrents.uploads_each",
+  "torrents.told_port",
 ]);
 // Paths to a file or a folder on the core's computer: typed, or chosen in the app's dialog.
 const paths: { readonly [k: string]: "file" | "folder" } = {
@@ -1851,7 +1890,7 @@ function Control({
     r.unset === undefined
       ? undefined
       : x.t(codeKey("value", `UnsetMeaning.${r.unset}`), { defaultValue: r.unset });
-  const oneOf = k === "give_up_after" || k === "play_in" ? options[k] : undefined;
+  const oneOf = k in options ? options[k as keyof typeof options] : undefined;
   if (oneOf !== undefined) {
     const word = (v: unknown) => x.t(codeKey("choice", `${k}.${String(v)}`));
     return (
@@ -1919,7 +1958,7 @@ function Control({
         press={press}
       />
     );
-  if (placedHere && k === "speed_limit")
+  if (placedHere && speeds.has(k))
     return (
       <SpeedField
         value={own as number | undefined}
@@ -1942,7 +1981,14 @@ function Control({
           aria-invalid={refused || unsaved !== undefined || undefined}
           aria-describedby={refused ? `${k}-refused` : unsaved}
           shown={own === undefined ? "" : String(own)}
-          placeholder={r.shipped !== undefined ? x.number(r.shipped as number) : unsetWords}
+          placeholder={
+            r.shipped === undefined
+              ? unsetWords
+              : // A port is a name, not an amount: 6881, never 6,881.
+                k === "incoming_port"
+                ? String(r.shipped)
+                : x.number(r.shipped as number)
+          }
           save={(typed) => {
             const n = numberTyped(typed, []);
             setRefused(!n.ok);
@@ -2002,6 +2048,9 @@ function Control({
 const options = {
   give_up_after: ["hour", "day", "week", "never"],
   play_in: ["arroxy", "player"],
+  "torrents.proxy": ["arroxys", "none"],
+  "torrents.transport": ["both", "tcp", "utp"],
+  "torrents.encryption": ["preferred", "required", "disabled"],
 } as const;
 
 type Route = { readonly _tag: string; readonly url?: string };

@@ -34,7 +34,7 @@
 import { skipAbout } from "./skip-about.ts";
 import { deletesMark } from "./deletes.ts";
 import { isPersonsClient } from "./asks.ts";
-import { nothingOff, offChoice, type OffParts } from "@arroxy/contract/areas";
+import { type Area, nothingOff, offChoice, type OffParts } from "@arroxy/contract/areas";
 import { BUILT_IN_PREFIX } from "@arroxy/contract/base";
 import { Problem as ProblemDef } from "@arroxy/contract/calls";
 import { type In, phraseFor, registry } from "@arroxy/contract/codec";
@@ -67,14 +67,17 @@ import {
   settingFields,
   settingKeyMessages,
 } from "@arroxy/contract/values";
+import { TorrentConnection } from "@arroxy/contract/torrents";
 import {
   Hotkey as HotkeyDef,
   type HotkeyOs,
   hotkeyRefusal,
+  QUICK_PROFILES,
   SidebarHideable,
   SidebarScreen,
   sidebarScreens,
 } from "@arroxy/contract/writes";
+import { isIP } from "node:net";
 import * as path from "node:path";
 import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
@@ -96,6 +99,7 @@ import { distance } from "./nearest.ts";
 import { clashKey } from "./names.ts";
 import type { EncoderNumbers } from "./media.ts";
 import { subtitleSays, subtitlesHeld, subtitlesWrite } from "./planner.ts";
+import { isBlock } from "./torrents/addresses.ts";
 import { isLineSetting, type LinkLines } from "./link-profiles.ts";
 import {
   libraryTypes,
@@ -107,6 +111,7 @@ import {
 import { between, neighbours, type Ordered, placeIn, shippedOrder } from "./order.ts";
 import { bypasses } from "@arroxy/os/systemProxy";
 import type { ComputerProxy } from "./computerProxy.ts";
+import { connectionNames } from "./connections.ts";
 import type { Files } from "./files.ts";
 import { sameData } from "./db.ts";
 
@@ -262,16 +267,18 @@ const label = (p: { readonly key: string; readonly name?: string; readonly built
 // ---- Settings: which this core acts on.
 
 // The settings this core knows but doesn't act on yet: a write is skipped
-// `not_built` rather than stored and ignored.
-export const notBuiltSettings: ReadonlySet<string> = new Set([
-  "incoming_port",
-  "slots.upload",
-  "gentle", // gone, which its own skip says
-]);
+// `not_built` rather than stored and ignored.  Two of torrents' were served
+// before torrents were, so a release without them still knows both.
+const gone: ReadonlySet<string> = new Set(["gentle"]); // which its own skip says
+const withoutTorrents: ReadonlySet<string> = new Set([...gone, "incoming_port", "slots.upload"]);
+export const notBuiltSettings = (off: ReadonlySet<Area>): ReadonlySet<string> =>
+  off.has("torrents") ? withoutTorrents : gone;
 // The settings that give Arroxy something private on the core's computer,
 // which only a session of that computer may set; a tool's own file
 // (`tools.<tool>`) is the other.
 const thisDeviceOnly: ReadonlySet<string> = new Set(["browser", "cookies_file"]);
+// Which way torrents go out by, and so who sees what they are.
+const torrentWay: ReadonlySet<string> = new Set(["torrents.connection", "torrents.proxy"]);
 // All three numbers a value of `other_sites` stands for.
 const allOf = (value: unknown): AllLimits => ({
   ...OTHER_SITES,
@@ -284,7 +291,7 @@ const automaticSlots: Readonly<Record<string, number>> = {
   "slots.network": 3,
   "slots.cpu": 2,
   "slots.gpu": 1,
-  "slots.upload": 3,
+  "slots.upload": 5,
 };
 /** How many steps resource `r` runs at once while its setting is unset. */
 export const unsetSlots = (r: string): number => {
@@ -302,7 +309,8 @@ export const unsetSlots = (r: string): number => {
 // file by a server's own address (`\\server\share`), which would be asked for it; and it changes the
 // route, either way, only with the person's yes, `routeOk`: whoever runs a
 // proxy sees where Arroxy goes, and going around theirs shows sites their own
-// address (see docs/adr/0011-every-request-on-the-users-route.md).  Nor does it
+// address (see docs/adr/0011-every-request-on-the-users-route.md).  So it does
+// the way torrents go out by, as one tied to a VPN is for its address.  Nor does it
 // let usage reports go out without the person's yes, `reportsOk`, which the law
 // asks of them, nor sites be asked for more than they may be now, without
 // `limitsOk`; a plain no, which only sends less, needs none, and any other
@@ -323,6 +331,7 @@ const personSets = (
   | "this_device_only"
   | "person_sets_tool"
   | "route_unconfirmed"
+  | "torrent_way_unconfirmed"
   | "limits_unconfirmed"
   | "reports_unconfirmed"
   | "terms_unconfirmed"
@@ -332,6 +341,8 @@ const personSets = (
   const changes = Object.keys(patch).some((k) => k !== "dismiss");
   if (key === "route")
     return agent && patch["routeOk"] !== true && changes ? "route_unconfirmed" : undefined;
+  if (torrentWay.has(key))
+    return agent && patch["routeOk"] !== true && changes ? "torrent_way_unconfirmed" : undefined;
   if (key === "terms")
     return agent && patch["termsOk"] !== true && changes ? "terms_unconfirmed" : undefined;
   if (key === "other_sites")
@@ -404,6 +415,39 @@ const resetWith: { readonly [K in SettingKey]: "settings" | "sign_ins" | "keep" 
   answer_length: "settings",
   ready_questions: "settings",
   notes_folder: "keep",
+  "torrents.asked": "settings",
+  "torrents.folder": "keep",
+  "torrents.sharing": "settings",
+  "torrents.downloading": "settings",
+  "torrents.slow_apart": "settings",
+  "torrents.category_moves": "settings",
+  "torrents.add_paused": "settings",
+  "torrents.add_front": "settings",
+  "torrents.add_super_seed": "settings",
+  "torrents.down": "settings",
+  "torrents.up": "settings",
+  "torrents.count_overhead": "settings",
+  "torrents.spare": "settings",
+  // As `route`: put back, torrents would go out another way than the person's.
+  "torrents.connection": "keep",
+  "torrents.proxy": "keep",
+  "torrents.ask_router": "settings",
+  "torrents.transport": "settings",
+  "torrents.connections": "settings",
+  "torrents.uploads": "settings",
+  "torrents.connections_each": "settings",
+  "torrents.uploads_each": "settings",
+  "torrents.dht": "settings",
+  "torrents.peer_exchange": "settings",
+  "torrents.home_network": "settings",
+  "torrents.encryption": "settings",
+  "torrents.anonymous": "settings",
+  "torrents.blocked": "keep",
+  "torrents.block_trackers": "keep",
+  "torrents.told_address": "settings",
+  "torrents.told_port": "settings",
+  "torrents.awake_downloading": "settings",
+  "torrents.awake_sharing": "settings",
 };
 // What a setting ships as, when it ships set: the one source of these
 // values, which Host reads too.  `usage_reports` ships unset: its value is
@@ -430,6 +474,34 @@ export const shippedSettings: Obj = {
   // Quiz me waits to be turned on.
   ready_questions: { shown: ["summary", "points", "chapters"] },
   encoder: "auto", // Convert's graphics card when it passed Arroxy's test
+  incoming_port: 6881,
+  "torrents.asked": false,
+  "torrents.sharing": { _tag: "share_back", ratio: 1, hours: 24 },
+  "torrents.downloading": 3,
+  "torrents.slow_apart": true,
+  "torrents.category_moves": false,
+  "torrents.add_paused": false,
+  "torrents.add_front": false,
+  "torrents.add_super_seed": false,
+  "torrents.count_overhead": false,
+  "torrents.spare": 2_000_000_000,
+  "torrents.connection": { _tag: "any_connection" },
+  "torrents.proxy": "arroxys",
+  "torrents.ask_router": true,
+  "torrents.transport": "both",
+  "torrents.connections": 500,
+  "torrents.uploads": 20,
+  "torrents.connections_each": 100,
+  "torrents.uploads_each": 4,
+  "torrents.dht": true,
+  "torrents.peer_exchange": true,
+  "torrents.home_network": false,
+  "torrents.encryption": "preferred",
+  "torrents.anonymous": false,
+  "torrents.blocked": [],
+  "torrents.block_trackers": false,
+  "torrents.awake_downloading": true,
+  "torrents.awake_sharing": false,
   ...shippedLines,
 };
 // What a setting Arroxy ships unset means, as the core acts on it, for its
@@ -443,12 +515,14 @@ export const shippedSettings: Obj = {
 // while they ship off) and one this core doesn't act on yet, which means
 // nothing; the core's test holds every setting to that.
 const unsetMeaningOf = (key: string): string | undefined => {
-  if (notBuiltSettings.has(key)) return undefined;
-  return key === "speed_limit"
+  return key === "speed_limit" || key === "torrents.down" || key === "torrents.up"
     ? "no_limit"
-    : (key.startsWith("slots.") && shippedSettings[key] === undefined) || key === "connections"
+    : (key.startsWith("slots.") && shippedSettings[key] === undefined) ||
+        key === "connections" ||
+        key === "torrents.told_address" ||
+        key === "torrents.told_port"
       ? "automatic"
-      : key.startsWith("tools.") || key === "encoders"
+      : key.startsWith("tools.") || key === "encoders" || key === "torrents.folder"
         ? "arroxys"
         : key.startsWith("site_key.")
           ? "shared"
@@ -1054,6 +1128,7 @@ interface DeviceRow {
   readonly sidebar_hidden: string | null;
   readonly search_on: string | null;
   readonly names_on: string | null;
+  readonly quick_profiles: string | null;
   readonly removed_profile: string | null;
   readonly removed_at: number | null;
   readonly welcome: "open" | "done" | null;
@@ -1101,6 +1176,7 @@ const devicePrefs = [
   ["sidebarHidden", "sidebar_hidden", "ids", "restore"],
   ["searchOn", "search_on", "text", "restore"],
   ["namesOn", "names_on", "text", "restore"],
+  ["quickProfiles", "quick_profiles", "json", "restore"],
 ] as const;
 /** The preferences a device's Restore puts back to what Arroxy ships. */
 export type DevicePref = Extract<
@@ -1117,12 +1193,14 @@ const storedPref = (how: (typeof devicePrefs)[number][2], v: unknown): string | 
       : 0
     : how === "ids"
       ? JSON.stringify([...new Set(v as ReadonlyArray<string>)])
-      : how === "hotkey"
-        ? JSON.stringify({
-            key: (v as Hotkey).key,
-            modifiers: [...new Set((v as Hotkey).modifiers)].sort(),
-          })
-        : (v as string | number);
+      : how === "json"
+        ? JSON.stringify(v)
+        : how === "hotkey"
+          ? JSON.stringify({
+              key: (v as Hotkey).key,
+              modifiers: [...new Set((v as Hotkey).modifiers)].sort(),
+            })
+          : (v as string | number);
 // The ids this version knows in each list of them.
 const knownIds = {
   sidebarOrder: Schema.is(SidebarScreen.strict),
@@ -1147,6 +1225,7 @@ const readPref = (
     );
     return known.length === 0 ? undefined : known;
   }
+  if (how === "json") return JSON.parse(String(v));
   if (how !== "hotkey") return v;
   // A stored hotkey the contract or this computer no longer takes, such as
   // one `hotkeyRefusal` refuses, reads as unset: Arroxy's shipped keys.
@@ -1158,6 +1237,7 @@ const readPref = (
 export const hotkeyOsOf = (platform: string): HotkeyOs =>
   platform === "darwin" ? "mac" : platform === "win32" ? "windows" : "other";
 const isHotkey = Schema.is(HotkeyDef.strict);
+const isConnection = Schema.is(TorrentConnection.strict);
 // What a device's unset preferences are, as Arroxy ships them: the one
 // source of these values, which every client reads from a device's record.
 export const shippedDevice = {
@@ -1179,7 +1259,13 @@ export const shippedDevice = {
   sidebarHidden: [],
   searchOn: "youtube",
   namesOn: "youtube",
+  // Beside 1080p video, which a device starts with; `shippedQuick` for another.
+  quickProfiles: ["builtin.audio"],
 } as const;
+// The quick profiles a device has until its person picks some: sound beside a
+// video profile, and a video beside Audio only, which would stand there twice.
+const shippedQuick = (active: string | null): ReadonlyArray<string> =>
+  active === "builtin.audio" ? [STARTING_PROFILE] : shippedDevice.quickProfiles;
 
 const parse = (s: string): Obj => {
   const v = JSON.parse(s) as unknown;
@@ -1231,7 +1317,10 @@ export const makeSettings = (
     votes: givenVotes,
     usualProfile = () => Effect.succeed(undefined),
     off = () => nothingOff,
+    connections = connectionNames,
   }: {
+    // The network connections the computer has now, which torrents may be tied to.
+    readonly connections?: () => ReadonlyArray<string>;
     // The areas this core turns off: a built-in profile of theirs is none of
     // its profiles, though what was changed of it, and a device that picked
     // it, stay stored.
@@ -1404,6 +1493,7 @@ export const makeSettings = (
   const layerRow = (key: string) =>
     Effect.map(sql<LayerRow>`SELECT * FROM settings_layers WHERE key = ${key}`, (rows) => rows[0]);
   const isOffProfile = (key: string) => off().builtIns.has(key);
+  const notBuilt = (key: string) => notBuiltSettings(off().areas).has(key);
   // The profile whoever holds `key` reads: the one a new device has, where
   // this core turns the one it holds off.
   const profileRead = (key: string) => (isOffProfile(key) ? STARTING_PROFILE : key);
@@ -1990,6 +2080,7 @@ export const makeSettings = (
             UPDATE settings_devices SET removed_profile = NULL, removed_at = NULL
             WHERE removed_profile = ${key} RETURNING id`)
             changes.push({ type: "device", key: d.id });
+        if (restoring) changes.push(...(yield* quickChanged(key)));
         for (const [x, ord] of respaced) {
           yield* profileRow(x, { ord });
           changes.push({ type: "profile", key: x.key });
@@ -2244,7 +2335,7 @@ export const makeSettings = (
         return refused(ref, skipOf("not_built", ref, {}, ["patch", "adopt"]), now.revision);
       // Unsetting one is fine: a newer Arroxy that acts on it may have left
       // a value, which no setting this core ignores should keep.
-      if (notBuiltSettings.has(key) && p["value"] !== undefined && p["value"] !== null)
+      if (notBuilt(key) && p["value"] !== undefined && p["value"] !== null)
         return refused(
           ref,
           skipOf(key === "gentle" ? "gentle_gone" : "not_built", ref, {}, ["patch", "value"]),
@@ -2344,6 +2435,14 @@ export const makeSettings = (
           skipOf("not_a_language", ref, { given: String(noLanguage) }, ["patch", "value"]),
           now.revision,
         );
+      // The program would pass over one it can't read, and block nothing.
+      if (
+        (key === "torrents.blocked" &&
+          value !== null &&
+          !(value as Array<string>).every(isBlock)) ||
+        (key === "torrents.told_address" && value !== null && isIP(String(value)) === 0)
+      )
+        return refused(ref, skipOf("not_settable", ref, {}, ["patch", "value"]), now.revision);
       // A button with no name, or one that asks nothing.
       if (
         key === "ready_questions" &&
@@ -2452,6 +2551,27 @@ export const makeSettings = (
       });
     });
 
+  // The devices whose quick profiles change as `key` is removed or back: each
+  // that picked it, and each that has those Arroxy ships.
+  const quickChanged = (key: string) =>
+    Effect.map(
+      sql<{ id: string }>`SELECT id FROM settings_devices
+        WHERE quick_profiles IS NULL
+          OR EXISTS (SELECT 1 FROM json_each(quick_profiles) WHERE value = ${key})`,
+      (rows) => rows.map((r): Change => ({ type: "device", key: r.id })),
+    );
+
+  // The quick profiles `keys`, then the removed ones the device has stored, as
+  // far as there is room: a client sees none of those, so it can't send them
+  // back, and each is there again once its profile is.
+  const withRemoved = (keys: ReadonlyArray<string>, stored: string | number | null) =>
+    Effect.gen(function* () {
+      const was = stored === null ? [] : (JSON.parse(String(stored)) as ReadonlyArray<string>);
+      const there = yield* notRemoved(was);
+      const removed = was.filter((key) => !there.includes(key) && !keys.includes(key));
+      return [...keys, ...removed].slice(0, QUICK_PROFILES);
+    });
+
   const stampActive = (id: string, o: WriteOptions) => sql`
     UPDATE settings_devices SET active_at = ${o.at},
       active_device = ${o.who.device === "" ? null : o.who.device},
@@ -2485,6 +2605,10 @@ export const makeSettings = (
         const no = yield* unusable(ref, active, ["patch", "activeProfile"], row.revision);
         if (no !== undefined) return no;
       }
+      for (const [i, key] of ((p["quickProfiles"] ?? []) as ReadonlyArray<string>).entries()) {
+        const no = yield* unusable(ref, key, ["patch", "quickProfiles", i], row.revision);
+        if (no !== undefined) return no;
+      }
       for (const pref of ["searchOn", "namesOn"]) {
         const on = p[pref];
         if (typeof on === "string" && !["", ...sites.searchKeys()].includes(on))
@@ -2495,9 +2619,22 @@ export const makeSettings = (
       for (const [f, column, how] of devicePrefs) {
         const v = p[f];
         if (v === undefined) continue;
-        // "" is unset, as `deviceRow` reads it, and so is a list of nothing.
-        const empty = v === null || v === "" || (Array.isArray(v) && v.length === 0);
-        const stored = empty ? null : storedPref(how, v);
+        // "" is unset, as `deviceRow` reads it, and so is a list of no ids; no quick
+        // profiles is a pick of its own.
+        const empty =
+          v === null ||
+          v === "" ||
+          (how === "ids" && withUnsaid(v as ReadonlyArray<string>, row[column]).length === 0);
+        const stored = empty
+          ? null
+          : storedPref(
+              how,
+              f === "quickProfiles"
+                ? yield* withRemoved(v as ReadonlyArray<string>, row[column])
+                : how === "ids"
+                  ? withUnsaid(v as ReadonlyArray<string>, row[column])
+                  : v,
+            );
         if (stored === row[column]) continue;
         sets.push([column, stored]);
         changed.push([f]);
@@ -2615,7 +2752,7 @@ export const makeSettings = (
           yield* stampActive(d.id, o);
           changes.push({ type: "device", key: d.id });
         }
-        changes.push(...everyDefaults);
+        changes.push(...everyDefaults, ...(yield* quickChanged(key)));
         for (const s of remembered) {
           yield* setSite(s.site, key, true);
           changes.push({ type: "site", key: s.site });
@@ -3425,20 +3562,22 @@ export const makeSettings = (
           now.value === undefined || key.startsWith("site_key.")
             ? {}
             : { value: key === "pinned_choices" ? knownPins(now.value) : now.value },
-        ...(ships === undefined ? {} : { shipped: ships }),
+        ...(ships === undefined || notBuilt(key) ? {} : { shipped: ships }),
         // Usage reports that ship off wait for the user's answer.
-        ...(key === "usage_reports"
-          ? now.value === undefined && ships !== true
-            ? { unset: "unanswered" }
-            : {}
-          : unsetMeaningOf(key) === undefined
-            ? {}
-            : { unset: unsetMeaningOf(key) }),
-        ...(automaticSlots[key] === undefined || notBuiltSettings.has(key)
+        ...(notBuilt(key)
+          ? {}
+          : key === "usage_reports"
+            ? now.value === undefined && ships !== true
+              ? { unset: "unanswered" }
+              : {}
+            : unsetMeaningOf(key) === undefined
+              ? {}
+              : { unset: unsetMeaningOf(key) }),
+        ...(automaticSlots[key] === undefined || notBuilt(key)
           ? {}
           : { automatic: automaticSlots[key] }),
         userSet: now.value !== undefined,
-        ...(notBuiltSettings.has(key) ? { notBuilt: true } : {}),
+        ...(notBuilt(key) ? { notBuilt: true } : {}),
         ...(key === "start_at_login" && loginUnsupported !== undefined
           ? { unsupported: loginUnsupported }
           : {}),
@@ -3449,6 +3588,18 @@ export const makeSettings = (
         ...(more.pending ? { pending: true } : {}),
         ...(key === "sign_in_mode" ? { values: GlobalSignInMode.strict.literals } : {}),
         ...(key === "title_language" ? { values: youtubeLanguages } : {}),
+        // Those that are there as it is read: nobody tells of one that comes or goes.
+        ...(key === "torrents.connection" && !notBuilt(key)
+          ? {
+              values: [
+                { _tag: "any_connection" },
+                // One whose name the program can't be given isn't offered.
+                ...connections()
+                  .map((name) => ({ _tag: "one_connection", name }))
+                  .filter(isConnection),
+              ],
+            }
+          : {}),
       };
     });
 
@@ -3593,6 +3744,32 @@ export const makeSettings = (
       ];
     });
 
+  // The profiles of `keys` that aren't removed, in their order, each once and no
+  // more than the contract takes: it would refuse the whole record over the
+  // longer list a newer Arroxy may have left in the same database.
+  const notRemoved = (keys: ReadonlyArray<string>) =>
+    Effect.map(
+      Effect.filter([...new Set(keys)], (key) =>
+        Effect.map(profileNow(key), (p) => p !== undefined && p.removed === undefined),
+      ),
+      (there) => there.slice(0, QUICK_PROFILES),
+    );
+
+  // Without the entries of areas that are off, which are kept all the same.
+  const isUnsaid = (id: string) => off().enums.get("SidebarHideable")?.includes(id) === true;
+  const ofSidebar = (ids: ReadonlyArray<string>) => ids.filter((id) => !isUnsaid(id));
+  // What a client wrote, who wasn't told of those, with each after the one it stood after.
+  const withUnsaid = (ids: ReadonlyArray<string>, stored: string | number | null) => {
+    const was = stored === null ? [] : (JSON.parse(String(stored)) as ReadonlyArray<string>);
+    const all = [...ids];
+    for (const [i, id] of was.entries()) {
+      if (!isUnsaid(id) || all.includes(id)) continue;
+      const before = was.slice(0, i).findLast((b) => all.includes(b));
+      all.splice(before === undefined ? 0 : all.indexOf(before) + 1, 0, id);
+    }
+    return all;
+  };
+
   // A device's record, as the session on `sessionDevice` sees it.
   const deviceRecord = (id: string, sessionDevice: string) =>
     Effect.gen(function* () {
@@ -3605,7 +3782,12 @@ export const makeSettings = (
         const v = d[column];
         const read =
           v === null ? undefined : readPref(f, how, v, id === (yield* thisDevice) ? os : undefined);
-        if (read !== undefined) spec[f] = read;
+        const ids = how === "ids" && read !== undefined ? ofSidebar(read as never) : undefined;
+        if (read !== undefined && ids?.length !== 0)
+          spec[f] =
+            f === "quickProfiles"
+              ? yield* notRemoved(read as ReadonlyArray<string>)
+              : (ids ?? read);
         if (restores === "restore" && v !== null) restore[f] = null;
       }
       return {
@@ -3633,7 +3815,11 @@ export const makeSettings = (
           ...(lacking === undefined ? [] : [yield* askFor(lacking)].filter((a) => a !== undefined)),
         ],
         spec,
-        shipped: shippedDevice,
+        shipped: {
+          ...shippedDevice,
+          sidebarOrder: ofSidebar(shippedDevice.sidebarOrder),
+          quickProfiles: yield* notRemoved(shippedQuick(d.active_profile)),
+        },
         ...(d.active_at === null
           ? {}
           : {
@@ -4366,7 +4552,7 @@ export const makeSettings = (
           const v = JSON.parse(r.value) as unknown;
           return v === null ||
             same(v, ships.get(r.key) ?? null) ||
-            notBuiltSettings.has(r.key) ||
+            notBuilt(r.key) ||
             r.key === ROUTE_BEFORE
             ? []
             : [{ name: r.key, as: fingerprint(v) }];

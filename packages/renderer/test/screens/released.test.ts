@@ -18,6 +18,7 @@ afterAll(() => browser?.close());
 test("on a core that turns off what a release does, Explore shows a video's own page, which Download adds, with no Arroxy view to switch to and Home offers no Following, the box where links go says words are no link and offers no search for them or for a list of names, and Settings has no Show related videos, and on its AI page what comes later is locked, says so as it is pressed and is found by no search", async () => {
   const { page: p } = await journey(browser, "released", { shell: true });
   await p.getByRole("button", { name: "Explore" }).first().click();
+  await expect(p.getByRole("button", { name: /^Torrents/ })).toHaveCount(0);
   const address = p.getByRole("textbox", { name: "Address" });
   await address.fill("https://www.youtube.com/watch?v=ten00000010");
   await address.press("Enter");
@@ -51,6 +52,9 @@ test("on a core that turns off what a release does, Explore shows a video's own 
   await p.getByRole("button", { name: "Settings" }).first().click();
   const sections = p.getByRole("listbox", { name: "Settings sections" });
   await sections.getByRole("option", { name: "About" }).click();
+  // Nor does a heading stand over pages the release doesn't have.
+  await expect(sections.getByRole("group", { name: "Downloading" })).toBeVisible();
+  await expect(sections.getByRole("group", { name: "Torrents" })).toHaveCount(0);
   // A row the core serves shows, so the settings it serves are in.
   await expect(p.getByRole("switch", { name: "Send anonymous usage reports" })).toBeVisible();
   await sections.getByRole("option", { name: "Explore" }).click();

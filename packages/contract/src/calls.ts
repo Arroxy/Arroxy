@@ -71,6 +71,8 @@ import {
   AiServiceField,
   AiChatField,
   AiAnswerField,
+  TorrentCategoryField,
+  TorrentField,
   EntryField,
   ItemField,
   ProfileField,
@@ -123,6 +125,10 @@ import {
   AiChatOne,
   AiAnswerMany,
   AiAnswerOne,
+  TorrentCategoryMany,
+  TorrentCategoryOne,
+  TorrentMany,
+  TorrentOne,
   DeviceOne,
   OwnFolderOne,
   VoteOne,
@@ -187,6 +193,8 @@ import {
   OwnFolderNew,
   FoundFileNew,
   AiServiceNew,
+  TorrentCategoryNew,
+  TorrentNew,
   ProfileGroupNew,
   ProfileNew,
   RemovePayload,
@@ -299,7 +307,17 @@ export const PlaybackPaths = struct({
 
 // The ref an item named: as `Named`, or a create under a generated key.
 const ItemRef = opaque(
-  anyOf([Named, ProfileNew, ProfileGroupNew, DeviceNew, OwnFolderNew, FoundFileNew, AiServiceNew]),
+  anyOf([
+    Named,
+    ProfileNew,
+    ProfileGroupNew,
+    DeviceNew,
+    OwnFolderNew,
+    FoundFileNew,
+    AiServiceNew,
+    TorrentNew,
+    TorrentCategoryNew,
+  ]),
 );
 
 // The question before an item's files go to the trash, a list's among them
@@ -415,6 +433,14 @@ export const WriteReport = struct({
 
 // Each task `add` made, with its state (ARCHITECTURE.md, Adds and
 // subscriptions, "`add` answers each task's state").
+// An input that is a torrent, which no task makes and none of the add's choices but
+// its folder is for.  `joined`: it was there already.
+// An add of torrents alone keeps no key: sent again, it joins those that are there.
+export const AddedTorrent = struct({
+  ref: TorrentOne,
+  input: Schema.Int,
+  joined: opt(Yes),
+});
 export const AddedTask = struct({
   ref: TaskOne,
   input: Schema.Int, // its input's index in the call
@@ -434,13 +460,14 @@ export const AddReport = struct({
     existing: "The existing subscription",
     refused: "Nothing added; skipped says why",
   }),
-  add: opt(AddOne), // absent when refused
+  add: opt(AddOne), // absent when refused, or when all it added are torrents
   revision: opt(Revision),
   // The profile it resolved, a removed one included.
   profile: opt(ProfileUsed),
   // The first `page.limit` of the add's tasks when the call asked for a page
   // and the add made more; else every task.
   tasks: arr(AddedTask),
+  torrents: opt(arr(AddedTorrent)),
   // With a page that cut `tasks`: how many tasks the add made from its
   // inputs, and the ref that lists the add's tasks, a page at a time through
   // `find`; a list's entries, once walked, are listed after those.
@@ -594,6 +621,11 @@ const textQueries = [
   { of: ofRecords(oneOf([AiServiceMany, AiServiceOne])), fields: onlyFields(AiServiceField) },
   { of: ofRecords(AiChatOne), fields: onlyFields(AiChatField) },
   { of: ofRecords(oneOf([AiAnswerMany, AiAnswerOne])), fields: onlyFields(AiAnswerField) },
+  { of: ofRecords(oneOf([TorrentMany, TorrentOne])), fields: onlyFields(TorrentField) },
+  {
+    of: ofRecords(oneOf([TorrentCategoryMany, TorrentCategoryOne])),
+    fields: onlyFields(TorrentCategoryField),
+  },
 ] as const;
 type Query = Queries[number] | typeof folderQuery | typeof gateQuery | (typeof textQueries)[number];
 const findOf = <Qx extends Query>(q: Qx) =>
@@ -657,6 +689,8 @@ export const FindQuery = annotate(
     findOf(textQueries[1]),
     findOf(textQueries[2]),
     findOf(textQueries[3]),
+    findOf(textQueries[4]),
+    findOf(textQueries[5]),
   ]),
   {
     identifier: "FindQuery",
@@ -720,6 +754,8 @@ export const WatchPayload = annotate(
     watchOf(textQueries[1]),
     watchOf(textQueries[2]),
     watchOf(textQueries[3]),
+    watchOf(textQueries[4]),
+    watchOf(textQueries[5]),
   ]),
   {
     identifier: "WatchPayload",
@@ -789,6 +825,12 @@ export const WaitPayload = struct({
 // goes on, or where the queue's pause holds it, which `onPerson` counts.  It
 // has no groups, and waits on a person for nothing more: what only one can
 // lift ends the getting, and the result's record says so (`transcriptChecked`).
+//
+// Waiting on torrents waits until each is downloaded, shared or not, is gone, or goes
+// on only with a person: one that is paused, needs them, or whose files are to be
+// picked, as one only looked at is once its files are known.  Its groups are by
+// `state` alone, `onPerson` counts and names them and lists none, and it has no `made`.
+// A set is those it names when the call arrives.
 //
 // `made`, once settled: what the downloads that are done brought, for whoever
 // waited to say with no record read, in a size that doesn't grow with their
@@ -913,6 +955,8 @@ export const GetPayload = annotate(
     getOf(AiServiceOne, AiServiceField),
     getOf(AiChatOne, AiChatField),
     getOf(AiAnswerOne, AiAnswerField),
+    getOf(TorrentOne, TorrentField),
+    getOf(TorrentCategoryOne, TorrentCategoryField),
     getOf(GateOne, GateField),
     getOf(SitePageOne, SitePageField),
     getOf(SearchSuggestionsOne, SearchSuggestionsField),

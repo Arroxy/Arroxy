@@ -119,7 +119,7 @@ const states = (r: Owned) =>
       l.state,
     ]),
   );
-const person = { session: "s", agent: false, here: true };
+const person = { session: "s", client: "renderer", agent: false, here: true };
 const write = (m: Models, id: string, patch: object) =>
   m.records.write(id, patch as never, person, false);
 // The record once a change has made it `ok`.

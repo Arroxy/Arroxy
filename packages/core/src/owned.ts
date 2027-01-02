@@ -28,6 +28,8 @@ export const textGoing: ReadonlyArray<string> = TextState.strict.literals.filter
 /** Who writes: its session, and whether that is an AI agent's or on the core's own computer. */
 export interface By {
   readonly session: string;
+  /** Its kind of client. */
+  readonly client: string;
   readonly agent: boolean;
   readonly here: boolean;
 }
@@ -39,6 +41,10 @@ export interface Offered {
   readonly patch?: Obj;
   /** The record it writes, where that is another one. */
   readonly ref?: Obj;
+  /** Of a removal: what it says beside the ref, such as what becomes of a torrent's files. */
+  readonly remove?: Obj;
+  /** Only a person's: an AI agent's own write of it is skipped as `person_only`. */
+  readonly persons?: true;
   /** Each client asks the person first (contract, outcomes.ts, `Action`). */
   readonly confirm?: true;
   /** What the person fills in first, by the slot's need (outcomes.ts, `Slot`), with where in the patch it goes. */
@@ -58,6 +64,8 @@ export interface Owned {
   readonly fields: Obj;
   /** Of `fields`, those an AI agent isn't given, such as who the person is. */
   readonly persons?: ReadonlyArray<string>;
+  /** Of `fields`, or of one of them (`needs.until`), those that go on by themselves, such as how far it is: its revision says nothing of them. */
+  readonly passing?: ReadonlyArray<string>;
   readonly actions: ReadonlyArray<Offered>;
 }
 
@@ -85,7 +93,8 @@ export type Did =
       readonly more?: Obj;
       readonly left?: ReadonlyArray<Left>;
     }
-  | { readonly _tag: "unchanged"; readonly left?: ReadonlyArray<Left> }
+  /** `created`: what an edit that makes one found there already. */
+  | { readonly _tag: "unchanged"; readonly created?: Obj; readonly left?: ReadonlyArray<Left> }
   | {
       readonly _tag: "removed";
       readonly notices?: ReadonlyArray<{
@@ -125,7 +134,15 @@ export interface OwnedRecords {
     dryRun: boolean,
   ) => Effect.Effect<Did, SqlError>;
   /** Absent where nothing of it can be removed. */
-  readonly remove?: (key: string, by: By, dryRun: boolean) => Effect.Effect<Did, SqlError>;
+  readonly remove?: (
+    key: string,
+    by: By,
+    dryRun: boolean,
+    /** What else the removal says (writes.ts, `removePayload`). */
+    asked?: Obj,
+  ) => Effect.Effect<Did, SqlError>;
+  /** A session ended, and with it what stays only while it does; absent where nothing does. */
+  readonly sessionClosed?: (session: string) => Effect.Effect<void, SqlError>;
 }
 
 const notBuilt: Did = { _tag: "skipped", code: "not_built", params: {} };

@@ -26,6 +26,7 @@ import {
   NoticeId,
   Now,
   Owner,
+  Folder,
   Path,
   Pause,
   Pin,
@@ -81,6 +82,7 @@ import {
 } from "./codec.ts";
 import { TipId } from "./features.ts";
 import { AiAnswerId, AiColour, AiTold, TextsOk, Translator } from "./texts.ts";
+import { TorrentPriority, TorrentSharing, TorrentTracker } from "./torrents.ts";
 import {
   AddMany,
   AddOne,
@@ -93,6 +95,8 @@ import {
   AiServiceOne,
   AiChatOne,
   AiAnswerOne,
+  TorrentCategoryOne,
+  TorrentOne,
   ItemMany,
   ItemOne,
   DiagnosticsOne,
@@ -926,17 +930,42 @@ const toolW = <K extends ToolKey>(k: K) =>
     { adopt: Yes, foundOk: Yes, ...dismiss },
   );
 type ToolKey = Extract<SK, `tools.${string}`>;
+// `routeOk`: as `routeW`'s, for the way torrents go out by, skipped as
+// `torrent_way_unconfirmed` without it.
+const torrentWayW = <K extends TorrentWayKey>(k: K) =>
+  writable(
+    { value: unsettable(settingFields[k], settingKeyMessages[k]) },
+    { adopt: Yes, routeOk: Yes, ...dismiss },
+  );
+type TorrentWayKey = "torrents.connection" | "torrents.proxy";
+// The person's yes to what an AI agent's change ends, skipped as `sharing_unconfirmed`
+// without it: how many they were shown, which covers that many at most.
+const SharingOk = annotate(Tallied, {
+  description: "How many torrents the person agreed to stop sharing",
+});
+const torrentSharingW = writable(
+  {
+    value: unsettable(settingFields["torrents.sharing"], settingKeyMessages["torrents.sharing"]),
+  },
+  { adopt: Yes, sharingOk: SharingOk, ...dismiss },
+);
 export const SettingW = {
   ...(Object.fromEntries(
     (Object.keys(settingFields) as Array<SK>).map((k) => [k, settingW(k)]),
   ) as {
-    readonly [K in Exclude<SK, "route" | "usage_reports" | "terms" | ToolKey>]: ReturnType<
-      typeof settingW<K>
-    >;
+    readonly [
+      K in Exclude<
+        SK,
+        "route" | "usage_reports" | "terms" | ToolKey | TorrentWayKey | "torrents.sharing"
+      >
+    ]: ReturnType<typeof settingW<K>>;
   }),
   "tools.yt-dlp": toolW("tools.yt-dlp"),
   "tools.gallery-dl": toolW("tools.gallery-dl"),
   "tools.ffmpeg": toolW("tools.ffmpeg"),
+  "torrents.connection": torrentWayW("torrents.connection"),
+  "torrents.proxy": torrentWayW("torrents.proxy"),
+  "torrents.sharing": torrentSharingW,
   route: routeW,
   other_sites: otherSitesW,
   usage_reports: reportsW,
@@ -1095,6 +1124,7 @@ const DownloadsPosition = enumOf("DownloadsPosition", {
 });
 const sidebarScreenNames = {
   downloads: "Downloads",
+  torrents: "Torrents",
   library: "Library",
   transcripts: "Transcripts",
   profiles: "Profiles",
@@ -1120,6 +1150,13 @@ export const SidebarHideable = enumOf("SidebarHideable", {
 const Zoom = Schema.Int.check(
   Schema.isBetween({ minimum: 50, maximum: 300 }, takesNote("zoom_percent", { min: 50, max: 300 })),
 );
+// The most a device keeps on the download bar: with its own that is four in a
+// row, as many names as a narrow window still shows.
+export const QUICK_PROFILES = 3;
+const QuickProfiles = checked(
+  arr(ProfileKey),
+  Schema.isMaxLength(QUICK_PROFILES, takesNote("quick_profiles", { most: QUICK_PROFILES })),
+);
 // What a device's preferences are when unset, as Arroxy ships them.
 export const DeviceShipped = struct({
   theme: opt(Theme),
@@ -1140,6 +1177,7 @@ export const DeviceShipped = struct({
   sidebarHidden: opt(arr(SidebarHideable)),
   searchOn: opt(SearchKey),
   namesOn: opt(SearchKey),
+  quickProfiles: opt(QuickProfiles),
 });
 
 // A device's own preferences; settings are only the core's.  Unset, each
@@ -1198,6 +1236,14 @@ export const DeviceW = writable(
     sidebarHidden: unsettable(arr(SidebarHideable), "What its window's sidebar leaves out"),
     searchOn: unsettable(SearchKey, "The search its typed words go to"),
     namesOn: unsettable(SearchKey, "The search a list of names goes to"),
+    // The profiles the download bar shows beside its own, in this order, each
+    // picked with one press; empty for none.  A removed one is refused, and
+    // one removed later is left out until it is back.  Its own may be among
+    // them, for the day it has another.
+    quickProfiles: unsettable(
+      QuickProfiles,
+      "The profiles kept on the download bar beside its own, in order, at most 3",
+    ),
   },
   {
     ...dismiss,
@@ -1801,6 +1847,104 @@ export const Ask = anyOf([
 ]);
 export const AiChatW = writable({}, { ask: Ask });
 export const AiAnswerW = writable({}, { stop: Yes });
+// One torrent.  Its `sharing` and limits hold in place of the settings'.  What is
+// wanted is stored, then done, so each answers at once.
+// `want`: goes on or is paused.  `share`: its sharing stops, or begins again.
+// `line`: where it waits.  `check` reads its files through; `mend` fetches what of
+// a finished one is gone or was changed.  `folder` moves its files, and the one it has
+// calls a move off.  `files`: each by
+// its place in the torrent.  `take`: one that was only looked at, or waits for a
+// pick, is wanted, with what else the write says.  `there`: its files lie in its
+// folder already, and are read through before anything is fetched.  `glance`: this
+// session looks at it no more, and it goes unless another does or somebody wants it.
+// `saveTo`: its torrent file is written into this folder, and the notice `file_saved`
+// says where; a person's alone, as it names the trackers.
+// `openFile`: one that is whole, by its place in the torrent, in its app, or shown in its
+// folder where it may be a program.
+// `category`: by its id or its name; null takes it out of the one it is in.  `addTags`, `removeTags`: never
+// the whole list, so two who tag at once lose nothing.  Upper and lower case are one tag.
+export const TorrentW = writable(
+  {
+    name: unsettable(NameWithText, "What it is called here, in place of its own name"),
+    sharing: unsettable(TorrentSharing, "What happens once it is downloaded"),
+    down: unsettable(ByteRate, "How fast it downloads, at most"),
+    up: unsettable(ByteRate, "How fast it uploads, at most"),
+    connections: unsettable(Count, "How many peers it is connected to"),
+    uploads: unsettable(Count, "How many peers it sends to at once"),
+    inOrder: unsettable(Yes, "From its start to its end"),
+    endsFirst: unsettable(Yes, "Each file's first and last part before the rest"),
+    first: unsettable(Yes, "Never waits in line"),
+    superSeed: unsettable(Yes, "Gives each peer other pieces, to spread something only it has"),
+    dht: unsettable(No, "Finds no peers through DHT, whatever the settings say"),
+    peerExchange: unsettable(No, "Asks its peers for no others, whatever the settings say"),
+  },
+  {
+    want: enumOf("TorrentWant", { go: "Goes on", pause: "Is paused" }),
+    share: enumOf("TorrentShare", { stop: "Stops its sharing", again: "Shares it again" }),
+    line: enumOf("TorrentLine", {
+      front: "To the front of the line",
+      up: "Before the one that waits before it",
+      down: "After the one that waits after it",
+      end: "To its end",
+    }),
+    check: Yes,
+    mend: Yes,
+    take: Yes,
+    glance: No,
+    there: Yes,
+    folder: Folder,
+    // With `name`: its folder on the drive, or its only file, is called so too.
+    renameFiles: Yes,
+    files: arr(struct({ n: Schema.Int, priority: TorrentPriority })),
+    trackers: arr(TorrentTracker),
+    saveTo: Folder,
+    openFile: Schema.Int,
+    category: nullOr(OwnText),
+    addTags: arr(NameWithText),
+    removeTags: arr(OwnText),
+    // Of one that runs: asks everyone for more peers now, and connects to these, each
+    // `address:port`.
+    askAgain: Yes,
+    addPeers: arr(OwnText),
+  },
+);
+// A category of torrents.  A torrent's own `sharing` holds before its category's, and
+// that before the settings'; its folder is for torrents added to it from then on.
+// `move`: with another folder, those of its torrents that lie in the old one go to it.
+// `sharingOk`: as the setting `torrents.sharing` takes it.
+// `restore`: one that was removed is back, until Arroxy's next start, with what the
+// removal took from its torrents.
+export const TorrentCategoryW = writable(
+  {
+    name: unsettable(NameWithText, "Its name"),
+    folder: unsettable(Path, "Where its torrents are saved"),
+    sharing: unsettable(TorrentSharing, "What happens once one of them is downloaded"),
+  },
+  { move: Yes, restore: Yes, sharingOk: SharingOk },
+);
+export const TorrentCategoryNew = tagged("torrent_category", {});
+export const TorrentNew = tagged("torrent", {});
+// A torrent added: by a link, or by a torrent file's bytes, one of the two.
+// One that is there already is joined: its report says `unchanged`, and `created` is
+// its ref all the same.  An address is fetched before anything is written, by a dry
+// run too.  One only looked at, or held up on its way out, is added by it.
+// `glance`: only looked at, for its files, until `take`, and gone once no session that
+// looks at it is left.
+// `asks`: waits for a pick once its files are known.
+export const TorrentAdd = vstruct({
+  link: optDescribed(OwnText, "A magnet link, or the web address of a torrent file"),
+  file: optDescribed(OwnText, "A torrent file's bytes, in base64"),
+  folder: optDescribed(Path, "Where its files go"),
+  paused: opt(Yes),
+  front: opt(Yes),
+  glance: opt(Yes),
+  asks: opt(Yes),
+  there: opt(Yes),
+  sharing: opt(TorrentSharing),
+  category: optDescribed(OwnText, "By its id or its name; its folder is used where none is named"),
+  tags: opt(arr(NameWithText)),
+  leaveOut: optDescribed(arr(Schema.Int), "The files of a torrent file that aren't wanted"),
+});
 // The defaults' two ref forms, each taking its own layer.
 export const DefaultsGlobal = tagged("defaults", {});
 export const DefaultsTyped = tagged("defaults", { libraryType: LibraryType });
@@ -1849,6 +1993,10 @@ export const EditItem = annotate(
     item(AiServiceNew, AiServiceAdd),
     item(AiChatOne, AiChatW.patch),
     item(AiAnswerOne, AiAnswerW.patch),
+    item(TorrentOne, TorrentW.patch),
+    item(TorrentNew, TorrentAdd),
+    item(TorrentCategoryOne, TorrentCategoryW.patch),
+    item(TorrentCategoryNew, TorrentCategoryW.patch),
     item(ItemOne, ItemW.patch),
     item(DiagnosticsOne, DiagnosticsW.patch),
     item(FeedbackOne, FeedbackSend),
@@ -1921,6 +2069,14 @@ export const removePayload = {
         listed: optDescribed(
           TrashId,
           "Moving an item to the trash: what its dry run listed, which this may remove",
+        ),
+        files: optDescribed(
+          enumOf("TorrentFiles", {
+            keep: "Its files stay",
+            trash: "The files Arroxy made go to the trash",
+            for_good: "The files Arroxy made are deleted",
+          }),
+          "A torrent's: what becomes of its files; absent, they stay",
         ),
         unknownToo: optDescribed(
           Yes,

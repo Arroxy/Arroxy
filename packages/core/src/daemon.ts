@@ -43,7 +43,7 @@ import { makeDispatcher } from "./dispatcher.ts";
 import { isRefusal, makeFront, type Front } from "./front.ts";
 import { makeFullDisk } from "./full-disk.ts";
 import { english } from "./english.ts";
-import { refusals } from "@arroxy/contract/codes";
+import { notices, refusals } from "@arroxy/contract/codes";
 import { type DaemonState, handshake } from "./handshake.ts";
 import {
   homes,
@@ -59,6 +59,7 @@ import { exploreWasOff, findOldArroxy, oldArroxyQuestion, oldStyle } from "./old
 import { oldDownloads } from "./old-downloads.ts";
 import { makeOldFiles } from "./old-files.ts";
 import { makeParts, type Parts } from "./parts.ts";
+import { startTorrents, torrentPlaces, type TorrentsStarted } from "./torrents/start.ts";
 import { itemOfTag, makeOwnFolders, type OwnFolders } from "./own-folders.ts";
 import { makeFolderCourses } from "./folder-courses.ts";
 import { makeOwnPictures } from "./own-pictures.ts";
@@ -88,7 +89,7 @@ import { inertOpener } from "@arroxy/os/opening";
 import { isFull, takeLock } from "@arroxy/os/lock";
 import { readOsRegion } from "@arroxy/os/region";
 import { makeErase } from "./erase.ts";
-import { TERMS_VARIABLE, UNDERSTOOD } from "./terms.ts";
+import { TERMS_VARIABLE, termsKey, UNDERSTOOD } from "./terms.ts";
 import { makeSettings } from "./settings.ts";
 import { makeSizedLog } from "./sizedLog.ts";
 import { makeVotes } from "./votes.ts";
@@ -321,7 +322,7 @@ export const runDaemon = (
     readonly loginApplies?: boolean;
     // A test core's release notes in place of the ones the build ships.
     readonly notes?: NotesData;
-    // What whoever runs this core as a server set to say, once and for every
+    // What whoever runs this core as a server may set to say, once and for every
     // client, that they have read what Arroxy is for (`TERMS_VARIABLE`).
     readonly terms?: string;
     readonly script?: string;
@@ -669,6 +670,7 @@ export const runDaemon = (
       let personFolders: OwnFolders | undefined;
       // Made below, once all they stand on is.
       let parts: Parts | undefined;
+      let torrents: TorrentsStarted | undefined;
       const fullDisk = makeFullDisk({
         folder: dataFolder,
         now,
@@ -790,7 +792,16 @@ export const runDaemon = (
                     core,
                   ),
                 ),
-            dispatcher === undefined ? Effect.void : dispatcher.wake(key),
+            Effect.andThen(
+              torrents === undefined
+                ? Effect.void
+                : key === toolKey("aria2-next")
+                  ? torrents.toolReplaced
+                  : key === mountsKey || key === termsKey
+                    ? torrents.torrents.wake
+                    : Effect.void,
+              dispatcher === undefined ? Effect.void : dispatcher.wake(key),
+            ),
           ),
         );
       // Any setting the start itself writes is written here, before Host is
@@ -798,8 +809,7 @@ export const runDaemon = (
       // one, so it would act on the values from before a later write.
       //
       // The answer whoever runs the server gave beforehand, written as any
-      // client's is, once.  While there is none, the log says why new
-      // downloads wait and how to answer, since such a core has no window.
+      // client's is, once.
       if (termsSaid === UNDERSTOOD)
         yield* settings
           .write([{ ref: { _tag: "setting", key: "terms" }, patch: { value: UNDERSTOOD } }], {
@@ -808,12 +818,6 @@ export const runDaemon = (
             at: yield* now,
           })
           .pipe(Effect.orDie);
-      if ((yield* settings.read("terms").pipe(Effect.orDie)).value !== UNDERSTOOD)
-        yield* log("terms_unanswered", {
-          waits: "new downloads",
-          answer: `open Arroxy, run "arroxy terms", or start the core with ${TERMS_VARIABLE}=${UNDERSTOOD}`,
-          ...(termsSaid === undefined ? {} : { ignored: `${TERMS_VARIABLE}=${termsSaid}` }),
-        });
       const host = makeHost(
         wake,
         {
@@ -936,6 +940,14 @@ export const runDaemon = (
       const reaped = yield* host.start.pipe(Scope.provide(core));
       const watching = yield* Effect.forkIn(host.watch, core);
       yield* log("reaped", { leftovers: reaped.killed, forgotten: reaped.forgotten });
+      const placesOfTorrents = offParts.areas.has("torrents")
+        ? undefined
+        : torrentPlaces({ sql, host, platform: process.platform });
+      // A server has no window: whoever runs it reads the note here.
+      for (const n of yield* host.termsTold("log"))
+        yield* log(n.code, { says: english(notices.terms_note, n.params) });
+      if (termsSaid !== undefined && termsSaid !== UNDERSTOOD)
+        yield* log("terms_ignored", { said: termsSaid, takes: `${TERMS_VARIABLE}=${UNDERSTOOD}` });
       const library = makeLibrary(
         sql,
         {
@@ -984,6 +996,7 @@ export const runDaemon = (
                 ),
           forgotten: (of) => parts?.ask.forgotten(of) ?? Effect.void,
         },
+        placesOfTorrents?.tops,
       );
       const pictures = yield* makePictureCache({ sql, dataFolder, stamp });
       // Media is made below, before a client can ask for a picture.
@@ -1221,7 +1234,10 @@ export const runDaemon = (
       const device = yield* settings.thisDevice;
       routeChanged = Effect.andThen(
         Effect.andThen(host.routeChanged, tasks.routeChanged),
-        Effect.suspend(() => sites!.routeChanged),
+        Effect.andThen(
+          Effect.suspend(() => sites!.routeChanged),
+          Effect.suspend(() => torrents?.routeChanged ?? Effect.void),
+        ),
       );
       // What reads left out, each once while it stands: a watch meets the
       // same part again at every change of its record.
@@ -1240,8 +1256,23 @@ export const runDaemon = (
         off: offParts.areas,
         dataFolder,
       }).pipe(Scope.provide(core));
+      if (placesOfTorrents !== undefined)
+        torrents = yield* startTorrents({
+          sql,
+          host,
+          platform: process.platform,
+          places: placesOfTorrents,
+          settings,
+          hub,
+          dataFolder,
+          app: { name: "Arroxy", version: APP_VERSION },
+        }).pipe(Scope.provide(core));
       const front = makeFront({
-        parts,
+        parts:
+          torrents === undefined
+            ? parts
+            : { ...parts, torrents: torrents.records, torrentCategories: torrents.categories },
+        ...(torrents === undefined ? {} : { fetchTorrent: torrents.fetch }),
         log: activity,
         resetSql: sql,
         ...(personFolders === undefined || offParts.areas.has("own_folders")
@@ -1293,6 +1324,7 @@ export const runDaemon = (
         routeOffers: host.routeOffers,
         installs: () => host.installs(),
         notices: host.notices,
+        termsTold: host.termsTold,
         releaseNotes: host.releaseNotes,
         notes: host.notes,
         dismiss: host.dismiss,
@@ -1332,12 +1364,22 @@ export const runDaemon = (
         updateLookedAt: update.lookedAt,
         lookForUpdate: update.looks ? update.lookNow : undefined,
         server: unknown,
+        ...(torrents === undefined
+          ? {}
+          : { torrents: torrents.goesOn, sharingEnds: torrents.sharingEnds }),
         installUpdate: update.install,
         cancelUpdate: update.cancel,
         portable: update.portable,
         routeChanged,
         settingsChanged: Effect.all(
-          [hostSettings, signIns.settingsChanged, media.settingsChanged, tasks.settingsChanged],
+          [
+            // First: whatever fails below, they keep to the way the person picked.
+            torrents?.settingsChanged ?? Effect.void,
+            hostSettings,
+            signIns.settingsChanged,
+            media.settingsChanged,
+            tasks.settingsChanged,
+          ],
           {
             discard: true,
           },

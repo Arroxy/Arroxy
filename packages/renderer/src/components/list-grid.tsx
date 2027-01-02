@@ -14,6 +14,7 @@
 // and the keys move across the sections.
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { How, Row } from "@/view/selection";
+import { escapeIsFree } from "@/components/pane";
 import { isRendered } from "@/lib/rendered";
 import { useArea, useCommand } from "@/commands/dispatch";
 import { unmarked } from "@/lib/direction";
@@ -526,8 +527,9 @@ export function ListGrid({
           if (at < 0 || !next) return;
           e.preventDefault();
           next.focus();
-        } else if (e.key === "Escape" && onClear) {
-          // Steps back one level: the selection first, the details after.
+        } else if (e.key === "Escape" && onClear && escapeIsFree()) {
+          // Steps back one level: the selection first, the details after.  A dialog that has just
+          // opened, and hasn't the focus yet, takes the key for itself.
           e.preventDefault();
           onClear();
         }

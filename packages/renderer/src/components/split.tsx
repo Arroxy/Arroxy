@@ -56,15 +56,28 @@ const keepWidth = (of: keyof typeof widthKeys, rem: number | undefined) => {
 export function useWidth() {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
+  // The element may come later than the component, or another take its place.
+  const seen = useRef<{ readonly el: HTMLElement; readonly end: () => void }>(undefined);
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- any draw may bring the element, and the same one is measured once
   useLayoutEffect(() => {
     const el = ref.current;
+    if (el === (seen.current?.el ?? null)) return;
+    seen.current?.end();
+    seen.current = undefined;
     if (!el) return;
     const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     setWidth(el.getBoundingClientRect().width / rem());
     const o = new ResizeObserver(([e]) => e && setWidth(e.contentRect.width / rem()));
     o.observe(el);
-    return () => o.disconnect();
-  }, []);
+    seen.current = { el, end: () => o.disconnect() };
+  });
+  useLayoutEffect(
+    () => () => {
+      seen.current?.end();
+      seen.current = undefined;
+    },
+    [],
+  );
   return [ref, width] as const;
 }
 

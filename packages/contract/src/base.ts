@@ -454,6 +454,7 @@ export const SleepWaitsFor = enumOf("SleepWaitsFor", {
   setup: "Arroxy sets up a tool or downloads its update",
   files: "Arroxy moves or deletes files",
   texts: "Arroxy writes the texts of videos",
+  torrents: "Torrents download, or their files are checked or moved",
 });
 // Why the app's `sleep` wasn't taken: Sleep when done is off, the queue
 // isn't done for now, its countdown hasn't ended, or it ended a while ago,

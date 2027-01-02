@@ -173,6 +173,8 @@ import type { Channel, Feed, FeedReaderOf, Refresh } from "./feed.ts";
 import { fitted, leftOutOf, type Unfit } from "./fitted.ts";
 import { type Micros, now, rfc3339 } from "./time.ts";
 import type { Tips } from "./tips.ts";
+import { type FetchTorrent, isMagnet, torrentsAmong, withTorrentFiles } from "./torrents/given.ts";
+import { waitOnTorrents } from "./torrents/waiting.ts";
 import type { Call } from "./uses.ts";
 import { type CrashReport, makeCrashes } from "./crashes.ts";
 import { makeWhenDone, type WhenDoneView } from "./whenDone.ts";
@@ -623,6 +625,8 @@ export const makeFront = (deps: {
   // `audience`: who reads them, which decides the asks only a person's
   // client is shown.
   readonly notices: (audience: Audience) => Effect.Effect<ReadonlyArray<HostNotice>>;
+  // What an add's report tells this kind of client of what Arroxy is for (Host's).
+  readonly termsTold?: (client: string) => Effect.Effect<ReadonlyArray<HostNotice>>;
   // The running version's release notes, the way back to What's new.
   readonly releaseNotes: { readonly version: string; readonly page: string };
   // The notes a person has not been told (release-notes.ts, `unreadNotes`),
@@ -698,6 +702,17 @@ export const makeFront = (deps: {
   readonly serversUsed?: Effect.Effect<ReadonlySet<string>>;
   // This core runs on a server, which it never puts to sleep (whenDone.ts).
   readonly server?: boolean;
+  // Absent while their area is off: a magnet link is then one of those not taken.
+  readonly fetchTorrent?: (client: string) => FetchTorrent;
+  // Which torrents download now (`running`), how many with those that wait to, and
+  // whether the computer stays awake for any; absent while their area is off.
+  readonly torrents?: () => {
+    readonly running: ReadonlyArray<string>;
+    readonly downloading: number;
+    readonly awake: boolean;
+  };
+  // How many torrents a way of sharing ends the sharing of as the settings' becomes that.
+  readonly sharingEnds?: (value: unknown) => Effect.Effect<number, unknown>;
   // What its latest look found while no newer release is offered (`checked`).
   readonly updateCheck?: () => UpdateCheckState | undefined;
   // When that look ended (`lookedAt`), and one asked for (`lookNow`), absent
@@ -842,6 +857,7 @@ export const makeFront = (deps: {
       setup: settingUp(deps.tools(), deps.updateState?.()),
       files: filing > 0 || deps.upgradeImport?.bringing() === true,
       texts: theirs?.busy() === true,
+      torrents: deps.torrents?.() ?? { downloading: 0, awake: false },
     }),
   });
   // Sleep when done's offer: Don't sleep while it is on, else itself where
@@ -1065,7 +1081,7 @@ export const makeFront = (deps: {
       const report = yield* theirs.write(
         item,
         removing,
-        { session: session.id ?? "", agent, here: own },
+        { session: session.id ?? "", client: session.client, agent, here: own },
         dryRun,
         stands !== undefined && stands["revision"] !== item.revision,
       );
@@ -1408,6 +1424,8 @@ export const makeFront = (deps: {
       case "ai_service":
       case "ai_chat":
       case "ai_answer":
+      case "torrent":
+      case "torrent_category":
         return theirRecord(ref, false, session);
       case "gate":
         return gateRecord(ref.site);
@@ -1787,7 +1805,7 @@ export const makeFront = (deps: {
     },
   };
   const lossOf = (
-    code: "running" | "getting_text",
+    code: "running" | "getting_text" | "torrents_running",
     params: { readonly count: number; readonly of: Obj },
   ) => ({
     code,
@@ -1973,6 +1991,15 @@ export const makeFront = (deps: {
             ...(text === undefined
               ? []
               : [lossOf("getting_text", { count: text.count, of: text.of })]),
+            ...((running) =>
+              running.length === 0
+                ? []
+                : [
+                    lossOf("torrents_running", {
+                      count: running.length,
+                      of: { _tag: "torrent", where: { ids: running } },
+                    }),
+                  ])(deps.torrents?.().running ?? []),
           ],
           ...(used === undefined ? {} : { usedFeatures: used }),
         };
@@ -2026,7 +2053,7 @@ export const makeFront = (deps: {
         })),
       notBuilt: {
         choices: servedChoices.filter((k) => !isBuilt(k)),
-        settings: [...notBuiltSettings].filter((k) => !offParts.settings.has(k)),
+        settings: [...notBuiltSettings(offParts.areas)].filter((k) => !offParts.settings.has(k)),
       },
       ...(deps.off === undefined || deps.off.length === 0 ? {} : { off: areasOff(deps.off) }),
       sites: deps.sites,
@@ -2092,17 +2119,14 @@ export const makeFront = (deps: {
           contract: deps.contract,
           platform: host.platform,
           tools: deps.tools(),
-          // Whether a person read what Arroxy is for stays here (terms.ts).
-          told: told
-            .filter((n) => n.code !== "terms_unanswered")
-            .map((n) => ({
-              code: n.code,
-              ...((params) => (Object.keys(params).length === 0 ? {} : { params }))(
-                putIn(notices[n.code], n.params),
-              ),
-              message: english(notices[n.code], n.params),
-              at: rfc3339(n.at),
-            })),
+          told: told.map((n) => ({
+            code: n.code,
+            ...((params) => (Object.keys(params).length === 0 ? {} : { params }))(
+              putIn(notices[n.code], n.params),
+            ),
+            message: english(notices[n.code], n.params),
+            at: rfc3339(n.at),
+          })),
           setups: host.setups.map((l) => ({
             at: rfc3339(l.at),
             tool: l.tool,
@@ -3042,6 +3066,48 @@ export const makeFront = (deps: {
       return where as AddSet;
     });
 
+  // Whether what no downloader takes at `url` is so as it is a torrent.
+  const isTorrent = (url: unknown) => deps.fetchTorrent !== undefined && isMagnet(url);
+  // The torrents of an add, each as an edit of a new one makes it.
+  const addTorrents = (
+    given: ReadonlyArray<{ readonly i: number; readonly patch: Obj }>,
+    p: Obj,
+    session: Session,
+  ) =>
+    Effect.gen(function* () {
+      if (given.length === 0) return { added: [], skipped: [] };
+      const folder = (p["choices"] as Obj | undefined)?.["folder"];
+      const more = {
+        ...(folder === undefined || folder === "ask" || folder === "accepted" ? {} : { folder }),
+        ...(p["want"] === "paused" ? { paused: true } : {}),
+        ...(p["taskWant"] === undefined ? {} : { front: true }),
+      };
+      const batch = given.map(({ patch }) => ({
+        ref: { _tag: "torrent" },
+        patch: { ...patch, ...more },
+      }));
+      const { results } = yield* write({ batch }, session, false);
+      const each = given.map(({ i }, n) => ({ i, r: results[n] as Obj }));
+      return {
+        added: each.flatMap(({ i, r }) =>
+          r["created"] === undefined
+            ? []
+            : [
+                {
+                  ref: r["created"],
+                  input: i,
+                  ...(r["outcome"] === "unchanged" ? { joined: true } : {}),
+                },
+              ],
+        ),
+        skipped: each.flatMap(({ i, r }) =>
+          (r["skipped"] as ReadonlyArray<ReturnType<typeof skipEntry>>).map((s) => ({
+            ...s,
+            path: ["inputs", i],
+          })),
+        ),
+      };
+    });
   const add = (p: Obj, session: Session) =>
     Effect.gen(function* () {
       // A choice this core doesn't act on yet is refused, never dropped
@@ -3075,7 +3141,21 @@ export const makeFront = (deps: {
             notices: [],
           };
       }
-      const r = yield* tasks.add(payload as never, session);
+      // A look-up starts nothing.
+      const isLookUp = (p["facts"] as Obj | undefined)?.["lookUp"] === true;
+      const torrents =
+        deps.fetchTorrent === undefined || isLookUp
+          ? undefined
+          : yield* torrentsAmong(inputs, deps.fetchTorrent(session.client), p["schedule"] != null);
+      const r = yield* tasks.add(
+        (torrents === undefined || torrents.size === 0
+          ? payload
+          : {
+              ...payload,
+              inputs: inputs.map((x, i) => ({ ...x, url: torrents.get(i)?.link ?? x.url })),
+            }) as never,
+        session,
+      );
       if (r._tag === "not_built")
         return yield* refuse(notBuilt(["choices"], remakeNotBuilt[r.what]));
       if (r._tag === "changed_since")
@@ -3155,28 +3235,48 @@ export const makeFront = (deps: {
       // By input: each one Arroxy doesn't download, with its reason, and
       // each repeat or link already in Downloads, naming the task that makes
       // its download.
-      const skipped = r.skipped.map((s) =>
-        s.code === "repeat"
-          ? skipEntry("repeat", s.params, ["inputs", s.i], 1, ids([]), taskOf(s.task))
-          : s.code === "in_downloads"
-            ? skipEntry("in_downloads", {}, ["inputs", s.i], 1, ids([]), taskOf(s.task))
-            : skipEntry(
-                "ignored_input",
-                {
-                  reason: { code: s.code, ...(s.params === undefined ? {} : { params: s.params }) },
-                },
-                ["inputs", s.i],
-                1,
-                ids([]),
-                undefined,
-                english(ignored[s.code], s.params ?? {}),
-              ),
-      );
+      const taken = r.skipped.flatMap((s) => {
+        const t = torrents?.get(s.i);
+        return t !== undefined && "patch" in t ? [{ i: s.i, patch: t.patch }] : [];
+      });
+      const theirs = yield* addTorrents(taken, p, session);
+      const own = r.skipped
+        .filter((s) => !taken.some((t) => t.i === s.i))
+        .map((s) => {
+          const t = torrents?.get(s.i);
+          if (t !== undefined && "why" in t) return { i: s.i, code: t.why };
+          return isTorrent(inputs[s.i]?.url) ? { i: s.i, code: "torrent" as const } : s;
+        });
+      const skipped = own
+        .map((s) =>
+          s.code === "repeat"
+            ? skipEntry("repeat", s.params, ["inputs", s.i], 1, ids([]), taskOf(s.task))
+            : s.code === "in_downloads"
+              ? skipEntry("in_downloads", {}, ["inputs", s.i], 1, ids([]), taskOf(s.task))
+              : skipEntry(
+                  "ignored_input",
+                  {
+                    reason: {
+                      code: s.code,
+                      ...(s.params === undefined ? {} : { params: s.params }),
+                    },
+                  },
+                  ["inputs", s.i],
+                  1,
+                  ids([]),
+                  undefined,
+                  english(ignored[s.code], s.params ?? {}),
+                ),
+        )
+        .concat(theirs.skipped);
+      const ofTorrents = theirs.added.length === 0 ? {} : { torrents: theirs.added };
       const limit = (page as { readonly limit: number } | undefined)?.limit;
       if (r._tag === "refused")
         return {
-          outcome: "refused",
+          outcome:
+            theirs.added.length === 0 ? "refused" : skipped.length > 0 ? "partial" : "created",
           tasks: [],
+          ...ofTorrents,
           skipped: limit === undefined ? skipped : groupSkips(skipped),
           notices: [],
         };
@@ -3192,19 +3292,18 @@ export const makeFront = (deps: {
       );
       // The profile the add resolved, a removed one included.
       const used = yield* settings.used(r.profile, r.pin);
-      // New downloads wait until a person has read what Arroxy is for: said here
-      // too, since a script or an agent may never read the queue.  What works
-      // on a file the person has doesn't wait.
-      const unread =
-        acting >= 0
-          ? []
-          : (yield* deps.notices(audienceOf(session))).filter((n) => n.code === "terms_unanswered");
+      // Said here, since a script or an agent may never read the queue.  What
+      // works on a file the person has is no new download.
+      const terms = yield* acting >= 0 || deps.termsTold === undefined
+        ? Effect.succeed([])
+        : deps.termsTold(session.client);
       return {
         outcome: skipped.length > 0 ? "partial" : "created",
         add: { _tag: "add", key: r.key },
         revision: r.revision,
         ...(used === undefined ? {} : { profile: used }),
         tasks: added,
+        ...ofTorrents,
         ...(shown.length < r.tasks.length
           ? {
               made: {
@@ -3214,7 +3313,7 @@ export const makeFront = (deps: {
             }
           : {}),
         skipped: limit === undefined ? skipped : groupSkips(skipped),
-        notices: unread.map((n) => noticeView(n, "0", false)),
+        notices: terms.map((n) => noticeView(n, "0", false)),
       };
     });
 
@@ -3360,7 +3459,23 @@ export const makeFront = (deps: {
         }
         req = { _tag: "edit", items };
       }
-      return yield* tasks.preview(req, session, sample);
+      const answer = yield* tasks.preview(req, session, sample);
+      if (deps.fetchTorrent === undefined) return answer;
+      const said = (ip: Obj | undefined) =>
+        ip?.["ignored"] !== undefined && isTorrent((ip["input"] as Obj)["url"])
+          ? { ...ip, ignored: { code: "torrent", message: english(ignored.torrent, {}) } }
+          : ip;
+      const { inputs, planned } = answer as {
+        readonly inputs?: ReadonlyArray<Obj>;
+        readonly planned: ReadonlyArray<Obj>;
+      };
+      return {
+        ...answer,
+        ...(inputs === undefined ? {} : { inputs: inputs.map(said) }),
+        planned: planned.map((x) =>
+          x["input"] === undefined ? x : { ...x, input: said(x["input"] as Obj) },
+        ),
+      };
     });
 
   // ---- Writes.
@@ -3433,7 +3548,7 @@ export const makeFront = (deps: {
         readonly sizeOk?: SizeOk;
         readonly item: Item;
       }
-    | { readonly _tag: "settings"; readonly item: Item; readonly n: number }
+    | { readonly _tag: "settings"; readonly item: Item; readonly n: number; readonly ends?: number }
     // What the modules of texts and answers do.
     | { readonly _tag: "theirs"; readonly item: Item }
     | { readonly _tag: "tool"; readonly tool: string; readonly item: Item }
@@ -4237,6 +4352,21 @@ export const makeFront = (deps: {
           item,
           skips: [skipEntry("person_only", {}, undefined, 1, item.ref)],
         } as Planned;
+      // Another way of sharing torrents may end that of many at once.
+      if (!removing && tag === "setting" && item.ref["key"] === "torrents.sharing") {
+        const { value, sharingOk } = item.patch ?? {};
+        const ends =
+          value === undefined
+            ? 0
+            : yield* Effect.orDie(deps.sharingEnds?.(value) ?? Effect.succeed(0));
+        if (agent && ends > Number(sharingOk ?? 0))
+          return {
+            _tag: "skip",
+            item,
+            skips: [skipEntry("sharing_unconfirmed", { count: ends }, undefined, 1, item.ref)],
+          } as Planned;
+        if (ends > 0) return { _tag: "settings", item, n, ends, skips: [] } as Planned;
+      }
       // Refused as it is picked, never at the first note.
       if (!removing && tag === "setting" && item.ref["key"] === "notes_folder") {
         const to = item.patch?.["value"];
@@ -5813,17 +5943,35 @@ export const makeFront = (deps: {
           }
           if (x._tag === "settings") {
             const r = settingsResults.get(n);
+            const params = { count: x.ends ?? 0 };
+            const ends =
+              x.ends === undefined || r?.["outcome"] !== "changed"
+                ? []
+                : [
+                    {
+                      id: randomId("n"),
+                      code: "sharing_ends",
+                      params,
+                      message: english(notices.sharing_ends, params),
+                      cause: notices.sharing_ends.cause,
+                      at: rfc3339(at),
+                      actions: [],
+                    },
+                  ];
             results.push(
-              r ?? {
-                ref: x.item.ref,
-                outcome: "refused",
-                changed: [],
-                skipped: (s.failed.get(n) ?? []).map((sk) =>
-                  skipEntry(sk.code, {}, sk.path, 1, madeOf(x.item.ref), sk.about),
-                ),
-                reach: noReach,
-                notices: [],
-              },
+              (r && ends.length > 0
+                ? { ...r, notices: [...(r["notices"] as ReadonlyArray<Obj>), ...ends] }
+                : undefined) ??
+                r ?? {
+                  ref: x.item.ref,
+                  outcome: "refused",
+                  changed: [],
+                  skipped: (s.failed.get(n) ?? []).map((sk) =>
+                    skipEntry(sk.code, {}, sk.path, 1, madeOf(x.item.ref), sk.about),
+                  ),
+                  reach: noReach,
+                  notices: [],
+                },
             );
             continue;
           }
@@ -7015,9 +7163,19 @@ export const makeFront = (deps: {
 
   const wait = (p: Obj) =>
     Effect.gen(function* () {
+      const notThere = refuse({
+        _tag: "invalid",
+        message: refusals.invalid.message,
+        problems: [{ path: ["ref"], ...said("not_found") }],
+      });
       const ref = p["ref"] as Obj;
       const limit = typeof p["limit"] === "number" ? p["limit"] : 20;
       const timeout = typeof p["timeout"] === "number" ? p["timeout"] : undefined;
+      if (ref["_tag"] === "torrent") {
+        const records = deps.parts?.torrents;
+        const answer = records && (yield* waitOnTorrents({ records, hub, ref, timeout }));
+        return answer ?? (yield* notThere);
+      }
       if (ref["_tag"] === "result" || ref["_tag"] === "found_file") {
         const id = String(ref["id"]);
         const of = { _tag: ref["_tag"], id } as const;
@@ -7028,12 +7186,7 @@ export const makeFront = (deps: {
                 deps.results.resultRecord(id),
                 (rec) => rec !== undefined && rec["state"] !== "deleted",
               );
-        if (!there)
-          return yield* refuse({
-            _tag: "invalid",
-            message: refusals.invalid.message,
-            problems: [{ path: ["ref"], ...said("not_found") }],
-          });
+        if (!there) return yield* notThere;
         // What its site is asked for, and what Arroxy makes of it.
         const both = yield* Effect.all(
           [
@@ -7073,11 +7226,7 @@ export const makeFront = (deps: {
       if (!("where" in r) && !(yield* tasks.exists(r))) {
         const left = yield* leftOut;
         if (left !== undefined) return left;
-        return yield* refuse({
-          _tag: "invalid",
-          message: refusals.invalid.message,
-          problems: [{ path: ["ref"], ...said("not_found") }],
-        });
+        return yield* notThere;
       }
       const answer = yield* tasks.waitOn(r, limit, timeout);
       return (answer.settled ? yield* leftOut : undefined) ?? answer;
@@ -8186,7 +8335,20 @@ export const makeFront = (deps: {
         case "find":
           return yield* readAnswer(FindPage, yield* find(p, session));
         case "edit":
-          return yield* encode(WriteReport, yield* writing(edited(p, session)));
+          return yield* encode(
+            WriteReport,
+            yield* writing(
+              Effect.flatMap(
+                deps.fetchTorrent === undefined
+                  ? Effect.succeed(p["batch"])
+                  : withTorrentFiles(
+                      p["batch"] as ReadonlyArray<Obj>,
+                      deps.fetchTorrent(session.client),
+                    ),
+                (batch) => edited({ ...p, batch }, session),
+              ),
+            ),
+          );
         case "remove":
           return yield* encode(
             WriteReport,
@@ -8281,7 +8443,12 @@ export const makeFront = (deps: {
     sessionClosed: (session: Session) =>
       Effect.andThen(
         tasks.endWatches(session),
-        session.id === undefined ? Effect.void : whenDone.sessionClosed(session.id),
+        session.id === undefined
+          ? Effect.void
+          : Effect.andThen(
+              whenDone.sessionClosed(session.id),
+              deps.parts?.torrents.sessionClosed?.(session.id) ?? Effect.void,
+            ),
       ),
     // The daemon is stopping (ARCHITECTURE.md, Daemon, "Startup state").
     stopping: Effect.suspend(() => {

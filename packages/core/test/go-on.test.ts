@@ -16,7 +16,7 @@ import { openFresh } from "./fresh.ts";
 
 const S = "fixture";
 const MIN = 60_000;
-const person: By = { session: "w", agent: false, here: true };
+const person: By = { session: "w", client: "renderer", agent: false, here: true };
 
 const setup = Effect.gen(function* () {
   const db = yield* openFresh(path.join(tempFolder("go-on"), "data"));

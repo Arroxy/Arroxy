@@ -2549,7 +2549,6 @@
     "direct": "مباشرةً",
     "proxy": "عبر خادم وكيل",
     "proxyAddress": "عنوان الخادم الوكيل",
-    "torrents": "التورنت",
     "version": "الإصدار {version}",
     "progress": "{done} من {total}",
     "update": {

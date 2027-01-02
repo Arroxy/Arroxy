@@ -19,6 +19,7 @@ import { promisify } from "node:util";
 // Relative, not `@arroxy/os`, as packages.ts imports it: the release
 // workflows load release-build.ts, which reads this, with no install.
 import { FLATPAK_COMMAND, FLATPAK_ID } from "../../os/src/installKind.ts";
+import { MIME_LINE } from "../src/torrentKinds.ts";
 import type { Install, Package } from "./packages.ts";
 
 const run = promisify(execFile);
@@ -74,13 +75,15 @@ const ICON_SIZE = 512;
  * `/app`: the unpacked app in `app`, where its binary is `install.app`,
  * the command, the launcher, the icon and the metainfo, which names the
  * build's `release`: `flatpak list` shows the version the metainfo's
- * releases give.  `files` may already hold the base app's.
+ * releases give.  `files` may already hold the base app's.  With
+ * `torrents`, the launcher says the app opens magnet links and torrent files.
  */
 export const stageFlatpak = (
   app: string,
   install: Extract<Install, { readonly by: "installing_with_flatpak" }>,
   files: string,
   release: { readonly version: string; readonly date: string },
+  torrents: boolean,
 ) => {
   const { id } = install;
   const into = (...p: ReadonlyArray<string>) => {
@@ -115,7 +118,11 @@ export const stageFlatpak = (
     ].join("\n"),
     { mode: 0o755 },
   );
-  fs.copyFileSync(path.join(own, `${id}.desktop`), into("share", "applications", `${id}.desktop`));
+  const launcher = fs.readFileSync(path.join(own, `${id}.desktop`), "utf8");
+  fs.writeFileSync(
+    into("share", "applications", `${id}.desktop`),
+    torrents ? `${launcher.trimEnd()}\nMimeType=${MIME_LINE}\n` : launcher,
+  );
   const metainfo = fs
     .readFileSync(path.join(own, `${id}.metainfo.xml`), "utf8")
     .replace(
@@ -227,6 +234,7 @@ export const buildFlatpak = async (
   out: string,
   sign: ReadonlyArray<string>,
   version: string,
+  torrents: boolean,
   origin?: string,
 ) => {
   const { install } = p;
@@ -249,10 +257,13 @@ export const buildFlatpak = async (
       RUNTIME,
       VERSION,
     );
-    stageFlatpak(app, install, path.join(build, "files"), {
-      version,
-      date: new Date().toISOString().slice(0, 10),
-    });
+    stageFlatpak(
+      app,
+      install,
+      path.join(build, "files"),
+      { version, date: new Date().toISOString().slice(0, 10) },
+      torrents,
+    );
     await flatpak(
       "build-finish",
       `--command=${path.posix.basename(FLATPAK_COMMAND)}`,

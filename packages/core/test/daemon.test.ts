@@ -23,6 +23,7 @@ import * as fixture from "../../fixture-site/src/site.ts";
 import { ids, requests } from "../../contract/test/rpc-lines.ts";
 import { openDatabase } from "../src/db.ts";
 import { openFresh } from "./fresh.ts";
+import { hashOf, torrentOf, two } from "./torrents.fake.ts";
 
 // The daemon's own signal handlers, which this process must not keep.
 const snapshotSignals = () => {
@@ -309,6 +310,146 @@ it.effect(
         batch: [{ ref, patch: { theme: "dark" }, revision: read["revision"] }],
       })).exit.value;
       expect(edit["results"]).toMatchObject([{ outcome: "changed" }]);
+    }),
+);
+
+it.effect(
+  "a magnet link and the address of a torrent file, added beside other links, become torrents, in the folder and paused as the add says; a look-up and a plan say what a magnet link is; nothing is asked of a site before the person has read what Arroxy is for",
+  () =>
+    Effect.gen(function* () {
+      const asked: Array<string> = [];
+      const site = yield* Effect.acquireRelease(
+        Effect.promise(async () => {
+          const s = http.createServer((req, res) => {
+            asked.push(req.url!);
+            if (req.url === "/gone.torrent") res.statusCode = 404;
+            res.end(req.url === "/other.torrent" ? torrentOf("one", two) : "<html></html>");
+          });
+          await new Promise<void>((up) => s.listen(0, "127.0.0.1", up));
+          return s;
+        }),
+        (s) => Effect.sync(() => void s.close()),
+      );
+      const at = `http://127.0.0.1:${(site.address() as net.AddressInfo).port}`;
+      const data = yield* folder;
+      const daemon = yield* inProcess(data, undefined, undefined, undefined, undefined, {
+        allAreas: true,
+      });
+      yield* daemon.next("ready");
+      // The window, whose person reads that page: nobody else waits for it.
+      const c = yield* greetIn(data, "renderer");
+      c.send({ _tag: "session" });
+      yield* Effect.promise(c.next);
+      type Rec = { readonly [k: string]: any };
+      let id = 0;
+      const call = (method: string, payload: object): Effect.Effect<Rec> =>
+        Effect.gen(function* () {
+          const own = ++id;
+          c.socket.write(
+            `{"_tag":"Request","id":${own},"tag":"call","payload":${JSON.stringify({ method, payload })},${ids},"headers":[]}\n`,
+          );
+          for (;;) {
+            const m = (yield* Effect.promise(c.next)) as Rec;
+            if (m["_tag"] === "Exit" && m["requestId"] === own) {
+              expect(m["exit"], `${method} ${JSON.stringify(m["exit"].cause)}`).toHaveProperty(
+                "value",
+              );
+              return m["exit"].value as Rec;
+            }
+          }
+        });
+      const links = (...urls: ReadonlyArray<string>) => ({
+        inputs: urls.map((url) => ({ _tag: "link", url })),
+        want: "paused",
+      });
+      const edit = (ref: object, patch: object) =>
+        Effect.map(call("edit", { batch: [{ ref, patch }] }), (r) => r["results"][0] as Rec);
+      const magnet = `magnet:?xt=urn:btih:${"ab".repeat(20)}&dn=Shown`;
+      const into = path.join(data, "into");
+
+      const reason = (code: string, i: number) => ({
+        code: "ignored_input",
+        path: ["inputs", i],
+        params: { reason: { code } },
+      });
+      const before = yield* call("add", {
+        ...links(magnet, `${at}/one.torrent`),
+        choices: { folder: into },
+      });
+      expect(before).toMatchObject({
+        outcome: "partial",
+        tasks: [],
+        torrents: [{ input: 0, ref: { _tag: "torrent" } }],
+        skipped: [reason("torrent_terms", 1)],
+      });
+      expect(yield* edit({ _tag: "torrent" }, { link: `${at}/one.torrent` })).toMatchObject({
+        outcome: "refused",
+        skipped: [{ code: "no_torrent", params: { why: "terms" } }],
+      });
+      expect(asked).toEqual([]);
+      const { ref } = before["torrents"][0];
+      expect(yield* call("get", { ref })).toMatchObject({
+        message: "Shown",
+        folder: into,
+        state: "paused",
+      });
+
+      yield* edit({ _tag: "setting", key: "terms" }, { value: "understood" });
+      const gopher = "gopher://example.com/talk";
+      const after = yield* call(
+        "add",
+        links(`${at}/other.torrent`, `${at}/page.torrent`, magnet, gopher, `${at}/gone.torrent`),
+      );
+      expect(after).toMatchObject({
+        outcome: "partial",
+        tasks: [{ input: 1 }],
+        torrents: [{ input: 0 }, { input: 2, ref, joined: true }],
+        skipped: [reason("unsupported_scheme", 3), reason("torrent_not_fetched", 4)],
+      });
+      expect(asked).toEqual(["/other.torrent", "/page.torrent", "/gone.torrent"]);
+      const one = after["torrents"][0].ref;
+      expect(yield* call("get", { ref: one })).toMatchObject({
+        message: "one",
+        hashes: { v1: hashOf("one", two) },
+      });
+      // Torrents alone are no add of their own.
+      const alone = yield* call("add", links(magnet));
+      expect(alone).toMatchObject({ outcome: "created", tasks: [], torrents: [{ ref }] });
+      expect(alone).not.toHaveProperty("add");
+
+      // None can wait for a time, so nothing is asked of a site.
+      const later = { schedule: { _tag: "once", at: "2030-01-01T00:00:00Z" } };
+      expect(
+        yield* call("add", { ...links(magnet, `${at}/late.torrent`), ...later }),
+      ).toMatchObject({
+        outcome: "refused",
+        skipped: [reason("torrent_later", 0), reason("torrent_later", 1)],
+      });
+      expect(asked).toHaveLength(3);
+
+      const torrent = { code: "torrent" };
+      expect(yield* call("add", { ...links(magnet), facts: { lookUp: true } })).toMatchObject({
+        outcome: "refused",
+        skipped: [{ code: "ignored_input", params: { reason: torrent } }],
+      });
+      const { inputs } = links(magnet);
+      expect(yield* call("plan", { of: { _tag: "links", inputs } })).toMatchObject({
+        planned: [{ input: { taken: false, ignored: torrent } }],
+      });
+      expect(yield* call("plan", { of: { _tag: "links", inputs }, light: true })).toMatchObject({
+        inputs: [{ taken: false, ignored: torrent }],
+      });
+
+      // An edit takes such an address too, and says where nothing came of one.
+      const fresh = { _tag: "torrent" };
+      expect(yield* edit(fresh, { link: `${at}/other.torrent`, leaveOut: [0] })).toMatchObject({
+        outcome: "unchanged",
+        created: one,
+      });
+      expect(yield* edit(fresh, { link: `${at}/page` })).toMatchObject({
+        outcome: "refused",
+        skipped: [{ code: "no_torrent", params: { why: "not_fetched" } }],
+      });
     }),
 );
 

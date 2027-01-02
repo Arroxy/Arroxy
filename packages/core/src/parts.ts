@@ -15,6 +15,7 @@ import type { Library } from "./library.ts";
 import type { Media } from "./media.ts";
 import { makeModels, type Models, noModels } from "./models.ts";
 import { makeNotes, noNotes, type Notes } from "./notes.ts";
+import { noneById, type OwnedRecords } from "./owned.ts";
 import type { OwnFolders } from "./own-folders.ts";
 import type { makePlayback } from "./playback.ts";
 import type { Settings } from "./settings.ts";
@@ -48,9 +49,13 @@ export interface Parts {
   readonly ask: Ask;
   readonly notes: Notes;
   readonly play: FilePlay;
+  /** None while their area is off; the daemon puts in theirs (torrents/start.ts). */
+  readonly torrents: OwnedRecords;
+  readonly torrentCategories: OwnedRecords;
 }
 
-const noParts: Parts = {
+/** None of them, as while every area of theirs is off. */
+export const noParts: Parts = {
   files: noTextFiles,
   models: noModels,
   ai: noAi,
@@ -58,6 +63,8 @@ const noParts: Parts = {
   ask: noAsk,
   notes: noNotes,
   play: noFilePlay,
+  torrents: noneById("torrent"),
+  torrentCategories: noneById("torrent_category"),
 };
 
 /**
@@ -77,5 +84,5 @@ export const makeParts = (core: PartDeps): Effect.Effect<Parts, never, Scope.Sco
     const ask = core.off.has("ask") ? noAsk : yield* makeAsk({ ...core, ai });
     const notes = yield* makeNotes({ ...core, files, ask });
     const play = yield* makeFilePlay({ ...core, files });
-    return { files, models, ai, texts, ask, notes, play };
+    return { ...noParts, files, models, ai, texts, ask, notes, play };
   });

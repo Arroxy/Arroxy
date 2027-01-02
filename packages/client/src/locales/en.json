@@ -123,6 +123,7 @@
     "wrong_kind": "The list's own item has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part",
     "extra_not_made": "{output, select, media {The download wasn't made} subtitles {{language, select, undefined {The subtitles weren't made} other {The {language} subtitles weren't made}}} thumbnail {The thumbnail wasn't made} description {The description wasn't made} metadata {The info file wasn't made} transcript {The transcript wasn't made} lyrics {No lyrics added} list_files {The list's own files weren't made} playlist {The playlist file wasn't made} other {{output}}}",
     "name_taken": "Delivered as {name}: the name was taken",
+    "sharing_ends": "{count, plural, one {# torrent is} other {# torrents are}} no longer shared after this",
     "program_renamed": "Saved as {name}: your computer runs programs from this folder. If you trust the file, take .download off its name",
     "output_missing": "{output, select, media {The download wasn't found and was made again} subtitles {The subtitles weren't found and were made again} thumbnail {The thumbnail wasn't found and was made again} description {The description wasn't found and was made again} metadata {The info file wasn't found and was made again} transcript {The transcript wasn't found and was made again} lyrics {The lyrics weren't found and were made again} list_files {The list's own files weren't found and were made again} playlist {The playlist file wasn't found and was made again} other {{output}}}",
     "file_relocated": "Found at {path}: {by, select, id {the same file, moved on its drive} hash {the same contents} key {Arroxy's mark for this item is in it} pick {you picked it} other {{by}}}",
@@ -189,7 +190,8 @@
     "star_ask": "Enjoying Arroxy? A star on GitHub helps others find it.",
     "tip": "A tip about something Arroxy can do",
     "usage_reports_on": "Anonymous usage reports are on. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, how the site answered and whether Arroxy had what it asked for, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files (and the type of those other files, such as ZIP or PDF, never their names), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value",
-    "terms_unanswered": "New downloads wait until you have read what Arroxy is for and what is up to you{updated, select, true {. Downloads you already added keep running} other {}}",
+    "terms_unanswered": "Downloads you add in Arroxy's window wait until you have read what Arroxy is for and what is up to you{updated, select, true {. Downloads you already added keep running} other {}}",
+    "terms_note": "By using Arroxy, you agree to download only what you have the right to. Full terms: {page}",
     "download_folder_unanswered": "Where should downloads go? Until you answer, each goes to your usual folder for its kind, such as your videos or music folder",
     "start_at_login_unanswered": "Open Arroxy when you log in? Your downloads then continue without you opening it. Until you answer, it doesn't start at login",
     "profile_removed_active": "{count, plural, one {# device used this profile and now uses {profile}} other {# devices used this profile and now use {profile}}}",
@@ -234,7 +236,8 @@
     "switches_everywhere": "{name} will use the new account everywhere on this computer, in your terminal too",
     "sign_in_stays": "{name} couldn't be signed out, so its sign-in is still on this computer. Once the program works again, start Arroxy anew, and it signs it out",
     "in_own_folder": "Already in your folder as {file}: not downloaded",
-    "note_saved": "Saved in your notes: {path}"
+    "note_saved": "Saved in your notes: {path}",
+    "torrents_move": "{count, plural, =0 {None of its torrents move} one {# torrent moves} other {# torrents move}}{stay, plural, =0 {} one {, # stays where you put it} other {, # stay where you put them}}"
   },
   "hold": {
     "slot": "Waiting for a free {resource, select, network {download} probe {lookup} cpu {CPU} gpu {GPU} upload {upload} other {{resource}}} slot",
@@ -601,7 +604,19 @@
     "remove_folder": "Take out of the Library; its files stay",
     "save_note": "Save to your notes",
     "open_note": "Open your notes",
-    "play_file": "Play in Arroxy"
+    "play_file": "Play in Arroxy",
+    "stop_sharing": "Stop sharing",
+    "share_again": "Share again",
+    "check_files": "Check the files",
+    "ask_for_peers": "Ask for more peers now",
+    "mend_torrent": "Download what is missing or changed",
+    "move_files": "Move files…",
+    "save_torrent_file": "Save the torrent file…",
+    "leave_in_place": "Leave the files where they are",
+    "remove_torrent": "Remove, and keep its files",
+    "trash_torrent": "Move its files to the trash",
+    "delete_torrent": "Delete its files for good",
+    "remove_category": "Remove this category"
   },
   "action_on": {
     "add": {
@@ -641,6 +656,8 @@
     "profile_removed": "The profile {key} is removed",
     "last_profile": "It is the last profile shown, and a device always has one",
     "group_name_taken": "Another group is named {name}",
+    "category_name_taken": "Another category is named {name}",
+    "sharing_unconfirmed": "{count, plural, one {# torrent} other {# torrents}} would no longer be shared",
     "starting_group_kept": "Arroxy's own groups stay; only groups you made can be removed",
     "path_too_long": "The names can't fit in the folder",
     "not_built": "Not built in this core yet",
@@ -847,7 +864,7 @@
     "title": "Before you start",
     "title_updated": "Before you go on",
     "lead": "What Arroxy is for, and what is up to you.",
-    "lead_updated": "New in this version: what Arroxy is for, and what is up to you. Downloads you already added keep running; new ones wait.",
+    "lead_updated": "New in this version: what Arroxy is for, and what is up to you. Downloads you already added keep running; new ones you add here wait.",
     "point": {
       "for": "For content you have the right to download",
       "for_text": "Your own, what anyone may copy, and what its owner, the site or the law lets you download. Please don't use Arroxy for anything else.",
@@ -1715,6 +1732,7 @@
       "searchEngine": "Search engine",
       "searchOn": "Search on",
       "downloadsSide": "Side of the Downloads panel",
+      "quickProfiles": "Profiles on the download bar",
       "downloadsPosition": "Position of the Downloads panel",
       "sidebarOrder": "Entries of the sidebar",
       "notifications": "Tell me when Arroxy needs me",
@@ -1805,6 +1823,38 @@
       "low": "Low",
       "medium": "Medium",
       "high": "High"
+    },
+    "TorrentState": {
+      "finding": "Finding its files",
+      "choosing": "Waiting for you to pick its files",
+      "waiting": "In line",
+      "downloading": "Downloading",
+      "checking": "Checking its files",
+      "moving": "Moving its files",
+      "sharing": "Sharing",
+      "ended": "Done",
+      "paused": "Paused",
+      "retrying": "Trying again soon",
+      "needs_you": "Needs you",
+      "removing": "Being removed"
+    },
+    "TorrentNeed": {
+      "full": "There's no room for it on its drive",
+      "offline": "Its drive isn't connected",
+      "folder": "Its folder can't be used",
+      "another": "Another file is in the place of one of its files",
+      "too_long": "Its names are too long for that folder",
+      "inside": "That folder is inside the torrent's own",
+      "gone": "Some of its files are gone",
+      "changed": "Some of its files were changed",
+      "no_trash": "The trash doesn't take its files",
+      "not_allowed": "Arroxy may not read or write its files",
+      "drive": "Its drive can't be read or written",
+      "refused": "The torrent program doesn't take this torrent",
+      "way": "It can't go out the way you set",
+      "tool": "The torrent program isn't ready yet",
+      "program": "The torrent program stopped",
+      "terms": "Read what Arroxy is for first"
     }
   },
   "choice": {
@@ -2065,6 +2115,22 @@
     "cut": {
       "keyframes": "Close to the exact times (faster)",
       "exact": "At the exact times (slower)"
+    },
+    "torrents": {
+      "proxy": {
+        "arroxys": "Arroxy's proxy, if there is one",
+        "none": "No proxy"
+      },
+      "transport": {
+        "both": "TCP and uTP",
+        "tcp": "TCP only",
+        "utp": "uTP only"
+      },
+      "encryption": {
+        "preferred": "When the peer can",
+        "required": "Always",
+        "disabled": "Never"
+      }
     }
   },
   "fileName": {
@@ -2170,7 +2236,7 @@
       "probe": "Links looked up at once",
       "cpu": "Conversions at once",
       "gpu": "Conversions on the graphics card at once",
-      "upload": "Torrents seeding at once",
+      "upload": "Torrents shared at once",
       "cpuHint": "Converting on the processor; each takes most of it."
     },
     "connections": "Connections per file",
@@ -2222,7 +2288,57 @@
     "answers_model": "Main AI model",
     "answer_length": "Length of answers",
     "ready_questions": "Ready questions",
-    "translator": "What translates"
+    "translator": "What translates",
+    "torrents": {
+      "asked": "You have said how torrents should work",
+      "folder": "Save torrents to",
+      "sharing": "After the download",
+      "downloading": "Torrents downloading at once",
+      "slow_apart": "Slow ones don't count",
+      "down": "Torrents' download speed limit",
+      "up": "Torrents' upload speed limit",
+      "count_overhead": "Count what the protocol itself takes",
+      "spare": "Stop while less is free than",
+      "connection": "Connection",
+      "proxy": "Proxy",
+      "ask_router": "Ask the router to open the port",
+      "transport": "Ways to connect",
+      "connections": "Connected peers in all",
+      "uploads": "Peers sent to at once in all",
+      "connections_each": "Connected peers for each torrent",
+      "uploads_each": "Peers sent to at once by each torrent",
+      "dht": "DHT",
+      "peer_exchange": "Peer exchange",
+      "home_network": "Look on the home network",
+      "encryption": "Encryption",
+      "anonymous": "Anonymous mode",
+      "blocked": "Blocked addresses",
+      "block_trackers": "Block trackers, too",
+      "told_address": "This computer's IP address",
+      "told_port": "Its port",
+      "awake_downloading": "Stay awake while torrents download",
+      "awake_sharing": "Stay awake while torrents are shared",
+      "folderHint": "Files stay here while you share them.",
+      "slow_apartHint": "One that hardly moves lets the next one start.",
+      "category_moves": "Move files when the category changes",
+      "category_movesHint": "A torrent's files go to its new category's folder, if that has one.",
+      "add_paused": "Add torrents paused",
+      "add_front": "Put new ones at the front of the line",
+      "add_super_seed": "Super seeding for new torrents",
+      "add_super_seedHint": "Only helps when you are the first to share something.",
+      "count_overheadHint": "So the limits hold for all of it.",
+      "spareHint": "They go on by themselves once there is room.",
+      "connectionHint": "With one picked, torrents wait while it isn't there, and other downloads go on. A torrent file from a web link is still fetched as other downloads are. A VPN may get another name when it connects again: pick it anew then.",
+      "ask_routerHint": "So more people can connect to you, and torrents are often faster.",
+      "transportHint": "uTP gives way to other traffic.",
+      "dhtHint": "Finds peers without a tracker. Magnet links need it most.",
+      "peer_exchangeHint": "Peers tell each other who else is there.",
+      "home_networkHint": "Another computer here may have it already. Everybody on the network can see what you download then.",
+      "encryptionHint": "“Always” leaves out peers without it.",
+      "anonymousHint": "Doesn't say which app this is. Some private trackers refuse that.",
+      "told_addressHint": "Only where trackers see a wrong one."
+    },
+    "incoming_portHint": "The one peers reach you at."
   },
   "cli": {
     "tree": {
@@ -2561,9 +2677,9 @@
       "needsYes": "Nothing was reset. Add --yes to reset without being asked"
     },
     "terms": {
-      "started": "Thank you. New downloads start now.",
-      "standing": "You have said that you understand, so new downloads start.",
-      "unread": "New downloads wait until you say that you understand: run {command}"
+      "started": "Thank you. Arroxy won't ask you this again.",
+      "standing": "You have said that you understand.",
+      "unread": "To say that you understand, run {command}"
     },
     "goBack": {
       "noWayBack": "This Arroxy wasn't installed over an earlier one, so there's nothing to go back to.",
@@ -2939,6 +3055,32 @@
       "second": "Another account of {ai}",
       "elsewhere": "{address}, on another computer",
       "cloud": "{model}, in the cloud: may cost money"
+    },
+    "torrent": {
+      "added": "{joined, select, true {torrent, which was there already: {command}} other {torrent: {command}}}",
+      "needsYou": "A torrent needs you: {command}",
+      "progress": "{done} of {size} ({percent}%)",
+      "now": "down {down}, up {up}, connected to {seeds, plural, one {# seed} other {# seeds}} and {peers, plural, one {# peer} other {# peers}}",
+      "sent": "sent {sent}, ratio {ratio}",
+      "category": "category: {category}",
+      "tags": "tags: {tags}",
+      "noTags": "Say which tags: --add or --remove",
+      "folder": "folder: {folder}",
+      "movingTo": "moves to: {folder}",
+      "notMoved": "{waits, select, true {its files wait to be moved} other {its files couldn't be moved}}: {why}",
+      "notRenamed": "its files couldn't be renamed on the drive: {why}",
+      "files": "{count, plural, one {# file} other {# files}}: {command}",
+      "file": "{n}  {name}  {size}{priority, select, off {  not downloaded} high {  high priority} top {  top priority} other {}}{known, select, true {  {percent}%} other {}}",
+      "filesUnknown": "Arroxy doesn't know its files yet: it asks other people for them",
+      "numbersExpected": "File numbers, such as 1,3-5, as arroxy torrent files lists them",
+      "none": "No torrent {id}. See them: {command}",
+      "fileUnread": "Can't read the torrent file {file}: {why}",
+      "noTracker": "It has no tracker {url}",
+      "trackersNone": "It has no trackers",
+      "tracker": "{is, select, working {working} asking {being asked} failed {not working} other {not asked yet}}{said, select, true {: {says}} other {}}",
+      "peersNone": "It is connected to nobody now",
+      "peer": "{address}  {app}  has {percent}%  down {down}, up {up}",
+      "staysInLine": "Nothing to move: no torrent waits there, or it never waits"
     }
   },
   "refusal": {
@@ -2972,6 +3114,9 @@
     "number_one_or_more": "a number of 1 or more",
     "list_not_empty": "a list with at least one entry",
     "port": "a port, 1 to 65535",
+    "connection_name": "a network connection's name, without a comma",
+    "network_address": "an IP address",
+    "network_addresses": "an IP address, a block such as 203.0.113.0/24, or a range such as 203.0.113.1-203.0.113.9",
     "path": "an absolute path, or one under ~/",
     "folder": "one of the usual folders downloads, music, videos, pictures, documents or desktop, alone or with folders under it like videos/Channels; or a path, absolute or under ~/",
     "name_template": "a name template of literal text, / between folders, and fields: '{field}', '{field:02}', '{a|b}'; the fields: {fields}",
@@ -2993,6 +3138,7 @@
     "contact_at_most_characters": "a contact of at most {max} characters",
     "search_words": "words separated by single spaces, with none at either end",
     "search_words_at_most_characters": "words of at most {max} characters",
+    "quick_profiles": "a list of at most {most} profiles",
     "at_most_screenshots": "at most {max} screenshots",
     "at_most_one_of": "at most one of {names}",
     "field_or_part": "one of {fields}, or a part of one by a dotted path, such as {example}",

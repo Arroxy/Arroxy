@@ -2549,7 +2549,6 @@
     "direct": "Doğrudan",
     "proxy": "Proxy üzerinden",
     "proxyAddress": "Proxy adresi",
-    "torrents": "Torrentler",
     "version": "Sürüm {version}",
     "progress": "{done} / {total}",
     "update": {
